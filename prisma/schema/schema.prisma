@@ -1,0 +1,15 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+//
+// The schema is split per module across this folder (Prisma 7 multi-file
+// schema). `prisma.config.ts` points its `schema` at `prisma/schema/`.
+// The generator + datasource blocks live here once; models live per domain.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

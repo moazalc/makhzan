@@ -1,0 +1,215 @@
+// ---------------------------------------------------------------------------
+// Products — the catalog of goods (Dolibarr `product` equivalent, goods-only).
+// Opinionated for a spare-parts business: bilingual labels, automotive
+// attributes, per-part measurements, and stock thresholds. Warehouses / stock
+// movements / valuation are a deferred second pass (see docs/architecture.md).
+// ---------------------------------------------------------------------------
+
+enum ProductStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+// طبيعة الصنف — nature of the product.
+enum ProductNature {
+  OIL
+  GAS
+  RAW_MATERIAL
+  MANUFACTURED
+}
+
+// Unit of measure the product is counted/sold in.
+enum ProductUnit {
+  PIECE
+  SET
+  KG
+  BTL
+}
+
+// المقاس — size units.
+enum LengthUnit {
+  MM
+  CM
+  M
+  FOOT
+  INCH
+}
+
+enum VolumeUnit {
+  MM3
+  CM3
+  M3
+  L
+}
+
+enum WeightUnit {
+  GRAM
+  KG
+  TON
+}
+
+enum AreaUnit {
+  MM2
+  CM2
+  M2
+}
+
+// Mounting position on the vehicle.
+enum MountPosition {
+  FRONT
+  REAR
+}
+
+enum MountSide {
+  RIGHT
+  LEFT
+}
+
+// Physical storage box, labelled A–Z.
+enum BoxType {
+  A
+  B
+  C
+  D
+  E
+  F
+  G
+  H
+  I
+  J
+  K
+  L
+  M
+  N
+  O
+  P
+  Q
+  R
+  S
+  T
+  U
+  V
+  W
+  X
+  Y
+  Z
+}
+
+model Product {
+  id  String @id @default(cuid())
+  ref String @unique // auto-generated "P0001" in service.ts, editable in the form
+
+  // identity — `label` is the primary (Arabic) name; `labelEn` the English one
+  label       String
+  labelEn     String?
+  description String?
+
+  // identifiers
+  alternativeNumber String? // الرقم البديل — most-used lookup key
+  oemNumber         String? // Original / OEM number
+  barcode           String? @unique
+
+  // status
+  status      ProductStatus @default(ACTIVE)
+  forSale     Boolean       @default(true)
+  forPurchase Boolean       @default(false)
+
+  // classification
+  nature         ProductNature?
+  manufacturerId String?
+  manufacturer   Manufacturer?  @relation(fields: [manufacturerId], references: [id], onDelete: SetNull)
+  country        String? // ISO 3166-1 alpha-2
+
+  // pricing — each product is priced in its own currency (imported parts are
+  // often quoted in USD, local ones in LYD). See lib/currencies.ts.
+  currency    String   @default("LYD") // ISO 4217 — kept in step with DEFAULT_CURRENCY
+  sellPrice   Decimal? @db.Decimal(14, 2) // bulk / wholesale
+  retailPrice Decimal? @db.Decimal(14, 2) // per piece
+  costPrice   Decimal? @db.Decimal(14, 2)
+  taxRate     Decimal? @db.Decimal(5, 2) // VAT %
+
+  // unit & stock thresholds (config only — real stock is a later module)
+  unit     ProductUnit @default(PIECE)
+  minStock Decimal?    @db.Decimal(14, 2)
+  maxStock Decimal?    @db.Decimal(14, 2)
+
+  // measurements — value + unit each
+  size       Decimal?    @db.Decimal(14, 3)
+  sizeUnit   LengthUnit?
+  volume     Decimal?    @db.Decimal(14, 3)
+  volumeUnit VolumeUnit?
+  weight     Decimal?    @db.Decimal(14, 3)
+  weightUnit WeightUnit?
+  area       Decimal?    @db.Decimal(14, 3)
+  areaUnit   AreaUnit?
+
+  // automotive attributes
+  carName  String?
+  position MountPosition?
+  side     MountSide?
+  boxType  BoxType?
+
+  // notes
+  notePublic  String?
+  notePrivate String?
+
+  // relations
+  categories    ProductCategoryOnProduct[]
+  stockLevels   StockLevel[]
+  movements     StockMovement[]
+  transferLines StockTransferLine[]
+
+  // audit
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([label])
+  @@index([status])
+  @@index([alternativeNumber])
+  @@index([oemNumber])
+  @@index([carName])
+  @@index([manufacturerId])
+}
+
+// Hierarchical category tree. A category may nest under a parent; deleting a
+// parent detaches (does not cascade to) its children.
+model ProductCategory {
+  id       String  @id @default(cuid())
+  name     String // Arabic (primary)
+  nameEn   String?
+  parentId String?
+  parent   ProductCategory?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children ProductCategory[] @relation("CategoryTree")
+
+  products ProductCategoryOnProduct[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([parentId])
+}
+
+// Explicit many-to-many join: a product can sit in several categories.
+model ProductCategoryOnProduct {
+  productId  String
+  categoryId String
+  product    Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  category   ProductCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([productId, categoryId])
+  @@index([categoryId])
+}
+
+// الشركة — the manufacturer / brand a product belongs to.
+model Manufacturer {
+  id      String  @id @default(cuid())
+  name    String  @unique
+  nameEn  String?
+  country String? // ISO 3166-1 alpha-2
+  note    String?
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

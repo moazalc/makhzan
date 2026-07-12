@@ -1,0 +1,31 @@
+import { notFound } from "next/navigation";
+import { getLocale } from "@/lib/i18n/locale";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { WarehouseForm } from "@/modules/warehouses/components/warehouse-form";
+import { updateWarehouseAction } from "@/modules/warehouses/actions";
+import { getWarehouseById } from "@/modules/warehouses/queries";
+import { serializeWarehouseForForm } from "@/modules/warehouses/serialize";
+
+export default async function EditWarehousePage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const record = await getWarehouseById(id);
+  if (!record) notFound();
+
+  const locale = await getLocale();
+  const t = (await getDictionary(locale)).warehouses;
+  const initial = serializeWarehouseForForm(record);
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-semibold tracking-tight">{t.editTitle}</h1>
+      <WarehouseForm
+        action={updateWarehouseAction.bind(null, id)}
+        initial={initial}
+      />
+    </div>
+  );
+}

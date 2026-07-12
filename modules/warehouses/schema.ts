@@ -1,0 +1,136 @@
+import { z } from "zod";
+
+// Validation for the warehouses & stock module, imported by Server Actions
+// (authoritative) and available to client forms. Error messages are short CODES
+// the UI maps to localized strings (see warehouses.errors).
+
+// Trim, and treat empty strings as "not provided".
+const text = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" ? undefined : v));
+
+// Optional non-negative decimal string. Empty → undefined; else must look numeric.
+const numeric = text.optional().pipe(
+  z
+    .string()
+    .regex(/^\d+(\.\d+)?$/, { message: "INVALID_NUMBER" })
+    .optional(),
+);
+
+// A required, strictly-positive quantity (rejects "", "0", "0.00", negatives).
+const positiveQty = z
+  .string()
+  .trim()
+  .regex(/^\d+(\.\d+)?$/, { message: "INVALID_NUMBER" })
+  .refine((v) => Number(v) > 0, { message: "MUST_BE_POSITIVE" });
+
+// A required signed quantity for adjustments (may be negative, but not zero).
+const signedQty = z
+  .string()
+  .trim()
+  .regex(/^-?\d+(\.\d+)?$/, { message: "INVALID_NUMBER" })
+  .refine((v) => Number(v) !== 0, { message: "MUST_BE_NONZERO" });
+
+// --- Warehouse CRUD ---------------------------------------------------------
+
+export const warehouseInputSchema = z
+  .object({
+    // ref optional: empty → auto-generated; a value is used as-is (unique).
+    ref: text.optional(),
+    name: text.optional(), // required (Arabic) — checked below
+    nameEn: text.optional(),
+    isDefault: z.boolean().default(false),
+    addressLine1: text.optional(),
+    addressLine2: text.optional(),
+    city: text.optional(),
+    state: text.optional(),
+    country: text.optional(),
+    note: text.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.name) {
+      ctx.addIssue({ code: "custom", path: ["name"], message: "REQUIRED" });
+    }
+  });
+
+export type WarehouseInput = z.infer<typeof warehouseInputSchema>;
+
+// --- Stock operations -------------------------------------------------------
+
+// Receive stock into a warehouse (PURCHASE_IN, or INITIAL for an opening count).
+export const receiveStockSchema = z.object({
+  productId: z.string().min(1, { message: "REQUIRED" }),
+  warehouseId: z.string().min(1, { message: "REQUIRED" }),
+  quantity: positiveQty,
+  unitCost: numeric, // cost per unit at this receipt — feeds valuation later
+  initial: z.boolean().default(false), // true → INITIAL opening balance
+  reason: text.optional(),
+});
+export type ReceiveStockInput = z.infer<typeof receiveStockSchema>;
+
+// Manual correction: a signed delta applied to one (product, warehouse).
+export const adjustStockSchema = z.object({
+  productId: z.string().min(1, { message: "REQUIRED" }),
+  warehouseId: z.string().min(1, { message: "REQUIRED" }),
+  quantity: signedQty, // +N adds, -N removes
+  reason: text.optional(),
+});
+export type AdjustStockInput = z.infer<typeof adjustStockSchema>;
+
+// --- Transfers (Option A: one source → one destination, many lines) ---------
+
+export const transferInputSchema = z
+  .object({
+    ref: text.optional(),
+    fromWarehouseId: z.string().min(1, { message: "REQUIRED" }),
+    toWarehouseId: z.string().min(1, { message: "REQUIRED" }),
+    note: text.optional(),
+    lines: z
+      .array(
+        z.object({
+          productId: z.string().min(1, { message: "REQUIRED" }),
+          quantity: positiveQty,
+        }),
+      )
+      .min(1, { message: "NO_LINES" }),
+  })
+  .superRefine((data, ctx) => {
+    if (data.fromWarehouseId && data.fromWarehouseId === data.toWarehouseId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["toWarehouseId"],
+        message: "SAME_WAREHOUSE",
+      });
+    }
+    // A product may only appear once per transfer — merge upstream if needed.
+    const seen = new Set<string>();
+    data.lines.forEach((line, i) => {
+      if (seen.has(line.productId)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["lines", i, "productId"],
+          message: "DUPLICATE_PRODUCT",
+        });
+      }
+      seen.add(line.productId);
+    });
+  });
+export type TransferInput = z.infer<typeof transferInputSchema>;
+
+/** Read a warehouse submission out of FormData into the schema's input shape. */
+export function warehouseFormToRaw(formData: FormData) {
+  const str = (key: string) => (formData.get(key) as string | null) ?? "";
+  return {
+    ref: str("ref"),
+    name: str("name"),
+    nameEn: str("nameEn"),
+    isDefault: formData.get("isDefault") === "on",
+    addressLine1: str("addressLine1"),
+    addressLine2: str("addressLine2"),
+    city: str("city"),
+    state: str("state"),
+    country: str("country"),
+    note: str("note"),
+  };
+}

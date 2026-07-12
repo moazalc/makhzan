@@ -1,0 +1,143 @@
+// Module registry — assembles each module's nav descriptor into the topbar +
+// contextual sidebar (architecture §5). Labels are carried in the descriptor as
+// { en, ar } so client components localize without a dictionary round-trip.
+//
+// NOTE: `permission` keys are declarative for now. RBAC enforcement/filtering is
+// not wired yet (single super admin sees everything); `visibleModules()` is the
+// seam where a real `can(key)` predicate will plug in.
+
+import type { LucideIcon } from "lucide-react";
+import type { Locale } from "@/lib/i18n/config";
+import { dashboardNav } from "@/modules/dashboard/nav";
+import { thirdPartiesNav } from "@/modules/third-parties/nav";
+import { productsNav } from "@/modules/products/nav";
+import { bankingNav } from "@/modules/banking/nav";
+
+export type LocalizedLabel = Record<Locale, string>;
+
+export type NavPage = {
+  label: LocalizedLabel;
+  href: string;
+  permission?: string;
+  /**
+   * Optional section heading this page sits under in the sidebar. Consecutive
+   * pages sharing a section (matched by `en`) render beneath one heading;
+   * pages with no section render ungrouped above the first heading.
+   */
+  section?: LocalizedLabel;
+};
+
+export type NavSection = {
+  section: LocalizedLabel | null;
+  pages: NavPage[];
+};
+
+/**
+ * Fold a flat page list into consecutive sections for the sidebar. Runs of
+ * pages sharing a `section.en` collapse under one heading; leading pages with
+ * no section form an initial unlabeled group.
+ */
+export function groupPages(pages: NavPage[]): NavSection[] {
+  const groups: NavSection[] = [];
+  for (const page of pages) {
+    const last = groups[groups.length - 1];
+    const sameSection =
+      last && (last.section?.en ?? null) === (page.section?.en ?? null);
+    if (sameSection) {
+      last.pages.push(page);
+    } else {
+      groups.push({ section: page.section ?? null, pages: [page] });
+    }
+  }
+  return groups;
+}
+
+export type ModuleNav = {
+  id: string;
+  label: LocalizedLabel;
+  icon: LucideIcon;
+  href: string;
+  permission?: string;
+  pages: NavPage[];
+};
+
+/** Registry order = topbar order. */
+export const modules: ModuleNav[] = [
+  dashboardNav,
+  thirdPartiesNav,
+  productsNav,
+  bankingNav,
+];
+
+/**
+ * Permission-filtered modules for the current user. Pass-through until RBAC is
+ * wired — `can` defaults to allow-all.
+ */
+export function visibleModules(can: (key: string) => boolean = () => true) {
+  return modules
+    .filter((m) => !m.permission || can(m.permission))
+    .map((m) => ({
+      ...m,
+      pages: m.pages.filter((p) => !p.permission || can(p.permission)),
+    }));
+}
+
+/** The module that owns the current path (longest href match; dashboard is the fallback). */
+export function activeModuleId(pathname: string): string {
+  let bestId = modules[0].id;
+  let bestScore = -1;
+  for (const m of modules) {
+    const matches =
+      m.href === "/"
+        ? pathname === "/"
+        : pathname === m.href || pathname.startsWith(m.href + "/");
+    if (matches && m.href.length > bestScore) {
+      bestScore = m.href.length;
+      bestId = m.id;
+    }
+  }
+  return bestId;
+}
+
+/**
+ * The href of the active page within a module. Query-bearing hrefs (e.g.
+ * `?type=customer`) must match path + all their params and outrank plain hrefs,
+ * so "All" and "Customers" don't both light up. Nested paths outrank ancestors.
+ */
+export function activePageHref(
+  pathname: string,
+  search: URLSearchParams,
+  pages: NavPage[],
+): string | null {
+  let best: string | null = null;
+  let bestScore = 0;
+  for (const page of pages) {
+    const score = scorePage(pathname, search, page.href);
+    if (score > bestScore) {
+      bestScore = score;
+      best = page.href;
+    }
+  }
+  return best;
+}
+
+function scorePage(
+  pathname: string,
+  search: URLSearchParams,
+  href: string,
+): number {
+  const [path, query] = href.split("?");
+
+  if (query) {
+    if (pathname !== path) return 0;
+    const want = new URLSearchParams(query);
+    for (const [key, value] of want) {
+      if (search.get(key) !== value) return 0;
+    }
+    // Query matches are the most specific.
+    return 1000 + path.length + query.length;
+  }
+
+  const matches = pathname === path || pathname.startsWith(path + "/");
+  return matches ? path.length + 1 : 0;
+}

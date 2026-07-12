@@ -1,0 +1,49 @@
+// ---------------------------------------------------------------------------
+// RBAC — User → Role → Permission.
+//
+// The permission catalog is defined in code (`lib/rbac/permissions.ts`, `as
+// const`) and reflected into the `Permission` table by the seed/sync step —
+// the table exists for FK integrity and the admin UI, not as the source of
+// truth. `enforce(user, key)` is authoritative and short-circuits on
+// `User.isSuperAdmin`. One role per user for now, but the `UserRole` join
+// keeps multi-role a zero-migration change later.
+// ---------------------------------------------------------------------------
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique // "Accountant", "Warehouse Clerk"
+  description String?
+  isSystem    Boolean  @default(false) // seeded roles that can't be deleted/renamed
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  permissions RolePermission[]
+  users       UserRole[]
+}
+
+model Permission {
+  id          String  @id @default(cuid())
+  key         String  @unique // "invoices:create" — mirrors the code catalog
+  description String?
+
+  roles RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model UserRole {
+  userId     String
+  roleId     String
+  assignedAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}

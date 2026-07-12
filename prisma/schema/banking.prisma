@@ -1,0 +1,310 @@
+// ---------------------------------------------------------------------------
+// Banking — bank accounts, transfers, salaries, loans and misc expenses.
+//
+// The design reuses the warehouses ledger pattern, applied to MONEY, across two
+// parallel ledgers:
+//
+//   • CASH ledger — real money that moved. `BankAccount` is the anchor (its
+//     denormalized running `balance` lives on the row, since it's 1:1 with the
+//     account). `AccountTransaction` is the append-only, immutable audit trail
+//     (signed `amountDelta` + `balanceAfter`). One `postTransaction` helper
+//     writes both atomically, exactly like `applyMovement` for stock.
+//
+//   • الآجل / credit ledger — obligations that have NOT moved as cash: who owes
+//     whom. The anchor is a COUNTERPARTY (ThirdParty) rather than an account, so
+//     the denormalized balance (`CreditBalance`) is keyed by
+//     (counterparty, currency, direction). `CreditEntry` is its immutable trail.
+//
+// One real event may touch one or both ledgers inside a single DB transaction
+// (e.g. a loan disbursement = cash OUT + a RECEIVABLE credit entry). Negative
+// cash balances are blocked in service.ts (not the schema) so a correction row
+// can always be written — same rule as negative stock.
+//
+// Each account speaks ONE currency and never mixes; cross-currency transfers
+// capture an explicit manual `rate`. Money is Decimal(16,2) throughout.
+// ---------------------------------------------------------------------------
+
+enum BankAccountType {
+  CASH // a cash drawer / صندوق
+  CURRENT // حساب جاري
+  SAVINGS // حساب توفير
+}
+
+enum BankAccountStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+// A place money sits. Balance is denormalized and kept in step with the ledger
+// inside the same DB transaction (the StockLevel analogue, folded onto the row).
+model BankAccount {
+  id        String            @id @default(cuid())
+  ref       String            @unique // auto "A0001" in service.ts, editable
+  name      String // Arabic (primary)
+  nameEn    String?
+  type      BankAccountType   @default(CASH)
+  currency  String // LYD | USD | AED — fixed per account, never mixes
+  balance   Decimal           @default(0) @db.Decimal(16, 2) // denormalized running balance
+  status    BankAccountStatus @default(ACTIVE)
+  isDefault Boolean           @default(false)
+
+  // optional bank detail (for CURRENT / SAVINGS)
+  bankName      String?
+  accountNumber String?
+  iban          String?
+
+  note String?
+
+  // relations
+  transactions  AccountTransaction[]
+  transfersFrom AccountTransfer[]    @relation("TransferFrom")
+  transfersTo   AccountTransfer[]    @relation("TransferTo")
+  expenses      Expense[]
+  salaries      SalaryPayment[]
+  loans         Loan[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+}
+
+enum AccountTxnType {
+  OPENING // opening balance when the account is created
+  TRANSFER_IN // arrived from another of my accounts
+  TRANSFER_OUT // left to another of my accounts
+  EXPENSE // misc expense paid out
+  SALARY // salary paid out
+  LOAN_OUT // money I lent / disbursed
+  LOAN_IN // loan repayment / money coming back
+  ADJUSTMENT // manual correction
+  // INVOICE_PAYMENT_IN / _OUT are added when the Invoices module lands — the
+  // loose sourceType/sourceId already accommodate them without a migration.
+}
+
+// Immutable cash-ledger row. Never updated or deleted — a correction is a NEW
+// row, mirroring StockMovement.
+model AccountTransaction {
+  id        String         @id @default(cuid())
+  accountId String
+  account   BankAccount    @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  type      AccountTxnType
+
+  amountDelta  Decimal @db.Decimal(16, 2) // signed: + into the account, - out
+  balanceAfter Decimal @db.Decimal(16, 2) // running balance after this row
+
+  // who the money came from / went to (nullable — fees, transfers and salaries
+  // may have no third party). FK because ThirdParty already exists.
+  counterpartyId String?
+  counterparty   ThirdParty? @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
+
+  // one leg of an inter-account transfer points back at its header
+  transferId String?
+  transfer   AccountTransfer? @relation(fields: [transferId], references: [id], onDelete: SetNull)
+
+  // loose link to the originating domain doc (Expense / Loan / SalaryPayment /
+  // future Invoice). Kept loose like StockMovement.sourceType/sourceId.
+  sourceType String? // "EXPENSE" | "SALARY" | "LOAN" | "TRANSFER" | "INVOICE" | "MANUAL"
+  sourceId   String?
+
+  valueDate   DateTime @default(now()) // business date (may differ from createdAt)
+  description String?
+  userId      String? // who performed it (audit)
+
+  createdAt DateTime @default(now())
+
+  @@index([accountId, createdAt])
+  @@index([counterpartyId])
+  @@index([type])
+}
+
+// Header for an account→account move (the StockTransfer analogue, single amount).
+// Executing it writes an OUT leg on the source + an IN leg on the destination,
+// atomically. Cross-currency moves record fromAmount/toAmount + the manual rate.
+model AccountTransfer {
+  id            String      @id @default(cuid())
+  ref           String      @unique // auto "X0001"
+  fromAccountId String
+  fromAccount   BankAccount @relation("TransferFrom", fields: [fromAccountId], references: [id], onDelete: Restrict)
+  toAccountId   String
+  toAccount     BankAccount @relation("TransferTo", fields: [toAccountId], references: [id], onDelete: Restrict)
+
+  fromAmount Decimal  @db.Decimal(16, 2) // debited from source (source currency)
+  toAmount   Decimal  @db.Decimal(16, 2) // credited to dest (dest currency)
+  rate       Decimal  @db.Decimal(18, 8) // fromAmount * rate = toAmount (1 when same currency)
+  valueDate  DateTime @default(now())
+  note       String?
+  userId     String?
+
+  transactions AccountTransaction[] // the OUT + IN legs generated on execution
+
+  createdAt DateTime @default(now())
+
+  @@index([fromAccountId])
+  @@index([toAccountId])
+}
+
+// --- الآجل / credit ledger ---------------------------------------------------
+
+enum CreditDirection {
+  RECEIVABLE // owed TO me (I lent / sold on credit)
+  PAYABLE // owed BY me (I borrowed / bought on credit)
+}
+
+// Denormalized obligation balance per (counterparty, currency, direction) — the
+// StockLevel analogue for debt. One row per distinct combination that has moved.
+model CreditBalance {
+  id             String          @id @default(cuid())
+  counterpartyId String
+  counterparty   ThirdParty      @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
+  currency       String // LYD | USD | AED — obligations don't cross currency
+  direction      CreditDirection
+  balance        Decimal         @default(0) @db.Decimal(16, 2)
+
+  updatedAt DateTime @updatedAt
+
+  @@unique([counterpartyId, currency, direction])
+  @@index([counterpartyId])
+}
+
+enum CreditEntryType {
+  LOAN_GIVEN // principal I lent → RECEIVABLE up
+  LOAN_REPAID // repayment received → RECEIVABLE down
+  ACCRUED // obligation incurred with no cash yet (e.g. expense on credit)
+  SETTLEMENT // an آجل item settled in cash → balance down
+  ADJUSTMENT // manual correction
+}
+
+// Immutable credit-ledger row — the StockMovement analogue for obligations.
+model CreditEntry {
+  id             String          @id @default(cuid())
+  counterpartyId String
+  counterparty   ThirdParty      @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
+  currency       String
+  direction      CreditDirection
+  type           CreditEntryType
+
+  amountDelta  Decimal @db.Decimal(16, 2) // signed
+  balanceAfter Decimal @db.Decimal(16, 2) // running obligation balance after this row
+
+  // when this entry was matched by a cash movement, the settling transaction id
+  cashTxnId String?
+
+  // loose link to the originating domain doc (Loan / future Invoice)
+  sourceType String? // "LOAN" | "EXPENSE" | "INVOICE" | "MANUAL"
+  sourceId   String?
+
+  valueDate   DateTime @default(now())
+  description String?
+  userId      String?
+
+  createdAt DateTime @default(now())
+
+  @@index([counterpartyId, currency, direction])
+  @@index([createdAt])
+}
+
+// --- Sub-domain records (each posts ledger rows, holds the business context) --
+
+// A spending category (rent, customs, fuel…). A table, not an enum, so the set
+// grows without a migration.
+model ExpenseCategory {
+  id       String    @id @default(cuid())
+  name     String // Arabic (primary)
+  nameEn   String?
+  note     String?
+  expenses Expense[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+}
+
+// A misc expense. Paid in cash from an account (posts an EXPENSE transaction) or
+// taken on credit (posts a PAYABLE credit entry); `onCredit` selects which.
+model Expense {
+  id         String          @id @default(cuid())
+  ref        String          @unique // auto "E0001"
+  categoryId String
+  category   ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  vendorId String?
+  vendor   ThirdParty? @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+
+  // the account that paid it (null when taken on credit / not yet paid)
+  accountId String?
+  account   BankAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  amount   Decimal  @db.Decimal(16, 2)
+  currency String // must equal the paying account's currency when onCredit is false
+  onCredit Boolean  @default(false)
+  date     DateTime @default(now())
+  note     String?
+  userId   String?
+
+  createdAt DateTime @default(now())
+
+  @@index([categoryId])
+  @@index([vendorId])
+  @@index([date])
+}
+
+// A salary payment. Employee identity is deferred, so `payeeName` is free text
+// for now (swaps to an employeeId FK later with no ledger change).
+model SalaryPayment {
+  id        String      @id @default(cuid())
+  ref       String      @unique // auto "S0001"
+  payeeName String // the employee (free text until an Employee entity exists)
+  accountId String
+  account   BankAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  amount   Decimal  @db.Decimal(16, 2)
+  currency String // equals the paying account's currency
+  period   String? // the salary period, e.g. "2026-07"
+  date     DateTime @default(now())
+  note     String?
+  userId   String?
+
+  createdAt DateTime @default(now())
+
+  @@index([date])
+}
+
+enum LoanStatus {
+  OPEN
+  SETTLED
+}
+
+// A loan given (RECEIVABLE) or taken (PAYABLE). Tracks a running balance only
+// (no installment schedule). Disbursement optionally moves cash from an account;
+// repayments are posted against it over time.
+model Loan {
+  id             String          @id @default(cuid())
+  ref            String          @unique // auto "L0001"
+  counterpartyId String
+  counterparty   ThirdParty      @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
+  direction      CreditDirection // RECEIVABLE = I lent, PAYABLE = I borrowed
+  currency       String
+
+  principal   Decimal    @db.Decimal(16, 2)
+  // per-loan remaining (principal − repayments). The party-level CreditBalance
+  // is the aggregate across all their loans; this is THIS loan's balance, so a
+  // party with several loans settles each one independently.
+  outstanding Decimal    @db.Decimal(16, 2)
+  status      LoanStatus @default(OPEN)
+
+  // account the disbursement moved through (null = pure credit, no cash leg)
+  accountId String?
+  account   BankAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  date   DateTime @default(now())
+  note   String?
+  userId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([counterpartyId])
+  @@index([status])
+}

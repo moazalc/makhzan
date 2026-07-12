@@ -1,0 +1,46 @@
+import { z } from "zod";
+
+// Validation for the company profile, shared by the Server Action (authoritative)
+// and available to the client form. Error messages are short CODES the UI maps to
+// localized strings (see organization.errors).
+
+// Trim, and treat empty strings as "not provided".
+const text = z.string().trim().transform((v) => (v === "" ? undefined : v));
+
+export const organizationInputSchema = z.object({
+  name: z.string().trim().min(1, "REQUIRED"),
+  legalName: text.optional(),
+  taxId: text.optional(),
+  email: text.optional().pipe(z.email({ message: "INVALID_EMAIL" }).optional()),
+  phone: text.optional(),
+  website: text.optional().pipe(z.url({ message: "INVALID_URL" }).optional()),
+  addressLine1: text.optional(),
+  addressLine2: text.optional(),
+  city: text.optional(),
+  state: text.optional(),
+  postalCode: text.optional(),
+  country: text.optional(),
+  baseCurrency: z.string().trim().min(1, "REQUIRED"),
+});
+
+export type OrganizationInput = z.infer<typeof organizationInputSchema>;
+
+/** Read a company-profile submission out of FormData into the input shape. */
+export function organizationFormToRaw(formData: FormData) {
+  const str = (key: string) => (formData.get(key) as string | null) ?? "";
+  return {
+    name: str("name"),
+    legalName: str("legalName"),
+    taxId: str("taxId"),
+    email: str("email"),
+    phone: str("phone"),
+    website: str("website"),
+    addressLine1: str("addressLine1"),
+    addressLine2: str("addressLine2"),
+    city: str("city"),
+    state: str("state"),
+    postalCode: str("postalCode"),
+    country: str("country"),
+    baseCurrency: str("baseCurrency"),
+  };
+}

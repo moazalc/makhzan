@@ -1,0 +1,541 @@
+import "server-only";
+import { Prisma, type StockMovementType } from "@/lib/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
+import { offset, type ListParams } from "@/lib/list-params";
+import { enforce } from "@/lib/rbac/enforce";
+import { getCurrentUser } from "@/lib/rbac/session";
+import type {
+  WarehouseInput,
+  ReceiveStockInput,
+  AdjustStockInput,
+  TransferInput,
+} from "./schema";
+
+// Domain error with a short CODE the action layer maps to a localized message.
+// Distinct from Prisma/validation errors so callers can branch on `code`.
+export class StockError extends Error {
+  constructor(public readonly code: "INSUFFICIENT_STOCK" | "SAME_WAREHOUSE") {
+    super(code);
+    this.name = "StockError";
+  }
+}
+
+// Sort allowlists (see the contract in architecture §8).
+export const WAREHOUSE_SORTABLE = ["ref", "name", "createdAt"] as const;
+export const MOVEMENT_SORTABLE = ["createdAt"] as const;
+
+export type WarehouseStatusFilter = "active" | "archived";
+
+export type ListWarehousesParams = ListParams & {
+  status?: WarehouseStatusFilter;
+};
+
+// The authoritative read/write path. Business logic + RBAC live here; actions
+// and pages are thin wrappers. Every function starts with `enforce(...)`.
+
+// --- Warehouses (CRUD) ------------------------------------------------------
+
+const warehouseListInclude = {
+  _count: { select: { stockLevels: true } },
+} satisfies Prisma.WarehouseInclude;
+
+export type WarehouseListRow = Prisma.WarehouseGetPayload<{
+  include: typeof warehouseListInclude;
+}>;
+
+export async function listWarehouses(params: ListWarehousesParams) {
+  await enforce("warehouses:read");
+  const where: Prisma.WarehouseWhereInput = {
+    status: params.status === "archived" ? "ARCHIVED" : "ACTIVE",
+  };
+
+  if (params.q) {
+    where.OR = [
+      { name: { contains: params.q, mode: "insensitive" } },
+      { nameEn: { contains: params.q, mode: "insensitive" } },
+      { ref: { contains: params.q, mode: "insensitive" } },
+      { city: { contains: params.q, mode: "insensitive" } },
+    ];
+  }
+
+  const orderBy: Prisma.WarehouseOrderByWithRelationInput = params.sort
+    ? { [params.sort.field]: params.sort.dir }
+    : { createdAt: "desc" };
+
+  const [rows, total] = await prisma.$transaction([
+    prisma.warehouse.findMany({
+      where,
+      orderBy,
+      skip: offset(params),
+      take: params.pageSize,
+      include: warehouseListInclude,
+    }),
+    prisma.warehouse.count({ where }),
+  ]);
+
+  return { rows, total };
+}
+
+export async function getWarehouse(id: string) {
+  await enforce("warehouses:read");
+  return prisma.warehouse.findUnique({ where: { id } });
+}
+
+// Lightweight {id, ref, name} list for form dropdowns (transfer source/dest).
+export async function listWarehouseOptions() {
+  await enforce("warehouses:read");
+  return prisma.warehouse.findMany({
+    where: { status: "ACTIVE" },
+    orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+    select: { id: true, ref: true, name: true, isDefault: true },
+  });
+}
+
+// Next auto ref, exposed so the create form can pre-fill (and stay editable).
+export async function peekNextWarehouseRef(): Promise<string> {
+  await enforce("warehouses:create");
+  const last = await prisma.warehouse.findFirst({
+    orderBy: { ref: "desc" },
+    select: { ref: true },
+  });
+  return computeNextRef("W", last?.ref);
+}
+
+export async function createWarehouse(input: WarehouseInput) {
+  await enforce("warehouses:create");
+  return prisma.$transaction(async (tx) => {
+    const ref = input.ref?.trim() ? input.ref.trim() : await nextWarehouseRef(tx);
+    // At most one default warehouse — clear the others when this one claims it.
+    if (input.isDefault) {
+      await tx.warehouse.updateMany({ where: { isDefault: true }, data: { isDefault: false } });
+    }
+    return tx.warehouse.create({ data: { ref, ...toWarehouseData(input) } });
+  });
+}
+
+export async function updateWarehouse(id: string, input: WarehouseInput) {
+  await enforce("warehouses:update");
+  return prisma.$transaction(async (tx) => {
+    if (input.isDefault) {
+      await tx.warehouse.updateMany({
+        where: { isDefault: true, id: { not: id } },
+        data: { isDefault: false },
+      });
+    }
+    return tx.warehouse.update({
+      where: { id },
+      data: {
+        ...(input.ref?.trim() ? { ref: input.ref.trim() } : {}),
+        ...toWarehouseData(input),
+      },
+    });
+  });
+}
+
+export async function archiveWarehouse(id: string) {
+  await enforce("warehouses:archive");
+  return prisma.warehouse.update({
+    where: { id },
+    data: { status: "ARCHIVED", isDefault: false },
+  });
+}
+
+export async function restoreWarehouse(id: string) {
+  await enforce("warehouses:archive");
+  return prisma.warehouse.update({ where: { id }, data: { status: "ACTIVE" } });
+}
+
+function toWarehouseData(input: WarehouseInput) {
+  return {
+    name: input.name ?? "",
+    nameEn: input.nameEn ?? null,
+    isDefault: input.isDefault,
+    addressLine1: input.addressLine1 ?? null,
+    addressLine2: input.addressLine2 ?? null,
+    city: input.city ?? null,
+    state: input.state ?? null,
+    country: input.country?.toUpperCase() ?? null,
+    note: input.note ?? null,
+  };
+}
+
+// --- Stock levels & movements (reads) ---------------------------------------
+
+const stockLevelInclude = {
+  product: {
+    select: {
+      id: true,
+      ref: true,
+      label: true,
+      unit: true,
+      oemNumber: true,
+      costPrice: true,
+      sellPrice: true,
+      currency: true,
+      manufacturer: { select: { name: true } },
+      categories: { select: { category: { select: { name: true } } } },
+    },
+  },
+  warehouse: { select: { id: true, ref: true, name: true } },
+} satisfies Prisma.StockLevelInclude;
+
+export type StockLevelRow = Prisma.StockLevelGetPayload<{
+  include: typeof stockLevelInclude;
+}>;
+
+// Current on-hand rows, filterable by warehouse and/or product. Zero-quantity
+// rows are kept (they carry history); callers can hide them if desired.
+export async function listStockLevels(
+  params: ListParams & { warehouseId?: string; productId?: string },
+) {
+  await enforce("stock:read");
+  const where: Prisma.StockLevelWhereInput = {};
+  if (params.warehouseId) where.warehouseId = params.warehouseId;
+  if (params.productId) where.productId = params.productId;
+  if (params.q) {
+    where.product = {
+      OR: [
+        { label: { contains: params.q, mode: "insensitive" } },
+        { ref: { contains: params.q, mode: "insensitive" } },
+        { oemNumber: { contains: params.q, mode: "insensitive" } },
+        { alternativeNumber: { contains: params.q, mode: "insensitive" } },
+        { manufacturer: { name: { contains: params.q, mode: "insensitive" } } },
+        {
+          categories: {
+            some: { category: { name: { contains: params.q, mode: "insensitive" } } },
+          },
+        },
+      ],
+    };
+  }
+
+  const [rows, total] = await prisma.$transaction([
+    prisma.stockLevel.findMany({
+      where,
+      orderBy: { updatedAt: "desc" },
+      skip: offset(params),
+      take: params.pageSize,
+      include: stockLevelInclude,
+    }),
+    prisma.stockLevel.count({ where }),
+  ]);
+
+  return { rows, total };
+}
+
+// Header stats for a warehouse: how many distinct products are stocked (qty > 0),
+// the combined quantity, and the quantity-weighted average purchase price. The
+// average uses Product.costPrice (the current cost) — per-movement unitCost will
+// drive true valuation once purchases exist. `currency` is set only when every
+// stocked product shares one; mixed currencies leave it null (caller shows a
+// plain number, since summing across currencies would be meaningless).
+export async function getWarehouseStockSummary(warehouseId: string) {
+  await enforce("stock:read");
+  const levels = await prisma.stockLevel.findMany({
+    where: { warehouseId, quantity: { gt: 0 } },
+    select: {
+      quantity: true,
+      product: { select: { costPrice: true, currency: true } },
+    },
+  });
+
+  let totalQuantity = new Prisma.Decimal(0);
+  let totalCost = new Prisma.Decimal(0);
+  const currencies = new Set<string>();
+  for (const l of levels) {
+    totalQuantity = totalQuantity.plus(l.quantity);
+    if (l.product.costPrice != null) {
+      totalCost = totalCost.plus(l.product.costPrice.times(l.quantity));
+    }
+    currencies.add(l.product.currency);
+  }
+
+  const avgPurchasePrice = totalQuantity.greaterThan(0)
+    ? totalCost.dividedBy(totalQuantity)
+    : new Prisma.Decimal(0);
+
+  return {
+    productCount: levels.length,
+    totalQuantity,
+    totalCost,
+    avgPurchasePrice,
+    currency: currencies.size === 1 ? [...currencies][0] : null,
+  };
+}
+
+// Total on-hand quantity of a product across every warehouse — the figure the
+// global low-stock threshold (Product.minStock) is compared against.
+export async function getProductTotalStock(productId: string): Promise<Prisma.Decimal> {
+  await enforce("stock:read");
+  const agg = await prisma.stockLevel.aggregate({
+    where: { productId },
+    _sum: { quantity: true },
+  });
+  return agg._sum.quantity ?? new Prisma.Decimal(0);
+}
+
+// Per-warehouse stock breakdown for one product, plus its total — used by the
+// product detail stock section (and the hover tooltip). Zero rows are kept.
+export async function getProductStockBreakdown(productId: string) {
+  await enforce("stock:read");
+  const levels = await prisma.stockLevel.findMany({
+    where: { productId },
+    orderBy: { warehouse: { name: "asc" } },
+    select: {
+      quantity: true,
+      warehouse: { select: { id: true, ref: true, name: true } },
+    },
+  });
+  const total = levels.reduce(
+    (sum, l) => sum.plus(l.quantity),
+    new Prisma.Decimal(0),
+  );
+  return { levels, total };
+}
+
+// Lightweight {id, ref, label} list for the receive/adjust dialogs' product picker.
+export async function listProductOptions() {
+  await enforce("stock:read");
+  return prisma.product.findMany({
+    where: { status: "ACTIVE" },
+    orderBy: { label: "asc" },
+    select: { id: true, ref: true, label: true },
+  });
+}
+
+// All active products with their per-warehouse stock, for the transfer picker.
+// The client filters/searches this set; quantities are Decimals the page must
+// flatten to strings before crossing to the client.
+export async function listProductsWithStock() {
+  await enforce("stock:transfer");
+  return prisma.product.findMany({
+    where: { status: "ACTIVE" },
+    orderBy: { label: "asc" },
+    select: {
+      id: true,
+      ref: true,
+      label: true,
+      unit: true,
+      oemNumber: true,
+      alternativeNumber: true,
+      manufacturer: { select: { name: true } },
+      stockLevels: { select: { warehouseId: true, quantity: true } },
+    },
+  });
+}
+
+const movementInclude = {
+  product: { select: { id: true, ref: true, label: true } },
+  warehouse: { select: { id: true, ref: true, name: true } },
+} satisfies Prisma.StockMovementInclude;
+
+export type MovementRow = Prisma.StockMovementGetPayload<{
+  include: typeof movementInclude;
+}>;
+
+// The append-only audit trail, newest first, filterable by product/warehouse/type.
+export async function listMovements(
+  params: ListParams & {
+    warehouseId?: string;
+    productId?: string;
+    type?: StockMovementType;
+  },
+) {
+  await enforce("stock:read");
+  const where: Prisma.StockMovementWhereInput = {};
+  if (params.warehouseId) where.warehouseId = params.warehouseId;
+  if (params.productId) where.productId = params.productId;
+  if (params.type) where.type = params.type;
+  if (params.q) {
+    where.product = {
+      OR: [
+        { label: { contains: params.q, mode: "insensitive" } },
+        { ref: { contains: params.q, mode: "insensitive" } },
+      ],
+    };
+  }
+
+  const [rows, total] = await prisma.$transaction([
+    prisma.stockMovement.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: offset(params),
+      take: params.pageSize,
+      include: movementInclude,
+    }),
+    prisma.stockMovement.count({ where }),
+  ]);
+
+  return { rows, total };
+}
+
+// --- Stock operations (writes) ----------------------------------------------
+
+// The one place a stock count ever changes. Runs inside a caller transaction:
+// upserts the running balance and writes the immutable ledger row atomically.
+// Rejects any move that would drive the balance negative (business rule: you
+// can't ship what you don't have). Returns the created movement.
+type MovementArgs = {
+  productId: string;
+  warehouseId: string;
+  type: StockMovementType;
+  qtyDelta: Prisma.Decimal; // signed
+  unitCost?: Prisma.Decimal | null;
+  sourceType?: string | null;
+  sourceId?: string | null;
+  transferId?: string | null;
+  reason?: string | null;
+  userId?: string | null;
+};
+
+async function applyMovement(tx: Prisma.TransactionClient, args: MovementArgs) {
+  const level = await tx.stockLevel.findUnique({
+    where: { productId_warehouseId: { productId: args.productId, warehouseId: args.warehouseId } },
+    select: { quantity: true },
+  });
+  const current = level?.quantity ?? new Prisma.Decimal(0);
+  const qtyAfter = current.plus(args.qtyDelta);
+  if (qtyAfter.lessThan(0)) throw new StockError("INSUFFICIENT_STOCK");
+
+  await tx.stockLevel.upsert({
+    where: { productId_warehouseId: { productId: args.productId, warehouseId: args.warehouseId } },
+    create: { productId: args.productId, warehouseId: args.warehouseId, quantity: qtyAfter },
+    update: { quantity: qtyAfter },
+  });
+
+  return tx.stockMovement.create({
+    data: {
+      productId: args.productId,
+      warehouseId: args.warehouseId,
+      type: args.type,
+      qtyDelta: args.qtyDelta,
+      qtyAfter,
+      unitCost: args.unitCost ?? null,
+      sourceType: args.sourceType ?? null,
+      sourceId: args.sourceId ?? null,
+      transferId: args.transferId ?? null,
+      reason: args.reason ?? null,
+      userId: args.userId ?? null,
+    },
+  });
+}
+
+// Receive stock into a warehouse from a vendor (PURCHASE_IN) or as an opening
+// balance (INITIAL). `unitCost` is captured on the movement for later valuation.
+export async function receiveStock(input: ReceiveStockInput) {
+  await enforce("stock:adjust");
+  const user = await getCurrentUser();
+  return prisma.$transaction((tx) =>
+    applyMovement(tx, {
+      productId: input.productId,
+      warehouseId: input.warehouseId,
+      type: input.initial ? "INITIAL" : "PURCHASE_IN",
+      qtyDelta: new Prisma.Decimal(input.quantity),
+      unitCost: input.unitCost != null ? new Prisma.Decimal(input.unitCost) : null,
+      sourceType: "MANUAL",
+      reason: input.reason ?? null,
+      userId: user?.id ?? null,
+    }),
+  );
+}
+
+// Manual correction — a signed delta (damage, loss, recount). A negative delta
+// larger than the on-hand quantity is rejected by applyMovement.
+export async function adjustStock(input: AdjustStockInput) {
+  await enforce("stock:adjust");
+  const user = await getCurrentUser();
+  return prisma.$transaction((tx) =>
+    applyMovement(tx, {
+      productId: input.productId,
+      warehouseId: input.warehouseId,
+      type: "ADJUSTMENT",
+      qtyDelta: new Prisma.Decimal(input.quantity),
+      sourceType: "MANUAL",
+      reason: input.reason ?? null,
+      userId: user?.id ?? null,
+    }),
+  );
+}
+
+// Move one-or-more products from one warehouse to another. Writes the transfer
+// header, its lines, and an OUT+IN movement pair per line — all atomically, so
+// a shortfall on any line rolls the whole transfer back.
+export async function createTransfer(input: TransferInput) {
+  await enforce("stock:transfer");
+  if (input.fromWarehouseId === input.toWarehouseId) {
+    throw new StockError("SAME_WAREHOUSE");
+  }
+  const user = await getCurrentUser();
+
+  return prisma.$transaction(async (tx) => {
+    const ref = input.ref?.trim() ? input.ref.trim() : await nextTransferRef(tx);
+    const transfer = await tx.stockTransfer.create({
+      data: {
+        ref,
+        fromWarehouseId: input.fromWarehouseId,
+        toWarehouseId: input.toWarehouseId,
+        note: input.note ?? null,
+        userId: user?.id ?? null,
+        lines: {
+          create: input.lines.map((line) => ({
+            productId: line.productId,
+            quantity: new Prisma.Decimal(line.quantity),
+          })),
+        },
+      },
+    });
+
+    for (const line of input.lines) {
+      const qty = new Prisma.Decimal(line.quantity);
+      // OUT of source first, so an insufficient balance aborts before the IN.
+      await applyMovement(tx, {
+        productId: line.productId,
+        warehouseId: input.fromWarehouseId,
+        type: "TRANSFER_OUT",
+        qtyDelta: qty.negated(),
+        sourceType: "TRANSFER",
+        sourceId: transfer.id,
+        transferId: transfer.id,
+        userId: user?.id ?? null,
+      });
+      await applyMovement(tx, {
+        productId: line.productId,
+        warehouseId: input.toWarehouseId,
+        type: "TRANSFER_IN",
+        qtyDelta: qty,
+        sourceType: "TRANSFER",
+        sourceId: transfer.id,
+        transferId: transfer.id,
+        userId: user?.id ?? null,
+      });
+    }
+
+    return transfer;
+  });
+}
+
+// --- Ref generation ---------------------------------------------------------
+
+// Sequential human ref (e.g. W0001 / T0001), zero-padded to 4 so a lexicographic
+// max equals the numeric max. Runs inside the create transaction; the `@unique`
+// on `ref` is the backstop against a race.
+function computeNextRef(prefix: string, last: string | null | undefined): string {
+  const n = last ? parseInt(last.replace(/\D/g, ""), 10) || 0 : 0;
+  return `${prefix}${String(n + 1).padStart(4, "0")}`;
+}
+
+async function nextWarehouseRef(tx: Prisma.TransactionClient): Promise<string> {
+  const last = await tx.warehouse.findFirst({
+    orderBy: { ref: "desc" },
+    select: { ref: true },
+  });
+  return computeNextRef("W", last?.ref);
+}
+
+async function nextTransferRef(tx: Prisma.TransactionClient): Promise<string> {
+  const last = await tx.stockTransfer.findFirst({
+    orderBy: { ref: "desc" },
+    select: { ref: true },
+  });
+  return computeNextRef("T", last?.ref);
+}

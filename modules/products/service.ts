@@ -1,0 +1,398 @@
+import "server-only";
+import { Prisma, type ProductNature, type BoxType } from "@/lib/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
+import { offset, type ListParams } from "@/lib/list-params";
+import { enforce } from "@/lib/rbac/enforce";
+import type { ProductInput, CategoryInput, ManufacturerInput } from "./schema";
+
+// Columns the list may be sorted by (see the sort allowlist contract in §8).
+export const PRODUCT_SORTABLE = [
+  "ref",
+  "label",
+  "sellPrice",
+  "retailPrice",
+  "createdAt",
+] as const;
+
+// Manufacturers list (flat) sort allowlist.
+export const MANUFACTURER_SORTABLE = ["name", "country", "createdAt"] as const;
+
+export type ProductStatusFilter = "active" | "archived";
+
+export type ListProductsParams = ListParams & {
+  status?: ProductStatusFilter;
+  category?: string;
+  nature?: string;
+};
+
+// Rows carry the manufacturer name for the list; detail also pulls categories.
+const listInclude = { manufacturer: true } satisfies Prisma.ProductInclude;
+const detailInclude = {
+  manufacturer: true,
+  categories: { include: { category: true } },
+} satisfies Prisma.ProductInclude;
+
+export type ProductListRow = Prisma.ProductGetPayload<{ include: typeof listInclude }>;
+export type ProductDetail = Prisma.ProductGetPayload<{ include: typeof detailInclude }>;
+
+// The authoritative read/write path. Business logic + RBAC live here; queries,
+// actions and pages are thin wrappers. Each function starts with
+// `enforce("products:<action>")` so access can't be bypassed.
+
+export async function listProducts(params: ListProductsParams) {
+  await enforce("products:read");
+  const where: Prisma.ProductWhereInput = {
+    status: params.status === "archived" ? "ARCHIVED" : "ACTIVE",
+  };
+
+  if (params.category) where.categories = { some: { categoryId: params.category } };
+  if (params.nature) where.nature = params.nature as ProductNature;
+
+  if (params.q) {
+    where.OR = [
+      { label: { contains: params.q, mode: "insensitive" } },
+      { labelEn: { contains: params.q, mode: "insensitive" } },
+      { ref: { contains: params.q, mode: "insensitive" } },
+      { alternativeNumber: { contains: params.q, mode: "insensitive" } },
+      { oemNumber: { contains: params.q, mode: "insensitive" } },
+      { barcode: { contains: params.q, mode: "insensitive" } },
+      { carName: { contains: params.q, mode: "insensitive" } },
+    ];
+  }
+
+  const orderBy: Prisma.ProductOrderByWithRelationInput = params.sort
+    ? { [params.sort.field]: params.sort.dir }
+    : { createdAt: "desc" };
+
+  const [rows, total] = await prisma.$transaction([
+    prisma.product.findMany({
+      where,
+      orderBy,
+      skip: offset(params),
+      take: params.pageSize,
+      include: listInclude,
+    }),
+    prisma.product.count({ where }),
+  ]);
+
+  return { rows, total };
+}
+
+export async function getProduct(id: string): Promise<ProductDetail | null> {
+  await enforce("products:read");
+  return prisma.product.findUnique({ where: { id }, include: detailInclude });
+}
+
+// Summary counts for the dashboard / list headers.
+export async function getProductStats() {
+  await enforce("products:read");
+  const [total, forSale, forPurchase, archived] = await prisma.$transaction([
+    prisma.product.count({ where: { status: "ACTIVE" } }),
+    prisma.product.count({ where: { status: "ACTIVE", forSale: true } }),
+    prisma.product.count({ where: { status: "ACTIVE", forPurchase: true } }),
+    prisma.product.count({ where: { status: "ARCHIVED" } }),
+  ]);
+  return { total, forSale, forPurchase, archived };
+}
+
+// Next auto ref, exposed so the create form can pre-fill (and stay editable).
+export async function peekNextProductRef(): Promise<string> {
+  await enforce("products:create");
+  const last = await prisma.product.findFirst({
+    orderBy: { ref: "desc" },
+    select: { ref: true },
+  });
+  return computeNextRef(last?.ref);
+}
+
+export async function createProduct(input: ProductInput) {
+  await enforce("products:create");
+  return prisma.$transaction(async (tx) => {
+    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx);
+    return tx.product.create({
+      data: {
+        ref,
+        ...toData(input),
+        ...(input.manufacturerId
+          ? { manufacturer: { connect: { id: input.manufacturerId } } }
+          : {}),
+        categories: {
+          create: input.categoryIds.map((categoryId) => ({
+            category: { connect: { id: categoryId } },
+          })),
+        },
+      },
+    });
+  });
+}
+
+export async function updateProduct(id: string, input: ProductInput) {
+  await enforce("products:update");
+  return prisma.product.update({
+    where: { id },
+    data: {
+      ...(input.ref?.trim() ? { ref: input.ref.trim() } : {}),
+      ...toData(input),
+      manufacturer: input.manufacturerId
+        ? { connect: { id: input.manufacturerId } }
+        : { disconnect: true },
+      // Reset the join rows to exactly the submitted set.
+      categories: {
+        deleteMany: {},
+        create: input.categoryIds.map((categoryId) => ({
+          category: { connect: { id: categoryId } },
+        })),
+      },
+    },
+  });
+}
+
+export async function archiveProduct(id: string) {
+  await enforce("products:archive");
+  return prisma.product.update({ where: { id }, data: { status: "ARCHIVED" } });
+}
+
+export async function restoreProduct(id: string) {
+  await enforce("products:archive");
+  return prisma.product.update({ where: { id }, data: { status: "ACTIVE" } });
+}
+
+// Maps validated input to the persisted row. `ref` and `categories` are handled
+// by the callers; undefined optionals become explicit null so edits clear them.
+function toData(input: ProductInput) {
+  return {
+    label: input.label ?? "",
+    labelEn: input.labelEn ?? null,
+    description: input.description ?? null,
+    alternativeNumber: input.alternativeNumber ?? null,
+    oemNumber: input.oemNumber ?? null,
+    barcode: input.barcode ?? null,
+    forSale: input.forSale,
+    forPurchase: input.forPurchase,
+    nature: input.nature ?? null,
+    country: input.country?.toUpperCase() ?? null,
+    currency: input.currency,
+    sellPrice: input.sellPrice ?? null,
+    retailPrice: input.retailPrice ?? null,
+    costPrice: input.costPrice ?? null,
+    taxRate: input.taxRate ?? null,
+    unit: input.unit,
+    minStock: input.minStock ?? null,
+    maxStock: input.maxStock ?? null,
+    size: input.size ?? null,
+    sizeUnit: input.sizeUnit ?? null,
+    volume: input.volume ?? null,
+    volumeUnit: input.volumeUnit ?? null,
+    weight: input.weight ?? null,
+    weightUnit: input.weightUnit ?? null,
+    area: input.area ?? null,
+    areaUnit: input.areaUnit ?? null,
+    carName: input.carName ?? null,
+    position: input.position ?? null,
+    side: input.side ?? null,
+    boxType: (input.boxType ?? null) as BoxType | null,
+    notePublic: input.notePublic ?? null,
+    notePrivate: input.notePrivate ?? null,
+  };
+}
+
+// Sequential human ref (P0001, P0002, …), zero-padded to 4 so a lexicographic
+// max equals the numeric max. Runs inside the create transaction; the `@unique`
+// on `ref` is the backstop against a race.
+function computeNextRef(last: string | null | undefined): string {
+  const n = last ? parseInt(last.replace(/\D/g, ""), 10) || 0 : 0;
+  return `P${String(n + 1).padStart(4, "0")}`;
+}
+
+async function nextRef(tx: Prisma.TransactionClient): Promise<string> {
+  const last = await tx.product.findFirst({
+    orderBy: { ref: "desc" },
+    select: { ref: true },
+  });
+  return computeNextRef(last?.ref);
+}
+
+// --- Categories (hierarchical) ----------------------------------------------
+
+export type CategoryNode = {
+  id: string;
+  name: string;
+  nameEn: string | null;
+  parentId: string | null;
+  depth: number;
+  productCount: number;
+};
+
+// A category enriched for the admin table: its parent's name (or null at the
+// top level) and whether it has children — so the list can label each row as a
+// parent or a child without the reader inferring it from indentation alone.
+export type CategoryListRow = CategoryNode & {
+  parentName: string | null;
+  hasChildren: boolean;
+};
+
+// Flattened tree (pre-order) with a `depth` for indentation. Used by the list
+// filter, the product-form multi-select, and the categories admin page.
+export async function listCategoryTree(): Promise<CategoryNode[]> {
+  await enforce("products:read");
+  return buildCategoryTree();
+}
+
+// The categories admin table: the flattened tree enriched with parent names and
+// a leaf/branch flag, filtered by `q` and paginated. Order stays pre-order (tree
+// grouping) — hierarchy is also made explicit via the parent column, so the rows
+// read clearly even when a page boundary splits a parent from its children.
+export async function listCategories(
+  params: ListParams,
+): Promise<{ rows: CategoryListRow[]; total: number }> {
+  await enforce("products:read");
+  const tree = await buildCategoryTree();
+  const nameById = new Map(tree.map((n) => [n.id, n.name]));
+  const childCount = new Map<string, number>();
+  for (const n of tree) {
+    if (n.parentId) childCount.set(n.parentId, (childCount.get(n.parentId) ?? 0) + 1);
+  }
+
+  let rows: CategoryListRow[] = tree.map((n) => ({
+    ...n,
+    parentName: n.parentId ? nameById.get(n.parentId) ?? null : null,
+    hasChildren: (childCount.get(n.id) ?? 0) > 0,
+  }));
+
+  if (params.q) {
+    const q = params.q.toLowerCase();
+    rows = rows.filter(
+      (r) =>
+        r.name.toLowerCase().includes(q) ||
+        (r.nameEn?.toLowerCase().includes(q) ?? false),
+    );
+  }
+
+  const total = rows.length;
+  rows = rows.slice(offset(params), offset(params) + params.pageSize);
+  return { rows, total };
+}
+
+async function buildCategoryTree(): Promise<CategoryNode[]> {
+  const rows = await prisma.productCategory.findMany({
+    orderBy: { name: "asc" },
+    include: { _count: { select: { products: true } } },
+  });
+
+  const byParent = new Map<string | null, typeof rows>();
+  for (const row of rows) {
+    const key = row.parentId;
+    (byParent.get(key) ?? byParent.set(key, []).get(key)!).push(row);
+  }
+
+  const out: CategoryNode[] = [];
+  const walk = (parentId: string | null, depth: number) => {
+    for (const row of byParent.get(parentId) ?? []) {
+      out.push({
+        id: row.id,
+        name: row.name,
+        nameEn: row.nameEn,
+        parentId: row.parentId,
+        depth,
+        productCount: row._count.products,
+      });
+      walk(row.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return out;
+}
+
+export async function createCategory(input: CategoryInput) {
+  await enforce("product-categories:manage");
+  return prisma.productCategory.create({
+    data: {
+      name: input.name ?? "",
+      nameEn: input.nameEn ?? null,
+      parentId: input.parentId ?? null,
+    },
+  });
+}
+
+export async function updateCategory(id: string, input: CategoryInput) {
+  await enforce("product-categories:manage");
+  return prisma.productCategory.update({
+    where: { id },
+    data: {
+      name: input.name ?? "",
+      nameEn: input.nameEn ?? null,
+      // Guard against self-parenting.
+      parentId: input.parentId && input.parentId !== id ? input.parentId : null,
+    },
+  });
+}
+
+export async function deleteCategory(id: string) {
+  await enforce("product-categories:manage");
+  return prisma.productCategory.delete({ where: { id } });
+}
+
+// --- Manufacturers ----------------------------------------------------------
+
+const manufacturerListInclude = {
+  _count: { select: { products: true } },
+} satisfies Prisma.ManufacturerInclude;
+
+export type ManufacturerListRow = Prisma.ManufacturerGetPayload<{
+  include: typeof manufacturerListInclude;
+}>;
+
+export async function listManufacturers(params: ListParams) {
+  await enforce("products:read");
+  const where: Prisma.ManufacturerWhereInput = {};
+  if (params.q) {
+    where.OR = [
+      { name: { contains: params.q, mode: "insensitive" } },
+      { nameEn: { contains: params.q, mode: "insensitive" } },
+      { country: { contains: params.q, mode: "insensitive" } },
+    ];
+  }
+
+  const orderBy: Prisma.ManufacturerOrderByWithRelationInput = params.sort
+    ? { [params.sort.field]: params.sort.dir }
+    : { name: "asc" };
+
+  const [rows, total] = await prisma.$transaction([
+    prisma.manufacturer.findMany({
+      where,
+      orderBy,
+      skip: offset(params),
+      take: params.pageSize,
+      include: manufacturerListInclude,
+    }),
+    prisma.manufacturer.count({ where }),
+  ]);
+
+  return { rows, total };
+}
+
+// Lightweight {id, name} list for the product form's manufacturer dropdown.
+export async function listManufacturerOptions() {
+  await enforce("products:read");
+  return prisma.manufacturer.findMany({
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+}
+
+export async function createManufacturer(input: ManufacturerInput) {
+  await enforce("manufacturers:manage");
+  return prisma.manufacturer.create({
+    data: {
+      name: input.name ?? "",
+      nameEn: input.nameEn ?? null,
+      country: input.country?.toUpperCase() ?? null,
+      note: input.note ?? null,
+    },
+  });
+}
+
+export async function deleteManufacturer(id: string) {
+  await enforce("manufacturers:manage");
+  return prisma.manufacturer.delete({ where: { id } });
+}

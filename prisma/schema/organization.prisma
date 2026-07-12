@@ -1,0 +1,25 @@
+// ---------------------------------------------------------------------------
+// Organization — the single-row company profile. Org-wide configuration that
+// documents and future domains read: company identity for invoice headers and
+// the base currency amounts are expressed in. Always exactly one row, addressed
+// by the fixed id "org" and written via upsert.
+// ---------------------------------------------------------------------------
+
+model Organization {
+  id           String   @id @default("org")
+  name         String
+  legalName    String?
+  taxId        String?
+  email        String?
+  phone        String?
+  website      String?
+  addressLine1 String?
+  addressLine2 String?
+  city         String?
+  state        String?
+  postalCode   String?
+  country      String?
+  baseCurrency String   @default("LYD") // ISO 4217 — kept in step with DEFAULT_CURRENCY
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}

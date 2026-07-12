@@ -1,0 +1,59 @@
+import "dotenv/config";
+import { randomUUID } from "node:crypto";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { hashPassword } from "better-auth/crypto";
+import { PrismaClient } from "../lib/generated/prisma/client";
+
+// Static admin credentials. There is no public registration flow, so the
+// single admin account is provisioned here.
+const ADMIN_EMAIL = "admin@makhzan.local";
+const ADMIN_PASSWORD = "admin";
+const ADMIN_NAME = "Administrator";
+
+async function main() {
+  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
+  const prisma = new PrismaClient({ adapter });
+
+  const existing = await prisma.user.findUnique({
+    where: { email: ADMIN_EMAIL },
+  });
+
+  if (existing) {
+    console.log(`Admin user already exists: ${ADMIN_EMAIL}`);
+    await prisma.$disconnect();
+    return;
+  }
+
+  const userId = randomUUID();
+  // Better Auth's default credential hasher (scrypt) — matches what the
+  // email/password sign-in flow verifies against.
+  const passwordHash = await hashPassword(ADMIN_PASSWORD);
+
+  await prisma.user.create({
+    data: {
+      id: userId,
+      name: ADMIN_NAME,
+      email: ADMIN_EMAIL,
+      emailVerified: true,
+      accounts: {
+        create: {
+          id: randomUUID(),
+          accountId: userId,
+          providerId: "credential",
+          password: passwordHash,
+        },
+      },
+    },
+  });
+
+  console.log(`Seeded admin user:`);
+  console.log(`  email:    ${ADMIN_EMAIL}`);
+  console.log(`  password: ${ADMIN_PASSWORD}`);
+
+  await prisma.$disconnect();
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

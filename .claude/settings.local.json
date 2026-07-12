@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx prisma *)",
+      "Bash(node -e \"const p=require\\('./package.json'\\);console.log\\(JSON.stringify\\({dependencies:p.dependencies,devDependencies:p.devDependencies},null,2\\)\\)\")",
+      "Bash(npx shadcn@latest add dropdown-menu separator tooltip --yes)",
+      "Bash(npx tsc *)",
+      "Bash(npx next *)",
+      "Bash(echo \"started, pid $!\")",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\\\\n\" http://localhost:3000/login)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code} -> %{redirect_url}\\\\n\" http://localhost:3000/)",
+      "Bash(curl -s http://localhost:3000/login)",
+      "Bash(kill 80026)",
+      "Bash(pkill -f \"next dev\")",
+      "Bash(npx shadcn@latest add badge --yes)",
+      "Bash(npx tsx *)",
+      "Bash(npx eslint *)",
+      "Bash(echo \"=== exit $? ===\")",
+      "Bash(xargs ls -la)",
+      "Bash(python3 -)",
+      "Bash(echo \"EXIT=$?\")",
+      "Bash(graphify export *)",
+      "Bash(graphify query *)",
+      "Bash(graphify update *)",
+      "Bash(awk '/^  products: \\\\{/,/^  \\\\},/' lib/i18n/dictionaries/en.ts)",
+      "Bash(awk '/^  warehouses: \\\\{/{s=NR} s && /^  \\\\},$/{print s\"-\"NR; exit}' lib/i18n/dictionaries/en.ts)",
+      "Bash(echo \"---EXIT $?---\")",
+      "Bash(graphify explain *)"
+    ]
+  }
+}

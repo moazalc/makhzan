@@ -1,0 +1,126 @@
+import Link from "next/link";
+import type { Column } from "@/components/data-table/types";
+import { Badge } from "@/components/ui/badge";
+import { formatNumber } from "@/lib/format";
+import en from "@/lib/i18n/dictionaries/en";
+import ar from "@/lib/i18n/dictionaries/ar";
+import type { MovementRow } from "./service";
+
+const header = (key: keyof typeof en.warehouses.movements.columns) => ({
+  en: en.warehouses.movements.columns[key],
+  ar: ar.warehouses.movements.columns[key],
+});
+
+const typeLabel = (type: string, locale: "en" | "ar") =>
+  ((locale === "ar" ? ar : en).warehouses.movements.types as Record<string, string>)[
+    type
+  ] ?? type;
+
+// Positive deltas read green, negative red — the direction of the move at a glance.
+function signedDelta(value: unknown, locale: "en" | "ar") {
+  const n = Number(String(value));
+  const formatted = formatNumber(Math.abs(n), locale, { maximumFractionDigits: 3 });
+  const sign = n > 0 ? "+" : n < 0 ? "−" : "";
+  return { text: `${sign}${formatted}`, positive: n > 0, negative: n < 0 };
+}
+
+// Factory: the global movements page shows the warehouse column; the per-warehouse
+// tab hides it (context is already the warehouse).
+export function movementColumns({
+  showWarehouse,
+}: {
+  showWarehouse: boolean;
+}): Column<MovementRow>[] {
+  const cols: Column<MovementRow>[] = [
+    {
+      id: "date",
+      header: header("date"),
+      cell: (row, { locale }) => (
+        <span className="whitespace-nowrap text-xs text-muted-foreground">
+          {new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
+            dateStyle: "medium",
+            timeStyle: "short",
+          }).format(row.createdAt)}
+        </span>
+      ),
+    },
+    {
+      id: "product",
+      header: header("product"),
+      cell: (row) => (
+        <Link href={`/products/${row.product.id}`} className="hover:underline">
+          <span className="font-mono text-xs text-muted-foreground">{row.product.ref}</span>{" "}
+          {row.product.label}
+        </Link>
+      ),
+    },
+  ];
+
+  if (showWarehouse) {
+    cols.push({
+      id: "warehouse",
+      header: header("warehouse"),
+      cell: (row) => (
+        <Link
+          href={`/products/warehouses/${row.warehouse.id}`}
+          className="hover:underline"
+        >
+          {row.warehouse.name}
+        </Link>
+      ),
+    });
+  }
+
+  cols.push(
+    {
+      id: "type",
+      header: header("type"),
+      cell: (row, { locale }) => (
+        <Badge variant="outline" className="whitespace-nowrap">
+          {typeLabel(row.type, locale)}
+        </Badge>
+      ),
+    },
+    {
+      id: "delta",
+      header: header("delta"),
+      align: "end",
+      cell: (row, { locale }) => {
+        const d = signedDelta(row.qtyDelta, locale);
+        return (
+          <span
+            className={
+              "whitespace-nowrap tabular-nums font-medium " +
+              (d.positive
+                ? "text-emerald-600"
+                : d.negative
+                  ? "text-destructive"
+                  : "")
+            }
+          >
+            {d.text}
+          </span>
+        );
+      },
+    },
+    {
+      id: "after",
+      header: header("after"),
+      align: "end",
+      cell: (row, { locale }) => (
+        <span className="whitespace-nowrap tabular-nums text-muted-foreground">
+          {formatNumber(row.qtyAfter, locale, { maximumFractionDigits: 3 })}
+        </span>
+      ),
+    },
+    {
+      id: "reason",
+      header: header("reason"),
+      cell: (row) => (
+        <span className="text-xs text-muted-foreground">{row.reason ?? "—"}</span>
+      ),
+    },
+  );
+
+  return cols;
+}

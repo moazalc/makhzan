@@ -1,0 +1,51 @@
+// ---------------------------------------------------------------------------
+// Permission catalog — the SINGLE SOURCE OF TRUTH for RBAC.
+//
+// Keys follow `module:action`. This `as const` map is authoritative; the
+// `Permission` table is a *reflection* of it (see prisma/seed-rbac.ts), kept
+// only for FK integrity and the future role-admin UI. `enforce()` accepts a
+// `PermissionKey`, so referencing a permission that isn't declared here is a
+// compile error.
+//
+// Client-safe: no server-only imports. The nav descriptors and the client
+// shell reference these keys too.
+// ---------------------------------------------------------------------------
+
+export const PERMISSIONS = {
+  "dashboard:read": "View the dashboard",
+  "third-parties:read": "View third parties",
+  "third-parties:create": "Create third parties",
+  "third-parties:update": "Edit third parties",
+  "third-parties:archive": "Archive third parties",
+  "products:read": "View products",
+  "products:create": "Create products",
+  "products:update": "Edit products",
+  "products:archive": "Archive products",
+  "product-categories:manage": "Manage product categories",
+  "manufacturers:manage": "Manage manufacturers",
+  "warehouses:read": "View warehouses",
+  "warehouses:create": "Create warehouses",
+  "warehouses:update": "Edit warehouses",
+  "warehouses:archive": "Archive warehouses",
+  "stock:read": "View stock levels and movements",
+  "stock:adjust": "Receive stock and make manual adjustments",
+  "stock:transfer": "Transfer stock between warehouses",
+  "banking:read": "View bank accounts, ledgers and credit (الآجل)",
+  "banking:create": "Create bank accounts",
+  "banking:update": "Edit bank accounts",
+  "banking:archive": "Archive bank accounts",
+  "banking:transfer": "Transfer money between accounts",
+  "expenses:manage": "Record expenses and manage expense categories",
+  "salaries:manage": "Record salary payments",
+  "loans:manage": "Record and repay loans",
+  "roles:read": "View roles",
+  "roles:manage": "Create, edit and delete roles",
+  "users:read": "View users",
+  "users:manage": "Assign roles to users",
+  "organization:read": "View company settings",
+  "organization:manage": "Edit company settings",
+} as const;
+
+export type PermissionKey = keyof typeof PERMISSIONS;
+
+export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as PermissionKey[];

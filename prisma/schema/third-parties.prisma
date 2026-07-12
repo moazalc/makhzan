@@ -1,0 +1,67 @@
+// ---------------------------------------------------------------------------
+// Third Parties — customers and vendors in one entity (Dolibarr `societe`
+// equivalent). The backbone entity most other modules reference.
+// ---------------------------------------------------------------------------
+
+enum ThirdPartyKind {
+  COMPANY
+  INDIVIDUAL
+}
+
+enum ThirdPartyStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+model ThirdParty {
+  id   String @id @default(cuid())
+  code String @unique // auto-generated in service.ts (e.g. "C0001" / "V0012")
+
+  kind       ThirdPartyKind
+  isCustomer Boolean          @default(false)
+  isVendor   Boolean          @default(false)
+  status     ThirdPartyStatus @default(ACTIVE)
+
+  // identity
+  name        String
+  firstName   String? // INDIVIDUAL only
+  lastName    String?
+  displayName String?
+
+  // contact (primary)
+  email   String?
+  phone   String?
+  mobile  String?
+  website String?
+
+  // address (one per third party for now)
+  addressLine1 String?
+  addressLine2 String?
+  city         String?
+  state        String?
+  postalCode   String?
+  country      String? // ISO 3166-1 alpha-2
+
+  // commercial defaults
+  currency String? // ISO 4217, feeds Invoices later
+
+  // notes
+  notePublic  String?
+  notePrivate String?
+
+  // banking relations (back-references — this party as a counterparty)
+  bankTransactions AccountTransaction[]
+  creditBalances   CreditBalance[]
+  creditEntries    CreditEntry[]
+  expenses         Expense[]
+  loans            Loan[]
+
+  // audit
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@index([isCustomer])
+  @@index([isVendor])
+  @@index([status])
+}

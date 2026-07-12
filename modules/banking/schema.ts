@@ -1,0 +1,240 @@
+import { z } from "zod";
+import { CURRENCY_CODES } from "@/lib/currencies";
+
+// Validation for the banking module, imported by Server Actions (authoritative)
+// and available to client forms. Error messages are short CODES the UI maps to
+// localized strings (see banking.errors). Mirrors the warehouses schema style.
+
+// Trim, and treat empty strings as "not provided".
+const text = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" ? undefined : v));
+
+// A required, strictly-positive money amount (rejects "", "0", "0.00", negatives).
+const money = z
+  .string()
+  .trim()
+  .regex(/^\d+(\.\d+)?$/, { message: "INVALID_NUMBER" })
+  .refine((v) => Number(v) > 0, { message: "MUST_BE_POSITIVE" });
+
+// Optional non-negative money (empty → undefined; e.g. opening balance).
+const moneyOptional = text.optional().pipe(
+  z
+    .string()
+    .regex(/^\d+(\.\d+)?$/, { message: "INVALID_NUMBER" })
+    .optional(),
+);
+
+// Optional positive rate (empty → undefined; required at the service layer only
+// for cross-currency transfers).
+const rateOptional = text.optional().pipe(
+  z
+    .string()
+    .regex(/^\d+(\.\d+)?$/, { message: "INVALID_NUMBER" })
+    .refine((v) => Number(v) > 0, { message: "MUST_BE_POSITIVE" })
+    .optional(),
+);
+
+const currency = z.enum(CURRENCY_CODES, { message: "REQUIRED" });
+const accountType = z.enum(["CASH", "CURRENT", "SAVINGS"]).default("CASH");
+const direction = z.enum(["RECEIVABLE", "PAYABLE"], { message: "REQUIRED" });
+
+// --- Bank account CRUD ------------------------------------------------------
+
+export const bankAccountInputSchema = z
+  .object({
+    ref: text.optional(),
+    name: text.optional(), // required (Arabic) — checked below
+    nameEn: text.optional(),
+    type: accountType,
+    currency,
+    isDefault: z.boolean().default(false),
+    openingBalance: moneyOptional,
+    bankName: text.optional(),
+    accountNumber: text.optional(),
+    iban: text.optional(),
+    note: text.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.name) {
+      ctx.addIssue({ code: "custom", path: ["name"], message: "REQUIRED" });
+    }
+  });
+export type BankAccountInput = z.infer<typeof bankAccountInputSchema>;
+
+// --- Transfer ---------------------------------------------------------------
+
+export const transferInputSchema = z
+  .object({
+    fromAccountId: z.string().min(1, { message: "REQUIRED" }),
+    toAccountId: z.string().min(1, { message: "REQUIRED" }),
+    fromAmount: money,
+    rate: rateOptional, // required by the service when currencies differ
+    date: text.optional(),
+    note: text.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.fromAccountId && data.fromAccountId === data.toAccountId) {
+      ctx.addIssue({ code: "custom", path: ["toAccountId"], message: "SAME_ACCOUNT" });
+    }
+  });
+export type TransferInput = z.infer<typeof transferInputSchema>;
+
+// --- Expense category -------------------------------------------------------
+
+export const expenseCategoryInputSchema = z
+  .object({
+    name: text.optional(),
+    nameEn: text.optional(),
+    note: text.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.name) {
+      ctx.addIssue({ code: "custom", path: ["name"], message: "REQUIRED" });
+    }
+  });
+export type ExpenseCategoryInput = z.infer<typeof expenseCategoryInputSchema>;
+
+// --- Expense (cash or on-credit) --------------------------------------------
+
+export const expenseInputSchema = z
+  .object({
+    categoryId: z.string().min(1, { message: "REQUIRED" }),
+    vendorId: text.optional(),
+    accountId: text.optional(),
+    amount: money,
+    currency,
+    onCredit: z.boolean().default(false),
+    date: text.optional(),
+    note: text.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.onCredit) {
+      // On credit needs a known vendor to owe.
+      if (!data.vendorId) {
+        ctx.addIssue({ code: "custom", path: ["vendorId"], message: "VENDOR_REQUIRED" });
+      }
+    } else if (!data.accountId) {
+      // Cash needs a paying account.
+      ctx.addIssue({ code: "custom", path: ["accountId"], message: "REQUIRED" });
+    }
+  });
+export type ExpenseInput = z.infer<typeof expenseInputSchema>;
+
+// --- Salary -----------------------------------------------------------------
+
+export const salaryInputSchema = z.object({
+  payeeName: z.string().trim().min(1, { message: "REQUIRED" }),
+  accountId: z.string().min(1, { message: "REQUIRED" }),
+  amount: money,
+  period: text.optional(),
+  date: text.optional(),
+  note: text.optional(),
+});
+export type SalaryInput = z.infer<typeof salaryInputSchema>;
+
+// --- Loan + repayment -------------------------------------------------------
+
+export const loanInputSchema = z.object({
+  counterpartyId: z.string().min(1, { message: "REQUIRED" }),
+  direction,
+  currency,
+  principal: money,
+  accountId: text.optional(), // optional cash leg
+  date: text.optional(),
+  note: text.optional(),
+});
+export type LoanInput = z.infer<typeof loanInputSchema>;
+
+export const loanRepaymentInputSchema = z.object({
+  amount: money,
+  accountId: text.optional(),
+  date: text.optional(),
+  note: text.optional(),
+});
+export type LoanRepaymentInput = z.infer<typeof loanRepaymentInputSchema>;
+
+// --- FormData readers -------------------------------------------------------
+
+const str = (fd: FormData, key: string) => (fd.get(key) as string | null) ?? "";
+
+export function accountFormToRaw(fd: FormData) {
+  return {
+    ref: str(fd, "ref"),
+    name: str(fd, "name"),
+    nameEn: str(fd, "nameEn"),
+    type: str(fd, "type") || "CASH",
+    currency: str(fd, "currency"),
+    isDefault: fd.get("isDefault") === "on",
+    openingBalance: str(fd, "openingBalance"),
+    bankName: str(fd, "bankName"),
+    accountNumber: str(fd, "accountNumber"),
+    iban: str(fd, "iban"),
+    note: str(fd, "note"),
+  };
+}
+
+export function transferFormToRaw(fd: FormData) {
+  return {
+    fromAccountId: str(fd, "fromAccountId"),
+    toAccountId: str(fd, "toAccountId"),
+    fromAmount: str(fd, "fromAmount"),
+    rate: str(fd, "rate"),
+    date: str(fd, "date"),
+    note: str(fd, "note"),
+  };
+}
+
+export function expenseCategoryFormToRaw(fd: FormData) {
+  return {
+    name: str(fd, "name"),
+    nameEn: str(fd, "nameEn"),
+    note: str(fd, "note"),
+  };
+}
+
+export function expenseFormToRaw(fd: FormData) {
+  return {
+    categoryId: str(fd, "categoryId"),
+    vendorId: str(fd, "vendorId"),
+    accountId: str(fd, "accountId"),
+    amount: str(fd, "amount"),
+    currency: str(fd, "currency"),
+    onCredit: fd.get("onCredit") === "on",
+    date: str(fd, "date"),
+    note: str(fd, "note"),
+  };
+}
+
+export function salaryFormToRaw(fd: FormData) {
+  return {
+    payeeName: str(fd, "payeeName"),
+    accountId: str(fd, "accountId"),
+    amount: str(fd, "amount"),
+    period: str(fd, "period"),
+    date: str(fd, "date"),
+    note: str(fd, "note"),
+  };
+}
+
+export function loanFormToRaw(fd: FormData) {
+  return {
+    counterpartyId: str(fd, "counterpartyId"),
+    direction: str(fd, "direction"),
+    currency: str(fd, "currency"),
+    principal: str(fd, "principal"),
+    accountId: str(fd, "accountId"),
+    date: str(fd, "date"),
+    note: str(fd, "note"),
+  };
+}
+
+export function loanRepaymentFormToRaw(fd: FormData) {
+  return {
+    amount: str(fd, "amount"),
+    accountId: str(fd, "accountId"),
+    date: str(fd, "date"),
+    note: str(fd, "note"),
+  };
+}
