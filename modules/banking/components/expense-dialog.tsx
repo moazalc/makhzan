@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Pencil } from "lucide-react";
 import { useDict, useI18n } from "@/components/providers/i18n-provider";
 import { toast } from "@/components/ui/toast";
 import {
@@ -18,59 +18,74 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
-import { CurrencySelect } from "@/components/ui/currency-select";
-import { createExpenseAction, type DialogFormState } from "../actions";
+import { createExpenseAction, updateExpenseAction, type DialogFormState } from "../actions";
 import type { AccountOption } from "./transfer-form";
-import type { CounterpartyOption } from "./loan-form";
 
 type Category = { id: string; name: string; nameEn: string | null };
 
+// Defaults for the edit mode. Absent → create mode.
+export type ExpenseInitial = {
+  id: string;
+  categoryId: string;
+  accountId: string;
+  amount: string;
+  date: string;
+  note: string;
+};
+
 export function ExpenseDialog({
   categories,
-  vendors,
   accounts,
+  expense,
 }: {
   categories: Category[];
-  vendors: CounterpartyOption[];
   accounts: AccountOption[];
+  expense?: ExpenseInitial;
 }) {
   const dict = useDict();
   const { locale } = useI18n();
-  const t = dict.banking;
+  const t = dict.banking.expense;
+  const isEdit = !!expense;
   const [open, setOpen] = useState(false);
-  const [onCredit, setOnCredit] = useState(false);
-  const [state, formAction, pending] = useActionState<DialogFormState, FormData>(
-    createExpenseAction,
-    {},
-  );
+  const action = isEdit
+    ? updateExpenseAction.bind(null, expense!.id)
+    : createExpenseAction;
+  const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
 
   useEffect(() => {
     if (state.ok && !handled.current) {
       handled.current = true;
       setOpen(false);
-      toast.success(t.expense.success);
+      toast.success(t.success);
     }
     if (!state.ok) handled.current = false;
-  }, [state.ok, t.expense.success]);
+  }, [state.ok, t.success]);
 
   const err = (field: string) => {
     const code = state.errors?.[field]?.[0];
     if (!code) return undefined;
-    return (t.errors as Record<string, string>)[code] ?? code;
+    return (dict.banking.errors as Record<string, string>)[code] ?? code;
   };
   const formError = err("_form");
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button size="sm" />}>
-        <Plus />
-        {t.expense.new}
+      <DialogTrigger
+        render={
+          isEdit ? (
+            <Button size="sm" variant="outline" />
+          ) : (
+            <Button size="sm" />
+          )
+        }
+      >
+        {isEdit ? <Pencil /> : <Plus />}
+        {isEdit ? dict.banking.actions.edit : t.new}
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t.expense.newTitle}</DialogTitle>
+          <DialogTitle>{isEdit ? t.editTitle : t.newTitle}</DialogTitle>
         </DialogHeader>
 
         <form action={formAction} className="space-y-4">
@@ -81,8 +96,8 @@ export function ExpenseDialog({
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="exp-category">{t.expense.category}</Label>
-            <Select id="exp-category" name="categoryId" defaultValue="">
+            <Label htmlFor="exp-category">{t.category}</Label>
+            <Select id="exp-category" name="categoryId" defaultValue={expense?.categoryId ?? ""}>
               <option value="" disabled>
                 —
               </option>
@@ -97,61 +112,26 @@ export function ExpenseDialog({
             )}
           </div>
 
-          <Label className="flex items-center gap-2 font-normal">
-            <Checkbox
-              name="onCredit"
-              value="on"
-              checked={onCredit}
-              onCheckedChange={(v) => setOnCredit(v === true)}
-            />
-            {t.expense.onCredit}
-          </Label>
-
           <div className="space-y-2">
-            <Label htmlFor="exp-vendor">{t.expense.vendor}</Label>
-            <Select id="exp-vendor" name="vendorId" defaultValue="">
-              <option value="">—</option>
-              {vendors.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.code} · {v.name}
+            <Label htmlFor="exp-account">{t.account}</Label>
+            <Select id="exp-account" name="accountId" defaultValue={expense?.accountId ?? ""}>
+              <option value="" disabled>
+                —
+              </option>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} ({a.currency})
                 </option>
               ))}
             </Select>
-            {err("vendorId") && (
-              <p className="text-sm text-destructive">{err("vendorId")}</p>
+            {err("accountId") && (
+              <p className="text-sm text-destructive">{err("accountId")}</p>
             )}
           </div>
 
-          {onCredit ? (
-            <div className="space-y-2">
-              <Label htmlFor="exp-currency">{t.expense.currency}</Label>
-              <CurrencySelect id="exp-currency" name="currency" defaultValue="LYD" />
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <Label htmlFor="exp-account">{t.expense.account}</Label>
-              <Select id="exp-account" name="accountId" defaultValue="">
-                <option value="" disabled>
-                  —
-                </option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.currency})
-                  </option>
-                ))}
-              </Select>
-              {/* currency is derived from the account server-side; keep a hidden
-                  default so the required field is always present */}
-              <input type="hidden" name="currency" value="LYD" />
-              {err("accountId") && (
-                <p className="text-sm text-destructive">{err("accountId")}</p>
-              )}
-            </div>
-          )}
-
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="exp-amount">{t.expense.amount}</Label>
+              <Label htmlFor="exp-amount">{t.amount}</Label>
               <Input
                 id="exp-amount"
                 name="amount"
@@ -159,20 +139,21 @@ export function ExpenseDialog({
                 inputMode="decimal"
                 className="text-end tabular-nums"
                 autoComplete="off"
+                defaultValue={expense?.amount ?? ""}
               />
               {err("amount") && (
                 <p className="text-sm text-destructive">{err("amount")}</p>
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="exp-date">{t.expense.date}</Label>
-              <Input id="exp-date" name="date" type="date" />
+              <Label htmlFor="exp-date">{t.date}</Label>
+              <Input id="exp-date" name="date" type="date" defaultValue={expense?.date ?? ""} />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="exp-note">{t.expense.note}</Label>
-            <Textarea id="exp-note" name="note" rows={2} />
+            <Label htmlFor="exp-note">{t.note}</Label>
+            <Textarea id="exp-note" name="note" rows={2} defaultValue={expense?.note ?? ""} />
           </div>
 
           <DialogFooter>
@@ -180,7 +161,7 @@ export function ExpenseDialog({
               {dict.common.cancel}
             </DialogClose>
             <Button type="submit" disabled={pending}>
-              {t.expense.submit}
+              {t.submit}
             </Button>
           </DialogFooter>
         </form>

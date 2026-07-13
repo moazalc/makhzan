@@ -97,6 +97,26 @@ export type ExpenseCategory = Prisma.ExpenseCategoryModel
  */
 export type Expense = Prisma.ExpenseModel
 /**
+ * Model Employee
+ * 
+ */
+export type Employee = Prisma.EmployeeModel
+/**
+ * Model SalaryAdvance
+ * 
+ */
+export type SalaryAdvance = Prisma.SalaryAdvanceModel
+/**
+ * Model AdvanceRepayment
+ * 
+ */
+export type AdvanceRepayment = Prisma.AdvanceRepaymentModel
+/**
+ * Model Payslip
+ * 
+ */
+export type Payslip = Prisma.PayslipModel
+/**
  * Model SalaryPayment
  * 
  */

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { Badge } from "@/components/ui/badge";
 import { formatMoney } from "@/lib/format";
@@ -10,7 +11,15 @@ const header = (key: keyof typeof en.banking.expense.columns) => ({
   ar: ar.banking.expense.columns[key],
 });
 
-const creditLabel = { en: en.banking.expense.creditBadge, ar: ar.banking.expense.creditBadge };
+const statusLabel = (s: ExpenseRow["status"], locale: "en" | "ar") =>
+  (locale === "ar" ? ar : en).banking.expense.status[s];
+
+// UNPAID stands out (needs action); PARTIAL is in-progress; PAID is settled.
+const statusVariant: Record<ExpenseRow["status"], "destructive" | "outline" | "secondary"> = {
+  UNPAID: "destructive",
+  PARTIAL: "outline",
+  PAID: "secondary",
+};
 
 function dateCell(d: Date, locale: "en" | "ar") {
   return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
@@ -23,30 +32,25 @@ export const expenseColumns: Column<ExpenseRow>[] = [
     id: "ref",
     header: header("ref"),
     sortable: true,
-    cell: (row) => <span className="font-mono text-xs">{row.ref}</span>,
+    cell: (row) => (
+      <Link
+        href={`/banking/expenses/${row.id}`}
+        className="font-mono text-xs text-primary hover:underline"
+      >
+        {row.ref}
+      </Link>
+    ),
   },
   {
     id: "category",
     header: header("category"),
     cell: (row, { locale }) =>
-      (locale === "ar" ? row.category.name : row.category.nameEn ?? row.category.name),
-  },
-  {
-    id: "vendor",
-    header: header("vendor"),
-    cell: (row) => row.vendor?.name ?? <span className="text-muted-foreground">—</span>,
+      locale === "ar" ? row.category.name : row.category.nameEn ?? row.category.name,
   },
   {
     id: "account",
     header: header("account"),
-    cell: (row, { locale }) =>
-      row.onCredit ? (
-        <Badge variant="outline" className="text-[10px]">
-          {creditLabel[locale]}
-        </Badge>
-      ) : (
-        row.account?.name ?? <span className="text-muted-foreground">—</span>
-      ),
+    cell: (row) => row.account?.name ?? <span className="text-muted-foreground">—</span>,
   },
   {
     id: "amount",
@@ -57,6 +61,15 @@ export const expenseColumns: Column<ExpenseRow>[] = [
       <span className="tabular-nums font-medium">
         {formatMoney(row.amount, row.currency, locale)}
       </span>
+    ),
+  },
+  {
+    id: "status",
+    header: header("status"),
+    cell: (row, { locale }) => (
+      <Badge variant={statusVariant[row.status]} className="text-[10px]">
+        {statusLabel(row.status, locale)}
+      </Badge>
     ),
   },
   {

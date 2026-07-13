@@ -113,7 +113,7 @@ export function AccountForm({
         </Section>
       )}
 
-      {/* Opening balance is a create-time concept only. */}
+      {/* Opening balance (رصيد اول المدة) is a create-time concept only. */}
       {!initial && (
         <Section title={t.sections.opening}>
           <Field id="openingBalance" label={t.fields.openingBalance} error={err("openingBalance")}>
@@ -129,6 +129,45 @@ export function AccountForm({
           </Field>
         </Section>
       )}
+
+      <Section title={t.sections.limits}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            id="minAllowed"
+            label={t.fields.minAllowed}
+            hint={t.fields.minAllowedHint}
+            error={err("minAllowed")}
+          >
+            <Input
+              id="minAllowed"
+              name="minAllowed"
+              type="text"
+              inputMode="decimal"
+              className="text-end tabular-nums"
+              autoComplete="off"
+              placeholder="0.00"
+              defaultValue={initial?.minAllowed ?? ""}
+            />
+          </Field>
+          <Field
+            id="minThreshold"
+            label={t.fields.minThreshold}
+            hint={t.fields.minThresholdHint}
+            error={err("minThreshold")}
+          >
+            <Input
+              id="minThreshold"
+              name="minThreshold"
+              type="text"
+              inputMode="decimal"
+              className="text-end tabular-nums"
+              autoComplete="off"
+              placeholder="0.00"
+              defaultValue={initial?.minThreshold ?? ""}
+            />
+          </Field>
+        </div>
+      </Section>
 
       <Section title={t.sections.notes}>
         <Field id="note" label={t.fields.note}>

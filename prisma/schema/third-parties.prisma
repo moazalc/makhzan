@@ -53,7 +53,6 @@ model ThirdParty {
   bankTransactions AccountTransaction[]
   creditBalances   CreditBalance[]
   creditEntries    CreditEntry[]
-  expenses         Expense[]
   loans            Loan[]
 
   // audit

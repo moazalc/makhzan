@@ -25,7 +25,9 @@
       "Bash(awk '/^  products: \\\\{/,/^  \\\\},/' lib/i18n/dictionaries/en.ts)",
       "Bash(awk '/^  warehouses: \\\\{/{s=NR} s && /^  \\\\},$/{print s\"-\"NR; exit}' lib/i18n/dictionaries/en.ts)",
       "Bash(echo \"---EXIT $?---\")",
-      "Bash(graphify explain *)"
+      "Bash(graphify explain *)",
+      "Bash(awk NR>=600 && NR<=700 *)",
+      "Bash(awk '/^  banking: \\\\{/{b=1} b&&/errors: \\\\{/{f=1} f{print NR\": \"$0} f&&/\\\\},/{c++; if\\(c>=1\\){exit}}' lib/i18n/dictionaries/en.ts)"
     ]
   }
 }

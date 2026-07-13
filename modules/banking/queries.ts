@@ -8,11 +8,21 @@ import {
   listTransfers,
   listExpenseCategories,
   listExpenses,
-  listSalaries,
+  getExpense,
+  listEmployees,
+  getEmployee,
+  listEmployeeOptions,
+  listUnlinkedUserOptions,
+  listAdvances,
+  listPayslips,
+  getPayslip,
+  getEmployeeAdvanceTotal,
   listLoans,
   getLoan,
   listCreditBalances,
+  listAccountCreditSettlements,
   type ListAccountsParams,
+  type ListEmployeesParams,
 } from "./service";
 import type { ListParams } from "@/lib/list-params";
 import type { AccountTxnType, CreditDirection } from "@/lib/generated/prisma/client";
@@ -50,12 +60,48 @@ export function getExpenseCategories() {
   return listExpenseCategories();
 }
 
-export function getExpenses(params: ListParams & { categoryId?: string }) {
+export function getExpenses(
+  params: ListParams & { categoryId?: string; status?: "UNPAID" | "PARTIAL" | "PAID" },
+) {
   return listExpenses(params);
 }
 
-export function getSalaries(params: ListParams) {
-  return listSalaries(params);
+export function getExpenseById(id: string) {
+  return getExpense(id);
+}
+
+export function getEmployees(params: ListEmployeesParams) {
+  return listEmployees(params);
+}
+
+export function getEmployeeById(id: string) {
+  return getEmployee(id);
+}
+
+export function getEmployeeOptions() {
+  return listEmployeeOptions();
+}
+
+export function getUnlinkedUserOptions(currentUserId?: string | null) {
+  return listUnlinkedUserOptions(currentUserId);
+}
+
+export function getAdvances(params: ListParams & { employeeId?: string }) {
+  return listAdvances(params);
+}
+
+export function getPayslips(
+  params: ListParams & { employeeId?: string; status?: "UNPAID" | "PARTIAL" | "PAID" },
+) {
+  return listPayslips(params);
+}
+
+export function getPayslipById(id: string) {
+  return getPayslip(id);
+}
+
+export function getAdvanceTotal(employeeId: string) {
+  return getEmployeeAdvanceTotal(employeeId);
 }
 
 export function getLoans(
@@ -72,4 +118,10 @@ export function getCreditBalances(
   params: ListParams & { counterpartyId?: string; direction?: CreditDirection },
 ) {
   return listCreditBalances(params);
+}
+
+export function getAccountCreditSettlements(
+  params: ListParams & { accountId: string },
+) {
+  return listAccountCreditSettlements(params);
 }

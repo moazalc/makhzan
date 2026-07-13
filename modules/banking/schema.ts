@@ -51,6 +51,8 @@ export const bankAccountInputSchema = z
     currency,
     isDefault: z.boolean().default(false),
     openingBalance: moneyOptional,
+    minAllowed: moneyOptional, // الحد الادنى المسموح — hard floor
+    minThreshold: moneyOptional, // الحد الادنى المحدد — soft alert
     bankName: text.optional(),
     accountNumber: text.optional(),
     iban: text.optional(),
@@ -96,43 +98,84 @@ export const expenseCategoryInputSchema = z
   });
 export type ExpenseCategoryInput = z.infer<typeof expenseCategoryInputSchema>;
 
-// --- Expense (cash or on-credit) --------------------------------------------
+// --- Misc. expense (recorded UNPAID; currency inherited from the account) ----
 
-export const expenseInputSchema = z
-  .object({
-    categoryId: z.string().min(1, { message: "REQUIRED" }),
-    vendorId: text.optional(),
-    accountId: text.optional(),
-    amount: money,
-    currency,
-    onCredit: z.boolean().default(false),
-    date: text.optional(),
-    note: text.optional(),
-  })
-  .superRefine((data, ctx) => {
-    if (data.onCredit) {
-      // On credit needs a known vendor to owe.
-      if (!data.vendorId) {
-        ctx.addIssue({ code: "custom", path: ["vendorId"], message: "VENDOR_REQUIRED" });
-      }
-    } else if (!data.accountId) {
-      // Cash needs a paying account.
-      ctx.addIssue({ code: "custom", path: ["accountId"], message: "REQUIRED" });
-    }
-  });
-export type ExpenseInput = z.infer<typeof expenseInputSchema>;
-
-// --- Salary -----------------------------------------------------------------
-
-export const salaryInputSchema = z.object({
-  payeeName: z.string().trim().min(1, { message: "REQUIRED" }),
+export const expenseInputSchema = z.object({
+  categoryId: z.string().min(1, { message: "REQUIRED" }),
   accountId: z.string().min(1, { message: "REQUIRED" }),
   amount: money,
-  period: text.optional(),
   date: text.optional(),
   note: text.optional(),
 });
-export type SalaryInput = z.infer<typeof salaryInputSchema>;
+export type ExpenseInput = z.infer<typeof expenseInputSchema>;
+
+// A payment against an expense. `accountId` overrides the expense's account.
+export const expensePaymentInputSchema = z.object({
+  amount: money,
+  accountId: text.optional(),
+  date: text.optional(),
+});
+export type ExpensePaymentInput = z.infer<typeof expensePaymentInputSchema>;
+
+// --- Payroll: employee ------------------------------------------------------
+
+const employeeStatus = z.enum(["ACTIVE", "ARCHIVED"]).default("ACTIVE");
+
+export const employeeInputSchema = z
+  .object({
+    ref: text.optional(),
+    name: text.optional(), // required (Arabic) — checked below
+    nameEn: text.optional(),
+    userId: text.optional(), // optional login-user link
+    baseSalary: money,
+    currency,
+    status: employeeStatus,
+    note: text.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.name) {
+      ctx.addIssue({ code: "custom", path: ["name"], message: "REQUIRED" });
+    }
+  });
+export type EmployeeInput = z.infer<typeof employeeInputSchema>;
+
+// --- Payroll: advance (سلفة) + cash repayment -------------------------------
+
+export const advanceInputSchema = z.object({
+  employeeId: z.string().min(1, { message: "REQUIRED" }),
+  amount: money,
+  accountId: z.string().min(1, { message: "REQUIRED" }),
+  date: text.optional(),
+  note: text.optional(),
+});
+export type AdvanceInput = z.infer<typeof advanceInputSchema>;
+
+export const advanceRepaymentInputSchema = advanceInputSchema;
+export type AdvanceRepaymentInput = z.infer<typeof advanceRepaymentInputSchema>;
+
+// --- Payroll: payslip + salary payment --------------------------------------
+
+export const payslipInputSchema = z.object({
+  employeeId: z.string().min(1, { message: "REQUIRED" }),
+  period: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}$/, { message: "INVALID_PERIOD" }),
+  grossSalary: moneyOptional, // defaults to the employee's baseSalary
+  note: text.optional(),
+});
+export type PayslipInput = z.infer<typeof payslipInputSchema>;
+
+// A salary payment: net cash (المبلغ) + advance deduction (قيمة الخصم). Both are
+// optional/non-negative here; the service rejects a zero-total payment.
+export const salaryPaymentInputSchema = z.object({
+  amount: moneyOptional,
+  advanceDeduction: moneyOptional,
+  accountId: text.optional(),
+  date: text.optional(),
+  note: text.optional(),
+});
+export type SalaryPaymentInput = z.infer<typeof salaryPaymentInputSchema>;
 
 // --- Loan + repayment -------------------------------------------------------
 
@@ -168,6 +211,8 @@ export function accountFormToRaw(fd: FormData) {
     currency: str(fd, "currency"),
     isDefault: fd.get("isDefault") === "on",
     openingBalance: str(fd, "openingBalance"),
+    minAllowed: str(fd, "minAllowed"),
+    minThreshold: str(fd, "minThreshold"),
     bankName: str(fd, "bankName"),
     accountNumber: str(fd, "accountNumber"),
     iban: str(fd, "iban"),
@@ -197,22 +242,58 @@ export function expenseCategoryFormToRaw(fd: FormData) {
 export function expenseFormToRaw(fd: FormData) {
   return {
     categoryId: str(fd, "categoryId"),
-    vendorId: str(fd, "vendorId"),
     accountId: str(fd, "accountId"),
     amount: str(fd, "amount"),
-    currency: str(fd, "currency"),
-    onCredit: fd.get("onCredit") === "on",
     date: str(fd, "date"),
     note: str(fd, "note"),
   };
 }
 
-export function salaryFormToRaw(fd: FormData) {
+export function expensePaymentFormToRaw(fd: FormData) {
   return {
-    payeeName: str(fd, "payeeName"),
-    accountId: str(fd, "accountId"),
     amount: str(fd, "amount"),
+    accountId: str(fd, "accountId"),
+    date: str(fd, "date"),
+  };
+}
+
+export function employeeFormToRaw(fd: FormData) {
+  return {
+    ref: str(fd, "ref"),
+    name: str(fd, "name"),
+    nameEn: str(fd, "nameEn"),
+    userId: str(fd, "userId"),
+    baseSalary: str(fd, "baseSalary"),
+    currency: str(fd, "currency"),
+    status: str(fd, "status") || "ACTIVE",
+    note: str(fd, "note"),
+  };
+}
+
+export function advanceFormToRaw(fd: FormData) {
+  return {
+    employeeId: str(fd, "employeeId"),
+    amount: str(fd, "amount"),
+    accountId: str(fd, "accountId"),
+    date: str(fd, "date"),
+    note: str(fd, "note"),
+  };
+}
+
+export function payslipFormToRaw(fd: FormData) {
+  return {
+    employeeId: str(fd, "employeeId"),
     period: str(fd, "period"),
+    grossSalary: str(fd, "grossSalary"),
+    note: str(fd, "note"),
+  };
+}
+
+export function salaryPaymentFormToRaw(fd: FormData) {
+  return {
+    amount: str(fd, "amount"),
+    advanceDeduction: str(fd, "advanceDeduction"),
+    accountId: str(fd, "accountId"),
     date: str(fd, "date"),
     note: str(fd, "note"),
   };

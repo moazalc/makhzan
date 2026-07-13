@@ -5,10 +5,19 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import { formatMoney } from "@/lib/format";
-import { getAccountById, getTransactions } from "@/modules/banking/queries";
+import {
+  getAccountById,
+  getTransactions,
+  getAccountCreditSettlements,
+} from "@/modules/banking/queries";
 import { archiveAccountAction, restoreAccountAction } from "@/modules/banking/actions";
-import { TXN_SORTABLE } from "@/modules/banking/service";
+import {
+  TXN_SORTABLE,
+  type TransactionRow,
+  type CreditEntryRow,
+} from "@/modules/banking/service";
 import { transactionColumns } from "@/modules/banking/transaction-columns";
+import { accountCreditColumns } from "@/modules/banking/account-credit-columns";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +37,8 @@ export default async function AccountDetailPage({
   const record = await getAccountById(id);
   if (!record) notFound();
 
+  const tab = raw.tab === "credit" ? "credit" : "transactions";
+
   const listParams = parseListParams(raw, {
     sortable: TXN_SORTABLE,
     defaultSort: { field: "createdAt", dir: "desc" },
@@ -40,7 +51,14 @@ export default async function AccountDetailPage({
   const locale = await getLocale();
   const t = (await getDictionary(locale)).banking;
 
-  const { rows, total } = await getTransactions({ ...listParams, accountId: id });
+  const { rows, total } =
+    tab === "credit"
+      ? await getAccountCreditSettlements({ ...listParams, accountId: id })
+      : await getTransactions({ ...listParams, accountId: id });
+
+  // Low-balance alert: balance dropped below the soft threshold (الحد الادنى المحدد).
+  const lowBalance =
+    record.minThreshold != null && record.balance.lessThan(record.minThreshold);
 
   return (
     <div className="space-y-6">
@@ -60,6 +78,7 @@ export default async function AccountDetailPage({
             <Badge variant={record.status === "ACTIVE" ? "secondary" : "outline"}>
               {record.status === "ACTIVE" ? t.status.active : t.status.archived}
             </Badge>
+            {lowBalance && <Badge variant="destructive">{t.lowBalance}</Badge>}
           </div>
           <p className="font-mono text-xs text-muted-foreground">
             {record.ref} · {t.accountType[record.type]}
@@ -100,18 +119,64 @@ export default async function AccountDetailPage({
       </div>
 
       <div>
-        <h2 className="mb-3 text-sm font-semibold">{t.tabs.transactions}</h2>
-        <DataTable
-          columns={transactionColumns({ showAccount: false })}
-          rows={rows}
-          total={total}
-          page={listParams.page}
-          pageSize={listParams.pageSize}
-          sort={listParams.sort}
-          searchValue={listParams.q}
-          getRowId={(row) => row.id}
-        />
+        <div className="mb-3 flex gap-4 border-b border-foreground/10 text-sm">
+          <TabLink id={record.id} tab="transactions" active={tab === "transactions"}>
+            {t.tabs.transactions}
+          </TabLink>
+          <TabLink id={record.id} tab="credit" active={tab === "credit"}>
+            {t.tabs.credit}
+          </TabLink>
+        </div>
+        {tab === "credit" ? (
+          <DataTable
+            columns={accountCreditColumns}
+            rows={rows as CreditEntryRow[]}
+            total={total}
+            page={listParams.page}
+            pageSize={listParams.pageSize}
+            sort={listParams.sort}
+            searchValue={listParams.q}
+            getRowId={(row) => row.id}
+          />
+        ) : (
+          <DataTable
+            columns={transactionColumns({ showAccount: false })}
+            rows={rows as TransactionRow[]}
+            total={total}
+            page={listParams.page}
+            pageSize={listParams.pageSize}
+            sort={listParams.sort}
+            searchValue={listParams.q}
+            getRowId={(row) => row.id}
+          />
+        )}
       </div>
     </div>
+  );
+}
+
+function TabLink({
+  id,
+  tab,
+  active,
+  children,
+}: {
+  id: string;
+  tab: string;
+  active: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={`/banking/${id}?tab=${tab}`}
+      className={cn(
+        "-mb-px border-b-2 pb-2 font-medium",
+        active
+          ? "border-primary text-foreground"
+          : "border-transparent text-muted-foreground hover:text-foreground",
+      )}
+    >
+      {children}
+    </Link>
   );
 }

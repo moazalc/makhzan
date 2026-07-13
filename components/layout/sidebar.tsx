@@ -7,12 +7,20 @@ import {
   activePageHref,
   groupPages,
   visibleModules,
+  type NavPage,
 } from "@/lib/navigation";
 import { accessChecker, type AccessSnapshot } from "@/lib/rbac/access";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { cn } from "@/lib/utils";
 
-export function Sidebar({ access }: { access: AccessSnapshot }) {
+export function Sidebar({
+  access,
+  extraPages,
+}: {
+  access: AccessSnapshot;
+  // Dynamic pages appended to a module by id (e.g. the banking accounts list).
+  extraPages?: Record<string, NavPage[]>;
+}) {
   const pathname = usePathname();
   const search = useSearchParams();
   const { locale } = useI18n();
@@ -20,8 +28,9 @@ export function Sidebar({ access }: { access: AccessSnapshot }) {
   const items = visibleModules(accessChecker(access));
   const activeId = activeModuleId(pathname);
   const activeModule = items.find((m) => m.id === activeId) ?? items[0];
-  const activeHref = activePageHref(pathname, search, activeModule.pages);
-  const groups = groupPages(activeModule.pages);
+  const pages = [...(extraPages?.[activeModule.id] ?? []), ...activeModule.pages];
+  const activeHref = activePageHref(pathname, search, pages);
+  const groups = groupPages(pages);
 
   return (
     <aside className="w-56 shrink-0 overflow-y-auto border-e bg-sidebar text-sidebar-foreground">

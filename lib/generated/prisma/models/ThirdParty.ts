@@ -345,7 +345,6 @@ export type ThirdPartyWhereInput = {
   bankTransactions?: Prisma.AccountTransactionListRelationFilter
   creditBalances?: Prisma.CreditBalanceListRelationFilter
   creditEntries?: Prisma.CreditEntryListRelationFilter
-  expenses?: Prisma.ExpenseListRelationFilter
   loans?: Prisma.LoanListRelationFilter
 }
 
@@ -378,7 +377,6 @@ export type ThirdPartyOrderByWithRelationInput = {
   bankTransactions?: Prisma.AccountTransactionOrderByRelationAggregateInput
   creditBalances?: Prisma.CreditBalanceOrderByRelationAggregateInput
   creditEntries?: Prisma.CreditEntryOrderByRelationAggregateInput
-  expenses?: Prisma.ExpenseOrderByRelationAggregateInput
   loans?: Prisma.LoanOrderByRelationAggregateInput
 }
 
@@ -414,7 +412,6 @@ export type ThirdPartyWhereUniqueInput = Prisma.AtLeast<{
   bankTransactions?: Prisma.AccountTransactionListRelationFilter
   creditBalances?: Prisma.CreditBalanceListRelationFilter
   creditEntries?: Prisma.CreditEntryListRelationFilter
-  expenses?: Prisma.ExpenseListRelationFilter
   loans?: Prisma.LoanListRelationFilter
 }, "id" | "code">
 
@@ -509,7 +506,6 @@ export type ThirdPartyCreateInput = {
   bankTransactions?: Prisma.AccountTransactionCreateNestedManyWithoutCounterpartyInput
   creditBalances?: Prisma.CreditBalanceCreateNestedManyWithoutCounterpartyInput
   creditEntries?: Prisma.CreditEntryCreateNestedManyWithoutCounterpartyInput
-  expenses?: Prisma.ExpenseCreateNestedManyWithoutVendorInput
   loans?: Prisma.LoanCreateNestedManyWithoutCounterpartyInput
 }
 
@@ -542,7 +538,6 @@ export type ThirdPartyUncheckedCreateInput = {
   bankTransactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutCounterpartyInput
   creditBalances?: Prisma.CreditBalanceUncheckedCreateNestedManyWithoutCounterpartyInput
   creditEntries?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCounterpartyInput
-  expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutVendorInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutCounterpartyInput
 }
 
@@ -575,7 +570,6 @@ export type ThirdPartyUpdateInput = {
   bankTransactions?: Prisma.AccountTransactionUpdateManyWithoutCounterpartyNestedInput
   creditBalances?: Prisma.CreditBalanceUpdateManyWithoutCounterpartyNestedInput
   creditEntries?: Prisma.CreditEntryUpdateManyWithoutCounterpartyNestedInput
-  expenses?: Prisma.ExpenseUpdateManyWithoutVendorNestedInput
   loans?: Prisma.LoanUpdateManyWithoutCounterpartyNestedInput
 }
 
@@ -608,7 +602,6 @@ export type ThirdPartyUncheckedUpdateInput = {
   bankTransactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutCounterpartyNestedInput
   creditBalances?: Prisma.CreditBalanceUncheckedUpdateManyWithoutCounterpartyNestedInput
   creditEntries?: Prisma.CreditEntryUncheckedUpdateManyWithoutCounterpartyNestedInput
-  expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutVendorNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutCounterpartyNestedInput
 }
 
@@ -834,22 +827,6 @@ export type ThirdPartyUpdateOneRequiredWithoutCreditEntriesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ThirdPartyUpdateToOneWithWhereWithoutCreditEntriesInput, Prisma.ThirdPartyUpdateWithoutCreditEntriesInput>, Prisma.ThirdPartyUncheckedUpdateWithoutCreditEntriesInput>
 }
 
-export type ThirdPartyCreateNestedOneWithoutExpensesInput = {
-  create?: Prisma.XOR<Prisma.ThirdPartyCreateWithoutExpensesInput, Prisma.ThirdPartyUncheckedCreateWithoutExpensesInput>
-  connectOrCreate?: Prisma.ThirdPartyCreateOrConnectWithoutExpensesInput
-  connect?: Prisma.ThirdPartyWhereUniqueInput
-}
-
-export type ThirdPartyUpdateOneWithoutExpensesNestedInput = {
-  create?: Prisma.XOR<Prisma.ThirdPartyCreateWithoutExpensesInput, Prisma.ThirdPartyUncheckedCreateWithoutExpensesInput>
-  connectOrCreate?: Prisma.ThirdPartyCreateOrConnectWithoutExpensesInput
-  upsert?: Prisma.ThirdPartyUpsertWithoutExpensesInput
-  disconnect?: Prisma.ThirdPartyWhereInput | boolean
-  delete?: Prisma.ThirdPartyWhereInput | boolean
-  connect?: Prisma.ThirdPartyWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.ThirdPartyUpdateToOneWithWhereWithoutExpensesInput, Prisma.ThirdPartyUpdateWithoutExpensesInput>, Prisma.ThirdPartyUncheckedUpdateWithoutExpensesInput>
-}
-
 export type ThirdPartyCreateNestedOneWithoutLoansInput = {
   create?: Prisma.XOR<Prisma.ThirdPartyCreateWithoutLoansInput, Prisma.ThirdPartyUncheckedCreateWithoutLoansInput>
   connectOrCreate?: Prisma.ThirdPartyCreateOrConnectWithoutLoansInput
@@ -900,7 +877,6 @@ export type ThirdPartyCreateWithoutBankTransactionsInput = {
   updatedAt?: Date | string
   creditBalances?: Prisma.CreditBalanceCreateNestedManyWithoutCounterpartyInput
   creditEntries?: Prisma.CreditEntryCreateNestedManyWithoutCounterpartyInput
-  expenses?: Prisma.ExpenseCreateNestedManyWithoutVendorInput
   loans?: Prisma.LoanCreateNestedManyWithoutCounterpartyInput
 }
 
@@ -932,7 +908,6 @@ export type ThirdPartyUncheckedCreateWithoutBankTransactionsInput = {
   updatedAt?: Date | string
   creditBalances?: Prisma.CreditBalanceUncheckedCreateNestedManyWithoutCounterpartyInput
   creditEntries?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCounterpartyInput
-  expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutVendorInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutCounterpartyInput
 }
 
@@ -980,7 +955,6 @@ export type ThirdPartyUpdateWithoutBankTransactionsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditBalances?: Prisma.CreditBalanceUpdateManyWithoutCounterpartyNestedInput
   creditEntries?: Prisma.CreditEntryUpdateManyWithoutCounterpartyNestedInput
-  expenses?: Prisma.ExpenseUpdateManyWithoutVendorNestedInput
   loans?: Prisma.LoanUpdateManyWithoutCounterpartyNestedInput
 }
 
@@ -1012,7 +986,6 @@ export type ThirdPartyUncheckedUpdateWithoutBankTransactionsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditBalances?: Prisma.CreditBalanceUncheckedUpdateManyWithoutCounterpartyNestedInput
   creditEntries?: Prisma.CreditEntryUncheckedUpdateManyWithoutCounterpartyNestedInput
-  expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutVendorNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutCounterpartyNestedInput
 }
 
@@ -1044,7 +1017,6 @@ export type ThirdPartyCreateWithoutCreditBalancesInput = {
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionCreateNestedManyWithoutCounterpartyInput
   creditEntries?: Prisma.CreditEntryCreateNestedManyWithoutCounterpartyInput
-  expenses?: Prisma.ExpenseCreateNestedManyWithoutVendorInput
   loans?: Prisma.LoanCreateNestedManyWithoutCounterpartyInput
 }
 
@@ -1076,7 +1048,6 @@ export type ThirdPartyUncheckedCreateWithoutCreditBalancesInput = {
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutCounterpartyInput
   creditEntries?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCounterpartyInput
-  expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutVendorInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutCounterpartyInput
 }
 
@@ -1124,7 +1095,6 @@ export type ThirdPartyUpdateWithoutCreditBalancesInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUpdateManyWithoutCounterpartyNestedInput
   creditEntries?: Prisma.CreditEntryUpdateManyWithoutCounterpartyNestedInput
-  expenses?: Prisma.ExpenseUpdateManyWithoutVendorNestedInput
   loans?: Prisma.LoanUpdateManyWithoutCounterpartyNestedInput
 }
 
@@ -1156,7 +1126,6 @@ export type ThirdPartyUncheckedUpdateWithoutCreditBalancesInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutCounterpartyNestedInput
   creditEntries?: Prisma.CreditEntryUncheckedUpdateManyWithoutCounterpartyNestedInput
-  expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutVendorNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutCounterpartyNestedInput
 }
 
@@ -1188,7 +1157,6 @@ export type ThirdPartyCreateWithoutCreditEntriesInput = {
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionCreateNestedManyWithoutCounterpartyInput
   creditBalances?: Prisma.CreditBalanceCreateNestedManyWithoutCounterpartyInput
-  expenses?: Prisma.ExpenseCreateNestedManyWithoutVendorInput
   loans?: Prisma.LoanCreateNestedManyWithoutCounterpartyInput
 }
 
@@ -1220,7 +1188,6 @@ export type ThirdPartyUncheckedCreateWithoutCreditEntriesInput = {
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutCounterpartyInput
   creditBalances?: Prisma.CreditBalanceUncheckedCreateNestedManyWithoutCounterpartyInput
-  expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutVendorInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutCounterpartyInput
 }
 
@@ -1268,7 +1235,6 @@ export type ThirdPartyUpdateWithoutCreditEntriesInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUpdateManyWithoutCounterpartyNestedInput
   creditBalances?: Prisma.CreditBalanceUpdateManyWithoutCounterpartyNestedInput
-  expenses?: Prisma.ExpenseUpdateManyWithoutVendorNestedInput
   loans?: Prisma.LoanUpdateManyWithoutCounterpartyNestedInput
 }
 
@@ -1300,151 +1266,6 @@ export type ThirdPartyUncheckedUpdateWithoutCreditEntriesInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutCounterpartyNestedInput
   creditBalances?: Prisma.CreditBalanceUncheckedUpdateManyWithoutCounterpartyNestedInput
-  expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutVendorNestedInput
-  loans?: Prisma.LoanUncheckedUpdateManyWithoutCounterpartyNestedInput
-}
-
-export type ThirdPartyCreateWithoutExpensesInput = {
-  id?: string
-  code: string
-  kind: $Enums.ThirdPartyKind
-  isCustomer?: boolean
-  isVendor?: boolean
-  status?: $Enums.ThirdPartyStatus
-  name: string
-  firstName?: string | null
-  lastName?: string | null
-  displayName?: string | null
-  email?: string | null
-  phone?: string | null
-  mobile?: string | null
-  website?: string | null
-  addressLine1?: string | null
-  addressLine2?: string | null
-  city?: string | null
-  state?: string | null
-  postalCode?: string | null
-  country?: string | null
-  currency?: string | null
-  notePublic?: string | null
-  notePrivate?: string | null
-  createdAt?: Date | string
-  updatedAt?: Date | string
-  bankTransactions?: Prisma.AccountTransactionCreateNestedManyWithoutCounterpartyInput
-  creditBalances?: Prisma.CreditBalanceCreateNestedManyWithoutCounterpartyInput
-  creditEntries?: Prisma.CreditEntryCreateNestedManyWithoutCounterpartyInput
-  loans?: Prisma.LoanCreateNestedManyWithoutCounterpartyInput
-}
-
-export type ThirdPartyUncheckedCreateWithoutExpensesInput = {
-  id?: string
-  code: string
-  kind: $Enums.ThirdPartyKind
-  isCustomer?: boolean
-  isVendor?: boolean
-  status?: $Enums.ThirdPartyStatus
-  name: string
-  firstName?: string | null
-  lastName?: string | null
-  displayName?: string | null
-  email?: string | null
-  phone?: string | null
-  mobile?: string | null
-  website?: string | null
-  addressLine1?: string | null
-  addressLine2?: string | null
-  city?: string | null
-  state?: string | null
-  postalCode?: string | null
-  country?: string | null
-  currency?: string | null
-  notePublic?: string | null
-  notePrivate?: string | null
-  createdAt?: Date | string
-  updatedAt?: Date | string
-  bankTransactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutCounterpartyInput
-  creditBalances?: Prisma.CreditBalanceUncheckedCreateNestedManyWithoutCounterpartyInput
-  creditEntries?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCounterpartyInput
-  loans?: Prisma.LoanUncheckedCreateNestedManyWithoutCounterpartyInput
-}
-
-export type ThirdPartyCreateOrConnectWithoutExpensesInput = {
-  where: Prisma.ThirdPartyWhereUniqueInput
-  create: Prisma.XOR<Prisma.ThirdPartyCreateWithoutExpensesInput, Prisma.ThirdPartyUncheckedCreateWithoutExpensesInput>
-}
-
-export type ThirdPartyUpsertWithoutExpensesInput = {
-  update: Prisma.XOR<Prisma.ThirdPartyUpdateWithoutExpensesInput, Prisma.ThirdPartyUncheckedUpdateWithoutExpensesInput>
-  create: Prisma.XOR<Prisma.ThirdPartyCreateWithoutExpensesInput, Prisma.ThirdPartyUncheckedCreateWithoutExpensesInput>
-  where?: Prisma.ThirdPartyWhereInput
-}
-
-export type ThirdPartyUpdateToOneWithWhereWithoutExpensesInput = {
-  where?: Prisma.ThirdPartyWhereInput
-  data: Prisma.XOR<Prisma.ThirdPartyUpdateWithoutExpensesInput, Prisma.ThirdPartyUncheckedUpdateWithoutExpensesInput>
-}
-
-export type ThirdPartyUpdateWithoutExpensesInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  code?: Prisma.StringFieldUpdateOperationsInput | string
-  kind?: Prisma.EnumThirdPartyKindFieldUpdateOperationsInput | $Enums.ThirdPartyKind
-  isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
-  name?: Prisma.StringFieldUpdateOperationsInput | string
-  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  mobile?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  website?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  bankTransactions?: Prisma.AccountTransactionUpdateManyWithoutCounterpartyNestedInput
-  creditBalances?: Prisma.CreditBalanceUpdateManyWithoutCounterpartyNestedInput
-  creditEntries?: Prisma.CreditEntryUpdateManyWithoutCounterpartyNestedInput
-  loans?: Prisma.LoanUpdateManyWithoutCounterpartyNestedInput
-}
-
-export type ThirdPartyUncheckedUpdateWithoutExpensesInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  code?: Prisma.StringFieldUpdateOperationsInput | string
-  kind?: Prisma.EnumThirdPartyKindFieldUpdateOperationsInput | $Enums.ThirdPartyKind
-  isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
-  name?: Prisma.StringFieldUpdateOperationsInput | string
-  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  mobile?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  website?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  bankTransactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutCounterpartyNestedInput
-  creditBalances?: Prisma.CreditBalanceUncheckedUpdateManyWithoutCounterpartyNestedInput
-  creditEntries?: Prisma.CreditEntryUncheckedUpdateManyWithoutCounterpartyNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutCounterpartyNestedInput
 }
 
@@ -1477,7 +1298,6 @@ export type ThirdPartyCreateWithoutLoansInput = {
   bankTransactions?: Prisma.AccountTransactionCreateNestedManyWithoutCounterpartyInput
   creditBalances?: Prisma.CreditBalanceCreateNestedManyWithoutCounterpartyInput
   creditEntries?: Prisma.CreditEntryCreateNestedManyWithoutCounterpartyInput
-  expenses?: Prisma.ExpenseCreateNestedManyWithoutVendorInput
 }
 
 export type ThirdPartyUncheckedCreateWithoutLoansInput = {
@@ -1509,7 +1329,6 @@ export type ThirdPartyUncheckedCreateWithoutLoansInput = {
   bankTransactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutCounterpartyInput
   creditBalances?: Prisma.CreditBalanceUncheckedCreateNestedManyWithoutCounterpartyInput
   creditEntries?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCounterpartyInput
-  expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutVendorInput
 }
 
 export type ThirdPartyCreateOrConnectWithoutLoansInput = {
@@ -1557,7 +1376,6 @@ export type ThirdPartyUpdateWithoutLoansInput = {
   bankTransactions?: Prisma.AccountTransactionUpdateManyWithoutCounterpartyNestedInput
   creditBalances?: Prisma.CreditBalanceUpdateManyWithoutCounterpartyNestedInput
   creditEntries?: Prisma.CreditEntryUpdateManyWithoutCounterpartyNestedInput
-  expenses?: Prisma.ExpenseUpdateManyWithoutVendorNestedInput
 }
 
 export type ThirdPartyUncheckedUpdateWithoutLoansInput = {
@@ -1589,7 +1407,6 @@ export type ThirdPartyUncheckedUpdateWithoutLoansInput = {
   bankTransactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutCounterpartyNestedInput
   creditBalances?: Prisma.CreditBalanceUncheckedUpdateManyWithoutCounterpartyNestedInput
   creditEntries?: Prisma.CreditEntryUncheckedUpdateManyWithoutCounterpartyNestedInput
-  expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutVendorNestedInput
 }
 
 
@@ -1601,7 +1418,6 @@ export type ThirdPartyCountOutputType = {
   bankTransactions: number
   creditBalances: number
   creditEntries: number
-  expenses: number
   loans: number
 }
 
@@ -1609,7 +1425,6 @@ export type ThirdPartyCountOutputTypeSelect<ExtArgs extends runtime.Types.Extens
   bankTransactions?: boolean | ThirdPartyCountOutputTypeCountBankTransactionsArgs
   creditBalances?: boolean | ThirdPartyCountOutputTypeCountCreditBalancesArgs
   creditEntries?: boolean | ThirdPartyCountOutputTypeCountCreditEntriesArgs
-  expenses?: boolean | ThirdPartyCountOutputTypeCountExpensesArgs
   loans?: boolean | ThirdPartyCountOutputTypeCountLoansArgs
 }
 
@@ -1642,13 +1457,6 @@ export type ThirdPartyCountOutputTypeCountCreditBalancesArgs<ExtArgs extends run
  */
 export type ThirdPartyCountOutputTypeCountCreditEntriesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.CreditEntryWhereInput
-}
-
-/**
- * ThirdPartyCountOutputType without action
- */
-export type ThirdPartyCountOutputTypeCountExpensesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  where?: Prisma.ExpenseWhereInput
 }
 
 /**
@@ -1688,7 +1496,6 @@ export type ThirdPartySelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   bankTransactions?: boolean | Prisma.ThirdParty$bankTransactionsArgs<ExtArgs>
   creditBalances?: boolean | Prisma.ThirdParty$creditBalancesArgs<ExtArgs>
   creditEntries?: boolean | Prisma.ThirdParty$creditEntriesArgs<ExtArgs>
-  expenses?: boolean | Prisma.ThirdParty$expensesArgs<ExtArgs>
   loans?: boolean | Prisma.ThirdParty$loansArgs<ExtArgs>
   _count?: boolean | Prisma.ThirdPartyCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["thirdParty"]>
@@ -1782,7 +1589,6 @@ export type ThirdPartyInclude<ExtArgs extends runtime.Types.Extensions.InternalA
   bankTransactions?: boolean | Prisma.ThirdParty$bankTransactionsArgs<ExtArgs>
   creditBalances?: boolean | Prisma.ThirdParty$creditBalancesArgs<ExtArgs>
   creditEntries?: boolean | Prisma.ThirdParty$creditEntriesArgs<ExtArgs>
-  expenses?: boolean | Prisma.ThirdParty$expensesArgs<ExtArgs>
   loans?: boolean | Prisma.ThirdParty$loansArgs<ExtArgs>
   _count?: boolean | Prisma.ThirdPartyCountOutputTypeDefaultArgs<ExtArgs>
 }
@@ -1795,7 +1601,6 @@ export type $ThirdPartyPayload<ExtArgs extends runtime.Types.Extensions.Internal
     bankTransactions: Prisma.$AccountTransactionPayload<ExtArgs>[]
     creditBalances: Prisma.$CreditBalancePayload<ExtArgs>[]
     creditEntries: Prisma.$CreditEntryPayload<ExtArgs>[]
-    expenses: Prisma.$ExpensePayload<ExtArgs>[]
     loans: Prisma.$LoanPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
@@ -2221,7 +2026,6 @@ export interface Prisma__ThirdPartyClient<T, Null = never, ExtArgs extends runti
   bankTransactions<T extends Prisma.ThirdParty$bankTransactionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ThirdParty$bankTransactionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AccountTransactionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   creditBalances<T extends Prisma.ThirdParty$creditBalancesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ThirdParty$creditBalancesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CreditBalancePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   creditEntries<T extends Prisma.ThirdParty$creditEntriesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ThirdParty$creditEntriesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CreditEntryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
-  expenses<T extends Prisma.ThirdParty$expensesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ThirdParty$expensesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ExpensePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   loans<T extends Prisma.ThirdParty$loansArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ThirdParty$loansArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$LoanPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -2739,30 +2543,6 @@ export type ThirdParty$creditEntriesArgs<ExtArgs extends runtime.Types.Extension
   take?: number
   skip?: number
   distinct?: Prisma.CreditEntryScalarFieldEnum | Prisma.CreditEntryScalarFieldEnum[]
-}
-
-/**
- * ThirdParty.expenses
- */
-export type ThirdParty$expensesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  /**
-   * Select specific fields to fetch from the Expense
-   */
-  select?: Prisma.ExpenseSelect<ExtArgs> | null
-  /**
-   * Omit specific fields from the Expense
-   */
-  omit?: Prisma.ExpenseOmit<ExtArgs> | null
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.ExpenseInclude<ExtArgs> | null
-  where?: Prisma.ExpenseWhereInput
-  orderBy?: Prisma.ExpenseOrderByWithRelationInput | Prisma.ExpenseOrderByWithRelationInput[]
-  cursor?: Prisma.ExpenseWhereUniqueInput
-  take?: number
-  skip?: number
-  distinct?: Prisma.ExpenseScalarFieldEnum | Prisma.ExpenseScalarFieldEnum[]
 }
 
 /**

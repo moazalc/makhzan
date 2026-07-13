@@ -5,6 +5,8 @@ import {
   type BankAccountType,
   type CreditDirection,
   type CreditEntryType,
+  type Currency,
+  type EmployeeStatus,
 } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
@@ -14,8 +16,13 @@ import type {
   BankAccountInput,
   TransferInput,
   ExpenseInput,
+  ExpensePaymentInput,
   ExpenseCategoryInput,
-  SalaryInput,
+  EmployeeInput,
+  AdvanceInput,
+  AdvanceRepaymentInput,
+  PayslipInput,
+  SalaryPaymentInput,
   LoanInput,
   LoanRepaymentInput,
 } from "./schema";
@@ -31,9 +38,17 @@ export class BankError extends Error {
       | "SAME_ACCOUNT"
       | "CURRENCY_MISMATCH"
       | "RATE_REQUIRED"
-      | "VENDOR_REQUIRED"
       | "LOAN_NOT_FOUND"
-      | "LOAN_SETTLED",
+      | "LOAN_SETTLED"
+      | "EXPENSE_NOT_FOUND"
+      | "EXPENSE_HAS_PAYMENTS"
+      | "OVER_PAYMENT"
+      | "EMPLOYEE_NOT_FOUND"
+      | "PAYSLIP_NOT_FOUND"
+      | "PAYSLIP_EXISTS"
+      | "PAYSLIP_HAS_PAYMENTS"
+      | "OVER_DEDUCTION"
+      | "NOTHING_TO_PAY",
   ) {
     super(code);
     this.name = "BankError";
@@ -45,7 +60,9 @@ export const ACCOUNT_SORTABLE = ["ref", "name", "balance", "createdAt"] as const
 export const TXN_SORTABLE = ["createdAt"] as const;
 export const TRANSFER_SORTABLE = ["ref", "createdAt"] as const;
 export const EXPENSE_SORTABLE = ["ref", "amount", "date", "createdAt"] as const;
-export const SALARY_SORTABLE = ["ref", "amount", "date", "createdAt"] as const;
+export const EMPLOYEE_SORTABLE = ["ref", "name", "baseSalary", "createdAt"] as const;
+export const PAYSLIP_SORTABLE = ["ref", "period", "grossSalary", "createdAt"] as const;
+export const ADVANCE_SORTABLE = ["ref", "amount", "date", "createdAt"] as const;
 export const LOAN_SORTABLE = ["ref", "principal", "date", "createdAt"] as const;
 
 const ZERO = new Prisma.Decimal(0);
@@ -76,12 +93,14 @@ type PostTxnArgs = {
 async function postTransaction(tx: Prisma.TransactionClient, args: PostTxnArgs) {
   const account = await tx.bankAccount.findUnique({
     where: { id: args.accountId },
-    select: { balance: true },
+    select: { balance: true, minAllowed: true },
   });
   if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
 
   const balanceAfter = account.balance.plus(args.amountDelta);
-  if (!args.allowNegative && balanceAfter.lessThan(0)) {
+  // Hard floor: the الحد الادنى المسموح, or 0 when none is set.
+  const floor = account.minAllowed ?? ZERO;
+  if (!args.allowNegative && balanceAfter.lessThan(floor)) {
     throw new BankError("INSUFFICIENT_FUNDS");
   }
 
@@ -109,7 +128,7 @@ async function postTransaction(tx: Prisma.TransactionClient, args: PostTxnArgs) 
 
 type PostCreditArgs = {
   counterpartyId: string;
-  currency: string;
+  currency: Currency;
   direction: CreditDirection;
   type: CreditEntryType;
   amountDelta: Prisma.Decimal; // signed
@@ -218,7 +237,7 @@ export async function listAccountOptions() {
   return prisma.bankAccount.findMany({
     where: { status: "ACTIVE" },
     orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-    select: { id: true, ref: true, name: true, currency: true, isDefault: true },
+    select: { id: true, ref: true, name: true, nameEn: true, currency: true, isDefault: true },
   });
 }
 
@@ -253,12 +272,12 @@ export async function createAccount(input: BankAccountInput) {
         data: { isDefault: false },
       });
     }
+    const opening = input.openingBalance ? dec(input.openingBalance) : ZERO;
     const account = await tx.bankAccount.create({
-      data: { ref, ...toAccountData(input) },
+      data: { ref, ...toAccountData(input), openingBalance: opening },
     });
 
     // Opening balance → one OPENING ledger row (allowed to set any start ≥ 0).
-    const opening = input.openingBalance ? dec(input.openingBalance) : ZERO;
     if (!opening.isZero()) {
       await postTransaction(tx, {
         accountId: account.id,
@@ -315,6 +334,8 @@ function toAccountData(input: BankAccountInput) {
     type: (input.type ?? "CASH") as BankAccountType,
     currency: input.currency,
     isDefault: input.isDefault,
+    minAllowed: input.minAllowed ? dec(input.minAllowed) : null,
+    minThreshold: input.minThreshold ? dec(input.minThreshold) : null,
     bankName: input.bankName ?? null,
     accountNumber: input.accountNumber ?? null,
     iban: input.iban ?? null,
@@ -511,23 +532,23 @@ export async function updateExpenseCategory(id: string, input: ExpenseCategoryIn
 
 const expenseInclude = {
   category: { select: { id: true, name: true, nameEn: true } },
-  vendor: { select: { id: true, code: true, name: true } },
-  account: { select: { id: true, ref: true, name: true } },
+  account: { select: { id: true, ref: true, name: true, currency: true } },
 } satisfies Prisma.ExpenseInclude;
 
 export type ExpenseRow = Prisma.ExpenseGetPayload<{ include: typeof expenseInclude }>;
 
 export async function listExpenses(
-  params: ListParams & { categoryId?: string },
+  params: ListParams & { categoryId?: string; status?: "UNPAID" | "PARTIAL" | "PAID" },
 ) {
   await enforce("banking:read");
   const where: Prisma.ExpenseWhereInput = {};
   if (params.categoryId) where.categoryId = params.categoryId;
+  if (params.status) where.status = params.status;
   if (params.q) {
     where.OR = [
       { ref: { contains: params.q, mode: "insensitive" } },
       { note: { contains: params.q, mode: "insensitive" } },
-      { vendor: { name: { contains: params.q, mode: "insensitive" } } },
+      { category: { name: { contains: params.q, mode: "insensitive" } } },
     ];
   }
   const orderBy: Prisma.ExpenseOrderByWithRelationInput = params.sort
@@ -547,115 +568,10 @@ export async function listExpenses(
   return { rows, total };
 }
 
+// Record a misc expense. Moves NO cash — it starts UNPAID against the chosen
+// account, whose currency it inherits. Cash only leaves via payExpense.
 export async function createExpense(input: ExpenseInput) {
   await enforce("expenses:manage");
-  const user = await getCurrentUser();
-  const amount = dec(input.amount);
-
-  return prisma.$transaction(async (tx) => {
-    let currency: string;
-    let accountId: string | null = null;
-
-    if (input.onCredit) {
-      // On credit: an obligation to a known vendor, no cash yet.
-      if (!input.vendorId) throw new BankError("VENDOR_REQUIRED");
-      currency = input.currency;
-    } else {
-      // Cash: paid from an account, whose currency the expense inherits.
-      const account = await tx.bankAccount.findUnique({
-        where: { id: input.accountId! },
-        select: { currency: true },
-      });
-      if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
-      currency = account.currency;
-      accountId = input.accountId!;
-    }
-
-    const ref = await nextRef(tx, "expense", "E");
-    const expense = await tx.expense.create({
-      data: {
-        ref,
-        categoryId: input.categoryId,
-        vendorId: input.vendorId ?? null,
-        accountId,
-        amount,
-        currency,
-        onCredit: input.onCredit,
-        date: input.date ? new Date(input.date) : undefined,
-        note: input.note ?? null,
-        userId: user?.id ?? null,
-      },
-    });
-
-    if (input.onCredit) {
-      await postCreditEntry(tx, {
-        counterpartyId: input.vendorId!,
-        currency,
-        direction: "PAYABLE",
-        type: "ACCRUED",
-        amountDelta: amount,
-        sourceType: "EXPENSE",
-        sourceId: expense.id,
-        valueDate: input.date ? new Date(input.date) : null,
-        description: input.note ?? null,
-        userId: user?.id ?? null,
-      });
-    } else {
-      await postTransaction(tx, {
-        accountId: accountId!,
-        type: "EXPENSE",
-        amountDelta: amount.negated(),
-        counterpartyId: input.vendorId ?? null,
-        sourceType: "EXPENSE",
-        sourceId: expense.id,
-        valueDate: input.date ? new Date(input.date) : null,
-        description: input.note ?? null,
-        userId: user?.id ?? null,
-      });
-    }
-    return expense;
-  });
-}
-
-// ===========================================================================
-// Salaries — cash out (posts SALARY)
-// ===========================================================================
-
-const salaryInclude = {
-  account: { select: { id: true, ref: true, name: true } },
-} satisfies Prisma.SalaryPaymentInclude;
-
-export type SalaryRow = Prisma.SalaryPaymentGetPayload<{ include: typeof salaryInclude }>;
-
-export async function listSalaries(params: ListParams) {
-  await enforce("banking:read");
-  const where: Prisma.SalaryPaymentWhereInput = {};
-  if (params.q) {
-    where.OR = [
-      { ref: { contains: params.q, mode: "insensitive" } },
-      { payeeName: { contains: params.q, mode: "insensitive" } },
-      { period: { contains: params.q, mode: "insensitive" } },
-    ];
-  }
-  const orderBy: Prisma.SalaryPaymentOrderByWithRelationInput = params.sort
-    ? { [params.sort.field]: params.sort.dir }
-    : { date: "desc" };
-
-  const [rows, total] = await prisma.$transaction([
-    prisma.salaryPayment.findMany({
-      where,
-      orderBy,
-      skip: offset(params),
-      take: params.pageSize,
-      include: salaryInclude,
-    }),
-    prisma.salaryPayment.count({ where }),
-  ]);
-  return { rows, total };
-}
-
-export async function createSalary(input: SalaryInput) {
-  await enforce("salaries:manage");
   const user = await getCurrentUser();
   const amount = dec(input.amount);
 
@@ -666,15 +582,324 @@ export async function createSalary(input: SalaryInput) {
     });
     if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
 
-    const ref = await nextRef(tx, "salaryPayment", "S");
-    const salary = await tx.salaryPayment.create({
+    const ref = await nextRef(tx, "expense", "E");
+    return tx.expense.create({
       data: {
         ref,
-        payeeName: input.payeeName ?? "",
+        categoryId: input.categoryId,
         accountId: input.accountId,
         amount,
+        paidAmount: ZERO,
+        status: "UNPAID",
         currency: account.currency,
-        period: input.period ?? null,
+        date: input.date ? new Date(input.date) : undefined,
+        note: input.note ?? null,
+        userId: user?.id ?? null,
+      },
+    });
+  });
+}
+
+export async function getExpense(id: string) {
+  await enforce("banking:read");
+  return prisma.expense.findUnique({ where: { id }, include: expenseInclude });
+}
+
+// Edit an expense — only while UNPAID (once cash has moved the amount/account are
+// locked). Currency re-derives from the (possibly changed) account.
+export async function updateExpense(id: string, input: ExpenseInput) {
+  await enforce("expenses:manage");
+  return prisma.$transaction(async (tx) => {
+    const expense = await tx.expense.findUnique({
+      where: { id },
+      select: { status: true, paidAmount: true },
+    });
+    if (!expense) throw new BankError("EXPENSE_NOT_FOUND");
+    if (expense.status !== "UNPAID" || !expense.paidAmount.isZero()) {
+      throw new BankError("EXPENSE_HAS_PAYMENTS");
+    }
+    const account = await tx.bankAccount.findUnique({
+      where: { id: input.accountId },
+      select: { currency: true },
+    });
+    if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
+
+    return tx.expense.update({
+      where: { id },
+      data: {
+        categoryId: input.categoryId,
+        accountId: input.accountId,
+        amount: dec(input.amount),
+        currency: account.currency,
+        date: input.date ? new Date(input.date) : undefined,
+        note: input.note ?? null,
+      },
+    });
+  });
+}
+
+// Pay (part of) an expense. Posts one EXPENSE cash transaction for the paid
+// amount and advances paidAmount/status. Partial pay may be called repeatedly.
+export async function payExpense(id: string, input: ExpensePaymentInput) {
+  await enforce("expenses:manage");
+  const user = await getCurrentUser();
+  const amount = dec(input.amount);
+
+  return prisma.$transaction(async (tx) => {
+    const expense = await tx.expense.findUnique({ where: { id } });
+    if (!expense) throw new BankError("EXPENSE_NOT_FOUND");
+
+    const remaining = expense.amount.minus(expense.paidAmount);
+    if (amount.greaterThan(remaining)) throw new BankError("OVER_PAYMENT");
+
+    // Pay from the expense's account, or an override the caller supplies.
+    const accountId = input.accountId ?? expense.accountId;
+    if (!accountId) throw new BankError("ACCOUNT_NOT_FOUND");
+    const account = await tx.bankAccount.findUnique({
+      where: { id: accountId },
+      select: { currency: true },
+    });
+    if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
+    if (account.currency !== expense.currency) throw new BankError("CURRENCY_MISMATCH");
+
+    await postTransaction(tx, {
+      accountId,
+      type: "EXPENSE",
+      amountDelta: amount.negated(),
+      sourceType: "EXPENSE",
+      sourceId: expense.id,
+      valueDate: input.date ? new Date(input.date) : null,
+      description: expense.note ?? null,
+      userId: user?.id ?? null,
+    });
+
+    const paidAmount = expense.paidAmount.plus(amount);
+    return tx.expense.update({
+      where: { id: expense.id },
+      data: {
+        paidAmount,
+        accountId, // remember which account actually paid
+        status: paidAmount.greaterThanOrEqualTo(expense.amount) ? "PAID" : "PARTIAL",
+      },
+    });
+  });
+}
+
+// Delete an expense — only while UNPAID, since any payment has already moved
+// cash that a delete can't silently unwind.
+export async function deleteExpense(id: string) {
+  await enforce("expenses:manage");
+  const expense = await prisma.expense.findUnique({
+    where: { id },
+    select: { status: true, paidAmount: true },
+  });
+  if (!expense) throw new BankError("EXPENSE_NOT_FOUND");
+  if (expense.status !== "UNPAID" || !expense.paidAmount.isZero()) {
+    throw new BankError("EXPENSE_HAS_PAYMENTS");
+  }
+  return prisma.expense.delete({ where: { id } });
+}
+
+// ===========================================================================
+// Payroll — employees, salary advances (سلفة), and period payslips
+// ===========================================================================
+
+// Move an employee's denormalized advance balance (الباقي من السلف). Floors at
+// zero — you can't repay/deduct more than is outstanding.
+async function moveAdvance(
+  tx: Prisma.TransactionClient,
+  employeeId: string,
+  delta: Prisma.Decimal,
+) {
+  const employee = await tx.employee.findUnique({
+    where: { id: employeeId },
+    select: { advanceOutstanding: true },
+  });
+  if (!employee) throw new BankError("EMPLOYEE_NOT_FOUND");
+  const next = employee.advanceOutstanding.plus(delta);
+  if (next.lessThan(0)) throw new BankError("OVER_DEDUCTION");
+  await tx.employee.update({
+    where: { id: employeeId },
+    data: { advanceOutstanding: next },
+  });
+}
+
+// --- Employees --------------------------------------------------------------
+
+const employeeInclude = {
+  user: { select: { id: true, name: true, email: true } },
+} satisfies Prisma.EmployeeInclude;
+
+export type EmployeeRow = Prisma.EmployeeGetPayload<{ include: typeof employeeInclude }>;
+
+export type EmployeeStatusFilter = "active" | "archived";
+export type ListEmployeesParams = ListParams & { status?: EmployeeStatusFilter };
+
+export async function listEmployees(params: ListEmployeesParams) {
+  await enforce("banking:read");
+  const where: Prisma.EmployeeWhereInput = {
+    status: params.status === "archived" ? "ARCHIVED" : "ACTIVE",
+  };
+  if (params.q) {
+    where.OR = [
+      { name: { contains: params.q, mode: "insensitive" } },
+      { nameEn: { contains: params.q, mode: "insensitive" } },
+      { ref: { contains: params.q, mode: "insensitive" } },
+    ];
+  }
+  const orderBy: Prisma.EmployeeOrderByWithRelationInput = params.sort
+    ? { [params.sort.field]: params.sort.dir }
+    : { name: "asc" };
+
+  const [rows, total] = await prisma.$transaction([
+    prisma.employee.findMany({
+      where,
+      orderBy,
+      skip: offset(params),
+      take: params.pageSize,
+      include: employeeInclude,
+    }),
+    prisma.employee.count({ where }),
+  ]);
+  return { rows, total };
+}
+
+export async function getEmployee(id: string) {
+  await enforce("banking:read");
+  return prisma.employee.findUnique({ where: { id }, include: employeeInclude });
+}
+
+export async function listEmployeeOptions() {
+  await enforce("banking:read");
+  return prisma.employee.findMany({
+    where: { status: "ACTIVE" },
+    orderBy: { name: "asc" },
+    select: { id: true, ref: true, name: true, currency: true },
+  });
+}
+
+// Users not yet linked to an employee (plus the one currently linked, so the
+// edit form can keep showing it).
+export async function listUnlinkedUserOptions(currentUserId?: string | null) {
+  await enforce("banking:read");
+  return prisma.user.findMany({
+    where: {
+      disabled: false,
+      OR: [{ employee: { is: null } }, ...(currentUserId ? [{ id: currentUserId }] : [])],
+    },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, email: true },
+  });
+}
+
+export async function peekNextEmployeeRef(): Promise<string> {
+  await enforce("salaries:manage");
+  const last = await prisma.employee.findFirst({
+    orderBy: { ref: "desc" },
+    select: { ref: true },
+  });
+  return computeNextRef("EM", last?.ref);
+}
+
+function toEmployeeData(input: EmployeeInput) {
+  return {
+    name: input.name ?? "",
+    nameEn: input.nameEn ?? null,
+    userId: input.userId ?? null,
+    baseSalary: dec(input.baseSalary),
+    currency: input.currency,
+    status: (input.status ?? "ACTIVE") as EmployeeStatus,
+    note: input.note ?? null,
+  };
+}
+
+export async function createEmployee(input: EmployeeInput) {
+  await enforce("salaries:manage");
+  return prisma.$transaction(async (tx) => {
+    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "employee", "EM");
+    return tx.employee.create({ data: { ref, ...toEmployeeData(input) } });
+  });
+}
+
+export async function updateEmployee(id: string, input: EmployeeInput) {
+  await enforce("salaries:manage");
+  return prisma.employee.update({
+    where: { id },
+    data: {
+      ...(input.ref?.trim() ? { ref: input.ref.trim() } : {}),
+      ...toEmployeeData(input),
+    },
+  });
+}
+
+export async function archiveEmployee(id: string) {
+  await enforce("salaries:manage");
+  return prisma.employee.update({ where: { id }, data: { status: "ARCHIVED" } });
+}
+
+export async function restoreEmployee(id: string) {
+  await enforce("salaries:manage");
+  return prisma.employee.update({ where: { id }, data: { status: "ACTIVE" } });
+}
+
+// --- Salary advances (سلفة) + cash repayments -------------------------------
+
+const advanceInclude = {
+  employee: { select: { id: true, ref: true, name: true } },
+  account: { select: { id: true, ref: true, name: true } },
+} satisfies Prisma.SalaryAdvanceInclude;
+
+export type AdvanceRow = Prisma.SalaryAdvanceGetPayload<{ include: typeof advanceInclude }>;
+
+export async function listAdvances(params: ListParams & { employeeId?: string }) {
+  await enforce("banking:read");
+  const where: Prisma.SalaryAdvanceWhereInput = {};
+  if (params.employeeId) where.employeeId = params.employeeId;
+  if (params.q) where.ref = { contains: params.q, mode: "insensitive" };
+  const orderBy: Prisma.SalaryAdvanceOrderByWithRelationInput = params.sort
+    ? { [params.sort.field]: params.sort.dir }
+    : { date: "desc" };
+
+  const [rows, total] = await prisma.$transaction([
+    prisma.salaryAdvance.findMany({
+      where,
+      orderBy,
+      skip: offset(params),
+      take: params.pageSize,
+      include: advanceInclude,
+    }),
+    prisma.salaryAdvance.count({ where }),
+  ]);
+  return { rows, total };
+}
+
+// Give a cash advance: cash OUT of the account, advanceOutstanding UP.
+export async function createAdvance(input: AdvanceInput) {
+  await enforce("salaries:manage");
+  const user = await getCurrentUser();
+  const amount = dec(input.amount);
+
+  return prisma.$transaction(async (tx) => {
+    const employee = await tx.employee.findUnique({
+      where: { id: input.employeeId },
+      select: { currency: true, name: true },
+    });
+    if (!employee) throw new BankError("EMPLOYEE_NOT_FOUND");
+    const account = await tx.bankAccount.findUnique({
+      where: { id: input.accountId },
+      select: { currency: true },
+    });
+    if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
+    if (account.currency !== employee.currency) throw new BankError("CURRENCY_MISMATCH");
+
+    const ref = await nextRef(tx, "salaryAdvance", "SA");
+    const advance = await tx.salaryAdvance.create({
+      data: {
+        ref,
+        employeeId: input.employeeId,
+        amount,
+        currency: employee.currency,
+        accountId: input.accountId,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         userId: user?.id ?? null,
@@ -683,15 +908,243 @@ export async function createSalary(input: SalaryInput) {
 
     await postTransaction(tx, {
       accountId: input.accountId,
-      type: "SALARY",
+      type: "ADVANCE_OUT",
       amountDelta: amount.negated(),
-      sourceType: "SALARY",
-      sourceId: salary.id,
+      sourceType: "ADVANCE",
+      sourceId: advance.id,
       valueDate: input.date ? new Date(input.date) : null,
-      description: input.payeeName ?? null,
+      description: employee.name,
       userId: user?.id ?? null,
     });
-    return salary;
+    await moveAdvance(tx, input.employeeId, amount);
+    return advance;
+  });
+}
+
+// Repay an advance directly in cash: cash IN, advanceOutstanding DOWN.
+export async function createAdvanceRepayment(input: AdvanceRepaymentInput) {
+  await enforce("salaries:manage");
+  const user = await getCurrentUser();
+  const amount = dec(input.amount);
+
+  return prisma.$transaction(async (tx) => {
+    const employee = await tx.employee.findUnique({
+      where: { id: input.employeeId },
+      select: { currency: true, advanceOutstanding: true, name: true },
+    });
+    if (!employee) throw new BankError("EMPLOYEE_NOT_FOUND");
+    if (amount.greaterThan(employee.advanceOutstanding)) throw new BankError("OVER_DEDUCTION");
+    const account = await tx.bankAccount.findUnique({
+      where: { id: input.accountId },
+      select: { currency: true },
+    });
+    if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
+    if (account.currency !== employee.currency) throw new BankError("CURRENCY_MISMATCH");
+
+    const ref = await nextRef(tx, "advanceRepayment", "AR");
+    const repayment = await tx.advanceRepayment.create({
+      data: {
+        ref,
+        employeeId: input.employeeId,
+        amount,
+        currency: employee.currency,
+        accountId: input.accountId,
+        date: input.date ? new Date(input.date) : undefined,
+        note: input.note ?? null,
+        userId: user?.id ?? null,
+      },
+    });
+
+    await postTransaction(tx, {
+      accountId: input.accountId,
+      type: "ADVANCE_IN",
+      amountDelta: amount,
+      sourceType: "ADVANCE_REPAYMENT",
+      sourceId: repayment.id,
+      valueDate: input.date ? new Date(input.date) : null,
+      description: employee.name,
+      userId: user?.id ?? null,
+    });
+    await moveAdvance(tx, input.employeeId, amount.negated());
+    return repayment;
+  });
+}
+
+// --- Payslips ---------------------------------------------------------------
+
+const payslipInclude = {
+  employee: { select: { id: true, ref: true, name: true } },
+} satisfies Prisma.PayslipInclude;
+
+export type PayslipRow = Prisma.PayslipGetPayload<{ include: typeof payslipInclude }>;
+
+export async function listPayslips(
+  params: ListParams & { employeeId?: string; status?: "UNPAID" | "PARTIAL" | "PAID" },
+) {
+  await enforce("banking:read");
+  const where: Prisma.PayslipWhereInput = {};
+  if (params.employeeId) where.employeeId = params.employeeId;
+  if (params.status) where.status = params.status;
+  if (params.q) {
+    where.OR = [
+      { ref: { contains: params.q, mode: "insensitive" } },
+      { period: { contains: params.q, mode: "insensitive" } },
+      { employee: { name: { contains: params.q, mode: "insensitive" } } },
+    ];
+  }
+  const orderBy: Prisma.PayslipOrderByWithRelationInput = params.sort
+    ? { [params.sort.field]: params.sort.dir }
+    : { createdAt: "desc" };
+
+  const [rows, total] = await prisma.$transaction([
+    prisma.payslip.findMany({
+      where,
+      orderBy,
+      skip: offset(params),
+      take: params.pageSize,
+      include: payslipInclude,
+    }),
+    prisma.payslip.count({ where }),
+  ]);
+  return { rows, total };
+}
+
+const salaryPaymentInclude = {
+  account: { select: { id: true, ref: true, name: true } },
+} satisfies Prisma.SalaryPaymentInclude;
+
+export type SalaryPaymentRow = Prisma.SalaryPaymentGetPayload<{
+  include: typeof salaryPaymentInclude;
+}>;
+
+// اجمالي السلف — lifetime total of advances given to an employee.
+export async function getEmployeeAdvanceTotal(employeeId: string): Promise<Prisma.Decimal> {
+  await enforce("banking:read");
+  const agg = await prisma.salaryAdvance.aggregate({
+    where: { employeeId },
+    _sum: { amount: true },
+  });
+  return agg._sum.amount ?? ZERO;
+}
+
+export async function getPayslip(id: string) {
+  await enforce("banking:read");
+  return prisma.payslip.findUnique({
+    where: { id },
+    include: {
+      employee: { select: { id: true, ref: true, name: true, advanceOutstanding: true } },
+      payments: { orderBy: { date: "desc" }, include: salaryPaymentInclude },
+    },
+  });
+}
+
+// Open a period's payslip. gross defaults to the employee's current baseSalary.
+export async function createPayslip(input: PayslipInput) {
+  await enforce("salaries:manage");
+  return prisma.$transaction(async (tx) => {
+    const employee = await tx.employee.findUnique({
+      where: { id: input.employeeId },
+      select: { currency: true, baseSalary: true },
+    });
+    if (!employee) throw new BankError("EMPLOYEE_NOT_FOUND");
+
+    const existing = await tx.payslip.findUnique({
+      where: { employeeId_period: { employeeId: input.employeeId, period: input.period } },
+      select: { id: true },
+    });
+    if (existing) throw new BankError("PAYSLIP_EXISTS");
+
+    const gross = input.grossSalary ? dec(input.grossSalary) : employee.baseSalary;
+    const ref = await nextRef(tx, "payslip", "PS");
+    return tx.payslip.create({
+      data: {
+        ref,
+        employeeId: input.employeeId,
+        period: input.period,
+        currency: employee.currency,
+        grossSalary: gross,
+        note: input.note ?? null,
+      },
+    });
+  });
+}
+
+// Pay (part of) a payslip: net cash out + an advance deduction (non-cash). The
+// two together settle the gross salary; the deduction also shrinks the advance.
+export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
+  await enforce("salaries:manage");
+  const user = await getCurrentUser();
+  const amount = dec(input.amount ?? "0");
+  const deduction = dec(input.advanceDeduction ?? "0");
+
+  return prisma.$transaction(async (tx) => {
+    const payslip = await tx.payslip.findUnique({
+      where: { id: payslipId },
+      include: { employee: { select: { advanceOutstanding: true, name: true } } },
+    });
+    if (!payslip) throw new BankError("PAYSLIP_NOT_FOUND");
+
+    const total = amount.plus(deduction);
+    if (total.lessThanOrEqualTo(0)) throw new BankError("NOTHING_TO_PAY");
+
+    const remaining = payslip.grossSalary.minus(payslip.paidAmount).minus(payslip.advanceDeducted);
+    if (total.greaterThan(remaining)) throw new BankError("OVER_PAYMENT");
+    if (deduction.greaterThan(payslip.employee.advanceOutstanding)) {
+      throw new BankError("OVER_DEDUCTION");
+    }
+
+    // Cash leg only for the net amount (a deduction-only payment moves no cash).
+    let accountId: string | null = null;
+    if (amount.greaterThan(0)) {
+      if (!input.accountId) throw new BankError("ACCOUNT_NOT_FOUND");
+      const account = await tx.bankAccount.findUnique({
+        where: { id: input.accountId },
+        select: { currency: true },
+      });
+      if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
+      if (account.currency !== payslip.currency) throw new BankError("CURRENCY_MISMATCH");
+      accountId = input.accountId;
+    }
+
+    const ref = await nextRef(tx, "salaryPayment", "S");
+    const payment = await tx.salaryPayment.create({
+      data: {
+        ref,
+        payslipId,
+        amount,
+        advanceDeduction: deduction,
+        accountId,
+        currency: payslip.currency,
+        date: input.date ? new Date(input.date) : undefined,
+        note: input.note ?? null,
+        userId: user?.id ?? null,
+      },
+    });
+
+    if (accountId) {
+      await postTransaction(tx, {
+        accountId,
+        type: "SALARY",
+        amountDelta: amount.negated(),
+        sourceType: "SALARY",
+        sourceId: payment.id,
+        valueDate: input.date ? new Date(input.date) : null,
+        description: payslip.employee.name,
+        userId: user?.id ?? null,
+      });
+    }
+    if (deduction.greaterThan(0)) {
+      await moveAdvance(tx, payslip.employeeId, deduction.negated());
+    }
+
+    const paidAmount = payslip.paidAmount.plus(amount);
+    const advanceDeducted = payslip.advanceDeducted.plus(deduction);
+    const settled = paidAmount.plus(advanceDeducted).greaterThanOrEqualTo(payslip.grossSalary);
+    await tx.payslip.update({
+      where: { id: payslipId },
+      data: { paidAmount, advanceDeducted, status: settled ? "PAID" : "PARTIAL" },
+    });
+    return payment;
   });
 }
 
@@ -916,6 +1369,37 @@ export async function listCreditBalances(
   return { rows, total };
 }
 
+const creditEntryInclude = {
+  counterparty: { select: { id: true, code: true, name: true } },
+} satisfies Prisma.CreditEntryInclude;
+
+export type CreditEntryRow = Prisma.CreditEntryGetPayload<{
+  include: typeof creditEntryInclude;
+}>;
+
+// The per-account الآجل tab: credit-ledger entries whose settling cash movement
+// ran through THIS account. The obligations themselves stay counterparty-scoped
+// (listCreditBalances); this is the account's view of what it settled.
+export async function listAccountCreditSettlements(
+  params: ListParams & { accountId: string },
+) {
+  await enforce("banking:read");
+  const where: Prisma.CreditEntryWhereInput = {
+    cashTxn: { accountId: params.accountId },
+  };
+  const [rows, total] = await prisma.$transaction([
+    prisma.creditEntry.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: offset(params),
+      take: params.pageSize,
+      include: creditEntryInclude,
+    }),
+    prisma.creditEntry.count({ where }),
+  ]);
+  return { rows, total };
+}
+
 // ===========================================================================
 // Ref generation (A0001 / X0001 / E0001 / S0001 / L0001)
 // ===========================================================================
@@ -929,7 +1413,16 @@ function computeNextRef(prefix: string, last: string | null | undefined): string
 // is the backstop against a race.
 async function nextRef(
   tx: Prisma.TransactionClient,
-  model: "bankAccount" | "accountTransfer" | "expense" | "salaryPayment" | "loan",
+  model:
+    | "bankAccount"
+    | "accountTransfer"
+    | "expense"
+    | "employee"
+    | "salaryAdvance"
+    | "advanceRepayment"
+    | "payslip"
+    | "salaryPayment"
+    | "loan",
   prefix: string,
 ): Promise<string> {
   // Each delegate shares the same findFirst shape; narrow per model. The cast

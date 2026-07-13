@@ -24,6 +24,14 @@
 // capture an explicit manual `rate`. Money is Decimal(16,2) throughout.
 // ---------------------------------------------------------------------------
 
+// The currencies the app supports. Mirrors lib/currencies.ts (CURRENCY_CODES) —
+// the single shared enum for every money column, replacing the old bare String.
+enum Currency {
+  LYD
+  USD
+  AED
+}
+
 enum BankAccountType {
   CASH // a cash drawer / صندوق
   CURRENT // حساب جاري
@@ -43,10 +51,17 @@ model BankAccount {
   name      String // Arabic (primary)
   nameEn    String?
   type      BankAccountType   @default(CASH)
-  currency  String // LYD | USD | AED — fixed per account, never mixes
+  currency  Currency          @default(LYD) // fixed per account, never mixes
   balance   Decimal           @default(0) @db.Decimal(16, 2) // denormalized running balance
   status    BankAccountStatus @default(ACTIVE)
   isDefault Boolean           @default(false)
+
+  // رصيد اول المدة — the starting balance, surfaced as the OPENING ledger row.
+  openingBalance Decimal @default(0) @db.Decimal(16, 2)
+  // الحد الادنى المسموح — hard floor; postTransaction blocks any move below it.
+  minAllowed Decimal? @db.Decimal(16, 2)
+  // الحد الادنى المحدد — soft alert threshold; drives a low-balance badge only.
+  minThreshold Decimal? @db.Decimal(16, 2)
 
   // optional bank detail (for CURRENT / SAVINGS)
   bankName      String?
@@ -59,9 +74,11 @@ model BankAccount {
   transactions  AccountTransaction[]
   transfersFrom AccountTransfer[]    @relation("TransferFrom")
   transfersTo   AccountTransfer[]    @relation("TransferTo")
-  expenses      Expense[]
-  salaries      SalaryPayment[]
-  loans         Loan[]
+  expenses          Expense[]
+  salaryPayments    SalaryPayment[]
+  advances          SalaryAdvance[]
+  advanceRepayments AdvanceRepayment[]
+  loans             Loan[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -75,6 +92,8 @@ enum AccountTxnType {
   TRANSFER_OUT // left to another of my accounts
   EXPENSE // misc expense paid out
   SALARY // salary paid out
+  ADVANCE_OUT // salary advance disbursed to an employee (سلفة)
+  ADVANCE_IN // employee repaid an advance in cash
   LOAN_OUT // money I lent / disbursed
   LOAN_IN // loan repayment / money coming back
   ADJUSTMENT // manual correction
@@ -101,6 +120,9 @@ model AccountTransaction {
   // one leg of an inter-account transfer points back at its header
   transferId String?
   transfer   AccountTransfer? @relation(fields: [transferId], references: [id], onDelete: SetNull)
+
+  // credit-ledger entries this cash txn settled (powers the per-account آجل tab)
+  creditSettlements CreditEntry[] @relation("CreditSettlement")
 
   // loose link to the originating domain doc (Expense / Loan / SalaryPayment /
   // future Invoice). Kept loose like StockMovement.sourceType/sourceId.
@@ -157,7 +179,7 @@ model CreditBalance {
   id             String          @id @default(cuid())
   counterpartyId String
   counterparty   ThirdParty      @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
-  currency       String // LYD | USD | AED — obligations don't cross currency
+  currency       Currency // obligations don't cross currency
   direction      CreditDirection
   balance        Decimal         @default(0) @db.Decimal(16, 2)
 
@@ -180,15 +202,16 @@ model CreditEntry {
   id             String          @id @default(cuid())
   counterpartyId String
   counterparty   ThirdParty      @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
-  currency       String
+  currency       Currency
   direction      CreditDirection
   type           CreditEntryType
 
   amountDelta  Decimal @db.Decimal(16, 2) // signed
   balanceAfter Decimal @db.Decimal(16, 2) // running obligation balance after this row
 
-  // when this entry was matched by a cash movement, the settling transaction id
+  // when this entry was matched by a cash movement, the settling transaction
   cashTxnId String?
+  cashTxn   AccountTransaction? @relation("CreditSettlement", fields: [cashTxnId], references: [id], onDelete: SetNull)
 
   // loose link to the originating domain doc (Loan / future Invoice)
   sourceType String? // "LOAN" | "EXPENSE" | "INVOICE" | "MANUAL"
@@ -202,6 +225,7 @@ model CreditEntry {
 
   @@index([counterpartyId, currency, direction])
   @@index([createdAt])
+  @@index([cashTxnId])
 }
 
 // --- Sub-domain records (each posts ledger rows, holds the business context) --
@@ -221,53 +245,173 @@ model ExpenseCategory {
   @@index([name])
 }
 
-// A misc expense. Paid in cash from an account (posts an EXPENSE transaction) or
-// taken on credit (posts a PAYABLE credit entry); `onCredit` selects which.
+enum ExpenseStatus {
+  UNPAID // recorded, no cash has moved yet
+  PARTIAL // some of the amount has been paid
+  PAID // fully paid
+}
+
+// A miscellaneous expense (مصروف نثري). Recorded against a category and an
+// intended paying account. Creating one moves NO cash — it starts UNPAID; the
+// pay action posts one EXPENSE transaction per payment and advances the status.
+// Credit / الآجل is NOT modelled here anymore (that belongs to vendor invoices).
 model Expense {
   id         String          @id @default(cuid())
   ref        String          @unique // auto "E0001"
   categoryId String
   category   ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
 
-  vendorId String?
-  vendor   ThirdParty? @relation(fields: [vendorId], references: [id], onDelete: Restrict)
-
-  // the account that paid it (null when taken on credit / not yet paid)
+  // the account the expense is paid from (chosen at create, used by pay)
   accountId String?
   account   BankAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
 
-  amount   Decimal  @db.Decimal(16, 2)
-  currency String // must equal the paying account's currency when onCredit is false
-  onCredit Boolean  @default(false)
-  date     DateTime @default(now())
-  note     String?
-  userId   String?
+  amount     Decimal       @db.Decimal(16, 2)
+  paidAmount Decimal       @default(0) @db.Decimal(16, 2) // sum of payments so far
+  status     ExpenseStatus @default(UNPAID)
+  currency   Currency // equals the paying account's currency
+  date       DateTime      @default(now())
+  note       String?
+  userId     String?
 
   createdAt DateTime @default(now())
 
   @@index([categoryId])
-  @@index([vendorId])
+  @@index([status])
   @@index([date])
 }
 
-// A salary payment. Employee identity is deferred, so `payeeName` is free text
-// for now (swaps to an employeeId FK later with no ledger change).
-model SalaryPayment {
-  id        String      @id @default(cuid())
-  ref       String      @unique // auto "S0001"
-  payeeName String // the employee (free text until an Employee entity exists)
+// --- Payroll ----------------------------------------------------------------
+
+enum EmployeeStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+// An employee for payroll. Optionally linked to a login User — unlinked
+// employees (staff with no app access) are fully supported.
+model Employee {
+  id     String  @id @default(cuid())
+  ref    String  @unique // auto "EM0001"
+  name   String // Arabic (primary)
+  nameEn String?
+  userId String? @unique
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  baseSalary Decimal  @db.Decimal(16, 2) // المرتب — default gross per period
+  currency   Currency @default(LYD)
+  // الباقي من السلف — denormalized outstanding advance balance (a receivable),
+  // moved only by the advance/repayment/deduction post-helpers.
+  advanceOutstanding Decimal        @default(0) @db.Decimal(16, 2)
+  status             EmployeeStatus @default(ACTIVE)
+  note               String?
+
+  advances   SalaryAdvance[]
+  repayments AdvanceRepayment[]
+  payslips   Payslip[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+}
+
+// A cash advance against future salary (سلفة): cash OUT that raises the
+// employee's advanceOutstanding. Recovered by salary deduction or cash repayment.
+model SalaryAdvance {
+  id         String   @id @default(cuid())
+  ref        String   @unique // auto "SA0001"
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  amount    Decimal     @db.Decimal(16, 2)
+  currency  Currency
   accountId String
   account   BankAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
-
-  amount   Decimal  @db.Decimal(16, 2)
-  currency String // equals the paying account's currency
-  period   String? // the salary period, e.g. "2026-07"
-  date     DateTime @default(now())
-  note     String?
-  userId   String?
+  date      DateTime    @default(now())
+  note      String?
+  userId    String?
 
   createdAt DateTime @default(now())
 
+  @@index([employeeId])
+  @@index([date])
+}
+
+// A direct cash repayment of outstanding advances (cash IN) — distinct from a
+// deduction taken out of a salary payment.
+model AdvanceRepayment {
+  id         String   @id @default(cuid())
+  ref        String   @unique // auto "AR0001"
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  amount    Decimal     @db.Decimal(16, 2)
+  currency  Currency
+  accountId String
+  account   BankAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  date      DateTime    @default(now())
+  note      String?
+  userId    String?
+
+  createdAt DateTime @default(now())
+
+  @@index([employeeId])
+  @@index([date])
+}
+
+enum PayslipStatus {
+  UNPAID
+  PARTIAL
+  PAID
+}
+
+// One period's salary obligation for an employee (المرتب), paid down over one or
+// more SalaryPayments. gross is snapshotted from the employee at creation so a
+// later raise never rewrites history.
+model Payslip {
+  id         String   @id @default(cuid())
+  ref        String   @unique // auto "PS0001"
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  period     String // "2026-07"
+  currency   Currency
+
+  grossSalary     Decimal       @db.Decimal(16, 2) // المرتب
+  paidAmount      Decimal       @default(0) @db.Decimal(16, 2) // اجمالي الدفعات على المرتب (cash)
+  advanceDeducted Decimal       @default(0) @db.Decimal(16, 2) // اجمالي الخصومات من المرتب لسداد السلف
+  status          PayslipStatus @default(UNPAID)
+  note            String?
+
+  payments SalaryPayment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([employeeId, period])
+  @@index([status])
+}
+
+// A single disbursement against a payslip: net cash (المبلغ) plus an optional
+// advance deduction (قيمة الخصم من المرتب لسداد السلف). The cash leg posts a
+// SALARY transaction; the deduction is a non-cash offset on advanceOutstanding.
+model SalaryPayment {
+  id        String  @id @default(cuid())
+  ref       String  @unique // auto "S0001"
+  payslipId String
+  payslip   Payslip @relation(fields: [payslipId], references: [id], onDelete: Restrict)
+
+  amount           Decimal      @db.Decimal(16, 2) // net cash paid (المبلغ)
+  advanceDeduction Decimal      @default(0) @db.Decimal(16, 2) // قيمة الخصم من المرتب
+  accountId        String? // null only for a deduction-only payment (no cash)
+  account          BankAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  currency         Currency
+  date             DateTime     @default(now())
+  note             String?
+  userId           String?
+
+  createdAt DateTime @default(now())
+
+  @@index([payslipId])
   @@index([date])
 }
 
@@ -285,7 +429,7 @@ model Loan {
   counterpartyId String
   counterparty   ThirdParty      @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
   direction      CreditDirection // RECEIVABLE = I lent, PAYABLE = I borrowed
-  currency       String
+  currency       Currency
 
   principal   Decimal    @db.Decimal(16, 2)
   // per-loan remaining (principal − repayments). The party-level CreditBalance

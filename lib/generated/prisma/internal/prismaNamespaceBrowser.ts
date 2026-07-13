@@ -62,6 +62,10 @@ export const ModelName = {
   CreditEntry: 'CreditEntry',
   ExpenseCategory: 'ExpenseCategory',
   Expense: 'Expense',
+  Employee: 'Employee',
+  SalaryAdvance: 'SalaryAdvance',
+  AdvanceRepayment: 'AdvanceRepayment',
+  Payslip: 'Payslip',
   SalaryPayment: 'SalaryPayment',
   Loan: 'Loan',
   Organization: 'Organization',
@@ -167,6 +171,9 @@ export const BankAccountScalarFieldEnum = {
   balance: 'balance',
   status: 'status',
   isDefault: 'isDefault',
+  openingBalance: 'openingBalance',
+  minAllowed: 'minAllowed',
+  minThreshold: 'minThreshold',
   bankName: 'bankName',
   accountNumber: 'accountNumber',
   iban: 'iban',
@@ -262,11 +269,11 @@ export const ExpenseScalarFieldEnum = {
   id: 'id',
   ref: 'ref',
   categoryId: 'categoryId',
-  vendorId: 'vendorId',
   accountId: 'accountId',
   amount: 'amount',
+  paidAmount: 'paidAmount',
+  status: 'status',
   currency: 'currency',
-  onCredit: 'onCredit',
   date: 'date',
   note: 'note',
   userId: 'userId',
@@ -276,14 +283,82 @@ export const ExpenseScalarFieldEnum = {
 export type ExpenseScalarFieldEnum = (typeof ExpenseScalarFieldEnum)[keyof typeof ExpenseScalarFieldEnum]
 
 
+export const EmployeeScalarFieldEnum = {
+  id: 'id',
+  ref: 'ref',
+  name: 'name',
+  nameEn: 'nameEn',
+  userId: 'userId',
+  baseSalary: 'baseSalary',
+  currency: 'currency',
+  advanceOutstanding: 'advanceOutstanding',
+  status: 'status',
+  note: 'note',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type EmployeeScalarFieldEnum = (typeof EmployeeScalarFieldEnum)[keyof typeof EmployeeScalarFieldEnum]
+
+
+export const SalaryAdvanceScalarFieldEnum = {
+  id: 'id',
+  ref: 'ref',
+  employeeId: 'employeeId',
+  amount: 'amount',
+  currency: 'currency',
+  accountId: 'accountId',
+  date: 'date',
+  note: 'note',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type SalaryAdvanceScalarFieldEnum = (typeof SalaryAdvanceScalarFieldEnum)[keyof typeof SalaryAdvanceScalarFieldEnum]
+
+
+export const AdvanceRepaymentScalarFieldEnum = {
+  id: 'id',
+  ref: 'ref',
+  employeeId: 'employeeId',
+  amount: 'amount',
+  currency: 'currency',
+  accountId: 'accountId',
+  date: 'date',
+  note: 'note',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type AdvanceRepaymentScalarFieldEnum = (typeof AdvanceRepaymentScalarFieldEnum)[keyof typeof AdvanceRepaymentScalarFieldEnum]
+
+
+export const PayslipScalarFieldEnum = {
+  id: 'id',
+  ref: 'ref',
+  employeeId: 'employeeId',
+  period: 'period',
+  currency: 'currency',
+  grossSalary: 'grossSalary',
+  paidAmount: 'paidAmount',
+  advanceDeducted: 'advanceDeducted',
+  status: 'status',
+  note: 'note',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PayslipScalarFieldEnum = (typeof PayslipScalarFieldEnum)[keyof typeof PayslipScalarFieldEnum]
+
+
 export const SalaryPaymentScalarFieldEnum = {
   id: 'id',
   ref: 'ref',
-  payeeName: 'payeeName',
-  accountId: 'accountId',
+  payslipId: 'payslipId',
   amount: 'amount',
+  advanceDeduction: 'advanceDeduction',
+  accountId: 'accountId',
   currency: 'currency',
-  period: 'period',
   date: 'date',
   note: 'note',
   userId: 'userId',

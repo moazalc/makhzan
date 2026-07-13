@@ -28,10 +28,16 @@ export type AggregateBankAccount = {
 
 export type BankAccountAvgAggregateOutputType = {
   balance: runtime.Decimal | null
+  openingBalance: runtime.Decimal | null
+  minAllowed: runtime.Decimal | null
+  minThreshold: runtime.Decimal | null
 }
 
 export type BankAccountSumAggregateOutputType = {
   balance: runtime.Decimal | null
+  openingBalance: runtime.Decimal | null
+  minAllowed: runtime.Decimal | null
+  minThreshold: runtime.Decimal | null
 }
 
 export type BankAccountMinAggregateOutputType = {
@@ -40,10 +46,13 @@ export type BankAccountMinAggregateOutputType = {
   name: string | null
   nameEn: string | null
   type: $Enums.BankAccountType | null
-  currency: string | null
+  currency: $Enums.Currency | null
   balance: runtime.Decimal | null
   status: $Enums.BankAccountStatus | null
   isDefault: boolean | null
+  openingBalance: runtime.Decimal | null
+  minAllowed: runtime.Decimal | null
+  minThreshold: runtime.Decimal | null
   bankName: string | null
   accountNumber: string | null
   iban: string | null
@@ -58,10 +67,13 @@ export type BankAccountMaxAggregateOutputType = {
   name: string | null
   nameEn: string | null
   type: $Enums.BankAccountType | null
-  currency: string | null
+  currency: $Enums.Currency | null
   balance: runtime.Decimal | null
   status: $Enums.BankAccountStatus | null
   isDefault: boolean | null
+  openingBalance: runtime.Decimal | null
+  minAllowed: runtime.Decimal | null
+  minThreshold: runtime.Decimal | null
   bankName: string | null
   accountNumber: string | null
   iban: string | null
@@ -80,6 +92,9 @@ export type BankAccountCountAggregateOutputType = {
   balance: number
   status: number
   isDefault: number
+  openingBalance: number
+  minAllowed: number
+  minThreshold: number
   bankName: number
   accountNumber: number
   iban: number
@@ -92,10 +107,16 @@ export type BankAccountCountAggregateOutputType = {
 
 export type BankAccountAvgAggregateInputType = {
   balance?: true
+  openingBalance?: true
+  minAllowed?: true
+  minThreshold?: true
 }
 
 export type BankAccountSumAggregateInputType = {
   balance?: true
+  openingBalance?: true
+  minAllowed?: true
+  minThreshold?: true
 }
 
 export type BankAccountMinAggregateInputType = {
@@ -108,6 +129,9 @@ export type BankAccountMinAggregateInputType = {
   balance?: true
   status?: true
   isDefault?: true
+  openingBalance?: true
+  minAllowed?: true
+  minThreshold?: true
   bankName?: true
   accountNumber?: true
   iban?: true
@@ -126,6 +150,9 @@ export type BankAccountMaxAggregateInputType = {
   balance?: true
   status?: true
   isDefault?: true
+  openingBalance?: true
+  minAllowed?: true
+  minThreshold?: true
   bankName?: true
   accountNumber?: true
   iban?: true
@@ -144,6 +171,9 @@ export type BankAccountCountAggregateInputType = {
   balance?: true
   status?: true
   isDefault?: true
+  openingBalance?: true
+  minAllowed?: true
+  minThreshold?: true
   bankName?: true
   accountNumber?: true
   iban?: true
@@ -245,10 +275,13 @@ export type BankAccountGroupByOutputType = {
   name: string
   nameEn: string | null
   type: $Enums.BankAccountType
-  currency: string
+  currency: $Enums.Currency
   balance: runtime.Decimal
   status: $Enums.BankAccountStatus
   isDefault: boolean
+  openingBalance: runtime.Decimal
+  minAllowed: runtime.Decimal | null
+  minThreshold: runtime.Decimal | null
   bankName: string | null
   accountNumber: string | null
   iban: string | null
@@ -286,10 +319,13 @@ export type BankAccountWhereInput = {
   name?: Prisma.StringFilter<"BankAccount"> | string
   nameEn?: Prisma.StringNullableFilter<"BankAccount"> | string | null
   type?: Prisma.EnumBankAccountTypeFilter<"BankAccount"> | $Enums.BankAccountType
-  currency?: Prisma.StringFilter<"BankAccount"> | string
+  currency?: Prisma.EnumCurrencyFilter<"BankAccount"> | $Enums.Currency
   balance?: Prisma.DecimalFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFilter<"BankAccount"> | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFilter<"BankAccount"> | boolean
+  openingBalance?: Prisma.DecimalFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.DecimalNullableFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.DecimalNullableFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.StringNullableFilter<"BankAccount"> | string | null
   accountNumber?: Prisma.StringNullableFilter<"BankAccount"> | string | null
   iban?: Prisma.StringNullableFilter<"BankAccount"> | string | null
@@ -300,7 +336,9 @@ export type BankAccountWhereInput = {
   transfersFrom?: Prisma.AccountTransferListRelationFilter
   transfersTo?: Prisma.AccountTransferListRelationFilter
   expenses?: Prisma.ExpenseListRelationFilter
-  salaries?: Prisma.SalaryPaymentListRelationFilter
+  salaryPayments?: Prisma.SalaryPaymentListRelationFilter
+  advances?: Prisma.SalaryAdvanceListRelationFilter
+  advanceRepayments?: Prisma.AdvanceRepaymentListRelationFilter
   loans?: Prisma.LoanListRelationFilter
 }
 
@@ -314,6 +352,9 @@ export type BankAccountOrderByWithRelationInput = {
   balance?: Prisma.SortOrder
   status?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
+  openingBalance?: Prisma.SortOrder
+  minAllowed?: Prisma.SortOrderInput | Prisma.SortOrder
+  minThreshold?: Prisma.SortOrderInput | Prisma.SortOrder
   bankName?: Prisma.SortOrderInput | Prisma.SortOrder
   accountNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   iban?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -324,7 +365,9 @@ export type BankAccountOrderByWithRelationInput = {
   transfersFrom?: Prisma.AccountTransferOrderByRelationAggregateInput
   transfersTo?: Prisma.AccountTransferOrderByRelationAggregateInput
   expenses?: Prisma.ExpenseOrderByRelationAggregateInput
-  salaries?: Prisma.SalaryPaymentOrderByRelationAggregateInput
+  salaryPayments?: Prisma.SalaryPaymentOrderByRelationAggregateInput
+  advances?: Prisma.SalaryAdvanceOrderByRelationAggregateInput
+  advanceRepayments?: Prisma.AdvanceRepaymentOrderByRelationAggregateInput
   loans?: Prisma.LoanOrderByRelationAggregateInput
 }
 
@@ -337,10 +380,13 @@ export type BankAccountWhereUniqueInput = Prisma.AtLeast<{
   name?: Prisma.StringFilter<"BankAccount"> | string
   nameEn?: Prisma.StringNullableFilter<"BankAccount"> | string | null
   type?: Prisma.EnumBankAccountTypeFilter<"BankAccount"> | $Enums.BankAccountType
-  currency?: Prisma.StringFilter<"BankAccount"> | string
+  currency?: Prisma.EnumCurrencyFilter<"BankAccount"> | $Enums.Currency
   balance?: Prisma.DecimalFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFilter<"BankAccount"> | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFilter<"BankAccount"> | boolean
+  openingBalance?: Prisma.DecimalFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.DecimalNullableFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.DecimalNullableFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.StringNullableFilter<"BankAccount"> | string | null
   accountNumber?: Prisma.StringNullableFilter<"BankAccount"> | string | null
   iban?: Prisma.StringNullableFilter<"BankAccount"> | string | null
@@ -351,7 +397,9 @@ export type BankAccountWhereUniqueInput = Prisma.AtLeast<{
   transfersFrom?: Prisma.AccountTransferListRelationFilter
   transfersTo?: Prisma.AccountTransferListRelationFilter
   expenses?: Prisma.ExpenseListRelationFilter
-  salaries?: Prisma.SalaryPaymentListRelationFilter
+  salaryPayments?: Prisma.SalaryPaymentListRelationFilter
+  advances?: Prisma.SalaryAdvanceListRelationFilter
+  advanceRepayments?: Prisma.AdvanceRepaymentListRelationFilter
   loans?: Prisma.LoanListRelationFilter
 }, "id" | "ref">
 
@@ -365,6 +413,9 @@ export type BankAccountOrderByWithAggregationInput = {
   balance?: Prisma.SortOrder
   status?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
+  openingBalance?: Prisma.SortOrder
+  minAllowed?: Prisma.SortOrderInput | Prisma.SortOrder
+  minThreshold?: Prisma.SortOrderInput | Prisma.SortOrder
   bankName?: Prisma.SortOrderInput | Prisma.SortOrder
   accountNumber?: Prisma.SortOrderInput | Prisma.SortOrder
   iban?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -387,10 +438,13 @@ export type BankAccountScalarWhereWithAggregatesInput = {
   name?: Prisma.StringWithAggregatesFilter<"BankAccount"> | string
   nameEn?: Prisma.StringNullableWithAggregatesFilter<"BankAccount"> | string | null
   type?: Prisma.EnumBankAccountTypeWithAggregatesFilter<"BankAccount"> | $Enums.BankAccountType
-  currency?: Prisma.StringWithAggregatesFilter<"BankAccount"> | string
+  currency?: Prisma.EnumCurrencyWithAggregatesFilter<"BankAccount"> | $Enums.Currency
   balance?: Prisma.DecimalWithAggregatesFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusWithAggregatesFilter<"BankAccount"> | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolWithAggregatesFilter<"BankAccount"> | boolean
+  openingBalance?: Prisma.DecimalWithAggregatesFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.DecimalNullableWithAggregatesFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.DecimalNullableWithAggregatesFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.StringNullableWithAggregatesFilter<"BankAccount"> | string | null
   accountNumber?: Prisma.StringNullableWithAggregatesFilter<"BankAccount"> | string | null
   iban?: Prisma.StringNullableWithAggregatesFilter<"BankAccount"> | string | null
@@ -405,10 +459,13 @@ export type BankAccountCreateInput = {
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -419,7 +476,9 @@ export type BankAccountCreateInput = {
   transfersFrom?: Prisma.AccountTransferCreateNestedManyWithoutFromAccountInput
   transfersTo?: Prisma.AccountTransferCreateNestedManyWithoutToAccountInput
   expenses?: Prisma.ExpenseCreateNestedManyWithoutAccountInput
-  salaries?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
 }
 
@@ -429,10 +488,13 @@ export type BankAccountUncheckedCreateInput = {
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -443,7 +505,9 @@ export type BankAccountUncheckedCreateInput = {
   transfersFrom?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutFromAccountInput
   transfersTo?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutToAccountInput
   expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutAccountInput
-  salaries?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
 }
 
@@ -453,10 +517,13 @@ export type BankAccountUpdateInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -467,7 +534,9 @@ export type BankAccountUpdateInput = {
   transfersFrom?: Prisma.AccountTransferUpdateManyWithoutFromAccountNestedInput
   transfersTo?: Prisma.AccountTransferUpdateManyWithoutToAccountNestedInput
   expenses?: Prisma.ExpenseUpdateManyWithoutAccountNestedInput
-  salaries?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
 }
 
@@ -477,10 +546,13 @@ export type BankAccountUncheckedUpdateInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -491,7 +563,9 @@ export type BankAccountUncheckedUpdateInput = {
   transfersFrom?: Prisma.AccountTransferUncheckedUpdateManyWithoutFromAccountNestedInput
   transfersTo?: Prisma.AccountTransferUncheckedUpdateManyWithoutToAccountNestedInput
   expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutAccountNestedInput
-  salaries?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
 }
 
@@ -501,10 +575,13 @@ export type BankAccountCreateManyInput = {
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -519,10 +596,13 @@ export type BankAccountUpdateManyMutationInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -537,10 +617,13 @@ export type BankAccountUncheckedUpdateManyInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -559,6 +642,9 @@ export type BankAccountCountOrderByAggregateInput = {
   balance?: Prisma.SortOrder
   status?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
+  openingBalance?: Prisma.SortOrder
+  minAllowed?: Prisma.SortOrder
+  minThreshold?: Prisma.SortOrder
   bankName?: Prisma.SortOrder
   accountNumber?: Prisma.SortOrder
   iban?: Prisma.SortOrder
@@ -569,6 +655,9 @@ export type BankAccountCountOrderByAggregateInput = {
 
 export type BankAccountAvgOrderByAggregateInput = {
   balance?: Prisma.SortOrder
+  openingBalance?: Prisma.SortOrder
+  minAllowed?: Prisma.SortOrder
+  minThreshold?: Prisma.SortOrder
 }
 
 export type BankAccountMaxOrderByAggregateInput = {
@@ -581,6 +670,9 @@ export type BankAccountMaxOrderByAggregateInput = {
   balance?: Prisma.SortOrder
   status?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
+  openingBalance?: Prisma.SortOrder
+  minAllowed?: Prisma.SortOrder
+  minThreshold?: Prisma.SortOrder
   bankName?: Prisma.SortOrder
   accountNumber?: Prisma.SortOrder
   iban?: Prisma.SortOrder
@@ -599,6 +691,9 @@ export type BankAccountMinOrderByAggregateInput = {
   balance?: Prisma.SortOrder
   status?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
+  openingBalance?: Prisma.SortOrder
+  minAllowed?: Prisma.SortOrder
+  minThreshold?: Prisma.SortOrder
   bankName?: Prisma.SortOrder
   accountNumber?: Prisma.SortOrder
   iban?: Prisma.SortOrder
@@ -609,6 +704,9 @@ export type BankAccountMinOrderByAggregateInput = {
 
 export type BankAccountSumOrderByAggregateInput = {
   balance?: Prisma.SortOrder
+  openingBalance?: Prisma.SortOrder
+  minAllowed?: Prisma.SortOrder
+  minThreshold?: Prisma.SortOrder
 }
 
 export type BankAccountScalarRelationFilter = {
@@ -625,6 +723,10 @@ export type EnumBankAccountTypeFieldUpdateOperationsInput = {
   set?: $Enums.BankAccountType
 }
 
+export type EnumCurrencyFieldUpdateOperationsInput = {
+  set?: $Enums.Currency
+}
+
 export type DecimalFieldUpdateOperationsInput = {
   set?: runtime.Decimal | runtime.DecimalJsLike | number | string
   increment?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -635,6 +737,14 @@ export type DecimalFieldUpdateOperationsInput = {
 
 export type EnumBankAccountStatusFieldUpdateOperationsInput = {
   set?: $Enums.BankAccountStatus
+}
+
+export type NullableDecimalFieldUpdateOperationsInput = {
+  set?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  increment?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  decrement?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  multiply?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  divide?: runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BankAccountCreateNestedOneWithoutTransactionsInput = {
@@ -695,18 +805,48 @@ export type BankAccountUpdateOneWithoutExpensesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.BankAccountUpdateToOneWithWhereWithoutExpensesInput, Prisma.BankAccountUpdateWithoutExpensesInput>, Prisma.BankAccountUncheckedUpdateWithoutExpensesInput>
 }
 
-export type BankAccountCreateNestedOneWithoutSalariesInput = {
-  create?: Prisma.XOR<Prisma.BankAccountCreateWithoutSalariesInput, Prisma.BankAccountUncheckedCreateWithoutSalariesInput>
-  connectOrCreate?: Prisma.BankAccountCreateOrConnectWithoutSalariesInput
+export type BankAccountCreateNestedOneWithoutAdvancesInput = {
+  create?: Prisma.XOR<Prisma.BankAccountCreateWithoutAdvancesInput, Prisma.BankAccountUncheckedCreateWithoutAdvancesInput>
+  connectOrCreate?: Prisma.BankAccountCreateOrConnectWithoutAdvancesInput
   connect?: Prisma.BankAccountWhereUniqueInput
 }
 
-export type BankAccountUpdateOneRequiredWithoutSalariesNestedInput = {
-  create?: Prisma.XOR<Prisma.BankAccountCreateWithoutSalariesInput, Prisma.BankAccountUncheckedCreateWithoutSalariesInput>
-  connectOrCreate?: Prisma.BankAccountCreateOrConnectWithoutSalariesInput
-  upsert?: Prisma.BankAccountUpsertWithoutSalariesInput
+export type BankAccountUpdateOneRequiredWithoutAdvancesNestedInput = {
+  create?: Prisma.XOR<Prisma.BankAccountCreateWithoutAdvancesInput, Prisma.BankAccountUncheckedCreateWithoutAdvancesInput>
+  connectOrCreate?: Prisma.BankAccountCreateOrConnectWithoutAdvancesInput
+  upsert?: Prisma.BankAccountUpsertWithoutAdvancesInput
   connect?: Prisma.BankAccountWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.BankAccountUpdateToOneWithWhereWithoutSalariesInput, Prisma.BankAccountUpdateWithoutSalariesInput>, Prisma.BankAccountUncheckedUpdateWithoutSalariesInput>
+  update?: Prisma.XOR<Prisma.XOR<Prisma.BankAccountUpdateToOneWithWhereWithoutAdvancesInput, Prisma.BankAccountUpdateWithoutAdvancesInput>, Prisma.BankAccountUncheckedUpdateWithoutAdvancesInput>
+}
+
+export type BankAccountCreateNestedOneWithoutAdvanceRepaymentsInput = {
+  create?: Prisma.XOR<Prisma.BankAccountCreateWithoutAdvanceRepaymentsInput, Prisma.BankAccountUncheckedCreateWithoutAdvanceRepaymentsInput>
+  connectOrCreate?: Prisma.BankAccountCreateOrConnectWithoutAdvanceRepaymentsInput
+  connect?: Prisma.BankAccountWhereUniqueInput
+}
+
+export type BankAccountUpdateOneRequiredWithoutAdvanceRepaymentsNestedInput = {
+  create?: Prisma.XOR<Prisma.BankAccountCreateWithoutAdvanceRepaymentsInput, Prisma.BankAccountUncheckedCreateWithoutAdvanceRepaymentsInput>
+  connectOrCreate?: Prisma.BankAccountCreateOrConnectWithoutAdvanceRepaymentsInput
+  upsert?: Prisma.BankAccountUpsertWithoutAdvanceRepaymentsInput
+  connect?: Prisma.BankAccountWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.BankAccountUpdateToOneWithWhereWithoutAdvanceRepaymentsInput, Prisma.BankAccountUpdateWithoutAdvanceRepaymentsInput>, Prisma.BankAccountUncheckedUpdateWithoutAdvanceRepaymentsInput>
+}
+
+export type BankAccountCreateNestedOneWithoutSalaryPaymentsInput = {
+  create?: Prisma.XOR<Prisma.BankAccountCreateWithoutSalaryPaymentsInput, Prisma.BankAccountUncheckedCreateWithoutSalaryPaymentsInput>
+  connectOrCreate?: Prisma.BankAccountCreateOrConnectWithoutSalaryPaymentsInput
+  connect?: Prisma.BankAccountWhereUniqueInput
+}
+
+export type BankAccountUpdateOneWithoutSalaryPaymentsNestedInput = {
+  create?: Prisma.XOR<Prisma.BankAccountCreateWithoutSalaryPaymentsInput, Prisma.BankAccountUncheckedCreateWithoutSalaryPaymentsInput>
+  connectOrCreate?: Prisma.BankAccountCreateOrConnectWithoutSalaryPaymentsInput
+  upsert?: Prisma.BankAccountUpsertWithoutSalaryPaymentsInput
+  disconnect?: Prisma.BankAccountWhereInput | boolean
+  delete?: Prisma.BankAccountWhereInput | boolean
+  connect?: Prisma.BankAccountWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.BankAccountUpdateToOneWithWhereWithoutSalaryPaymentsInput, Prisma.BankAccountUpdateWithoutSalaryPaymentsInput>, Prisma.BankAccountUncheckedUpdateWithoutSalaryPaymentsInput>
 }
 
 export type BankAccountCreateNestedOneWithoutLoansInput = {
@@ -731,10 +871,13 @@ export type BankAccountCreateWithoutTransactionsInput = {
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -744,7 +887,9 @@ export type BankAccountCreateWithoutTransactionsInput = {
   transfersFrom?: Prisma.AccountTransferCreateNestedManyWithoutFromAccountInput
   transfersTo?: Prisma.AccountTransferCreateNestedManyWithoutToAccountInput
   expenses?: Prisma.ExpenseCreateNestedManyWithoutAccountInput
-  salaries?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
 }
 
@@ -754,10 +899,13 @@ export type BankAccountUncheckedCreateWithoutTransactionsInput = {
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -767,7 +915,9 @@ export type BankAccountUncheckedCreateWithoutTransactionsInput = {
   transfersFrom?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutFromAccountInput
   transfersTo?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutToAccountInput
   expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutAccountInput
-  salaries?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
 }
 
@@ -793,10 +943,13 @@ export type BankAccountUpdateWithoutTransactionsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -806,7 +959,9 @@ export type BankAccountUpdateWithoutTransactionsInput = {
   transfersFrom?: Prisma.AccountTransferUpdateManyWithoutFromAccountNestedInput
   transfersTo?: Prisma.AccountTransferUpdateManyWithoutToAccountNestedInput
   expenses?: Prisma.ExpenseUpdateManyWithoutAccountNestedInput
-  salaries?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
 }
 
@@ -816,10 +971,13 @@ export type BankAccountUncheckedUpdateWithoutTransactionsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -829,7 +987,9 @@ export type BankAccountUncheckedUpdateWithoutTransactionsInput = {
   transfersFrom?: Prisma.AccountTransferUncheckedUpdateManyWithoutFromAccountNestedInput
   transfersTo?: Prisma.AccountTransferUncheckedUpdateManyWithoutToAccountNestedInput
   expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutAccountNestedInput
-  salaries?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
 }
 
@@ -839,10 +999,13 @@ export type BankAccountCreateWithoutTransfersFromInput = {
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -852,7 +1015,9 @@ export type BankAccountCreateWithoutTransfersFromInput = {
   transactions?: Prisma.AccountTransactionCreateNestedManyWithoutAccountInput
   transfersTo?: Prisma.AccountTransferCreateNestedManyWithoutToAccountInput
   expenses?: Prisma.ExpenseCreateNestedManyWithoutAccountInput
-  salaries?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
 }
 
@@ -862,10 +1027,13 @@ export type BankAccountUncheckedCreateWithoutTransfersFromInput = {
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -875,7 +1043,9 @@ export type BankAccountUncheckedCreateWithoutTransfersFromInput = {
   transactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutAccountInput
   transfersTo?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutToAccountInput
   expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutAccountInput
-  salaries?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
 }
 
@@ -890,10 +1060,13 @@ export type BankAccountCreateWithoutTransfersToInput = {
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -903,7 +1076,9 @@ export type BankAccountCreateWithoutTransfersToInput = {
   transactions?: Prisma.AccountTransactionCreateNestedManyWithoutAccountInput
   transfersFrom?: Prisma.AccountTransferCreateNestedManyWithoutFromAccountInput
   expenses?: Prisma.ExpenseCreateNestedManyWithoutAccountInput
-  salaries?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
 }
 
@@ -913,10 +1088,13 @@ export type BankAccountUncheckedCreateWithoutTransfersToInput = {
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -926,7 +1104,9 @@ export type BankAccountUncheckedCreateWithoutTransfersToInput = {
   transactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutAccountInput
   transfersFrom?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutFromAccountInput
   expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutAccountInput
-  salaries?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
 }
 
@@ -952,10 +1132,13 @@ export type BankAccountUpdateWithoutTransfersFromInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -965,7 +1148,9 @@ export type BankAccountUpdateWithoutTransfersFromInput = {
   transactions?: Prisma.AccountTransactionUpdateManyWithoutAccountNestedInput
   transfersTo?: Prisma.AccountTransferUpdateManyWithoutToAccountNestedInput
   expenses?: Prisma.ExpenseUpdateManyWithoutAccountNestedInput
-  salaries?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
 }
 
@@ -975,10 +1160,13 @@ export type BankAccountUncheckedUpdateWithoutTransfersFromInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -988,7 +1176,9 @@ export type BankAccountUncheckedUpdateWithoutTransfersFromInput = {
   transactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutAccountNestedInput
   transfersTo?: Prisma.AccountTransferUncheckedUpdateManyWithoutToAccountNestedInput
   expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutAccountNestedInput
-  salaries?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
 }
 
@@ -1009,10 +1199,13 @@ export type BankAccountUpdateWithoutTransfersToInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1022,7 +1215,9 @@ export type BankAccountUpdateWithoutTransfersToInput = {
   transactions?: Prisma.AccountTransactionUpdateManyWithoutAccountNestedInput
   transfersFrom?: Prisma.AccountTransferUpdateManyWithoutFromAccountNestedInput
   expenses?: Prisma.ExpenseUpdateManyWithoutAccountNestedInput
-  salaries?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
 }
 
@@ -1032,10 +1227,13 @@ export type BankAccountUncheckedUpdateWithoutTransfersToInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1045,7 +1243,9 @@ export type BankAccountUncheckedUpdateWithoutTransfersToInput = {
   transactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutAccountNestedInput
   transfersFrom?: Prisma.AccountTransferUncheckedUpdateManyWithoutFromAccountNestedInput
   expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutAccountNestedInput
-  salaries?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
 }
 
@@ -1055,10 +1255,13 @@ export type BankAccountCreateWithoutExpensesInput = {
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -1068,7 +1271,9 @@ export type BankAccountCreateWithoutExpensesInput = {
   transactions?: Prisma.AccountTransactionCreateNestedManyWithoutAccountInput
   transfersFrom?: Prisma.AccountTransferCreateNestedManyWithoutFromAccountInput
   transfersTo?: Prisma.AccountTransferCreateNestedManyWithoutToAccountInput
-  salaries?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
 }
 
@@ -1078,10 +1283,13 @@ export type BankAccountUncheckedCreateWithoutExpensesInput = {
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -1091,7 +1299,9 @@ export type BankAccountUncheckedCreateWithoutExpensesInput = {
   transactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutAccountInput
   transfersFrom?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutFromAccountInput
   transfersTo?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutToAccountInput
-  salaries?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
 }
 
@@ -1117,10 +1327,13 @@ export type BankAccountUpdateWithoutExpensesInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1130,7 +1343,9 @@ export type BankAccountUpdateWithoutExpensesInput = {
   transactions?: Prisma.AccountTransactionUpdateManyWithoutAccountNestedInput
   transfersFrom?: Prisma.AccountTransferUpdateManyWithoutFromAccountNestedInput
   transfersTo?: Prisma.AccountTransferUpdateManyWithoutToAccountNestedInput
-  salaries?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
 }
 
@@ -1140,10 +1355,13 @@ export type BankAccountUncheckedUpdateWithoutExpensesInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1153,20 +1371,25 @@ export type BankAccountUncheckedUpdateWithoutExpensesInput = {
   transactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutAccountNestedInput
   transfersFrom?: Prisma.AccountTransferUncheckedUpdateManyWithoutFromAccountNestedInput
   transfersTo?: Prisma.AccountTransferUncheckedUpdateManyWithoutToAccountNestedInput
-  salaries?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
 }
 
-export type BankAccountCreateWithoutSalariesInput = {
+export type BankAccountCreateWithoutAdvancesInput = {
   id?: string
   ref: string
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -1177,19 +1400,24 @@ export type BankAccountCreateWithoutSalariesInput = {
   transfersFrom?: Prisma.AccountTransferCreateNestedManyWithoutFromAccountInput
   transfersTo?: Prisma.AccountTransferCreateNestedManyWithoutToAccountInput
   expenses?: Prisma.ExpenseCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
 }
 
-export type BankAccountUncheckedCreateWithoutSalariesInput = {
+export type BankAccountUncheckedCreateWithoutAdvancesInput = {
   id?: string
   ref: string
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -1200,35 +1428,40 @@ export type BankAccountUncheckedCreateWithoutSalariesInput = {
   transfersFrom?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutFromAccountInput
   transfersTo?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutToAccountInput
   expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
 }
 
-export type BankAccountCreateOrConnectWithoutSalariesInput = {
+export type BankAccountCreateOrConnectWithoutAdvancesInput = {
   where: Prisma.BankAccountWhereUniqueInput
-  create: Prisma.XOR<Prisma.BankAccountCreateWithoutSalariesInput, Prisma.BankAccountUncheckedCreateWithoutSalariesInput>
+  create: Prisma.XOR<Prisma.BankAccountCreateWithoutAdvancesInput, Prisma.BankAccountUncheckedCreateWithoutAdvancesInput>
 }
 
-export type BankAccountUpsertWithoutSalariesInput = {
-  update: Prisma.XOR<Prisma.BankAccountUpdateWithoutSalariesInput, Prisma.BankAccountUncheckedUpdateWithoutSalariesInput>
-  create: Prisma.XOR<Prisma.BankAccountCreateWithoutSalariesInput, Prisma.BankAccountUncheckedCreateWithoutSalariesInput>
+export type BankAccountUpsertWithoutAdvancesInput = {
+  update: Prisma.XOR<Prisma.BankAccountUpdateWithoutAdvancesInput, Prisma.BankAccountUncheckedUpdateWithoutAdvancesInput>
+  create: Prisma.XOR<Prisma.BankAccountCreateWithoutAdvancesInput, Prisma.BankAccountUncheckedCreateWithoutAdvancesInput>
   where?: Prisma.BankAccountWhereInput
 }
 
-export type BankAccountUpdateToOneWithWhereWithoutSalariesInput = {
+export type BankAccountUpdateToOneWithWhereWithoutAdvancesInput = {
   where?: Prisma.BankAccountWhereInput
-  data: Prisma.XOR<Prisma.BankAccountUpdateWithoutSalariesInput, Prisma.BankAccountUncheckedUpdateWithoutSalariesInput>
+  data: Prisma.XOR<Prisma.BankAccountUpdateWithoutAdvancesInput, Prisma.BankAccountUncheckedUpdateWithoutAdvancesInput>
 }
 
-export type BankAccountUpdateWithoutSalariesInput = {
+export type BankAccountUpdateWithoutAdvancesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1239,19 +1472,24 @@ export type BankAccountUpdateWithoutSalariesInput = {
   transfersFrom?: Prisma.AccountTransferUpdateManyWithoutFromAccountNestedInput
   transfersTo?: Prisma.AccountTransferUpdateManyWithoutToAccountNestedInput
   expenses?: Prisma.ExpenseUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
 }
 
-export type BankAccountUncheckedUpdateWithoutSalariesInput = {
+export type BankAccountUncheckedUpdateWithoutAdvancesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1262,19 +1500,24 @@ export type BankAccountUncheckedUpdateWithoutSalariesInput = {
   transfersFrom?: Prisma.AccountTransferUncheckedUpdateManyWithoutFromAccountNestedInput
   transfersTo?: Prisma.AccountTransferUncheckedUpdateManyWithoutToAccountNestedInput
   expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
 }
 
-export type BankAccountCreateWithoutLoansInput = {
+export type BankAccountCreateWithoutAdvanceRepaymentsInput = {
   id?: string
   ref: string
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -1285,19 +1528,24 @@ export type BankAccountCreateWithoutLoansInput = {
   transfersFrom?: Prisma.AccountTransferCreateNestedManyWithoutFromAccountInput
   transfersTo?: Prisma.AccountTransferCreateNestedManyWithoutToAccountInput
   expenses?: Prisma.ExpenseCreateNestedManyWithoutAccountInput
-  salaries?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
+  loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
 }
 
-export type BankAccountUncheckedCreateWithoutLoansInput = {
+export type BankAccountUncheckedCreateWithoutAdvanceRepaymentsInput = {
   id?: string
   ref: string
   name: string
   nameEn?: string | null
   type?: $Enums.BankAccountType
-  currency: string
+  currency?: $Enums.Currency
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: string | null
   accountNumber?: string | null
   iban?: string | null
@@ -1308,7 +1556,265 @@ export type BankAccountUncheckedCreateWithoutLoansInput = {
   transfersFrom?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutFromAccountInput
   transfersTo?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutToAccountInput
   expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutAccountInput
-  salaries?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
+  loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
+}
+
+export type BankAccountCreateOrConnectWithoutAdvanceRepaymentsInput = {
+  where: Prisma.BankAccountWhereUniqueInput
+  create: Prisma.XOR<Prisma.BankAccountCreateWithoutAdvanceRepaymentsInput, Prisma.BankAccountUncheckedCreateWithoutAdvanceRepaymentsInput>
+}
+
+export type BankAccountUpsertWithoutAdvanceRepaymentsInput = {
+  update: Prisma.XOR<Prisma.BankAccountUpdateWithoutAdvanceRepaymentsInput, Prisma.BankAccountUncheckedUpdateWithoutAdvanceRepaymentsInput>
+  create: Prisma.XOR<Prisma.BankAccountCreateWithoutAdvanceRepaymentsInput, Prisma.BankAccountUncheckedCreateWithoutAdvanceRepaymentsInput>
+  where?: Prisma.BankAccountWhereInput
+}
+
+export type BankAccountUpdateToOneWithWhereWithoutAdvanceRepaymentsInput = {
+  where?: Prisma.BankAccountWhereInput
+  data: Prisma.XOR<Prisma.BankAccountUpdateWithoutAdvanceRepaymentsInput, Prisma.BankAccountUncheckedUpdateWithoutAdvanceRepaymentsInput>
+}
+
+export type BankAccountUpdateWithoutAdvanceRepaymentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
+  isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  transactions?: Prisma.AccountTransactionUpdateManyWithoutAccountNestedInput
+  transfersFrom?: Prisma.AccountTransferUpdateManyWithoutFromAccountNestedInput
+  transfersTo?: Prisma.AccountTransferUpdateManyWithoutToAccountNestedInput
+  expenses?: Prisma.ExpenseUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
+  loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
+}
+
+export type BankAccountUncheckedUpdateWithoutAdvanceRepaymentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
+  isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  transactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutAccountNestedInput
+  transfersFrom?: Prisma.AccountTransferUncheckedUpdateManyWithoutFromAccountNestedInput
+  transfersTo?: Prisma.AccountTransferUncheckedUpdateManyWithoutToAccountNestedInput
+  expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
+  loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
+}
+
+export type BankAccountCreateWithoutSalaryPaymentsInput = {
+  id?: string
+  ref: string
+  name: string
+  nameEn?: string | null
+  type?: $Enums.BankAccountType
+  currency?: $Enums.Currency
+  balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.BankAccountStatus
+  isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankName?: string | null
+  accountNumber?: string | null
+  iban?: string | null
+  note?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  transactions?: Prisma.AccountTransactionCreateNestedManyWithoutAccountInput
+  transfersFrom?: Prisma.AccountTransferCreateNestedManyWithoutFromAccountInput
+  transfersTo?: Prisma.AccountTransferCreateNestedManyWithoutToAccountInput
+  expenses?: Prisma.ExpenseCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
+  loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
+}
+
+export type BankAccountUncheckedCreateWithoutSalaryPaymentsInput = {
+  id?: string
+  ref: string
+  name: string
+  nameEn?: string | null
+  type?: $Enums.BankAccountType
+  currency?: $Enums.Currency
+  balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.BankAccountStatus
+  isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankName?: string | null
+  accountNumber?: string | null
+  iban?: string | null
+  note?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  transactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutAccountInput
+  transfersFrom?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutFromAccountInput
+  transfersTo?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutToAccountInput
+  expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
+  loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
+}
+
+export type BankAccountCreateOrConnectWithoutSalaryPaymentsInput = {
+  where: Prisma.BankAccountWhereUniqueInput
+  create: Prisma.XOR<Prisma.BankAccountCreateWithoutSalaryPaymentsInput, Prisma.BankAccountUncheckedCreateWithoutSalaryPaymentsInput>
+}
+
+export type BankAccountUpsertWithoutSalaryPaymentsInput = {
+  update: Prisma.XOR<Prisma.BankAccountUpdateWithoutSalaryPaymentsInput, Prisma.BankAccountUncheckedUpdateWithoutSalaryPaymentsInput>
+  create: Prisma.XOR<Prisma.BankAccountCreateWithoutSalaryPaymentsInput, Prisma.BankAccountUncheckedCreateWithoutSalaryPaymentsInput>
+  where?: Prisma.BankAccountWhereInput
+}
+
+export type BankAccountUpdateToOneWithWhereWithoutSalaryPaymentsInput = {
+  where?: Prisma.BankAccountWhereInput
+  data: Prisma.XOR<Prisma.BankAccountUpdateWithoutSalaryPaymentsInput, Prisma.BankAccountUncheckedUpdateWithoutSalaryPaymentsInput>
+}
+
+export type BankAccountUpdateWithoutSalaryPaymentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
+  isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  transactions?: Prisma.AccountTransactionUpdateManyWithoutAccountNestedInput
+  transfersFrom?: Prisma.AccountTransferUpdateManyWithoutFromAccountNestedInput
+  transfersTo?: Prisma.AccountTransferUpdateManyWithoutToAccountNestedInput
+  expenses?: Prisma.ExpenseUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
+  loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
+}
+
+export type BankAccountUncheckedUpdateWithoutSalaryPaymentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
+  isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  transactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutAccountNestedInput
+  transfersFrom?: Prisma.AccountTransferUncheckedUpdateManyWithoutFromAccountNestedInput
+  transfersTo?: Prisma.AccountTransferUncheckedUpdateManyWithoutToAccountNestedInput
+  expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
+  loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
+}
+
+export type BankAccountCreateWithoutLoansInput = {
+  id?: string
+  ref: string
+  name: string
+  nameEn?: string | null
+  type?: $Enums.BankAccountType
+  currency?: $Enums.Currency
+  balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.BankAccountStatus
+  isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankName?: string | null
+  accountNumber?: string | null
+  iban?: string | null
+  note?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  transactions?: Prisma.AccountTransactionCreateNestedManyWithoutAccountInput
+  transfersFrom?: Prisma.AccountTransferCreateNestedManyWithoutFromAccountInput
+  transfersTo?: Prisma.AccountTransferCreateNestedManyWithoutToAccountInput
+  expenses?: Prisma.ExpenseCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
+}
+
+export type BankAccountUncheckedCreateWithoutLoansInput = {
+  id?: string
+  ref: string
+  name: string
+  nameEn?: string | null
+  type?: $Enums.BankAccountType
+  currency?: $Enums.Currency
+  balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.BankAccountStatus
+  isDefault?: boolean
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankName?: string | null
+  accountNumber?: string | null
+  iban?: string | null
+  note?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  transactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutAccountInput
+  transfersFrom?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutFromAccountInput
+  transfersTo?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutToAccountInput
+  expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
 }
 
 export type BankAccountCreateOrConnectWithoutLoansInput = {
@@ -1333,10 +1839,13 @@ export type BankAccountUpdateWithoutLoansInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1347,7 +1856,9 @@ export type BankAccountUpdateWithoutLoansInput = {
   transfersFrom?: Prisma.AccountTransferUpdateManyWithoutFromAccountNestedInput
   transfersTo?: Prisma.AccountTransferUpdateManyWithoutToAccountNestedInput
   expenses?: Prisma.ExpenseUpdateManyWithoutAccountNestedInput
-  salaries?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
 }
 
 export type BankAccountUncheckedUpdateWithoutLoansInput = {
@@ -1356,10 +1867,13 @@ export type BankAccountUncheckedUpdateWithoutLoansInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1370,7 +1884,9 @@ export type BankAccountUncheckedUpdateWithoutLoansInput = {
   transfersFrom?: Prisma.AccountTransferUncheckedUpdateManyWithoutFromAccountNestedInput
   transfersTo?: Prisma.AccountTransferUncheckedUpdateManyWithoutToAccountNestedInput
   expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutAccountNestedInput
-  salaries?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
 }
 
 
@@ -1383,7 +1899,9 @@ export type BankAccountCountOutputType = {
   transfersFrom: number
   transfersTo: number
   expenses: number
-  salaries: number
+  salaryPayments: number
+  advances: number
+  advanceRepayments: number
   loans: number
 }
 
@@ -1392,7 +1910,9 @@ export type BankAccountCountOutputTypeSelect<ExtArgs extends runtime.Types.Exten
   transfersFrom?: boolean | BankAccountCountOutputTypeCountTransfersFromArgs
   transfersTo?: boolean | BankAccountCountOutputTypeCountTransfersToArgs
   expenses?: boolean | BankAccountCountOutputTypeCountExpensesArgs
-  salaries?: boolean | BankAccountCountOutputTypeCountSalariesArgs
+  salaryPayments?: boolean | BankAccountCountOutputTypeCountSalaryPaymentsArgs
+  advances?: boolean | BankAccountCountOutputTypeCountAdvancesArgs
+  advanceRepayments?: boolean | BankAccountCountOutputTypeCountAdvanceRepaymentsArgs
   loans?: boolean | BankAccountCountOutputTypeCountLoansArgs
 }
 
@@ -1437,8 +1957,22 @@ export type BankAccountCountOutputTypeCountExpensesArgs<ExtArgs extends runtime.
 /**
  * BankAccountCountOutputType without action
  */
-export type BankAccountCountOutputTypeCountSalariesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+export type BankAccountCountOutputTypeCountSalaryPaymentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.SalaryPaymentWhereInput
+}
+
+/**
+ * BankAccountCountOutputType without action
+ */
+export type BankAccountCountOutputTypeCountAdvancesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.SalaryAdvanceWhereInput
+}
+
+/**
+ * BankAccountCountOutputType without action
+ */
+export type BankAccountCountOutputTypeCountAdvanceRepaymentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AdvanceRepaymentWhereInput
 }
 
 /**
@@ -1459,6 +1993,9 @@ export type BankAccountSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   balance?: boolean
   status?: boolean
   isDefault?: boolean
+  openingBalance?: boolean
+  minAllowed?: boolean
+  minThreshold?: boolean
   bankName?: boolean
   accountNumber?: boolean
   iban?: boolean
@@ -1469,7 +2006,9 @@ export type BankAccountSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   transfersFrom?: boolean | Prisma.BankAccount$transfersFromArgs<ExtArgs>
   transfersTo?: boolean | Prisma.BankAccount$transfersToArgs<ExtArgs>
   expenses?: boolean | Prisma.BankAccount$expensesArgs<ExtArgs>
-  salaries?: boolean | Prisma.BankAccount$salariesArgs<ExtArgs>
+  salaryPayments?: boolean | Prisma.BankAccount$salaryPaymentsArgs<ExtArgs>
+  advances?: boolean | Prisma.BankAccount$advancesArgs<ExtArgs>
+  advanceRepayments?: boolean | Prisma.BankAccount$advanceRepaymentsArgs<ExtArgs>
   loans?: boolean | Prisma.BankAccount$loansArgs<ExtArgs>
   _count?: boolean | Prisma.BankAccountCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["bankAccount"]>
@@ -1484,6 +2023,9 @@ export type BankAccountSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   balance?: boolean
   status?: boolean
   isDefault?: boolean
+  openingBalance?: boolean
+  minAllowed?: boolean
+  minThreshold?: boolean
   bankName?: boolean
   accountNumber?: boolean
   iban?: boolean
@@ -1502,6 +2044,9 @@ export type BankAccountSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   balance?: boolean
   status?: boolean
   isDefault?: boolean
+  openingBalance?: boolean
+  minAllowed?: boolean
+  minThreshold?: boolean
   bankName?: boolean
   accountNumber?: boolean
   iban?: boolean
@@ -1520,6 +2065,9 @@ export type BankAccountSelectScalar = {
   balance?: boolean
   status?: boolean
   isDefault?: boolean
+  openingBalance?: boolean
+  minAllowed?: boolean
+  minThreshold?: boolean
   bankName?: boolean
   accountNumber?: boolean
   iban?: boolean
@@ -1528,13 +2076,15 @@ export type BankAccountSelectScalar = {
   updatedAt?: boolean
 }
 
-export type BankAccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "name" | "nameEn" | "type" | "currency" | "balance" | "status" | "isDefault" | "bankName" | "accountNumber" | "iban" | "note" | "createdAt" | "updatedAt", ExtArgs["result"]["bankAccount"]>
+export type BankAccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "name" | "nameEn" | "type" | "currency" | "balance" | "status" | "isDefault" | "openingBalance" | "minAllowed" | "minThreshold" | "bankName" | "accountNumber" | "iban" | "note" | "createdAt" | "updatedAt", ExtArgs["result"]["bankAccount"]>
 export type BankAccountInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   transactions?: boolean | Prisma.BankAccount$transactionsArgs<ExtArgs>
   transfersFrom?: boolean | Prisma.BankAccount$transfersFromArgs<ExtArgs>
   transfersTo?: boolean | Prisma.BankAccount$transfersToArgs<ExtArgs>
   expenses?: boolean | Prisma.BankAccount$expensesArgs<ExtArgs>
-  salaries?: boolean | Prisma.BankAccount$salariesArgs<ExtArgs>
+  salaryPayments?: boolean | Prisma.BankAccount$salaryPaymentsArgs<ExtArgs>
+  advances?: boolean | Prisma.BankAccount$advancesArgs<ExtArgs>
+  advanceRepayments?: boolean | Prisma.BankAccount$advanceRepaymentsArgs<ExtArgs>
   loans?: boolean | Prisma.BankAccount$loansArgs<ExtArgs>
   _count?: boolean | Prisma.BankAccountCountOutputTypeDefaultArgs<ExtArgs>
 }
@@ -1548,7 +2098,9 @@ export type $BankAccountPayload<ExtArgs extends runtime.Types.Extensions.Interna
     transfersFrom: Prisma.$AccountTransferPayload<ExtArgs>[]
     transfersTo: Prisma.$AccountTransferPayload<ExtArgs>[]
     expenses: Prisma.$ExpensePayload<ExtArgs>[]
-    salaries: Prisma.$SalaryPaymentPayload<ExtArgs>[]
+    salaryPayments: Prisma.$SalaryPaymentPayload<ExtArgs>[]
+    advances: Prisma.$SalaryAdvancePayload<ExtArgs>[]
+    advanceRepayments: Prisma.$AdvanceRepaymentPayload<ExtArgs>[]
     loans: Prisma.$LoanPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
@@ -1557,10 +2109,13 @@ export type $BankAccountPayload<ExtArgs extends runtime.Types.Extensions.Interna
     name: string
     nameEn: string | null
     type: $Enums.BankAccountType
-    currency: string
+    currency: $Enums.Currency
     balance: runtime.Decimal
     status: $Enums.BankAccountStatus
     isDefault: boolean
+    openingBalance: runtime.Decimal
+    minAllowed: runtime.Decimal | null
+    minThreshold: runtime.Decimal | null
     bankName: string | null
     accountNumber: string | null
     iban: string | null
@@ -1965,7 +2520,9 @@ export interface Prisma__BankAccountClient<T, Null = never, ExtArgs extends runt
   transfersFrom<T extends Prisma.BankAccount$transfersFromArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccount$transfersFromArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AccountTransferPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   transfersTo<T extends Prisma.BankAccount$transfersToArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccount$transfersToArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AccountTransferPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   expenses<T extends Prisma.BankAccount$expensesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccount$expensesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ExpensePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
-  salaries<T extends Prisma.BankAccount$salariesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccount$salariesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SalaryPaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  salaryPayments<T extends Prisma.BankAccount$salaryPaymentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccount$salaryPaymentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SalaryPaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  advances<T extends Prisma.BankAccount$advancesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccount$advancesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SalaryAdvancePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  advanceRepayments<T extends Prisma.BankAccount$advanceRepaymentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccount$advanceRepaymentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AdvanceRepaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   loans<T extends Prisma.BankAccount$loansArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccount$loansArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$LoanPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -2001,10 +2558,13 @@ export interface BankAccountFieldRefs {
   readonly name: Prisma.FieldRef<"BankAccount", 'String'>
   readonly nameEn: Prisma.FieldRef<"BankAccount", 'String'>
   readonly type: Prisma.FieldRef<"BankAccount", 'BankAccountType'>
-  readonly currency: Prisma.FieldRef<"BankAccount", 'String'>
+  readonly currency: Prisma.FieldRef<"BankAccount", 'Currency'>
   readonly balance: Prisma.FieldRef<"BankAccount", 'Decimal'>
   readonly status: Prisma.FieldRef<"BankAccount", 'BankAccountStatus'>
   readonly isDefault: Prisma.FieldRef<"BankAccount", 'Boolean'>
+  readonly openingBalance: Prisma.FieldRef<"BankAccount", 'Decimal'>
+  readonly minAllowed: Prisma.FieldRef<"BankAccount", 'Decimal'>
+  readonly minThreshold: Prisma.FieldRef<"BankAccount", 'Decimal'>
   readonly bankName: Prisma.FieldRef<"BankAccount", 'String'>
   readonly accountNumber: Prisma.FieldRef<"BankAccount", 'String'>
   readonly iban: Prisma.FieldRef<"BankAccount", 'String'>
@@ -2500,9 +3060,9 @@ export type BankAccount$expensesArgs<ExtArgs extends runtime.Types.Extensions.In
 }
 
 /**
- * BankAccount.salaries
+ * BankAccount.salaryPayments
  */
-export type BankAccount$salariesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+export type BankAccount$salaryPaymentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   /**
    * Select specific fields to fetch from the SalaryPayment
    */
@@ -2521,6 +3081,54 @@ export type BankAccount$salariesArgs<ExtArgs extends runtime.Types.Extensions.In
   take?: number
   skip?: number
   distinct?: Prisma.SalaryPaymentScalarFieldEnum | Prisma.SalaryPaymentScalarFieldEnum[]
+}
+
+/**
+ * BankAccount.advances
+ */
+export type BankAccount$advancesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the SalaryAdvance
+   */
+  select?: Prisma.SalaryAdvanceSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the SalaryAdvance
+   */
+  omit?: Prisma.SalaryAdvanceOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.SalaryAdvanceInclude<ExtArgs> | null
+  where?: Prisma.SalaryAdvanceWhereInput
+  orderBy?: Prisma.SalaryAdvanceOrderByWithRelationInput | Prisma.SalaryAdvanceOrderByWithRelationInput[]
+  cursor?: Prisma.SalaryAdvanceWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.SalaryAdvanceScalarFieldEnum | Prisma.SalaryAdvanceScalarFieldEnum[]
+}
+
+/**
+ * BankAccount.advanceRepayments
+ */
+export type BankAccount$advanceRepaymentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AdvanceRepayment
+   */
+  select?: Prisma.AdvanceRepaymentSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AdvanceRepayment
+   */
+  omit?: Prisma.AdvanceRepaymentOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AdvanceRepaymentInclude<ExtArgs> | null
+  where?: Prisma.AdvanceRepaymentWhereInput
+  orderBy?: Prisma.AdvanceRepaymentOrderByWithRelationInput | Prisma.AdvanceRepaymentOrderByWithRelationInput[]
+  cursor?: Prisma.AdvanceRepaymentWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AdvanceRepaymentScalarFieldEnum | Prisma.AdvanceRepaymentScalarFieldEnum[]
 }
 
 /**

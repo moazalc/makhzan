@@ -28,21 +28,23 @@ export type AggregateExpense = {
 
 export type ExpenseAvgAggregateOutputType = {
   amount: runtime.Decimal | null
+  paidAmount: runtime.Decimal | null
 }
 
 export type ExpenseSumAggregateOutputType = {
   amount: runtime.Decimal | null
+  paidAmount: runtime.Decimal | null
 }
 
 export type ExpenseMinAggregateOutputType = {
   id: string | null
   ref: string | null
   categoryId: string | null
-  vendorId: string | null
   accountId: string | null
   amount: runtime.Decimal | null
-  currency: string | null
-  onCredit: boolean | null
+  paidAmount: runtime.Decimal | null
+  status: $Enums.ExpenseStatus | null
+  currency: $Enums.Currency | null
   date: Date | null
   note: string | null
   userId: string | null
@@ -53,11 +55,11 @@ export type ExpenseMaxAggregateOutputType = {
   id: string | null
   ref: string | null
   categoryId: string | null
-  vendorId: string | null
   accountId: string | null
   amount: runtime.Decimal | null
-  currency: string | null
-  onCredit: boolean | null
+  paidAmount: runtime.Decimal | null
+  status: $Enums.ExpenseStatus | null
+  currency: $Enums.Currency | null
   date: Date | null
   note: string | null
   userId: string | null
@@ -68,11 +70,11 @@ export type ExpenseCountAggregateOutputType = {
   id: number
   ref: number
   categoryId: number
-  vendorId: number
   accountId: number
   amount: number
+  paidAmount: number
+  status: number
   currency: number
-  onCredit: number
   date: number
   note: number
   userId: number
@@ -83,21 +85,23 @@ export type ExpenseCountAggregateOutputType = {
 
 export type ExpenseAvgAggregateInputType = {
   amount?: true
+  paidAmount?: true
 }
 
 export type ExpenseSumAggregateInputType = {
   amount?: true
+  paidAmount?: true
 }
 
 export type ExpenseMinAggregateInputType = {
   id?: true
   ref?: true
   categoryId?: true
-  vendorId?: true
   accountId?: true
   amount?: true
+  paidAmount?: true
+  status?: true
   currency?: true
-  onCredit?: true
   date?: true
   note?: true
   userId?: true
@@ -108,11 +112,11 @@ export type ExpenseMaxAggregateInputType = {
   id?: true
   ref?: true
   categoryId?: true
-  vendorId?: true
   accountId?: true
   amount?: true
+  paidAmount?: true
+  status?: true
   currency?: true
-  onCredit?: true
   date?: true
   note?: true
   userId?: true
@@ -123,11 +127,11 @@ export type ExpenseCountAggregateInputType = {
   id?: true
   ref?: true
   categoryId?: true
-  vendorId?: true
   accountId?: true
   amount?: true
+  paidAmount?: true
+  status?: true
   currency?: true
-  onCredit?: true
   date?: true
   note?: true
   userId?: true
@@ -225,11 +229,11 @@ export type ExpenseGroupByOutputType = {
   id: string
   ref: string
   categoryId: string
-  vendorId: string | null
   accountId: string | null
   amount: runtime.Decimal
-  currency: string
-  onCredit: boolean
+  paidAmount: runtime.Decimal
+  status: $Enums.ExpenseStatus
+  currency: $Enums.Currency
   date: Date
   note: string | null
   userId: string | null
@@ -263,17 +267,16 @@ export type ExpenseWhereInput = {
   id?: Prisma.StringFilter<"Expense"> | string
   ref?: Prisma.StringFilter<"Expense"> | string
   categoryId?: Prisma.StringFilter<"Expense"> | string
-  vendorId?: Prisma.StringNullableFilter<"Expense"> | string | null
   accountId?: Prisma.StringNullableFilter<"Expense"> | string | null
   amount?: Prisma.DecimalFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFilter<"Expense"> | string
-  onCredit?: Prisma.BoolFilter<"Expense"> | boolean
+  paidAmount?: Prisma.DecimalFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumExpenseStatusFilter<"Expense"> | $Enums.ExpenseStatus
+  currency?: Prisma.EnumCurrencyFilter<"Expense"> | $Enums.Currency
   date?: Prisma.DateTimeFilter<"Expense"> | Date | string
   note?: Prisma.StringNullableFilter<"Expense"> | string | null
   userId?: Prisma.StringNullableFilter<"Expense"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Expense"> | Date | string
   category?: Prisma.XOR<Prisma.ExpenseCategoryScalarRelationFilter, Prisma.ExpenseCategoryWhereInput>
-  vendor?: Prisma.XOR<Prisma.ThirdPartyNullableScalarRelationFilter, Prisma.ThirdPartyWhereInput> | null
   account?: Prisma.XOR<Prisma.BankAccountNullableScalarRelationFilter, Prisma.BankAccountWhereInput> | null
 }
 
@@ -281,17 +284,16 @@ export type ExpenseOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   ref?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
-  vendorId?: Prisma.SortOrderInput | Prisma.SortOrder
   accountId?: Prisma.SortOrderInput | Prisma.SortOrder
   amount?: Prisma.SortOrder
+  paidAmount?: Prisma.SortOrder
+  status?: Prisma.SortOrder
   currency?: Prisma.SortOrder
-  onCredit?: Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   category?: Prisma.ExpenseCategoryOrderByWithRelationInput
-  vendor?: Prisma.ThirdPartyOrderByWithRelationInput
   account?: Prisma.BankAccountOrderByWithRelationInput
 }
 
@@ -302,17 +304,16 @@ export type ExpenseWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.ExpenseWhereInput[]
   NOT?: Prisma.ExpenseWhereInput | Prisma.ExpenseWhereInput[]
   categoryId?: Prisma.StringFilter<"Expense"> | string
-  vendorId?: Prisma.StringNullableFilter<"Expense"> | string | null
   accountId?: Prisma.StringNullableFilter<"Expense"> | string | null
   amount?: Prisma.DecimalFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFilter<"Expense"> | string
-  onCredit?: Prisma.BoolFilter<"Expense"> | boolean
+  paidAmount?: Prisma.DecimalFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumExpenseStatusFilter<"Expense"> | $Enums.ExpenseStatus
+  currency?: Prisma.EnumCurrencyFilter<"Expense"> | $Enums.Currency
   date?: Prisma.DateTimeFilter<"Expense"> | Date | string
   note?: Prisma.StringNullableFilter<"Expense"> | string | null
   userId?: Prisma.StringNullableFilter<"Expense"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Expense"> | Date | string
   category?: Prisma.XOR<Prisma.ExpenseCategoryScalarRelationFilter, Prisma.ExpenseCategoryWhereInput>
-  vendor?: Prisma.XOR<Prisma.ThirdPartyNullableScalarRelationFilter, Prisma.ThirdPartyWhereInput> | null
   account?: Prisma.XOR<Prisma.BankAccountNullableScalarRelationFilter, Prisma.BankAccountWhereInput> | null
 }, "id" | "ref">
 
@@ -320,11 +321,11 @@ export type ExpenseOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   ref?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
-  vendorId?: Prisma.SortOrderInput | Prisma.SortOrder
   accountId?: Prisma.SortOrderInput | Prisma.SortOrder
   amount?: Prisma.SortOrder
+  paidAmount?: Prisma.SortOrder
+  status?: Prisma.SortOrder
   currency?: Prisma.SortOrder
-  onCredit?: Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -343,11 +344,11 @@ export type ExpenseScalarWhereWithAggregatesInput = {
   id?: Prisma.StringWithAggregatesFilter<"Expense"> | string
   ref?: Prisma.StringWithAggregatesFilter<"Expense"> | string
   categoryId?: Prisma.StringWithAggregatesFilter<"Expense"> | string
-  vendorId?: Prisma.StringNullableWithAggregatesFilter<"Expense"> | string | null
   accountId?: Prisma.StringNullableWithAggregatesFilter<"Expense"> | string | null
   amount?: Prisma.DecimalWithAggregatesFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringWithAggregatesFilter<"Expense"> | string
-  onCredit?: Prisma.BoolWithAggregatesFilter<"Expense"> | boolean
+  paidAmount?: Prisma.DecimalWithAggregatesFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumExpenseStatusWithAggregatesFilter<"Expense"> | $Enums.ExpenseStatus
+  currency?: Prisma.EnumCurrencyWithAggregatesFilter<"Expense"> | $Enums.Currency
   date?: Prisma.DateTimeWithAggregatesFilter<"Expense"> | Date | string
   note?: Prisma.StringNullableWithAggregatesFilter<"Expense"> | string | null
   userId?: Prisma.StringNullableWithAggregatesFilter<"Expense"> | string | null
@@ -358,14 +359,14 @@ export type ExpenseCreateInput = {
   id?: string
   ref: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency: string
-  onCredit?: boolean
+  paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.ExpenseStatus
+  currency: $Enums.Currency
   date?: Date | string
   note?: string | null
   userId?: string | null
   createdAt?: Date | string
   category: Prisma.ExpenseCategoryCreateNestedOneWithoutExpensesInput
-  vendor?: Prisma.ThirdPartyCreateNestedOneWithoutExpensesInput
   account?: Prisma.BankAccountCreateNestedOneWithoutExpensesInput
 }
 
@@ -373,11 +374,11 @@ export type ExpenseUncheckedCreateInput = {
   id?: string
   ref: string
   categoryId: string
-  vendorId?: string | null
   accountId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency: string
-  onCredit?: boolean
+  paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.ExpenseStatus
+  currency: $Enums.Currency
   date?: Date | string
   note?: string | null
   userId?: string | null
@@ -388,14 +389,14 @@ export type ExpenseUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
-  onCredit?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumExpenseStatusFieldUpdateOperationsInput | $Enums.ExpenseStatus
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.ExpenseCategoryUpdateOneRequiredWithoutExpensesNestedInput
-  vendor?: Prisma.ThirdPartyUpdateOneWithoutExpensesNestedInput
   account?: Prisma.BankAccountUpdateOneWithoutExpensesNestedInput
 }
 
@@ -403,11 +404,11 @@ export type ExpenseUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   categoryId?: Prisma.StringFieldUpdateOperationsInput | string
-  vendorId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
-  onCredit?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumExpenseStatusFieldUpdateOperationsInput | $Enums.ExpenseStatus
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -418,11 +419,11 @@ export type ExpenseCreateManyInput = {
   id?: string
   ref: string
   categoryId: string
-  vendorId?: string | null
   accountId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency: string
-  onCredit?: boolean
+  paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.ExpenseStatus
+  currency: $Enums.Currency
   date?: Date | string
   note?: string | null
   userId?: string | null
@@ -433,8 +434,9 @@ export type ExpenseUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
-  onCredit?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumExpenseStatusFieldUpdateOperationsInput | $Enums.ExpenseStatus
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -445,11 +447,11 @@ export type ExpenseUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   categoryId?: Prisma.StringFieldUpdateOperationsInput | string
-  vendorId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
-  onCredit?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumExpenseStatusFieldUpdateOperationsInput | $Enums.ExpenseStatus
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -470,11 +472,11 @@ export type ExpenseCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   ref?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
-  vendorId?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
+  paidAmount?: Prisma.SortOrder
+  status?: Prisma.SortOrder
   currency?: Prisma.SortOrder
-  onCredit?: Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrder
   userId?: Prisma.SortOrder
@@ -483,17 +485,18 @@ export type ExpenseCountOrderByAggregateInput = {
 
 export type ExpenseAvgOrderByAggregateInput = {
   amount?: Prisma.SortOrder
+  paidAmount?: Prisma.SortOrder
 }
 
 export type ExpenseMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   ref?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
-  vendorId?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
+  paidAmount?: Prisma.SortOrder
+  status?: Prisma.SortOrder
   currency?: Prisma.SortOrder
-  onCredit?: Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrder
   userId?: Prisma.SortOrder
@@ -504,11 +507,11 @@ export type ExpenseMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   ref?: Prisma.SortOrder
   categoryId?: Prisma.SortOrder
-  vendorId?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
+  paidAmount?: Prisma.SortOrder
+  status?: Prisma.SortOrder
   currency?: Prisma.SortOrder
-  onCredit?: Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrder
   userId?: Prisma.SortOrder
@@ -517,6 +520,7 @@ export type ExpenseMinOrderByAggregateInput = {
 
 export type ExpenseSumOrderByAggregateInput = {
   amount?: Prisma.SortOrder
+  paidAmount?: Prisma.SortOrder
 }
 
 export type ExpenseCreateNestedManyWithoutAccountInput = {
@@ -603,70 +607,32 @@ export type ExpenseUncheckedUpdateManyWithoutCategoryNestedInput = {
   deleteMany?: Prisma.ExpenseScalarWhereInput | Prisma.ExpenseScalarWhereInput[]
 }
 
-export type ExpenseCreateNestedManyWithoutVendorInput = {
-  create?: Prisma.XOR<Prisma.ExpenseCreateWithoutVendorInput, Prisma.ExpenseUncheckedCreateWithoutVendorInput> | Prisma.ExpenseCreateWithoutVendorInput[] | Prisma.ExpenseUncheckedCreateWithoutVendorInput[]
-  connectOrCreate?: Prisma.ExpenseCreateOrConnectWithoutVendorInput | Prisma.ExpenseCreateOrConnectWithoutVendorInput[]
-  createMany?: Prisma.ExpenseCreateManyVendorInputEnvelope
-  connect?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
-}
-
-export type ExpenseUncheckedCreateNestedManyWithoutVendorInput = {
-  create?: Prisma.XOR<Prisma.ExpenseCreateWithoutVendorInput, Prisma.ExpenseUncheckedCreateWithoutVendorInput> | Prisma.ExpenseCreateWithoutVendorInput[] | Prisma.ExpenseUncheckedCreateWithoutVendorInput[]
-  connectOrCreate?: Prisma.ExpenseCreateOrConnectWithoutVendorInput | Prisma.ExpenseCreateOrConnectWithoutVendorInput[]
-  createMany?: Prisma.ExpenseCreateManyVendorInputEnvelope
-  connect?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
-}
-
-export type ExpenseUpdateManyWithoutVendorNestedInput = {
-  create?: Prisma.XOR<Prisma.ExpenseCreateWithoutVendorInput, Prisma.ExpenseUncheckedCreateWithoutVendorInput> | Prisma.ExpenseCreateWithoutVendorInput[] | Prisma.ExpenseUncheckedCreateWithoutVendorInput[]
-  connectOrCreate?: Prisma.ExpenseCreateOrConnectWithoutVendorInput | Prisma.ExpenseCreateOrConnectWithoutVendorInput[]
-  upsert?: Prisma.ExpenseUpsertWithWhereUniqueWithoutVendorInput | Prisma.ExpenseUpsertWithWhereUniqueWithoutVendorInput[]
-  createMany?: Prisma.ExpenseCreateManyVendorInputEnvelope
-  set?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
-  disconnect?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
-  delete?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
-  connect?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
-  update?: Prisma.ExpenseUpdateWithWhereUniqueWithoutVendorInput | Prisma.ExpenseUpdateWithWhereUniqueWithoutVendorInput[]
-  updateMany?: Prisma.ExpenseUpdateManyWithWhereWithoutVendorInput | Prisma.ExpenseUpdateManyWithWhereWithoutVendorInput[]
-  deleteMany?: Prisma.ExpenseScalarWhereInput | Prisma.ExpenseScalarWhereInput[]
-}
-
-export type ExpenseUncheckedUpdateManyWithoutVendorNestedInput = {
-  create?: Prisma.XOR<Prisma.ExpenseCreateWithoutVendorInput, Prisma.ExpenseUncheckedCreateWithoutVendorInput> | Prisma.ExpenseCreateWithoutVendorInput[] | Prisma.ExpenseUncheckedCreateWithoutVendorInput[]
-  connectOrCreate?: Prisma.ExpenseCreateOrConnectWithoutVendorInput | Prisma.ExpenseCreateOrConnectWithoutVendorInput[]
-  upsert?: Prisma.ExpenseUpsertWithWhereUniqueWithoutVendorInput | Prisma.ExpenseUpsertWithWhereUniqueWithoutVendorInput[]
-  createMany?: Prisma.ExpenseCreateManyVendorInputEnvelope
-  set?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
-  disconnect?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
-  delete?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
-  connect?: Prisma.ExpenseWhereUniqueInput | Prisma.ExpenseWhereUniqueInput[]
-  update?: Prisma.ExpenseUpdateWithWhereUniqueWithoutVendorInput | Prisma.ExpenseUpdateWithWhereUniqueWithoutVendorInput[]
-  updateMany?: Prisma.ExpenseUpdateManyWithWhereWithoutVendorInput | Prisma.ExpenseUpdateManyWithWhereWithoutVendorInput[]
-  deleteMany?: Prisma.ExpenseScalarWhereInput | Prisma.ExpenseScalarWhereInput[]
+export type EnumExpenseStatusFieldUpdateOperationsInput = {
+  set?: $Enums.ExpenseStatus
 }
 
 export type ExpenseCreateWithoutAccountInput = {
   id?: string
   ref: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency: string
-  onCredit?: boolean
+  paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.ExpenseStatus
+  currency: $Enums.Currency
   date?: Date | string
   note?: string | null
   userId?: string | null
   createdAt?: Date | string
   category: Prisma.ExpenseCategoryCreateNestedOneWithoutExpensesInput
-  vendor?: Prisma.ThirdPartyCreateNestedOneWithoutExpensesInput
 }
 
 export type ExpenseUncheckedCreateWithoutAccountInput = {
   id?: string
   ref: string
   categoryId: string
-  vendorId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency: string
-  onCredit?: boolean
+  paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.ExpenseStatus
+  currency: $Enums.Currency
   date?: Date | string
   note?: string | null
   userId?: string | null
@@ -706,11 +672,11 @@ export type ExpenseScalarWhereInput = {
   id?: Prisma.StringFilter<"Expense"> | string
   ref?: Prisma.StringFilter<"Expense"> | string
   categoryId?: Prisma.StringFilter<"Expense"> | string
-  vendorId?: Prisma.StringNullableFilter<"Expense"> | string | null
   accountId?: Prisma.StringNullableFilter<"Expense"> | string | null
   amount?: Prisma.DecimalFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFilter<"Expense"> | string
-  onCredit?: Prisma.BoolFilter<"Expense"> | boolean
+  paidAmount?: Prisma.DecimalFilter<"Expense"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumExpenseStatusFilter<"Expense"> | $Enums.ExpenseStatus
+  currency?: Prisma.EnumCurrencyFilter<"Expense"> | $Enums.Currency
   date?: Prisma.DateTimeFilter<"Expense"> | Date | string
   note?: Prisma.StringNullableFilter<"Expense"> | string | null
   userId?: Prisma.StringNullableFilter<"Expense"> | string | null
@@ -721,24 +687,24 @@ export type ExpenseCreateWithoutCategoryInput = {
   id?: string
   ref: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency: string
-  onCredit?: boolean
+  paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.ExpenseStatus
+  currency: $Enums.Currency
   date?: Date | string
   note?: string | null
   userId?: string | null
   createdAt?: Date | string
-  vendor?: Prisma.ThirdPartyCreateNestedOneWithoutExpensesInput
   account?: Prisma.BankAccountCreateNestedOneWithoutExpensesInput
 }
 
 export type ExpenseUncheckedCreateWithoutCategoryInput = {
   id?: string
   ref: string
-  vendorId?: string | null
   accountId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency: string
-  onCredit?: boolean
+  paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.ExpenseStatus
+  currency: $Enums.Currency
   date?: Date | string
   note?: string | null
   userId?: string | null
@@ -771,68 +737,14 @@ export type ExpenseUpdateManyWithWhereWithoutCategoryInput = {
   data: Prisma.XOR<Prisma.ExpenseUpdateManyMutationInput, Prisma.ExpenseUncheckedUpdateManyWithoutCategoryInput>
 }
 
-export type ExpenseCreateWithoutVendorInput = {
-  id?: string
-  ref: string
-  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency: string
-  onCredit?: boolean
-  date?: Date | string
-  note?: string | null
-  userId?: string | null
-  createdAt?: Date | string
-  category: Prisma.ExpenseCategoryCreateNestedOneWithoutExpensesInput
-  account?: Prisma.BankAccountCreateNestedOneWithoutExpensesInput
-}
-
-export type ExpenseUncheckedCreateWithoutVendorInput = {
-  id?: string
-  ref: string
-  categoryId: string
-  accountId?: string | null
-  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency: string
-  onCredit?: boolean
-  date?: Date | string
-  note?: string | null
-  userId?: string | null
-  createdAt?: Date | string
-}
-
-export type ExpenseCreateOrConnectWithoutVendorInput = {
-  where: Prisma.ExpenseWhereUniqueInput
-  create: Prisma.XOR<Prisma.ExpenseCreateWithoutVendorInput, Prisma.ExpenseUncheckedCreateWithoutVendorInput>
-}
-
-export type ExpenseCreateManyVendorInputEnvelope = {
-  data: Prisma.ExpenseCreateManyVendorInput | Prisma.ExpenseCreateManyVendorInput[]
-  skipDuplicates?: boolean
-}
-
-export type ExpenseUpsertWithWhereUniqueWithoutVendorInput = {
-  where: Prisma.ExpenseWhereUniqueInput
-  update: Prisma.XOR<Prisma.ExpenseUpdateWithoutVendorInput, Prisma.ExpenseUncheckedUpdateWithoutVendorInput>
-  create: Prisma.XOR<Prisma.ExpenseCreateWithoutVendorInput, Prisma.ExpenseUncheckedCreateWithoutVendorInput>
-}
-
-export type ExpenseUpdateWithWhereUniqueWithoutVendorInput = {
-  where: Prisma.ExpenseWhereUniqueInput
-  data: Prisma.XOR<Prisma.ExpenseUpdateWithoutVendorInput, Prisma.ExpenseUncheckedUpdateWithoutVendorInput>
-}
-
-export type ExpenseUpdateManyWithWhereWithoutVendorInput = {
-  where: Prisma.ExpenseScalarWhereInput
-  data: Prisma.XOR<Prisma.ExpenseUpdateManyMutationInput, Prisma.ExpenseUncheckedUpdateManyWithoutVendorInput>
-}
-
 export type ExpenseCreateManyAccountInput = {
   id?: string
   ref: string
   categoryId: string
-  vendorId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency: string
-  onCredit?: boolean
+  paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.ExpenseStatus
+  currency: $Enums.Currency
   date?: Date | string
   note?: string | null
   userId?: string | null
@@ -843,24 +755,24 @@ export type ExpenseUpdateWithoutAccountInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
-  onCredit?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumExpenseStatusFieldUpdateOperationsInput | $Enums.ExpenseStatus
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   category?: Prisma.ExpenseCategoryUpdateOneRequiredWithoutExpensesNestedInput
-  vendor?: Prisma.ThirdPartyUpdateOneWithoutExpensesNestedInput
 }
 
 export type ExpenseUncheckedUpdateWithoutAccountInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   categoryId?: Prisma.StringFieldUpdateOperationsInput | string
-  vendorId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
-  onCredit?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumExpenseStatusFieldUpdateOperationsInput | $Enums.ExpenseStatus
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -871,10 +783,10 @@ export type ExpenseUncheckedUpdateManyWithoutAccountInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   categoryId?: Prisma.StringFieldUpdateOperationsInput | string
-  vendorId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
-  onCredit?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumExpenseStatusFieldUpdateOperationsInput | $Enums.ExpenseStatus
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -884,11 +796,11 @@ export type ExpenseUncheckedUpdateManyWithoutAccountInput = {
 export type ExpenseCreateManyCategoryInput = {
   id?: string
   ref: string
-  vendorId?: string | null
   accountId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency: string
-  onCredit?: boolean
+  paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.ExpenseStatus
+  currency: $Enums.Currency
   date?: Date | string
   note?: string | null
   userId?: string | null
@@ -899,24 +811,24 @@ export type ExpenseUpdateWithoutCategoryInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
-  onCredit?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumExpenseStatusFieldUpdateOperationsInput | $Enums.ExpenseStatus
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  vendor?: Prisma.ThirdPartyUpdateOneWithoutExpensesNestedInput
   account?: Prisma.BankAccountUpdateOneWithoutExpensesNestedInput
 }
 
 export type ExpenseUncheckedUpdateWithoutCategoryInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
-  vendorId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
-  onCredit?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumExpenseStatusFieldUpdateOperationsInput | $Enums.ExpenseStatus
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -926,67 +838,11 @@ export type ExpenseUncheckedUpdateWithoutCategoryInput = {
 export type ExpenseUncheckedUpdateManyWithoutCategoryInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
-  vendorId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
-  onCredit?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-}
-
-export type ExpenseCreateManyVendorInput = {
-  id?: string
-  ref: string
-  categoryId: string
-  accountId?: string | null
-  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency: string
-  onCredit?: boolean
-  date?: Date | string
-  note?: string | null
-  userId?: string | null
-  createdAt?: Date | string
-}
-
-export type ExpenseUpdateWithoutVendorInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  ref?: Prisma.StringFieldUpdateOperationsInput | string
-  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
-  onCredit?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  category?: Prisma.ExpenseCategoryUpdateOneRequiredWithoutExpensesNestedInput
-  account?: Prisma.BankAccountUpdateOneWithoutExpensesNestedInput
-}
-
-export type ExpenseUncheckedUpdateWithoutVendorInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  ref?: Prisma.StringFieldUpdateOperationsInput | string
-  categoryId?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
-  onCredit?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-}
-
-export type ExpenseUncheckedUpdateManyWithoutVendorInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  ref?: Prisma.StringFieldUpdateOperationsInput | string
-  categoryId?: Prisma.StringFieldUpdateOperationsInput | string
-  accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
-  onCredit?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumExpenseStatusFieldUpdateOperationsInput | $Enums.ExpenseStatus
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -999,17 +855,16 @@ export type ExpenseSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   id?: boolean
   ref?: boolean
   categoryId?: boolean
-  vendorId?: boolean
   accountId?: boolean
   amount?: boolean
+  paidAmount?: boolean
+  status?: boolean
   currency?: boolean
-  onCredit?: boolean
   date?: boolean
   note?: boolean
   userId?: boolean
   createdAt?: boolean
   category?: boolean | Prisma.ExpenseCategoryDefaultArgs<ExtArgs>
-  vendor?: boolean | Prisma.Expense$vendorArgs<ExtArgs>
   account?: boolean | Prisma.Expense$accountArgs<ExtArgs>
 }, ExtArgs["result"]["expense"]>
 
@@ -1017,17 +872,16 @@ export type ExpenseSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   id?: boolean
   ref?: boolean
   categoryId?: boolean
-  vendorId?: boolean
   accountId?: boolean
   amount?: boolean
+  paidAmount?: boolean
+  status?: boolean
   currency?: boolean
-  onCredit?: boolean
   date?: boolean
   note?: boolean
   userId?: boolean
   createdAt?: boolean
   category?: boolean | Prisma.ExpenseCategoryDefaultArgs<ExtArgs>
-  vendor?: boolean | Prisma.Expense$vendorArgs<ExtArgs>
   account?: boolean | Prisma.Expense$accountArgs<ExtArgs>
 }, ExtArgs["result"]["expense"]>
 
@@ -1035,17 +889,16 @@ export type ExpenseSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   id?: boolean
   ref?: boolean
   categoryId?: boolean
-  vendorId?: boolean
   accountId?: boolean
   amount?: boolean
+  paidAmount?: boolean
+  status?: boolean
   currency?: boolean
-  onCredit?: boolean
   date?: boolean
   note?: boolean
   userId?: boolean
   createdAt?: boolean
   category?: boolean | Prisma.ExpenseCategoryDefaultArgs<ExtArgs>
-  vendor?: boolean | Prisma.Expense$vendorArgs<ExtArgs>
   account?: boolean | Prisma.Expense$accountArgs<ExtArgs>
 }, ExtArgs["result"]["expense"]>
 
@@ -1053,31 +906,28 @@ export type ExpenseSelectScalar = {
   id?: boolean
   ref?: boolean
   categoryId?: boolean
-  vendorId?: boolean
   accountId?: boolean
   amount?: boolean
+  paidAmount?: boolean
+  status?: boolean
   currency?: boolean
-  onCredit?: boolean
   date?: boolean
   note?: boolean
   userId?: boolean
   createdAt?: boolean
 }
 
-export type ExpenseOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "categoryId" | "vendorId" | "accountId" | "amount" | "currency" | "onCredit" | "date" | "note" | "userId" | "createdAt", ExtArgs["result"]["expense"]>
+export type ExpenseOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "categoryId" | "accountId" | "amount" | "paidAmount" | "status" | "currency" | "date" | "note" | "userId" | "createdAt", ExtArgs["result"]["expense"]>
 export type ExpenseInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   category?: boolean | Prisma.ExpenseCategoryDefaultArgs<ExtArgs>
-  vendor?: boolean | Prisma.Expense$vendorArgs<ExtArgs>
   account?: boolean | Prisma.Expense$accountArgs<ExtArgs>
 }
 export type ExpenseIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   category?: boolean | Prisma.ExpenseCategoryDefaultArgs<ExtArgs>
-  vendor?: boolean | Prisma.Expense$vendorArgs<ExtArgs>
   account?: boolean | Prisma.Expense$accountArgs<ExtArgs>
 }
 export type ExpenseIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   category?: boolean | Prisma.ExpenseCategoryDefaultArgs<ExtArgs>
-  vendor?: boolean | Prisma.Expense$vendorArgs<ExtArgs>
   account?: boolean | Prisma.Expense$accountArgs<ExtArgs>
 }
 
@@ -1085,18 +935,17 @@ export type $ExpensePayload<ExtArgs extends runtime.Types.Extensions.InternalArg
   name: "Expense"
   objects: {
     category: Prisma.$ExpenseCategoryPayload<ExtArgs>
-    vendor: Prisma.$ThirdPartyPayload<ExtArgs> | null
     account: Prisma.$BankAccountPayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     ref: string
     categoryId: string
-    vendorId: string | null
     accountId: string | null
     amount: runtime.Decimal
-    currency: string
-    onCredit: boolean
+    paidAmount: runtime.Decimal
+    status: $Enums.ExpenseStatus
+    currency: $Enums.Currency
     date: Date
     note: string | null
     userId: string | null
@@ -1496,7 +1345,6 @@ readonly fields: ExpenseFieldRefs;
 export interface Prisma__ExpenseClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   category<T extends Prisma.ExpenseCategoryDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ExpenseCategoryDefaultArgs<ExtArgs>>): Prisma.Prisma__ExpenseCategoryClient<runtime.Types.Result.GetResult<Prisma.$ExpenseCategoryPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
-  vendor<T extends Prisma.Expense$vendorArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Expense$vendorArgs<ExtArgs>>): Prisma.Prisma__ThirdPartyClient<runtime.Types.Result.GetResult<Prisma.$ThirdPartyPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   account<T extends Prisma.Expense$accountArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Expense$accountArgs<ExtArgs>>): Prisma.Prisma__BankAccountClient<runtime.Types.Result.GetResult<Prisma.$BankAccountPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -1530,11 +1378,11 @@ export interface ExpenseFieldRefs {
   readonly id: Prisma.FieldRef<"Expense", 'String'>
   readonly ref: Prisma.FieldRef<"Expense", 'String'>
   readonly categoryId: Prisma.FieldRef<"Expense", 'String'>
-  readonly vendorId: Prisma.FieldRef<"Expense", 'String'>
   readonly accountId: Prisma.FieldRef<"Expense", 'String'>
   readonly amount: Prisma.FieldRef<"Expense", 'Decimal'>
-  readonly currency: Prisma.FieldRef<"Expense", 'String'>
-  readonly onCredit: Prisma.FieldRef<"Expense", 'Boolean'>
+  readonly paidAmount: Prisma.FieldRef<"Expense", 'Decimal'>
+  readonly status: Prisma.FieldRef<"Expense", 'ExpenseStatus'>
+  readonly currency: Prisma.FieldRef<"Expense", 'Currency'>
   readonly date: Prisma.FieldRef<"Expense", 'DateTime'>
   readonly note: Prisma.FieldRef<"Expense", 'String'>
   readonly userId: Prisma.FieldRef<"Expense", 'String'>
@@ -1937,25 +1785,6 @@ export type ExpenseDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Inter
    * Limit how many Expenses to delete.
    */
   limit?: number
-}
-
-/**
- * Expense.vendor
- */
-export type Expense$vendorArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  /**
-   * Select specific fields to fetch from the ThirdParty
-   */
-  select?: Prisma.ThirdPartySelect<ExtArgs> | null
-  /**
-   * Omit specific fields from the ThirdParty
-   */
-  omit?: Prisma.ThirdPartyOmit<ExtArgs> | null
-  /**
-   * Choose, which related nodes to fetch as well
-   */
-  include?: Prisma.ThirdPartyInclude<ExtArgs> | null
-  where?: Prisma.ThirdPartyWhereInput
 }
 
 /**

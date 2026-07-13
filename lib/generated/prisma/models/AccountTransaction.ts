@@ -287,6 +287,7 @@ export type AccountTransactionWhereInput = {
   account?: Prisma.XOR<Prisma.BankAccountScalarRelationFilter, Prisma.BankAccountWhereInput>
   counterparty?: Prisma.XOR<Prisma.ThirdPartyNullableScalarRelationFilter, Prisma.ThirdPartyWhereInput> | null
   transfer?: Prisma.XOR<Prisma.AccountTransferNullableScalarRelationFilter, Prisma.AccountTransferWhereInput> | null
+  creditSettlements?: Prisma.CreditEntryListRelationFilter
 }
 
 export type AccountTransactionOrderByWithRelationInput = {
@@ -306,6 +307,7 @@ export type AccountTransactionOrderByWithRelationInput = {
   account?: Prisma.BankAccountOrderByWithRelationInput
   counterparty?: Prisma.ThirdPartyOrderByWithRelationInput
   transfer?: Prisma.AccountTransferOrderByWithRelationInput
+  creditSettlements?: Prisma.CreditEntryOrderByRelationAggregateInput
 }
 
 export type AccountTransactionWhereUniqueInput = Prisma.AtLeast<{
@@ -328,6 +330,7 @@ export type AccountTransactionWhereUniqueInput = Prisma.AtLeast<{
   account?: Prisma.XOR<Prisma.BankAccountScalarRelationFilter, Prisma.BankAccountWhereInput>
   counterparty?: Prisma.XOR<Prisma.ThirdPartyNullableScalarRelationFilter, Prisma.ThirdPartyWhereInput> | null
   transfer?: Prisma.XOR<Prisma.AccountTransferNullableScalarRelationFilter, Prisma.AccountTransferWhereInput> | null
+  creditSettlements?: Prisma.CreditEntryListRelationFilter
 }, "id">
 
 export type AccountTransactionOrderByWithAggregationInput = {
@@ -384,6 +387,7 @@ export type AccountTransactionCreateInput = {
   account: Prisma.BankAccountCreateNestedOneWithoutTransactionsInput
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
   transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
+  creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionUncheckedCreateInput = {
@@ -400,6 +404,7 @@ export type AccountTransactionUncheckedCreateInput = {
   description?: string | null
   userId?: string | null
   createdAt?: Date | string
+  creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionUpdateInput = {
@@ -416,6 +421,7 @@ export type AccountTransactionUpdateInput = {
   account?: Prisma.BankAccountUpdateOneRequiredWithoutTransactionsNestedInput
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
   transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
+  creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateInput = {
@@ -432,6 +438,7 @@ export type AccountTransactionUncheckedUpdateInput = {
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionCreateManyInput = {
@@ -547,6 +554,11 @@ export type AccountTransactionSumOrderByAggregateInput = {
   balanceAfter?: Prisma.SortOrder
 }
 
+export type AccountTransactionNullableScalarRelationFilter = {
+  is?: Prisma.AccountTransactionWhereInput | null
+  isNot?: Prisma.AccountTransactionWhereInput | null
+}
+
 export type AccountTransactionCreateNestedManyWithoutAccountInput = {
   create?: Prisma.XOR<Prisma.AccountTransactionCreateWithoutAccountInput, Prisma.AccountTransactionUncheckedCreateWithoutAccountInput> | Prisma.AccountTransactionCreateWithoutAccountInput[] | Prisma.AccountTransactionUncheckedCreateWithoutAccountInput[]
   connectOrCreate?: Prisma.AccountTransactionCreateOrConnectWithoutAccountInput | Prisma.AccountTransactionCreateOrConnectWithoutAccountInput[]
@@ -635,6 +647,22 @@ export type AccountTransactionUncheckedUpdateManyWithoutTransferNestedInput = {
   deleteMany?: Prisma.AccountTransactionScalarWhereInput | Prisma.AccountTransactionScalarWhereInput[]
 }
 
+export type AccountTransactionCreateNestedOneWithoutCreditSettlementsInput = {
+  create?: Prisma.XOR<Prisma.AccountTransactionCreateWithoutCreditSettlementsInput, Prisma.AccountTransactionUncheckedCreateWithoutCreditSettlementsInput>
+  connectOrCreate?: Prisma.AccountTransactionCreateOrConnectWithoutCreditSettlementsInput
+  connect?: Prisma.AccountTransactionWhereUniqueInput
+}
+
+export type AccountTransactionUpdateOneWithoutCreditSettlementsNestedInput = {
+  create?: Prisma.XOR<Prisma.AccountTransactionCreateWithoutCreditSettlementsInput, Prisma.AccountTransactionUncheckedCreateWithoutCreditSettlementsInput>
+  connectOrCreate?: Prisma.AccountTransactionCreateOrConnectWithoutCreditSettlementsInput
+  upsert?: Prisma.AccountTransactionUpsertWithoutCreditSettlementsInput
+  disconnect?: Prisma.AccountTransactionWhereInput | boolean
+  delete?: Prisma.AccountTransactionWhereInput | boolean
+  connect?: Prisma.AccountTransactionWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AccountTransactionUpdateToOneWithWhereWithoutCreditSettlementsInput, Prisma.AccountTransactionUpdateWithoutCreditSettlementsInput>, Prisma.AccountTransactionUncheckedUpdateWithoutCreditSettlementsInput>
+}
+
 export type AccountTransactionCreateNestedManyWithoutCounterpartyInput = {
   create?: Prisma.XOR<Prisma.AccountTransactionCreateWithoutCounterpartyInput, Prisma.AccountTransactionUncheckedCreateWithoutCounterpartyInput> | Prisma.AccountTransactionCreateWithoutCounterpartyInput[] | Prisma.AccountTransactionUncheckedCreateWithoutCounterpartyInput[]
   connectOrCreate?: Prisma.AccountTransactionCreateOrConnectWithoutCounterpartyInput | Prisma.AccountTransactionCreateOrConnectWithoutCounterpartyInput[]
@@ -690,6 +718,7 @@ export type AccountTransactionCreateWithoutAccountInput = {
   createdAt?: Date | string
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
   transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
+  creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionUncheckedCreateWithoutAccountInput = {
@@ -705,6 +734,7 @@ export type AccountTransactionUncheckedCreateWithoutAccountInput = {
   description?: string | null
   userId?: string | null
   createdAt?: Date | string
+  creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionCreateOrConnectWithoutAccountInput = {
@@ -765,6 +795,7 @@ export type AccountTransactionCreateWithoutTransferInput = {
   createdAt?: Date | string
   account: Prisma.BankAccountCreateNestedOneWithoutTransactionsInput
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
+  creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionUncheckedCreateWithoutTransferInput = {
@@ -780,6 +811,7 @@ export type AccountTransactionUncheckedCreateWithoutTransferInput = {
   description?: string | null
   userId?: string | null
   createdAt?: Date | string
+  creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionCreateOrConnectWithoutTransferInput = {
@@ -808,6 +840,86 @@ export type AccountTransactionUpdateManyWithWhereWithoutTransferInput = {
   data: Prisma.XOR<Prisma.AccountTransactionUpdateManyMutationInput, Prisma.AccountTransactionUncheckedUpdateManyWithoutTransferInput>
 }
 
+export type AccountTransactionCreateWithoutCreditSettlementsInput = {
+  id?: string
+  type: $Enums.AccountTxnType
+  amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  sourceType?: string | null
+  sourceId?: string | null
+  valueDate?: Date | string
+  description?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  account: Prisma.BankAccountCreateNestedOneWithoutTransactionsInput
+  counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
+  transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
+}
+
+export type AccountTransactionUncheckedCreateWithoutCreditSettlementsInput = {
+  id?: string
+  accountId: string
+  type: $Enums.AccountTxnType
+  amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  counterpartyId?: string | null
+  transferId?: string | null
+  sourceType?: string | null
+  sourceId?: string | null
+  valueDate?: Date | string
+  description?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+}
+
+export type AccountTransactionCreateOrConnectWithoutCreditSettlementsInput = {
+  where: Prisma.AccountTransactionWhereUniqueInput
+  create: Prisma.XOR<Prisma.AccountTransactionCreateWithoutCreditSettlementsInput, Prisma.AccountTransactionUncheckedCreateWithoutCreditSettlementsInput>
+}
+
+export type AccountTransactionUpsertWithoutCreditSettlementsInput = {
+  update: Prisma.XOR<Prisma.AccountTransactionUpdateWithoutCreditSettlementsInput, Prisma.AccountTransactionUncheckedUpdateWithoutCreditSettlementsInput>
+  create: Prisma.XOR<Prisma.AccountTransactionCreateWithoutCreditSettlementsInput, Prisma.AccountTransactionUncheckedCreateWithoutCreditSettlementsInput>
+  where?: Prisma.AccountTransactionWhereInput
+}
+
+export type AccountTransactionUpdateToOneWithWhereWithoutCreditSettlementsInput = {
+  where?: Prisma.AccountTransactionWhereInput
+  data: Prisma.XOR<Prisma.AccountTransactionUpdateWithoutCreditSettlementsInput, Prisma.AccountTransactionUncheckedUpdateWithoutCreditSettlementsInput>
+}
+
+export type AccountTransactionUpdateWithoutCreditSettlementsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
+  amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  account?: Prisma.BankAccountUpdateOneRequiredWithoutTransactionsNestedInput
+  counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
+  transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
+}
+
+export type AccountTransactionUncheckedUpdateWithoutCreditSettlementsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
+  amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
 export type AccountTransactionCreateWithoutCounterpartyInput = {
   id?: string
   type: $Enums.AccountTxnType
@@ -821,6 +933,7 @@ export type AccountTransactionCreateWithoutCounterpartyInput = {
   createdAt?: Date | string
   account: Prisma.BankAccountCreateNestedOneWithoutTransactionsInput
   transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
+  creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionUncheckedCreateWithoutCounterpartyInput = {
@@ -836,6 +949,7 @@ export type AccountTransactionUncheckedCreateWithoutCounterpartyInput = {
   description?: string | null
   userId?: string | null
   createdAt?: Date | string
+  creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionCreateOrConnectWithoutCounterpartyInput = {
@@ -892,6 +1006,7 @@ export type AccountTransactionUpdateWithoutAccountInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
   transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
+  creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateWithoutAccountInput = {
@@ -907,6 +1022,7 @@ export type AccountTransactionUncheckedUpdateWithoutAccountInput = {
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateManyWithoutAccountInput = {
@@ -952,6 +1068,7 @@ export type AccountTransactionUpdateWithoutTransferInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   account?: Prisma.BankAccountUpdateOneRequiredWithoutTransactionsNestedInput
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
+  creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateWithoutTransferInput = {
@@ -967,6 +1084,7 @@ export type AccountTransactionUncheckedUpdateWithoutTransferInput = {
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateManyWithoutTransferInput = {
@@ -1012,6 +1130,7 @@ export type AccountTransactionUpdateWithoutCounterpartyInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   account?: Prisma.BankAccountUpdateOneRequiredWithoutTransactionsNestedInput
   transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
+  creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateWithoutCounterpartyInput = {
@@ -1027,6 +1146,7 @@ export type AccountTransactionUncheckedUpdateWithoutCounterpartyInput = {
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateManyWithoutCounterpartyInput = {
@@ -1044,6 +1164,35 @@ export type AccountTransactionUncheckedUpdateManyWithoutCounterpartyInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
+
+/**
+ * Count Type AccountTransactionCountOutputType
+ */
+
+export type AccountTransactionCountOutputType = {
+  creditSettlements: number
+}
+
+export type AccountTransactionCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  creditSettlements?: boolean | AccountTransactionCountOutputTypeCountCreditSettlementsArgs
+}
+
+/**
+ * AccountTransactionCountOutputType without action
+ */
+export type AccountTransactionCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AccountTransactionCountOutputType
+   */
+  select?: Prisma.AccountTransactionCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * AccountTransactionCountOutputType without action
+ */
+export type AccountTransactionCountOutputTypeCountCreditSettlementsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.CreditEntryWhereInput
+}
 
 
 export type AccountTransactionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1063,6 +1212,8 @@ export type AccountTransactionSelect<ExtArgs extends runtime.Types.Extensions.In
   account?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   counterparty?: boolean | Prisma.AccountTransaction$counterpartyArgs<ExtArgs>
   transfer?: boolean | Prisma.AccountTransaction$transferArgs<ExtArgs>
+  creditSettlements?: boolean | Prisma.AccountTransaction$creditSettlementsArgs<ExtArgs>
+  _count?: boolean | Prisma.AccountTransactionCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["accountTransaction"]>
 
 export type AccountTransactionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1124,6 +1275,8 @@ export type AccountTransactionInclude<ExtArgs extends runtime.Types.Extensions.I
   account?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   counterparty?: boolean | Prisma.AccountTransaction$counterpartyArgs<ExtArgs>
   transfer?: boolean | Prisma.AccountTransaction$transferArgs<ExtArgs>
+  creditSettlements?: boolean | Prisma.AccountTransaction$creditSettlementsArgs<ExtArgs>
+  _count?: boolean | Prisma.AccountTransactionCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type AccountTransactionIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   account?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
@@ -1142,6 +1295,7 @@ export type $AccountTransactionPayload<ExtArgs extends runtime.Types.Extensions.
     account: Prisma.$BankAccountPayload<ExtArgs>
     counterparty: Prisma.$ThirdPartyPayload<ExtArgs> | null
     transfer: Prisma.$AccountTransferPayload<ExtArgs> | null
+    creditSettlements: Prisma.$CreditEntryPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1554,6 +1708,7 @@ export interface Prisma__AccountTransactionClient<T, Null = never, ExtArgs exten
   account<T extends Prisma.BankAccountDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccountDefaultArgs<ExtArgs>>): Prisma.Prisma__BankAccountClient<runtime.Types.Result.GetResult<Prisma.$BankAccountPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   counterparty<T extends Prisma.AccountTransaction$counterpartyArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransaction$counterpartyArgs<ExtArgs>>): Prisma.Prisma__ThirdPartyClient<runtime.Types.Result.GetResult<Prisma.$ThirdPartyPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   transfer<T extends Prisma.AccountTransaction$transferArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransaction$transferArgs<ExtArgs>>): Prisma.Prisma__AccountTransferClient<runtime.Types.Result.GetResult<Prisma.$AccountTransferPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  creditSettlements<T extends Prisma.AccountTransaction$creditSettlementsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransaction$creditSettlementsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CreditEntryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2032,6 +2187,30 @@ export type AccountTransaction$transferArgs<ExtArgs extends runtime.Types.Extens
    */
   include?: Prisma.AccountTransferInclude<ExtArgs> | null
   where?: Prisma.AccountTransferWhereInput
+}
+
+/**
+ * AccountTransaction.creditSettlements
+ */
+export type AccountTransaction$creditSettlementsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CreditEntry
+   */
+  select?: Prisma.CreditEntrySelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CreditEntry
+   */
+  omit?: Prisma.CreditEntryOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CreditEntryInclude<ExtArgs> | null
+  where?: Prisma.CreditEntryWhereInput
+  orderBy?: Prisma.CreditEntryOrderByWithRelationInput | Prisma.CreditEntryOrderByWithRelationInput[]
+  cursor?: Prisma.CreditEntryWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.CreditEntryScalarFieldEnum | Prisma.CreditEntryScalarFieldEnum[]
 }
 
 /**

@@ -9,6 +9,15 @@
 * 🟢 You can import this file directly.
 */
 
+export const Currency = {
+  LYD: 'LYD',
+  USD: 'USD',
+  AED: 'AED'
+} as const
+
+export type Currency = (typeof Currency)[keyof typeof Currency]
+
+
 export const BankAccountType = {
   CASH: 'CASH',
   CURRENT: 'CURRENT',
@@ -32,6 +41,8 @@ export const AccountTxnType = {
   TRANSFER_OUT: 'TRANSFER_OUT',
   EXPENSE: 'EXPENSE',
   SALARY: 'SALARY',
+  ADVANCE_OUT: 'ADVANCE_OUT',
+  ADVANCE_IN: 'ADVANCE_IN',
   LOAN_OUT: 'LOAN_OUT',
   LOAN_IN: 'LOAN_IN',
   ADJUSTMENT: 'ADJUSTMENT'
@@ -57,6 +68,32 @@ export const CreditEntryType = {
 } as const
 
 export type CreditEntryType = (typeof CreditEntryType)[keyof typeof CreditEntryType]
+
+
+export const ExpenseStatus = {
+  UNPAID: 'UNPAID',
+  PARTIAL: 'PARTIAL',
+  PAID: 'PAID'
+} as const
+
+export type ExpenseStatus = (typeof ExpenseStatus)[keyof typeof ExpenseStatus]
+
+
+export const EmployeeStatus = {
+  ACTIVE: 'ACTIVE',
+  ARCHIVED: 'ARCHIVED'
+} as const
+
+export type EmployeeStatus = (typeof EmployeeStatus)[keyof typeof EmployeeStatus]
+
+
+export const PayslipStatus = {
+  UNPAID: 'UNPAID',
+  PARTIAL: 'PARTIAL',
+  PAID: 'PAID'
+} as const
+
+export type PayslipStatus = (typeof PayslipStatus)[keyof typeof PayslipStatus]
 
 
 export const LoanStatus = {

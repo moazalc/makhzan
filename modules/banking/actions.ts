@@ -12,10 +12,19 @@ import {
   transferFormToRaw,
   expenseInputSchema,
   expenseFormToRaw,
+  expensePaymentInputSchema,
+  expensePaymentFormToRaw,
   expenseCategoryInputSchema,
   expenseCategoryFormToRaw,
-  salaryInputSchema,
-  salaryFormToRaw,
+  employeeInputSchema,
+  employeeFormToRaw,
+  advanceInputSchema,
+  advanceFormToRaw,
+  advanceRepaymentInputSchema,
+  payslipInputSchema,
+  payslipFormToRaw,
+  salaryPaymentInputSchema,
+  salaryPaymentFormToRaw,
   loanInputSchema,
   loanFormToRaw,
   loanRepaymentInputSchema,
@@ -28,8 +37,18 @@ import {
   restoreAccount,
   createTransfer,
   createExpense,
+  updateExpense,
+  payExpense,
+  deleteExpense,
   createExpenseCategory,
-  createSalary,
+  createEmployee,
+  updateEmployee,
+  archiveEmployee,
+  restoreEmployee,
+  createAdvance,
+  createAdvanceRepayment,
+  createPayslip,
+  paySalary,
   createLoan,
   repayLoan,
   BankError,
@@ -180,17 +199,39 @@ export async function createExpenseAction(
   return { ok: true };
 }
 
-// --- Salary (dialog) --------------------------------------------------------
-
-export async function createSalaryAction(
+export async function updateExpenseAction(
+  id: string,
   _prev: DialogFormState,
   formData: FormData,
 ): Promise<DialogFormState> {
-  const parsed = salaryInputSchema.safeParse(salaryFormToRaw(formData));
+  const parsed = expenseInputSchema.safeParse(expenseFormToRaw(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
   try {
-    await createSalary(parsed.data);
+    await updateExpense(id, parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath("/banking/expenses");
+  revalidatePath(`/banking/expenses/${id}`);
+  return { ok: true };
+}
+
+// --- Expense pay / delete ---------------------------------------------------
+
+export async function payExpenseAction(
+  id: string,
+  _prev: DialogFormState,
+  formData: FormData,
+): Promise<DialogFormState> {
+  const parsed = expensePaymentInputSchema.safeParse(expensePaymentFormToRaw(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    await payExpense(id, parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
@@ -198,7 +239,167 @@ export async function createSalaryAction(
   }
 
   revalidatePath("/banking");
-  revalidatePath("/banking/salaries");
+  revalidatePath("/banking/expenses");
+  revalidatePath(`/banking/expenses/${id}`);
+  return { ok: true };
+}
+
+export async function deleteExpenseAction(id: string): Promise<void> {
+  try {
+    await deleteExpense(id);
+  } catch (error) {
+    if (error instanceof BankError || error instanceof ForbiddenError) {
+      // Surface the reason on the detail page rather than a raw throw.
+      redirect(`/banking/expenses/${id}?error=${error instanceof BankError ? error.code : "FORBIDDEN"}`);
+    }
+    throw error;
+  }
+  revalidatePath("/banking/expenses");
+  redirect("/banking/expenses");
+}
+
+// --- Payroll: employee CRUD -------------------------------------------------
+
+export async function createEmployeeAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const parsed = employeeInputSchema.safeParse(employeeFormToRaw(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  let created;
+  try {
+    created = await createEmployee(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
+    throw error;
+  }
+
+  revalidatePath("/banking/employees");
+  redirect(`/banking/employees/${created.id}`);
+}
+
+export async function updateEmployeeAction(
+  id: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const parsed = employeeInputSchema.safeParse(employeeFormToRaw(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    await updateEmployee(id, parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
+    throw error;
+  }
+
+  revalidatePath("/banking/employees");
+  revalidatePath(`/banking/employees/${id}`);
+  redirect(`/banking/employees/${id}`);
+}
+
+export async function archiveEmployeeAction(id: string): Promise<void> {
+  await archiveEmployee(id);
+  revalidatePath("/banking/employees");
+  redirect("/banking/employees");
+}
+
+export async function restoreEmployeeAction(id: string): Promise<void> {
+  await restoreEmployee(id);
+  revalidatePath("/banking/employees");
+  revalidatePath(`/banking/employees/${id}`);
+  redirect(`/banking/employees/${id}`);
+}
+
+// --- Payroll: advances (dialogs) --------------------------------------------
+
+export async function createAdvanceAction(
+  _prev: DialogFormState,
+  formData: FormData,
+): Promise<DialogFormState> {
+  const parsed = advanceInputSchema.safeParse(advanceFormToRaw(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  const employeeId = parsed.data.employeeId;
+  try {
+    await createAdvance(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath("/banking");
+  revalidatePath(`/banking/employees/${employeeId}`);
+  return { ok: true };
+}
+
+export async function createAdvanceRepaymentAction(
+  _prev: DialogFormState,
+  formData: FormData,
+): Promise<DialogFormState> {
+  const parsed = advanceRepaymentInputSchema.safeParse(advanceFormToRaw(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  const employeeId = parsed.data.employeeId;
+  try {
+    await createAdvanceRepayment(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath("/banking");
+  revalidatePath(`/banking/employees/${employeeId}`);
+  return { ok: true };
+}
+
+// --- Payroll: payslips ------------------------------------------------------
+
+export async function createPayslipAction(
+  _prev: DialogFormState,
+  formData: FormData,
+): Promise<DialogFormState> {
+  const parsed = payslipInputSchema.safeParse(payslipFormToRaw(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  const employeeId = parsed.data.employeeId;
+  try {
+    await createPayslip(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath("/banking/payslips");
+  revalidatePath(`/banking/employees/${employeeId}`);
+  return { ok: true };
+}
+
+export async function paySalaryAction(
+  payslipId: string,
+  _prev: DialogFormState,
+  formData: FormData,
+): Promise<DialogFormState> {
+  const parsed = salaryPaymentInputSchema.safeParse(salaryPaymentFormToRaw(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    await paySalary(payslipId, parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath("/banking");
+  revalidatePath("/banking/payslips");
+  revalidatePath(`/banking/payslips/${payslipId}`);
   return { ok: true };
 }
 

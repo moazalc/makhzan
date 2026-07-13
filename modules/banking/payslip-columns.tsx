@@ -1,0 +1,82 @@
+import Link from "next/link";
+import type { Column } from "@/components/data-table/types";
+import { Badge } from "@/components/ui/badge";
+import { formatMoney } from "@/lib/format";
+import en from "@/lib/i18n/dictionaries/en";
+import ar from "@/lib/i18n/dictionaries/ar";
+import type { PayslipRow } from "./service";
+
+const header = (key: keyof typeof en.banking.payslip.columns) => ({
+  en: en.banking.payslip.columns[key],
+  ar: ar.banking.payslip.columns[key],
+});
+
+const statusVariant: Record<PayslipRow["status"], "destructive" | "outline" | "secondary"> = {
+  UNPAID: "destructive",
+  PARTIAL: "outline",
+  PAID: "secondary",
+};
+
+export function payslipColumns({ showEmployee = true }: { showEmployee?: boolean } = {}): Column<PayslipRow>[] {
+  const cols: Column<PayslipRow>[] = [
+    {
+      id: "ref",
+      header: header("ref"),
+      sortable: true,
+      cell: (row) => (
+        <Link
+          href={`/banking/payslips/${row.id}`}
+          className="font-mono text-xs text-primary hover:underline"
+        >
+          {row.ref}
+        </Link>
+      ),
+    },
+  ];
+  if (showEmployee) {
+    cols.push({
+      id: "employee",
+      header: header("employee"),
+      cell: (row) => row.employee.name,
+    });
+  }
+  cols.push(
+    {
+      id: "period",
+      header: header("period"),
+      sortable: true,
+      cell: (row) => <span className="font-mono text-xs">{row.period}</span>,
+    },
+    {
+      id: "gross",
+      header: header("gross"),
+      align: "end",
+      cell: (row, { locale }) => (
+        <span className="tabular-nums">{formatMoney(row.grossSalary, row.currency, locale)}</span>
+      ),
+    },
+    {
+      id: "remaining",
+      header: header("remaining"),
+      align: "end",
+      cell: (row, { locale }) => {
+        const remaining = row.grossSalary.minus(row.paidAmount).minus(row.advanceDeducted);
+        return (
+          <span className="tabular-nums font-medium">
+            {formatMoney(remaining, row.currency, locale)}
+          </span>
+        );
+      },
+    },
+    {
+      id: "status",
+      header: header("status"),
+      cell: (row, { locale }) => (
+        <Badge variant={statusVariant[row.status]} className="text-[10px]">
+          {(locale === "ar" ? ar : en).banking.payslip.status[row.status]}
+        </Badge>
+      ),
+    },
+  );
+  return cols;
+}

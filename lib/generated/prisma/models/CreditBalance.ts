@@ -37,7 +37,7 @@ export type CreditBalanceSumAggregateOutputType = {
 export type CreditBalanceMinAggregateOutputType = {
   id: string | null
   counterpartyId: string | null
-  currency: string | null
+  currency: $Enums.Currency | null
   direction: $Enums.CreditDirection | null
   balance: runtime.Decimal | null
   updatedAt: Date | null
@@ -46,7 +46,7 @@ export type CreditBalanceMinAggregateOutputType = {
 export type CreditBalanceMaxAggregateOutputType = {
   id: string | null
   counterpartyId: string | null
-  currency: string | null
+  currency: $Enums.Currency | null
   direction: $Enums.CreditDirection | null
   balance: runtime.Decimal | null
   updatedAt: Date | null
@@ -188,7 +188,7 @@ export type CreditBalanceGroupByArgs<ExtArgs extends runtime.Types.Extensions.In
 export type CreditBalanceGroupByOutputType = {
   id: string
   counterpartyId: string
-  currency: string
+  currency: $Enums.Currency
   direction: $Enums.CreditDirection
   balance: runtime.Decimal
   updatedAt: Date
@@ -220,7 +220,7 @@ export type CreditBalanceWhereInput = {
   NOT?: Prisma.CreditBalanceWhereInput | Prisma.CreditBalanceWhereInput[]
   id?: Prisma.StringFilter<"CreditBalance"> | string
   counterpartyId?: Prisma.StringFilter<"CreditBalance"> | string
-  currency?: Prisma.StringFilter<"CreditBalance"> | string
+  currency?: Prisma.EnumCurrencyFilter<"CreditBalance"> | $Enums.Currency
   direction?: Prisma.EnumCreditDirectionFilter<"CreditBalance"> | $Enums.CreditDirection
   balance?: Prisma.DecimalFilter<"CreditBalance"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Prisma.DateTimeFilter<"CreditBalance"> | Date | string
@@ -244,7 +244,7 @@ export type CreditBalanceWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.CreditBalanceWhereInput[]
   NOT?: Prisma.CreditBalanceWhereInput | Prisma.CreditBalanceWhereInput[]
   counterpartyId?: Prisma.StringFilter<"CreditBalance"> | string
-  currency?: Prisma.StringFilter<"CreditBalance"> | string
+  currency?: Prisma.EnumCurrencyFilter<"CreditBalance"> | $Enums.Currency
   direction?: Prisma.EnumCreditDirectionFilter<"CreditBalance"> | $Enums.CreditDirection
   balance?: Prisma.DecimalFilter<"CreditBalance"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Prisma.DateTimeFilter<"CreditBalance"> | Date | string
@@ -271,7 +271,7 @@ export type CreditBalanceScalarWhereWithAggregatesInput = {
   NOT?: Prisma.CreditBalanceScalarWhereWithAggregatesInput | Prisma.CreditBalanceScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"CreditBalance"> | string
   counterpartyId?: Prisma.StringWithAggregatesFilter<"CreditBalance"> | string
-  currency?: Prisma.StringWithAggregatesFilter<"CreditBalance"> | string
+  currency?: Prisma.EnumCurrencyWithAggregatesFilter<"CreditBalance"> | $Enums.Currency
   direction?: Prisma.EnumCreditDirectionWithAggregatesFilter<"CreditBalance"> | $Enums.CreditDirection
   balance?: Prisma.DecimalWithAggregatesFilter<"CreditBalance"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"CreditBalance"> | Date | string
@@ -279,7 +279,7 @@ export type CreditBalanceScalarWhereWithAggregatesInput = {
 
 export type CreditBalanceCreateInput = {
   id?: string
-  currency: string
+  currency: $Enums.Currency
   direction: $Enums.CreditDirection
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Date | string
@@ -289,7 +289,7 @@ export type CreditBalanceCreateInput = {
 export type CreditBalanceUncheckedCreateInput = {
   id?: string
   counterpartyId: string
-  currency: string
+  currency: $Enums.Currency
   direction: $Enums.CreditDirection
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Date | string
@@ -297,7 +297,7 @@ export type CreditBalanceUncheckedCreateInput = {
 
 export type CreditBalanceUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -307,7 +307,7 @@ export type CreditBalanceUpdateInput = {
 export type CreditBalanceUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   counterpartyId?: Prisma.StringFieldUpdateOperationsInput | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -316,7 +316,7 @@ export type CreditBalanceUncheckedUpdateInput = {
 export type CreditBalanceCreateManyInput = {
   id?: string
   counterpartyId: string
-  currency: string
+  currency: $Enums.Currency
   direction: $Enums.CreditDirection
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Date | string
@@ -324,7 +324,7 @@ export type CreditBalanceCreateManyInput = {
 
 export type CreditBalanceUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -333,7 +333,7 @@ export type CreditBalanceUpdateManyMutationInput = {
 export type CreditBalanceUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   counterpartyId?: Prisma.StringFieldUpdateOperationsInput | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -341,7 +341,7 @@ export type CreditBalanceUncheckedUpdateManyInput = {
 
 export type CreditBalanceCounterpartyIdCurrencyDirectionCompoundUniqueInput = {
   counterpartyId: string
-  currency: string
+  currency: $Enums.Currency
   direction: $Enums.CreditDirection
 }
 
@@ -438,7 +438,7 @@ export type CreditBalanceUncheckedUpdateManyWithoutCounterpartyNestedInput = {
 
 export type CreditBalanceCreateWithoutCounterpartyInput = {
   id?: string
-  currency: string
+  currency: $Enums.Currency
   direction: $Enums.CreditDirection
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Date | string
@@ -446,7 +446,7 @@ export type CreditBalanceCreateWithoutCounterpartyInput = {
 
 export type CreditBalanceUncheckedCreateWithoutCounterpartyInput = {
   id?: string
-  currency: string
+  currency: $Enums.Currency
   direction: $Enums.CreditDirection
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Date | string
@@ -484,7 +484,7 @@ export type CreditBalanceScalarWhereInput = {
   NOT?: Prisma.CreditBalanceScalarWhereInput | Prisma.CreditBalanceScalarWhereInput[]
   id?: Prisma.StringFilter<"CreditBalance"> | string
   counterpartyId?: Prisma.StringFilter<"CreditBalance"> | string
-  currency?: Prisma.StringFilter<"CreditBalance"> | string
+  currency?: Prisma.EnumCurrencyFilter<"CreditBalance"> | $Enums.Currency
   direction?: Prisma.EnumCreditDirectionFilter<"CreditBalance"> | $Enums.CreditDirection
   balance?: Prisma.DecimalFilter<"CreditBalance"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Prisma.DateTimeFilter<"CreditBalance"> | Date | string
@@ -492,7 +492,7 @@ export type CreditBalanceScalarWhereInput = {
 
 export type CreditBalanceCreateManyCounterpartyInput = {
   id?: string
-  currency: string
+  currency: $Enums.Currency
   direction: $Enums.CreditDirection
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Date | string
@@ -500,7 +500,7 @@ export type CreditBalanceCreateManyCounterpartyInput = {
 
 export type CreditBalanceUpdateWithoutCounterpartyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -508,7 +508,7 @@ export type CreditBalanceUpdateWithoutCounterpartyInput = {
 
 export type CreditBalanceUncheckedUpdateWithoutCounterpartyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -516,7 +516,7 @@ export type CreditBalanceUncheckedUpdateWithoutCounterpartyInput = {
 
 export type CreditBalanceUncheckedUpdateManyWithoutCounterpartyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -582,7 +582,7 @@ export type $CreditBalancePayload<ExtArgs extends runtime.Types.Extensions.Inter
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     counterpartyId: string
-    currency: string
+    currency: $Enums.Currency
     direction: $Enums.CreditDirection
     balance: runtime.Decimal
     updatedAt: Date
@@ -1012,7 +1012,7 @@ export interface Prisma__CreditBalanceClient<T, Null = never, ExtArgs extends ru
 export interface CreditBalanceFieldRefs {
   readonly id: Prisma.FieldRef<"CreditBalance", 'String'>
   readonly counterpartyId: Prisma.FieldRef<"CreditBalance", 'String'>
-  readonly currency: Prisma.FieldRef<"CreditBalance", 'String'>
+  readonly currency: Prisma.FieldRef<"CreditBalance", 'Currency'>
   readonly direction: Prisma.FieldRef<"CreditBalance", 'CreditDirection'>
   readonly balance: Prisma.FieldRef<"CreditBalance", 'Decimal'>
   readonly updatedAt: Prisma.FieldRef<"CreditBalance", 'DateTime'>

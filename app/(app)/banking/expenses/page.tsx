@@ -5,7 +5,6 @@ import { DataTable } from "@/components/data-table/data-table";
 import {
   getExpenses,
   getExpenseCategories,
-  getCounterpartyOptions,
   getAccountOptions,
 } from "@/modules/banking/queries";
 import { EXPENSE_SORTABLE } from "@/modules/banking/service";
@@ -28,10 +27,9 @@ export default async function ExpensesPage({
   const user = await getCurrentUser();
   const canManage = can(user, "expenses:manage");
 
-  const [{ rows, total }, categories, vendors, accounts] = await Promise.all([
+  const [{ rows, total }, categories, accounts] = await Promise.all([
     getExpenses(params),
     canManage ? getExpenseCategories() : Promise.resolve([]),
-    canManage ? getCounterpartyOptions() : Promise.resolve([]),
     canManage ? getAccountOptions() : Promise.resolve([]),
   ]);
 
@@ -56,7 +54,7 @@ export default async function ExpensesPage({
         getRowId={(row) => row.id}
         toolbar={
           canManage ? (
-            <ExpenseDialog categories={categories} vendors={vendors} accounts={accounts} />
+            <ExpenseDialog categories={categories} accounts={accounts} />
           ) : undefined
         }
       />
