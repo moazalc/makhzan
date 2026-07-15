@@ -74,7 +74,7 @@ const dec = (v: string | number) => new Prisma.Decimal(v);
 // denormalized balance are written atomically (the applyMovement pattern).
 // ===========================================================================
 
-type PostTxnArgs = {
+export type PostTxnArgs = {
   accountId: string;
   type: AccountTxnType;
   amountDelta: Prisma.Decimal; // signed
@@ -90,7 +90,7 @@ type PostTxnArgs = {
 
 // Move an account's cash balance and append the immutable ledger row. Rejects a
 // move that would overdraw the account (business rule) unless allowNegative.
-async function postTransaction(tx: Prisma.TransactionClient, args: PostTxnArgs) {
+export async function postTransaction(tx: Prisma.TransactionClient, args: PostTxnArgs) {
   const account = await tx.bankAccount.findUnique({
     where: { id: args.accountId },
     select: { balance: true, minAllowed: true },
@@ -126,7 +126,7 @@ async function postTransaction(tx: Prisma.TransactionClient, args: PostTxnArgs) 
   });
 }
 
-type PostCreditArgs = {
+export type PostCreditArgs = {
   counterpartyId: string;
   currency: Currency;
   direction: CreditDirection;
@@ -142,7 +142,7 @@ type PostCreditArgs = {
 
 // Move a counterparty's obligation balance and append the immutable آجل row. An
 // obligation can't drop below zero (you can't settle more than is owed).
-async function postCreditEntry(
+export async function postCreditEntry(
   tx: Prisma.TransactionClient,
   args: PostCreditArgs,
 ) {

@@ -375,7 +375,7 @@ export async function listMovements(
 // upserts the running balance and writes the immutable ledger row atomically.
 // Rejects any move that would drive the balance negative (business rule: you
 // can't ship what you don't have). Returns the created movement.
-type MovementArgs = {
+export type MovementArgs = {
   productId: string;
   warehouseId: string;
   type: StockMovementType;
@@ -388,7 +388,7 @@ type MovementArgs = {
   userId?: string | null;
 };
 
-async function applyMovement(tx: Prisma.TransactionClient, args: MovementArgs) {
+export async function applyMovement(tx: Prisma.TransactionClient, args: MovementArgs) {
   const level = await tx.stockLevel.findUnique({
     where: { productId_warehouseId: { productId: args.productId, warehouseId: args.warehouseId } },
     select: { quantity: true },

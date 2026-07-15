@@ -45,7 +45,9 @@ export const AccountTxnType = {
   ADVANCE_IN: 'ADVANCE_IN',
   LOAN_OUT: 'LOAN_OUT',
   LOAN_IN: 'LOAN_IN',
-  ADJUSTMENT: 'ADJUSTMENT'
+  ADJUSTMENT: 'ADJUSTMENT',
+  INVOICE_PAYMENT_IN: 'INVOICE_PAYMENT_IN',
+  INVOICE_PAYMENT_OUT: 'INVOICE_PAYMENT_OUT'
 } as const
 
 export type AccountTxnType = (typeof AccountTxnType)[keyof typeof AccountTxnType]
@@ -102,6 +104,43 @@ export const LoanStatus = {
 } as const
 
 export type LoanStatus = (typeof LoanStatus)[keyof typeof LoanStatus]
+
+
+export const InvoiceDirection = {
+  SALE: 'SALE',
+  PURCHASE: 'PURCHASE'
+} as const
+
+export type InvoiceDirection = (typeof InvoiceDirection)[keyof typeof InvoiceDirection]
+
+
+export const OrderStatus = {
+  DRAFT: 'DRAFT',
+  CONFIRMED: 'CONFIRMED',
+  DELIVERED: 'DELIVERED',
+  CANCELLED: 'CANCELLED'
+} as const
+
+export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus]
+
+
+export const InvoiceStatus = {
+  DRAFT: 'DRAFT',
+  VALIDATED: 'VALIDATED',
+  PARTIALLY_PAID: 'PARTIALLY_PAID',
+  PAID: 'PAID',
+  CANCELLED: 'CANCELLED'
+} as const
+
+export type InvoiceStatus = (typeof InvoiceStatus)[keyof typeof InvoiceStatus]
+
+
+export const DeliveryStatus = {
+  DRAFT: 'DRAFT',
+  VALIDATED: 'VALIDATED'
+} as const
+
+export type DeliveryStatus = (typeof DeliveryStatus)[keyof typeof DeliveryStatus]
 
 
 export const ProductStatus = {

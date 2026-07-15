@@ -1,0 +1,68 @@
+"use client";
+
+import Link from "next/link";
+import { useDict } from "@/components/providers/i18n-provider";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import {
+  confirmOrderAction,
+  cancelOrderAction,
+  createInvoiceFromOrderAction,
+} from "../actions";
+
+// Buttons shown by order status. The server re-checks every transition, so a
+// stale button (e.g. a second tab) fails safely rather than corrupting state.
+export function OrderActions({
+  orderId,
+  status,
+  invoiceId,
+}: {
+  orderId: string;
+  status: "DRAFT" | "CONFIRMED" | "DELIVERED" | "CANCELLED";
+  invoiceId: string | null;
+}) {
+  const dict = useDict();
+  const t = dict.invoices.orderDetail;
+
+  return (
+    <div className="flex items-center gap-2">
+      {status === "DRAFT" && (
+        <form action={confirmOrderAction.bind(null, orderId)}>
+          <Button type="submit" size="sm">
+            {t.confirm}
+          </Button>
+        </form>
+      )}
+
+      {status === "CONFIRMED" && !invoiceId && (
+        <form action={createInvoiceFromOrderAction.bind(null, orderId)}>
+          <Button type="submit" size="sm">
+            {t.createInvoice}
+          </Button>
+        </form>
+      )}
+
+      {invoiceId && (
+        <Link
+          href={`/invoices/${invoiceId}`}
+          className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+        >
+          {t.viewInvoice}
+        </Link>
+      )}
+
+      {(status === "DRAFT" || status === "CONFIRMED") && (
+        <form
+          action={cancelOrderAction.bind(null, orderId)}
+          onSubmit={(e) => {
+            if (!window.confirm(t.cancelConfirm)) e.preventDefault();
+          }}
+        >
+          <Button type="submit" size="sm" variant="destructive">
+            {t.cancel}
+          </Button>
+        </form>
+      )}
+    </div>
+  );
+}

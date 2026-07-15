@@ -174,7 +174,7 @@ model Product {
 // Hierarchical category tree. A category may nest under a parent; deleting a
 // parent detaches (does not cascade to) its children.
 model ProductCategory {
-  id       String  @id @default(cuid())
+  id       String            @id @default(cuid())
   name     String // Arabic (primary)
   nameEn   String?
   parentId String?

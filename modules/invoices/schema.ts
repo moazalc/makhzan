@@ -1,0 +1,96 @@
+import { z } from "zod";
+
+// Validation for the invoices module (customer sales pipeline). Imported by
+// Server Actions (authoritative) and available to client forms. Error messages
+// are short CODES the UI maps to localized strings.
+
+// Trim; empty string → "not provided".
+const text = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" ? undefined : v));
+
+// Required, strictly-positive quantity/amount (rejects "", "0", negatives).
+const positive = z
+  .string()
+  .trim()
+  .regex(/^\d+(\.\d+)?$/, { message: "INVALID_NUMBER" })
+  .refine((v) => Number(v) > 0, { message: "MUST_BE_POSITIVE" });
+
+// Required, non-negative money (a unit price may legitimately be 0).
+const money = z
+  .string()
+  .trim()
+  .regex(/^\d+(\.\d+)?$/, { message: "INVALID_NUMBER" });
+
+// A percentage 0–100, defaulting to "0".
+const pct = z
+  .string()
+  .trim()
+  .regex(/^\d+(\.\d+)?$/, { message: "INVALID_NUMBER" })
+  .refine((v) => Number(v) >= 0 && Number(v) <= 100, { message: "OUT_OF_RANGE" })
+  .default("0");
+
+const currency = z.enum(["LYD", "USD", "AED"]);
+
+// --- Order ------------------------------------------------------------------
+
+// A line references a catalog product (productId) OR is free-text (description
+// only). `description` is always required — it's the snapshot label.
+const orderLineSchema = z.object({
+  productId: text.optional(),
+  description: z.string().trim().min(1, { message: "REQUIRED" }),
+  quantity: positive,
+  unitPrice: money,
+  discountPct: pct,
+  taxRate: pct,
+});
+
+export const orderInputSchema = z.object({
+  ref: text.optional(), // empty → auto "SO0001"
+  customerId: z.string().min(1, { message: "REQUIRED" }),
+  currency,
+  date: text.optional(),
+  note: text.optional(),
+  lines: z.array(orderLineSchema).min(1, { message: "NO_LINES" }),
+});
+export type OrderInput = z.infer<typeof orderInputSchema>;
+
+// --- Delivery ---------------------------------------------------------------
+
+// Each pick: qty of a product from a specific warehouse. Several rows per
+// product express split-across-warehouses. The service enforces that the total
+// per product equals the invoiced quantity (all-at-once).
+const deliveryLineSchema = z.object({
+  productId: z.string().min(1, { message: "REQUIRED" }),
+  warehouseId: z.string().min(1, { message: "REQUIRED" }),
+  invoiceLineId: text.optional(),
+  quantity: positive,
+});
+
+export const deliveryInputSchema = z.object({
+  invoiceId: z.string().min(1, { message: "REQUIRED" }),
+  note: text.optional(),
+  lines: z.array(deliveryLineSchema).min(1, { message: "NO_LINES" }),
+});
+export type DeliveryInput = z.infer<typeof deliveryInputSchema>;
+
+// --- Payment ----------------------------------------------------------------
+
+// One real cash-in split across the invoices it settles. Each allocation is a
+// positive amount against a validated (unpaid) invoice.
+export const paymentInputSchema = z.object({
+  customerId: z.string().min(1, { message: "REQUIRED" }),
+  accountId: z.string().min(1, { message: "REQUIRED" }),
+  date: text.optional(),
+  note: text.optional(),
+  allocations: z
+    .array(
+      z.object({
+        invoiceId: z.string().min(1, { message: "REQUIRED" }),
+        amount: positive,
+      }),
+    )
+    .min(1, { message: "NO_ALLOCATIONS" }),
+});
+export type PaymentInput = z.infer<typeof paymentInputSchema>;

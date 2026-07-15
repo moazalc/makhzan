@@ -1,0 +1,228 @@
+// ---------------------------------------------------------------------------
+// Invoices — the customer sales pipeline (Dolibarr `commande` + `facture` +
+// `expedition` + `paiement`, radically trimmed to ONE opinionated flow):
+//
+//   Order (طلب)  →  Invoice (فاتورة)  →  Delivery (إذن تسليم)  →  Payment
+//   reserve          money owed           stock leaves            money in
+//
+// Each stage touches at most ONE ledger, and reuses machinery that already
+// exists rather than inventing its own:
+//   • Order — while CONFIRMED, its lines ARE the stock reservation. A reservation
+//     is NOT a stored balance; "reserved qty for a product" = the sum of lines on
+//     orders in CONFIRMED status (they drop out the moment the order is DELIVERED
+//     or CANCELLED). Reservations never write a StockMovement — only Delivery does.
+//   • Invoice — validating it assigns the permanent `number`, LOCKS the document,
+//     and posts a RECEIVABLE to the الآجل ledger (CreditEntry ACCRUED, source
+//     "INVOICE"). No stock moves here.
+//   • Delivery — the physical hand-over. All-at-once (delivered qty per product
+//     must equal the invoiced qty), but a single line may be split across several
+//     warehouses (DeliveryLine = product + warehouse + qty). Validating it writes
+//     one SALE_OUT StockMovement per line (source "DELIVERY") and flips the order
+//     to DELIVERED, releasing the reservation.
+//   • Payment — a real cash-in is one AccountTransaction (INVOICE_PAYMENT_IN) on a
+//     bank account; PaymentAllocation splits it across the invoices it settles and
+//     each allocation posts a SETTLEMENT CreditEntry that pays the receivable down.
+//     Partial pay and one-payment-many-invoices both fall out of the allocation.
+//
+// Money is Decimal(16,2) (banking convention); quantities Decimal(14,3)
+// (warehouses convention). One Currency per document, never mixed (defaulted
+// from the customer's ThirdParty.currency). `direction` is stamped SALE now so
+// the vendor/purchase side reuses these exact tables later, no duplication.
+// Line `productId` is a LOOSE String (snapshot discipline — the line copies the
+// product's label/price/tax, so editing the catalog never rewrites history).
+// ---------------------------------------------------------------------------
+
+// SALE = customer sale (built now). PURCHASE = vendor purchase (later pass;
+// mirrors the flow with IN movements + a PAYABLE instead of a RECEIVABLE).
+enum InvoiceDirection {
+  SALE
+  PURCHASE
+}
+
+enum OrderStatus {
+  DRAFT // being built, fully editable, reserves nothing
+  CONFIRMED // committed → its lines reserve stock (soft hold, no movement)
+  DELIVERED // goods handed over → reservation released (terminal, success)
+  CANCELLED // abandoned → reservation released (terminal)
+}
+
+// A customer order (طلب). Its lines act as the stock reservation while CONFIRMED.
+model Order {
+  id        String           @id @default(cuid())
+  ref       String           @unique // auto "SO0001" in service.ts, editable while DRAFT
+  direction InvoiceDirection @default(SALE)
+  status    OrderStatus      @default(DRAFT)
+
+  customerId String
+  customer   ThirdParty @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
+
+  currency Currency // fixed per order, defaulted from the customer
+
+  date   DateTime @default(now())
+  note   String?
+  userId String? // who created it (audit)
+
+  lines   OrderLine[]
+  invoice Invoice? // 1:1 — the invoice raised from this order (null until invoiced)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([customerId])
+  @@index([status])
+  @@index([date])
+}
+
+// One product (or free-text) line on an order. `productId` is a loose snapshot
+// reference; label/price/tax are copied so catalog edits don't rewrite the order.
+model OrderLine {
+  id      String @id @default(cuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId   String? // loose snapshot ref (null = free-text line)
+  description String // snapshot of the product label, or free text
+  quantity    Decimal @db.Decimal(14, 3)
+  unitPrice   Decimal @db.Decimal(16, 2)
+  discountPct Decimal @default(0) @db.Decimal(5, 2)
+  taxRate     Decimal @default(0) @db.Decimal(5, 2)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+enum InvoiceStatus {
+  DRAFT // editable, temporary ref, no permanent number, no side effects
+  VALIDATED // locked, numbered, receivable posted, unpaid
+  PARTIALLY_PAID // some payment allocated, balance still owed
+  PAID // fully settled (derived from allocations, never set by hand)
+  CANCELLED // reversed after validation (via a correction)
+}
+
+// A customer invoice (فاتورة). Raised 1:1 from an Order. Validating it is the
+// side-effect hinge: assigns `number`, locks the row, posts the receivable.
+model Invoice {
+  id        String           @id @default(cuid())
+  ref       String           @unique // auto "SI0001" — the draft handle
+  number    String?          @unique // permanent seq "INV-2026-0001", assigned at validation
+  direction InvoiceDirection @default(SALE)
+  status    InvoiceStatus    @default(DRAFT)
+
+  orderId String? @unique // the originating order (1:1)
+  order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  customerId String
+  customer   ThirdParty @relation("CustomerInvoices", fields: [customerId], references: [id], onDelete: Restrict)
+
+  currency Currency
+
+  // money totals (computed from lines at validation, denormalized onto the row)
+  subtotal   Decimal @default(0) @db.Decimal(16, 2) // sum of line nets, pre-tax
+  taxTotal   Decimal @default(0) @db.Decimal(16, 2)
+  total      Decimal @default(0) @db.Decimal(16, 2) // grand total
+  paidAmount Decimal @default(0) @db.Decimal(16, 2) // sum of allocations so far
+
+  date        DateTime  @default(now())
+  dueDate     DateTime?
+  validatedAt DateTime?
+  note        String?
+  userId      String?
+
+  lines       InvoiceLine[]
+  delivery    Delivery?
+  allocations PaymentAllocation[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([customerId])
+  @@index([status])
+  @@index([date])
+}
+
+// One line on an invoice — the frozen snapshot (copied from the order line).
+model InvoiceLine {
+  id        String  @id @default(cuid())
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  productId   String? // loose snapshot ref
+  description String
+  quantity    Decimal @db.Decimal(14, 3)
+  unitPrice   Decimal @db.Decimal(16, 2)
+  discountPct Decimal @default(0) @db.Decimal(5, 2)
+  taxRate     Decimal @default(0) @db.Decimal(5, 2)
+
+  // computed line amounts, frozen at validation
+  lineSubtotal Decimal @db.Decimal(16, 2) // qty * unitPrice * (1 - discount)
+  lineTax      Decimal @db.Decimal(16, 2)
+  lineTotal    Decimal @db.Decimal(16, 2)
+
+  @@index([invoiceId])
+  @@index([productId])
+}
+
+enum DeliveryStatus {
+  DRAFT // being picked (warehouse allocation in progress), no stock moved
+  VALIDATED // stock deducted, reservation released (terminal)
+}
+
+// The إذن تسليم — the physical hand-over of a validated invoice's goods. Built
+// 1:1 from the invoice. All-at-once (each product's delivered qty must equal the
+// invoiced qty), but a product may be pulled from several warehouses.
+model Delivery {
+  id     String         @id @default(cuid())
+  ref    String         @unique // auto "DN0001"
+  status DeliveryStatus @default(DRAFT)
+
+  invoiceId String  @unique
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  deliveredAt DateTime?
+  note        String?
+  userId      String?
+
+  lines DeliveryLine[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// One pick: this many of a product, out of this specific warehouse. Several
+// rows for the same product express the split-across-warehouses case. Each row
+// becomes exactly one SALE_OUT StockMovement on validation. `warehouseId` is a
+// loose ref — the generated StockMovement carries the real Warehouse FK.
+model DeliveryLine {
+  id         String   @id @default(cuid())
+  deliveryId String
+  delivery   Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  productId     String // the product being delivered
+  warehouseId   String // which warehouse this chunk is pulled from
+  invoiceLineId String? // the invoice line this pick fulfils (for reconciliation)
+  quantity      Decimal @db.Decimal(14, 3)
+
+  @@index([deliveryId])
+  @@index([productId])
+}
+
+// Splits ONE real cash-in (an AccountTransaction of type INVOICE_PAYMENT_IN)
+// across the invoices it settles. Each row also drives a SETTLEMENT CreditEntry
+// that pays that invoice's receivable down. Enables partial pay and
+// one-payment-many-invoices without a Payment header of its own.
+model PaymentAllocation {
+  id        String  @id @default(cuid())
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  // the cash leg (money that actually arrived) — lives on the banking ledger
+  cashTxnId String
+  cashTxn   AccountTransaction @relation("InvoicePayment", fields: [cashTxnId], references: [id], onDelete: Restrict)
+
+  amount Decimal @db.Decimal(16, 2)
+
+  createdAt DateTime @default(now())
+
+  @@index([invoiceId])
+  @@index([cashTxnId])
+}

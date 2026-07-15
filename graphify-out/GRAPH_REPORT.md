@@ -1,16 +1,16 @@
-# Graph Report - makhzan  (2026-07-14)
+# Graph Report - makhzan  (2026-07-16)
 
 ## Corpus Check
-- 261 files · ~299,862 words
+- 287 files · ~360,113 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 5520 nodes · 8537 edges · 189 communities (79 shown, 110 thin omitted)
-- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 8 edges (avg confidence: 0.8)
+- 6567 nodes · 9964 edges · 224 communities (96 shown, 128 thin omitted)
+- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 10 edges (avg confidence: 0.8)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `430a0565`
+- Built from commit: `60df94bb`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -203,62 +203,97 @@
 - Prisma__SalaryAdvanceClient
 - serialize.ts
 - BankError
+- page.tsx
+- DeliveryDelegate
+- DeliveryLineDelegate
+- InvoiceDelegate
+- InvoiceLineDelegate
+- OrderDelegate
+- OrderLineDelegate
+- PaymentAllocationDelegate
+- Prisma__InvoiceClient
+- Prisma__OrderClient
+- class.ts
+- Prisma__DeliveryClient
+- Prisma__PaymentAllocationClient
+- Prisma__DeliveryLineClient
+- Prisma__InvoiceLineClient
+- Prisma__OrderLineClient
+- serialize.ts
+- queries.ts
+- config.ts
+- queries.ts
+- formatMoney
+- queries.ts
+- page.tsx
+- enforce.ts
+- product-stock-summary.tsx
+- types.ts
+- account-credit-columns.tsx
+- expense-columns.tsx
+- loan-columns.tsx
+- transaction-columns.tsx
+- order-builder.tsx
+- order-columns.tsx
+- columns.tsx
+- transfer-columns.tsx
+- page.tsx
 
 ## God Nodes (most connected - your core abstractions)
-1. `cn()` - 140 edges
-2. `enforce()` - 111 edges
-3. `getLocale()` - 94 edges
-4. `getDictionary()` - 93 edges
-5. `useDict()` - 80 edges
-6. `getCurrentUser` - 74 edges
-7. `buttonVariants` - 68 edges
-8. `can()` - 55 edges
-9. `PrismaClient` - 42 edges
-10. `Button()` - 40 edges
+1. `cn()` - 152 edges
+2. `enforce()` - 131 edges
+3. `getLocale()` - 106 edges
+4. `getDictionary()` - 105 edges
+5. `useDict()` - 90 edges
+6. `getCurrentUser` - 86 edges
+7. `buttonVariants` - 78 edges
+8. `can()` - 61 edges
+9. `PrismaClient` - 49 edges
+10. `Button()` - 45 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `updateCategory()` --calls--> `enforce()`  [EXTRACTED]
-  modules/products/service.ts → lib/rbac/enforce.ts
-- `Field()` --calls--> `cn()`  [EXTRACTED]
-  modules/organization/components/organization-form.tsx → lib/utils.ts
-- `Field()` --calls--> `cn()`  [EXTRACTED]
-  modules/products/components/product-form.tsx → lib/utils.ts
-- `Field()` --calls--> `cn()`  [EXTRACTED]
-  modules/third-parties/components/third-party-form.tsx → lib/utils.ts
-- `EditAccountPage()` --calls--> `getDictionary()`  [EXTRACTED]
-  app/(app)/banking/[id]/edit/page.tsx → lib/i18n/dictionaries.ts
+- `TabLink()` --calls--> `cn()`  [EXTRACTED]
+  app/(app)/banking/[id]/page.tsx → lib/utils.ts
+- `TabLink()` --calls--> `cn()`  [EXTRACTED]
+  app/(app)/banking/employees/[id]/page.tsx → lib/utils.ts
+- `TabLink()` --calls--> `cn()`  [EXTRACTED]
+  app/(app)/products/warehouses/[id]/page.tsx → lib/utils.ts
+- `LoginPage()` --calls--> `useDict()`  [EXTRACTED]
+  app/(auth)/login/page.tsx → components/providers/i18n-provider.tsx
+- `DropdownMenuSubTrigger()` --calls--> `cn()`  [EXTRACTED]
+  components/ui/dropdown-menu.tsx → lib/utils.ts
 
 ## Import Cycles
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/SalaryAdvance.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/commonInputTypes.ts -> lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/commonInputTypes.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Account.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/AccountTransaction.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/AccountTransfer.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/AdvanceRepayment.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/BankAccount.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/CreditBalance.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/CreditEntry.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Employee.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Expense.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/ExpenseCategory.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Loan.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/RolePermission.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Role.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
 - 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Manufacturer.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Organization.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Payslip.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Permission.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
-- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Product.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/OrderLine.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
 - 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/ProductCategory.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/ExpenseCategory.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Delivery.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Warehouse.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Account.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/StockMovement.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Order.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Loan.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/User.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
 - 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/ProductCategoryOnProduct.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/CreditBalance.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Session.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/Employee.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/StockTransfer.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/StockLevel.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
+- 3-file cycle: `lib/generated/prisma/internal/prismaNamespace.ts -> lib/generated/prisma/models.ts -> lib/generated/prisma/models/AccountTransaction.ts -> lib/generated/prisma/internal/prismaNamespace.ts`
 
 ## Hyperedges (group relationships)
 - **Layering discipline pipeline (app → modules → service → prisma)** — docs_architecture_app_dir, docs_architecture_modules_dir, docs_architecture_service_ts, docs_architecture_lib_prisma [EXTRACTED 0.90]
 - **RBAC enforcement layers (proxy, service, nav registry, enforce helper)** — docs_architecture_proxy_ts, docs_architecture_service_ts, docs_architecture_nav_registry, docs_architecture_enforce_helper [EXTRACTED 0.90]
 
-## Communities (189 total, 110 thin omitted)
+## Communities (224 total, 128 thin omitted)
 
 ### Community 0 - "Prisma Client Namespace"
 Cohesion: 0.01
-Nodes (180): AccountScalarFieldEnum, AccountTransactionScalarFieldEnum, AccountTransferScalarFieldEnum, AdvanceRepaymentScalarFieldEnum, Args, At, AtLeast, AtLoose (+172 more)
+Nodes (195): AccountScalarFieldEnum, AccountTransactionScalarFieldEnum, AccountTransferScalarFieldEnum, AdvanceRepaymentScalarFieldEnum, Args, At, AtLeast, AtLoose (+187 more)
 
 ### Community 1 - "Product Model (Prisma)"
 Cohesion: 0.01
@@ -289,8 +324,8 @@ Cohesion: 0.02
 Nodes (81): AggregateRole, GetRoleAggregateType, GetRoleGroupByPayload, Role$permissionsArgs, Role$usersArgs, RoleAggregateArgs, RoleCountAggregateInputType, RoleCountAggregateOutputType (+73 more)
 
 ### Community 8 - "Prisma Common Input Types"
-Cohesion: 0.02
-Nodes (127): BoolFilter, BoolWithAggregatesFilter, DateTimeFilter, DateTimeNullableFilter, DateTimeNullableWithAggregatesFilter, DateTimeWithAggregatesFilter, DecimalFilter, DecimalNullableFilter (+119 more)
+Cohesion: 0.01
+Nodes (143): BoolFilter, BoolWithAggregatesFilter, DateTimeFilter, DateTimeNullableFilter, DateTimeNullableWithAggregatesFilter, DateTimeWithAggregatesFilter, DecimalFilter, DecimalNullableFilter (+135 more)
 
 ### Community 9 - "Account Model (Prisma)"
 Cohesion: 0.03
@@ -309,12 +344,12 @@ Cohesion: 0.03
 Nodes (70): AggregatePermission, GetPermissionAggregateType, GetPermissionGroupByPayload, Permission$rolesArgs, PermissionAggregateArgs, PermissionCountAggregateInputType, PermissionCountAggregateOutputType, PermissionCountArgs (+62 more)
 
 ### Community 13 - "Products Config & Currency Data"
-Cohesion: 0.05
-Nodes (50): CellContext, Column, Badge(), badgeVariants, DecimalLike, formatMoney(), Role, ThirdParty (+42 more)
+Cohesion: 0.10
+Nodes (17): Column, ar, en, advanceColumns, categoryColumns, CategoryRow, salaryPaymentColumns, AdvanceRow (+9 more)
 
 ### Community 14 - "Third-Party Model (Prisma)"
 Cohesion: 0.02
-Nodes (106): AggregateThirdParty, EnumThirdPartyKindFieldUpdateOperationsInput, EnumThirdPartyStatusFieldUpdateOperationsInput, GetThirdPartyAggregateType, GetThirdPartyGroupByPayload, ThirdParty$bankTransactionsArgs, ThirdParty$creditBalancesArgs, ThirdParty$creditEntriesArgs (+98 more)
+Nodes (128): AggregateThirdParty, EnumThirdPartyKindFieldUpdateOperationsInput, EnumThirdPartyStatusFieldUpdateOperationsInput, GetThirdPartyAggregateType, GetThirdPartyGroupByPayload, ThirdParty$bankTransactionsArgs, ThirdParty$creditBalancesArgs, ThirdParty$creditEntriesArgs (+120 more)
 
 ### Community 15 - "Organization Model (Prisma)"
 Cohesion: 0.04
@@ -333,52 +368,48 @@ Cohesion: 0.11
 Nodes (29): archiveThirdPartyAction(), createThirdPartyAction(), fieldErrors(), FORBIDDEN_STATE, restoreThirdPartyAction(), ThirdPartyFormState, updateThirdPartyAction(), ThirdPartyRowActions() (+21 more)
 
 ### Community 19 - "Navigation Config"
-Cohesion: 0.09
-Nodes (35): AppLayout(), Sidebar(), Topbar(), ThemeToggle(), activeModuleId(), activePageHref(), groupPages(), LocalizedLabel (+27 more)
+Cohesion: 0.07
+Nodes (44): AppLayout(), geistMono, geistSans, metadata, notoSansArabic, Sidebar(), Topbar(), I18nProvider() (+36 more)
 
 ### Community 20 - "Page Access & Queries"
-Cohesion: 0.11
-Nodes (57): CreditPage(), EmployeesPage(), ExpenseCategoriesPage(), ExpensesPage(), LoansPage(), BankingPage(), TransfersPage(), DashboardPage() (+49 more)
+Cohesion: 0.15
+Nodes (33): EmployeesPage(), ExpenseCategoriesPage(), ExpensesPage(), LoansPage(), BankingPage(), TransfersPage(), OrdersPage(), ProductsPage() (+25 more)
 
 ### Community 21 - "UI Dropdown Menu Components"
-Cohesion: 0.14
-Nodes (27): TabLink(), TabLink(), TabLink(), UserMenu(), CardAction(), CardFooter(), DropdownMenu(), DropdownMenuCheckboxItem() (+19 more)
+Cohesion: 0.21
+Nodes (13): DropdownMenu(), DropdownMenuCheckboxItem(), DropdownMenuContent(), DropdownMenuItem(), DropdownMenuLabel(), DropdownMenuRadioItem(), DropdownMenuSeparator(), DropdownMenuShortcut() (+5 more)
 
 ### Community 22 - "TypeScript Config"
 Cohesion: 0.06
 Nodes (30): ./*, dom, dom.iterable, esnext, **/*.mts, .next/dev/types/**/*.ts, next-env.d.ts, .next/types/**/*.ts (+22 more)
 
 ### Community 23 - "Module Actions/Service/Schema"
-Cohesion: 0.11
-Nodes (24): ExpenseDetailPage(), STATUS_VARIANT, EditAccountPage(), AccountDetailPage(), LoanDetailPage(), NewLoanPage(), PayslipDetailPage(), STATUS_VARIANT (+16 more)
+Cohesion: 0.13
+Nodes (21): EmployeeDetailPage(), TabLink(), ExpenseDetailPage(), STATUS_VARIANT, LoanDetailPage(), NewLoanPage(), PayslipDetailPage(), STATUS_VARIANT (+13 more)
 
 ### Community 25 - "Localized Pages & Queries"
 Cohesion: 0.02
 Nodes (115): AggregateStockTransfer, GetStockTransferAggregateType, GetStockTransferGroupByPayload, StockTransfer$linesArgs, StockTransfer$movementsArgs, StockTransferAggregateArgs, StockTransferCountAggregateInputType, StockTransferCountAggregateOutputType (+107 more)
 
 ### Community 26 - "Data Table Pagination Utilities"
-Cohesion: 0.27
-Nodes (8): DataTablePagination(), pageItems(), PaginationLabels, DataTableSearch(), SortableHeader(), ParamUpdates, useTableUrl(), SortDir
+Cohesion: 0.16
+Nodes (16): DataTableProps, DataTablePagination(), pageItems(), PaginationLabels, DataTableSearch(), SortableHeader(), ParamUpdates, useTableUrl() (+8 more)
 
 ### Community 27 - "Package Manifest"
 Cohesion: 0.09
 Nodes (23): dotenv, eslint, eslint-config-next, devDependencies, dotenv, eslint, eslint-config-next, prisma (+15 more)
 
-### Community 28 - "Prisma Client Classes"
-Cohesion: 0.04
-Nodes (4): config, LogOptions, PrismaClient, PrismaClientConstructor
-
 ### Community 29 - "Service Queries & Schema"
-Cohesion: 0.13
-Nodes (15): geistMono, geistSans, metadata, notoSansArabic, RootLayout(), I18nProvider(), Toaster(), setLocale() (+7 more)
+Cohesion: 0.02
+Nodes (129): AggregateInvoice, EnumInvoiceStatusFieldUpdateOperationsInput, GetInvoiceAggregateType, GetInvoiceGroupByPayload, Invoice$allocationsArgs, Invoice$deliveryArgs, Invoice$linesArgs, Invoice$orderArgs (+121 more)
 
 ### Community 30 - "Shared Components"
 Cohesion: 0.09
 Nodes (21): aliases, components, hooks, lib, ui, utils, iconLibrary, menuAccent (+13 more)
 
 ### Community 31 - "Prisma Browser Namespace"
-Cohesion: 0.05
-Nodes (38): AccountScalarFieldEnum, AccountTransactionScalarFieldEnum, AccountTransferScalarFieldEnum, AdvanceRepaymentScalarFieldEnum, BankAccountScalarFieldEnum, CreditBalanceScalarFieldEnum, CreditEntryScalarFieldEnum, EmployeeScalarFieldEnum (+30 more)
+Cohesion: 0.04
+Nodes (45): AccountScalarFieldEnum, AccountTransactionScalarFieldEnum, AccountTransferScalarFieldEnum, AdvanceRepaymentScalarFieldEnum, BankAccountScalarFieldEnum, CreditBalanceScalarFieldEnum, CreditEntryScalarFieldEnum, DeliveryLineScalarFieldEnum (+37 more)
 
 ### Community 32 - "Package Manifest (2)"
 Cohesion: 0.10
@@ -398,55 +429,55 @@ Nodes (112): AggregateEmployee, Employee$advancesArgs, Employee$payslipsArgs, Em
 
 ### Community 36 - "Page Cards & Language Toggle"
 Cohesion: 0.12
-Nodes (22): NewAccountPage(), ProductCategoriesPage(), EditThirdPartyPage(), NewThirdPartyPage(), Card(), CardContent(), CardDescription(), CardHeader() (+14 more)
+Nodes (23): DashboardPage(), ProductDetailPage(), ThirdPartyDetailPage(), UserMenu(), Card(), CardAction(), CardContent(), CardDescription() (+15 more)
 
 ### Community 51 - "Service & Actions Utilities"
 Cohesion: 0.19
 Nodes (17): createRoleAction(), deleteRoleAction(), fieldErrors(), RoleFormState, updateRoleAction(), writeErrorState(), roleFormToRaw(), RoleInput (+9 more)
 
 ### Community 52 - "Product Detail Page"
-Cohesion: 0.10
-Nodes (21): BY_CODE, CURRENCIES, Currency, CURRENCY_CODES, CurrencyCode, getCurrency(), Action, CategoryOption (+13 more)
+Cohesion: 0.12
+Nodes (14): AREA_UNITS, BOX_TYPES, CategoryInput, LENGTH_UNITS, ManufacturerInput, MOUNT_POSITIONS, MOUNT_SIDES, numeric (+6 more)
 
 ### Community 53 - "Prisma Browser Client"
 Cohesion: 0.02
 Nodes (95): AggregateStockLevel, GetStockLevelAggregateType, GetStockLevelGroupByPayload, StockLevelAggregateArgs, StockLevelAvgAggregateInputType, StockLevelAvgAggregateOutputType, StockLevelAvgOrderByAggregateInput, StockLevelCountAggregateInputType (+87 more)
 
 ### Community 54 - "Module Schema/Actions/Service"
-Cohesion: 0.19
-Nodes (13): ForbiddenError, PermissionKey, fieldErrors(), OrganizationFormState, updateOrganizationAction(), getOrganizationProfile(), organizationFormToRaw(), OrganizationInput (+5 more)
+Cohesion: 0.24
+Nodes (11): fieldErrors(), OrganizationFormState, updateOrganizationAction(), getOrganizationProfile(), organizationFormToRaw(), OrganizationInput, organizationInputSchema, text (+3 more)
 
 ### Community 55 - "Users Page & Queries"
 Cohesion: 0.01
 Nodes (159): AggregateBankAccount, BankAccount$advanceRepaymentsArgs, BankAccount$advancesArgs, BankAccount$expensesArgs, BankAccount$loansArgs, BankAccount$salaryPaymentsArgs, BankAccount$transactionsArgs, BankAccount$transfersFromArgs (+151 more)
 
 ### Community 56 - "Prisma Client"
-Cohesion: 0.06
-Nodes (34): Account, AccountTransaction, AccountTransfer, AdvanceRepayment, BankAccount, CreditBalance, CreditEntry, Employee (+26 more)
+Cohesion: 0.05
+Nodes (43): Account, AccountTransaction, AccountTransfer, AdvanceRepayment, BankAccount, CreditBalance, CreditEntry, Delivery (+35 more)
 
 ### Community 57 - "Prisma Enums"
 Cohesion: 0.09
-Nodes (21): AccountTxnType, AreaUnit, BankAccountStatus, BankAccountType, CreditDirection, CreditEntryType, Currency, EmployeeStatus (+13 more)
+Nodes (22): AccountTxnType, AreaUnit, BankAccountStatus, BankAccountType, CreditDirection, CreditEntryType, DeliveryStatus, EmployeeStatus (+14 more)
 
 ### Community 58 - "Product Category Row Actions"
 Cohesion: 0.02
 Nodes (94): AggregateStockTransferLine, GetStockTransferLineAggregateType, GetStockTransferLineGroupByPayload, StockTransferLineAggregateArgs, StockTransferLineAvgAggregateInputType, StockTransferLineAvgAggregateOutputType, StockTransferLineAvgOrderByAggregateInput, StockTransferLineCountAggregateInputType (+86 more)
 
 ### Community 59 - "RBAC Schema & Seed"
-Cohesion: 0.08
-Nodes (43): adjustStockAction(), archiveWarehouseAction(), createWarehouseAction(), fieldErrors(), FORBIDDEN_STATE, isUniqueViolation(), receiveStockAction(), restoreWarehouseAction() (+35 more)
+Cohesion: 0.09
+Nodes (41): adjustStockAction(), createTransferAction(), createWarehouseAction(), fieldErrors(), FORBIDDEN_STATE, isUniqueViolation(), receiveStockAction(), updateWarehouseAction() (+33 more)
 
 ### Community 60 - "Package Manifest (3)"
 Cohesion: 0.22
 Nodes (9): scripts, build, db:generate, db:migrate, db:seed, db:seed:rbac, dev, lint (+1 more)
 
 ### Community 61 - "Third-Parties Seed Data"
-Cohesion: 0.17
-Nodes (6): PrismaClient, PERMISSION_KEYS, PERMISSIONS, CITIES, COMPANIES, INDIVIDUALS
+Cohesion: 0.13
+Nodes (11): PrismaClient, CARS, CATEGORIES, main(), MANUFACTURERS, pad(), Row, ROWS (+3 more)
 
 ### Community 62 - "Products Seed Data"
 Cohesion: 0.07
-Nodes (52): offset(), enforce(), archiveEmployeeAction(), deleteExpenseAction(), restoreEmployeeAction(), ACCOUNT_SORTABLE, AccountStatusFilter, ADVANCE_SORTABLE (+44 more)
+Nodes (68): offset(), enforce(), ACCOUNT_SORTABLE, AccountStatusFilter, ADVANCE_SORTABLE, computeNextRef(), createAccount(), createAdvance() (+60 more)
 
 ### Community 63 - "Prisma Route & Auth"
 Cohesion: 0.33
@@ -457,28 +488,28 @@ Cohesion: 0.50
 Nodes (3): name, private, version
 
 ### Community 84 - "actions.ts"
-Cohesion: 0.07
-Nodes (52): EditProductPage(), NewProductPage(), BoxType, ProductNature, createCategoryAction(), createManufacturerAction(), createProductAction(), fieldErrors() (+44 more)
+Cohesion: 0.17
+Nodes (18): createCategoryAction(), createManufacturerAction(), createProductAction(), deleteCategoryAction(), deleteManufacturerAction(), fieldErrors(), FORBIDDEN_STATE, isUniqueViolation() (+10 more)
 
 ### Community 103 - "service.ts"
-Cohesion: 0.02
-Nodes (127): AccountTransaction$counterpartyArgs, AccountTransaction$creditSettlementsArgs, AccountTransaction$transferArgs, AccountTransactionAggregateArgs, AccountTransactionAvgAggregateInputType, AccountTransactionAvgAggregateOutputType, AccountTransactionAvgOrderByAggregateInput, AccountTransactionCountAggregateInputType (+119 more)
+Cohesion: 0.01
+Nodes (139): AccountTransaction$counterpartyArgs, AccountTransaction$creditSettlementsArgs, AccountTransaction$invoiceAllocationsArgs, AccountTransaction$transferArgs, AccountTransactionAggregateArgs, AccountTransactionAvgAggregateInputType, AccountTransactionAvgAggregateOutputType, AccountTransactionAvgOrderByAggregateInput (+131 more)
 
 ### Community 104 - "Makhzan — Architecture"
 Cohesion: 0.12
 Nodes (15): 10. SDLC & quality conventions, 11. Products module — decisions (implemented), 12. Money, currency & countries (implemented), 13. Banking module — decisions (implemented), 14. Open / upcoming decisions, 1. What Makhzan is, 2. Platform notes (important, non-standard), 3. Architecture philosophy: modular monolith, feature-first (+7 more)
 
 ### Community 105 - "schema.ts"
-Cohesion: 0.30
-Nodes (21): Dialog(), DialogClose(), DialogContent(), DialogDescription(), DialogFooter(), DialogHeader(), DialogTitle(), DialogTrigger() (+13 more)
+Cohesion: 0.29
+Nodes (22): Dialog(), DialogClose(), DialogContent(), DialogDescription(), DialogFooter(), DialogHeader(), DialogTitle(), DialogTrigger() (+14 more)
 
 ### Community 111 - "README.md"
 Cohesion: 0.50
 Nodes (3): Deploy on Vercel, Getting Started, Learn More
 
 ### Community 138 - "queries.ts"
-Cohesion: 0.09
-Nodes (35): EditWarehousePage(), MovementsTab(), StockTab(), MovementsPage(), TYPES, NewTransferPage(), decimalToString(), formatNumber() (+27 more)
+Cohesion: 0.10
+Nodes (30): EditWarehousePage(), MovementsTab(), StockTab(), TabLink(), MovementsPage(), TYPES, NewTransferPage(), StockMovementType (+22 more)
 
 ### Community 139 - "browser.ts"
 Cohesion: 0.02
@@ -489,8 +520,8 @@ Cohesion: 0.02
 Nodes (109): AccountTransfer$transactionsArgs, AccountTransferAggregateArgs, AccountTransferAvgAggregateInputType, AccountTransferAvgAggregateOutputType, AccountTransferAvgOrderByAggregateInput, AccountTransferCountAggregateInputType, AccountTransferCountAggregateOutputType, AccountTransferCountArgs (+101 more)
 
 ### Community 141 - "product-stock-summary.tsx"
-Cohesion: 0.39
-Nodes (6): Tooltip(), TooltipContent(), TooltipProvider(), TooltipTrigger(), ProductStockSummary(), StockBreakdownRow
+Cohesion: 0.02
+Nodes (101): AggregateOrder, EnumInvoiceDirectionFieldUpdateOperationsInput, EnumOrderStatusFieldUpdateOperationsInput, GetOrderAggregateType, GetOrderGroupByPayload, Order$invoiceArgs, Order$linesArgs, OrderAggregateArgs (+93 more)
 
 ### Community 142 - "third-party-form.tsx"
 Cohesion: 0.02
@@ -517,12 +548,12 @@ Cohesion: 0.03
 Nodes (70): AggregateExpenseCategory, ExpenseCategory$expensesArgs, ExpenseCategoryAggregateArgs, ExpenseCategoryCountAggregateInputType, ExpenseCategoryCountAggregateOutputType, ExpenseCategoryCountArgs, ExpenseCategoryCountOrderByAggregateInput, ExpenseCategoryCountOutputType (+62 more)
 
 ### Community 149 - "actions.ts"
-Cohesion: 0.06
-Nodes (31): accountType, AdvanceInput, advanceInputSchema, AdvanceRepaymentInput, BankAccountInput, bankAccountInputSchema, currency, direction (+23 more)
+Cohesion: 0.02
+Nodes (94): AggregatePaymentAllocation, GetPaymentAllocationAggregateType, GetPaymentAllocationGroupByPayload, PaymentAllocationAggregateArgs, PaymentAllocationAvgAggregateInputType, PaymentAllocationAvgAggregateOutputType, PaymentAllocationAvgOrderByAggregateInput, PaymentAllocationCountAggregateInputType (+86 more)
 
 ### Community 150 - "browser.ts"
-Cohesion: 0.06
-Nodes (33): Account, AccountTransaction, AccountTransfer, AdvanceRepayment, BankAccount, CreditBalance, CreditEntry, Employee (+25 more)
+Cohesion: 0.05
+Nodes (40): Account, AccountTransaction, AccountTransfer, AdvanceRepayment, BankAccount, CreditBalance, CreditEntry, Delivery (+32 more)
 
 ### Community 151 - "service.ts"
 Cohesion: 0.02
@@ -534,58 +565,130 @@ Nodes (94): AggregateSalaryAdvance, GetSalaryAdvanceAggregateType, GetSalaryAdva
 
 ### Community 162 - "createExpense"
 Cohesion: 0.11
-Nodes (16): Checkbox(), RadioGroup(), RadioGroupItem(), Textarea(), Action, GROUPS, RoleInitial, Action (+8 more)
+Nodes (16): LoginPage(), LanguageToggle(), I18nContext, I18nContextValue, useI18n(), CurrencySelect(), FormState, Action (+8 more)
 
 ### Community 164 - "fieldErrors"
-Cohesion: 0.10
-Nodes (52): createAccountAction(), createAdvanceAction(), createAdvanceRepaymentAction(), createEmployeeAction(), createExpenseAction(), createExpenseCategoryAction(), createLoanAction(), createPayslipAction() (+44 more)
+Cohesion: 0.05
+Nodes (70): archiveEmployeeAction(), createAccountAction(), createAdvanceAction(), createAdvanceRepaymentAction(), createEmployeeAction(), createExpenseAction(), createExpenseCategoryAction(), createLoanAction() (+62 more)
 
 ### Community 168 - "createAccount"
-Cohesion: 0.15
-Nodes (17): EditEmployeePage(), EmployeeDetailPage(), NewEmployeePage(), PayslipsPage(), advanceColumns, EmployeeForm(), header(), payslipColumns() (+9 more)
+Cohesion: 0.02
+Nodes (83): AggregateDelivery, Delivery$linesArgs, DeliveryAggregateArgs, DeliveryCountAggregateInputType, DeliveryCountAggregateOutputType, DeliveryCountArgs, DeliveryCountOrderByAggregateInput, DeliveryCountOutputType (+75 more)
 
 ### Community 174 - "account-form.tsx"
-Cohesion: 0.17
-Nodes (8): CurrencySelect(), FormState, Action, TYPES, Action, UserOption, CounterpartyOption, LoanForm()
+Cohesion: 0.09
+Nodes (21): Checkbox(), CountryOption, CountrySelect(), CountrySelectProps, RadioGroup(), RadioGroupItem(), Textarea(), countryOptions() (+13 more)
 
 ### Community 175 - "columns.tsx"
-Cohesion: 0.17
-Nodes (11): useI18n(), CountryOption, CountrySelect(), CountrySelectProps, countryOptions(), ExpenseDialog(), Action, Field() (+3 more)
+Cohesion: 0.03
+Nodes (79): AggregateDeliveryLine, DeliveryLineAggregateArgs, DeliveryLineAvgAggregateInputType, DeliveryLineAvgAggregateOutputType, DeliveryLineAvgOrderByAggregateInput, DeliveryLineCountAggregateInputType, DeliveryLineCountAggregateOutputType, DeliveryLineCountArgs (+71 more)
 
 ### Community 176 - "button.tsx"
-Cohesion: 0.10
-Nodes (26): AppError(), LoginPage(), LanguageToggle(), I18nContext, I18nContextValue, useDict(), ChangePasswordForm(), Button() (+18 more)
+Cohesion: 0.09
+Nodes (25): AppError(), useDict(), ChangePasswordForm(), Button(), authClient, AdvanceDialog(), CategoryDialog(), ExpenseDeleteButton() (+17 more)
 
 ### Community 177 - "navigation.ts"
-Cohesion: 0.31
-Nodes (8): ListParams, getRoleById(), getUserById(), getUsers(), getRole(), getUser(), listAssignableRoles(), listUsers()
+Cohesion: 0.03
+Nodes (79): AggregateInvoiceLine, GetInvoiceLineAggregateType, GetInvoiceLineGroupByPayload, InvoiceLineAggregateArgs, InvoiceLineAvgAggregateInputType, InvoiceLineAvgAggregateOutputType, InvoiceLineAvgOrderByAggregateInput, InvoiceLineCountAggregateInputType (+71 more)
 
 ### Community 183 - "seed-products.ts"
-Cohesion: 0.29
-Nodes (7): CARS, CATEGORIES, main(), MANUFACTURERS, pad(), Row, ROWS
+Cohesion: 0.12
+Nodes (20): BoxType, ProductNature, ProductFormValues, buildCategoryTree(), CategoryListRow, CategoryNode, computeNextRef(), createProduct() (+12 more)
 
 ### Community 187 - "serialize.ts"
+Cohesion: 0.03
+Nodes (79): AggregateOrderLine, GetOrderLineAggregateType, GetOrderLineGroupByPayload, OrderLineAggregateArgs, OrderLineAvgAggregateInputType, OrderLineAvgAggregateOutputType, OrderLineAvgOrderByAggregateInput, OrderLineCountAggregateInputType (+71 more)
+
+### Community 188 - "BankError"
+Cohesion: 0.06
+Nodes (50): cancelOrderAction(), confirmOrderAction(), createInvoiceFromOrderAction(), DialogFormState, FORBIDDEN_STATE, isUniqueViolation(), validateInvoiceAction(), getUnpaidInvoices() (+42 more)
+
+### Community 189 - "page.tsx"
+Cohesion: 0.11
+Nodes (33): CreditPage(), EditEmployeePage(), NewEmployeePage(), EditAccountPage(), AccountDetailPage(), TabLink(), NewAccountPage(), NewTransferPage() (+25 more)
+
+### Community 199 - "class.ts"
+Cohesion: 0.33
+Nodes (3): config, LogOptions, PrismaClientConstructor
+
+### Community 205 - "serialize.ts"
+Cohesion: 0.25
+Nodes (12): EditUserPage(), NewUserPage(), UsersPage(), UserForm(), getAssignableRoles(), getRoleById(), getUserById(), getUsers() (+4 more)
+
+### Community 206 - "queries.ts"
+Cohesion: 0.16
+Nodes (9): Badge(), badgeVariants, accountColumns, defaultLabel, employeeColumns, header(), statusVariant, EmployeeRow (+1 more)
+
+### Community 207 - "config.ts"
+Cohesion: 0.13
+Nodes (17): CellContext, setLocale(), Direction, getDirection(), isLocale(), isRtl(), Locale, localeDirection (+9 more)
+
+### Community 208 - "queries.ts"
+Cohesion: 0.17
+Nodes (19): ProductCategoriesPage(), EditProductPage(), ManufacturersPage(), NewProductPage(), ProductForm(), getCategories(), getCategoryTree(), getManufacturerOptions() (+11 more)
+
+### Community 209 - "formatMoney"
+Cohesion: 0.31
+Nodes (10): DecimalLike, formatNumber(), header(), movementColumns(), signedDelta(), typeLabel(), header(), lineValue() (+2 more)
+
+### Community 210 - "queries.ts"
+Cohesion: 0.11
+Nodes (25): DeliverInvoicePage(), InvoiceDetailPage(), n(), STATUS_VARIANT, lineTotal(), n(), OrderDetailPage(), STATUS_VARIANT (+17 more)
+
+### Community 211 - "page.tsx"
+Cohesion: 0.33
+Nodes (6): BY_CODE, CURRENCIES, Currency, CURRENCY_CODES, CurrencyCode, getCurrency()
+
+### Community 212 - "enforce.ts"
+Cohesion: 0.31
+Nodes (4): ForbiddenError, PERMISSION_KEYS, PermissionKey, PERMISSIONS
+
+### Community 213 - "product-stock-summary.tsx"
+Cohesion: 0.39
+Nodes (6): Tooltip(), TooltipContent(), TooltipProvider(), TooltipTrigger(), ProductStockSummary(), StockBreakdownRow
+
+### Community 215 - "account-credit-columns.tsx"
+Cohesion: 0.29
+Nodes (5): accountCreditColumns, directions, entryType, txnCols, CreditEntryRow
+
+### Community 216 - "expense-columns.tsx"
+Cohesion: 0.29
+Nodes (3): expenseColumns, statusVariant, ExpenseRow
+
+### Community 218 - "transaction-columns.tsx"
+Cohesion: 0.48
+Nodes (6): formatMoney(), TransactionRow, dateCell(), header(), transactionColumns(), typeLabel()
+
+### Community 219 - "order-builder.tsx"
+Cohesion: 0.17
+Nodes (13): createOrderAction(), deliverInvoiceAction(), fieldErrors(), FormState, registerPaymentAction(), DeliveryBuilder(), DeliveryWarehouse, Row (+5 more)
+
+### Community 221 - "columns.tsx"
 Cohesion: 0.40
 Nodes (5): archiveAccountAction(), restoreAccountAction(), AccountRowActions(), archiveAccount(), restoreAccount()
 
+### Community 223 - "page.tsx"
+Cohesion: 0.40
+Nodes (5): archiveProductAction(), restoreProductAction(), ProductRowActions(), archiveProduct(), restoreProduct()
+
 ## Knowledge Gaps
-- **3708 isolated node(s):** `STATUS_VARIANT`, `STATUS_VARIANT`, `TYPES`, `{ GET, POST }`, `geistSans` (+3703 more)
+- **4462 isolated node(s):** `STATUS_VARIANT`, `STATUS_VARIANT`, `STATUS_VARIANT`, `STATUS_VARIANT`, `TYPES` (+4457 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **110 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **128 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `ExpenseDelegate` connect `ExpenseDelegate` to `browser.ts`?**
+- **Why does `cn()` connect `Page Cards & Language Toggle` to `queries.ts`, `Generic Module Service Layer`, `Navigation Config`, `Page Access & Queries`, `UI Dropdown Menu Components`, `Module Actions/Service/Schema`, `Data Table Pagination Utilities`, `createExpense`, `account-form.tsx`, `button.tsx`, `page.tsx`, `serialize.ts`, `queries.ts`, `queries.ts`, `queries.ts`, `product-stock-summary.tsx`, `types.ts`, `transaction-columns.tsx`, `order-builder.tsx`, `order-columns.tsx`, `columns.tsx`, `transfer-columns.tsx`, `page.tsx`, `schema.ts`?**
+  _High betweenness centrality (0.027) - this node is a cross-community bridge._
+- **Why does `PrismaClient` connect `Prisma Client Classes` to `Prisma Client Namespace`, `class.ts`?**
+  _High betweenness centrality (0.026) - this node is a cross-community bridge._
+- **Why does `AdvanceRepaymentDelegate` connect `AdvanceRepaymentDelegate` to `service.ts`?**
   _High betweenness centrality (0.022) - this node is a cross-community bridge._
-- **Why does `ExpenseCategoryDelegate` connect `ExpenseCategoryDelegate` to `ExpenseCategory.ts`?**
-  _High betweenness centrality (0.022) - this node is a cross-community bridge._
-- **Why does `cn()` connect `UI Dropdown Menu Components` to `queries.ts`, `Products Config & Currency Data`, `product-stock-summary.tsx`, `Generic Module Service Layer`, `Navigation Config`, `Page Access & Queries`, `Module Actions/Service/Schema`, `Data Table Pagination Utilities`, `createExpense`, `Page Cards & Language Toggle`, `createAccount`, `account-form.tsx`, `columns.tsx`, `button.tsx`, `Product Detail Page`, `RBAC Schema & Seed`, `serialize.ts`, `actions.ts`, `schema.ts`?**
-  _High betweenness centrality (0.020) - this node is a cross-community bridge._
-- **What connects `STATUS_VARIANT`, `STATUS_VARIANT`, `TYPES` to the rest of the system?**
-  _3714 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **What connects `STATUS_VARIANT`, `STATUS_VARIANT`, `STATUS_VARIANT` to the rest of the system?**
+  _4468 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Prisma Client Namespace` be split into smaller, more focused modules?**
-  _Cohesion score 0.011049723756906077 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.01020408163265306 - nodes in this community are weakly interconnected._
 - **Should `Product Model (Prisma)` be split into smaller, more focused modules?**
   _Cohesion score 0.014388489208633094 - nodes in this community are weakly interconnected._
 - **Should `Product Category Model (Prisma)` be split into smaller, more focused modules?**

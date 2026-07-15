@@ -12,6 +12,7 @@ import { dashboardNav } from "@/modules/dashboard/nav";
 import { thirdPartiesNav } from "@/modules/third-parties/nav";
 import { productsNav } from "@/modules/products/nav";
 import { bankingNav } from "@/modules/banking/nav";
+import { invoicesNav } from "@/modules/invoices/nav";
 
 export type LocalizedLabel = Record<Locale, string>;
 
@@ -67,6 +68,7 @@ export const modules: ModuleNav[] = [
   thirdPartiesNav,
   productsNav,
   bankingNav,
+  invoicesNav,
 ];
 
 /**

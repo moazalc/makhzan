@@ -41,10 +41,10 @@ model Warehouse {
   note String?
 
   // relations
-  stockLevels    StockLevel[]
-  movements      StockMovement[]
-  transfersFrom  StockTransfer[] @relation("TransferFrom")
-  transfersTo    StockTransfer[] @relation("TransferTo")
+  stockLevels   StockLevel[]
+  movements     StockMovement[]
+  transfersFrom StockTransfer[] @relation("TransferFrom")
+  transfersTo   StockTransfer[] @relation("TransferTo")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

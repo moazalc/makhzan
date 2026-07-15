@@ -1,7 +1,7 @@
 {
   ".claude/settings.local.json": {
-    "mtime": 1783966988.3397155,
-    "ast_hash": "316be218fa8aa7734234ec994e03a0e8",
+    "mtime": 1784145932.4141698,
+    "ast_hash": "77062914eb8b2bd0a7e3fe45be9aa234",
     "semantic_hash": ""
   },
   "app/(app)/error.tsx": {
@@ -305,112 +305,112 @@
     "semantic_hash": "285f961505d262971b83394bc43b9043"
   },
   "lib/generated/prisma/browser.ts": {
-    "mtime": 1783971829.1483424,
-    "ast_hash": "4448afa209462af65b089b0504d1705f",
+    "mtime": 1784146652.0733438,
+    "ast_hash": "629ed89356086cfab33e0acfcc21a8e3",
     "semantic_hash": ""
   },
   "lib/generated/prisma/client.ts": {
-    "mtime": 1783971829.1483424,
-    "ast_hash": "1288835acaed7ee25e6e58a60d29a5d5",
+    "mtime": 1784146652.0733438,
+    "ast_hash": "4053ed7883047a058ac85239a7b6261d",
     "semantic_hash": ""
   },
   "lib/generated/prisma/commonInputTypes.ts": {
-    "mtime": 1783971829.1483424,
-    "ast_hash": "11cb078ed41e7050dac92ab88444a6d3",
+    "mtime": 1784146652.0733438,
+    "ast_hash": "9504bd1a2a2fffbef3bf7d1f6af3fb83",
     "semantic_hash": ""
   },
   "lib/generated/prisma/enums.ts": {
-    "mtime": 1783971829.1483424,
-    "ast_hash": "1f6484b73b9fa93e9acbe386e92634cf",
+    "mtime": 1784146652.0733438,
+    "ast_hash": "4cf82e1b7d4aa81c00eb79c2ced14531",
     "semantic_hash": ""
   },
   "lib/generated/prisma/internal/class.ts": {
-    "mtime": 1783971829.1564417,
-    "ast_hash": "26cfc9dc8cf10c8e6ab6894b71934592",
+    "mtime": 1784146652.0817747,
+    "ast_hash": "be3c1822bcb9404c62a4f39a8a94a462",
     "semantic_hash": ""
   },
   "lib/generated/prisma/internal/prismaNamespace.ts": {
-    "mtime": 1783971829.1553423,
-    "ast_hash": "f0633585d1ca44e4d8f72e3f26571cce",
+    "mtime": 1784146652.0817747,
+    "ast_hash": "815c126f75dc3d514a2ba71ace9084af",
     "semantic_hash": ""
   },
   "lib/generated/prisma/internal/prismaNamespaceBrowser.ts": {
-    "mtime": 1783971829.1553423,
-    "ast_hash": "56e4887c4313c0c874039607835a8f72",
+    "mtime": 1784146652.0817747,
+    "ast_hash": "636a7d4392a32da85661868f246b6a1f",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models.ts": {
-    "mtime": 1783971829.1489332,
-    "ast_hash": "2ddb972d7e2ca3f1679fd00ae104b9b5",
+    "mtime": 1784146652.0733438,
+    "ast_hash": "3198d15030255c9085886104d8efbe29",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/Account.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "a2eeb54fdc27ea361be45995c4f4c7d6",
     "semantic_hash": "a2eeb54fdc27ea361be45995c4f4c7d6"
   },
   "lib/generated/prisma/models/Manufacturer.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0817747,
     "ast_hash": "1c9046c09c5c11747865750e55342ff0",
     "semantic_hash": "1c9046c09c5c11747865750e55342ff0"
   },
   "lib/generated/prisma/models/Organization.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0817747,
     "ast_hash": "caa61215bccdc5a1212d87c73a3372b2",
     "semantic_hash": "caa61215bccdc5a1212d87c73a3372b2"
   },
   "lib/generated/prisma/models/Permission.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0817747,
     "ast_hash": "107cf7f908a72d9673afb33c95a853c5",
     "semantic_hash": "107cf7f908a72d9673afb33c95a853c5"
   },
   "lib/generated/prisma/models/Product.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0817747,
     "ast_hash": "6ee1b2a61b49e2ab1a8c89456cc8233c",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/ProductCategory.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0817747,
     "ast_hash": "1d31d4389df1a328b80ef2748f4d09e0",
     "semantic_hash": "1d31d4389df1a328b80ef2748f4d09e0"
   },
   "lib/generated/prisma/models/ProductCategoryOnProduct.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0817747,
     "ast_hash": "8f2f19559f81cd7e3f55394b79bbade0",
     "semantic_hash": "8f2f19559f81cd7e3f55394b79bbade0"
   },
   "lib/generated/prisma/models/Role.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0817747,
     "ast_hash": "008967f98ddda9e1b9715cc33773a492",
     "semantic_hash": "008967f98ddda9e1b9715cc33773a492"
   },
   "lib/generated/prisma/models/RolePermission.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0817747,
     "ast_hash": "0d7e4ff1a33d70b582157356c8c0829b",
     "semantic_hash": "0d7e4ff1a33d70b582157356c8c0829b"
   },
   "lib/generated/prisma/models/Session.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "88a88e921fd2301053dedf6e66705220",
     "semantic_hash": "88a88e921fd2301053dedf6e66705220"
   },
   "lib/generated/prisma/models/ThirdParty.ts": {
-    "mtime": 1783971829.1553423,
-    "ast_hash": "3fc10c17e865b3f52969271145a2b74a",
+    "mtime": 1784146652.0817747,
+    "ast_hash": "f30f55bde006b610fb45b0abffa58514",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/User.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "6d977c6d2dfabea0d576259ac3dcafc4",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/UserRole.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0817747,
     "ast_hash": "b7e05b3a6bb39d7bd91404f1ade8dd24",
     "semantic_hash": "b7e05b3a6bb39d7bd91404f1ade8dd24"
   },
   "lib/generated/prisma/models/Verification.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "68d1e8b01c5c306ff2cdefc512156f91",
     "semantic_hash": "68d1e8b01c5c306ff2cdefc512156f91"
   },
@@ -430,13 +430,13 @@
     "semantic_hash": "2ce7e035ad8810219429d8d47a39d66d"
   },
   "lib/i18n/dictionaries/ar.ts": {
-    "mtime": 1783971580.982446,
-    "ast_hash": "f181cfc8b4ce85ce2fd4e50aa641019d",
+    "mtime": 1784146846.8341284,
+    "ast_hash": "8ff98ef75ed2fbb2193f703cc46f7b9b",
     "semantic_hash": ""
   },
   "lib/i18n/dictionaries/en.ts": {
-    "mtime": 1783971575.7990365,
-    "ast_hash": "4cb47d096d40dfc06b8166ec98a49cab",
+    "mtime": 1784146818.9806838,
+    "ast_hash": "97eff8a3cb38ce916fe41741a20cbca3",
     "semantic_hash": ""
   },
   "lib/i18n/locale.ts": {
@@ -450,8 +450,8 @@
     "semantic_hash": "dec7426d7591013d8d52d7a381ebbf1c"
   },
   "lib/navigation.ts": {
-    "mtime": 1783884743.2891223,
-    "ast_hash": "9e296cebf93c20555e9c1453ef29a622",
+    "mtime": 1784146134.348271,
+    "ast_hash": "1c93ca63d8fbb01c3db085731f92875f",
     "semantic_hash": ""
   },
   "lib/prisma.ts": {
@@ -470,8 +470,8 @@
     "semantic_hash": "81179ab3f010efe940f50319ac83d941"
   },
   "lib/rbac/permissions.ts": {
-    "mtime": 1783884376.1808543,
-    "ast_hash": "8c5bd3b54b34253814b13c1902a0f0dd",
+    "mtime": 1784145668.1920638,
+    "ast_hash": "5909853513567b5a85258b150168736f",
     "semantic_hash": ""
   },
   "lib/rbac/session.ts": {
@@ -850,27 +850,27 @@
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/StockLevel.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0817747,
     "ast_hash": "9a3362f1888c18244454aeeeef0fafeb",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/StockMovement.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0817747,
     "ast_hash": "84442253c17a30a6394b0ec42ce5182e",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/StockTransfer.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0817747,
     "ast_hash": "a1386aaea66b1371c74c2eba615239e0",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/StockTransferLine.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0817747,
     "ast_hash": "b4b2b6e1570e112ee6262896d3c08608",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/Warehouse.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0817747,
     "ast_hash": "e4a54633c341643684a773a76487f975",
     "semantic_hash": ""
   },
@@ -880,8 +880,8 @@
     "semantic_hash": ""
   },
   "modules/warehouses/service.ts": {
-    "mtime": 1783780301.1152954,
-    "ast_hash": "25b333d0b50268431b4e111fa8f5b298",
+    "mtime": 1784145475.3167052,
+    "ast_hash": "df95c9be282caac2f6292c82da309c6a",
     "semantic_hash": ""
   },
   "prisma/migrations/20260711125751_add_warehouses_and_stock/migration.sql": {
@@ -1055,47 +1055,47 @@
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/AccountTransaction.ts": {
-    "mtime": 1783971829.1553423,
-    "ast_hash": "86101468b8da2afec766434ba331b987",
+    "mtime": 1784146652.0807745,
+    "ast_hash": "53a676a6eaac235ede624acbe680e39e",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/AccountTransfer.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "19754059282ed8fc6e2fec1479ff3f1f",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/BankAccount.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "245ca2c373eefa93fe8322b4423197c8",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/CreditBalance.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "19b7e4aa456d6db8267492bfc982ac32",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/CreditEntry.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "38862f52c98d69f1259121dbfb2c1627",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/Expense.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "3650e5f2557c8778781ba726a7b33af1",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/ExpenseCategory.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "30753699f9ff57247956b484549fa45d",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/Loan.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "7dd37ca56dea316f70bbdd9131c752e9",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/SalaryPayment.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "a0de4b9ca7c0758dab4c8cd9eca8da9d",
     "semantic_hash": ""
   },
@@ -1165,8 +1165,8 @@
     "semantic_hash": ""
   },
   "modules/banking/nav.ts": {
-    "mtime": 1783972682.425605,
-    "ast_hash": "ea6c07b9f6c4ba59afc31fc6ee829946",
+    "mtime": 1783972951.3685572,
+    "ast_hash": "70b298afd79626d200a800872cd51386",
     "semantic_hash": ""
   },
   "modules/banking/queries.ts": {
@@ -1185,8 +1185,8 @@
     "semantic_hash": ""
   },
   "modules/banking/service.ts": {
-    "mtime": 1783972656.4190946,
-    "ast_hash": "a685ee23a4119e18da3eb38a8f9095ff",
+    "mtime": 1784145480.3100324,
+    "ast_hash": "c085f3b7efb57d03cee80634975bd5bf",
     "semantic_hash": ""
   },
   "modules/banking/transaction-columns.tsx": {
@@ -1270,22 +1270,22 @@
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/AdvanceRepayment.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "3c17febea3f3c15e3af7aac9e60b0660",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/Employee.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "2336c60acb724a7ebb6817a5450c19a1",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/Payslip.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "0e97ca6d717cc7779eebdcec66b51e7d",
     "semantic_hash": ""
   },
   "lib/generated/prisma/models/SalaryAdvance.ts": {
-    "mtime": 1783971829.1553423,
+    "mtime": 1784146652.0807745,
     "ast_hash": "c70fab8720f8f741f786338a38810d96",
     "semantic_hash": ""
   },
@@ -1332,6 +1332,136 @@
   "prisma/migrations/20260713010000_payroll/migration.sql": {
     "mtime": 1783970883.5639913,
     "ast_hash": "e776baeb9cd77f312e2ac4f48e1f2d66",
+    "semantic_hash": ""
+  },
+  "lib/generated/prisma/models/Delivery.ts": {
+    "mtime": 1784146652.0817747,
+    "ast_hash": "d05ab62fd4579a04e3e937cd1fe4b55b",
+    "semantic_hash": ""
+  },
+  "lib/generated/prisma/models/DeliveryLine.ts": {
+    "mtime": 1784146652.0817747,
+    "ast_hash": "e1c939fe13eb297b6a8b7b2339ca5051",
+    "semantic_hash": ""
+  },
+  "lib/generated/prisma/models/Invoice.ts": {
+    "mtime": 1784146652.0817747,
+    "ast_hash": "a5332af9752367472280f9bbb27cc289",
+    "semantic_hash": ""
+  },
+  "lib/generated/prisma/models/InvoiceLine.ts": {
+    "mtime": 1784146652.0817747,
+    "ast_hash": "7816804284bd735c9fa56c7893e2fcb9",
+    "semantic_hash": ""
+  },
+  "lib/generated/prisma/models/Order.ts": {
+    "mtime": 1784146652.0807745,
+    "ast_hash": "96e32740faf578f23f5e5e1896cb15d4",
+    "semantic_hash": ""
+  },
+  "lib/generated/prisma/models/OrderLine.ts": {
+    "mtime": 1784146652.0807745,
+    "ast_hash": "50b286e3472425f0a5eb93828caeeb99",
+    "semantic_hash": ""
+  },
+  "lib/generated/prisma/models/PaymentAllocation.ts": {
+    "mtime": 1784146652.0817747,
+    "ast_hash": "534e205bed807606c98ac0e2ac924f8d",
+    "semantic_hash": ""
+  },
+  "modules/invoices/schema.ts": {
+    "mtime": 1784145504.9944072,
+    "ast_hash": "7b74bacf95f73ce137637e88e1379cf4",
+    "semantic_hash": ""
+  },
+  "modules/invoices/service.ts": {
+    "mtime": 1784147142.6139004,
+    "ast_hash": "1b411515a7295673f28efa6c8c335356",
+    "semantic_hash": ""
+  },
+  "prisma/migrations/20260715195301_add_invoices_module/migration.sql": {
+    "mtime": 1784145181.0181487,
+    "ast_hash": "7e8b1c94062ed09c24600deddaff2cbb",
+    "semantic_hash": ""
+  },
+  "app/(app)/invoices/orders/new/page.tsx": {
+    "mtime": 1784146360.906385,
+    "ast_hash": "569e92f70f8f035c8036edef9068fe81",
+    "semantic_hash": ""
+  },
+  "app/(app)/invoices/orders/page.tsx": {
+    "mtime": 1784146348.4165637,
+    "ast_hash": "c894e3b6727e78b2ef5527d88a81a23d",
+    "semantic_hash": ""
+  },
+  "app/(app)/invoices/page.tsx": {
+    "mtime": 1784147106.146366,
+    "ast_hash": "d26ec0b6d0cb7da8a9ba3b26c7234b56",
+    "semantic_hash": ""
+  },
+  "modules/invoices/actions.ts": {
+    "mtime": 1784146728.746941,
+    "ast_hash": "d2530c08cfe6ffc1435e92af580a8973",
+    "semantic_hash": ""
+  },
+  "modules/invoices/components/order-builder.tsx": {
+    "mtime": 1784146419.292638,
+    "ast_hash": "f3687e5996449619e94dc35ef6881137",
+    "semantic_hash": ""
+  },
+  "modules/invoices/nav.ts": {
+    "mtime": 1784147118.5824413,
+    "ast_hash": "047f1429bba3c99497ec1c6b63fff749",
+    "semantic_hash": ""
+  },
+  "modules/invoices/order-columns.tsx": {
+    "mtime": 1784146926.1570911,
+    "ast_hash": "2aa915cd9fe60e652aa65fd33d4cbb8a",
+    "semantic_hash": ""
+  },
+  "modules/invoices/queries.ts": {
+    "mtime": 1784146761.8438518,
+    "ast_hash": "e359d6373491356a45df482acfcda3f2",
+    "semantic_hash": ""
+  },
+  "app/(app)/invoices/[id]/deliver/page.tsx": {
+    "mtime": 1784147071.9498882,
+    "ast_hash": "87cdf0dae972d6d8ad393b19098a659e",
+    "semantic_hash": ""
+  },
+  "app/(app)/invoices/[id]/page.tsx": {
+    "mtime": 1784147004.1297548,
+    "ast_hash": "1b5079831136e9a454a1d351c7934d2e",
+    "semantic_hash": ""
+  },
+  "app/(app)/invoices/orders/[id]/page.tsx": {
+    "mtime": 1784146915.9902382,
+    "ast_hash": "f0fdc44abf90e401bd5cf03c26ba863e",
+    "semantic_hash": ""
+  },
+  "modules/invoices/components/delivery-builder.tsx": {
+    "mtime": 1784147058.2230773,
+    "ast_hash": "b68e35fbc0e82e5c413844a74fd77363",
+    "semantic_hash": ""
+  },
+  "modules/invoices/components/invoice-validate-button.tsx": {
+    "mtime": 1784146949.0260932,
+    "ast_hash": "976e256e0dd6c667abe1253b98cbe802",
+    "semantic_hash": ""
+  },
+  "modules/invoices/components/order-actions.tsx": {
+    "mtime": 1784146882.543313,
+    "ast_hash": "4206a615d6a99831d8b673c1e1c6cd6f",
+    "semantic_hash": ""
+  },
+  "modules/invoices/components/payment-dialog.tsx": {
+    "mtime": 1784146964.6735222,
+    "ast_hash": "a3d4f39e7d38bce1a60c4dcec488bd90",
+    "semantic_hash": ""
+  },
+  "modules/invoices/invoice-columns.tsx": {
+    "mtime": 1784147098.0015135,
+    "ast_hash": "d50a89d9c2a4e99c49b143bb9f2d4db8",
     "semantic_hash": ""
   }
 }

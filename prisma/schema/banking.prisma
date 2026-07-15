@@ -57,11 +57,11 @@ model BankAccount {
   isDefault Boolean           @default(false)
 
   // رصيد اول المدة — the starting balance, surfaced as the OPENING ledger row.
-  openingBalance Decimal @default(0) @db.Decimal(16, 2)
+  openingBalance Decimal  @default(0) @db.Decimal(16, 2)
   // الحد الادنى المسموح — hard floor; postTransaction blocks any move below it.
-  minAllowed Decimal? @db.Decimal(16, 2)
+  minAllowed     Decimal? @db.Decimal(16, 2)
   // الحد الادنى المحدد — soft alert threshold; drives a low-balance badge only.
-  minThreshold Decimal? @db.Decimal(16, 2)
+  minThreshold   Decimal? @db.Decimal(16, 2)
 
   // optional bank detail (for CURRENT / SAVINGS)
   bankName      String?
@@ -71,9 +71,9 @@ model BankAccount {
   note String?
 
   // relations
-  transactions  AccountTransaction[]
-  transfersFrom AccountTransfer[]    @relation("TransferFrom")
-  transfersTo   AccountTransfer[]    @relation("TransferTo")
+  transactions      AccountTransaction[]
+  transfersFrom     AccountTransfer[]    @relation("TransferFrom")
+  transfersTo       AccountTransfer[]    @relation("TransferTo")
   expenses          Expense[]
   salaryPayments    SalaryPayment[]
   advances          SalaryAdvance[]
@@ -97,8 +97,8 @@ enum AccountTxnType {
   LOAN_OUT // money I lent / disbursed
   LOAN_IN // loan repayment / money coming back
   ADJUSTMENT // manual correction
-  // INVOICE_PAYMENT_IN / _OUT are added when the Invoices module lands — the
-  // loose sourceType/sourceId already accommodate them without a migration.
+  INVOICE_PAYMENT_IN // customer paid a sales invoice (money in)
+  INVOICE_PAYMENT_OUT // paid a vendor invoice (money out) — vendor pass
 }
 
 // Immutable cash-ledger row. Never updated or deleted — a correction is a NEW
@@ -123,6 +123,9 @@ model AccountTransaction {
 
   // credit-ledger entries this cash txn settled (powers the per-account آجل tab)
   creditSettlements CreditEntry[] @relation("CreditSettlement")
+
+  // invoice allocations funded by this cash txn (Invoices module)
+  invoiceAllocations PaymentAllocation[] @relation("InvoicePayment")
 
   // loose link to the originating domain doc (Expense / Loan / SalaryPayment /
   // future Invoice). Kept loose like StockMovement.sourceType/sourceId.
@@ -297,8 +300,8 @@ model Employee {
   userId String? @unique
   user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
 
-  baseSalary Decimal  @db.Decimal(16, 2) // المرتب — default gross per period
-  currency   Currency @default(LYD)
+  baseSalary         Decimal        @db.Decimal(16, 2) // المرتب — default gross per period
+  currency           Currency       @default(LYD)
   // الباقي من السلف — denormalized outstanding advance balance (a receivable),
   // moved only by the advance/repayment/deduction post-helpers.
   advanceOutstanding Decimal        @default(0) @db.Decimal(16, 2)
