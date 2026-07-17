@@ -49,6 +49,7 @@ export type AccountTransferMinAggregateOutputType = {
   valueDate: Date | null
   note: string | null
   userId: string | null
+  reversalOfId: string | null
   createdAt: Date | null
 }
 
@@ -63,6 +64,7 @@ export type AccountTransferMaxAggregateOutputType = {
   valueDate: Date | null
   note: string | null
   userId: string | null
+  reversalOfId: string | null
   createdAt: Date | null
 }
 
@@ -77,6 +79,7 @@ export type AccountTransferCountAggregateOutputType = {
   valueDate: number
   note: number
   userId: number
+  reversalOfId: number
   createdAt: number
   _all: number
 }
@@ -105,6 +108,7 @@ export type AccountTransferMinAggregateInputType = {
   valueDate?: true
   note?: true
   userId?: true
+  reversalOfId?: true
   createdAt?: true
 }
 
@@ -119,6 +123,7 @@ export type AccountTransferMaxAggregateInputType = {
   valueDate?: true
   note?: true
   userId?: true
+  reversalOfId?: true
   createdAt?: true
 }
 
@@ -133,6 +138,7 @@ export type AccountTransferCountAggregateInputType = {
   valueDate?: true
   note?: true
   userId?: true
+  reversalOfId?: true
   createdAt?: true
   _all?: true
 }
@@ -234,6 +240,7 @@ export type AccountTransferGroupByOutputType = {
   valueDate: Date
   note: string | null
   userId: string | null
+  reversalOfId: string | null
   createdAt: Date
   _count: AccountTransferCountAggregateOutputType | null
   _avg: AccountTransferAvgAggregateOutputType | null
@@ -271,9 +278,12 @@ export type AccountTransferWhereInput = {
   valueDate?: Prisma.DateTimeFilter<"AccountTransfer"> | Date | string
   note?: Prisma.StringNullableFilter<"AccountTransfer"> | string | null
   userId?: Prisma.StringNullableFilter<"AccountTransfer"> | string | null
+  reversalOfId?: Prisma.StringNullableFilter<"AccountTransfer"> | string | null
   createdAt?: Prisma.DateTimeFilter<"AccountTransfer"> | Date | string
   fromAccount?: Prisma.XOR<Prisma.BankAccountScalarRelationFilter, Prisma.BankAccountWhereInput>
   toAccount?: Prisma.XOR<Prisma.BankAccountScalarRelationFilter, Prisma.BankAccountWhereInput>
+  reversalOf?: Prisma.XOR<Prisma.AccountTransferNullableScalarRelationFilter, Prisma.AccountTransferWhereInput> | null
+  reversedBy?: Prisma.XOR<Prisma.AccountTransferNullableScalarRelationFilter, Prisma.AccountTransferWhereInput> | null
   transactions?: Prisma.AccountTransactionListRelationFilter
 }
 
@@ -288,15 +298,19 @@ export type AccountTransferOrderByWithRelationInput = {
   valueDate?: Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
+  reversalOfId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   fromAccount?: Prisma.BankAccountOrderByWithRelationInput
   toAccount?: Prisma.BankAccountOrderByWithRelationInput
+  reversalOf?: Prisma.AccountTransferOrderByWithRelationInput
+  reversedBy?: Prisma.AccountTransferOrderByWithRelationInput
   transactions?: Prisma.AccountTransactionOrderByRelationAggregateInput
 }
 
 export type AccountTransferWhereUniqueInput = Prisma.AtLeast<{
   id?: string
   ref?: string
+  reversalOfId?: string
   AND?: Prisma.AccountTransferWhereInput | Prisma.AccountTransferWhereInput[]
   OR?: Prisma.AccountTransferWhereInput[]
   NOT?: Prisma.AccountTransferWhereInput | Prisma.AccountTransferWhereInput[]
@@ -311,8 +325,10 @@ export type AccountTransferWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"AccountTransfer"> | Date | string
   fromAccount?: Prisma.XOR<Prisma.BankAccountScalarRelationFilter, Prisma.BankAccountWhereInput>
   toAccount?: Prisma.XOR<Prisma.BankAccountScalarRelationFilter, Prisma.BankAccountWhereInput>
+  reversalOf?: Prisma.XOR<Prisma.AccountTransferNullableScalarRelationFilter, Prisma.AccountTransferWhereInput> | null
+  reversedBy?: Prisma.XOR<Prisma.AccountTransferNullableScalarRelationFilter, Prisma.AccountTransferWhereInput> | null
   transactions?: Prisma.AccountTransactionListRelationFilter
-}, "id" | "ref">
+}, "id" | "ref" | "reversalOfId">
 
 export type AccountTransferOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -325,6 +341,7 @@ export type AccountTransferOrderByWithAggregationInput = {
   valueDate?: Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
+  reversalOfId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.AccountTransferCountOrderByAggregateInput
   _avg?: Prisma.AccountTransferAvgOrderByAggregateInput
@@ -347,6 +364,7 @@ export type AccountTransferScalarWhereWithAggregatesInput = {
   valueDate?: Prisma.DateTimeWithAggregatesFilter<"AccountTransfer"> | Date | string
   note?: Prisma.StringNullableWithAggregatesFilter<"AccountTransfer"> | string | null
   userId?: Prisma.StringNullableWithAggregatesFilter<"AccountTransfer"> | string | null
+  reversalOfId?: Prisma.StringNullableWithAggregatesFilter<"AccountTransfer"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"AccountTransfer"> | Date | string
 }
 
@@ -362,6 +380,8 @@ export type AccountTransferCreateInput = {
   createdAt?: Date | string
   fromAccount: Prisma.BankAccountCreateNestedOneWithoutTransfersFromInput
   toAccount: Prisma.BankAccountCreateNestedOneWithoutTransfersToInput
+  reversalOf?: Prisma.AccountTransferCreateNestedOneWithoutReversedByInput
+  reversedBy?: Prisma.AccountTransferCreateNestedOneWithoutReversalOfInput
   transactions?: Prisma.AccountTransactionCreateNestedManyWithoutTransferInput
 }
 
@@ -376,7 +396,9 @@ export type AccountTransferUncheckedCreateInput = {
   valueDate?: Date | string
   note?: string | null
   userId?: string | null
+  reversalOfId?: string | null
   createdAt?: Date | string
+  reversedBy?: Prisma.AccountTransferUncheckedCreateNestedOneWithoutReversalOfInput
   transactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutTransferInput
 }
 
@@ -392,6 +414,8 @@ export type AccountTransferUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   fromAccount?: Prisma.BankAccountUpdateOneRequiredWithoutTransfersFromNestedInput
   toAccount?: Prisma.BankAccountUpdateOneRequiredWithoutTransfersToNestedInput
+  reversalOf?: Prisma.AccountTransferUpdateOneWithoutReversedByNestedInput
+  reversedBy?: Prisma.AccountTransferUpdateOneWithoutReversalOfNestedInput
   transactions?: Prisma.AccountTransactionUpdateManyWithoutTransferNestedInput
 }
 
@@ -406,7 +430,9 @@ export type AccountTransferUncheckedUpdateInput = {
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reversedBy?: Prisma.AccountTransferUncheckedUpdateOneWithoutReversalOfNestedInput
   transactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutTransferNestedInput
 }
 
@@ -421,6 +447,7 @@ export type AccountTransferCreateManyInput = {
   valueDate?: Date | string
   note?: string | null
   userId?: string | null
+  reversalOfId?: string | null
   createdAt?: Date | string
 }
 
@@ -447,6 +474,7 @@ export type AccountTransferUncheckedUpdateManyInput = {
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -476,6 +504,7 @@ export type AccountTransferCountOrderByAggregateInput = {
   valueDate?: Prisma.SortOrder
   note?: Prisma.SortOrder
   userId?: Prisma.SortOrder
+  reversalOfId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -496,6 +525,7 @@ export type AccountTransferMaxOrderByAggregateInput = {
   valueDate?: Prisma.SortOrder
   note?: Prisma.SortOrder
   userId?: Prisma.SortOrder
+  reversalOfId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -510,6 +540,7 @@ export type AccountTransferMinOrderByAggregateInput = {
   valueDate?: Prisma.SortOrder
   note?: Prisma.SortOrder
   userId?: Prisma.SortOrder
+  reversalOfId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -619,6 +650,54 @@ export type AccountTransferUpdateOneWithoutTransactionsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.AccountTransferUpdateToOneWithWhereWithoutTransactionsInput, Prisma.AccountTransferUpdateWithoutTransactionsInput>, Prisma.AccountTransferUncheckedUpdateWithoutTransactionsInput>
 }
 
+export type AccountTransferCreateNestedOneWithoutReversedByInput = {
+  create?: Prisma.XOR<Prisma.AccountTransferCreateWithoutReversedByInput, Prisma.AccountTransferUncheckedCreateWithoutReversedByInput>
+  connectOrCreate?: Prisma.AccountTransferCreateOrConnectWithoutReversedByInput
+  connect?: Prisma.AccountTransferWhereUniqueInput
+}
+
+export type AccountTransferCreateNestedOneWithoutReversalOfInput = {
+  create?: Prisma.XOR<Prisma.AccountTransferCreateWithoutReversalOfInput, Prisma.AccountTransferUncheckedCreateWithoutReversalOfInput>
+  connectOrCreate?: Prisma.AccountTransferCreateOrConnectWithoutReversalOfInput
+  connect?: Prisma.AccountTransferWhereUniqueInput
+}
+
+export type AccountTransferUncheckedCreateNestedOneWithoutReversalOfInput = {
+  create?: Prisma.XOR<Prisma.AccountTransferCreateWithoutReversalOfInput, Prisma.AccountTransferUncheckedCreateWithoutReversalOfInput>
+  connectOrCreate?: Prisma.AccountTransferCreateOrConnectWithoutReversalOfInput
+  connect?: Prisma.AccountTransferWhereUniqueInput
+}
+
+export type AccountTransferUpdateOneWithoutReversedByNestedInput = {
+  create?: Prisma.XOR<Prisma.AccountTransferCreateWithoutReversedByInput, Prisma.AccountTransferUncheckedCreateWithoutReversedByInput>
+  connectOrCreate?: Prisma.AccountTransferCreateOrConnectWithoutReversedByInput
+  upsert?: Prisma.AccountTransferUpsertWithoutReversedByInput
+  disconnect?: Prisma.AccountTransferWhereInput | boolean
+  delete?: Prisma.AccountTransferWhereInput | boolean
+  connect?: Prisma.AccountTransferWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AccountTransferUpdateToOneWithWhereWithoutReversedByInput, Prisma.AccountTransferUpdateWithoutReversedByInput>, Prisma.AccountTransferUncheckedUpdateWithoutReversedByInput>
+}
+
+export type AccountTransferUpdateOneWithoutReversalOfNestedInput = {
+  create?: Prisma.XOR<Prisma.AccountTransferCreateWithoutReversalOfInput, Prisma.AccountTransferUncheckedCreateWithoutReversalOfInput>
+  connectOrCreate?: Prisma.AccountTransferCreateOrConnectWithoutReversalOfInput
+  upsert?: Prisma.AccountTransferUpsertWithoutReversalOfInput
+  disconnect?: Prisma.AccountTransferWhereInput | boolean
+  delete?: Prisma.AccountTransferWhereInput | boolean
+  connect?: Prisma.AccountTransferWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AccountTransferUpdateToOneWithWhereWithoutReversalOfInput, Prisma.AccountTransferUpdateWithoutReversalOfInput>, Prisma.AccountTransferUncheckedUpdateWithoutReversalOfInput>
+}
+
+export type AccountTransferUncheckedUpdateOneWithoutReversalOfNestedInput = {
+  create?: Prisma.XOR<Prisma.AccountTransferCreateWithoutReversalOfInput, Prisma.AccountTransferUncheckedCreateWithoutReversalOfInput>
+  connectOrCreate?: Prisma.AccountTransferCreateOrConnectWithoutReversalOfInput
+  upsert?: Prisma.AccountTransferUpsertWithoutReversalOfInput
+  disconnect?: Prisma.AccountTransferWhereInput | boolean
+  delete?: Prisma.AccountTransferWhereInput | boolean
+  connect?: Prisma.AccountTransferWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AccountTransferUpdateToOneWithWhereWithoutReversalOfInput, Prisma.AccountTransferUpdateWithoutReversalOfInput>, Prisma.AccountTransferUncheckedUpdateWithoutReversalOfInput>
+}
+
 export type AccountTransferCreateWithoutFromAccountInput = {
   id?: string
   ref: string
@@ -630,6 +709,8 @@ export type AccountTransferCreateWithoutFromAccountInput = {
   userId?: string | null
   createdAt?: Date | string
   toAccount: Prisma.BankAccountCreateNestedOneWithoutTransfersToInput
+  reversalOf?: Prisma.AccountTransferCreateNestedOneWithoutReversedByInput
+  reversedBy?: Prisma.AccountTransferCreateNestedOneWithoutReversalOfInput
   transactions?: Prisma.AccountTransactionCreateNestedManyWithoutTransferInput
 }
 
@@ -643,7 +724,9 @@ export type AccountTransferUncheckedCreateWithoutFromAccountInput = {
   valueDate?: Date | string
   note?: string | null
   userId?: string | null
+  reversalOfId?: string | null
   createdAt?: Date | string
+  reversedBy?: Prisma.AccountTransferUncheckedCreateNestedOneWithoutReversalOfInput
   transactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutTransferInput
 }
 
@@ -668,6 +751,8 @@ export type AccountTransferCreateWithoutToAccountInput = {
   userId?: string | null
   createdAt?: Date | string
   fromAccount: Prisma.BankAccountCreateNestedOneWithoutTransfersFromInput
+  reversalOf?: Prisma.AccountTransferCreateNestedOneWithoutReversedByInput
+  reversedBy?: Prisma.AccountTransferCreateNestedOneWithoutReversalOfInput
   transactions?: Prisma.AccountTransactionCreateNestedManyWithoutTransferInput
 }
 
@@ -681,7 +766,9 @@ export type AccountTransferUncheckedCreateWithoutToAccountInput = {
   valueDate?: Date | string
   note?: string | null
   userId?: string | null
+  reversalOfId?: string | null
   createdAt?: Date | string
+  reversedBy?: Prisma.AccountTransferUncheckedCreateNestedOneWithoutReversalOfInput
   transactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutTransferInput
 }
 
@@ -725,6 +812,7 @@ export type AccountTransferScalarWhereInput = {
   valueDate?: Prisma.DateTimeFilter<"AccountTransfer"> | Date | string
   note?: Prisma.StringNullableFilter<"AccountTransfer"> | string | null
   userId?: Prisma.StringNullableFilter<"AccountTransfer"> | string | null
+  reversalOfId?: Prisma.StringNullableFilter<"AccountTransfer"> | string | null
   createdAt?: Prisma.DateTimeFilter<"AccountTransfer"> | Date | string
 }
 
@@ -756,6 +844,8 @@ export type AccountTransferCreateWithoutTransactionsInput = {
   createdAt?: Date | string
   fromAccount: Prisma.BankAccountCreateNestedOneWithoutTransfersFromInput
   toAccount: Prisma.BankAccountCreateNestedOneWithoutTransfersToInput
+  reversalOf?: Prisma.AccountTransferCreateNestedOneWithoutReversedByInput
+  reversedBy?: Prisma.AccountTransferCreateNestedOneWithoutReversalOfInput
 }
 
 export type AccountTransferUncheckedCreateWithoutTransactionsInput = {
@@ -769,7 +859,9 @@ export type AccountTransferUncheckedCreateWithoutTransactionsInput = {
   valueDate?: Date | string
   note?: string | null
   userId?: string | null
+  reversalOfId?: string | null
   createdAt?: Date | string
+  reversedBy?: Prisma.AccountTransferUncheckedCreateNestedOneWithoutReversalOfInput
 }
 
 export type AccountTransferCreateOrConnectWithoutTransactionsInput = {
@@ -800,6 +892,8 @@ export type AccountTransferUpdateWithoutTransactionsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   fromAccount?: Prisma.BankAccountUpdateOneRequiredWithoutTransfersFromNestedInput
   toAccount?: Prisma.BankAccountUpdateOneRequiredWithoutTransfersToNestedInput
+  reversalOf?: Prisma.AccountTransferUpdateOneWithoutReversedByNestedInput
+  reversedBy?: Prisma.AccountTransferUpdateOneWithoutReversalOfNestedInput
 }
 
 export type AccountTransferUncheckedUpdateWithoutTransactionsInput = {
@@ -813,7 +907,169 @@ export type AccountTransferUncheckedUpdateWithoutTransactionsInput = {
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reversedBy?: Prisma.AccountTransferUncheckedUpdateOneWithoutReversalOfNestedInput
+}
+
+export type AccountTransferCreateWithoutReversedByInput = {
+  id?: string
+  ref: string
+  fromAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  rate: runtime.Decimal | runtime.DecimalJsLike | number | string
+  valueDate?: Date | string
+  note?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  fromAccount: Prisma.BankAccountCreateNestedOneWithoutTransfersFromInput
+  toAccount: Prisma.BankAccountCreateNestedOneWithoutTransfersToInput
+  reversalOf?: Prisma.AccountTransferCreateNestedOneWithoutReversedByInput
+  transactions?: Prisma.AccountTransactionCreateNestedManyWithoutTransferInput
+}
+
+export type AccountTransferUncheckedCreateWithoutReversedByInput = {
+  id?: string
+  ref: string
+  fromAccountId: string
+  toAccountId: string
+  fromAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  rate: runtime.Decimal | runtime.DecimalJsLike | number | string
+  valueDate?: Date | string
+  note?: string | null
+  userId?: string | null
+  reversalOfId?: string | null
+  createdAt?: Date | string
+  transactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutTransferInput
+}
+
+export type AccountTransferCreateOrConnectWithoutReversedByInput = {
+  where: Prisma.AccountTransferWhereUniqueInput
+  create: Prisma.XOR<Prisma.AccountTransferCreateWithoutReversedByInput, Prisma.AccountTransferUncheckedCreateWithoutReversedByInput>
+}
+
+export type AccountTransferCreateWithoutReversalOfInput = {
+  id?: string
+  ref: string
+  fromAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  rate: runtime.Decimal | runtime.DecimalJsLike | number | string
+  valueDate?: Date | string
+  note?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  fromAccount: Prisma.BankAccountCreateNestedOneWithoutTransfersFromInput
+  toAccount: Prisma.BankAccountCreateNestedOneWithoutTransfersToInput
+  reversedBy?: Prisma.AccountTransferCreateNestedOneWithoutReversalOfInput
+  transactions?: Prisma.AccountTransactionCreateNestedManyWithoutTransferInput
+}
+
+export type AccountTransferUncheckedCreateWithoutReversalOfInput = {
+  id?: string
+  ref: string
+  fromAccountId: string
+  toAccountId: string
+  fromAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  rate: runtime.Decimal | runtime.DecimalJsLike | number | string
+  valueDate?: Date | string
+  note?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  reversedBy?: Prisma.AccountTransferUncheckedCreateNestedOneWithoutReversalOfInput
+  transactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutTransferInput
+}
+
+export type AccountTransferCreateOrConnectWithoutReversalOfInput = {
+  where: Prisma.AccountTransferWhereUniqueInput
+  create: Prisma.XOR<Prisma.AccountTransferCreateWithoutReversalOfInput, Prisma.AccountTransferUncheckedCreateWithoutReversalOfInput>
+}
+
+export type AccountTransferUpsertWithoutReversedByInput = {
+  update: Prisma.XOR<Prisma.AccountTransferUpdateWithoutReversedByInput, Prisma.AccountTransferUncheckedUpdateWithoutReversedByInput>
+  create: Prisma.XOR<Prisma.AccountTransferCreateWithoutReversedByInput, Prisma.AccountTransferUncheckedCreateWithoutReversedByInput>
+  where?: Prisma.AccountTransferWhereInput
+}
+
+export type AccountTransferUpdateToOneWithWhereWithoutReversedByInput = {
+  where?: Prisma.AccountTransferWhereInput
+  data: Prisma.XOR<Prisma.AccountTransferUpdateWithoutReversedByInput, Prisma.AccountTransferUncheckedUpdateWithoutReversedByInput>
+}
+
+export type AccountTransferUpdateWithoutReversedByInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  fromAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  fromAccount?: Prisma.BankAccountUpdateOneRequiredWithoutTransfersFromNestedInput
+  toAccount?: Prisma.BankAccountUpdateOneRequiredWithoutTransfersToNestedInput
+  reversalOf?: Prisma.AccountTransferUpdateOneWithoutReversedByNestedInput
+  transactions?: Prisma.AccountTransactionUpdateManyWithoutTransferNestedInput
+}
+
+export type AccountTransferUncheckedUpdateWithoutReversedByInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  fromAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  toAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  fromAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  transactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutTransferNestedInput
+}
+
+export type AccountTransferUpsertWithoutReversalOfInput = {
+  update: Prisma.XOR<Prisma.AccountTransferUpdateWithoutReversalOfInput, Prisma.AccountTransferUncheckedUpdateWithoutReversalOfInput>
+  create: Prisma.XOR<Prisma.AccountTransferCreateWithoutReversalOfInput, Prisma.AccountTransferUncheckedCreateWithoutReversalOfInput>
+  where?: Prisma.AccountTransferWhereInput
+}
+
+export type AccountTransferUpdateToOneWithWhereWithoutReversalOfInput = {
+  where?: Prisma.AccountTransferWhereInput
+  data: Prisma.XOR<Prisma.AccountTransferUpdateWithoutReversalOfInput, Prisma.AccountTransferUncheckedUpdateWithoutReversalOfInput>
+}
+
+export type AccountTransferUpdateWithoutReversalOfInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  fromAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  fromAccount?: Prisma.BankAccountUpdateOneRequiredWithoutTransfersFromNestedInput
+  toAccount?: Prisma.BankAccountUpdateOneRequiredWithoutTransfersToNestedInput
+  reversedBy?: Prisma.AccountTransferUpdateOneWithoutReversalOfNestedInput
+  transactions?: Prisma.AccountTransactionUpdateManyWithoutTransferNestedInput
+}
+
+export type AccountTransferUncheckedUpdateWithoutReversalOfInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  fromAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  toAccountId?: Prisma.StringFieldUpdateOperationsInput | string
+  fromAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reversedBy?: Prisma.AccountTransferUncheckedUpdateOneWithoutReversalOfNestedInput
+  transactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutTransferNestedInput
 }
 
 export type AccountTransferCreateManyFromAccountInput = {
@@ -826,6 +1082,7 @@ export type AccountTransferCreateManyFromAccountInput = {
   valueDate?: Date | string
   note?: string | null
   userId?: string | null
+  reversalOfId?: string | null
   createdAt?: Date | string
 }
 
@@ -839,6 +1096,7 @@ export type AccountTransferCreateManyToAccountInput = {
   valueDate?: Date | string
   note?: string | null
   userId?: string | null
+  reversalOfId?: string | null
   createdAt?: Date | string
 }
 
@@ -853,6 +1111,8 @@ export type AccountTransferUpdateWithoutFromAccountInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   toAccount?: Prisma.BankAccountUpdateOneRequiredWithoutTransfersToNestedInput
+  reversalOf?: Prisma.AccountTransferUpdateOneWithoutReversedByNestedInput
+  reversedBy?: Prisma.AccountTransferUpdateOneWithoutReversalOfNestedInput
   transactions?: Prisma.AccountTransactionUpdateManyWithoutTransferNestedInput
 }
 
@@ -866,7 +1126,9 @@ export type AccountTransferUncheckedUpdateWithoutFromAccountInput = {
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reversedBy?: Prisma.AccountTransferUncheckedUpdateOneWithoutReversalOfNestedInput
   transactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutTransferNestedInput
 }
 
@@ -880,6 +1142,7 @@ export type AccountTransferUncheckedUpdateManyWithoutFromAccountInput = {
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -894,6 +1157,8 @@ export type AccountTransferUpdateWithoutToAccountInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   fromAccount?: Prisma.BankAccountUpdateOneRequiredWithoutTransfersFromNestedInput
+  reversalOf?: Prisma.AccountTransferUpdateOneWithoutReversedByNestedInput
+  reversedBy?: Prisma.AccountTransferUpdateOneWithoutReversalOfNestedInput
   transactions?: Prisma.AccountTransactionUpdateManyWithoutTransferNestedInput
 }
 
@@ -907,7 +1172,9 @@ export type AccountTransferUncheckedUpdateWithoutToAccountInput = {
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reversedBy?: Prisma.AccountTransferUncheckedUpdateOneWithoutReversalOfNestedInput
   transactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutTransferNestedInput
 }
 
@@ -921,6 +1188,7 @@ export type AccountTransferUncheckedUpdateManyWithoutToAccountInput = {
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -966,9 +1234,12 @@ export type AccountTransferSelect<ExtArgs extends runtime.Types.Extensions.Inter
   valueDate?: boolean
   note?: boolean
   userId?: boolean
+  reversalOfId?: boolean
   createdAt?: boolean
   fromAccount?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   toAccount?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
+  reversalOf?: boolean | Prisma.AccountTransfer$reversalOfArgs<ExtArgs>
+  reversedBy?: boolean | Prisma.AccountTransfer$reversedByArgs<ExtArgs>
   transactions?: boolean | Prisma.AccountTransfer$transactionsArgs<ExtArgs>
   _count?: boolean | Prisma.AccountTransferCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["accountTransfer"]>
@@ -984,9 +1255,11 @@ export type AccountTransferSelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   valueDate?: boolean
   note?: boolean
   userId?: boolean
+  reversalOfId?: boolean
   createdAt?: boolean
   fromAccount?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   toAccount?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
+  reversalOf?: boolean | Prisma.AccountTransfer$reversalOfArgs<ExtArgs>
 }, ExtArgs["result"]["accountTransfer"]>
 
 export type AccountTransferSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1000,9 +1273,11 @@ export type AccountTransferSelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   valueDate?: boolean
   note?: boolean
   userId?: boolean
+  reversalOfId?: boolean
   createdAt?: boolean
   fromAccount?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   toAccount?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
+  reversalOf?: boolean | Prisma.AccountTransfer$reversalOfArgs<ExtArgs>
 }, ExtArgs["result"]["accountTransfer"]>
 
 export type AccountTransferSelectScalar = {
@@ -1016,23 +1291,28 @@ export type AccountTransferSelectScalar = {
   valueDate?: boolean
   note?: boolean
   userId?: boolean
+  reversalOfId?: boolean
   createdAt?: boolean
 }
 
-export type AccountTransferOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "fromAccountId" | "toAccountId" | "fromAmount" | "toAmount" | "rate" | "valueDate" | "note" | "userId" | "createdAt", ExtArgs["result"]["accountTransfer"]>
+export type AccountTransferOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "fromAccountId" | "toAccountId" | "fromAmount" | "toAmount" | "rate" | "valueDate" | "note" | "userId" | "reversalOfId" | "createdAt", ExtArgs["result"]["accountTransfer"]>
 export type AccountTransferInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   fromAccount?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   toAccount?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
+  reversalOf?: boolean | Prisma.AccountTransfer$reversalOfArgs<ExtArgs>
+  reversedBy?: boolean | Prisma.AccountTransfer$reversedByArgs<ExtArgs>
   transactions?: boolean | Prisma.AccountTransfer$transactionsArgs<ExtArgs>
   _count?: boolean | Prisma.AccountTransferCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type AccountTransferIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   fromAccount?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   toAccount?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
+  reversalOf?: boolean | Prisma.AccountTransfer$reversalOfArgs<ExtArgs>
 }
 export type AccountTransferIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   fromAccount?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   toAccount?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
+  reversalOf?: boolean | Prisma.AccountTransfer$reversalOfArgs<ExtArgs>
 }
 
 export type $AccountTransferPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1040,6 +1320,8 @@ export type $AccountTransferPayload<ExtArgs extends runtime.Types.Extensions.Int
   objects: {
     fromAccount: Prisma.$BankAccountPayload<ExtArgs>
     toAccount: Prisma.$BankAccountPayload<ExtArgs>
+    reversalOf: Prisma.$AccountTransferPayload<ExtArgs> | null
+    reversedBy: Prisma.$AccountTransferPayload<ExtArgs> | null
     transactions: Prisma.$AccountTransactionPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
@@ -1053,6 +1335,7 @@ export type $AccountTransferPayload<ExtArgs extends runtime.Types.Extensions.Int
     valueDate: Date
     note: string | null
     userId: string | null
+    reversalOfId: string | null
     createdAt: Date
   }, ExtArgs["result"]["accountTransfer"]>
   composites: {}
@@ -1450,6 +1733,8 @@ export interface Prisma__AccountTransferClient<T, Null = never, ExtArgs extends 
   readonly [Symbol.toStringTag]: "PrismaPromise"
   fromAccount<T extends Prisma.BankAccountDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccountDefaultArgs<ExtArgs>>): Prisma.Prisma__BankAccountClient<runtime.Types.Result.GetResult<Prisma.$BankAccountPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   toAccount<T extends Prisma.BankAccountDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccountDefaultArgs<ExtArgs>>): Prisma.Prisma__BankAccountClient<runtime.Types.Result.GetResult<Prisma.$BankAccountPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  reversalOf<T extends Prisma.AccountTransfer$reversalOfArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransfer$reversalOfArgs<ExtArgs>>): Prisma.Prisma__AccountTransferClient<runtime.Types.Result.GetResult<Prisma.$AccountTransferPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  reversedBy<T extends Prisma.AccountTransfer$reversedByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransfer$reversedByArgs<ExtArgs>>): Prisma.Prisma__AccountTransferClient<runtime.Types.Result.GetResult<Prisma.$AccountTransferPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   transactions<T extends Prisma.AccountTransfer$transactionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransfer$transactionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AccountTransactionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -1490,6 +1775,7 @@ export interface AccountTransferFieldRefs {
   readonly valueDate: Prisma.FieldRef<"AccountTransfer", 'DateTime'>
   readonly note: Prisma.FieldRef<"AccountTransfer", 'String'>
   readonly userId: Prisma.FieldRef<"AccountTransfer", 'String'>
+  readonly reversalOfId: Prisma.FieldRef<"AccountTransfer", 'String'>
   readonly createdAt: Prisma.FieldRef<"AccountTransfer", 'DateTime'>
 }
     
@@ -1889,6 +2175,44 @@ export type AccountTransferDeleteManyArgs<ExtArgs extends runtime.Types.Extensio
    * Limit how many AccountTransfers to delete.
    */
   limit?: number
+}
+
+/**
+ * AccountTransfer.reversalOf
+ */
+export type AccountTransfer$reversalOfArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AccountTransfer
+   */
+  select?: Prisma.AccountTransferSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AccountTransfer
+   */
+  omit?: Prisma.AccountTransferOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AccountTransferInclude<ExtArgs> | null
+  where?: Prisma.AccountTransferWhereInput
+}
+
+/**
+ * AccountTransfer.reversedBy
+ */
+export type AccountTransfer$reversedByArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AccountTransfer
+   */
+  select?: Prisma.AccountTransferSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AccountTransfer
+   */
+  omit?: Prisma.AccountTransferOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AccountTransferInclude<ExtArgs> | null
+  where?: Prisma.AccountTransferWhereInput
 }
 
 /**

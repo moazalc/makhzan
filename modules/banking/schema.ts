@@ -110,9 +110,13 @@ export const expenseInputSchema = z.object({
 export type ExpenseInput = z.infer<typeof expenseInputSchema>;
 
 // A payment against an expense. `accountId` overrides the expense's account.
+// `rate` (expense currency → account currency) is required by the service only
+// when paying from a different-currency account; `amount` is always in the
+// expense's currency.
 export const expensePaymentInputSchema = z.object({
   amount: money,
   accountId: text.optional(),
+  rate: rateOptional,
   date: text.optional(),
 });
 export type ExpensePaymentInput = z.infer<typeof expensePaymentInputSchema>;
@@ -253,6 +257,7 @@ export function expensePaymentFormToRaw(fd: FormData) {
   return {
     amount: str(fd, "amount"),
     accountId: str(fd, "accountId"),
+    rate: str(fd, "rate"),
     date: str(fd, "date"),
   };
 }

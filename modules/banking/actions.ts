@@ -36,6 +36,7 @@ import {
   archiveAccount,
   restoreAccount,
   createTransfer,
+  reverseTransfer,
   createExpense,
   updateExpense,
   payExpense,
@@ -51,6 +52,7 @@ import {
   paySalary,
   createLoan,
   repayLoan,
+  reverseLoan,
   BankError,
 } from "./service";
 
@@ -152,6 +154,25 @@ export async function createTransferAction(
   revalidatePath("/banking");
   revalidatePath("/banking/transfers");
   redirect("/banking/transfers");
+}
+
+// Reverse a transfer by posting its mirror. On a domain error (already reversed,
+// insufficient balance to undo…) surface the reason on the detail page.
+export async function reverseTransferAction(id: string): Promise<void> {
+  try {
+    await reverseTransfer(id);
+  } catch (error) {
+    if (error instanceof BankError || error instanceof ForbiddenError) {
+      redirect(
+        `/banking/transfers/${id}?error=${error instanceof BankError ? error.code : "FORBIDDEN"}`,
+      );
+    }
+    throw error;
+  }
+  revalidatePath("/banking");
+  revalidatePath("/banking/transfers");
+  revalidatePath(`/banking/transfers/${id}`);
+  redirect(`/banking/transfers/${id}`);
 }
 
 // --- Expense category (dialog) ----------------------------------------------
@@ -451,4 +472,24 @@ export async function repayLoanAction(
   revalidatePath("/banking/loans");
   revalidatePath(`/banking/loans/${loanId}`);
   return { ok: true };
+}
+
+// Void a mistaken loan by posting compensating entries. On a domain error
+// (already voided, has repayments, insufficient funds to undo) surface the
+// reason on the detail page.
+export async function reverseLoanAction(id: string): Promise<void> {
+  try {
+    await reverseLoan(id);
+  } catch (error) {
+    if (error instanceof BankError || error instanceof ForbiddenError) {
+      redirect(
+        `/banking/loans/${id}?error=${error instanceof BankError ? error.code : "FORBIDDEN"}`,
+      );
+    }
+    throw error;
+  }
+  revalidatePath("/banking");
+  revalidatePath("/banking/loans");
+  revalidatePath(`/banking/loans/${id}`);
+  redirect(`/banking/loans/${id}`);
 }

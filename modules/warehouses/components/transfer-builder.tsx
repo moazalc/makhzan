@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { formatMoney } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
 import { createTransferAction, type FormState } from "../actions";
 
@@ -20,7 +22,10 @@ export type TransferProduct = {
   unit: string;
   oemNumber: string | null;
   alternativeNumber: string | null;
+  carName: string | null;
   manufacturer: string | null;
+  price: string; // retail (or sell) price, as a string
+  currency: string;
   // qty on hand per warehouse id (as strings — Decimals don't cross to client)
   stock: Record<string, string>;
 };
@@ -30,9 +35,11 @@ const MAX_ROWS = 100; // cap the rendered picker; search narrows beyond this
 export function TransferBuilder({
   warehouses,
   products,
+  locale,
 }: {
   warehouses: WarehouseOption[];
   products: TransferProduct[];
+  locale: Locale;
 }) {
   const dict = useDict();
   const t = dict.warehouses.transfer;
@@ -237,10 +244,13 @@ export function TransferBuilder({
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-muted/80 text-muted-foreground backdrop-blur">
               <tr>
-                <th className="px-3 py-2 text-start font-medium">{t.pickProducts}</th>
-                <th className="px-3 py-2 text-start font-medium">{pc.oemNumber}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.ref}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.label}</th>
                 <th className="px-3 py-2 text-start font-medium">{pc.alternativeNumber}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.oemNumber}</th>
                 <th className="px-3 py-2 text-start font-medium">{pc.manufacturer}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.carName}</th>
+                <th className="px-3 py-2 text-end font-medium">{pc.retailPrice}</th>
                 <th className="px-3 py-2 text-end font-medium">{t.available}</th>
                 <th className="w-40 px-3 py-2 text-end font-medium">{t.quantity}</th>
                 <th className="w-12 px-3 py-2" />
@@ -260,18 +270,22 @@ export function TransferBuilder({
                       inLine(p.id) && "bg-muted/40",
                     )}
                   >
-                    <td className="px-3 py-2">
-                      <span className="font-mono text-xs text-muted-foreground">{p.ref}</span>{" "}
-                      {p.label}
+                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{p.ref}</td>
+                    <td className="px-3 py-2">{p.label}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                      {p.alternativeNumber ?? "—"}
                     </td>
                     <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
                       {p.oemNumber ?? "—"}
                     </td>
-                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                      {p.alternativeNumber ?? "—"}
-                    </td>
                     <td className="px-3 py-2 text-muted-foreground">
                       {p.manufacturer ?? "—"}
+                    </td>
+                    <td className="px-3 py-2 text-muted-foreground">
+                      {p.carName ?? "—"}
+                    </td>
+                    <td className="px-3 py-2 text-end tabular-nums">
+                      {formatMoney(p.price, p.currency, locale)}
                     </td>
                     <td className="px-3 py-2 text-end tabular-nums">
                       <span className={avail <= 0 ? "text-muted-foreground" : ""}>
@@ -317,7 +331,7 @@ export function TransferBuilder({
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-3 py-8 text-center text-muted-foreground">
+                  <td colSpan={10} className="px-3 py-8 text-center text-muted-foreground">
                     {dict.dataTable.empty}
                   </td>
                 </tr>

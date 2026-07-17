@@ -38,8 +38,12 @@ export class BankError extends Error {
       | "SAME_ACCOUNT"
       | "CURRENCY_MISMATCH"
       | "RATE_REQUIRED"
+      | "TRANSFER_NOT_FOUND"
+      | "ALREADY_REVERSED"
+      | "TRANSFER_IS_REVERSAL"
       | "LOAN_NOT_FOUND"
       | "LOAN_SETTLED"
+      | "LOAN_HAS_REPAYMENTS"
       | "EXPENSE_NOT_FOUND"
       | "EXPENSE_HAS_PAYMENTS"
       | "OVER_PAYMENT"
@@ -382,6 +386,18 @@ export async function listTransactions(
   return { rows, total };
 }
 
+// All cash-ledger rows a single domain doc generated (its payments/legs), for
+// the history list on that doc's detail page. Keyed by the loose sourceType/
+// sourceId link, oldest first so the sequence reads top-to-bottom.
+export async function listSourceTransactions(sourceType: string, sourceId: string) {
+  await enforce("banking:read");
+  return prisma.accountTransaction.findMany({
+    where: { sourceType, sourceId },
+    orderBy: { createdAt: "asc" },
+    include: txnInclude,
+  });
+}
+
 // ===========================================================================
 // Transfers (cross-currency: explicit manual rate)
 // ===========================================================================
@@ -496,6 +512,91 @@ export async function createTransfer(input: TransferInput) {
     });
 
     return transfer;
+  });
+}
+
+const transferDetailInclude = {
+  fromAccount: { select: { id: true, ref: true, name: true, currency: true } },
+  toAccount: { select: { id: true, ref: true, name: true, currency: true } },
+  reversalOf: { select: { id: true, ref: true } },
+  reversedBy: { select: { id: true, ref: true } },
+} satisfies Prisma.AccountTransferInclude;
+
+export type TransferDetail = Prisma.AccountTransferGetPayload<{
+  include: typeof transferDetailInclude;
+}>;
+
+export async function getTransfer(id: string) {
+  await enforce("banking:read");
+  return prisma.accountTransfer.findUnique({
+    where: { id },
+    include: transferDetailInclude,
+  });
+}
+
+// Undo a transfer by posting its mirror (original dest → original source, amounts
+// swapped). Nothing is mutated or deleted — the reversal is itself a normal
+// transfer, so the ledger stays append-only. postTransaction still guards each
+// leg, so a reversal that would overdraw the (now source) account is rejected.
+export async function reverseTransfer(id: string) {
+  await enforce("banking:transfer");
+  const user = await getCurrentUser();
+
+  return prisma.$transaction(async (tx) => {
+    const original = await tx.accountTransfer.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        fromAccountId: true,
+        toAccountId: true,
+        fromAmount: true,
+        toAmount: true,
+        reversalOfId: true,
+        reversedBy: { select: { id: true } },
+      },
+    });
+    if (!original) throw new BankError("TRANSFER_NOT_FOUND");
+    if (original.reversedBy) throw new BankError("ALREADY_REVERSED");
+    if (original.reversalOfId) throw new BankError("TRANSFER_IS_REVERSAL");
+
+    // Realized rate of the mirror: newFrom (= orig.toAmount) * rate = newTo
+    // (= orig.fromAmount). Same-currency amounts are equal, so this is 1.
+    const rate = original.fromAmount.div(original.toAmount).toDecimalPlaces(8);
+    const ref = await nextRef(tx, "accountTransfer", "X");
+    const reversal = await tx.accountTransfer.create({
+      data: {
+        ref,
+        fromAccountId: original.toAccountId,
+        toAccountId: original.fromAccountId,
+        fromAmount: original.toAmount,
+        toAmount: original.fromAmount,
+        rate,
+        reversalOfId: original.id,
+        userId: user?.id ?? null,
+      },
+    });
+
+    // OUT of the original destination first (blocked if it would overdraw).
+    await postTransaction(tx, {
+      accountId: original.toAccountId,
+      type: "TRANSFER_OUT",
+      amountDelta: original.toAmount.negated(),
+      transferId: reversal.id,
+      sourceType: "TRANSFER",
+      sourceId: reversal.id,
+      userId: user?.id ?? null,
+    });
+    await postTransaction(tx, {
+      accountId: original.fromAccountId,
+      type: "TRANSFER_IN",
+      amountDelta: original.fromAmount,
+      transferId: reversal.id,
+      sourceType: "TRANSFER",
+      sourceId: reversal.id,
+      userId: user?.id ?? null,
+    });
+
+    return reversal;
   });
 }
 
@@ -638,8 +739,11 @@ export async function updateExpense(id: string, input: ExpenseInput) {
   });
 }
 
-// Pay (part of) an expense. Posts one EXPENSE cash transaction for the paid
-// amount and advances paidAmount/status. Partial pay may be called repeatedly.
+// Pay (part of) an expense. Posts one EXPENSE cash transaction and advances
+// paidAmount/status. `amount` is in the expense's currency; when the paying
+// account is a different currency a manual `rate` converts the cash leg (the
+// transfer pattern) so the ledger row stays in the account's own currency.
+// Partial pay may be called repeatedly, from different accounts/currencies.
 export async function payExpense(id: string, input: ExpensePaymentInput) {
   await enforce("expenses:manage");
   const user = await getCurrentUser();
@@ -660,25 +764,40 @@ export async function payExpense(id: string, input: ExpensePaymentInput) {
       select: { currency: true },
     });
     if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
-    if (account.currency !== expense.currency) throw new BankError("CURRENCY_MISMATCH");
+
+    // Same currency → cash equals the settled amount; different → require a rate
+    // (expense currency → account currency) and convert the cash leg.
+    const sameCurrency = account.currency === expense.currency;
+    let rate = dec(1);
+    let cashAmount = amount;
+    if (!sameCurrency) {
+      if (!input.rate) throw new BankError("RATE_REQUIRED");
+      rate = dec(input.rate);
+      cashAmount = amount.times(rate).toDecimalPlaces(2);
+    }
 
     await postTransaction(tx, {
       accountId,
       type: "EXPENSE",
-      amountDelta: amount.negated(),
+      amountDelta: cashAmount.negated(),
       sourceType: "EXPENSE",
       sourceId: expense.id,
       valueDate: input.date ? new Date(input.date) : null,
-      description: expense.note ?? null,
+      // Cross-currency: capture the settled amount + rate (no structured store
+      // for expense payments); same-currency keeps the expense note.
+      description: sameCurrency
+        ? expense.note ?? null
+        : `${amount.toString()} ${expense.currency} @ ${rate.toString()}`,
       userId: user?.id ?? null,
     });
 
     const paidAmount = expense.paidAmount.plus(amount);
+    // `accountId` on the expense stays the intended account (set at creation);
+    // the account each payment actually used lives in the ledger history.
     return tx.expense.update({
       where: { id: expense.id },
       data: {
         paidAmount,
-        accountId, // remember which account actually paid
         status: paidAmount.greaterThanOrEqualTo(expense.amount) ? "PAID" : "PARTIAL",
       },
     });
@@ -686,18 +805,21 @@ export async function payExpense(id: string, input: ExpensePaymentInput) {
 }
 
 // Delete an expense — only while UNPAID, since any payment has already moved
-// cash that a delete can't silently unwind.
+// cash that a delete can't silently unwind. The check + delete run in one
+// transaction so a concurrent payExpense can't slip between them.
 export async function deleteExpense(id: string) {
   await enforce("expenses:manage");
-  const expense = await prisma.expense.findUnique({
-    where: { id },
-    select: { status: true, paidAmount: true },
+  return prisma.$transaction(async (tx) => {
+    const expense = await tx.expense.findUnique({
+      where: { id },
+      select: { status: true, paidAmount: true },
+    });
+    if (!expense) throw new BankError("EXPENSE_NOT_FOUND");
+    if (expense.status !== "UNPAID" || !expense.paidAmount.isZero()) {
+      throw new BankError("EXPENSE_HAS_PAYMENTS");
+    }
+    return tx.expense.delete({ where: { id } });
   });
-  if (!expense) throw new BankError("EXPENSE_NOT_FOUND");
-  if (expense.status !== "UNPAID" || !expense.paidAmount.isZero()) {
-    throw new BankError("EXPENSE_HAS_PAYMENTS");
-  }
-  return prisma.expense.delete({ where: { id } });
 }
 
 // ===========================================================================
@@ -1274,7 +1396,7 @@ export async function repayLoan(loanId: string, input: LoanRepaymentInput) {
   return prisma.$transaction(async (tx) => {
     const loan = await tx.loan.findUnique({ where: { id: loanId } });
     if (!loan) throw new BankError("LOAN_NOT_FOUND");
-    if (loan.status === "SETTLED") throw new BankError("LOAN_SETTLED");
+    if (loan.status !== "OPEN") throw new BankError("LOAN_SETTLED");
 
     // Per-loan check: can't repay more than THIS loan's remaining balance.
     if (amount.greaterThan(loan.outstanding)) throw new BankError("OVER_SETTLEMENT");
@@ -1329,6 +1451,63 @@ export async function repayLoan(loanId: string, input: LoanRepaymentInput) {
       },
     });
     return entry;
+  });
+}
+
+// Void a mistaken loan: undo its disbursement with compensating entries and mark
+// it REVERSED. Only a loan with NO repayments (outstanding still == principal)
+// can be voided — once repayments exist, settle it normally instead. The ledger
+// stays append-only: the disbursement rows remain; the reversal adds mirrors.
+export async function reverseLoan(loanId: string) {
+  await enforce("loans:manage");
+  const user = await getCurrentUser();
+
+  return prisma.$transaction(async (tx) => {
+    const loan = await tx.loan.findUnique({ where: { id: loanId } });
+    if (!loan) throw new BankError("LOAN_NOT_FOUND");
+    if (loan.status !== "OPEN") throw new BankError("LOAN_SETTLED");
+    if (!loan.outstanding.equals(loan.principal)) {
+      throw new BankError("LOAN_HAS_REPAYMENTS");
+    }
+
+    const lent = loan.direction === "RECEIVABLE";
+
+    // Reverse the cash leg if the disbursement moved cash: money flows opposite
+    // to the original (lent → comes back IN; borrowed → goes back OUT). A borrowed
+    // reversal may be blocked by postTransaction if the funds were already spent.
+    let cashTxnId: string | null = null;
+    if (loan.accountId) {
+      const txn = await postTransaction(tx, {
+        accountId: loan.accountId,
+        type: lent ? "LOAN_IN" : "LOAN_OUT",
+        amountDelta: lent ? loan.principal : loan.principal.negated(),
+        counterpartyId: loan.counterpartyId,
+        sourceType: "LOAN",
+        sourceId: loan.id,
+        description: "Reversal",
+        userId: user?.id ?? null,
+      });
+      cashTxnId = txn.id;
+    }
+
+    // Reverse the credit leg: bring the obligation back down by the principal.
+    await postCreditEntry(tx, {
+      counterpartyId: loan.counterpartyId,
+      currency: loan.currency,
+      direction: loan.direction,
+      type: "ADJUSTMENT",
+      amountDelta: loan.principal.negated(),
+      cashTxnId,
+      sourceType: "LOAN",
+      sourceId: loan.id,
+      description: "Reversal",
+      userId: user?.id ?? null,
+    });
+
+    return tx.loan.update({
+      where: { id: loan.id },
+      data: { outstanding: ZERO, status: "REVERSED" },
+    });
   });
 }
 

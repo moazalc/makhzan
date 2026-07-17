@@ -9,8 +9,11 @@
     "lint": "eslint",
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
-    "db:seed": "tsx prisma/seed.ts && tsx prisma/seed-rbac.ts",
-    "db:seed:rbac": "tsx prisma/seed-rbac.ts"
+    "seed": "tsx prisma/seed.ts",
+    "db:seed": "tsx prisma/seed.ts && tsx prisma/seed-rbac.ts && tsx prisma/seed-third-parties.ts && tsx prisma/seed-products.ts",
+    "db:seed:rbac": "tsx prisma/seed-rbac.ts",
+    "db:seed:third-parties": "tsx prisma/seed-third-parties.ts",
+    "db:seed:products": "tsx prisma/seed-products.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -41,5 +44,6 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.0",
     "typescript": "^5"
-  }
+  },
+  "packageManager": "pnpm@12.0.0-alpha.12+sha512.0d4210e0ee6c6aa0a30b2aab0fcc1d96e04c23b08e1cc8fbfa03a9d4fe5b955711c08f666b5bfea0c1f021fe1dac204e7d6b0b74fa14917374f4858ac4a68e46"
 }

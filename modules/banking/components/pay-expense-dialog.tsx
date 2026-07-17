@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { HandCoins } from "lucide-react";
-import { useDict } from "@/components/providers/i18n-provider";
+import { useDict, useI18n } from "@/components/providers/i18n-provider";
+import { formatMoney } from "@/lib/format";
 import { toast } from "@/components/ui/toast";
 import {
   Dialog,
@@ -20,25 +21,46 @@ import { Select } from "@/components/ui/select";
 import { payExpenseAction, type DialogFormState } from "../actions";
 import type { AccountOption } from "./transfer-form";
 
-// Accounts are pre-filtered to the expense's currency by the caller. `remaining`
-// pre-fills the amount so a single click settles the expense in full.
+// `accounts` are ALL active accounts (any currency). `amount` is entered in the
+// expense's currency; paying from a different-currency account reveals a manual
+// rate and previews the cash that will actually leave that account.
 export function PayExpenseDialog({
   expenseId,
   accountId,
+  expenseCurrency,
   remaining,
   accounts,
 }: {
   expenseId: string;
   accountId: string | null;
+  expenseCurrency: string;
   remaining: string;
   accounts: AccountOption[];
 }) {
   const dict = useDict();
+  const { locale } = useI18n();
   const t = dict.banking.expense.pay;
   const action = payExpenseAction.bind(null, expenseId);
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
+
+  const [selectedId, setSelectedId] = useState(accountId ?? "");
+  const [amount, setAmount] = useState(remaining);
+  const [rate, setRate] = useState("");
+
+  const byId = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+  const selCurrency = byId.get(selectedId)?.currency;
+  const crossCurrency = !!selCurrency && selCurrency !== expenseCurrency;
+
+  // Preview the cash that leaves the account for a valid cross-currency pair.
+  const cashPreview = useMemo(() => {
+    if (!crossCurrency || !selCurrency) return null;
+    const amt = Number(amount);
+    const r = Number(rate);
+    if (!Number.isFinite(amt) || amt <= 0 || !Number.isFinite(r) || r <= 0) return null;
+    return formatMoney(amt * r, selCurrency, locale);
+  }, [crossCurrency, selCurrency, amount, rate, locale]);
 
   useEffect(() => {
     if (state.ok && !handled.current) {
@@ -49,6 +71,17 @@ export function PayExpenseDialog({
     if (!state.ok) handled.current = false;
   }, [state.ok, t.success]);
 
+  // Start each open from the current remaining/account (a prior partial payment
+  // may have changed both since the last time the dialog was opened).
+  const handleOpenChange = (next: boolean) => {
+    if (next) {
+      setAmount(remaining);
+      setRate("");
+      setSelectedId(accountId ?? "");
+    }
+    setOpen(next);
+  };
+
   const err = (field: string) => {
     const code = state.errors?.[field]?.[0];
     if (!code) return undefined;
@@ -57,7 +90,7 @@ export function PayExpenseDialog({
   const formError = err("_form");
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger render={<Button size="sm" />}>
         <HandCoins />
         {dict.banking.expense.rowActions.pay}
@@ -75,7 +108,9 @@ export function PayExpenseDialog({
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="pay-amount">{t.amount}</Label>
+            <Label htmlFor="pay-amount">
+              {t.amount} ({expenseCurrency})
+            </Label>
             <Input
               id="pay-amount"
               name="amount"
@@ -83,14 +118,20 @@ export function PayExpenseDialog({
               inputMode="decimal"
               className="text-end tabular-nums"
               autoComplete="off"
-              defaultValue={remaining}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
             />
             {err("amount") && <p className="text-sm text-destructive">{err("amount")}</p>}
           </div>
 
           <div className="space-y-2">
             <Label htmlFor="pay-account">{t.account}</Label>
-            <Select id="pay-account" name="accountId" defaultValue={accountId ?? ""}>
+            <Select
+              id="pay-account"
+              name="accountId"
+              value={selectedId}
+              onChange={(e) => setSelectedId(e.target.value)}
+            >
               <option value="">—</option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
@@ -100,6 +141,29 @@ export function PayExpenseDialog({
             </Select>
             <p className="text-xs text-muted-foreground">{t.accountHint}</p>
           </div>
+
+          {crossCurrency && (
+            <div className="space-y-2">
+              <Label htmlFor="pay-rate">
+                {t.rate} ({expenseCurrency}→{selCurrency})
+              </Label>
+              <Input
+                id="pay-rate"
+                name="rate"
+                type="text"
+                inputMode="decimal"
+                className="text-end tabular-nums"
+                autoComplete="off"
+                value={rate}
+                onChange={(e) => setRate(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t.rateHint}
+                {cashPreview ? ` · ${t.cashOut}: ${cashPreview}` : ""}
+              </p>
+              {err("rate") && <p className="text-sm text-destructive">{err("rate")}</p>}
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="pay-date">{t.date}</Label>

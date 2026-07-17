@@ -662,6 +662,8 @@ const en = {
     lowBalance: "Low balance",
     empty: "No transactions yet.",
     txn: {
+      history: "Cash movements",
+      empty: "No cash movements yet.",
       columns: {
         date: "Date",
         type: "Type",
@@ -708,6 +710,18 @@ const en = {
         date: "Date",
       },
       empty: "No transfers yet.",
+      detail: {
+        back: "Back to transfers",
+        out: "Sent",
+        in: "Received",
+        reverse: "Reverse transfer",
+        reverseConfirm:
+          "Reverse this transfer? A mirrored transfer will be posted to undo it — nothing is deleted.",
+        reversed: "Reversed",
+        reversal: "Reversal",
+        reversedBy: "Reversed by",
+        reverses: "Reverses",
+      },
     },
     expense: {
       title: "Misc. Expenses",
@@ -731,7 +745,10 @@ const en = {
         title: "Pay Expense",
         amount: "Amount to pay",
         account: "Pay from",
-        accountHint: "Defaults to the expense's account.",
+        accountHint: "Defaults to the expense's account. Any account may pay it.",
+        rate: "Exchange rate",
+        rateHint: "Required when paying from a different-currency account.",
+        cashOut: "Will debit",
         date: "Date",
         submit: "Confirm payment",
         success: "Payment recorded.",
@@ -901,7 +918,12 @@ const en = {
       back: "Back to loans",
       outstanding: "Outstanding",
       directions: { RECEIVABLE: "Lent (owed to me)", PAYABLE: "Borrowed (I owe)" },
-      loanStatus: { OPEN: "Open", SETTLED: "Settled" },
+      loanStatus: { OPEN: "Open", SETTLED: "Settled", REVERSED: "Reversed" },
+      reverse: {
+        trigger: "Reverse loan",
+        confirm:
+          "Reverse this loan? Compensating entries will undo it and mark it reversed — nothing is deleted. Only possible before any repayment.",
+      },
       columns: {
         ref: "Ref",
         counterparty: "Counterparty",
@@ -947,9 +969,13 @@ const en = {
       OVER_SETTLEMENT: "Amount exceeds the outstanding balance.",
       CURRENCY_MISMATCH: "The account currency must match.",
       RATE_REQUIRED: "An exchange rate is required for cross-currency transfers.",
+      TRANSFER_NOT_FOUND: "Transfer not found.",
+      ALREADY_REVERSED: "This transfer has already been reversed.",
+      TRANSFER_IS_REVERSAL: "A reversal can't itself be reversed.",
       ACCOUNT_NOT_FOUND: "Account not found.",
       LOAN_NOT_FOUND: "Loan not found.",
-      LOAN_SETTLED: "This loan is already settled.",
+      LOAN_SETTLED: "This loan is already settled or reversed.",
+      LOAN_HAS_REPAYMENTS: "This loan has repayments and can't be reversed — settle it instead.",
       EXPENSE_NOT_FOUND: "Expense not found.",
       EXPENSE_HAS_PAYMENTS: "This expense has payments and can't be edited or deleted.",
       OVER_PAYMENT: "Amount exceeds the remaining balance.",

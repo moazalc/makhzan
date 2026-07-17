@@ -5,7 +5,9 @@ import {
   listAccountOptions,
   listCounterpartyOptions,
   listTransactions,
+  listSourceTransactions,
   listTransfers,
+  getTransfer,
   listExpenseCategories,
   listExpenses,
   getExpense,
@@ -54,6 +56,14 @@ export function getTransactions(
 
 export function getTransfers(params: ListParams) {
   return listTransfers(params);
+}
+
+export function getTransferById(id: string) {
+  return getTransfer(id);
+}
+
+export function getSourceTransactions(sourceType: string, sourceId: string) {
+  return listSourceTransactions(sourceType, sourceId);
 }
 
 export function getExpenseCategories() {

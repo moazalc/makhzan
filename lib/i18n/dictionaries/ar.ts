@@ -669,6 +669,8 @@ const ar: Dictionary = {
     lowBalance: "رصيد منخفض",
     empty: "لا توجد حركات بعد.",
     txn: {
+      history: "الحركات النقدية",
+      empty: "لا توجد حركات نقدية بعد.",
       columns: {
         date: "التاريخ",
         type: "النوع",
@@ -715,6 +717,18 @@ const ar: Dictionary = {
         date: "التاريخ",
       },
       empty: "لا توجد تحويلات بعد.",
+      detail: {
+        back: "العودة إلى التحويلات",
+        out: "المُرسَل",
+        in: "المستلم",
+        reverse: "عكس التحويل",
+        reverseConfirm:
+          "عكس هذا التحويل؟ سيتم تسجيل تحويل معاكس لإلغائه — لا يتم حذف أي شيء.",
+        reversed: "معكوس",
+        reversal: "عملية عكس",
+        reversedBy: "عُكس بواسطة",
+        reverses: "يعكس",
+      },
     },
     expense: {
       title: "مصروفات متنوعة",
@@ -738,7 +752,10 @@ const ar: Dictionary = {
         title: "دفع المصروف",
         amount: "المبلغ المراد دفعه",
         account: "الدفع من",
-        accountHint: "الافتراضي هو حساب المصروف.",
+        accountHint: "الافتراضي هو حساب المصروف، ويمكن الدفع من أي حساب.",
+        rate: "سعر الصرف",
+        rateHint: "مطلوب عند الدفع من حساب بعملة مختلفة.",
+        cashOut: "سيُخصم",
         date: "التاريخ",
         submit: "تأكيد الدفع",
         success: "تم تسجيل الدفعة.",
@@ -913,7 +930,12 @@ const ar: Dictionary = {
       back: "العودة إلى القروض",
       outstanding: "المتبقي",
       directions: { RECEIVABLE: "مُقرَض (لي)", PAYABLE: "مقترَض (عليّ)" },
-      loanStatus: { OPEN: "مفتوح", SETTLED: "مسدد" },
+      loanStatus: { OPEN: "مفتوح", SETTLED: "مسدد", REVERSED: "معكوس" },
+      reverse: {
+        trigger: "عكس القرض",
+        confirm:
+          "عكس هذا القرض؟ ستُسجَّل قيود معاكسة لإلغائه ووسمه كمعكوس — لا يُحذف أي شيء. ممكن فقط قبل أي سداد.",
+      },
       columns: {
         ref: "المرجع",
         counterparty: "الطرف",
@@ -959,9 +981,13 @@ const ar: Dictionary = {
       OVER_SETTLEMENT: "المبلغ يتجاوز الرصيد المستحق.",
       CURRENCY_MISMATCH: "يجب أن تتطابق عملة الحساب.",
       RATE_REQUIRED: "سعر الصرف مطلوب للتحويلات بين عملتين مختلفتين.",
+      TRANSFER_NOT_FOUND: "التحويل غير موجود.",
+      ALREADY_REVERSED: "تم عكس هذا التحويل بالفعل.",
+      TRANSFER_IS_REVERSAL: "لا يمكن عكس عملية عكس.",
       ACCOUNT_NOT_FOUND: "الحساب غير موجود.",
       LOAN_NOT_FOUND: "القرض غير موجود.",
-      LOAN_SETTLED: "هذا القرض مسدد بالفعل.",
+      LOAN_SETTLED: "هذا القرض مسدد أو معكوس بالفعل.",
+      LOAN_HAS_REPAYMENTS: "هذا القرض له سدادات ولا يمكن عكسه — قم بتسويته بدلاً من ذلك.",
       EXPENSE_NOT_FOUND: "المصروف غير موجود.",
       EXPENSE_HAS_PAYMENTS: "هذا المصروف عليه دفعات ولا يمكن تعديله أو حذفه.",
       OVER_PAYMENT: "المبلغ يتجاوز المتبقي.",

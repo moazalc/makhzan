@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { formatMoney } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
@@ -20,7 +21,14 @@ export const transferColumns: Column<TransferRow>[] = [
     id: "ref",
     header: header("ref"),
     sortable: true,
-    cell: (row) => <span className="font-mono text-xs">{row.ref}</span>,
+    cell: (row) => (
+      <Link
+        href={`/banking/transfers/${row.id}`}
+        className="font-mono text-xs text-primary hover:underline"
+      >
+        {row.ref}
+      </Link>
+    ),
   },
   {
     id: "from",

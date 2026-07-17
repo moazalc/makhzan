@@ -25,7 +25,10 @@ export default async function NewTransferPage() {
     unit: p.unit,
     oemNumber: p.oemNumber,
     alternativeNumber: p.alternativeNumber,
+    carName: p.carName,
     manufacturer: p.manufacturer?.name ?? null,
+    price: decimalToString(p.retailPrice ?? p.sellPrice ?? 0),
+    currency: p.currency ?? "LYD",
     stock: Object.fromEntries(
       p.stockLevels.map((s) => [s.warehouseId, decimalToString(s.quantity)]),
     ),
@@ -40,7 +43,7 @@ export default async function NewTransferPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
         <p className="text-sm text-muted-foreground">{t.subtitle}</p>
       </div>
-      <TransferBuilder warehouses={warehouses} products={productData} />
+      <TransferBuilder warehouses={warehouses} products={productData} locale={locale} />
     </div>
   );
 }

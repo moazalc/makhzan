@@ -100,7 +100,8 @@ export type PayslipStatus = (typeof PayslipStatus)[keyof typeof PayslipStatus]
 
 export const LoanStatus = {
   OPEN: 'OPEN',
-  SETTLED: 'SETTLED'
+  SETTLED: 'SETTLED',
+  REVERSED: 'REVERSED'
 } as const
 
 export type LoanStatus = (typeof LoanStatus)[keyof typeof LoanStatus]

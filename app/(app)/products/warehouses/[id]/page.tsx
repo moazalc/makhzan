@@ -5,7 +5,7 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import { countryName } from "@/lib/countries";
-import { formatNumber, formatMoney } from "@/lib/format";
+import { formatNumber, formatMoney, decimalToString } from "@/lib/format";
 import {
   getWarehouseById,
   getStockLevels,
@@ -214,6 +214,22 @@ async function StockTab({
     getWarehouseOptions(),
   ]);
 
+  const locale = await getLocale();
+
+  // Flatten Decimals/relations to strings — they can't cross to the client dialog.
+  const productData = products.map((p) => ({
+    id: p.id,
+    ref: p.ref,
+    label: p.label,
+    unit: p.unit,
+    oemNumber: p.oemNumber,
+    alternativeNumber: p.alternativeNumber,
+    carName: p.carName,
+    manufacturer: p.manufacturer?.name ?? null,
+    price: decimalToString(p.retailPrice ?? p.sellPrice ?? 0),
+    currency: p.currency ?? "LYD",
+  }));
+
   return (
     <DataTable
       columns={stockColumns({ warehouses })}
@@ -229,7 +245,8 @@ async function StockTab({
           <ReceiveStockDialog
             warehouseId={warehouseId}
             warehouseName={warehouseName}
-            products={products}
+            products={productData}
+            locale={locale}
           />
         ) : undefined
       }

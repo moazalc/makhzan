@@ -222,6 +222,7 @@ export const AccountTransferScalarFieldEnum = {
   valueDate: 'valueDate',
   note: 'note',
   userId: 'userId',
+  reversalOfId: 'reversalOfId',
   createdAt: 'createdAt'
 } as const
 

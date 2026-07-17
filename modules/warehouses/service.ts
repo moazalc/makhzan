@@ -293,13 +293,27 @@ export async function getProductStockBreakdown(productId: string) {
   return { levels, total };
 }
 
-// Lightweight {id, ref, label} list for the receive/adjust dialogs' product picker.
+// Product list for the receive dialog's product picker. Carries the same columns
+// the products list shows (ref/name/OEM/alt/manufacturer/car/price) so the picker
+// mirrors that table rather than a bare id+name dropdown.
 export async function listProductOptions() {
   await enforce("stock:read");
   return prisma.product.findMany({
     where: { status: "ACTIVE" },
     orderBy: { label: "asc" },
-    select: { id: true, ref: true, label: true },
+    select: {
+      id: true,
+      ref: true,
+      label: true,
+      unit: true,
+      oemNumber: true,
+      alternativeNumber: true,
+      carName: true,
+      retailPrice: true,
+      sellPrice: true,
+      currency: true,
+      manufacturer: { select: { name: true } },
+    },
   });
 }
 
@@ -318,6 +332,10 @@ export async function listProductsWithStock() {
       unit: true,
       oemNumber: true,
       alternativeNumber: true,
+      carName: true,
+      retailPrice: true,
+      sellPrice: true,
+      currency: true,
       manufacturer: { select: { name: true } },
       stockLevels: { select: { warehouseId: true, quantity: true } },
     },

@@ -161,6 +161,13 @@ model AccountTransfer {
   note       String?
   userId     String?
 
+  // A reversal is a normal transfer whose legs undo an earlier one (dest→source,
+  // amounts swapped). The link keeps the pair discoverable and the @unique blocks
+  // reversing the same transfer twice. The ledger itself stays append-only.
+  reversalOfId String?          @unique
+  reversalOf   AccountTransfer? @relation("TransferReversal", fields: [reversalOfId], references: [id], onDelete: SetNull)
+  reversedBy   AccountTransfer? @relation("TransferReversal")
+
   transactions AccountTransaction[] // the OUT + IN legs generated on execution
 
   createdAt DateTime @default(now())
@@ -421,6 +428,7 @@ model SalaryPayment {
 enum LoanStatus {
   OPEN
   SETTLED
+  REVERSED // voided: a mistaken loan undone by compensating ledger entries
 }
 
 // A loan given (RECEIVABLE) or taken (PAYABLE). Tracks a running balance only

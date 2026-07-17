@@ -22,7 +22,9 @@ export type OrderProduct = {
   unit: string;
   oemNumber: string | null;
   alternativeNumber: string | null;
+  carName: string | null;
   manufacturer: string | null;
+  currency: string;
   price: string; // retail (or sell) price, as a string
   taxRate: string; // default VAT %, as a string
   available: string;
@@ -62,6 +64,7 @@ export function OrderBuilder({
 }) {
   const dict = useDict();
   const t = dict.invoices.form;
+  const pc = dict.products.columns; // shared product-column labels (ref/OEM/alt/mfr/car/price)
   const errors = dict.invoices.errors as Record<string, string>;
   const unitLabel = (u: string) => (dict.products.unit as Record<string, string>)[u] ?? "";
 
@@ -297,7 +300,13 @@ export function OrderBuilder({
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-muted/80 text-muted-foreground backdrop-blur">
               <tr>
-                <th className="px-3 py-2 text-start font-medium">{t.pickProducts}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.ref}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.label}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.alternativeNumber}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.oemNumber}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.manufacturer}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.carName}</th>
+                <th className="px-3 py-2 text-end font-medium">{pc.retailPrice}</th>
                 <th className="px-3 py-2 text-end font-medium">{t.available}</th>
                 <th className="w-40 px-3 py-2 text-end font-medium">{t.quantity}</th>
                 <th className="w-12 px-3 py-2" />
@@ -314,9 +323,18 @@ export function OrderBuilder({
                     key={p.id}
                     className={cn("border-t border-foreground/5", inLine(p.id) && "bg-muted/40")}
                   >
-                    <td className="px-3 py-2">
-                      <span className="font-mono text-xs text-muted-foreground">{p.ref}</span>{" "}
-                      {p.label}
+                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{p.ref}</td>
+                    <td className="px-3 py-2">{p.label}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                      {p.alternativeNumber ?? "—"}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                      {p.oemNumber ?? "—"}
+                    </td>
+                    <td className="px-3 py-2 text-muted-foreground">{p.manufacturer ?? "—"}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{p.carName ?? "—"}</td>
+                    <td className="px-3 py-2 text-end tabular-nums">
+                      {formatMoney(p.price, p.currency, locale)}
                     </td>
                     <td className="px-3 py-2 text-end tabular-nums">
                       <span className={avail <= 0 ? "text-amber-600 dark:text-amber-500" : ""}>
@@ -356,7 +374,7 @@ export function OrderBuilder({
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-3 py-8 text-center text-muted-foreground">
+                  <td colSpan={10} className="px-3 py-8 text-center text-muted-foreground">
                     {dict.dataTable.empty}
                   </td>
                 </tr>

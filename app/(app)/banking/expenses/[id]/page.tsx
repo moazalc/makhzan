@@ -8,10 +8,12 @@ import {
   getExpenseById,
   getExpenseCategories,
   getAccountOptions,
+  getSourceTransactions,
 } from "@/modules/banking/queries";
 import { ExpenseDialog } from "@/modules/banking/components/expense-dialog";
 import { PayExpenseDialog } from "@/modules/banking/components/pay-expense-dialog";
 import { ExpenseDeleteButton } from "@/modules/banking/components/expense-delete-button";
+import { LedgerHistory } from "@/modules/banking/components/ledger-history";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
@@ -45,12 +47,13 @@ export default async function ExpenseDetailPage({
   const isUnpaid = expense.status === "UNPAID";
   const isSettled = expense.status === "PAID";
 
-  // Edit needs every active account + category; pay only accounts of this
-  // expense's currency (the cash leg must match).
+  // Edit and pay both offer every active account — a payment may settle the
+  // expense from a different-currency account via a manual rate (see payExpense).
   const [categories, allAccounts] = canManage
     ? await Promise.all([getExpenseCategories(), getAccountOptions()])
     : [[], []];
-  const payAccounts = allAccounts.filter((a) => a.currency === expense.currency);
+
+  const ledger = await getSourceTransactions("EXPENSE", expense.id);
 
   const errorMsg = error
     ? (dict.banking.errors as Record<string, string>)[error as string] ?? (error as string)
@@ -103,8 +106,9 @@ export default async function ExpenseDetailPage({
               <PayExpenseDialog
                 expenseId={expense.id}
                 accountId={expense.accountId}
+                expenseCurrency={expense.currency}
                 remaining={remaining.toString()}
-                accounts={payAccounts}
+                accounts={allAccounts}
               />
             )}
             {isUnpaid && <ExpenseDeleteButton expenseId={expense.id} />}
@@ -120,6 +124,8 @@ export default async function ExpenseDetailPage({
       </div>
 
       {expense.note && <p className="text-sm text-muted-foreground">{expense.note}</p>}
+
+      <LedgerHistory rows={ledger} locale={locale} />
     </div>
   );
 }
