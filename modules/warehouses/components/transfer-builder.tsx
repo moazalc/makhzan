@@ -288,7 +288,14 @@ export function TransferBuilder({
                       {formatMoney(p.price, p.currency, locale)}
                     </td>
                     <td className="px-3 py-2 text-end tabular-nums">
-                      <span className={avail <= 0 ? "text-muted-foreground" : ""}>
+                      <span
+                        className={cn(
+                          "font-medium",
+                          avail <= 0
+                            ? "text-red-600 dark:text-red-500"
+                            : "text-green-600 dark:text-green-500",
+                        )}
+                      >
                         {avail} <span className="text-xs text-muted-foreground">{unitLabel(p.unit)}</span>
                       </span>
                     </td>

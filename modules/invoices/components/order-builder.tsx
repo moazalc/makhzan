@@ -1,36 +1,36 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Plus, Trash2, Search } from "lucide-react";
+import { Plus, Trash2, Search, Info, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { formatMoney } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
-import { createOrderAction, type FormState } from "../actions";
+import {
+  createOrderAction,
+  searchProductsAction,
+  getLastOrderAction,
+  type FormState,
+} from "../actions";
 
 export type CustomerOption = { id: string; code: string; name: string; currency: string };
-export type OrderProduct = {
-  id: string;
-  ref: string;
-  label: string;
-  unit: string;
-  oemNumber: string | null;
-  alternativeNumber: string | null;
-  carName: string | null;
-  manufacturer: string | null;
-  currency: string;
-  price: string; // retail (or sell) price, as a string
-  taxRate: string; // default VAT %, as a string
-  available: string;
-  onHand: string;
-  reserved: string;
-};
+
+// Row shape flows from the server action's return type, so it stays in lockstep
+// with the service without importing from the server-only module.
+type OrderProduct = Awaited<ReturnType<typeof searchProductsAction>>["rows"][number];
+type LastOrder = NonNullable<Awaited<ReturnType<typeof getLastOrderAction>>>;
 
 type Line = {
   productId: string;
@@ -41,7 +41,7 @@ type Line = {
   taxRate: string;
 };
 
-const MAX_ROWS = 100; // cap the rendered picker; search narrows beyond this
+const SEARCH_DEBOUNCE_MS = 300;
 
 // net = qty * price * (1 - disc%); grand = net * (1 + tax%).
 function lineTotal(l: Line): number {
@@ -55,11 +55,15 @@ function lineTotal(l: Line): number {
 
 export function OrderBuilder({
   customers,
-  products,
+  initialProducts,
+  initialTotal,
+  pageSize,
   locale,
 }: {
   customers: CustomerOption[];
-  products: OrderProduct[];
+  initialProducts: OrderProduct[];
+  initialTotal: number;
+  pageSize: number;
   locale: Locale;
 }) {
   const dict = useDict();
@@ -75,31 +79,79 @@ export function OrderBuilder({
 
   const [customerId, setCustomerId] = useState("");
   const [note, setNote] = useState("");
-  const [q, setQ] = useState("");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<Line[]>([]);
 
-  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  // --- Server-side product search + pagination -----------------------------
+  const [q, setQ] = useState(""); // live input
+  const [query, setQuery] = useState(""); // debounced, sent to the server
+  const [page, setPage] = useState(1);
+  const [products, setProducts] = useState<OrderProduct[]>(initialProducts);
+  const [total, setTotal] = useState(initialTotal);
+  const [loading, setLoading] = useState(false);
+  // Every product ever seen, so selected lines still render after their row
+  // scrolls out of the current search page.
+  const [known, setKnown] = useState<Map<string, OrderProduct>>(
+    () => new Map(initialProducts.map((p) => [p.id, p])),
+  );
+  const reqId = useRef(0);
+  const firstRun = useRef(true);
+
+  // Debounce the query; a new search always restarts at page 1.
+  useEffect(() => {
+    const h = setTimeout(() => {
+      setQuery(q.trim());
+      setPage(1);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(h);
+  }, [q]);
+
+  // Fetch on debounced-query/page change. The initial render is already seeded
+  // from the server, so skip it. A monotonic id drops superseded responses.
+  useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
+    const id = ++reqId.current;
+    setLoading(true);
+    searchProductsAction({ q: query || undefined, page })
+      .then((res) => {
+        if (id !== reqId.current) return;
+        setProducts(res.rows);
+        setTotal(res.total);
+        setKnown((prev) => {
+          const m = new Map(prev);
+          for (const p of res.rows) m.set(p.id, p);
+          return m;
+        });
+        setLoading(false);
+      })
+      .catch(() => {
+        if (id === reqId.current) setLoading(false);
+      });
+  }, [query, page]);
+
+  // --- Last order for the selected customer --------------------------------
+  const [lastOrder, setLastOrder] = useState<LastOrder | null>(null);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const o = customerId ? await getLastOrderAction(customerId) : null;
+      if (active) setLastOrder(o);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [customerId]);
+
   const currency = customers.find((c) => c.id === customerId)?.currency ?? "LYD";
-
-  const availableOf = (productId: string) => Number(productById.get(productId)?.available ?? 0);
-
-  const filtered = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    const list = s
-      ? products.filter((p) =>
-          [p.label, p.ref, p.oemNumber, p.alternativeNumber, p.manufacturer].some((v) =>
-            v?.toLowerCase().includes(s),
-          ),
-        )
-      : products;
-    return list.slice(0, MAX_ROWS);
-  }, [q, products]);
+  const availableOf = (productId: string) => Number(known.get(productId)?.available ?? 0);
 
   const inLine = (productId: string) => lines.some((l) => l.productId === productId);
 
   const addLine = (productId: string) => {
-    const p = productById.get(productId);
+    const p = known.get(productId);
     const qty = draft[productId];
     if (!p || !qty || Number(qty) <= 0) return;
     setLines((prev) => {
@@ -108,7 +160,7 @@ export function OrderBuilder({
         productId,
         description: p.label,
         quantity: qty,
-        unitPrice: p.price || "0",
+        unitPrice: p.retailPrice || "0",
         discountPct: "0",
         taxRate: p.taxRate || "0",
       };
@@ -137,267 +189,387 @@ export function OrderBuilder({
 
   const grandTotal = lines.reduce((s, l) => s + lineTotal(l), 0);
   const canSubmit = Boolean(customerId && lines.length > 0);
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
-  const payload = JSON.stringify({
-    customerId,
-    currency,
-    note: note.trim() || undefined,
-    lines: lines.map((l) => ({
-      productId: l.productId,
-      description: l.description,
-      quantity: l.quantity,
-      unitPrice: l.unitPrice,
-      discountPct: l.discountPct || "0",
-      taxRate: l.taxRate || "0",
-    })),
-  });
+  const payload = useMemo(
+    () =>
+      JSON.stringify({
+        customerId,
+        currency,
+        note: note.trim() || undefined,
+        lines: lines.map((l) => ({
+          productId: l.productId,
+          description: l.description,
+          quantity: l.quantity,
+          unitPrice: l.unitPrice,
+          discountPct: l.discountPct || "0",
+          taxRate: l.taxRate || "0",
+        })),
+      }),
+    [customerId, currency, note, lines],
+  );
 
   return (
-    <form action={formAction} className="space-y-8">
-      <input type="hidden" name="payload" value={payload} />
+    <TooltipProvider>
+      <form action={formAction} className="space-y-8">
+        <input type="hidden" name="payload" value={payload} />
 
-      {formError && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
-      )}
-
-      {/* Customer */}
-      <div className="max-w-md space-y-2">
-        <Label htmlFor="customer">{t.customer}</Label>
-        <Select id="customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-          <option value="" disabled>
-            {t.selectCustomer}
-          </option>
-          {customers.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.code} · {c.name} ({c.currency})
-            </option>
-          ))}
-        </Select>
-      </div>
-
-      {/* Selected lines */}
-      <section className="space-y-3">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold">{t.lines}</h2>
-          {lines.length > 0 && (
-            <span className="text-sm text-muted-foreground">
-              {t.total}: <span className="font-medium tabular-nums text-foreground">
-                {formatMoney(grandTotal, currency, locale)}
-              </span>
-            </span>
-          )}
-        </div>
-        {lines.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-foreground/15 px-3 py-6 text-center text-sm text-muted-foreground">
-            {t.noLines}
+        {formError && (
+          <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            {formError}
           </p>
-        ) : (
+        )}
+
+        {/* Customer */}
+        <div className="max-w-md space-y-2">
+          <Label htmlFor="customer">{t.customer}</Label>
+          <Select id="customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+            <option value="" disabled>
+              {t.selectCustomer}
+            </option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.code} · {c.name} ({c.currency})
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        {/* Last order banner — what this customer bought last time. */}
+        {lastOrder && (
+          <div className="rounded-lg border border-foreground/10 bg-muted/40 px-4 py-3 text-sm">
+            <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="font-medium">{t.lastOrderTitle}</span>
+              <span className="font-mono text-xs text-muted-foreground">{lastOrder.ref}</span>
+              <span className="text-xs text-muted-foreground">
+                · {new Date(lastOrder.date).toLocaleDateString(locale)}
+              </span>
+            </div>
+            <ul className="flex flex-wrap gap-x-4 gap-y-0.5 text-muted-foreground">
+              {lastOrder.lines.map((l, i) => (
+                <li key={i} className="tabular-nums">
+                  <span className="font-medium text-foreground">{l.quantity}</span>
+                  <span className="mx-1">×</span>
+                  {l.label}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Selected lines */}
+        <section className="space-y-3">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-sm font-semibold">{t.lines}</h2>
+            {lines.length > 0 && (
+              <span className="text-sm text-muted-foreground">
+                {t.total}: <span className="font-medium tabular-nums text-foreground">
+                  {formatMoney(grandTotal, currency, locale)}
+                </span>
+              </span>
+            )}
+          </div>
+          {lines.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-foreground/15 px-3 py-6 text-center text-sm text-muted-foreground">
+              {t.noLines}
+            </p>
+          ) : (
+            <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/60 text-muted-foreground">
+                  <tr>
+                    <th className="px-3 py-2 text-start font-medium">{t.pickProducts}</th>
+                    <th className="w-24 px-3 py-2 text-end font-medium">{t.quantity}</th>
+                    <th className="w-28 px-3 py-2 text-end font-medium">{t.price}</th>
+                    <th className="w-20 px-3 py-2 text-end font-medium">{t.discount}</th>
+                    <th className="w-20 px-3 py-2 text-end font-medium">{t.tax}</th>
+                    <th className="w-32 px-3 py-2 text-end font-medium">{t.lineTotal}</th>
+                    <th className="w-12 px-3 py-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map((line) => {
+                    const p = known.get(line.productId);
+                    const over = Number(line.quantity) > availableOf(line.productId);
+                    return (
+                      <tr key={line.productId} className="border-t border-foreground/5">
+                        <td className="px-3 py-2">
+                          <span className="font-mono text-xs text-muted-foreground">{p?.ref}</span>{" "}
+                          {p?.label ?? line.description}
+                          {over && (
+                            <span className="ms-2 text-xs text-amber-600 dark:text-amber-500">
+                              {t.overAvailable}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <Input
+                            inputMode="decimal"
+                            value={line.quantity}
+                            onChange={(e) => patchLine(line.productId, { quantity: e.target.value })}
+                            className={cn("text-end tabular-nums", over && "border-amber-500")}
+                          />
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <Input
+                            inputMode="decimal"
+                            value={line.unitPrice}
+                            onChange={(e) => patchLine(line.productId, { unitPrice: e.target.value })}
+                            className="text-end tabular-nums"
+                          />
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <Input
+                            inputMode="decimal"
+                            value={line.discountPct}
+                            onChange={(e) => patchLine(line.productId, { discountPct: e.target.value })}
+                            className="text-end tabular-nums"
+                          />
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <Input
+                            inputMode="decimal"
+                            value={line.taxRate}
+                            onChange={(e) => patchLine(line.productId, { taxRate: e.target.value })}
+                            className="text-end tabular-nums"
+                          />
+                        </td>
+                        <td className="px-3 py-2 text-end tabular-nums">
+                          {formatMoney(lineTotal(line), currency, locale)}
+                        </td>
+                        <td className="px-3 py-2 text-end">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={t.remove}
+                            onClick={() => removeLine(line.productId)}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        {/* Product picker */}
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold">{t.pickProducts}</h2>
+            <p className="text-xs text-muted-foreground">
+              {customerId ? t.pickHint : t.selectCustomerFirst}
+            </p>
+          </div>
+
+          <div className="relative max-w-sm">
+            <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t.searchPlaceholder}
+              className="ps-9 pe-9"
+            />
+            {loading && (
+              <Loader2 className="absolute end-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+            )}
+          </div>
+
           <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
             <table className="w-full text-sm">
-              <thead className="bg-muted/60 text-muted-foreground">
+              <thead className="bg-muted/80 text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2 text-start font-medium">{t.pickProducts}</th>
-                  <th className="w-24 px-3 py-2 text-end font-medium">{t.quantity}</th>
-                  <th className="w-28 px-3 py-2 text-end font-medium">{t.price}</th>
-                  <th className="w-20 px-3 py-2 text-end font-medium">{t.discount}</th>
-                  <th className="w-20 px-3 py-2 text-end font-medium">{t.tax}</th>
-                  <th className="w-32 px-3 py-2 text-end font-medium">{t.lineTotal}</th>
+                  <th className="px-3 py-2 text-start font-medium">{pc.ref}</th>
+                  <th className="px-3 py-2 text-start font-medium">{pc.label}</th>
+                  <th className="px-3 py-2 text-start font-medium">{pc.alternativeNumber}</th>
+                  <th className="px-3 py-2 text-start font-medium">{pc.oemNumber}</th>
+                  <th className="px-3 py-2 text-start font-medium">{pc.manufacturer}</th>
+                  <th className="px-3 py-2 text-start font-medium">{pc.carName}</th>
+                  <th className="px-3 py-2 text-end font-medium">{pc.retailPrice}</th>
+                  <th className="px-3 py-2 text-end font-medium">{t.bulk}</th>
+                  <th className="px-3 py-2 text-end font-medium">{t.available}</th>
+                  <th className="w-40 px-3 py-2 text-end font-medium">{t.quantity}</th>
                   <th className="w-12 px-3 py-2" />
                 </tr>
               </thead>
               <tbody>
-                {lines.map((line) => {
-                  const p = productById.get(line.productId);
-                  const over = Number(line.quantity) > availableOf(line.productId);
+                {products.map((p) => {
+                  const avail = Number(p.available);
+                  const qty = draft[p.id] ?? "";
+                  const invalid = qty !== "" && Number(qty) <= 0;
+                  const disabled = !customerId || qty === "" || invalid;
+                  const hasReservations = p.reservations.length > 0;
                   return (
-                    <tr key={line.productId} className="border-t border-foreground/5">
-                      <td className="px-3 py-2">
-                        <span className="font-mono text-xs text-muted-foreground">{p?.ref}</span>{" "}
-                        {p?.label}
-                        {over && (
-                          <span className="ms-2 text-xs text-amber-600 dark:text-amber-500">
-                            {t.overAvailable}
-                          </span>
-                        )}
+                    <tr
+                      key={p.id}
+                      className={cn("border-t border-foreground/5", inLine(p.id) && "bg-muted/40")}
+                    >
+                      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{p.ref}</td>
+                      <td className="px-3 py-2">{p.label}</td>
+                      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                        {p.alternativeNumber ?? "—"}
                       </td>
-                      <td className="px-2 py-1.5">
-                        <Input
-                          inputMode="decimal"
-                          value={line.quantity}
-                          onChange={(e) => patchLine(line.productId, { quantity: e.target.value })}
-                          className={cn("text-end tabular-nums", over && "border-amber-500")}
-                        />
+                      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                        {p.oemNumber ?? "—"}
                       </td>
-                      <td className="px-2 py-1.5">
-                        <Input
-                          inputMode="decimal"
-                          value={line.unitPrice}
-                          onChange={(e) => patchLine(line.productId, { unitPrice: e.target.value })}
-                          className="text-end tabular-nums"
-                        />
+                      <td className="px-3 py-2 text-muted-foreground">{p.manufacturer ?? "—"}</td>
+                      <td className="px-3 py-2 text-muted-foreground">{p.carName ?? "—"}</td>
+                      <td className="px-3 py-2 text-end tabular-nums">
+                        {formatMoney(p.retailPrice, p.currency, locale)}
                       </td>
-                      <td className="px-2 py-1.5">
-                        <Input
-                          inputMode="decimal"
-                          value={line.discountPct}
-                          onChange={(e) => patchLine(line.productId, { discountPct: e.target.value })}
-                          className="text-end tabular-nums"
-                        />
-                      </td>
-                      <td className="px-2 py-1.5">
-                        <Input
-                          inputMode="decimal"
-                          value={line.taxRate}
-                          onChange={(e) => patchLine(line.productId, { taxRate: e.target.value })}
-                          className="text-end tabular-nums"
-                        />
+                      <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
+                        {formatMoney(p.sellPrice, p.currency, locale)}
                       </td>
                       <td className="px-3 py-2 text-end tabular-nums">
-                        {formatMoney(lineTotal(line), currency, locale)}
+                        <span className="inline-flex items-center justify-end gap-1.5">
+                          <span
+                            className={cn(
+                              "font-medium",
+                              hasReservations
+                                ? "text-blue-600 dark:text-blue-500" // some stock is reserved
+                                : avail <= 0
+                                  ? "text-red-600 dark:text-red-500" // nothing available
+                                  : "text-green-600 dark:text-green-500", // available
+                            )}
+                          >
+                            {avail} <span className="text-xs text-muted-foreground">{unitLabel(p.unit)}</span>
+                          </span>
+                          <Tooltip>
+                            <TooltipTrigger
+                              type="button"
+                              aria-label={t.availabilityInfo}
+                              className="text-muted-foreground hover:text-foreground"
+                            >
+                              <Info className="size-3.5" />
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-72 flex-col items-start gap-2 text-start">
+                              <div className="space-y-0.5">
+                                <p className="font-medium">
+                                  {t.inStock}: {p.onHand} {unitLabel(p.unit)}
+                                </p>
+                                {p.warehouses.length > 0 ? (
+                                  <ul className="space-y-0.5 text-background/80">
+                                    {p.warehouses.map((w) => (
+                                      <li key={w.name} className="tabular-nums">
+                                        {w.name}: {w.quantity} {unitLabel(p.unit)}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <p className="text-background/70">{t.noStock}</p>
+                                )}
+                              </div>
+                              {hasReservations && (
+                                <div className="space-y-0.5 border-t border-background/20 pt-1.5">
+                                  <p className="font-medium">
+                                    {t.reservedTitle}: {p.reserved} {unitLabel(p.unit)}
+                                  </p>
+                                  <ul className="space-y-0.5 text-background/80">
+                                    {p.reservations.map((r) => (
+                                      <li key={r.orderId} className="tabular-nums">
+                                        {r.quantity} — {r.customerName}{" "}
+                                        <span className="font-mono">({r.orderRef})</span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                            </TooltipContent>
+                          </Tooltip>
+                        </span>
+                      </td>
+                      <td className="px-3 py-2">
+                        <Input
+                          inputMode="decimal"
+                          value={qty}
+                          disabled={!customerId}
+                          onChange={(e) => setDraft((d) => ({ ...d, [p.id]: e.target.value }))}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              addLine(p.id);
+                            }
+                          }}
+                          className={cn("text-end tabular-nums", invalid && "border-destructive")}
+                          aria-invalid={invalid}
+                        />
                       </td>
                       <td className="px-3 py-2 text-end">
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          aria-label={t.remove}
-                          onClick={() => removeLine(line.productId)}
+                          aria-label={t.add}
+                          disabled={disabled}
+                          onClick={() => addLine(p.id)}
                         >
-                          <Trash2 className="size-4" />
+                          <Plus className="size-4" />
                         </Button>
                       </td>
                     </tr>
                   );
                 })}
+                {products.length === 0 && (
+                  <tr>
+                    <td colSpan={11} className="px-3 py-8 text-center text-muted-foreground">
+                      {dict.dataTable.empty}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
-        )}
-      </section>
 
-      {/* Product picker */}
-      <section className="space-y-3">
-        <div>
-          <h2 className="text-sm font-semibold">{t.pickProducts}</h2>
-          <p className="text-xs text-muted-foreground">
-            {customerId ? t.pickHint : t.selectCustomerFirst}
-          </p>
+          {/* Pagination */}
+          <div className="flex items-center justify-between text-sm text-muted-foreground">
+            <span className="tabular-nums">{total}</span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label={t.prev}
+                disabled={page <= 1 || loading}
+                onClick={() => setPage((n) => Math.max(1, n - 1))}
+              >
+                <ChevronLeft className="size-4" />
+              </Button>
+              <span className="tabular-nums">
+                {page} / {pageCount}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label={t.next}
+                disabled={page >= pageCount || loading}
+                onClick={() => setPage((n) => Math.min(pageCount, n + 1))}
+              >
+                <ChevronRight className="size-4" />
+              </Button>
+            </div>
+          </div>
+        </section>
+
+        <div className="flex gap-3">
+          <Button type="submit" disabled={!canSubmit || pending}>
+            {t.submit}
+          </Button>
+          <Link href="/invoices/orders" className={cn(buttonVariants({ variant: "outline" }))}>
+            {dict.common.cancel}
+          </Link>
         </div>
 
-        <div className="relative max-w-sm">
-          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t.searchPlaceholder}
-            className="ps-9"
-          />
+        {/* Note lives at the end — optional context for the whole order. */}
+        <div className="max-w-xl space-y-2">
+          <Label htmlFor="order-note">{t.note}</Label>
+          <Textarea id="order-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
         </div>
-
-        <div className="max-h-96 overflow-y-auto rounded-lg ring-1 ring-foreground/10">
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-muted/80 text-muted-foreground backdrop-blur">
-              <tr>
-                <th className="px-3 py-2 text-start font-medium">{pc.ref}</th>
-                <th className="px-3 py-2 text-start font-medium">{pc.label}</th>
-                <th className="px-3 py-2 text-start font-medium">{pc.alternativeNumber}</th>
-                <th className="px-3 py-2 text-start font-medium">{pc.oemNumber}</th>
-                <th className="px-3 py-2 text-start font-medium">{pc.manufacturer}</th>
-                <th className="px-3 py-2 text-start font-medium">{pc.carName}</th>
-                <th className="px-3 py-2 text-end font-medium">{pc.retailPrice}</th>
-                <th className="px-3 py-2 text-end font-medium">{t.available}</th>
-                <th className="w-40 px-3 py-2 text-end font-medium">{t.quantity}</th>
-                <th className="w-12 px-3 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((p) => {
-                const avail = Number(p.available);
-                const qty = draft[p.id] ?? "";
-                const invalid = qty !== "" && Number(qty) <= 0;
-                const disabled = !customerId || qty === "" || invalid;
-                return (
-                  <tr
-                    key={p.id}
-                    className={cn("border-t border-foreground/5", inLine(p.id) && "bg-muted/40")}
-                  >
-                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{p.ref}</td>
-                    <td className="px-3 py-2">{p.label}</td>
-                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                      {p.alternativeNumber ?? "—"}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                      {p.oemNumber ?? "—"}
-                    </td>
-                    <td className="px-3 py-2 text-muted-foreground">{p.manufacturer ?? "—"}</td>
-                    <td className="px-3 py-2 text-muted-foreground">{p.carName ?? "—"}</td>
-                    <td className="px-3 py-2 text-end tabular-nums">
-                      {formatMoney(p.price, p.currency, locale)}
-                    </td>
-                    <td className="px-3 py-2 text-end tabular-nums">
-                      <span className={avail <= 0 ? "text-amber-600 dark:text-amber-500" : ""}>
-                        {avail} <span className="text-xs text-muted-foreground">{unitLabel(p.unit)}</span>
-                      </span>
-                    </td>
-                    <td className="px-3 py-2">
-                      <Input
-                        inputMode="decimal"
-                        value={qty}
-                        disabled={!customerId}
-                        onChange={(e) => setDraft((d) => ({ ...d, [p.id]: e.target.value }))}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            addLine(p.id);
-                          }
-                        }}
-                        className={cn("text-end tabular-nums", invalid && "border-destructive")}
-                        aria-invalid={invalid}
-                      />
-                    </td>
-                    <td className="px-3 py-2 text-end">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t.add}
-                        disabled={disabled}
-                        onClick={() => addLine(p.id)}
-                      >
-                        <Plus className="size-4" />
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={10} className="px-3 py-8 text-center text-muted-foreground">
-                    {dict.dataTable.empty}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <div className="flex gap-3">
-        <Button type="submit" disabled={!canSubmit || pending}>
-          {t.submit}
-        </Button>
-        <Link href="/invoices/orders" className={cn(buttonVariants({ variant: "outline" }))}>
-          {dict.common.cancel}
-        </Link>
-      </div>
-
-      {/* Note lives at the end — optional context for the whole order. */}
-      <div className="max-w-xl space-y-2">
-        <Label htmlFor="order-note">{t.note}</Label>
-        <Textarea id="order-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
-      </div>
-    </form>
+      </form>
+    </TooltipProvider>
   );
 }

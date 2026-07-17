@@ -447,16 +447,17 @@ export async function createTransfer(input: TransferInput) {
   const user = await getCurrentUser();
 
   return prisma.$transaction(async (tx) => {
-    const [from, to] = await Promise.all([
-      tx.bankAccount.findUnique({
-        where: { id: input.fromAccountId },
-        select: { currency: true },
-      }),
-      tx.bankAccount.findUnique({
-        where: { id: input.toAccountId },
-        select: { currency: true },
-      }),
-    ]);
+    // Sequential, not Promise.all: a single interactive transaction holds one
+    // connection, so firing two queries concurrently on `tx` trips pg's
+    // "client is already executing a query" deprecation (an error in pg@9).
+    const from = await tx.bankAccount.findUnique({
+      where: { id: input.fromAccountId },
+      select: { currency: true },
+    });
+    const to = await tx.bankAccount.findUnique({
+      where: { id: input.toAccountId },
+      select: { currency: true },
+    });
     if (!from || !to) throw new BankError("ACCOUNT_NOT_FOUND");
 
     const fromAmount = dec(input.fromAmount);

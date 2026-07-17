@@ -5,7 +5,8 @@ import {
   listInvoices,
   getInvoice,
   listCustomerOptions,
-  listSellableProductsWithAvailability,
+  searchSellableProducts,
+  getLastOrderForCustomer,
   listUnpaidInvoices,
   listWarehouseStockForProducts,
   listPaymentAccounts,
@@ -36,8 +37,12 @@ export function getCustomerOptions() {
   return listCustomerOptions();
 }
 
-export function getSellableProducts() {
-  return listSellableProductsWithAvailability();
+export function getSellableProductPage(params: { q?: string; page: number; pageSize?: number }) {
+  return searchSellableProducts(params);
+}
+
+export function getLastOrder(customerId: string) {
+  return getLastOrderForCustomer(customerId);
 }
 
 export function getUnpaidInvoices(customerId: string) {

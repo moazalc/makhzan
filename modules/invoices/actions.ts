@@ -15,7 +15,11 @@ import {
   validateInvoice,
   deliverInvoice,
   registerPayment,
+  searchSellableProducts,
+  getLastOrderForCustomer,
   InvoiceError,
+  type SellableProductPage,
+  type LastOrderSummary,
 } from "./service";
 
 export type FormState = { errors?: Record<string, string[]> };
@@ -83,6 +87,24 @@ export async function cancelOrderAction(id: string): Promise<void> {
   await cancelOrder(id);
   revalidatePath("/invoices/orders");
   revalidatePath(`/invoices/orders/${id}`);
+}
+
+// Read actions for the order builder's live picker. The catalog is thousands of
+// SKUs, so the client searches/paginates the server instead of holding it all.
+export async function searchProductsAction(params: {
+  q?: string;
+  page: number;
+}): Promise<SellableProductPage> {
+  return searchSellableProducts(params);
+}
+
+// The customer's most recent order, fetched when a customer is picked (there is
+// no customer at initial page load). Null when they've never ordered.
+export async function getLastOrderAction(
+  customerId: string,
+): Promise<LastOrderSummary | null> {
+  if (!customerId) return null;
+  return getLastOrderForCustomer(customerId);
 }
 
 // --- Order → Invoice --------------------------------------------------------

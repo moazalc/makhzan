@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
+import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
@@ -109,14 +110,75 @@ export async function listSellableProductOptions() {
   });
 }
 
-// Sellable products with live availability (on-hand − reserved), for the order
-// builder. Reservations are summed in one groupBy over CONFIRMED order lines.
-export async function listSellableProductsWithAvailability() {
+// Default page size for the order form's server-side product search. Thousands
+// of SKUs make shipping the whole catalog to the client untenable, so the picker
+// queries one page at a time (search + pagination) instead.
+export const SELLABLE_PAGE_SIZE = 20;
+
+// One reserved chunk on a product: a confirmed order that has it spoken for, so
+// the availability tooltip can name the customer and order holding the stock.
+export type ProductReservation = {
+  orderId: string;
+  orderRef: string;
+  customerName: string;
+  quantity: string;
+};
+
+// One product row for the order picker — Decimals pre-serialized to strings so
+// the whole shape can cross the RSC/server-action boundary to the client.
+export type SellableProductRow = {
+  id: string;
+  ref: string;
+  label: string;
+  unit: string;
+  oemNumber: string | null;
+  alternativeNumber: string | null;
+  carName: string | null;
+  manufacturer: string | null;
+  currency: string;
+  retailPrice: string; // per-piece (falls back to sell/bulk if unset)
+  sellPrice: string; // bulk / wholesale
+  taxRate: string;
+  onHand: string;
+  reserved: string;
+  available: string; // on-hand − reserved
+  warehouses: { name: string; quantity: string }[]; // per-warehouse breakdown
+  reservations: ProductReservation[];
+};
+
+export type SellableProductPage = { rows: SellableProductRow[]; total: number };
+
+// One page of sellable products with live availability, per-warehouse stock, and
+// the confirmed reservations holding each product. Search matches label/ref/OEM/
+// alt/car/manufacturer. Reservations are fetched only for the page's products.
+export async function searchSellableProducts(params: {
+  q?: string;
+  page: number;
+  pageSize?: number;
+}): Promise<SellableProductPage> {
   await enforce("invoices:read");
-  const [products, reserved] = await prisma.$transaction([
+  const pageSize = params.pageSize ?? SELLABLE_PAGE_SIZE;
+  const page = Math.max(1, Math.trunc(params.page) || 1);
+  const q = params.q?.trim();
+
+  const where: Prisma.ProductWhereInput = { status: "ACTIVE", forSale: true };
+  if (q) {
+    where.OR = [
+      { label: { contains: q, mode: "insensitive" } },
+      { ref: { contains: q, mode: "insensitive" } },
+      { oemNumber: { contains: q, mode: "insensitive" } },
+      { alternativeNumber: { contains: q, mode: "insensitive" } },
+      { carName: { contains: q, mode: "insensitive" } },
+      { manufacturer: { name: { contains: q, mode: "insensitive" } } },
+    ];
+  }
+
+  const [products, total] = await prisma.$transaction([
     prisma.product.findMany({
-      where: { status: "ACTIVE", forSale: true },
+      where,
       orderBy: { label: "asc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
       select: {
         id: true,
         ref: true,
@@ -130,25 +192,60 @@ export async function listSellableProductsWithAvailability() {
         taxRate: true,
         currency: true,
         manufacturer: { select: { name: true } },
-        stockLevels: { select: { quantity: true } },
+        stockLevels: { select: { quantity: true, warehouse: { select: { name: true } } } },
       },
     }),
-    prisma.orderLine.groupBy({
-      by: ["productId"],
-      where: { order: { status: "CONFIRMED", direction: "SALE" }, productId: { not: null } },
-      _sum: { quantity: true },
-      orderBy: { productId: "asc" },
-    }),
+    prisma.product.count({ where }),
   ]);
 
-  const reservedByProduct = new Map<string, Prisma.Decimal>();
-  for (const r of reserved) {
-    if (r.productId) reservedByProduct.set(r.productId, r._sum?.quantity ?? ZERO);
+  // Reservations for just this page's products: CONFIRMED SALE order lines,
+  // aggregated per (product, order) so the tooltip lists each holding order once.
+  const productIds = products.map((p) => p.id);
+  const reservationLines = productIds.length
+    ? await prisma.orderLine.findMany({
+        where: {
+          productId: { in: productIds },
+          order: { status: "CONFIRMED", direction: "SALE" },
+        },
+        select: {
+          productId: true,
+          quantity: true,
+          order: { select: { id: true, ref: true, customer: { select: { name: true } } } },
+        },
+      })
+    : [];
+
+  // product → (order → aggregated reservation)
+  const resByProduct = new Map<
+    string,
+    Map<string, { orderRef: string; customerName: string; quantity: Prisma.Decimal }>
+  >();
+  for (const l of reservationLines) {
+    if (!l.productId) continue;
+    const byOrder = resByProduct.get(l.productId) ?? new Map();
+    const prev = byOrder.get(l.order.id);
+    byOrder.set(l.order.id, {
+      orderRef: l.order.ref,
+      customerName: l.order.customer?.name ?? "—",
+      quantity: (prev?.quantity ?? ZERO).plus(l.quantity),
+    });
+    resByProduct.set(l.productId, byOrder);
   }
 
-  return products.map((p) => {
+  const rows: SellableProductRow[] = products.map((p) => {
     const onHand = p.stockLevels.reduce((s, l) => s.plus(l.quantity), ZERO);
-    const res = reservedByProduct.get(p.id) ?? ZERO;
+    const byOrder = resByProduct.get(p.id);
+    const reservations: ProductReservation[] = byOrder
+      ? [...byOrder.entries()].map(([orderId, r]) => ({
+          orderId,
+          orderRef: r.orderRef,
+          customerName: r.customerName,
+          quantity: decimalToString(r.quantity),
+        }))
+      : [];
+    const reserved = byOrder
+      ? [...byOrder.values()].reduce((s, r) => s.plus(r.quantity), ZERO)
+      : ZERO;
     return {
       id: p.id,
       ref: p.ref,
@@ -158,15 +255,61 @@ export async function listSellableProductsWithAvailability() {
       alternativeNumber: p.alternativeNumber,
       carName: p.carName,
       manufacturer: p.manufacturer?.name ?? null,
-      retailPrice: p.retailPrice,
-      sellPrice: p.sellPrice,
-      taxRate: p.taxRate,
-      currency: p.currency,
-      onHand,
-      reserved: res,
-      available: onHand.minus(res),
+      currency: p.currency ?? "LYD",
+      retailPrice: decimalToString(p.retailPrice ?? p.sellPrice ?? ZERO),
+      sellPrice: decimalToString(p.sellPrice ?? ZERO),
+      taxRate: decimalToString(p.taxRate ?? ZERO),
+      onHand: decimalToString(onHand),
+      reserved: decimalToString(reserved),
+      available: decimalToString(onHand.minus(reserved)),
+      warehouses: p.stockLevels
+        .filter((l) => !l.quantity.isZero())
+        .map((l) => ({ name: l.warehouse.name, quantity: decimalToString(l.quantity) }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      reservations,
     };
   });
+
+  return { rows, total };
+}
+
+// The customer's most recent real order (CONFIRMED or DELIVERED — drafts and
+// cancellations don't count), for the "last time they ordered…" banner on the
+// order form. Line labels come from the frozen `description` snapshot.
+export type LastOrderSummary = {
+  id: string;
+  ref: string;
+  date: string; // ISO
+  status: "CONFIRMED" | "DELIVERED";
+  lines: { label: string; quantity: string }[];
+};
+
+export async function getLastOrderForCustomer(
+  customerId: string,
+): Promise<LastOrderSummary | null> {
+  await enforce("invoices:read");
+  const order = await prisma.order.findFirst({
+    where: { customerId, direction: "SALE", status: { in: ["CONFIRMED", "DELIVERED"] } },
+    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+    select: {
+      id: true,
+      ref: true,
+      date: true,
+      status: true,
+      lines: { select: { description: true, quantity: true } },
+    },
+  });
+  if (!order) return null;
+  return {
+    id: order.id,
+    ref: order.ref,
+    date: order.date.toISOString(),
+    status: order.status as "CONFIRMED" | "DELIVERED",
+    lines: order.lines.map((l) => ({
+      label: l.description,
+      quantity: decimalToString(l.quantity),
+    })),
+  };
 }
 
 // Validated, not-yet-fully-paid invoices for a customer — the payment form's list.
