@@ -7,7 +7,7 @@ import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
 import { applyMovement } from "@/modules/warehouses/service";
-import type { OrderInput, DeliveryInput, PaymentInput } from "./schema";
+import type { OrderInput, DeliveryInput, PaymentInput, ReceiptInput } from "./schema";
 
 // Domain error with a short CODE the action layer maps to a localized message,
 // mirroring warehouses' StockError and banking's BankError.
@@ -26,7 +26,12 @@ export class InvoiceError extends Error {
       | "NO_DELIVERABLE_LINES"
       | "ACCOUNT_NOT_FOUND"
       | "CURRENCY_MISMATCH"
-      | "OVER_PAYMENT",
+      | "OVER_PAYMENT"
+      | "NOT_A_VENDOR" // the picked third party isn't flagged isVendor
+      | "VENDOR_REF_REQUIRED" // a vendor invoice must carry the vendor's own invoice number
+      | "ALREADY_RECEIVED" // the purchase order already has a goods receipt
+      | "RECEIPT_MISMATCH" // received qty ≠ ordered qty for some product
+      | "NO_RECEIVABLE_LINES", // the PO has no product lines to receive
   ) {
     super(code);
     this.name = "InvoiceError";
@@ -138,6 +143,7 @@ export type SellableProductRow = {
   currency: string;
   retailPrice: string; // per-piece (falls back to sell/bulk if unset)
   sellPrice: string; // bulk / wholesale
+  costPrice: string; // last purchase cost (the PO picker prefills this)
   taxRate: string;
   onHand: string;
   reserved: string;
@@ -189,6 +195,7 @@ export async function searchSellableProducts(params: {
         carName: true,
         retailPrice: true,
         sellPrice: true,
+        costPrice: true,
         taxRate: true,
         currency: true,
         manufacturer: { select: { name: true } },
@@ -258,6 +265,7 @@ export async function searchSellableProducts(params: {
       currency: p.currency ?? "LYD",
       retailPrice: decimalToString(p.retailPrice ?? p.sellPrice ?? ZERO),
       sellPrice: decimalToString(p.sellPrice ?? ZERO),
+      costPrice: decimalToString(p.costPrice ?? ZERO),
       taxRate: decimalToString(p.taxRate ?? ZERO),
       onHand: decimalToString(onHand),
       reserved: decimalToString(reserved),
@@ -364,6 +372,7 @@ const orderInclude = {
   customer: { select: { id: true, code: true, name: true } },
   lines: true,
   invoice: { select: { id: true, ref: true, number: true, status: true } },
+  receipt: { select: { id: true, ref: true, receivedAt: true } },
 } satisfies Prisma.OrderInclude;
 
 export type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
@@ -379,10 +388,13 @@ function orderTotal(lines: OrderRow["lines"]): Prisma.Decimal {
 }
 
 export async function listOrders(
-  params: ListParams & { status?: "DRAFT" | "CONFIRMED" | "DELIVERED" | "CANCELLED" },
+  params: ListParams & {
+    status?: "DRAFT" | "CONFIRMED" | "DELIVERED" | "CANCELLED";
+    direction?: "SALE" | "PURCHASE";
+  },
 ) {
   await enforce("invoices:read");
-  const where: Prisma.OrderWhereInput = { direction: "SALE" };
+  const where: Prisma.OrderWhereInput = { direction: params.direction ?? "SALE" };
   if (params.status) where.status = params.status;
   if (params.q) {
     where.OR = [
@@ -427,15 +439,19 @@ const invoiceInclude = {
 export type InvoiceRow = Prisma.InvoiceGetPayload<{ include: typeof invoiceInclude }>;
 
 export async function listInvoices(
-  params: ListParams & { status?: Prisma.InvoiceWhereInput["status"] },
+  params: ListParams & {
+    status?: Prisma.InvoiceWhereInput["status"];
+    direction?: "SALE" | "PURCHASE";
+  },
 ) {
   await enforce("invoices:read");
-  const where: Prisma.InvoiceWhereInput = { direction: "SALE" };
+  const where: Prisma.InvoiceWhereInput = { direction: params.direction ?? "SALE" };
   if (params.status) where.status = params.status;
   if (params.q) {
     where.OR = [
       { ref: { contains: params.q, mode: "insensitive" } },
       { number: { contains: params.q, mode: "insensitive" } },
+      { vendorRef: { contains: params.q, mode: "insensitive" } },
       { customer: { name: { contains: params.q, mode: "insensitive" } } },
     ];
   }
@@ -813,6 +829,489 @@ export async function registerPayment(input: PaymentInput) {
 }
 
 // ===========================================================================
+// VENDOR / PURCHASE side (المشتريات). The exact mirror of the customer flow on
+// the same Order/Invoice tables, stamped `direction: "PURCHASE"`:
+//   Purchase Order (PO)  →  Vendor Invoice (VI)  →  [Receipt — Phase 2]  →  Payment
+//     no reservation         posts a PAYABLE        stock IN + cost        cash OUT
+// Confirm/cancel of a PO reuse confirmOrder/cancelOrder (direction-agnostic).
+// getOrder/getInvoice are reused as-is. Unlike a sales invoice, a vendor invoice is
+// RECORDED not ISSUED: we never assign our own permanent `number`; the vendor's
+// own invoice number lives in `vendorRef`.
+// ===========================================================================
+
+// Vendors for the PO form's party picker (mirror of listCustomerOptions).
+export async function listVendorOptions() {
+  await enforce("invoices:read");
+  return prisma.thirdParty.findMany({
+    where: { isVendor: true, status: "ACTIVE" },
+    orderBy: { name: "asc" },
+    select: { id: true, code: true, name: true, currency: true },
+  });
+}
+
+// One page of purchasable products for the PO picker. Same row shape as the
+// sellable search so the order builder is reused, but ANY active product may be
+// bought (no `forSale` filter) and there is no reservation concept when buying —
+// `reserved` is 0 and `available` = on-hand. The line price prefills from
+// `costPrice` (the builder picks the field by mode).
+export async function searchPurchasableProducts(params: {
+  q?: string;
+  page: number;
+  pageSize?: number;
+}): Promise<SellableProductPage> {
+  await enforce("invoices:read");
+  const pageSize = params.pageSize ?? SELLABLE_PAGE_SIZE;
+  const page = Math.max(1, Math.trunc(params.page) || 1);
+  const q = params.q?.trim();
+
+  const where: Prisma.ProductWhereInput = { status: "ACTIVE" };
+  if (q) {
+    where.OR = [
+      { label: { contains: q, mode: "insensitive" } },
+      { ref: { contains: q, mode: "insensitive" } },
+      { oemNumber: { contains: q, mode: "insensitive" } },
+      { alternativeNumber: { contains: q, mode: "insensitive" } },
+      { carName: { contains: q, mode: "insensitive" } },
+      { manufacturer: { name: { contains: q, mode: "insensitive" } } },
+    ];
+  }
+
+  const [products, total] = await prisma.$transaction([
+    prisma.product.findMany({
+      where,
+      orderBy: { label: "asc" },
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+      select: {
+        id: true,
+        ref: true,
+        label: true,
+        unit: true,
+        oemNumber: true,
+        alternativeNumber: true,
+        carName: true,
+        retailPrice: true,
+        sellPrice: true,
+        costPrice: true,
+        taxRate: true,
+        currency: true,
+        manufacturer: { select: { name: true } },
+        stockLevels: { select: { quantity: true, warehouse: { select: { name: true } } } },
+      },
+    }),
+    prisma.product.count({ where }),
+  ]);
+
+  const rows: SellableProductRow[] = products.map((p) => {
+    const onHand = p.stockLevels.reduce((s, l) => s.plus(l.quantity), ZERO);
+    return {
+      id: p.id,
+      ref: p.ref,
+      label: p.label,
+      unit: p.unit,
+      oemNumber: p.oemNumber,
+      alternativeNumber: p.alternativeNumber,
+      carName: p.carName,
+      manufacturer: p.manufacturer?.name ?? null,
+      currency: p.currency ?? "LYD",
+      retailPrice: decimalToString(p.retailPrice ?? p.sellPrice ?? ZERO),
+      sellPrice: decimalToString(p.sellPrice ?? ZERO),
+      costPrice: decimalToString(p.costPrice ?? ZERO),
+      taxRate: decimalToString(p.taxRate ?? ZERO),
+      onHand: decimalToString(onHand),
+      reserved: "0",
+      available: decimalToString(onHand),
+      warehouses: p.stockLevels
+        .filter((l) => !l.quantity.isZero())
+        .map((l) => ({ name: l.warehouse.name, quantity: decimalToString(l.quantity) }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      reservations: [],
+    };
+  });
+
+  return { rows, total };
+}
+
+// Unpaid vendor invoices for a vendor — the pay-vendor dialog's target list
+// (mirror of listUnpaidInvoices, filtered to PURCHASE).
+export async function listUnpaidVendorInvoices(vendorId: string) {
+  await enforce("invoices:read");
+  return prisma.invoice.findMany({
+    where: {
+      customerId: vendorId,
+      direction: "PURCHASE",
+      status: { in: ["VALIDATED", "PARTIALLY_PAID"] },
+    },
+    orderBy: { date: "asc" },
+    select: {
+      id: true,
+      ref: true,
+      vendorRef: true,
+      currency: true,
+      total: true,
+      paidAmount: true,
+      date: true,
+    },
+  });
+}
+
+// Stage 1 — Purchase Order (أمر شراء). Mirror of createOrder, PURCHASE-stamped.
+export async function createPurchaseOrder(input: OrderInput) {
+  await enforce("invoices:create");
+  const user = await getCurrentUser();
+  return prisma.$transaction(async (tx) => {
+    const vendor = await tx.thirdParty.findUnique({
+      where: { id: input.customerId },
+      select: { isVendor: true },
+    });
+    if (!vendor?.isVendor) throw new InvoiceError("NOT_A_VENDOR");
+
+    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "order", "PO");
+    return tx.order.create({
+      data: {
+        ref,
+        direction: "PURCHASE",
+        status: "DRAFT",
+        customerId: input.customerId,
+        currency: input.currency as Currency,
+        date: input.date ? new Date(input.date) : undefined,
+        note: input.note ?? null,
+        userId: user?.id ?? null,
+        lines: {
+          create: input.lines.map((l) => ({
+            productId: l.productId ?? null,
+            description: l.description,
+            quantity: dec(l.quantity),
+            unitPrice: dec(l.unitPrice),
+            discountPct: dec(l.discountPct),
+            taxRate: dec(l.taxRate),
+          })),
+        },
+      },
+      include: orderInclude,
+    });
+  });
+}
+
+// Stage 2a — copy a CONFIRMED purchase order into a DRAFT vendor invoice (1:1). No
+// side effects yet; the vendor's own invoice number is captured at validation.
+export async function createInvoiceFromPO(orderId: string) {
+  await enforce("invoices:create");
+  const user = await getCurrentUser();
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { id: orderId },
+      include: { lines: true, invoice: { select: { id: true } } },
+    });
+    if (!order) throw new InvoiceError("ORDER_NOT_FOUND");
+    if (order.direction !== "PURCHASE") throw new InvoiceError("ORDER_NOT_FOUND");
+    if (order.status !== "CONFIRMED") throw new InvoiceError("ORDER_NOT_CONFIRMED");
+    if (order.invoice) throw new InvoiceError("ALREADY_INVOICED");
+
+    const ref = await nextRef(tx, "invoice", "PB");
+    let subtotal = ZERO;
+    let taxTotal = ZERO;
+    const lines = order.lines.map((l) => {
+      const amt = lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate);
+      subtotal = subtotal.plus(amt.lineSubtotal);
+      taxTotal = taxTotal.plus(amt.lineTax);
+      return {
+        productId: l.productId,
+        description: l.description,
+        quantity: l.quantity,
+        unitPrice: l.unitPrice,
+        discountPct: l.discountPct,
+        taxRate: l.taxRate,
+        ...amt,
+      };
+    });
+
+    return tx.invoice.create({
+      data: {
+        ref,
+        direction: "PURCHASE",
+        status: "DRAFT",
+        orderId: order.id,
+        customerId: order.customerId,
+        currency: order.currency,
+        subtotal: money(subtotal),
+        taxTotal: money(taxTotal),
+        total: money(subtotal.plus(taxTotal)),
+        note: order.note,
+        userId: user?.id ?? null,
+        lines: { create: lines },
+      },
+      include: invoiceInclude,
+    });
+  });
+}
+
+// Stage 1b — Receipt (استلام). Receive a CONFIRMED purchase order's goods into
+// warehouses. All-at-once (received qty per product must equal the ordered qty),
+// split across warehouses. Writes one PURCHASE_IN movement per line and updates
+// each product's `costPrice` by a MOVING WEIGHTED AVERAGE:
+//
+//   newCost = (qtyOnHand · oldCost + qtyReceived · purchaseCost)
+//             ────────────────────────────────────────────────────
+//                        qtyOnHand + qtyReceived
+//
+// `purchaseCost` is the PO line's net unit price (after discount, before tax).
+// Receiving is allowed BEFORE the invoice arrives, so it hangs off the PO and leaves
+// it CONFIRMED — the vendor invoice can still be recorded afterwards. The `receipt`
+// 1:1 relation guards against receiving the same PO twice.
+export async function receivePurchaseOrder(input: ReceiptInput) {
+  await enforce("invoices:update");
+  const user = await getCurrentUser();
+  return prisma.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { id: input.orderId },
+      include: { lines: true, receipt: { select: { id: true } } },
+    });
+    if (!order || order.direction !== "PURCHASE") throw new InvoiceError("ORDER_NOT_FOUND");
+    if (order.status !== "CONFIRMED") throw new InvoiceError("ORDER_NOT_CONFIRMED");
+    if (order.receipt) throw new InvoiceError("ALREADY_RECEIVED");
+
+    // Ordered qty + net purchase amount per distinct product (free-text lines,
+    // productId null, aren't received). The per-unit cost basis = net / qty.
+    const ordered = new Map<string, { qty: Prisma.Decimal; net: Prisma.Decimal }>();
+    for (const l of order.lines) {
+      if (!l.productId) continue;
+      const amt = lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate);
+      const cur = ordered.get(l.productId) ?? { qty: ZERO, net: ZERO };
+      ordered.set(l.productId, {
+        qty: cur.qty.plus(l.quantity),
+        net: cur.net.plus(amt.lineSubtotal),
+      });
+    }
+    if (ordered.size === 0) throw new InvoiceError("NO_RECEIVABLE_LINES");
+
+    // Picks must cover every ordered product, exactly (all-at-once).
+    const picked = new Map<string, Prisma.Decimal>();
+    for (const line of input.lines) {
+      picked.set(line.productId, (picked.get(line.productId) ?? ZERO).plus(dec(line.quantity)));
+    }
+    if (picked.size !== ordered.size) throw new InvoiceError("RECEIPT_MISMATCH");
+    for (const [productId, o] of ordered) {
+      const got = picked.get(productId);
+      if (!got || !got.equals(o.qty)) throw new InvoiceError("RECEIPT_MISMATCH");
+    }
+
+    // Net purchase cost per unit, per product (rounded to money precision).
+    const unitCostOf = (productId: string) => {
+      const o = ordered.get(productId)!;
+      return o.qty.isZero() ? ZERO : money(o.net.dividedBy(o.qty));
+    };
+
+    const ref = await nextRef(tx, "receipt", "GR");
+    const receipt = await tx.receipt.create({
+      data: {
+        ref,
+        status: "VALIDATED",
+        orderId: order.id,
+        receivedAt: new Date(),
+        note: input.note ?? null,
+        userId: user?.id ?? null,
+        lines: {
+          create: input.lines.map((l) => ({
+            productId: l.productId,
+            warehouseId: l.warehouseId,
+            orderLineId: l.orderLineId ?? null,
+            quantity: dec(l.quantity),
+            unitCost: unitCostOf(l.productId),
+          })),
+        },
+      },
+    });
+
+    // Moving weighted-average cost. `qtyOnHand` is the total across ALL warehouses
+    // BEFORE this receipt; read it (and the old cost) up front, then update.
+    const productIds = [...ordered.keys()];
+    const [onHandRows, products] = await Promise.all([
+      tx.stockLevel.groupBy({
+        by: ["productId"],
+        where: { productId: { in: productIds } },
+        _sum: { quantity: true },
+      }),
+      tx.product.findMany({
+        where: { id: { in: productIds } },
+        select: { id: true, costPrice: true },
+      }),
+    ]);
+    const onHandOf = new Map(onHandRows.map((r) => [r.productId, r._sum.quantity ?? ZERO]));
+    const oldCostOf = new Map(products.map((p) => [p.id, p.costPrice]));
+
+    for (const productId of productIds) {
+      const recvQty = ordered.get(productId)!.qty;
+      const unitCost = unitCostOf(productId);
+      const qtyOnHand = onHandOf.get(productId) ?? ZERO;
+      const oldCost = oldCostOf.get(productId) ?? null;
+      // First-ever cost (no prior stock or no prior cost) → adopt the receipt cost.
+      const denom = qtyOnHand.plus(recvQty);
+      const newCost =
+        qtyOnHand.lessThanOrEqualTo(0) || oldCost == null
+          ? unitCost
+          : money(qtyOnHand.times(oldCost).plus(recvQty.times(unitCost)).dividedBy(denom));
+      await tx.product.update({ where: { id: productId }, data: { costPrice: newCost } });
+    }
+
+    // One PURCHASE_IN movement per line (source "RECEIPT"), carrying the unit cost.
+    for (const l of input.lines) {
+      await applyMovement(tx, {
+        productId: l.productId,
+        warehouseId: l.warehouseId,
+        type: "PURCHASE_IN",
+        qtyDelta: dec(l.quantity),
+        unitCost: unitCostOf(l.productId),
+        sourceType: "RECEIPT",
+        sourceId: receipt.id,
+        userId: user?.id ?? null,
+      });
+    }
+
+    return receipt;
+  });
+}
+
+// Stage 2b — DRAFT → VALIDATED. Records the vendor's invoice number, locks the
+// row, and posts a PAYABLE to the الآجل ledger. The side-effect hinge (mirror of
+// validateInvoice; posts PAYABLE instead of RECEIVABLE, assigns no own number).
+export async function validateVendorInvoice(id: string, vendorRef: string) {
+  await enforce("invoices:validate");
+  const user = await getCurrentUser();
+  const ref = vendorRef.trim();
+  if (!ref) throw new InvoiceError("VENDOR_REF_REQUIRED");
+  return prisma.$transaction(async (tx) => {
+    const invoice = await tx.invoice.findUnique({
+      where: { id },
+      include: { lines: true },
+    });
+    if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
+    if (invoice.direction !== "PURCHASE") throw new InvoiceError("INVOICE_NOT_FOUND");
+    if (invoice.status !== "DRAFT") throw new InvoiceError("INVOICE_NOT_DRAFT");
+
+    let subtotal = ZERO;
+    let taxTotal = ZERO;
+    for (const l of invoice.lines) {
+      subtotal = subtotal.plus(l.lineSubtotal);
+      taxTotal = taxTotal.plus(l.lineTax);
+    }
+    const total = money(subtotal.plus(taxTotal));
+
+    const updated = await tx.invoice.update({
+      where: { id },
+      data: {
+        status: "VALIDATED",
+        vendorRef: ref,
+        subtotal: money(subtotal),
+        taxTotal: money(taxTotal),
+        total,
+        validatedAt: new Date(),
+      },
+    });
+
+    // آجل leg: the whole invoice total becomes a PAYABLE owed to the vendor.
+    if (total.greaterThan(0)) {
+      await postCreditEntry(tx, {
+        counterpartyId: invoice.customerId,
+        currency: invoice.currency,
+        direction: "PAYABLE",
+        type: "ACCRUED",
+        amountDelta: total,
+        sourceType: "INVOICE",
+        sourceId: invoice.id,
+        description: `Vendor invoice ${ref}`,
+        userId: user?.id ?? null,
+      });
+    }
+    return updated;
+  });
+}
+
+// Stage 4 — Pay a vendor. One real cash-OUT (INVOICE_PAYMENT_OUT), split across
+// the vendor invoices it settles; each allocation settles a PAYABLE down. Mirror of
+// registerPayment with the money flowing the other way.
+export async function payVendor(input: PaymentInput) {
+  await enforce("invoices:update");
+  const user = await getCurrentUser();
+  return prisma.$transaction(async (tx) => {
+    const account = await tx.bankAccount.findUnique({
+      where: { id: input.accountId },
+      select: { currency: true },
+    });
+    if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
+
+    const valueDate = input.date ? new Date(input.date) : null;
+    const total = input.allocations.reduce((s, a) => s.plus(dec(a.amount)), ZERO);
+
+    // The cash leg: money genuinely left the account (negated). Throws
+    // BankError("INSUFFICIENT_FUNDS") if the account can't cover it.
+    const cashTxn = await postTransaction(tx, {
+      accountId: input.accountId,
+      type: "INVOICE_PAYMENT_OUT",
+      amountDelta: money(total).negated(),
+      counterpartyId: input.customerId,
+      sourceType: "INVOICE",
+      valueDate,
+      description: input.note ?? null,
+      userId: user?.id ?? null,
+    });
+
+    for (const alloc of input.allocations) {
+      const amount = money(dec(alloc.amount));
+      const invoice = await tx.invoice.findUnique({
+        where: { id: alloc.invoiceId },
+        select: {
+          status: true,
+          direction: true,
+          currency: true,
+          total: true,
+          paidAmount: true,
+          customerId: true,
+          ref: true,
+          vendorRef: true,
+        },
+      });
+      if (!invoice || invoice.direction !== "PURCHASE") throw new InvoiceError("INVOICE_NOT_FOUND");
+      if (invoice.status !== "VALIDATED" && invoice.status !== "PARTIALLY_PAID") {
+        throw new InvoiceError("INVOICE_NOT_VALIDATED");
+      }
+      if (invoice.currency !== account.currency) throw new InvoiceError("CURRENCY_MISMATCH");
+
+      const remaining = invoice.total.minus(invoice.paidAmount);
+      if (amount.greaterThan(remaining)) throw new InvoiceError("OVER_PAYMENT");
+
+      await tx.paymentAllocation.create({
+        data: { invoiceId: alloc.invoiceId, cashTxnId: cashTxn.id, amount },
+      });
+
+      // آجل leg: settle the payable down by the allocated amount.
+      await postCreditEntry(tx, {
+        counterpartyId: invoice.customerId,
+        currency: invoice.currency,
+        direction: "PAYABLE",
+        type: "SETTLEMENT",
+        amountDelta: amount.negated(),
+        cashTxnId: cashTxn.id,
+        sourceType: "INVOICE",
+        sourceId: alloc.invoiceId,
+        description: `Payment for ${invoice.vendorRef ?? invoice.ref}`,
+        userId: user?.id ?? null,
+      });
+
+      const paidAmount = money(invoice.paidAmount.plus(amount));
+      await tx.invoice.update({
+        where: { id: alloc.invoiceId },
+        data: {
+          paidAmount,
+          status: paidAmount.greaterThanOrEqualTo(invoice.total) ? "PAID" : "PARTIALLY_PAID",
+        },
+      });
+    }
+    return cashTxn;
+  });
+}
+
+// ===========================================================================
 // Ref generation
 // ===========================================================================
 
@@ -823,7 +1322,7 @@ function computeNextRef(prefix: string, last: string | null | undefined): string
 
 async function nextRef(
   tx: Prisma.TransactionClient,
-  model: "order" | "invoice" | "delivery",
+  model: "order" | "invoice" | "delivery" | "receipt",
   prefix: string,
 ): Promise<string> {
   const last = await (

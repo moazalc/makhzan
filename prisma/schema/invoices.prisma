@@ -64,6 +64,7 @@ model Order {
 
   lines   OrderLine[]
   invoice Invoice? // 1:1 — the invoice raised from this order (null until invoiced)
+  receipt Receipt? // 1:1 — the goods receipt (PURCHASE only; null until received)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -103,8 +104,9 @@ enum InvoiceStatus {
 // side-effect hinge: assigns `number`, locks the row, posts the receivable.
 model Invoice {
   id        String           @id @default(cuid())
-  ref       String           @unique // auto "SI0001" — the draft handle
-  number    String?          @unique // permanent seq "INV-2026-0001", assigned at validation
+  ref       String           @unique // auto "SI0001"/"PB0001" — our internal draft handle
+  number    String?          @unique // permanent seq "INV-2026-0001", assigned at validation (SALE only)
+  vendorRef String? // the VENDOR's own invoice number, transcribed on a PURCHASE invoice (we record, not issue)
   direction InvoiceDirection @default(SALE)
   status    InvoiceStatus    @default(DRAFT)
 
@@ -203,6 +205,56 @@ model DeliveryLine {
   quantity      Decimal @db.Decimal(14, 3)
 
   @@index([deliveryId])
+  @@index([productId])
+}
+
+enum ReceiptStatus {
+  DRAFT // being picked (warehouse allocation in progress), no stock moved
+  VALIDATED // stock received, cost updated (terminal)
+}
+
+// The goods receipt (استلام) — the PURCHASE-side mirror of Delivery. Built 1:1
+// from a CONFIRMED purchase order. All-at-once (each product's received qty must
+// equal the ordered qty), but a product may be split across several warehouses.
+// Validating it writes one PURCHASE_IN StockMovement per line and updates each
+// product's `costPrice` by a MOVING WEIGHTED AVERAGE (not last-price). Receiving
+// is allowed BEFORE the vendor invoice arrives, so it hangs off the Order, not the
+// Invoice, and leaves the PO CONFIRMED (the invoice can still be recorded after).
+model Receipt {
+  id     String        @id @default(cuid())
+  ref    String        @unique // auto "GR0001" (goods receipt)
+  status ReceiptStatus @default(DRAFT)
+
+  orderId String @unique // the purchase order it receives (1:1)
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  receivedAt DateTime?
+  note       String?
+  userId     String?
+
+  lines ReceiptLine[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// One receiving line: this many of a product, INTO this specific warehouse.
+// Several rows for the same product express the split-across-warehouses case.
+// Each row becomes exactly one PURCHASE_IN StockMovement on validation.
+// `unitCost` is the net purchase cost per unit (from the PO line, after discount,
+// before tax) — the figure fed into the weighted-average cost update.
+model ReceiptLine {
+  id        String  @id @default(cuid())
+  receiptId String
+  receipt   Receipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+
+  productId   String // the product being received
+  warehouseId String // which warehouse this chunk goes into
+  orderLineId String? // the PO line this receipt fulfils (for reconciliation)
+  quantity    Decimal @db.Decimal(14, 3)
+  unitCost    Decimal @db.Decimal(14, 2)
+
+  @@index([receiptId])
   @@index([productId])
 }
 

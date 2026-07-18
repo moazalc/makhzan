@@ -10,6 +10,9 @@ import {
   listUnpaidInvoices,
   listWarehouseStockForProducts,
   listPaymentAccounts,
+  listVendorOptions,
+  searchPurchasableProducts,
+  listUnpaidVendorInvoices,
 } from "./service";
 import type { ListParams } from "@/lib/list-params";
 import type { OrderStatus, InvoiceStatus, Currency } from "@/lib/generated/prisma/client";
@@ -55,4 +58,26 @@ export function getWarehouseStockForProducts(productIds: string[]) {
 
 export function getPaymentAccounts(currency: Currency) {
   return listPaymentAccounts(currency);
+}
+
+// --- Vendor / purchase side -------------------------------------------------
+
+export function getPurchaseOrders(params: ListParams & { status?: OrderStatus }) {
+  return listOrders({ ...params, direction: "PURCHASE" });
+}
+
+export function getVendorInvoices(params: ListParams & { status?: InvoiceStatus }) {
+  return listInvoices({ ...params, direction: "PURCHASE" });
+}
+
+export function getVendorOptions() {
+  return listVendorOptions();
+}
+
+export function getPurchasableProductPage(params: { q?: string; page: number; pageSize?: number }) {
+  return searchPurchasableProducts(params);
+}
+
+export function getUnpaidVendorInvoices(vendorId: string) {
+  return listUnpaidVendorInvoices(vendorId);
 }

@@ -407,6 +407,8 @@ export const ModelName = {
   InvoiceLine: 'InvoiceLine',
   Delivery: 'Delivery',
   DeliveryLine: 'DeliveryLine',
+  Receipt: 'Receipt',
+  ReceiptLine: 'ReceiptLine',
   PaymentAllocation: 'PaymentAllocation',
   Organization: 'Organization',
   Product: 'Product',
@@ -438,7 +440,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "paymentAllocation" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "role" | "permission" | "rolePermission" | "userRole" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
+    modelProps: "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "paymentAllocation" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "role" | "permission" | "rolePermission" | "userRole" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2144,6 +2146,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    Receipt: {
+      payload: Prisma.$ReceiptPayload<ExtArgs>
+      fields: Prisma.ReceiptFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ReceiptFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ReceiptFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptPayload>
+        }
+        findFirst: {
+          args: Prisma.ReceiptFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ReceiptFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptPayload>
+        }
+        findMany: {
+          args: Prisma.ReceiptFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptPayload>[]
+        }
+        create: {
+          args: Prisma.ReceiptCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptPayload>
+        }
+        createMany: {
+          args: Prisma.ReceiptCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ReceiptCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptPayload>[]
+        }
+        delete: {
+          args: Prisma.ReceiptDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptPayload>
+        }
+        update: {
+          args: Prisma.ReceiptUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptPayload>
+        }
+        deleteMany: {
+          args: Prisma.ReceiptDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ReceiptUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ReceiptUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptPayload>[]
+        }
+        upsert: {
+          args: Prisma.ReceiptUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptPayload>
+        }
+        aggregate: {
+          args: Prisma.ReceiptAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateReceipt>
+        }
+        groupBy: {
+          args: Prisma.ReceiptGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ReceiptGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ReceiptCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ReceiptCountAggregateOutputType> | number
+        }
+      }
+    }
+    ReceiptLine: {
+      payload: Prisma.$ReceiptLinePayload<ExtArgs>
+      fields: Prisma.ReceiptLineFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ReceiptLineFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptLinePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ReceiptLineFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptLinePayload>
+        }
+        findFirst: {
+          args: Prisma.ReceiptLineFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptLinePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ReceiptLineFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptLinePayload>
+        }
+        findMany: {
+          args: Prisma.ReceiptLineFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptLinePayload>[]
+        }
+        create: {
+          args: Prisma.ReceiptLineCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptLinePayload>
+        }
+        createMany: {
+          args: Prisma.ReceiptLineCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ReceiptLineCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptLinePayload>[]
+        }
+        delete: {
+          args: Prisma.ReceiptLineDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptLinePayload>
+        }
+        update: {
+          args: Prisma.ReceiptLineUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptLinePayload>
+        }
+        deleteMany: {
+          args: Prisma.ReceiptLineDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ReceiptLineUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ReceiptLineUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptLinePayload>[]
+        }
+        upsert: {
+          args: Prisma.ReceiptLineUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReceiptLinePayload>
+        }
+        aggregate: {
+          args: Prisma.ReceiptLineAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateReceiptLine>
+        }
+        groupBy: {
+          args: Prisma.ReceiptLineGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ReceiptLineGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ReceiptLineCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ReceiptLineCountAggregateOutputType> | number
+        }
+      }
+    }
     PaymentAllocation: {
       payload: Prisma.$PaymentAllocationPayload<ExtArgs>
       fields: Prisma.PaymentAllocationFieldRefs
@@ -3690,6 +3840,7 @@ export const InvoiceScalarFieldEnum = {
   id: 'id',
   ref: 'ref',
   number: 'number',
+  vendorRef: 'vendorRef',
   direction: 'direction',
   status: 'status',
   orderId: 'orderId',
@@ -3753,6 +3904,34 @@ export const DeliveryLineScalarFieldEnum = {
 } as const
 
 export type DeliveryLineScalarFieldEnum = (typeof DeliveryLineScalarFieldEnum)[keyof typeof DeliveryLineScalarFieldEnum]
+
+
+export const ReceiptScalarFieldEnum = {
+  id: 'id',
+  ref: 'ref',
+  status: 'status',
+  orderId: 'orderId',
+  receivedAt: 'receivedAt',
+  note: 'note',
+  userId: 'userId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ReceiptScalarFieldEnum = (typeof ReceiptScalarFieldEnum)[keyof typeof ReceiptScalarFieldEnum]
+
+
+export const ReceiptLineScalarFieldEnum = {
+  id: 'id',
+  receiptId: 'receiptId',
+  productId: 'productId',
+  warehouseId: 'warehouseId',
+  orderLineId: 'orderLineId',
+  quantity: 'quantity',
+  unitCost: 'unitCost'
+} as const
+
+export type ReceiptLineScalarFieldEnum = (typeof ReceiptLineScalarFieldEnum)[keyof typeof ReceiptLineScalarFieldEnum]
 
 
 export const PaymentAllocationScalarFieldEnum = {
@@ -4283,6 +4462,20 @@ export type ListEnumDeliveryStatusFieldRefInput<$PrismaModel> = FieldRefInputTyp
 
 
 /**
+ * Reference to a field of type 'ReceiptStatus'
+ */
+export type EnumReceiptStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ReceiptStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'ReceiptStatus[]'
+ */
+export type ListEnumReceiptStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ReceiptStatus[]'>
+    
+
+
+/**
  * Reference to a field of type 'ProductStatus'
  */
 export type EnumProductStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ProductStatus'>
@@ -4624,6 +4817,8 @@ export type GlobalOmitConfig = {
   invoiceLine?: Prisma.InvoiceLineOmit
   delivery?: Prisma.DeliveryOmit
   deliveryLine?: Prisma.DeliveryLineOmit
+  receipt?: Prisma.ReceiptOmit
+  receiptLine?: Prisma.ReceiptLineOmit
   paymentAllocation?: Prisma.PaymentAllocationOmit
   organization?: Prisma.OrganizationOmit
   product?: Prisma.ProductOmit

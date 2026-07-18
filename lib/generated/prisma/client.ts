@@ -157,6 +157,16 @@ export type Delivery = Prisma.DeliveryModel
  */
 export type DeliveryLine = Prisma.DeliveryLineModel
 /**
+ * Model Receipt
+ * 
+ */
+export type Receipt = Prisma.ReceiptModel
+/**
+ * Model ReceiptLine
+ * 
+ */
+export type ReceiptLine = Prisma.ReceiptLineModel
+/**
  * Model PaymentAllocation
  * 
  */

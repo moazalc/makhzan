@@ -1,0 +1,464 @@
+"use client";
+
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { Plus, Trash2, Search, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { useDict } from "@/components/providers/i18n-provider";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { formatMoney } from "@/lib/format";
+import type { Locale } from "@/lib/i18n/config";
+import { cn } from "@/lib/utils";
+import {
+  createPurchaseOrderAction,
+  searchPurchasableProductsAction,
+  type FormState,
+} from "../actions";
+
+export type VendorOption = { id: string; code: string; name: string; currency: string };
+
+// Row shape flows from the server action's return type (kept in lockstep with the
+// service without importing the server-only module). Same shape as the sale
+// picker, so the fields line up — we just read `costPrice` instead of sell price.
+type PurchaseProduct = Awaited<
+  ReturnType<typeof searchPurchasableProductsAction>
+>["rows"][number];
+
+type Line = {
+  productId: string;
+  description: string;
+  quantity: string;
+  unitPrice: string;
+  discountPct: string;
+  taxRate: string;
+};
+
+const SEARCH_DEBOUNCE_MS = 300;
+
+// net = qty * cost * (1 - disc%); grand = net * (1 + tax%).
+function lineTotal(l: Line): number {
+  const qty = Number(l.quantity) || 0;
+  const price = Number(l.unitPrice) || 0;
+  const disc = Number(l.discountPct) || 0;
+  const tax = Number(l.taxRate) || 0;
+  const net = qty * price * (1 - disc / 100);
+  return net * (1 + tax / 100);
+}
+
+// The PO builder — a lean fork of OrderBuilder. Buying has no reservation, no
+// "last order" banner and no availability math; the line prefills from cost, not
+// sell price. Shared logic (search/line math) lives in the service layer.
+export function PurchaseOrderBuilder({
+  vendors,
+  initialProducts,
+  initialTotal,
+  pageSize,
+  locale,
+}: {
+  vendors: VendorOption[];
+  initialProducts: PurchaseProduct[];
+  initialTotal: number;
+  pageSize: number;
+  locale: Locale;
+}) {
+  const dict = useDict();
+  const t = dict.purchases.form;
+  const pc = dict.products.columns; // shared product-column labels
+  const errors = dict.invoices.errors as Record<string, string>;
+  const unitLabel = (u: string) => (dict.products.unit as Record<string, string>)[u] ?? "";
+
+  const [state, formAction, pending] = useActionState<FormState, FormData>(
+    createPurchaseOrderAction,
+    {},
+  );
+
+  const [vendorId, setVendorId] = useState("");
+  const [note, setNote] = useState("");
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [lines, setLines] = useState<Line[]>([]);
+
+  // --- Server-side product search + pagination -----------------------------
+  const [q, setQ] = useState("");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [products, setProducts] = useState<PurchaseProduct[]>(initialProducts);
+  const [total, setTotal] = useState(initialTotal);
+  const [loading, setLoading] = useState(false);
+  const [known, setKnown] = useState<Map<string, PurchaseProduct>>(
+    () => new Map(initialProducts.map((p) => [p.id, p])),
+  );
+  const reqId = useRef(0);
+  const firstRun = useRef(true);
+
+  useEffect(() => {
+    const h = setTimeout(() => {
+      setQuery(q.trim());
+      setPage(1);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(h);
+  }, [q]);
+
+  useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
+    const id = ++reqId.current;
+    setLoading(true);
+    searchPurchasableProductsAction({ q: query || undefined, page })
+      .then((res) => {
+        if (id !== reqId.current) return;
+        setProducts(res.rows);
+        setTotal(res.total);
+        setKnown((prev) => {
+          const m = new Map(prev);
+          for (const p of res.rows) m.set(p.id, p);
+          return m;
+        });
+        setLoading(false);
+      })
+      .catch(() => {
+        if (id === reqId.current) setLoading(false);
+      });
+  }, [query, page]);
+
+  const currency = vendors.find((v) => v.id === vendorId)?.currency ?? "LYD";
+
+  const inLine = (productId: string) => lines.some((l) => l.productId === productId);
+
+  const addLine = (productId: string) => {
+    const p = known.get(productId);
+    const qty = draft[productId];
+    if (!p || !qty || Number(qty) <= 0) return;
+    setLines((prev) => {
+      const i = prev.findIndex((l) => l.productId === productId);
+      const line: Line = {
+        productId,
+        description: p.label,
+        quantity: qty,
+        unitPrice: p.costPrice || "0", // buying prefills from cost, not sell price
+        discountPct: "0",
+        taxRate: p.taxRate || "0",
+      };
+      if (i >= 0) {
+        const copy = [...prev];
+        copy[i] = { ...copy[i], quantity: qty };
+        return copy;
+      }
+      return [...prev, line];
+    });
+    setDraft((d) => ({ ...d, [productId]: "" }));
+  };
+
+  const patchLine = (productId: string, patch: Partial<Line>) =>
+    setLines((prev) => prev.map((l) => (l.productId === productId ? { ...l, ...patch } : l)));
+
+  const removeLine = (productId: string) =>
+    setLines((prev) => prev.filter((l) => l.productId !== productId));
+
+  const err = (field: string) => {
+    const code = state.errors?.[field]?.[0];
+    if (!code) return undefined;
+    return errors[code] ?? code;
+  };
+  const formError = err("_form");
+
+  const grandTotal = lines.reduce((s, l) => s + lineTotal(l), 0);
+  const canSubmit = Boolean(vendorId && lines.length > 0);
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+
+  const payload = useMemo(
+    () =>
+      JSON.stringify({
+        customerId: vendorId, // the counterparty column is shared (holds the vendor)
+        currency,
+        note: note.trim() || undefined,
+        lines: lines.map((l) => ({
+          productId: l.productId,
+          description: l.description,
+          quantity: l.quantity,
+          unitPrice: l.unitPrice,
+          discountPct: l.discountPct || "0",
+          taxRate: l.taxRate || "0",
+        })),
+      }),
+    [vendorId, currency, note, lines],
+  );
+
+  return (
+    <form action={formAction} className="space-y-8">
+      <input type="hidden" name="payload" value={payload} />
+
+      {formError && (
+        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {formError}
+        </p>
+      )}
+
+      {/* Vendor */}
+      <div className="max-w-md space-y-2">
+        <Label htmlFor="vendor">{t.vendor}</Label>
+        <Select id="vendor" value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
+          <option value="" disabled>
+            {t.selectVendor}
+          </option>
+          {vendors.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.code} · {v.name} ({v.currency})
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      {/* Selected lines */}
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold">{t.lines}</h2>
+          {lines.length > 0 && (
+            <span className="text-sm text-muted-foreground">
+              {t.total}:{" "}
+              <span className="font-medium tabular-nums text-foreground">
+                {formatMoney(grandTotal, currency, locale)}
+              </span>
+            </span>
+          )}
+        </div>
+        {lines.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-foreground/15 px-3 py-6 text-center text-sm text-muted-foreground">
+            {t.noLines}
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/60 text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 text-start font-medium">{t.pickProducts}</th>
+                  <th className="w-24 px-3 py-2 text-end font-medium">{t.quantity}</th>
+                  <th className="w-28 px-3 py-2 text-end font-medium">{t.price}</th>
+                  <th className="w-20 px-3 py-2 text-end font-medium">{t.discount}</th>
+                  <th className="w-20 px-3 py-2 text-end font-medium">{t.tax}</th>
+                  <th className="w-32 px-3 py-2 text-end font-medium">{t.lineTotal}</th>
+                  <th className="w-12 px-3 py-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((line) => {
+                  const p = known.get(line.productId);
+                  return (
+                    <tr key={line.productId} className="border-t border-foreground/5">
+                      <td className="px-3 py-2">
+                        <span className="font-mono text-xs text-muted-foreground">{p?.ref}</span>{" "}
+                        {p?.label ?? line.description}
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <Input
+                          inputMode="decimal"
+                          value={line.quantity}
+                          onChange={(e) => patchLine(line.productId, { quantity: e.target.value })}
+                          className="text-end tabular-nums"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <Input
+                          inputMode="decimal"
+                          value={line.unitPrice}
+                          onChange={(e) => patchLine(line.productId, { unitPrice: e.target.value })}
+                          className="text-end tabular-nums"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <Input
+                          inputMode="decimal"
+                          value={line.discountPct}
+                          onChange={(e) => patchLine(line.productId, { discountPct: e.target.value })}
+                          className="text-end tabular-nums"
+                        />
+                      </td>
+                      <td className="px-2 py-1.5">
+                        <Input
+                          inputMode="decimal"
+                          value={line.taxRate}
+                          onChange={(e) => patchLine(line.productId, { taxRate: e.target.value })}
+                          className="text-end tabular-nums"
+                        />
+                      </td>
+                      <td className="px-3 py-2 text-end tabular-nums">
+                        {formatMoney(lineTotal(line), currency, locale)}
+                      </td>
+                      <td className="px-3 py-2 text-end">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={t.remove}
+                          onClick={() => removeLine(line.productId)}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Product picker */}
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold">{t.pickProducts}</h2>
+          <p className="text-xs text-muted-foreground">
+            {vendorId ? t.pickHint : t.selectVendorFirst}
+          </p>
+        </div>
+
+        <div className="relative max-w-sm">
+          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t.searchPlaceholder}
+            className="ps-9 pe-9"
+          />
+          {loading && (
+            <Loader2 className="absolute end-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+          )}
+        </div>
+
+        <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/80 text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 text-start font-medium">{pc.ref}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.label}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.alternativeNumber}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.oemNumber}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.manufacturer}</th>
+                <th className="px-3 py-2 text-start font-medium">{pc.carName}</th>
+                <th className="px-3 py-2 text-end font-medium">{t.price}</th>
+                <th className="px-3 py-2 text-end font-medium">{t.onHand}</th>
+                <th className="w-40 px-3 py-2 text-end font-medium">{t.quantity}</th>
+                <th className="w-12 px-3 py-2" />
+              </tr>
+            </thead>
+            <tbody>
+              {products.map((p) => {
+                const qty = draft[p.id] ?? "";
+                const invalid = qty !== "" && Number(qty) <= 0;
+                const disabled = !vendorId || qty === "" || invalid;
+                return (
+                  <tr
+                    key={p.id}
+                    className={cn("border-t border-foreground/5", inLine(p.id) && "bg-muted/40")}
+                  >
+                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{p.ref}</td>
+                    <td className="px-3 py-2">{p.label}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                      {p.alternativeNumber ?? "—"}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                      {p.oemNumber ?? "—"}
+                    </td>
+                    <td className="px-3 py-2 text-muted-foreground">{p.manufacturer ?? "—"}</td>
+                    <td className="px-3 py-2 text-muted-foreground">{p.carName ?? "—"}</td>
+                    <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
+                      {formatMoney(p.costPrice, p.currency, locale)}
+                    </td>
+                    <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
+                      {p.onHand} <span className="text-xs">{unitLabel(p.unit)}</span>
+                    </td>
+                    <td className="px-3 py-2">
+                      <Input
+                        inputMode="decimal"
+                        value={qty}
+                        disabled={!vendorId}
+                        onChange={(e) => setDraft((d) => ({ ...d, [p.id]: e.target.value }))}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            addLine(p.id);
+                          }
+                        }}
+                        className={cn("text-end tabular-nums", invalid && "border-destructive")}
+                        aria-invalid={invalid}
+                      />
+                    </td>
+                    <td className="px-3 py-2 text-end">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t.add}
+                        disabled={disabled}
+                        onClick={() => addLine(p.id)}
+                      >
+                        <Plus className="size-4" />
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {products.length === 0 && (
+                <tr>
+                  <td colSpan={10} className="px-3 py-8 text-center text-muted-foreground">
+                    {dict.dataTable.empty}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <span className="tabular-nums">{total}</span>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label={t.prev}
+              disabled={page <= 1 || loading}
+              onClick={() => setPage((n) => Math.max(1, n - 1))}
+            >
+              <ChevronLeft className="size-4" />
+            </Button>
+            <span className="tabular-nums">
+              {page} / {pageCount}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label={t.next}
+              disabled={page >= pageCount || loading}
+              onClick={() => setPage((n) => Math.min(pageCount, n + 1))}
+            >
+              <ChevronRight className="size-4" />
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <div className="flex gap-3">
+        <Button type="submit" disabled={!canSubmit || pending}>
+          {t.submit}
+        </Button>
+        <Link href="/invoices/purchases/orders" className={cn(buttonVariants({ variant: "outline" }))}>
+          {dict.common.cancel}
+        </Link>
+      </div>
+
+      {/* Note lives at the end — optional context for the whole order. */}
+      <div className="max-w-xl space-y-2">
+        <Label htmlFor="po-note">{t.note}</Label>
+        <Textarea id="po-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+      </div>
+    </form>
+  );
+}

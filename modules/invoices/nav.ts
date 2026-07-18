@@ -1,9 +1,13 @@
 import { FileText } from "lucide-react";
 import type { LocalizedLabel, ModuleNav } from "@/lib/navigation";
 
-// Section headings for the contextual sidebar.
-const ORDERS: LocalizedLabel = { en: "Orders", ar: "الطلبات" };
-const INVOICES: LocalizedLabel = { en: "Invoices", ar: "الفواتير" };
+// One module for the whole documents area. The SALE and PURCHASE sides share the
+// same tables (direction-stamped) and live under one /invoices root; the sidebar
+// keeps them apart with section headings.
+const ORDERS: LocalizedLabel = { en: "Sales orders", ar: "طلبات البيع" };
+const INVOICES: LocalizedLabel = { en: "Customer invoices", ar: "فواتير العملاء" };
+const PURCHASE_ORDERS: LocalizedLabel = { en: "Purchase orders", ar: "أوامر الشراء" };
+const VENDOR_INVOICES: LocalizedLabel = { en: "Vendor invoices", ar: "فواتير الموردين" };
 
 export const invoicesNav: ModuleNav = {
   id: "invoices",
@@ -12,15 +16,33 @@ export const invoicesNav: ModuleNav = {
   href: "/invoices",
   permission: "invoices:read",
   pages: [
-    // --- Orders ---
+    // --- Sales: orders ---
     { label: { en: "Orders", ar: "الطلبات" }, href: "/invoices/orders", section: ORDERS },
     {
-      label: { en: "New Order", ar: "طلب جديد" },
+      label: { en: "New order", ar: "طلب جديد" },
       href: "/invoices/orders/new",
       permission: "invoices:create",
       section: ORDERS,
     },
-    // --- Invoices ---
-    { label: { en: "All Invoices", ar: "كل الفواتير" }, href: "/invoices", section: INVOICES },
+    // --- Sales: invoices ---
+    { label: { en: "All invoices", ar: "كل الفواتير" }, href: "/invoices", section: INVOICES },
+    // --- Purchases: orders ---
+    {
+      label: { en: "Purchase orders", ar: "أوامر الشراء" },
+      href: "/invoices/purchases/orders",
+      section: PURCHASE_ORDERS,
+    },
+    {
+      label: { en: "New purchase order", ar: "أمر شراء جديد" },
+      href: "/invoices/purchases/orders/new",
+      permission: "invoices:create",
+      section: PURCHASE_ORDERS,
+    },
+    // --- Purchases: vendor invoices ---
+    {
+      label: { en: "All invoices", ar: "كل الفواتير" },
+      href: "/invoices/purchases",
+      section: VENDOR_INVOICES,
+    },
   ],
 };

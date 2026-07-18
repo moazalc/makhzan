@@ -74,6 +74,8 @@ export const ModelName = {
   InvoiceLine: 'InvoiceLine',
   Delivery: 'Delivery',
   DeliveryLine: 'DeliveryLine',
+  Receipt: 'Receipt',
+  ReceiptLine: 'ReceiptLine',
   PaymentAllocation: 'PaymentAllocation',
   Organization: 'Organization',
   Product: 'Product',
@@ -431,6 +433,7 @@ export const InvoiceScalarFieldEnum = {
   id: 'id',
   ref: 'ref',
   number: 'number',
+  vendorRef: 'vendorRef',
   direction: 'direction',
   status: 'status',
   orderId: 'orderId',
@@ -494,6 +497,34 @@ export const DeliveryLineScalarFieldEnum = {
 } as const
 
 export type DeliveryLineScalarFieldEnum = (typeof DeliveryLineScalarFieldEnum)[keyof typeof DeliveryLineScalarFieldEnum]
+
+
+export const ReceiptScalarFieldEnum = {
+  id: 'id',
+  ref: 'ref',
+  status: 'status',
+  orderId: 'orderId',
+  receivedAt: 'receivedAt',
+  note: 'note',
+  userId: 'userId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ReceiptScalarFieldEnum = (typeof ReceiptScalarFieldEnum)[keyof typeof ReceiptScalarFieldEnum]
+
+
+export const ReceiptLineScalarFieldEnum = {
+  id: 'id',
+  receiptId: 'receiptId',
+  productId: 'productId',
+  warehouseId: 'warehouseId',
+  orderLineId: 'orderLineId',
+  quantity: 'quantity',
+  unitCost: 'unitCost'
+} as const
+
+export type ReceiptLineScalarFieldEnum = (typeof ReceiptLineScalarFieldEnum)[keyof typeof ReceiptLineScalarFieldEnum]
 
 
 export const PaymentAllocationScalarFieldEnum = {

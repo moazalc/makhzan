@@ -75,10 +75,39 @@ export const deliveryInputSchema = z.object({
 });
 export type DeliveryInput = z.infer<typeof deliveryInputSchema>;
 
+// --- Receipt (goods-in, PURCHASE side) --------------------------------------
+
+// Each pick: qty of a product INTO a specific warehouse. Several rows per product
+// express split-across-warehouses. The service enforces that the total per
+// product equals the ordered quantity (all-at-once). Unit cost isn't taken from
+// the form — it's derived from the PO line and fed into the weighted-average.
+const receiptLineSchema = z.object({
+  productId: z.string().min(1, { message: "REQUIRED" }),
+  warehouseId: z.string().min(1, { message: "REQUIRED" }),
+  orderLineId: text.optional(),
+  quantity: positive,
+});
+
+export const receiptInputSchema = z.object({
+  orderId: z.string().min(1, { message: "REQUIRED" }),
+  note: text.optional(),
+  lines: z.array(receiptLineSchema).min(1, { message: "NO_LINES" }),
+});
+export type ReceiptInput = z.infer<typeof receiptInputSchema>;
+
+// --- Vendor invoice validation -------------------------------------------------
+
+// A vendor invoice is locked with the vendor's OWN invoice number transcribed in.
+export const vendorInvoiceValidateSchema = z.object({
+  vendorRef: z.string().trim().min(1, { message: "REQUIRED" }),
+});
+export type VendorInvoiceValidateInput = z.infer<typeof vendorInvoiceValidateSchema>;
+
 // --- Payment ----------------------------------------------------------------
 
-// One real cash-in split across the invoices it settles. Each allocation is a
-// positive amount against a validated (unpaid) invoice.
+// One real cash movement split across the invoices it settles. Each
+// allocation is a positive amount against a validated (unpaid) document. Reused
+// for both customer receipts (money in) and vendor payments (money out).
 export const paymentInputSchema = z.object({
   customerId: z.string().min(1, { message: "REQUIRED" }),
   accountId: z.string().min(1, { message: "REQUIRED" }),

@@ -144,6 +144,14 @@ export const DeliveryStatus = {
 export type DeliveryStatus = (typeof DeliveryStatus)[keyof typeof DeliveryStatus]
 
 
+export const ReceiptStatus = {
+  DRAFT: 'DRAFT',
+  VALIDATED: 'VALIDATED'
+} as const
+
+export type ReceiptStatus = (typeof ReceiptStatus)[keyof typeof ReceiptStatus]
+
+
 export const ProductStatus = {
   ACTIVE: 'ACTIVE',
   ARCHIVED: 'ARCHIVED'

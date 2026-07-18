@@ -125,7 +125,7 @@ model Product {
   currency    String   @default("LYD") // ISO 4217 — kept in step with DEFAULT_CURRENCY
   sellPrice   Decimal? @db.Decimal(14, 2) // bulk / wholesale
   retailPrice Decimal? @db.Decimal(14, 2) // per piece
-  costPrice   Decimal? @db.Decimal(14, 2)
+  costPrice   Decimal? @db.Decimal(14, 2) // moving weighted-average cost, recomputed on each goods receipt (see invoices/service.ts receivePurchaseOrder)
   taxRate     Decimal? @db.Decimal(5, 2) // VAT %
 
   // unit & stock thresholds (config only — real stock is a later module)

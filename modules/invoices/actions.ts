@@ -6,7 +6,14 @@ import { z } from "zod";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { ForbiddenError } from "@/lib/rbac/enforce";
 import { StockError } from "@/modules/warehouses/service";
-import { orderInputSchema, deliveryInputSchema, paymentInputSchema } from "./schema";
+import { BankError } from "@/modules/banking/service";
+import {
+  orderInputSchema,
+  deliveryInputSchema,
+  paymentInputSchema,
+  vendorInvoiceValidateSchema,
+  receiptInputSchema,
+} from "./schema";
 import {
   createOrder,
   confirmOrder,
@@ -17,6 +24,12 @@ import {
   registerPayment,
   searchSellableProducts,
   getLastOrderForCustomer,
+  createPurchaseOrder,
+  receivePurchaseOrder,
+  createInvoiceFromPO,
+  validateVendorInvoice,
+  payVendor,
+  searchPurchasableProducts,
   InvoiceError,
   type SellableProductPage,
   type LastOrderSummary,
@@ -183,6 +196,156 @@ export async function registerPaymentAction(
 
   revalidatePath(`/invoices/${invoiceId}`);
   revalidatePath("/invoices");
+  revalidatePath("/banking");
+  return { ok: true };
+}
+
+// ===========================================================================
+// VENDOR / PURCHASE actions (المشتريات). Same shapes as the sales actions,
+// pointed at the /invoices/purchases routes and the PURCHASE-side service functions.
+// ===========================================================================
+
+// --- Purchase Order ---------------------------------------------------------
+
+export async function createPurchaseOrderAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(formData.get("payload") ?? "{}"));
+  } catch {
+    return { errors: { _form: ["INVALID_PAYLOAD"] } };
+  }
+
+  const parsed = orderInputSchema.safeParse(raw);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    await createPurchaseOrder(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
+    throw error;
+  }
+
+  revalidatePath("/invoices/purchases/orders");
+  redirect("/invoices/purchases/orders");
+}
+
+export async function confirmPurchaseOrderAction(id: string): Promise<void> {
+  await confirmOrder(id);
+  revalidatePath("/invoices/purchases/orders");
+  revalidatePath(`/invoices/purchases/orders/${id}`);
+}
+
+export async function cancelPurchaseOrderAction(id: string): Promise<void> {
+  await cancelOrder(id);
+  revalidatePath("/invoices/purchases/orders");
+  revalidatePath(`/invoices/purchases/orders/${id}`);
+}
+
+// The PO builder's live product picker (any active product is purchasable).
+export async function searchPurchasableProductsAction(params: {
+  q?: string;
+  page: number;
+}): Promise<SellableProductPage> {
+  return searchPurchasableProducts(params);
+}
+
+// --- Receipt (goods-in) -----------------------------------------------------
+
+export async function receivePurchaseOrderAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(formData.get("payload") ?? "{}"));
+  } catch {
+    return { errors: { _form: ["INVALID_PAYLOAD"] } };
+  }
+
+  const parsed = receiptInputSchema.safeParse(raw);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    await receivePurchaseOrder(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    if (error instanceof StockError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath(`/invoices/purchases/orders/${parsed.data.orderId}`);
+  revalidatePath("/products/warehouses");
+  redirect(`/invoices/purchases/orders/${parsed.data.orderId}`);
+}
+
+// --- PO → Vendor Invoice -----------------------------------------------------
+
+export async function createInvoiceFromPOAction(orderId: string): Promise<void> {
+  const invoice = await createInvoiceFromPO(orderId);
+  revalidatePath(`/invoices/purchases/orders/${orderId}`);
+  revalidatePath("/invoices/purchases");
+  redirect(`/invoices/purchases/${invoice.id}`);
+}
+
+// --- Vendor invoice validation (records the vendor's invoice number) --------
+
+export async function validateVendorInvoiceAction(
+  id: string,
+  _prev: DialogFormState,
+  formData: FormData,
+): Promise<DialogFormState> {
+  const parsed = vendorInvoiceValidateSchema.safeParse({
+    vendorRef: formData.get("vendorRef") ?? "",
+  });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    await validateVendorInvoice(id, parsed.data.vendorRef);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath(`/invoices/purchases/${id}`);
+  revalidatePath("/invoices/purchases");
+  return { ok: true };
+}
+
+// --- Pay Vendor -------------------------------------------------------------
+
+export async function payVendorAction(
+  invoiceId: string,
+  vendorId: string,
+  _prev: DialogFormState,
+  formData: FormData,
+): Promise<DialogFormState> {
+  const parsed = paymentInputSchema.safeParse({
+    customerId: vendorId,
+    accountId: formData.get("accountId") ?? "",
+    date: formData.get("date") ?? "",
+    note: formData.get("note") ?? "",
+    allocations: [{ invoiceId, amount: formData.get("amount") ?? "" }],
+  });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    await payVendor(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath(`/invoices/purchases/${invoiceId}`);
+  revalidatePath("/invoices/purchases");
   revalidatePath("/banking");
   return { ok: true };
 }

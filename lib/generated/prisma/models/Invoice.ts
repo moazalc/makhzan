@@ -44,6 +44,7 @@ export type InvoiceMinAggregateOutputType = {
   id: string | null
   ref: string | null
   number: string | null
+  vendorRef: string | null
   direction: $Enums.InvoiceDirection | null
   status: $Enums.InvoiceStatus | null
   orderId: string | null
@@ -66,6 +67,7 @@ export type InvoiceMaxAggregateOutputType = {
   id: string | null
   ref: string | null
   number: string | null
+  vendorRef: string | null
   direction: $Enums.InvoiceDirection | null
   status: $Enums.InvoiceStatus | null
   orderId: string | null
@@ -88,6 +90,7 @@ export type InvoiceCountAggregateOutputType = {
   id: number
   ref: number
   number: number
+  vendorRef: number
   direction: number
   status: number
   orderId: number
@@ -126,6 +129,7 @@ export type InvoiceMinAggregateInputType = {
   id?: true
   ref?: true
   number?: true
+  vendorRef?: true
   direction?: true
   status?: true
   orderId?: true
@@ -148,6 +152,7 @@ export type InvoiceMaxAggregateInputType = {
   id?: true
   ref?: true
   number?: true
+  vendorRef?: true
   direction?: true
   status?: true
   orderId?: true
@@ -170,6 +175,7 @@ export type InvoiceCountAggregateInputType = {
   id?: true
   ref?: true
   number?: true
+  vendorRef?: true
   direction?: true
   status?: true
   orderId?: true
@@ -279,6 +285,7 @@ export type InvoiceGroupByOutputType = {
   id: string
   ref: string
   number: string | null
+  vendorRef: string | null
   direction: $Enums.InvoiceDirection
   status: $Enums.InvoiceStatus
   orderId: string | null
@@ -324,6 +331,7 @@ export type InvoiceWhereInput = {
   id?: Prisma.StringFilter<"Invoice"> | string
   ref?: Prisma.StringFilter<"Invoice"> | string
   number?: Prisma.StringNullableFilter<"Invoice"> | string | null
+  vendorRef?: Prisma.StringNullableFilter<"Invoice"> | string | null
   direction?: Prisma.EnumInvoiceDirectionFilter<"Invoice"> | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFilter<"Invoice"> | $Enums.InvoiceStatus
   orderId?: Prisma.StringNullableFilter<"Invoice"> | string | null
@@ -351,6 +359,7 @@ export type InvoiceOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   ref?: Prisma.SortOrder
   number?: Prisma.SortOrderInput | Prisma.SortOrder
+  vendorRef?: Prisma.SortOrderInput | Prisma.SortOrder
   direction?: Prisma.SortOrder
   status?: Prisma.SortOrder
   orderId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -382,6 +391,7 @@ export type InvoiceWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.InvoiceWhereInput | Prisma.InvoiceWhereInput[]
   OR?: Prisma.InvoiceWhereInput[]
   NOT?: Prisma.InvoiceWhereInput | Prisma.InvoiceWhereInput[]
+  vendorRef?: Prisma.StringNullableFilter<"Invoice"> | string | null
   direction?: Prisma.EnumInvoiceDirectionFilter<"Invoice"> | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFilter<"Invoice"> | $Enums.InvoiceStatus
   customerId?: Prisma.StringFilter<"Invoice"> | string
@@ -408,6 +418,7 @@ export type InvoiceOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   ref?: Prisma.SortOrder
   number?: Prisma.SortOrderInput | Prisma.SortOrder
+  vendorRef?: Prisma.SortOrderInput | Prisma.SortOrder
   direction?: Prisma.SortOrder
   status?: Prisma.SortOrder
   orderId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -438,6 +449,7 @@ export type InvoiceScalarWhereWithAggregatesInput = {
   id?: Prisma.StringWithAggregatesFilter<"Invoice"> | string
   ref?: Prisma.StringWithAggregatesFilter<"Invoice"> | string
   number?: Prisma.StringNullableWithAggregatesFilter<"Invoice"> | string | null
+  vendorRef?: Prisma.StringNullableWithAggregatesFilter<"Invoice"> | string | null
   direction?: Prisma.EnumInvoiceDirectionWithAggregatesFilter<"Invoice"> | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusWithAggregatesFilter<"Invoice"> | $Enums.InvoiceStatus
   orderId?: Prisma.StringNullableWithAggregatesFilter<"Invoice"> | string | null
@@ -460,6 +472,7 @@ export type InvoiceCreateInput = {
   id?: string
   ref: string
   number?: string | null
+  vendorRef?: string | null
   direction?: $Enums.InvoiceDirection
   status?: $Enums.InvoiceStatus
   currency: $Enums.Currency
@@ -485,6 +498,7 @@ export type InvoiceUncheckedCreateInput = {
   id?: string
   ref: string
   number?: string | null
+  vendorRef?: string | null
   direction?: $Enums.InvoiceDirection
   status?: $Enums.InvoiceStatus
   orderId?: string | null
@@ -510,6 +524,7 @@ export type InvoiceUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
@@ -535,6 +550,7 @@ export type InvoiceUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   orderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -560,6 +576,7 @@ export type InvoiceCreateManyInput = {
   id?: string
   ref: string
   number?: string | null
+  vendorRef?: string | null
   direction?: $Enums.InvoiceDirection
   status?: $Enums.InvoiceStatus
   orderId?: string | null
@@ -582,6 +599,7 @@ export type InvoiceUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
@@ -602,6 +620,7 @@ export type InvoiceUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   orderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -629,6 +648,7 @@ export type InvoiceCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   ref?: Prisma.SortOrder
   number?: Prisma.SortOrder
+  vendorRef?: Prisma.SortOrder
   direction?: Prisma.SortOrder
   status?: Prisma.SortOrder
   orderId?: Prisma.SortOrder
@@ -658,6 +678,7 @@ export type InvoiceMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   ref?: Prisma.SortOrder
   number?: Prisma.SortOrder
+  vendorRef?: Prisma.SortOrder
   direction?: Prisma.SortOrder
   status?: Prisma.SortOrder
   orderId?: Prisma.SortOrder
@@ -680,6 +701,7 @@ export type InvoiceMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   ref?: Prisma.SortOrder
   number?: Prisma.SortOrder
+  vendorRef?: Prisma.SortOrder
   direction?: Prisma.SortOrder
   status?: Prisma.SortOrder
   orderId?: Prisma.SortOrder
@@ -844,6 +866,7 @@ export type InvoiceCreateWithoutOrderInput = {
   id?: string
   ref: string
   number?: string | null
+  vendorRef?: string | null
   direction?: $Enums.InvoiceDirection
   status?: $Enums.InvoiceStatus
   currency: $Enums.Currency
@@ -868,6 +891,7 @@ export type InvoiceUncheckedCreateWithoutOrderInput = {
   id?: string
   ref: string
   number?: string | null
+  vendorRef?: string | null
   direction?: $Enums.InvoiceDirection
   status?: $Enums.InvoiceStatus
   customerId: string
@@ -908,6 +932,7 @@ export type InvoiceUpdateWithoutOrderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
@@ -932,6 +957,7 @@ export type InvoiceUncheckedUpdateWithoutOrderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   customerId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -956,6 +982,7 @@ export type InvoiceCreateWithoutLinesInput = {
   id?: string
   ref: string
   number?: string | null
+  vendorRef?: string | null
   direction?: $Enums.InvoiceDirection
   status?: $Enums.InvoiceStatus
   currency: $Enums.Currency
@@ -980,6 +1007,7 @@ export type InvoiceUncheckedCreateWithoutLinesInput = {
   id?: string
   ref: string
   number?: string | null
+  vendorRef?: string | null
   direction?: $Enums.InvoiceDirection
   status?: $Enums.InvoiceStatus
   orderId?: string | null
@@ -1020,6 +1048,7 @@ export type InvoiceUpdateWithoutLinesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
@@ -1044,6 +1073,7 @@ export type InvoiceUncheckedUpdateWithoutLinesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   orderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1068,6 +1098,7 @@ export type InvoiceCreateWithoutDeliveryInput = {
   id?: string
   ref: string
   number?: string | null
+  vendorRef?: string | null
   direction?: $Enums.InvoiceDirection
   status?: $Enums.InvoiceStatus
   currency: $Enums.Currency
@@ -1092,6 +1123,7 @@ export type InvoiceUncheckedCreateWithoutDeliveryInput = {
   id?: string
   ref: string
   number?: string | null
+  vendorRef?: string | null
   direction?: $Enums.InvoiceDirection
   status?: $Enums.InvoiceStatus
   orderId?: string | null
@@ -1132,6 +1164,7 @@ export type InvoiceUpdateWithoutDeliveryInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
@@ -1156,6 +1189,7 @@ export type InvoiceUncheckedUpdateWithoutDeliveryInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   orderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1180,6 +1214,7 @@ export type InvoiceCreateWithoutAllocationsInput = {
   id?: string
   ref: string
   number?: string | null
+  vendorRef?: string | null
   direction?: $Enums.InvoiceDirection
   status?: $Enums.InvoiceStatus
   currency: $Enums.Currency
@@ -1204,6 +1239,7 @@ export type InvoiceUncheckedCreateWithoutAllocationsInput = {
   id?: string
   ref: string
   number?: string | null
+  vendorRef?: string | null
   direction?: $Enums.InvoiceDirection
   status?: $Enums.InvoiceStatus
   orderId?: string | null
@@ -1244,6 +1280,7 @@ export type InvoiceUpdateWithoutAllocationsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
@@ -1268,6 +1305,7 @@ export type InvoiceUncheckedUpdateWithoutAllocationsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   orderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1292,6 +1330,7 @@ export type InvoiceCreateWithoutCustomerInput = {
   id?: string
   ref: string
   number?: string | null
+  vendorRef?: string | null
   direction?: $Enums.InvoiceDirection
   status?: $Enums.InvoiceStatus
   currency: $Enums.Currency
@@ -1316,6 +1355,7 @@ export type InvoiceUncheckedCreateWithoutCustomerInput = {
   id?: string
   ref: string
   number?: string | null
+  vendorRef?: string | null
   direction?: $Enums.InvoiceDirection
   status?: $Enums.InvoiceStatus
   orderId?: string | null
@@ -1369,6 +1409,7 @@ export type InvoiceScalarWhereInput = {
   id?: Prisma.StringFilter<"Invoice"> | string
   ref?: Prisma.StringFilter<"Invoice"> | string
   number?: Prisma.StringNullableFilter<"Invoice"> | string | null
+  vendorRef?: Prisma.StringNullableFilter<"Invoice"> | string | null
   direction?: Prisma.EnumInvoiceDirectionFilter<"Invoice"> | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFilter<"Invoice"> | $Enums.InvoiceStatus
   orderId?: Prisma.StringNullableFilter<"Invoice"> | string | null
@@ -1391,6 +1432,7 @@ export type InvoiceCreateManyCustomerInput = {
   id?: string
   ref: string
   number?: string | null
+  vendorRef?: string | null
   direction?: $Enums.InvoiceDirection
   status?: $Enums.InvoiceStatus
   orderId?: string | null
@@ -1412,6 +1454,7 @@ export type InvoiceUpdateWithoutCustomerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
@@ -1436,6 +1479,7 @@ export type InvoiceUncheckedUpdateWithoutCustomerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   orderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1460,6 +1504,7 @@ export type InvoiceUncheckedUpdateManyWithoutCustomerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   number?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  vendorRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
   status?: Prisma.EnumInvoiceStatusFieldUpdateOperationsInput | $Enums.InvoiceStatus
   orderId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1521,6 +1566,7 @@ export type InvoiceSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   id?: boolean
   ref?: boolean
   number?: boolean
+  vendorRef?: boolean
   direction?: boolean
   status?: boolean
   orderId?: boolean
@@ -1549,6 +1595,7 @@ export type InvoiceSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   id?: boolean
   ref?: boolean
   number?: boolean
+  vendorRef?: boolean
   direction?: boolean
   status?: boolean
   orderId?: boolean
@@ -1573,6 +1620,7 @@ export type InvoiceSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   id?: boolean
   ref?: boolean
   number?: boolean
+  vendorRef?: boolean
   direction?: boolean
   status?: boolean
   orderId?: boolean
@@ -1597,6 +1645,7 @@ export type InvoiceSelectScalar = {
   id?: boolean
   ref?: boolean
   number?: boolean
+  vendorRef?: boolean
   direction?: boolean
   status?: boolean
   orderId?: boolean
@@ -1615,7 +1664,7 @@ export type InvoiceSelectScalar = {
   updatedAt?: boolean
 }
 
-export type InvoiceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "number" | "direction" | "status" | "orderId" | "customerId" | "currency" | "subtotal" | "taxTotal" | "total" | "paidAmount" | "date" | "dueDate" | "validatedAt" | "note" | "userId" | "createdAt" | "updatedAt", ExtArgs["result"]["invoice"]>
+export type InvoiceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "number" | "vendorRef" | "direction" | "status" | "orderId" | "customerId" | "currency" | "subtotal" | "taxTotal" | "total" | "paidAmount" | "date" | "dueDate" | "validatedAt" | "note" | "userId" | "createdAt" | "updatedAt", ExtArgs["result"]["invoice"]>
 export type InvoiceInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   order?: boolean | Prisma.Invoice$orderArgs<ExtArgs>
   customer?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
@@ -1646,6 +1695,7 @@ export type $InvoicePayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     id: string
     ref: string
     number: string | null
+    vendorRef: string | null
     direction: $Enums.InvoiceDirection
     status: $Enums.InvoiceStatus
     orderId: string | null
@@ -2093,6 +2143,7 @@ export interface InvoiceFieldRefs {
   readonly id: Prisma.FieldRef<"Invoice", 'String'>
   readonly ref: Prisma.FieldRef<"Invoice", 'String'>
   readonly number: Prisma.FieldRef<"Invoice", 'String'>
+  readonly vendorRef: Prisma.FieldRef<"Invoice", 'String'>
   readonly direction: Prisma.FieldRef<"Invoice", 'InvoiceDirection'>
   readonly status: Prisma.FieldRef<"Invoice", 'InvoiceStatus'>
   readonly orderId: Prisma.FieldRef<"Invoice", 'String'>
