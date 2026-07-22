@@ -92,6 +92,17 @@ model OrderLine {
   @@index([productId])
 }
 
+// A credit note (إشعار دائن / "avoir") is an Invoice row, not a table of its own:
+// it needs the same lines, totals, numbering, printing and ledger posting, and
+// both direction mirrors. `type` is the only thing that distinguishes them.
+// Amounts on a credit note are stored POSITIVE — the sign of its effect is
+// implied by the type, which keeps the document printable as-is and keeps every
+// existing sum from having to learn about negative totals.
+enum InvoiceType {
+  INVOICE
+  CREDIT_NOTE
+}
+
 enum InvoiceStatus {
   DRAFT // editable, temporary ref, no permanent number, no side effects
   VALIDATED // locked, numbered, receivable posted, unpaid
@@ -105,13 +116,26 @@ enum InvoiceStatus {
 model Invoice {
   id        String           @id @default(cuid())
   ref       String           @unique // auto "SI0001"/"PB0001" — our internal draft handle
-  number    String?          @unique // permanent seq "INV-2026-0001", assigned at validation (SALE only)
+  number    String?          @unique // permanent seq "INV-2026-0001"/"CN-2026-0001", assigned at validation (SALE only)
   vendorRef String? // the VENDOR's own invoice number, transcribed on a PURCHASE invoice (we record, not issue)
   direction InvoiceDirection @default(SALE)
+  type      InvoiceType      @default(INVOICE)
   status    InvoiceStatus    @default(DRAFT)
 
   orderId String? @unique // the originating order (1:1)
   order   Order?  @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  // Credit notes only: the invoice being credited (many credit notes per invoice
+  // — a return can arrive in stages, exactly like a partial receipt). How much of
+  // an invoice is still creditable is DERIVED per line, never stored.
+  creditsInvoiceId String?
+  credits          Invoice?  @relation("CreditNotes", fields: [creditsInvoiceId], references: [id], onDelete: Restrict)
+  creditNotes      Invoice[] @relation("CreditNotes")
+
+  // Whether validating this credit note also puts the goods back on the shelf.
+  // False covers the money-only cases: an overcharge, a post-hoc discount, or
+  // stock returned damaged and scrapped rather than restocked.
+  returnToStock Boolean @default(false)
 
   customerId String
   customer   ThirdParty @relation("CustomerInvoices", fields: [customerId], references: [id], onDelete: Restrict)
@@ -140,6 +164,7 @@ model Invoice {
   @@index([customerId])
   @@index([status])
   @@index([date])
+  @@index([creditsInvoiceId])
 }
 
 // One line on an invoice — the frozen snapshot (copied from the order line).
@@ -147,6 +172,15 @@ model InvoiceLine {
   id        String  @id @default(cuid())
   invoiceId String
   invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  // Credit-note lines only. `creditsLineId` is what makes partial crediting
+  // exact: it keys the credited-so-far tally per ORIGINAL LINE, so a product
+  // appearing twice at different prices — or a free-text line — credits
+  // correctly. `warehouseId` records where returned goods went back (one
+  // warehouse per line; splitting a return across warehouses isn't worth the
+  // machinery). Both null on an ordinary invoice line.
+  creditsLineId String?
+  warehouseId   String?
 
   productId   String? // loose snapshot ref
   description String

@@ -125,6 +125,14 @@ export const OrderStatus = {
 export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus]
 
 
+export const InvoiceType = {
+  INVOICE: 'INVOICE',
+  CREDIT_NOTE: 'CREDIT_NOTE'
+} as const
+
+export type InvoiceType = (typeof InvoiceType)[keyof typeof InvoiceType]
+
+
 export const InvoiceStatus = {
   DRAFT: 'DRAFT',
   VALIDATED: 'VALIDATED',
@@ -297,6 +305,8 @@ export const StockMovementType = {
   SALE_OUT: 'SALE_OUT',
   TRANSFER_IN: 'TRANSFER_IN',
   TRANSFER_OUT: 'TRANSFER_OUT',
+  SALE_RETURN_IN: 'SALE_RETURN_IN',
+  PURCHASE_RETURN_OUT: 'PURCHASE_RETURN_OUT',
   ADJUSTMENT: 'ADJUSTMENT'
 } as const
 

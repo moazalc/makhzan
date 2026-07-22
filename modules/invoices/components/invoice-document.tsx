@@ -56,6 +56,7 @@ type Invoice = {
   number: string | null;
   vendorRef: string | null;
   direction: "SALE" | "PURCHASE";
+  type: "INVOICE" | "CREDIT_NOTE";
   status: string;
   currency: string;
   date: Date;
@@ -90,6 +91,9 @@ export function InvoiceDocument({
     d ? new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d) : "—";
 
   const isPurchase = invoice.direction === "PURCHASE";
+  // A credit note prints as itself, not as the invoice it reverses — the heading
+  // is the one thing a reader uses to tell a charge from a refund.
+  const isCreditNote = invoice.type === "CREDIT_NOTE";
   // The headline reference: our own number on a sale, the vendor's on a purchase.
   // Falls back to the internal ref while a document is still a draft.
   const docNumber = isPurchase ? invoice.vendorRef ?? invoice.ref : invoice.number ?? invoice.ref;
@@ -114,7 +118,13 @@ export function InvoiceDocument({
         </div>
         <div className="shrink-0 text-end">
           <h2 className="text-[18pt] font-bold uppercase tracking-wide">
-            {isPurchase ? t.titleVendor : t.titleSale}
+            {isCreditNote
+              ? isPurchase
+                ? dict.invoices.creditNote.titlePurchase
+                : dict.invoices.creditNote.title
+              : isPurchase
+                ? t.titleVendor
+                : t.titleSale}
           </h2>
           <p className="font-mono text-[11pt]">{docNumber}</p>
           {/* An unvalidated document must never read as a real one. */}

@@ -13,6 +13,7 @@ import {
   paymentInputSchema,
   vendorInvoiceValidateSchema,
   receiptInputSchema,
+  creditNoteInputSchema,
 } from "./schema";
 import {
   createOrder,
@@ -31,6 +32,8 @@ import {
   payVendor,
   searchPurchasableProducts,
   listOpenInvoices,
+  createCreditNote,
+  validateCreditNote,
   InvoiceError,
   type SellableProductPage,
   type LastOrderSummary,
@@ -198,6 +201,64 @@ export async function registerPaymentAction(
 
   revalidatePath(`/invoices/${invoiceId}`);
   revalidatePath("/invoices");
+  revalidatePath("/banking");
+  return { ok: true };
+}
+
+// --- Credit notes (إشعار دائن) ----------------------------------------------
+
+// Builds the DRAFT credit note and lands the user on it, so the reversal can be
+// reviewed before it touches the ledger or the shelf.
+export async function createCreditNoteAction(
+  direction: "SALE" | "PURCHASE",
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(formData.get("payload") ?? "{}"));
+  } catch {
+    return { errors: { _form: ["INVALID_PAYLOAD"] } };
+  }
+
+  const parsed = creditNoteInputSchema.safeParse(raw);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  let created: { id: string };
+  try {
+    created = await createCreditNote(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  const root = direction === "PURCHASE" ? "/invoices/purchases" : "/invoices";
+  revalidatePath(root);
+  redirect(`${root}/${created.id}`);
+}
+
+// The hinge: reverses the balance and, when the goods came back, the stock.
+// StockError (INSUFFICIENT_STOCK on a vendor return) and BankError
+// (OVER_SETTLEMENT when nothing is left owing) both surface as form errors.
+export async function validateCreditNoteAction(
+  _prev: DialogFormState,
+  formData: FormData,
+): Promise<DialogFormState> {
+  const id = String(formData.get("creditNoteId") ?? "");
+  if (!id) return { errors: { _form: ["REQUIRED"] } };
+  try {
+    await validateCreditNote(id);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    if (error instanceof StockError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath("/invoices");
+  revalidatePath("/invoices/purchases");
   revalidatePath("/banking");
   return { ok: true };
 }

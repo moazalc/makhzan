@@ -33,10 +33,18 @@ export const vendorInvoiceColumns: Column<InvoiceRow>[] = [
     id: "ref",
     header: header("ref"),
     sortable: true,
-    cell: (row) => (
-      <Link href={`/invoices/purchases/${row.id}`} className="font-mono text-xs hover:underline">
-        {row.ref}
-      </Link>
+    // Credit notes share this register; their total reads like an ordinary bill.
+    cell: (row, { locale }) => (
+      <span className="flex items-center gap-2">
+        <Link href={`/invoices/purchases/${row.id}`} className="font-mono text-xs hover:underline">
+          {row.ref}
+        </Link>
+        {row.type === "CREDIT_NOTE" && (
+          <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[10px] font-medium text-destructive">
+            {(locale === "ar" ? ar : en).invoices.creditNote.badge}
+          </span>
+        )}
+      </span>
     ),
   },
   {

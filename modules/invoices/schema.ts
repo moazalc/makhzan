@@ -95,6 +95,28 @@ export const receiptInputSchema = z.object({
 });
 export type ReceiptInput = z.infer<typeof receiptInputSchema>;
 
+// --- Credit note (إشعار دائن) -----------------------------------------------
+
+// Each pick credits part (or all) of ONE original invoice line, at the price
+// that line was charged at — the amount is never typed, only the quantity.
+// `warehouseId` is required per line when the goods physically came back; the
+// service enforces that, since it depends on `returnToStock`.
+export const creditNoteInputSchema = z.object({
+  invoiceId: z.string().min(1, { message: "REQUIRED" }),
+  returnToStock: z.boolean(),
+  note: text.optional(),
+  lines: z
+    .array(
+      z.object({
+        invoiceLineId: z.string().min(1, { message: "REQUIRED" }),
+        quantity: positive,
+        warehouseId: text.optional(),
+      }),
+    )
+    .min(1, { message: "NO_LINES" }),
+});
+export type CreditNoteInput = z.infer<typeof creditNoteInputSchema>;
+
 // --- Vendor invoice validation -------------------------------------------------
 
 // A vendor invoice is locked with the vendor's OWN invoice number transcribed in.

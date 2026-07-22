@@ -21,6 +21,7 @@ import {
   getReceiptForPrint,
   listAllPaymentAccounts,
   listOpenInvoices,
+  getInvoiceCreditables,
 } from "./service";
 import type { ListParams } from "@/lib/list-params";
 import type { OrderStatus, InvoiceStatus, Currency } from "@/lib/generated/prisma/client";
@@ -116,6 +117,13 @@ export function getPrintableDelivery(id: string) {
 
 export function getPrintableReceipt(id: string) {
   return getReceiptForPrint(id);
+}
+
+// --- Credit notes -----------------------------------------------------------
+
+// Per-line invoiced / credited / still-creditable for the credit-note builder.
+export function getCreditables(invoiceId: string) {
+  return getInvoiceCreditables(invoiceId);
 }
 
 // --- Multi-invoice payment --------------------------------------------------

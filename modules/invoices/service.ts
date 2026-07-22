@@ -7,7 +7,13 @@ import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
 import { applyMovement } from "@/modules/warehouses/service";
-import type { OrderInput, DeliveryInput, PaymentInput, ReceiptInput } from "./schema";
+import type {
+  OrderInput,
+  DeliveryInput,
+  PaymentInput,
+  ReceiptInput,
+  CreditNoteInput,
+} from "./schema";
 
 // Domain error with a short CODE the action layer maps to a localized message,
 // mirroring warehouses' StockError and banking's BankError.
@@ -31,7 +37,12 @@ export class InvoiceError extends Error {
       | "VENDOR_REF_REQUIRED" // a vendor invoice must carry the vendor's own invoice number
       | "ALREADY_RECEIVED" // nothing outstanding — the PO is fully received
       | "RECEIPT_MISMATCH" // received qty exceeds the outstanding qty for some product
-      | "NO_RECEIVABLE_LINES", // the PO has no product lines to receive
+      | "NO_RECEIVABLE_LINES" // the PO has no product lines to receive
+      | "NOT_CREDITABLE" // the document can't be credited (draft, cancelled, or itself a credit note)
+      | "NOTHING_TO_CREDIT" // every line is already fully credited
+      | "NO_LINES" // backstop: every pick came through at zero quantity
+      | "CREDIT_MISMATCH" // credited qty exceeds what's still creditable on some line
+      | "WAREHOUSE_REQUIRED", // a returned-to-stock line must name a warehouse
   ) {
     super(code);
     this.name = "InvoiceError";
@@ -46,6 +57,26 @@ const ONE = new Prisma.Decimal(1);
 const HUNDRED = new Prisma.Decimal(100);
 const dec = (v: string | number | Prisma.Decimal) => new Prisma.Decimal(v);
 const money = (v: Prisma.Decimal) => v.toDecimalPlaces(2);
+
+// Which source line a physical pick fulfils, for the `invoiceLineId`/`orderLineId`
+// reconciliation columns. The pickers group by PRODUCT (and `receivableOf`
+// deliberately aggregates duplicate lines for the same product into one figure),
+// so a pick is only attributable when that product occupies exactly ONE line.
+// Where a product appears twice the link stays null rather than guessing — both
+// columns are nullable precisely because the attribution can be genuinely
+// ambiguous, and a wrong link is worse than none for reconciliation.
+function soleLineByProduct(
+  lines: { id: string; productId: string | null }[],
+): Map<string, string> {
+  const seen = new Map<string, string | null>();
+  for (const l of lines) {
+    if (!l.productId) continue;
+    seen.set(l.productId, seen.has(l.productId) ? null : l.id); // second sighting → ambiguous
+  }
+  const out = new Map<string, string>();
+  for (const [productId, lineId] of seen) if (lineId) out.set(productId, lineId);
+  return out;
+}
 
 // Frozen per-line amounts: net = qty * price * (1 - discount%); tax on the net.
 function lineAmounts(
@@ -324,7 +355,7 @@ export async function getLastOrderForCustomer(
 export async function listUnpaidInvoices(customerId: string) {
   await enforce("invoices:read");
   return prisma.invoice.findMany({
-    where: { customerId, status: { in: ["VALIDATED", "PARTIALLY_PAID"] } },
+    where: { customerId, type: "INVOICE", status: { in: ["VALIDATED", "PARTIALLY_PAID"] } },
     orderBy: { date: "asc" },
     select: {
       id: true,
@@ -404,6 +435,9 @@ export async function listOpenInvoices(
     where: {
       customerId: partyId,
       direction,
+      // A credit note is never itself payable — it reduces what's owed on the
+      // document it credits.
+      type: "INVOICE",
       status: { in: ["VALIDATED", "PARTIALLY_PAID"] },
     },
     orderBy: { date: "asc" },
@@ -416,18 +450,25 @@ export async function listOpenInvoices(
       total: true,
       paidAmount: true,
       date: true,
+      creditNotes: { select: { status: true, total: true } },
     },
   });
-  return rows.map((r) => ({
-    id: r.id,
-    ref: r.ref,
-    label: (direction === "PURCHASE" ? r.vendorRef : r.number) ?? r.ref,
-    currency: r.currency,
-    date: r.date.toISOString(),
-    total: decimalToString(r.total),
-    paid: decimalToString(r.paidAmount),
-    remaining: decimalToString(money(r.total.minus(r.paidAmount))),
-  }));
+  return rows
+    .map((r) => {
+      const credited = creditedTotal(r.creditNotes);
+      return {
+        id: r.id,
+        ref: r.ref,
+        label: (direction === "PURCHASE" ? r.vendorRef : r.number) ?? r.ref,
+        currency: r.currency,
+        date: r.date.toISOString(),
+        total: decimalToString(r.total),
+        paid: decimalToString(r.paidAmount),
+        // What's genuinely still collectable: credit notes come off the top.
+        remaining: decimalToString(money(r.total.minus(r.paidAmount).minus(credited))),
+      };
+    })
+    .filter((r) => Number(r.remaining) > 0);
 }
 
 const orderInclude = {
@@ -499,6 +540,14 @@ const invoiceInclude = {
   lines: true,
   delivery: { include: { lines: true } },
   allocations: true,
+  // Credit notes raised against this document, and (when this row IS one) the
+  // document it credits — both sides of the link, so a detail page can render
+  // whichever it turns out to be.
+  creditNotes: {
+    select: { id: true, ref: true, number: true, status: true, total: true, date: true },
+    orderBy: { createdAt: "asc" },
+  },
+  credits: { select: { id: true, ref: true, number: true, vendorRef: true } },
 } satisfies Prisma.InvoiceInclude;
 
 export type InvoiceRow = Prisma.InvoiceGetPayload<{ include: typeof invoiceInclude }>;
@@ -804,6 +853,10 @@ export async function deliverInvoice(input: DeliveryInput) {
       if (!got || !got.equals(needQty)) throw new InvoiceError("DELIVERY_MISMATCH");
     }
 
+    // The picker only knows products, so the invoice line each pick fulfils is
+    // resolved here (a caller-supplied id still wins).
+    const sourceLine = soleLineByProduct(invoice.lines);
+
     const ref = await nextRef(tx, "delivery", "DN");
     const delivery = await tx.delivery.create({
       data: {
@@ -817,7 +870,7 @@ export async function deliverInvoice(input: DeliveryInput) {
           create: input.lines.map((l) => ({
             productId: l.productId,
             warehouseId: l.warehouseId,
-            invoiceLineId: l.invoiceLineId ?? null,
+            invoiceLineId: l.invoiceLineId ?? sourceLine.get(l.productId) ?? null,
             quantity: dec(l.quantity),
           })),
         },
@@ -885,6 +938,7 @@ export async function registerPayment(input: PaymentInput) {
           paidAmount: true,
           customerId: true,
           number: true,
+          creditNotes: { select: { status: true, total: true } },
         },
       });
       if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
@@ -893,7 +947,9 @@ export async function registerPayment(input: PaymentInput) {
       }
       if (invoice.currency !== account.currency) throw new InvoiceError("CURRENCY_MISMATCH");
 
-      const remaining = invoice.total.minus(invoice.paidAmount);
+      // Credit notes reduce what's collectable, so they cap the payment too.
+      const credited = creditedTotal(invoice.creditNotes);
+      const remaining = invoice.total.minus(invoice.paidAmount).minus(credited);
       if (amount.greaterThan(remaining)) throw new InvoiceError("OVER_PAYMENT");
 
       await tx.paymentAllocation.create({
@@ -1039,6 +1095,7 @@ export async function listUnpaidVendorInvoices(vendorId: string) {
     where: {
       customerId: vendorId,
       direction: "PURCHASE",
+      type: "INVOICE",
       status: { in: ["VALIDATED", "PARTIALLY_PAID"] },
     },
     orderBy: { date: "asc" },
@@ -1275,6 +1332,9 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
 
     // Net purchase cost per unit, per product (rounded to money precision).
     const unitCostOf = (productId: string) => outstanding.get(productId)!.unitCost;
+    // Same attribution as on the delivery side — the picker groups by product,
+    // so the PO line is resolved here rather than guessed on the client.
+    const sourceLine = soleLineByProduct(order.lines);
 
     const ref = await nextRef(tx, "receipt", "GR");
     const receipt = await tx.receipt.create({
@@ -1289,7 +1349,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
           create: input.lines.map((l) => ({
             productId: l.productId,
             warehouseId: l.warehouseId,
-            orderLineId: l.orderLineId ?? null,
+            orderLineId: l.orderLineId ?? sourceLine.get(l.productId) ?? null,
             quantity: dec(l.quantity),
             unitCost: unitCostOf(l.productId),
           })),
@@ -1445,6 +1505,7 @@ export async function payVendor(input: PaymentInput) {
           customerId: true,
           ref: true,
           vendorRef: true,
+          creditNotes: { select: { status: true, total: true } },
         },
       });
       if (!invoice || invoice.direction !== "PURCHASE") throw new InvoiceError("INVOICE_NOT_FOUND");
@@ -1453,7 +1514,9 @@ export async function payVendor(input: PaymentInput) {
       }
       if (invoice.currency !== account.currency) throw new InvoiceError("CURRENCY_MISMATCH");
 
-      const remaining = invoice.total.minus(invoice.paidAmount);
+      // A vendor credit note reduces what we owe, so it caps the payment too.
+      const credited = creditedTotal(invoice.creditNotes);
+      const remaining = invoice.total.minus(invoice.paidAmount).minus(credited);
       if (amount.greaterThan(remaining)) throw new InvoiceError("OVER_PAYMENT");
 
       await tx.paymentAllocation.create({
@@ -1484,6 +1547,276 @@ export async function payVendor(input: PaymentInput) {
       });
     }
     return cashTxn;
+  });
+}
+
+// ===========================================================================
+// Credit notes (إشعار دائن / "avoir") — the reversal path, both directions.
+//
+// A credit note IS an Invoice row (`type: CREDIT_NOTE`) pointing at the document
+// it credits, so it inherits lines, totals, numbering, printing and the DRAFT →
+// VALIDATED hinge for free. Its amounts are stored POSITIVE; the sign of the
+// effect comes from the type.
+//
+// How much of an invoice is still creditable is DERIVED per ORIGINAL LINE —
+// the same choice made for partial receipts, and for the same reason: many
+// credit notes may hang off one invoice as a return arrives in stages, and a
+// stored "credited" flag would be one more thing to keep true.
+//
+// Validating one does two things:
+//   • آجل leg — reduces the counterparty's balance (RECEIVABLE on a SALE credit
+//     note, PAYABLE on a PURCHASE one). No cash moves; a later payment simply
+//     settles the reduced balance.
+//   • stock leg — ONLY when `returnToStock`, since a credit note is just as
+//     often a money-only correction (overcharge, post-hoc discount, or goods
+//     returned damaged and scrapped).
+// ===========================================================================
+
+// Per-line credit progress. Keyed by the ORIGINAL invoice line id, which is what
+// makes this exact where a product-keyed tally would not be: a product may sit on
+// two lines at different prices, and free-text lines have no product at all.
+type Creditable = {
+  invoiced: Prisma.Decimal;
+  credited: Prisma.Decimal;
+  remaining: Prisma.Decimal;
+};
+
+export function creditableOf(
+  lines: { id: string; quantity: Prisma.Decimal }[],
+  creditNotes: { lines: { creditsLineId: string | null; quantity: Prisma.Decimal }[] }[],
+): Map<string, Creditable> {
+  const credited = new Map<string, Prisma.Decimal>();
+  for (const cn of creditNotes) {
+    for (const l of cn.lines) {
+      if (!l.creditsLineId) continue;
+      credited.set(l.creditsLineId, (credited.get(l.creditsLineId) ?? ZERO).plus(l.quantity));
+    }
+  }
+
+  const out = new Map<string, Creditable>();
+  for (const l of lines) {
+    const got = credited.get(l.id) ?? ZERO;
+    out.set(l.id, {
+      invoiced: l.quantity,
+      credited: got,
+      // Clamped for the same reason `receivableOf` clamps: a hand-edited row
+      // shouldn't surface a negative that reads as "owed back".
+      remaining: Prisma.Decimal.max(l.quantity.minus(got), ZERO),
+    });
+  }
+  return out;
+}
+
+// Sum of every VALIDATED credit note against an invoice — the amount that has
+// come off what's owed. Derived, never stored.
+export function creditedTotal(creditNotes: { status: string; total: Prisma.Decimal }[]) {
+  return creditNotes
+    .filter((c) => c.status === "VALIDATED")
+    .reduce((s, c) => s.plus(c.total), ZERO);
+}
+
+export type CreditableRow = {
+  lineId: string;
+  productId: string | null;
+  description: string;
+  unitPrice: string;
+  discountPct: string;
+  taxRate: string;
+  invoiced: string;
+  credited: string;
+  remaining: string;
+};
+
+// Per-line creditable quantities for the credit-note builder, serialized.
+export async function getInvoiceCreditables(invoiceId: string): Promise<CreditableRow[]> {
+  await enforce("invoices:read");
+  const invoice = await prisma.invoice.findUnique({
+    where: { id: invoiceId },
+    include: {
+      lines: true,
+      creditNotes: { where: { status: "VALIDATED" }, include: { lines: true } },
+    },
+  });
+  if (!invoice) return [];
+  const progress = creditableOf(invoice.lines, invoice.creditNotes);
+  return invoice.lines.map((l) => {
+    const p = progress.get(l.id)!;
+    return {
+      lineId: l.id,
+      productId: l.productId,
+      description: l.description,
+      unitPrice: decimalToString(l.unitPrice),
+      discountPct: decimalToString(l.discountPct),
+      taxRate: decimalToString(l.taxRate),
+      invoiced: decimalToString(p.invoiced),
+      credited: decimalToString(p.credited),
+      remaining: decimalToString(p.remaining),
+    };
+  });
+}
+
+// Build a DRAFT credit note against a validated invoice. No side effects yet —
+// the ledger and stock legs fire at validation, mirroring the invoice flow.
+export async function createCreditNote(input: CreditNoteInput) {
+  await enforce("invoices:create");
+  const user = await getCurrentUser();
+  return prisma.$transaction(async (tx) => {
+    const invoice = await tx.invoice.findUnique({
+      where: { id: input.invoiceId },
+      include: {
+        lines: true,
+        creditNotes: { where: { status: "VALIDATED" }, include: { lines: true } },
+      },
+    });
+    if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
+    // A draft has posted nothing to reverse, a cancelled document is already
+    // void, and crediting a credit note is a loop with no meaning.
+    if (invoice.type !== "INVOICE") throw new InvoiceError("NOT_CREDITABLE");
+    if (invoice.status === "DRAFT" || invoice.status === "CANCELLED") {
+      throw new InvoiceError("NOT_CREDITABLE");
+    }
+
+    const progress = creditableOf(invoice.lines, invoice.creditNotes);
+    if ([...progress.values()].every((p) => p.remaining.lessThanOrEqualTo(0))) {
+      throw new InvoiceError("NOTHING_TO_CREDIT");
+    }
+
+    const lineById = new Map(invoice.lines.map((l) => [l.id, l]));
+    let subtotal = ZERO;
+    let taxTotal = ZERO;
+    const lines = input.lines
+      .filter((p) => dec(p.quantity).greaterThan(0))
+      .map((pick) => {
+        const src = lineById.get(pick.invoiceLineId);
+        // Naming a line that isn't on this invoice, or crediting more of it than
+        // is left, are the same class of mistake as an over-receipt.
+        if (!src) throw new InvoiceError("CREDIT_MISMATCH");
+        const qty = dec(pick.quantity);
+        if (qty.greaterThan(progress.get(src.id)!.remaining)) {
+          throw new InvoiceError("CREDIT_MISMATCH");
+        }
+        // Goods can only go back on a shelf if they're a catalog product; a
+        // free-text line has nothing to restock.
+        if (input.returnToStock && src.productId && !pick.warehouseId) {
+          throw new InvoiceError("WAREHOUSE_REQUIRED");
+        }
+
+        // Price, discount and tax are copied from the original line, never
+        // re-entered — a credit must reverse at the rate actually charged.
+        const amt = lineAmounts(qty, src.unitPrice, src.discountPct, src.taxRate);
+        subtotal = subtotal.plus(amt.lineSubtotal);
+        taxTotal = taxTotal.plus(amt.lineTax);
+        return {
+          creditsLineId: src.id,
+          warehouseId: input.returnToStock ? pick.warehouseId ?? null : null,
+          productId: src.productId,
+          description: src.description,
+          quantity: qty,
+          unitPrice: src.unitPrice,
+          discountPct: src.discountPct,
+          taxRate: src.taxRate,
+          ...amt,
+        };
+      });
+    if (lines.length === 0) throw new InvoiceError("NO_LINES");
+
+    const isSale = invoice.direction === "SALE";
+    const ref = await nextRef(tx, "invoice", isSale ? "CN" : "VC");
+
+    return tx.invoice.create({
+      data: {
+        ref,
+        direction: invoice.direction,
+        type: "CREDIT_NOTE",
+        status: "DRAFT",
+        creditsInvoiceId: invoice.id,
+        returnToStock: input.returnToStock,
+        customerId: invoice.customerId,
+        currency: invoice.currency,
+        subtotal: money(subtotal),
+        taxTotal: money(taxTotal),
+        total: money(subtotal.plus(taxTotal)),
+        note: input.note ?? null,
+        userId: user?.id ?? null,
+        lines: { create: lines },
+      },
+      include: invoiceInclude,
+    });
+  });
+}
+
+// DRAFT → VALIDATED for a credit note. The side-effect hinge: reverses the
+// balance and, if the goods came back, moves the stock.
+export async function validateCreditNote(id: string) {
+  await enforce("invoices:validate");
+  const user = await getCurrentUser();
+  return prisma.$transaction(async (tx) => {
+    const note = await tx.invoice.findUnique({ where: { id }, include: { lines: true } });
+    if (!note) throw new InvoiceError("INVOICE_NOT_FOUND");
+    if (note.type !== "CREDIT_NOTE") throw new InvoiceError("NOT_CREDITABLE");
+    if (note.status !== "DRAFT") throw new InvoiceError("INVOICE_NOT_DRAFT");
+
+    let subtotal = ZERO;
+    let taxTotal = ZERO;
+    for (const l of note.lines) {
+      subtotal = subtotal.plus(l.lineSubtotal);
+      taxTotal = taxTotal.plus(l.lineTax);
+    }
+    const total = money(subtotal.plus(taxTotal));
+    const isSale = note.direction === "SALE";
+    // Own sequence, SALE only — a purchase credit note is the VENDOR's document,
+    // recorded not issued, exactly like a vendor bill.
+    const number = isSale ? await nextInvoiceNumber(tx, "CN") : null;
+
+    const updated = await tx.invoice.update({
+      where: { id },
+      data: {
+        status: "VALIDATED",
+        number,
+        subtotal: money(subtotal),
+        taxTotal: money(taxTotal),
+        total,
+        validatedAt: new Date(),
+      },
+    });
+
+    // آجل leg: the balance comes DOWN by the credited amount. ADJUSTMENT, not
+    // SETTLEMENT — no cash was involved, which is what SETTLEMENT records.
+    // NOTE: postCreditEntry refuses to drive a balance below zero, so crediting
+    // an already-settled invoice throws OVER_SETTLEMENT. That is the honest
+    // consequence of offset-only credit notes: with nothing left owing there is
+    // nothing to offset, and handing money back would need a cash refund.
+    if (total.greaterThan(0)) {
+      await postCreditEntry(tx, {
+        counterpartyId: note.customerId,
+        currency: note.currency,
+        direction: isSale ? "RECEIVABLE" : "PAYABLE",
+        type: "ADJUSTMENT",
+        amountDelta: total.negated(),
+        sourceType: "CREDIT_NOTE",
+        sourceId: note.id,
+        description: `Credit note ${number ?? note.ref}`,
+        userId: user?.id ?? null,
+      });
+    }
+
+    // Stock leg: a sale return comes back IN, a purchase return goes back OUT
+    // (which can fail on INSUFFICIENT_STOCK and roll the whole thing back).
+    if (note.returnToStock) {
+      for (const l of note.lines) {
+        if (!l.productId || !l.warehouseId) continue; // free-text lines hold no stock
+        await applyMovement(tx, {
+          productId: l.productId,
+          warehouseId: l.warehouseId,
+          type: isSale ? "SALE_RETURN_IN" : "PURCHASE_RETURN_OUT",
+          qtyDelta: isSale ? l.quantity : l.quantity.negated(),
+          sourceType: "CREDIT_NOTE",
+          sourceId: note.id,
+          userId: user?.id ?? null,
+        });
+      }
+    }
+    return updated;
   });
 }
 
@@ -1804,10 +2137,15 @@ async function nextRef(
   return computeNextRef(prefix, last?.ref);
 }
 
-// Permanent, year-scoped invoice number: INV-2026-0001. The `@unique` on
-// `number` is the backstop against a race inside the validation transaction.
-async function nextInvoiceNumber(tx: Prisma.TransactionClient): Promise<string> {
-  const prefix = `INV-${new Date().getFullYear()}-`;
+// Permanent, year-scoped document number: INV-2026-0001, or CN-2026-0001 for a
+// credit note (its own sequence — a credit note must never consume an invoice
+// number). The `@unique` on `number` is the backstop against a race inside the
+// validation transaction.
+async function nextInvoiceNumber(
+  tx: Prisma.TransactionClient,
+  series = "INV",
+): Promise<string> {
+  const prefix = `${series}-${new Date().getFullYear()}-`;
   const last = await tx.invoice.findFirst({
     where: { number: { startsWith: prefix } },
     orderBy: { number: "desc" },

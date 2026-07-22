@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Printer } from "lucide-react";
+import { ArrowLeft, Printer, Undo2 } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
 import { getInvoiceById, getPaymentAccounts } from "@/modules/invoices/queries";
 import { VendorInvoiceValidateDialog } from "@/modules/invoices/components/vendor-invoice-validate-dialog";
 import { PayVendorDialog } from "@/modules/invoices/components/pay-vendor-dialog";
+import { CreditNoteValidateDialog } from "@/modules/invoices/components/credit-note-validate-dialog";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
@@ -40,10 +41,25 @@ export default async function VendorInvoiceDetailPage({
   const dict = await getDictionary(locale);
   const t = dict.purchases.invoiceDetail;
 
-  const remaining = invoice.total.minus(invoice.paidAmount);
+  // Credit notes are Invoice rows too, so this page renders both.
+  const isCreditNote = invoice.type === "CREDIT_NOTE";
+  const validCredits = invoice.creditNotes.filter((c) => c.status === "VALIDATED");
+  const credited = validCredits.reduce((s, c) => s + Number(c.total), 0);
+
+  const remaining = validCredits.reduce(
+    (s, c) => s.minus(c.total),
+    invoice.total.minus(invoice.paidAmount),
+  );
   const isDraft = invoice.status === "DRAFT";
   const payable =
-    (invoice.status === "VALIDATED" || invoice.status === "PARTIALLY_PAID") && remaining.greaterThan(0);
+    !isCreditNote &&
+    (invoice.status === "VALIDATED" || invoice.status === "PARTIALLY_PAID") &&
+    remaining.greaterThan(0);
+  const canCredit =
+    !isCreditNote &&
+    !isDraft &&
+    invoice.status !== "CANCELLED" &&
+    credited < Number(invoice.total);
 
   const payAccounts = canUpdate && payable ? await getPaymentAccounts(invoice.currency) : [];
 
@@ -69,6 +85,9 @@ export default async function VendorInvoiceDetailPage({
             <Badge variant={STATUS_VARIANT[invoice.status]}>
               {dict.purchases.list.status[invoice.status]}
             </Badge>
+            {isCreditNote && (
+              <Badge variant="destructive">{dict.invoices.creditNote.badge}</Badge>
+            )}
           </div>
           <p className="font-mono text-xs text-muted-foreground">
             {invoice.ref}
@@ -78,11 +97,41 @@ export default async function VendorInvoiceDetailPage({
                 {t.vendorRefLabel}: {invoice.vendorRef}
               </>
             )}
+            {invoice.credits && (
+              <>
+                {" · "}
+                {dict.invoices.creditNote.credits}:{" "}
+                <Link
+                  href={`/invoices/purchases/${invoice.credits.id}`}
+                  className="hover:underline"
+                >
+                  {invoice.credits.vendorRef ?? invoice.credits.ref}
+                </Link>
+              </>
+            )}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          {isDraft && canValidate && <VendorInvoiceValidateDialog invoiceId={invoice.id} />}
+          {isDraft &&
+            canValidate &&
+            (isCreditNote ? (
+              <CreditNoteValidateDialog
+                creditNoteId={invoice.id}
+                returnToStock={invoice.returnToStock}
+              />
+            ) : (
+              <VendorInvoiceValidateDialog invoiceId={invoice.id} />
+            ))}
+          {canUpdate && canCredit && (
+            <Link
+              href={`/invoices/purchases/${invoice.id}/credit`}
+              className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+            >
+              <Undo2 />
+              {dict.invoices.creditNote.create}
+            </Link>
+          )}
           {canUpdate && payable && (
             <PayVendorDialog
               invoiceId={invoice.id}
@@ -116,9 +165,45 @@ export default async function VendorInvoiceDetailPage({
         <Stat label={t.subtotal} value={formatMoney(invoice.subtotal, invoice.currency, locale)} />
         <Stat label={t.tax} value={formatMoney(invoice.taxTotal, invoice.currency, locale)} />
         <Stat label={t.total} value={formatMoney(invoice.total, invoice.currency, locale)} />
-        <Stat label={t.paid} value={formatMoney(invoice.paidAmount, invoice.currency, locale)} />
-        <Stat label={t.remaining} value={formatMoney(remaining, invoice.currency, locale)} />
+        {!isCreditNote && (
+          <>
+            <Stat label={t.paid} value={formatMoney(invoice.paidAmount, invoice.currency, locale)} />
+            {credited > 0 && (
+              <Stat
+                label={dict.invoices.creditNote.credited}
+                value={formatMoney(credited, invoice.currency, locale)}
+              />
+            )}
+            <Stat label={t.remaining} value={formatMoney(remaining, invoice.currency, locale)} />
+          </>
+        )}
       </div>
+
+      {invoice.creditNotes.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold">{dict.invoices.creditNote.listTitle}</h2>
+          <ul className="divide-y divide-foreground/5 rounded-lg ring-1 ring-foreground/10">
+            {invoice.creditNotes.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                <Link
+                  href={`/invoices/purchases/${c.id}`}
+                  className="font-mono text-xs hover:underline"
+                >
+                  {c.ref}
+                </Link>
+                <span className="flex items-center gap-3">
+                  <Badge variant={c.status === "VALIDATED" ? "secondary" : "outline"}>
+                    {dict.purchases.list.status[c.status]}
+                  </Badge>
+                  <span className="tabular-nums text-emerald-600 dark:text-emerald-500">
+                    -{formatMoney(c.total, invoice.currency, locale)}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
         <table className="w-full text-sm">

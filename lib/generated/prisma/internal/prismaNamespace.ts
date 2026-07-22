@@ -3842,8 +3842,11 @@ export const InvoiceScalarFieldEnum = {
   number: 'number',
   vendorRef: 'vendorRef',
   direction: 'direction',
+  type: 'type',
   status: 'status',
   orderId: 'orderId',
+  creditsInvoiceId: 'creditsInvoiceId',
+  returnToStock: 'returnToStock',
   customerId: 'customerId',
   currency: 'currency',
   subtotal: 'subtotal',
@@ -3865,6 +3868,8 @@ export type InvoiceScalarFieldEnum = (typeof InvoiceScalarFieldEnum)[keyof typeo
 export const InvoiceLineScalarFieldEnum = {
   id: 'id',
   invoiceId: 'invoiceId',
+  creditsLineId: 'creditsLineId',
+  warehouseId: 'warehouseId',
   productId: 'productId',
   description: 'description',
   quantity: 'quantity',
@@ -4430,6 +4435,20 @@ export type EnumOrderStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$Pris
  * Reference to a field of type 'OrderStatus[]'
  */
 export type ListEnumOrderStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'OrderStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'InvoiceType'
+ */
+export type EnumInvoiceTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'InvoiceType'>
+    
+
+
+/**
+ * Reference to a field of type 'InvoiceType[]'
+ */
+export type ListEnumInvoiceTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'InvoiceType[]'>
     
 
 

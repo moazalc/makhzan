@@ -75,6 +75,8 @@ enum StockMovementType {
   SALE_OUT // sold to a customer
   TRANSFER_IN // arrived via an inter-warehouse transfer
   TRANSFER_OUT // left via an inter-warehouse transfer
+  SALE_RETURN_IN // a customer sent goods back (credit note, source "CREDIT_NOTE")
+  PURCHASE_RETURN_OUT // goods sent back to a vendor (credit note, source "CREDIT_NOTE")
   ADJUSTMENT // manual correction (damage, loss, recount)
 }
 
