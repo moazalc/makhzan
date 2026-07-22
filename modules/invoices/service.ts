@@ -29,8 +29,8 @@ export class InvoiceError extends Error {
       | "OVER_PAYMENT"
       | "NOT_A_VENDOR" // the picked third party isn't flagged isVendor
       | "VENDOR_REF_REQUIRED" // a vendor invoice must carry the vendor's own invoice number
-      | "ALREADY_RECEIVED" // the purchase order already has a goods receipt
-      | "RECEIPT_MISMATCH" // received qty ≠ ordered qty for some product
+      | "ALREADY_RECEIVED" // nothing outstanding — the PO is fully received
+      | "RECEIPT_MISMATCH" // received qty exceeds the outstanding qty for some product
       | "NO_RECEIVABLE_LINES", // the PO has no product lines to receive
   ) {
     super(code);
@@ -368,11 +368,76 @@ export async function listPaymentAccounts(currency: Currency) {
   });
 }
 
+// Every active account, for the multi-invoice payment screen. The currency isn't
+// known until the party's invoices load, so the filtering happens on the client
+// against `currency` here rather than in the query (see listPaymentAccounts,
+// which is the pre-filtered single-invoice case).
+export async function listAllPaymentAccounts() {
+  await enforce("invoices:read");
+  return prisma.bankAccount.findMany({
+    where: { status: "ACTIVE" },
+    orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+    select: { id: true, ref: true, name: true, currency: true },
+  });
+}
+
+// Open (validated, not fully paid) documents for one party, serialized for the
+// allocation screen — it runs on the client, so nothing Decimal may survive.
+// `remaining` is precomputed here so the client never re-derives money.
+export type OpenInvoiceRow = {
+  id: string;
+  ref: string;
+  label: string; // our number on a sale, the vendor's own ref on a purchase
+  currency: Currency;
+  date: string;
+  total: string;
+  paid: string;
+  remaining: string;
+};
+
+export async function listOpenInvoices(
+  partyId: string,
+  direction: "SALE" | "PURCHASE",
+): Promise<OpenInvoiceRow[]> {
+  await enforce("invoices:read");
+  const rows = await prisma.invoice.findMany({
+    where: {
+      customerId: partyId,
+      direction,
+      status: { in: ["VALIDATED", "PARTIALLY_PAID"] },
+    },
+    orderBy: { date: "asc" },
+    select: {
+      id: true,
+      ref: true,
+      number: true,
+      vendorRef: true,
+      currency: true,
+      total: true,
+      paidAmount: true,
+      date: true,
+    },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    ref: r.ref,
+    label: (direction === "PURCHASE" ? r.vendorRef : r.number) ?? r.ref,
+    currency: r.currency,
+    date: r.date.toISOString(),
+    total: decimalToString(r.total),
+    paid: decimalToString(r.paidAmount),
+    remaining: decimalToString(money(r.total.minus(r.paidAmount))),
+  }));
+}
+
 const orderInclude = {
   customer: { select: { id: true, code: true, name: true } },
   lines: true,
   invoice: { select: { id: true, ref: true, number: true, status: true } },
-  receipt: { select: { id: true, ref: true, receivedAt: true } },
+  receipts: {
+    select: { id: true, ref: true, receivedAt: true, status: true },
+    orderBy: { createdAt: "asc" },
+  },
 } satisfies Prisma.OrderInclude;
 
 export type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
@@ -475,6 +540,40 @@ export async function listInvoices(
 export async function getInvoice(id: string) {
   await enforce("invoices:read");
   return prisma.invoice.findUnique({ where: { id }, include: invoiceInclude });
+}
+
+// Everything the printable document needs in one read: the invoice with its
+// lines, the counterparty's full postal identity (the list `customer` select is
+// deliberately thin), and the company profile for the letterhead. Read directly
+// rather than through the organization module so one page render is one round of
+// queries and printing never depends on `organization:read`.
+export async function getInvoiceForPrint(id: string) {
+  await enforce("invoices:read");
+  const [invoice, org] = await Promise.all([
+    prisma.invoice.findUnique({
+      where: { id },
+      include: {
+        lines: true,
+        delivery: { select: { ref: true, deliveredAt: true } },
+        customer: {
+          select: {
+            code: true,
+            name: true,
+            email: true,
+            phone: true,
+            addressLine1: true,
+            addressLine2: true,
+            city: true,
+            state: true,
+            postalCode: true,
+            country: true,
+          },
+        },
+      },
+    }),
+    prisma.organization.findUnique({ where: { id: "org" } }),
+  ]);
+  return invoice ? { invoice, org } : null;
 }
 
 // ===========================================================================
@@ -1046,9 +1145,93 @@ export async function createInvoiceFromPO(orderId: string) {
   });
 }
 
+// What a purchase order still owes, per product. This is the single definition of
+// "received": ordered qty minus everything VALIDATED receipts have already brought
+// in. Nothing is stored — no flag, no PO status change — so a short-shipped order
+// simply keeps a positive `remaining` until someone receives the rest.
+// `unitCost` is the PO's net unit price (after discount, before tax), the figure
+// fed to the weighted-average cost update; it's identical for every instalment.
+type Receivable = {
+  ordered: Prisma.Decimal;
+  received: Prisma.Decimal;
+  remaining: Prisma.Decimal;
+  unitCost: Prisma.Decimal;
+};
+
+// Exported for unit testing — it is pure, and it is the definition the whole
+// partial-receipt flow rests on. Not intended for use outside this module.
+export function receivableOf(
+  lines: { productId: string | null; quantity: Prisma.Decimal; unitPrice: Prisma.Decimal; discountPct: Prisma.Decimal; taxRate: Prisma.Decimal }[],
+  receipts: { lines: { productId: string; quantity: Prisma.Decimal }[] }[],
+): Map<string, Receivable> {
+  const ordered = new Map<string, { qty: Prisma.Decimal; net: Prisma.Decimal }>();
+  for (const l of lines) {
+    if (!l.productId) continue;
+    const amt = lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate);
+    const cur = ordered.get(l.productId) ?? { qty: ZERO, net: ZERO };
+    ordered.set(l.productId, {
+      qty: cur.qty.plus(l.quantity),
+      net: cur.net.plus(amt.lineSubtotal),
+    });
+  }
+
+  const received = new Map<string, Prisma.Decimal>();
+  for (const r of receipts) {
+    for (const l of r.lines) {
+      received.set(l.productId, (received.get(l.productId) ?? ZERO).plus(l.quantity));
+    }
+  }
+
+  const out = new Map<string, Receivable>();
+  for (const [productId, o] of ordered) {
+    const got = received.get(productId) ?? ZERO;
+    out.set(productId, {
+      ordered: o.qty,
+      received: got,
+      // clamped: an over-receipt can't exist through the service, but a hand-edited
+      // row shouldn't produce a negative outstanding that reads as "owed back".
+      remaining: Prisma.Decimal.max(o.qty.minus(got), ZERO),
+      unitCost: o.qty.isZero() ? ZERO : money(o.net.dividedBy(o.qty)),
+    });
+  }
+  return out;
+}
+
+// Per-product receiving progress for a purchase order, serialized for the UI
+// (Decimals → strings, so nothing Decimal crosses the RSC boundary). Drives both
+// the receive screen's outstanding column and the PO detail progress badge.
+export type ReceivableRow = {
+  productId: string;
+  label: string;
+  ordered: string;
+  received: string;
+  remaining: string;
+};
+
+export async function getOrderReceivables(orderId: string): Promise<ReceivableRow[]> {
+  await enforce("invoices:read");
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: { lines: true, receipts: { where: { status: "VALIDATED" }, include: { lines: true } } },
+  });
+  if (!order) return [];
+  // First line mentioning a product supplies its label (the OrderLine snapshot).
+  const labelOf = new Map<string, string>();
+  for (const l of order.lines) {
+    if (l.productId && !labelOf.has(l.productId)) labelOf.set(l.productId, l.description);
+  }
+  return [...receivableOf(order.lines, order.receipts)].map(([productId, r]) => ({
+    productId,
+    label: labelOf.get(productId) ?? productId,
+    ordered: r.ordered.toString(),
+    received: r.received.toString(),
+    remaining: r.remaining.toString(),
+  }));
+}
+
 // Stage 1b — Receipt (استلام). Receive a CONFIRMED purchase order's goods into
-// warehouses. All-at-once (received qty per product must equal the ordered qty),
-// split across warehouses. Writes one PURCHASE_IN movement per line and updates
+// warehouses. Partial: each instalment may cover any subset of what's still
+// outstanding, split across warehouses. Writes one PURCHASE_IN movement per line and updates
 // each product's `costPrice` by a MOVING WEIGHTED AVERAGE:
 //
 //   newCost = (qtyOnHand · oldCost + qtyReceived · purchaseCost)
@@ -1057,50 +1240,41 @@ export async function createInvoiceFromPO(orderId: string) {
 //
 // `purchaseCost` is the PO line's net unit price (after discount, before tax).
 // Receiving is allowed BEFORE the invoice arrives, so it hangs off the PO and leaves
-// it CONFIRMED — the vendor invoice can still be recorded afterwards. The `receipt`
-// 1:1 relation guards against receiving the same PO twice.
+// it CONFIRMED — the vendor invoice can still be recorded afterwards. Over-receipt
+// is what's guarded against now (see `receivableOf`), not a second receipt.
 export async function receivePurchaseOrder(input: ReceiptInput) {
   await enforce("invoices:update");
   const user = await getCurrentUser();
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
       where: { id: input.orderId },
-      include: { lines: true, receipt: { select: { id: true } } },
+      include: { lines: true, receipts: { where: { status: "VALIDATED" }, include: { lines: true } } },
     });
     if (!order || order.direction !== "PURCHASE") throw new InvoiceError("ORDER_NOT_FOUND");
     if (order.status !== "CONFIRMED") throw new InvoiceError("ORDER_NOT_CONFIRMED");
-    if (order.receipt) throw new InvoiceError("ALREADY_RECEIVED");
 
-    // Ordered qty + net purchase amount per distinct product (free-text lines,
-    // productId null, aren't received). The per-unit cost basis = net / qty.
-    const ordered = new Map<string, { qty: Prisma.Decimal; net: Prisma.Decimal }>();
-    for (const l of order.lines) {
-      if (!l.productId) continue;
-      const amt = lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate);
-      const cur = ordered.get(l.productId) ?? { qty: ZERO, net: ZERO };
-      ordered.set(l.productId, {
-        qty: cur.qty.plus(l.quantity),
-        net: cur.net.plus(amt.lineSubtotal),
-      });
-    }
-    if (ordered.size === 0) throw new InvoiceError("NO_RECEIVABLE_LINES");
+    // Ordered / already-received / outstanding per product. Free-text lines
+    // (productId null) aren't received. The per-unit cost basis = net / qty.
+    const outstanding = receivableOf(order.lines, order.receipts);
+    if (outstanding.size === 0) throw new InvoiceError("NO_RECEIVABLE_LINES");
+    // Nothing left on any product → the PO is done (there is no "received" flag;
+    // completion is derived, so this is the only place it's asserted).
+    if ([...outstanding.values()].every((o) => o.remaining.lessThanOrEqualTo(0)))
+      throw new InvoiceError("ALREADY_RECEIVED");
 
-    // Picks must cover every ordered product, exactly (all-at-once).
+    // Picks may cover any subset of the outstanding products (partial receipt),
+    // but may never exceed what's still owed, nor name a product not on the PO.
     const picked = new Map<string, Prisma.Decimal>();
     for (const line of input.lines) {
       picked.set(line.productId, (picked.get(line.productId) ?? ZERO).plus(dec(line.quantity)));
     }
-    if (picked.size !== ordered.size) throw new InvoiceError("RECEIPT_MISMATCH");
-    for (const [productId, o] of ordered) {
-      const got = picked.get(productId);
-      if (!got || !got.equals(o.qty)) throw new InvoiceError("RECEIPT_MISMATCH");
+    for (const [productId, got] of picked) {
+      const o = outstanding.get(productId);
+      if (!o || got.greaterThan(o.remaining)) throw new InvoiceError("RECEIPT_MISMATCH");
     }
 
     // Net purchase cost per unit, per product (rounded to money precision).
-    const unitCostOf = (productId: string) => {
-      const o = ordered.get(productId)!;
-      return o.qty.isZero() ? ZERO : money(o.net.dividedBy(o.qty));
-    };
+    const unitCostOf = (productId: string) => outstanding.get(productId)!.unitCost;
 
     const ref = await nextRef(tx, "receipt", "GR");
     const receipt = await tx.receipt.create({
@@ -1124,8 +1298,10 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     });
 
     // Moving weighted-average cost. `qtyOnHand` is the total across ALL warehouses
-    // BEFORE this receipt; read it (and the old cost) up front, then update.
-    const productIds = [...ordered.keys()];
+    // BEFORE this receipt; read it (and the old cost) up front, then update. Only
+    // the products on THIS receipt are re-costed, by the qty THIS receipt brings in
+    // — a later instalment blends again against the stock this one just added.
+    const productIds = [...picked.keys()];
     const [onHandRows, products] = await Promise.all([
       tx.stockLevel.groupBy({
         by: ["productId"],
@@ -1141,7 +1317,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     const oldCostOf = new Map(products.map((p) => [p.id, p.costPrice]));
 
     for (const productId of productIds) {
-      const recvQty = ordered.get(productId)!.qty;
+      const recvQty = picked.get(productId)!;
       const unitCost = unitCostOf(productId);
       const qtyOnHand = onHandOf.get(productId) ?? ZERO;
       const oldCost = oldCostOf.get(productId) ?? null;
@@ -1309,6 +1485,293 @@ export async function payVendor(input: PaymentInput) {
     }
     return cashTxn;
   });
+}
+
+// ===========================================================================
+// Stock documents — deliveries (إذن تسليم) and goods receipts (استلام).
+//
+// Both are the PHYSICAL leg of a flow whose money leg lives on an Invoice, and
+// both hold LOOSE product/warehouse ids (snapshot discipline — no FK), so their
+// display names can't be joined and are resolved here in one extra round.
+// The two are normalized onto one shape (`PrintableStockDoc`) so a single
+// document component prints a delivery note and a goods receipt note alike.
+// Everything is serialized to strings: no Decimal crosses the RSC boundary.
+// ===========================================================================
+
+export const RECEIPT_SORTABLE = ["ref", "receivedAt", "createdAt"] as const;
+
+const receiptInclude = {
+  lines: true,
+  order: {
+    select: {
+      id: true,
+      ref: true,
+      currency: true,
+      customer: { select: { id: true, code: true, name: true } },
+    },
+  },
+} satisfies Prisma.ReceiptInclude;
+
+export type ReceiptRow = Prisma.ReceiptGetPayload<{ include: typeof receiptInclude }>;
+// The list row adds the computed line count and value (qty · unitCost), as
+// strings — the same treatment OrderListRow gives its total.
+export type ReceiptListRow = ReceiptRow & {
+  itemCount: number;
+  totalQty: string;
+  totalValue: string;
+};
+
+function receiptValue(lines: ReceiptRow["lines"]): Prisma.Decimal {
+  return lines.reduce((sum, l) => sum.plus(l.quantity.times(l.unitCost)), ZERO);
+}
+
+export async function listReceipts(params: ListParams) {
+  await enforce("invoices:read");
+  const where: Prisma.ReceiptWhereInput = {};
+  if (params.q) {
+    where.OR = [
+      { ref: { contains: params.q, mode: "insensitive" } },
+      { order: { ref: { contains: params.q, mode: "insensitive" } } },
+      { order: { customer: { name: { contains: params.q, mode: "insensitive" } } } },
+    ];
+  }
+  const orderBy: Prisma.ReceiptOrderByWithRelationInput = params.sort
+    ? { [params.sort.field]: params.sort.dir }
+    : { createdAt: "desc" };
+
+  const [raw, total] = await prisma.$transaction([
+    prisma.receipt.findMany({
+      where,
+      orderBy,
+      skip: offset(params),
+      take: params.pageSize,
+      include: receiptInclude,
+    }),
+    prisma.receipt.count({ where }),
+  ]);
+  const rows: ReceiptListRow[] = raw.map((r) => ({
+    ...r,
+    itemCount: r.lines.length,
+    totalQty: r.lines.reduce((s, l) => s.plus(l.quantity), ZERO).toString(),
+    totalValue: money(receiptValue(r.lines)).toString(),
+  }));
+  return { rows, total };
+}
+
+// Names for the loose product/warehouse ids on a stock document's lines.
+async function resolveLabels(productIds: string[], warehouseIds: string[]) {
+  const [products, warehouses] = await Promise.all([
+    prisma.product.findMany({
+      where: { id: { in: [...new Set(productIds)] } },
+      select: { id: true, ref: true, label: true },
+    }),
+    prisma.warehouse.findMany({
+      where: { id: { in: [...new Set(warehouseIds)] } },
+      select: { id: true, ref: true, name: true },
+    }),
+  ]);
+  return {
+    product: new Map(products.map((p) => [p.id, p])),
+    warehouse: new Map(warehouses.map((w) => [w.id, w])),
+  };
+}
+
+// One line of a stock document, fully denormalized for display.
+export type StockDocLine = {
+  id: string;
+  productId: string;
+  productRef: string;
+  description: string;
+  warehouseId: string;
+  warehouse: string;
+  quantity: string;
+  unitCost: string | null; // receipts only — a delivery moves no money
+};
+
+export type ReceiptDetail = {
+  id: string;
+  ref: string;
+  status: "DRAFT" | "VALIDATED";
+  receivedAt: Date | null;
+  createdAt: Date;
+  note: string | null;
+  currency: Currency;
+  order: { id: string; ref: string };
+  vendor: { id: string; code: string; name: string };
+  lines: StockDocLine[];
+  totalValue: string;
+};
+
+export async function getReceipt(id: string): Promise<ReceiptDetail | null> {
+  await enforce("invoices:read");
+  const receipt = await prisma.receipt.findUnique({ where: { id }, include: receiptInclude });
+  if (!receipt) return null;
+
+  // The PO line's snapshot label wins over the live catalog name — the receipt
+  // should read the way the order read when it was placed.
+  const orderLines = await prisma.orderLine.findMany({
+    where: { orderId: receipt.orderId },
+    select: { id: true, productId: true, description: true },
+  });
+  const byLineId = new Map(orderLines.map((l) => [l.id, l.description]));
+  const byProductId = new Map<string, string>();
+  for (const l of orderLines) {
+    if (l.productId && !byProductId.has(l.productId)) byProductId.set(l.productId, l.description);
+  }
+
+  const labels = await resolveLabels(
+    receipt.lines.map((l) => l.productId),
+    receipt.lines.map((l) => l.warehouseId),
+  );
+
+  return {
+    id: receipt.id,
+    ref: receipt.ref,
+    status: receipt.status,
+    receivedAt: receipt.receivedAt,
+    createdAt: receipt.createdAt,
+    note: receipt.note,
+    currency: receipt.order.currency,
+    order: { id: receipt.order.id, ref: receipt.order.ref },
+    vendor: receipt.order.customer,
+    lines: receipt.lines.map((l) => ({
+      id: l.id,
+      productId: l.productId,
+      productRef: labels.product.get(l.productId)?.ref ?? "—",
+      description:
+        (l.orderLineId ? byLineId.get(l.orderLineId) : undefined) ??
+        byProductId.get(l.productId) ??
+        labels.product.get(l.productId)?.label ??
+        l.productId,
+      warehouseId: l.warehouseId,
+      warehouse: labels.warehouse.get(l.warehouseId)?.name ?? "—",
+      quantity: l.quantity.toString(),
+      unitCost: l.unitCost.toString(),
+    })),
+    totalValue: money(receiptValue(receipt.lines)).toString(),
+  };
+}
+
+// --- Printable stock documents ----------------------------------------------
+
+// The postal identity of a counterparty — the list selects are deliberately thin,
+// so the printable reads pull the full block.
+const partySelect = {
+  code: true,
+  name: true,
+  email: true,
+  phone: true,
+  addressLine1: true,
+  addressLine2: true,
+  city: true,
+  state: true,
+  postalCode: true,
+  country: true,
+} satisfies Prisma.ThirdPartySelect;
+
+// DELIVERY and RECEIPT collapsed onto one shape. `sourceRef` is the document the
+// goods were promised on (the invoice for a delivery, the PO for a receipt) —
+// the reference the person holding the paper will be matching against.
+export type PrintableStockDoc = {
+  kind: "DELIVERY" | "RECEIPT";
+  ref: string;
+  date: Date | null;
+  note: string | null;
+  sourceRef: string;
+  party: Prisma.ThirdPartyGetPayload<{ select: typeof partySelect }>;
+  lines: Omit<StockDocLine, "unitCost">[];
+};
+
+export async function getDeliveryForPrint(id: string) {
+  await enforce("invoices:read");
+  const [delivery, org] = await Promise.all([
+    prisma.delivery.findUnique({
+      where: { id },
+      include: {
+        lines: true,
+        invoice: {
+          select: {
+            id: true,
+            ref: true,
+            number: true,
+            lines: { select: { id: true, productId: true, description: true } },
+            customer: { select: partySelect },
+          },
+        },
+      },
+    }),
+    prisma.organization.findUnique({ where: { id: "org" } }),
+  ]);
+  if (!delivery) return null;
+
+  const labels = await resolveLabels(
+    delivery.lines.map((l) => l.productId),
+    delivery.lines.map((l) => l.warehouseId),
+  );
+  const byLineId = new Map(delivery.invoice.lines.map((l) => [l.id, l.description]));
+  const byProductId = new Map<string, string>();
+  for (const l of delivery.invoice.lines) {
+    if (l.productId && !byProductId.has(l.productId)) byProductId.set(l.productId, l.description);
+  }
+
+  const doc: PrintableStockDoc = {
+    kind: "DELIVERY",
+    ref: delivery.ref,
+    date: delivery.deliveredAt,
+    note: delivery.note,
+    sourceRef: delivery.invoice.number ?? delivery.invoice.ref,
+    party: delivery.invoice.customer,
+    lines: delivery.lines.map((l) => ({
+      id: l.id,
+      productId: l.productId,
+      productRef: labels.product.get(l.productId)?.ref ?? "—",
+      description:
+        (l.invoiceLineId ? byLineId.get(l.invoiceLineId) : undefined) ??
+        byProductId.get(l.productId) ??
+        labels.product.get(l.productId)?.label ??
+        l.productId,
+      warehouseId: l.warehouseId,
+      warehouse: labels.warehouse.get(l.warehouseId)?.name ?? "—",
+      quantity: l.quantity.toString(),
+    })),
+  };
+  // The invoice id rides along so the print page can link back — a delivery has
+  // no screen of its own, it's always reached through the invoice it fulfils.
+  return { doc, org, invoiceId: delivery.invoiceId };
+}
+
+export async function getReceiptForPrint(id: string) {
+  await enforce("invoices:read");
+  const [detail, org, receipt] = await Promise.all([
+    getReceipt(id),
+    prisma.organization.findUnique({ where: { id: "org" } }),
+    prisma.receipt.findUnique({
+      where: { id },
+      select: { order: { select: { customer: { select: partySelect } } } },
+    }),
+  ]);
+  if (!detail || !receipt) return null;
+
+  const doc: PrintableStockDoc = {
+    kind: "RECEIPT",
+    ref: detail.ref,
+    date: detail.receivedAt,
+    note: detail.note,
+    sourceRef: detail.order.ref,
+    party: receipt.order.customer,
+    // Cost is our own commercial figure — it has no place on the paper a
+    // warehouse hand signs, so the lines are rebuilt without `unitCost`.
+    lines: detail.lines.map((l) => ({
+      id: l.id,
+      productId: l.productId,
+      productRef: l.productRef,
+      description: l.description,
+      warehouseId: l.warehouseId,
+      warehouse: l.warehouse,
+      quantity: l.quantity,
+    })),
+  };
+  return { doc, org };
 }
 
 // ===========================================================================

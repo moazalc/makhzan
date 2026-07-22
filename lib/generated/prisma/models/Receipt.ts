@@ -235,11 +235,11 @@ export type ReceiptOrderByWithRelationInput = {
 export type ReceiptWhereUniqueInput = Prisma.AtLeast<{
   id?: string
   ref?: string
-  orderId?: string
   AND?: Prisma.ReceiptWhereInput | Prisma.ReceiptWhereInput[]
   OR?: Prisma.ReceiptWhereInput[]
   NOT?: Prisma.ReceiptWhereInput | Prisma.ReceiptWhereInput[]
   status?: Prisma.EnumReceiptStatusFilter<"Receipt"> | $Enums.ReceiptStatus
+  orderId?: Prisma.StringFilter<"Receipt"> | string
   receivedAt?: Prisma.DateTimeNullableFilter<"Receipt"> | Date | string | null
   note?: Prisma.StringNullableFilter<"Receipt"> | string | null
   userId?: Prisma.StringNullableFilter<"Receipt"> | string | null
@@ -247,7 +247,7 @@ export type ReceiptWhereUniqueInput = Prisma.AtLeast<{
   updatedAt?: Prisma.DateTimeFilter<"Receipt"> | Date | string
   order?: Prisma.XOR<Prisma.OrderScalarRelationFilter, Prisma.OrderWhereInput>
   lines?: Prisma.ReceiptLineListRelationFilter
-}, "id" | "ref" | "orderId">
+}, "id" | "ref">
 
 export type ReceiptOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -288,7 +288,7 @@ export type ReceiptCreateInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
-  order: Prisma.OrderCreateNestedOneWithoutReceiptInput
+  order: Prisma.OrderCreateNestedOneWithoutReceiptsInput
   lines?: Prisma.ReceiptLineCreateNestedManyWithoutReceiptInput
 }
 
@@ -314,7 +314,7 @@ export type ReceiptUpdateInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  order?: Prisma.OrderUpdateOneRequiredWithoutReceiptNestedInput
+  order?: Prisma.OrderUpdateOneRequiredWithoutReceiptsNestedInput
   lines?: Prisma.ReceiptLineUpdateManyWithoutReceiptNestedInput
 }
 
@@ -366,9 +366,14 @@ export type ReceiptUncheckedUpdateManyInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
-export type ReceiptNullableScalarRelationFilter = {
-  is?: Prisma.ReceiptWhereInput | null
-  isNot?: Prisma.ReceiptWhereInput | null
+export type ReceiptListRelationFilter = {
+  every?: Prisma.ReceiptWhereInput
+  some?: Prisma.ReceiptWhereInput
+  none?: Prisma.ReceiptWhereInput
+}
+
+export type ReceiptOrderByRelationAggregateInput = {
+  _count?: Prisma.SortOrder
 }
 
 export type ReceiptCountOrderByAggregateInput = {
@@ -412,36 +417,46 @@ export type ReceiptScalarRelationFilter = {
   isNot?: Prisma.ReceiptWhereInput
 }
 
-export type ReceiptCreateNestedOneWithoutOrderInput = {
-  create?: Prisma.XOR<Prisma.ReceiptCreateWithoutOrderInput, Prisma.ReceiptUncheckedCreateWithoutOrderInput>
-  connectOrCreate?: Prisma.ReceiptCreateOrConnectWithoutOrderInput
-  connect?: Prisma.ReceiptWhereUniqueInput
+export type ReceiptCreateNestedManyWithoutOrderInput = {
+  create?: Prisma.XOR<Prisma.ReceiptCreateWithoutOrderInput, Prisma.ReceiptUncheckedCreateWithoutOrderInput> | Prisma.ReceiptCreateWithoutOrderInput[] | Prisma.ReceiptUncheckedCreateWithoutOrderInput[]
+  connectOrCreate?: Prisma.ReceiptCreateOrConnectWithoutOrderInput | Prisma.ReceiptCreateOrConnectWithoutOrderInput[]
+  createMany?: Prisma.ReceiptCreateManyOrderInputEnvelope
+  connect?: Prisma.ReceiptWhereUniqueInput | Prisma.ReceiptWhereUniqueInput[]
 }
 
-export type ReceiptUncheckedCreateNestedOneWithoutOrderInput = {
-  create?: Prisma.XOR<Prisma.ReceiptCreateWithoutOrderInput, Prisma.ReceiptUncheckedCreateWithoutOrderInput>
-  connectOrCreate?: Prisma.ReceiptCreateOrConnectWithoutOrderInput
-  connect?: Prisma.ReceiptWhereUniqueInput
+export type ReceiptUncheckedCreateNestedManyWithoutOrderInput = {
+  create?: Prisma.XOR<Prisma.ReceiptCreateWithoutOrderInput, Prisma.ReceiptUncheckedCreateWithoutOrderInput> | Prisma.ReceiptCreateWithoutOrderInput[] | Prisma.ReceiptUncheckedCreateWithoutOrderInput[]
+  connectOrCreate?: Prisma.ReceiptCreateOrConnectWithoutOrderInput | Prisma.ReceiptCreateOrConnectWithoutOrderInput[]
+  createMany?: Prisma.ReceiptCreateManyOrderInputEnvelope
+  connect?: Prisma.ReceiptWhereUniqueInput | Prisma.ReceiptWhereUniqueInput[]
 }
 
-export type ReceiptUpdateOneWithoutOrderNestedInput = {
-  create?: Prisma.XOR<Prisma.ReceiptCreateWithoutOrderInput, Prisma.ReceiptUncheckedCreateWithoutOrderInput>
-  connectOrCreate?: Prisma.ReceiptCreateOrConnectWithoutOrderInput
-  upsert?: Prisma.ReceiptUpsertWithoutOrderInput
-  disconnect?: Prisma.ReceiptWhereInput | boolean
-  delete?: Prisma.ReceiptWhereInput | boolean
-  connect?: Prisma.ReceiptWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.ReceiptUpdateToOneWithWhereWithoutOrderInput, Prisma.ReceiptUpdateWithoutOrderInput>, Prisma.ReceiptUncheckedUpdateWithoutOrderInput>
+export type ReceiptUpdateManyWithoutOrderNestedInput = {
+  create?: Prisma.XOR<Prisma.ReceiptCreateWithoutOrderInput, Prisma.ReceiptUncheckedCreateWithoutOrderInput> | Prisma.ReceiptCreateWithoutOrderInput[] | Prisma.ReceiptUncheckedCreateWithoutOrderInput[]
+  connectOrCreate?: Prisma.ReceiptCreateOrConnectWithoutOrderInput | Prisma.ReceiptCreateOrConnectWithoutOrderInput[]
+  upsert?: Prisma.ReceiptUpsertWithWhereUniqueWithoutOrderInput | Prisma.ReceiptUpsertWithWhereUniqueWithoutOrderInput[]
+  createMany?: Prisma.ReceiptCreateManyOrderInputEnvelope
+  set?: Prisma.ReceiptWhereUniqueInput | Prisma.ReceiptWhereUniqueInput[]
+  disconnect?: Prisma.ReceiptWhereUniqueInput | Prisma.ReceiptWhereUniqueInput[]
+  delete?: Prisma.ReceiptWhereUniqueInput | Prisma.ReceiptWhereUniqueInput[]
+  connect?: Prisma.ReceiptWhereUniqueInput | Prisma.ReceiptWhereUniqueInput[]
+  update?: Prisma.ReceiptUpdateWithWhereUniqueWithoutOrderInput | Prisma.ReceiptUpdateWithWhereUniqueWithoutOrderInput[]
+  updateMany?: Prisma.ReceiptUpdateManyWithWhereWithoutOrderInput | Prisma.ReceiptUpdateManyWithWhereWithoutOrderInput[]
+  deleteMany?: Prisma.ReceiptScalarWhereInput | Prisma.ReceiptScalarWhereInput[]
 }
 
-export type ReceiptUncheckedUpdateOneWithoutOrderNestedInput = {
-  create?: Prisma.XOR<Prisma.ReceiptCreateWithoutOrderInput, Prisma.ReceiptUncheckedCreateWithoutOrderInput>
-  connectOrCreate?: Prisma.ReceiptCreateOrConnectWithoutOrderInput
-  upsert?: Prisma.ReceiptUpsertWithoutOrderInput
-  disconnect?: Prisma.ReceiptWhereInput | boolean
-  delete?: Prisma.ReceiptWhereInput | boolean
-  connect?: Prisma.ReceiptWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.ReceiptUpdateToOneWithWhereWithoutOrderInput, Prisma.ReceiptUpdateWithoutOrderInput>, Prisma.ReceiptUncheckedUpdateWithoutOrderInput>
+export type ReceiptUncheckedUpdateManyWithoutOrderNestedInput = {
+  create?: Prisma.XOR<Prisma.ReceiptCreateWithoutOrderInput, Prisma.ReceiptUncheckedCreateWithoutOrderInput> | Prisma.ReceiptCreateWithoutOrderInput[] | Prisma.ReceiptUncheckedCreateWithoutOrderInput[]
+  connectOrCreate?: Prisma.ReceiptCreateOrConnectWithoutOrderInput | Prisma.ReceiptCreateOrConnectWithoutOrderInput[]
+  upsert?: Prisma.ReceiptUpsertWithWhereUniqueWithoutOrderInput | Prisma.ReceiptUpsertWithWhereUniqueWithoutOrderInput[]
+  createMany?: Prisma.ReceiptCreateManyOrderInputEnvelope
+  set?: Prisma.ReceiptWhereUniqueInput | Prisma.ReceiptWhereUniqueInput[]
+  disconnect?: Prisma.ReceiptWhereUniqueInput | Prisma.ReceiptWhereUniqueInput[]
+  delete?: Prisma.ReceiptWhereUniqueInput | Prisma.ReceiptWhereUniqueInput[]
+  connect?: Prisma.ReceiptWhereUniqueInput | Prisma.ReceiptWhereUniqueInput[]
+  update?: Prisma.ReceiptUpdateWithWhereUniqueWithoutOrderInput | Prisma.ReceiptUpdateWithWhereUniqueWithoutOrderInput[]
+  updateMany?: Prisma.ReceiptUpdateManyWithWhereWithoutOrderInput | Prisma.ReceiptUpdateManyWithWhereWithoutOrderInput[]
+  deleteMany?: Prisma.ReceiptScalarWhereInput | Prisma.ReceiptScalarWhereInput[]
 }
 
 export type EnumReceiptStatusFieldUpdateOperationsInput = {
@@ -491,39 +506,40 @@ export type ReceiptCreateOrConnectWithoutOrderInput = {
   create: Prisma.XOR<Prisma.ReceiptCreateWithoutOrderInput, Prisma.ReceiptUncheckedCreateWithoutOrderInput>
 }
 
-export type ReceiptUpsertWithoutOrderInput = {
-  update: Prisma.XOR<Prisma.ReceiptUpdateWithoutOrderInput, Prisma.ReceiptUncheckedUpdateWithoutOrderInput>
-  create: Prisma.XOR<Prisma.ReceiptCreateWithoutOrderInput, Prisma.ReceiptUncheckedCreateWithoutOrderInput>
-  where?: Prisma.ReceiptWhereInput
+export type ReceiptCreateManyOrderInputEnvelope = {
+  data: Prisma.ReceiptCreateManyOrderInput | Prisma.ReceiptCreateManyOrderInput[]
+  skipDuplicates?: boolean
 }
 
-export type ReceiptUpdateToOneWithWhereWithoutOrderInput = {
-  where?: Prisma.ReceiptWhereInput
+export type ReceiptUpsertWithWhereUniqueWithoutOrderInput = {
+  where: Prisma.ReceiptWhereUniqueInput
+  update: Prisma.XOR<Prisma.ReceiptUpdateWithoutOrderInput, Prisma.ReceiptUncheckedUpdateWithoutOrderInput>
+  create: Prisma.XOR<Prisma.ReceiptCreateWithoutOrderInput, Prisma.ReceiptUncheckedCreateWithoutOrderInput>
+}
+
+export type ReceiptUpdateWithWhereUniqueWithoutOrderInput = {
+  where: Prisma.ReceiptWhereUniqueInput
   data: Prisma.XOR<Prisma.ReceiptUpdateWithoutOrderInput, Prisma.ReceiptUncheckedUpdateWithoutOrderInput>
 }
 
-export type ReceiptUpdateWithoutOrderInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  ref?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.EnumReceiptStatusFieldUpdateOperationsInput | $Enums.ReceiptStatus
-  receivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  lines?: Prisma.ReceiptLineUpdateManyWithoutReceiptNestedInput
+export type ReceiptUpdateManyWithWhereWithoutOrderInput = {
+  where: Prisma.ReceiptScalarWhereInput
+  data: Prisma.XOR<Prisma.ReceiptUpdateManyMutationInput, Prisma.ReceiptUncheckedUpdateManyWithoutOrderInput>
 }
 
-export type ReceiptUncheckedUpdateWithoutOrderInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  ref?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.EnumReceiptStatusFieldUpdateOperationsInput | $Enums.ReceiptStatus
-  receivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
-  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  lines?: Prisma.ReceiptLineUncheckedUpdateManyWithoutReceiptNestedInput
+export type ReceiptScalarWhereInput = {
+  AND?: Prisma.ReceiptScalarWhereInput | Prisma.ReceiptScalarWhereInput[]
+  OR?: Prisma.ReceiptScalarWhereInput[]
+  NOT?: Prisma.ReceiptScalarWhereInput | Prisma.ReceiptScalarWhereInput[]
+  id?: Prisma.StringFilter<"Receipt"> | string
+  ref?: Prisma.StringFilter<"Receipt"> | string
+  status?: Prisma.EnumReceiptStatusFilter<"Receipt"> | $Enums.ReceiptStatus
+  orderId?: Prisma.StringFilter<"Receipt"> | string
+  receivedAt?: Prisma.DateTimeNullableFilter<"Receipt"> | Date | string | null
+  note?: Prisma.StringNullableFilter<"Receipt"> | string | null
+  userId?: Prisma.StringNullableFilter<"Receipt"> | string | null
+  createdAt?: Prisma.DateTimeFilter<"Receipt"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"Receipt"> | Date | string
 }
 
 export type ReceiptCreateWithoutLinesInput = {
@@ -535,7 +551,7 @@ export type ReceiptCreateWithoutLinesInput = {
   userId?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
-  order: Prisma.OrderCreateNestedOneWithoutReceiptInput
+  order: Prisma.OrderCreateNestedOneWithoutReceiptsInput
 }
 
 export type ReceiptUncheckedCreateWithoutLinesInput = {
@@ -575,7 +591,7 @@ export type ReceiptUpdateWithoutLinesInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  order?: Prisma.OrderUpdateOneRequiredWithoutReceiptNestedInput
+  order?: Prisma.OrderUpdateOneRequiredWithoutReceiptsNestedInput
 }
 
 export type ReceiptUncheckedUpdateWithoutLinesInput = {
@@ -583,6 +599,52 @@ export type ReceiptUncheckedUpdateWithoutLinesInput = {
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumReceiptStatusFieldUpdateOperationsInput | $Enums.ReceiptStatus
   orderId?: Prisma.StringFieldUpdateOperationsInput | string
+  receivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type ReceiptCreateManyOrderInput = {
+  id?: string
+  ref: string
+  status?: $Enums.ReceiptStatus
+  receivedAt?: Date | string | null
+  note?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type ReceiptUpdateWithoutOrderInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumReceiptStatusFieldUpdateOperationsInput | $Enums.ReceiptStatus
+  receivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lines?: Prisma.ReceiptLineUpdateManyWithoutReceiptNestedInput
+}
+
+export type ReceiptUncheckedUpdateWithoutOrderInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumReceiptStatusFieldUpdateOperationsInput | $Enums.ReceiptStatus
+  receivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lines?: Prisma.ReceiptLineUncheckedUpdateManyWithoutReceiptNestedInput
+}
+
+export type ReceiptUncheckedUpdateManyWithoutOrderInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumReceiptStatusFieldUpdateOperationsInput | $Enums.ReceiptStatus
   receivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null

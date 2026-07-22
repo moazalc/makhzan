@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Truck } from "lucide-react";
+import { ArrowLeft, Printer, Truck } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
@@ -99,6 +99,26 @@ export default async function InvoiceDetailPage({
               remaining={remaining.toString()}
               accounts={payAccounts}
             />
+          )}
+          {/* New tab: printing shouldn't cost the user their place in the app. */}
+          <Link
+            href={`/invoices/${invoice.id}/print`}
+            target="_blank"
+            className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+          >
+            <Printer />
+            {dict.invoices.print.print}
+          </Link>
+          {/* The إذن تسليم exists only once the goods have actually gone out. */}
+          {invoice.delivery && (
+            <Link
+              href={`/invoices/deliveries/${invoice.delivery.id}/print`}
+              target="_blank"
+              className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+            >
+              <Truck />
+              {t.viewDelivery}
+            </Link>
           )}
           {invoice.orderId && (
             <Link

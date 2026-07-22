@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Printer } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
@@ -91,6 +91,14 @@ export default async function VendorInvoiceDetailPage({
               accounts={payAccounts}
             />
           )}
+          <Link
+            href={`/invoices/purchases/${invoice.id}/print`}
+            target="_blank"
+            className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+          >
+            <Printer />
+            {dict.invoices.print.print}
+          </Link>
           {invoice.orderId && (
             <Link
               href={`/invoices/purchases/orders/${invoice.orderId}`}

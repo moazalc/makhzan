@@ -35,7 +35,17 @@
       "Read(//home/moaz/.local/share/pipx/venvs/graphifyy/bin/**)",
       "Read(//Users/moaz/.local/share/pipx/**)",
       "Bash(pipx --version)",
-      "WebSearch"
+      "WebSearch",
+      "Bash(pnpm install *)",
+      "Bash(node -e \"const p=require\\('./package.json'\\); console.log\\(JSON.stringify\\({...p.dependencies,...p.devDependencies},null,0\\)\\)\")",
+      "Bash(echo \"=== exit: $? — empty above = clean ===\")",
+      "Bash(git mv *)",
+      "Bash(mv modules/invoices/vendor-bill-columns.tsx modules/invoices/vendor-invoice-columns.tsx)",
+      "Bash(mv modules/invoices/components/vendor-bill-validate-dialog.tsx modules/invoices/components/vendor-invoice-validate-dialog.tsx)",
+      "Bash(sed -i 's#@/modules/invoices/vendor-bill-columns#@/modules/invoices/vendor-invoice-columns#' \"app/\\(app\\)/invoices/purchases/page.tsx\")",
+      "Bash(sed -i 's#@/modules/invoices/components/vendor-bill-validate-dialog#@/modules/invoices/components/vendor-invoice-validate-dialog#' \"app/\\(app\\)/invoices/purchases/[id]/page.tsx\")",
+      "Bash(sed -i 's/the bill currency/the invoice currency/' modules/invoices/components/pay-vendor-dialog.tsx)",
+      "Bash(sed -i 's/Validating a vendor bill/Validating a vendor invoice/' modules/invoices/components/vendor-invoice-validate-dialog.tsx)"
     ]
   }
 }

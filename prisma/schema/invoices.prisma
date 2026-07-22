@@ -62,9 +62,9 @@ model Order {
   note   String?
   userId String? // who created it (audit)
 
-  lines   OrderLine[]
-  invoice Invoice? // 1:1 — the invoice raised from this order (null until invoiced)
-  receipt Receipt? // 1:1 — the goods receipt (PURCHASE only; null until received)
+  lines    OrderLine[]
+  invoice  Invoice? // 1:1 — the invoice raised from this order (null until invoiced)
+  receipts Receipt[] // the goods receipts (PURCHASE only; many — partial deliveries)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -213,10 +213,12 @@ enum ReceiptStatus {
   VALIDATED // stock received, cost updated (terminal)
 }
 
-// The goods receipt (استلام) — the PURCHASE-side mirror of Delivery. Built 1:1
-// from a CONFIRMED purchase order. All-at-once (each product's received qty must
-// equal the ordered qty), but a product may be split across several warehouses.
-// Validating it writes one PURCHASE_IN StockMovement per line and updates each
+// The goods receipt (استلام) — the PURCHASE-side mirror of Delivery. Raised from
+// a CONFIRMED purchase order, MANY per order: vendors ship in instalments, so
+// each drop is its own receipt and a product may be split across warehouses
+// within one. The outstanding qty is DERIVED (ordered − Σ validated receipt
+// lines); there is no "fully received" flag and the PO never changes status.
+// Validating one writes a PURCHASE_IN StockMovement per line and updates each
 // product's `costPrice` by a MOVING WEIGHTED AVERAGE (not last-price). Receiving
 // is allowed BEFORE the vendor invoice arrives, so it hangs off the Order, not the
 // Invoice, and leaves the PO CONFIRMED (the invoice can still be recorded after).
@@ -225,7 +227,7 @@ model Receipt {
   ref    String        @unique // auto "GR0001" (goods receipt)
   status ReceiptStatus @default(DRAFT)
 
-  orderId String @unique // the purchase order it receives (1:1)
+  orderId String // the purchase order it receives (many receipts per order)
   order   Order  @relation(fields: [orderId], references: [id], onDelete: Restrict)
 
   receivedAt DateTime?
@@ -236,6 +238,8 @@ model Receipt {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([orderId])
 }
 
 // One receiving line: this many of a product, INTO this specific warehouse.

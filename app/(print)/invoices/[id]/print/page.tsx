@@ -1,0 +1,34 @@
+import { notFound } from "next/navigation";
+import { getLocale } from "@/lib/i18n/locale";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { getPrintableInvoice } from "@/modules/invoices/queries";
+import { InvoiceDocument } from "@/modules/invoices/components/invoice-document";
+import { PrintToolbar } from "@/modules/invoices/components/print-toolbar";
+
+// Printable customer invoice. The vendor-bill page renders the same document
+// with the same component; only the direction guard and back-link differ.
+export default async function InvoicePrintPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const data = await getPrintableInvoice(id);
+  if (!data || data.invoice.direction !== "SALE") notFound();
+
+  const locale = await getLocale();
+  const dict = await getDictionary(locale);
+
+  return (
+    <>
+      <PrintToolbar backHref={`/invoices/${id}`} />
+      <InvoiceDocument
+        invoice={data.invoice}
+        org={data.org}
+        customer={data.invoice.customer}
+        locale={locale}
+        dict={dict}
+      />
+    </>
+  );
+}

@@ -13,6 +13,14 @@ import {
   listVendorOptions,
   searchPurchasableProducts,
   listUnpaidVendorInvoices,
+  getOrderReceivables,
+  getInvoiceForPrint,
+  listReceipts,
+  getReceipt,
+  getDeliveryForPrint,
+  getReceiptForPrint,
+  listAllPaymentAccounts,
+  listOpenInvoices,
 } from "./service";
 import type { ListParams } from "@/lib/list-params";
 import type { OrderStatus, InvoiceStatus, Currency } from "@/lib/generated/prisma/client";
@@ -80,4 +88,42 @@ export function getPurchasableProductPage(params: { q?: string; page: number; pa
 
 export function getUnpaidVendorInvoices(vendorId: string) {
   return listUnpaidVendorInvoices(vendorId);
+}
+
+// Invoice + counterparty address + company profile, for the printable document.
+export function getPrintableInvoice(id: string) {
+  return getInvoiceForPrint(id);
+}
+
+// Per-product ordered / received / outstanding for a purchase order.
+export function getReceivables(orderId: string) {
+  return getOrderReceivables(orderId);
+}
+
+// --- Stock documents (goods receipts, delivery notes) -----------------------
+
+export function getGoodsReceipts(params: ListParams) {
+  return listReceipts(params);
+}
+
+export function getGoodsReceiptById(id: string) {
+  return getReceipt(id);
+}
+
+export function getPrintableDelivery(id: string) {
+  return getDeliveryForPrint(id);
+}
+
+export function getPrintableReceipt(id: string) {
+  return getReceiptForPrint(id);
+}
+
+// --- Multi-invoice payment --------------------------------------------------
+
+export function getAllPaymentAccounts() {
+  return listAllPaymentAccounts();
+}
+
+export function getOpenInvoices(partyId: string, direction: "SALE" | "PURCHASE") {
+  return listOpenInvoices(partyId, direction);
 }

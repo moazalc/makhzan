@@ -233,7 +233,7 @@ export type OrderWhereInput = {
   customer?: Prisma.XOR<Prisma.ThirdPartyScalarRelationFilter, Prisma.ThirdPartyWhereInput>
   lines?: Prisma.OrderLineListRelationFilter
   invoice?: Prisma.XOR<Prisma.InvoiceNullableScalarRelationFilter, Prisma.InvoiceWhereInput> | null
-  receipt?: Prisma.XOR<Prisma.ReceiptNullableScalarRelationFilter, Prisma.ReceiptWhereInput> | null
+  receipts?: Prisma.ReceiptListRelationFilter
 }
 
 export type OrderOrderByWithRelationInput = {
@@ -251,7 +251,7 @@ export type OrderOrderByWithRelationInput = {
   customer?: Prisma.ThirdPartyOrderByWithRelationInput
   lines?: Prisma.OrderLineOrderByRelationAggregateInput
   invoice?: Prisma.InvoiceOrderByWithRelationInput
-  receipt?: Prisma.ReceiptOrderByWithRelationInput
+  receipts?: Prisma.ReceiptOrderByRelationAggregateInput
 }
 
 export type OrderWhereUniqueInput = Prisma.AtLeast<{
@@ -272,7 +272,7 @@ export type OrderWhereUniqueInput = Prisma.AtLeast<{
   customer?: Prisma.XOR<Prisma.ThirdPartyScalarRelationFilter, Prisma.ThirdPartyWhereInput>
   lines?: Prisma.OrderLineListRelationFilter
   invoice?: Prisma.XOR<Prisma.InvoiceNullableScalarRelationFilter, Prisma.InvoiceWhereInput> | null
-  receipt?: Prisma.XOR<Prisma.ReceiptNullableScalarRelationFilter, Prisma.ReceiptWhereInput> | null
+  receipts?: Prisma.ReceiptListRelationFilter
 }, "id" | "ref">
 
 export type OrderOrderByWithAggregationInput = {
@@ -323,7 +323,7 @@ export type OrderCreateInput = {
   customer: Prisma.ThirdPartyCreateNestedOneWithoutOrdersInput
   lines?: Prisma.OrderLineCreateNestedManyWithoutOrderInput
   invoice?: Prisma.InvoiceCreateNestedOneWithoutOrderInput
-  receipt?: Prisma.ReceiptCreateNestedOneWithoutOrderInput
+  receipts?: Prisma.ReceiptCreateNestedManyWithoutOrderInput
 }
 
 export type OrderUncheckedCreateInput = {
@@ -340,7 +340,7 @@ export type OrderUncheckedCreateInput = {
   updatedAt?: Date | string
   lines?: Prisma.OrderLineUncheckedCreateNestedManyWithoutOrderInput
   invoice?: Prisma.InvoiceUncheckedCreateNestedOneWithoutOrderInput
-  receipt?: Prisma.ReceiptUncheckedCreateNestedOneWithoutOrderInput
+  receipts?: Prisma.ReceiptUncheckedCreateNestedManyWithoutOrderInput
 }
 
 export type OrderUpdateInput = {
@@ -357,7 +357,7 @@ export type OrderUpdateInput = {
   customer?: Prisma.ThirdPartyUpdateOneRequiredWithoutOrdersNestedInput
   lines?: Prisma.OrderLineUpdateManyWithoutOrderNestedInput
   invoice?: Prisma.InvoiceUpdateOneWithoutOrderNestedInput
-  receipt?: Prisma.ReceiptUpdateOneWithoutOrderNestedInput
+  receipts?: Prisma.ReceiptUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateInput = {
@@ -374,7 +374,7 @@ export type OrderUncheckedUpdateInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lines?: Prisma.OrderLineUncheckedUpdateManyWithoutOrderNestedInput
   invoice?: Prisma.InvoiceUncheckedUpdateOneWithoutOrderNestedInput
-  receipt?: Prisma.ReceiptUncheckedUpdateOneWithoutOrderNestedInput
+  receipts?: Prisma.ReceiptUncheckedUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderCreateManyInput = {
@@ -518,18 +518,18 @@ export type OrderUpdateOneWithoutInvoiceNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.OrderUpdateToOneWithWhereWithoutInvoiceInput, Prisma.OrderUpdateWithoutInvoiceInput>, Prisma.OrderUncheckedUpdateWithoutInvoiceInput>
 }
 
-export type OrderCreateNestedOneWithoutReceiptInput = {
-  create?: Prisma.XOR<Prisma.OrderCreateWithoutReceiptInput, Prisma.OrderUncheckedCreateWithoutReceiptInput>
-  connectOrCreate?: Prisma.OrderCreateOrConnectWithoutReceiptInput
+export type OrderCreateNestedOneWithoutReceiptsInput = {
+  create?: Prisma.XOR<Prisma.OrderCreateWithoutReceiptsInput, Prisma.OrderUncheckedCreateWithoutReceiptsInput>
+  connectOrCreate?: Prisma.OrderCreateOrConnectWithoutReceiptsInput
   connect?: Prisma.OrderWhereUniqueInput
 }
 
-export type OrderUpdateOneRequiredWithoutReceiptNestedInput = {
-  create?: Prisma.XOR<Prisma.OrderCreateWithoutReceiptInput, Prisma.OrderUncheckedCreateWithoutReceiptInput>
-  connectOrCreate?: Prisma.OrderCreateOrConnectWithoutReceiptInput
-  upsert?: Prisma.OrderUpsertWithoutReceiptInput
+export type OrderUpdateOneRequiredWithoutReceiptsNestedInput = {
+  create?: Prisma.XOR<Prisma.OrderCreateWithoutReceiptsInput, Prisma.OrderUncheckedCreateWithoutReceiptsInput>
+  connectOrCreate?: Prisma.OrderCreateOrConnectWithoutReceiptsInput
+  upsert?: Prisma.OrderUpsertWithoutReceiptsInput
   connect?: Prisma.OrderWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.OrderUpdateToOneWithWhereWithoutReceiptInput, Prisma.OrderUpdateWithoutReceiptInput>, Prisma.OrderUncheckedUpdateWithoutReceiptInput>
+  update?: Prisma.XOR<Prisma.XOR<Prisma.OrderUpdateToOneWithWhereWithoutReceiptsInput, Prisma.OrderUpdateWithoutReceiptsInput>, Prisma.OrderUncheckedUpdateWithoutReceiptsInput>
 }
 
 export type OrderCreateNestedManyWithoutCustomerInput = {
@@ -587,7 +587,7 @@ export type OrderCreateWithoutLinesInput = {
   updatedAt?: Date | string
   customer: Prisma.ThirdPartyCreateNestedOneWithoutOrdersInput
   invoice?: Prisma.InvoiceCreateNestedOneWithoutOrderInput
-  receipt?: Prisma.ReceiptCreateNestedOneWithoutOrderInput
+  receipts?: Prisma.ReceiptCreateNestedManyWithoutOrderInput
 }
 
 export type OrderUncheckedCreateWithoutLinesInput = {
@@ -603,7 +603,7 @@ export type OrderUncheckedCreateWithoutLinesInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   invoice?: Prisma.InvoiceUncheckedCreateNestedOneWithoutOrderInput
-  receipt?: Prisma.ReceiptUncheckedCreateNestedOneWithoutOrderInput
+  receipts?: Prisma.ReceiptUncheckedCreateNestedManyWithoutOrderInput
 }
 
 export type OrderCreateOrConnectWithoutLinesInput = {
@@ -635,7 +635,7 @@ export type OrderUpdateWithoutLinesInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   customer?: Prisma.ThirdPartyUpdateOneRequiredWithoutOrdersNestedInput
   invoice?: Prisma.InvoiceUpdateOneWithoutOrderNestedInput
-  receipt?: Prisma.ReceiptUpdateOneWithoutOrderNestedInput
+  receipts?: Prisma.ReceiptUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateWithoutLinesInput = {
@@ -651,7 +651,7 @@ export type OrderUncheckedUpdateWithoutLinesInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   invoice?: Prisma.InvoiceUncheckedUpdateOneWithoutOrderNestedInput
-  receipt?: Prisma.ReceiptUncheckedUpdateOneWithoutOrderNestedInput
+  receipts?: Prisma.ReceiptUncheckedUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderCreateWithoutInvoiceInput = {
@@ -667,7 +667,7 @@ export type OrderCreateWithoutInvoiceInput = {
   updatedAt?: Date | string
   customer: Prisma.ThirdPartyCreateNestedOneWithoutOrdersInput
   lines?: Prisma.OrderLineCreateNestedManyWithoutOrderInput
-  receipt?: Prisma.ReceiptCreateNestedOneWithoutOrderInput
+  receipts?: Prisma.ReceiptCreateNestedManyWithoutOrderInput
 }
 
 export type OrderUncheckedCreateWithoutInvoiceInput = {
@@ -683,7 +683,7 @@ export type OrderUncheckedCreateWithoutInvoiceInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   lines?: Prisma.OrderLineUncheckedCreateNestedManyWithoutOrderInput
-  receipt?: Prisma.ReceiptUncheckedCreateNestedOneWithoutOrderInput
+  receipts?: Prisma.ReceiptUncheckedCreateNestedManyWithoutOrderInput
 }
 
 export type OrderCreateOrConnectWithoutInvoiceInput = {
@@ -715,7 +715,7 @@ export type OrderUpdateWithoutInvoiceInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   customer?: Prisma.ThirdPartyUpdateOneRequiredWithoutOrdersNestedInput
   lines?: Prisma.OrderLineUpdateManyWithoutOrderNestedInput
-  receipt?: Prisma.ReceiptUpdateOneWithoutOrderNestedInput
+  receipts?: Prisma.ReceiptUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateWithoutInvoiceInput = {
@@ -731,10 +731,10 @@ export type OrderUncheckedUpdateWithoutInvoiceInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lines?: Prisma.OrderLineUncheckedUpdateManyWithoutOrderNestedInput
-  receipt?: Prisma.ReceiptUncheckedUpdateOneWithoutOrderNestedInput
+  receipts?: Prisma.ReceiptUncheckedUpdateManyWithoutOrderNestedInput
 }
 
-export type OrderCreateWithoutReceiptInput = {
+export type OrderCreateWithoutReceiptsInput = {
   id?: string
   ref: string
   direction?: $Enums.InvoiceDirection
@@ -750,7 +750,7 @@ export type OrderCreateWithoutReceiptInput = {
   invoice?: Prisma.InvoiceCreateNestedOneWithoutOrderInput
 }
 
-export type OrderUncheckedCreateWithoutReceiptInput = {
+export type OrderUncheckedCreateWithoutReceiptsInput = {
   id?: string
   ref: string
   direction?: $Enums.InvoiceDirection
@@ -766,23 +766,23 @@ export type OrderUncheckedCreateWithoutReceiptInput = {
   invoice?: Prisma.InvoiceUncheckedCreateNestedOneWithoutOrderInput
 }
 
-export type OrderCreateOrConnectWithoutReceiptInput = {
+export type OrderCreateOrConnectWithoutReceiptsInput = {
   where: Prisma.OrderWhereUniqueInput
-  create: Prisma.XOR<Prisma.OrderCreateWithoutReceiptInput, Prisma.OrderUncheckedCreateWithoutReceiptInput>
+  create: Prisma.XOR<Prisma.OrderCreateWithoutReceiptsInput, Prisma.OrderUncheckedCreateWithoutReceiptsInput>
 }
 
-export type OrderUpsertWithoutReceiptInput = {
-  update: Prisma.XOR<Prisma.OrderUpdateWithoutReceiptInput, Prisma.OrderUncheckedUpdateWithoutReceiptInput>
-  create: Prisma.XOR<Prisma.OrderCreateWithoutReceiptInput, Prisma.OrderUncheckedCreateWithoutReceiptInput>
+export type OrderUpsertWithoutReceiptsInput = {
+  update: Prisma.XOR<Prisma.OrderUpdateWithoutReceiptsInput, Prisma.OrderUncheckedUpdateWithoutReceiptsInput>
+  create: Prisma.XOR<Prisma.OrderCreateWithoutReceiptsInput, Prisma.OrderUncheckedCreateWithoutReceiptsInput>
   where?: Prisma.OrderWhereInput
 }
 
-export type OrderUpdateToOneWithWhereWithoutReceiptInput = {
+export type OrderUpdateToOneWithWhereWithoutReceiptsInput = {
   where?: Prisma.OrderWhereInput
-  data: Prisma.XOR<Prisma.OrderUpdateWithoutReceiptInput, Prisma.OrderUncheckedUpdateWithoutReceiptInput>
+  data: Prisma.XOR<Prisma.OrderUpdateWithoutReceiptsInput, Prisma.OrderUncheckedUpdateWithoutReceiptsInput>
 }
 
-export type OrderUpdateWithoutReceiptInput = {
+export type OrderUpdateWithoutReceiptsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
@@ -798,7 +798,7 @@ export type OrderUpdateWithoutReceiptInput = {
   invoice?: Prisma.InvoiceUpdateOneWithoutOrderNestedInput
 }
 
-export type OrderUncheckedUpdateWithoutReceiptInput = {
+export type OrderUncheckedUpdateWithoutReceiptsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ref?: Prisma.StringFieldUpdateOperationsInput | string
   direction?: Prisma.EnumInvoiceDirectionFieldUpdateOperationsInput | $Enums.InvoiceDirection
@@ -827,7 +827,7 @@ export type OrderCreateWithoutCustomerInput = {
   updatedAt?: Date | string
   lines?: Prisma.OrderLineCreateNestedManyWithoutOrderInput
   invoice?: Prisma.InvoiceCreateNestedOneWithoutOrderInput
-  receipt?: Prisma.ReceiptCreateNestedOneWithoutOrderInput
+  receipts?: Prisma.ReceiptCreateNestedManyWithoutOrderInput
 }
 
 export type OrderUncheckedCreateWithoutCustomerInput = {
@@ -843,7 +843,7 @@ export type OrderUncheckedCreateWithoutCustomerInput = {
   updatedAt?: Date | string
   lines?: Prisma.OrderLineUncheckedCreateNestedManyWithoutOrderInput
   invoice?: Prisma.InvoiceUncheckedCreateNestedOneWithoutOrderInput
-  receipt?: Prisma.ReceiptUncheckedCreateNestedOneWithoutOrderInput
+  receipts?: Prisma.ReceiptUncheckedCreateNestedManyWithoutOrderInput
 }
 
 export type OrderCreateOrConnectWithoutCustomerInput = {
@@ -915,7 +915,7 @@ export type OrderUpdateWithoutCustomerInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lines?: Prisma.OrderLineUpdateManyWithoutOrderNestedInput
   invoice?: Prisma.InvoiceUpdateOneWithoutOrderNestedInput
-  receipt?: Prisma.ReceiptUpdateOneWithoutOrderNestedInput
+  receipts?: Prisma.ReceiptUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateWithoutCustomerInput = {
@@ -931,7 +931,7 @@ export type OrderUncheckedUpdateWithoutCustomerInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lines?: Prisma.OrderLineUncheckedUpdateManyWithoutOrderNestedInput
   invoice?: Prisma.InvoiceUncheckedUpdateOneWithoutOrderNestedInput
-  receipt?: Prisma.ReceiptUncheckedUpdateOneWithoutOrderNestedInput
+  receipts?: Prisma.ReceiptUncheckedUpdateManyWithoutOrderNestedInput
 }
 
 export type OrderUncheckedUpdateManyWithoutCustomerInput = {
@@ -954,10 +954,12 @@ export type OrderUncheckedUpdateManyWithoutCustomerInput = {
 
 export type OrderCountOutputType = {
   lines: number
+  receipts: number
 }
 
 export type OrderCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   lines?: boolean | OrderCountOutputTypeCountLinesArgs
+  receipts?: boolean | OrderCountOutputTypeCountReceiptsArgs
 }
 
 /**
@@ -977,6 +979,13 @@ export type OrderCountOutputTypeCountLinesArgs<ExtArgs extends runtime.Types.Ext
   where?: Prisma.OrderLineWhereInput
 }
 
+/**
+ * OrderCountOutputType without action
+ */
+export type OrderCountOutputTypeCountReceiptsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ReceiptWhereInput
+}
+
 
 export type OrderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -993,7 +1002,7 @@ export type OrderSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   customer?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
   lines?: boolean | Prisma.Order$linesArgs<ExtArgs>
   invoice?: boolean | Prisma.Order$invoiceArgs<ExtArgs>
-  receipt?: boolean | Prisma.Order$receiptArgs<ExtArgs>
+  receipts?: boolean | Prisma.Order$receiptsArgs<ExtArgs>
   _count?: boolean | Prisma.OrderCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["order"]>
 
@@ -1046,7 +1055,7 @@ export type OrderInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   customer?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
   lines?: boolean | Prisma.Order$linesArgs<ExtArgs>
   invoice?: boolean | Prisma.Order$invoiceArgs<ExtArgs>
-  receipt?: boolean | Prisma.Order$receiptArgs<ExtArgs>
+  receipts?: boolean | Prisma.Order$receiptsArgs<ExtArgs>
   _count?: boolean | Prisma.OrderCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type OrderIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1062,7 +1071,7 @@ export type $OrderPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     customer: Prisma.$ThirdPartyPayload<ExtArgs>
     lines: Prisma.$OrderLinePayload<ExtArgs>[]
     invoice: Prisma.$InvoicePayload<ExtArgs> | null
-    receipt: Prisma.$ReceiptPayload<ExtArgs> | null
+    receipts: Prisma.$ReceiptPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1473,7 +1482,7 @@ export interface Prisma__OrderClient<T, Null = never, ExtArgs extends runtime.Ty
   customer<T extends Prisma.ThirdPartyDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ThirdPartyDefaultArgs<ExtArgs>>): Prisma.Prisma__ThirdPartyClient<runtime.Types.Result.GetResult<Prisma.$ThirdPartyPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   lines<T extends Prisma.Order$linesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Order$linesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OrderLinePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   invoice<T extends Prisma.Order$invoiceArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Order$invoiceArgs<ExtArgs>>): Prisma.Prisma__InvoiceClient<runtime.Types.Result.GetResult<Prisma.$InvoicePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
-  receipt<T extends Prisma.Order$receiptArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Order$receiptArgs<ExtArgs>>): Prisma.Prisma__ReceiptClient<runtime.Types.Result.GetResult<Prisma.$ReceiptPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  receipts<T extends Prisma.Order$receiptsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Order$receiptsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ReceiptPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1958,9 +1967,9 @@ export type Order$invoiceArgs<ExtArgs extends runtime.Types.Extensions.InternalA
 }
 
 /**
- * Order.receipt
+ * Order.receipts
  */
-export type Order$receiptArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+export type Order$receiptsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   /**
    * Select specific fields to fetch from the Receipt
    */
@@ -1974,6 +1983,11 @@ export type Order$receiptArgs<ExtArgs extends runtime.Types.Extensions.InternalA
    */
   include?: Prisma.ReceiptInclude<ExtArgs> | null
   where?: Prisma.ReceiptWhereInput
+  orderBy?: Prisma.ReceiptOrderByWithRelationInput | Prisma.ReceiptOrderByWithRelationInput[]
+  cursor?: Prisma.ReceiptWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ReceiptScalarFieldEnum | Prisma.ReceiptScalarFieldEnum[]
 }
 
 /**

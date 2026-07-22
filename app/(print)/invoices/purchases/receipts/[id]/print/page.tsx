@@ -1,0 +1,28 @@
+import { notFound } from "next/navigation";
+import { getLocale } from "@/lib/i18n/locale";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { getPrintableReceipt } from "@/modules/invoices/queries";
+import { StockDocument } from "@/modules/invoices/components/stock-document";
+import { PrintToolbar } from "@/modules/invoices/components/print-toolbar";
+
+// The goods receipt note — the inbound mirror of the delivery note, rendered by
+// the same component.
+export default async function ReceiptPrintPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const data = await getPrintableReceipt(id);
+  if (!data) notFound();
+
+  const locale = await getLocale();
+  const dict = await getDictionary(locale);
+
+  return (
+    <>
+      <PrintToolbar backHref={`/invoices/purchases/receipts/${id}`} />
+      <StockDocument doc={data.doc} org={data.org} locale={locale} dict={dict} />
+    </>
+  );
+}

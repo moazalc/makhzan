@@ -12,13 +12,21 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { receivePurchaseOrderAction, type FormState } from "../actions";
 
-export type ReceiptProduct = { productId: string; label: string; required: string };
+export type ReceiptProduct = {
+  productId: string;
+  label: string;
+  ordered: string;
+  received: string; // already received by earlier instalments
+  remaining: string; // the ceiling for this receipt
+};
 export type ReceiptWarehouse = { id: string; ref: string; name: string };
 type Row = { warehouseId: string; quantity: string };
 
 // PURCHASE-side mirror of DeliveryBuilder: goods come IN, so there's no stock
-// availability constraint — the user only splits the ordered qty across
-// warehouses. Totals per product must match the ordered quantity (all-at-once).
+// availability constraint — the user only splits the incoming qty across
+// warehouses. Receipts are PARTIAL: each product may take anything from 0 up to
+// its outstanding qty, so a short shipment is recorded now and the rest later.
+// Quantities are prefilled with the full outstanding amount (the common case).
 export function ReceiptBuilder({
   orderId,
   products,
@@ -40,9 +48,12 @@ export function ReceiptBuilder({
     {},
   );
 
-  // One allocation row per product to start.
-  const [rows, setRows] = useState<Record<string, Row[]>>(
-    () => Object.fromEntries(products.map((p) => [p.productId, [{ warehouseId: "", quantity: "" }]])),
+  // One allocation row per product to start, prefilled with the full outstanding
+  // qty — receiving everything is the common case; a short shipment is an edit.
+  const [rows, setRows] = useState<Record<string, Row[]>>(() =>
+    Object.fromEntries(
+      products.map((p) => [p.productId, [{ warehouseId: "", quantity: p.remaining }]]),
+    ),
   );
 
   const onHandAt = (productId: string, warehouseId: string) =>
@@ -51,7 +62,8 @@ export function ReceiptBuilder({
   const allocatedFor = (productId: string) =>
     (rows[productId] ?? []).reduce((s, r) => s + (Number(r.quantity) || 0), 0);
 
-  const matches = (productId: string, required: number) => allocatedFor(productId) === required;
+  // A product is over-allocated when this receipt claims more than is still owed.
+  const overFor = (p: ReceiptProduct) => allocatedFor(p.productId) > Number(p.remaining);
 
   const patchRow = (productId: string, i: number, patch: Partial<Row>) =>
     setRows((prev) => ({
@@ -77,11 +89,14 @@ export function ReceiptBuilder({
   };
   const formError = err("_form");
 
-  const allMatch = products.every((p) => matches(p.productId, Number(p.required)));
-  const allFilled = Object.values(rows)
+  // Every row that carries a quantity must name a warehouse (a row left entirely
+  // blank is simply ignored — that's how a product is skipped this time round).
+  const anyOver = products.some(overFor);
+  const rowsValid = Object.values(rows)
     .flat()
-    .every((r) => r.warehouseId && Number(r.quantity) > 0);
-  const canSubmit = allMatch && allFilled;
+    .every((r) => (Number(r.quantity) > 0 ? !!r.warehouseId : !r.quantity.trim() || Number(r.quantity) === 0));
+  const anyPicked = products.some((p) => allocatedFor(p.productId) > 0);
+  const canSubmit = !anyOver && rowsValid && anyPicked;
 
   const [note, setNote] = useState("");
   const payload = JSON.stringify({
@@ -105,18 +120,36 @@ export function ReceiptBuilder({
       )}
 
       {products.map((p) => {
-        const required = Number(p.required);
+        const remaining = Number(p.remaining);
         const allocated = allocatedFor(p.productId);
-        const ok = allocated === required;
+        const over = allocated > remaining;
+        const complete = allocated === remaining;
         return (
           <section key={p.productId} className="space-y-3 rounded-lg ring-1 ring-foreground/10 p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-sm font-semibold">{p.label}</h2>
-              <span className={cn("text-sm tabular-nums", ok ? "text-emerald-600 dark:text-emerald-500" : "text-muted-foreground")}>
-                {t.allocated}: {allocated} / {t.ordered}: {required}
-                {ok && <Check className="ms-1 inline size-4" />}
+              <span
+                className={cn(
+                  "text-sm tabular-nums",
+                  over
+                    ? "text-destructive"
+                    : complete
+                      ? "text-emerald-600 dark:text-emerald-500"
+                      : "text-muted-foreground",
+                )}
+              >
+                {t.allocated}: {allocated} / {t.outstanding}: {remaining}
+                {complete && <Check className="ms-1 inline size-4" />}
               </span>
             </div>
+
+            {/* Only worth showing once an earlier instalment has landed. */}
+            {Number(p.received) > 0 && (
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {t.ordered}: {Number(p.ordered)} · {t.alreadyReceived}: {Number(p.received)}
+              </p>
+            )}
+            {over && <p className="text-xs text-destructive">{t.overReceipt}</p>}
 
             <div className="space-y-2">
               {(rows[p.productId] ?? []).map((r, i) => (
@@ -163,7 +196,7 @@ export function ReceiptBuilder({
         );
       })}
 
-      {!allMatch && <p className="text-sm text-muted-foreground">{t.mustMatch}</p>}
+      <p className="text-sm text-muted-foreground">{anyPicked ? t.partialHint : t.pickSomething}</p>
 
       <div className="max-w-xl space-y-2">
         <Label htmlFor="receipt-note">{t.note}</Label>

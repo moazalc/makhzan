@@ -2,12 +2,15 @@ import { notFound, redirect } from "next/navigation";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { decimalToString } from "@/lib/format";
-import { getOrderById, getWarehouseStockForProducts } from "@/modules/invoices/queries";
+import {
+  getOrderById,
+  getReceivables,
+  getWarehouseStockForProducts,
+} from "@/modules/invoices/queries";
 import {
   ReceiptBuilder,
   type ReceiptProduct,
 } from "@/modules/invoices/components/receipt-builder";
-import { Prisma } from "@/lib/generated/prisma/client";
 
 export default async function ReceivePurchaseOrderPage({
   params,
@@ -17,28 +20,22 @@ export default async function ReceivePurchaseOrderPage({
   const { id } = await params;
   const order = await getOrderById(id);
   if (!order || order.direction !== "PURCHASE") notFound();
-  // Only a confirmed, not-yet-received PO can be received.
-  if (order.status !== "CONFIRMED" || order.receipt) redirect(`/invoices/purchases/orders/${id}`);
+  if (order.status !== "CONFIRMED") redirect(`/invoices/purchases/orders/${id}`);
 
-  // Ordered quantity per distinct product (aggregate over product lines).
-  const orderedByProduct = new Map<string, { label: string; qty: Prisma.Decimal }>();
-  for (const l of order.lines) {
-    if (!l.productId) continue;
-    const cur = orderedByProduct.get(l.productId);
-    orderedByProduct.set(l.productId, {
-      label: cur?.label ?? l.description,
-      qty: (cur?.qty ?? new Prisma.Decimal(0)).plus(l.quantity),
-    });
-  }
-  const productIds = [...orderedByProduct.keys()];
+  // Only products with something still outstanding are receivable; once every
+  // line is settled there's nothing to show, so bounce back to the PO.
+  const receivables = (await getReceivables(id)).filter((r) => Number(r.remaining) > 0);
+  const productIds = receivables.map((r) => r.productId);
   if (productIds.length === 0) redirect(`/invoices/purchases/orders/${id}`);
 
   const { warehouses, levels } = await getWarehouseStockForProducts(productIds);
 
-  const products: ReceiptProduct[] = [...orderedByProduct.entries()].map(([productId, v]) => ({
-    productId,
-    label: v.label,
-    required: decimalToString(v.qty),
+  const products: ReceiptProduct[] = receivables.map((r) => ({
+    productId: r.productId,
+    label: r.label,
+    ordered: r.ordered,
+    received: r.received,
+    remaining: r.remaining,
   }));
 
   // onHand[productId][warehouseId] = current qty string (informational)

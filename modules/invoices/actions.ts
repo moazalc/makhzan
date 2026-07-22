@@ -30,9 +30,11 @@ import {
   validateVendorInvoice,
   payVendor,
   searchPurchasableProducts,
+  listOpenInvoices,
   InvoiceError,
   type SellableProductPage,
   type LastOrderSummary,
+  type OpenInvoiceRow,
 } from "./service";
 
 export type FormState = { errors?: Record<string, string[]> };
@@ -198,6 +200,53 @@ export async function registerPaymentAction(
   revalidatePath("/invoices");
   revalidatePath("/banking");
   return { ok: true };
+}
+
+// --- Multi-invoice payment --------------------------------------------------
+
+// The party's open documents, fetched once a party is picked (there is none at
+// initial page load). Mirrors getLastOrderAction's read-action shape.
+export async function loadOpenInvoicesAction(
+  partyId: string,
+  direction: "SALE" | "PURCHASE",
+): Promise<OpenInvoiceRow[]> {
+  if (!partyId) return [];
+  return listOpenInvoices(partyId, direction);
+}
+
+// ONE real cash movement spread over several invoices. The service already
+// modelled this (PaymentAllocation) — registerPayment/payVendor take an
+// allocation array and only the single-invoice dialogs ever passed one entry.
+// `direction` picks the leg: money in (customer) or money out (vendor).
+export async function registerBulkPaymentAction(
+  direction: "SALE" | "PURCHASE",
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(formData.get("payload") ?? "{}"));
+  } catch {
+    return { errors: { _form: ["INVALID_PAYLOAD"] } };
+  }
+
+  const parsed = paymentInputSchema.safeParse(raw);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    if (direction === "PURCHASE") await payVendor(parsed.data);
+    else await registerPayment(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  const root = direction === "PURCHASE" ? "/invoices/purchases" : "/invoices";
+  revalidatePath(root);
+  revalidatePath("/banking");
+  redirect(root);
 }
 
 // ===========================================================================

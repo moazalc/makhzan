@@ -45,5 +45,5 @@
     "tsx": "^4.23.0",
     "typescript": "^5"
   },
-  "packageManager": "pnpm@12.0.0-alpha.12+sha512.0d4210e0ee6c6aa0a30b2aab0fcc1d96e04c23b08e1cc8fbfa03a9d4fe5b955711c08f666b5bfea0c1f021fe1dac204e7d6b0b74fa14917374f4858ac4a68e46"
+  "packageManager": "pnpm@10.33.0"
 }

@@ -16,12 +16,14 @@ export function PurchaseOrderActions({
   orderId,
   status,
   invoiceId,
-  received,
+  canReceive,
 }: {
   orderId: string;
   status: "DRAFT" | "CONFIRMED" | "DELIVERED" | "CANCELLED";
   invoiceId: string | null;
-  received: boolean;
+  // true while any product still has an outstanding qty (receipts are partial,
+  // so this stays true across instalments until the PO is fully received)
+  canReceive: boolean;
 }) {
   const dict = useDict();
   const t = dict.purchases.orderDetail;
@@ -36,7 +38,7 @@ export function PurchaseOrderActions({
         </form>
       )}
 
-      {status === "CONFIRMED" && !received && (
+      {status === "CONFIRMED" && canReceive && (
         <Link
           href={`/invoices/purchases/orders/${orderId}/receive`}
           className={cn(buttonVariants({ size: "sm" }))}

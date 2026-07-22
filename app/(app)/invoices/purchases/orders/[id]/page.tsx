@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
-import { getOrderById } from "@/modules/invoices/queries";
+import { getOrderById, getReceivables } from "@/modules/invoices/queries";
 import { PurchaseOrderActions } from "@/modules/invoices/components/purchase-order-actions";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
@@ -42,6 +42,13 @@ export default async function PurchaseOrderDetailPage({
     0,
   );
 
+  // Receiving progress is derived, never stored: NONE / PARTIAL / FULL comes from
+  // comparing ordered against what the validated receipts have brought in.
+  const receivables = await getReceivables(order.id);
+  const outstanding = receivables.some((r) => Number(r.remaining) > 0);
+  const anyReceived = receivables.some((r) => Number(r.received) > 0);
+  const progress = !anyReceived ? "none" : outstanding ? "partial" : "full";
+
   return (
     <div className="space-y-6">
       <Link
@@ -70,7 +77,7 @@ export default async function PurchaseOrderDetailPage({
             orderId={order.id}
             status={order.status}
             invoiceId={order.invoice?.id ?? null}
-            received={order.receipt != null}
+            canReceive={outstanding && receivables.length > 0}
           />
         )}
       </div>
@@ -82,11 +89,60 @@ export default async function PurchaseOrderDetailPage({
           value={new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(order.date)}
         />
         <Stat label={t.total} value={formatMoney(grand, order.currency, locale)} />
-        <Stat
-          label={t.received}
-          value={order.receipt ? `${t.receivedYes} · ${order.receipt.ref}` : t.receivedNo}
-        />
+        <Stat label={t.received} value={t.progress[progress]} />
       </div>
+
+      {/* Instalments so far — a short-shipped PO accumulates several. */}
+      {order.receipts.length > 0 && (
+        <div className="space-y-2 rounded-lg ring-1 ring-foreground/10 p-4">
+          <h2 className="text-sm font-semibold">{t.receiptsTitle}</h2>
+          <ul className="space-y-1 text-sm">
+            {order.receipts.map((r) => (
+              <li key={r.id} className="flex flex-wrap gap-x-3 text-muted-foreground">
+                <Link
+                  href={`/invoices/purchases/receipts/${r.id}`}
+                  className="font-mono text-foreground hover:underline"
+                >
+                  {r.ref}
+                </Link>
+                <span>
+                  {r.receivedAt
+                    ? new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
+                        dateStyle: "medium",
+                      }).format(r.receivedAt)
+                    : "—"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Per-product outstanding, so a partly-received PO shows what's still owed. */}
+      {anyReceived && (
+        <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
+          <table className="w-full text-sm">
+            <thead className="bg-muted/60 text-muted-foreground">
+              <tr>
+                <th className="px-3 py-2 text-start font-medium">{t.cols.product}</th>
+                <th className="px-3 py-2 text-end font-medium">{t.cols.ordered}</th>
+                <th className="px-3 py-2 text-end font-medium">{t.cols.receivedQty}</th>
+                <th className="px-3 py-2 text-end font-medium">{t.cols.outstanding}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {receivables.map((r) => (
+                <tr key={r.productId} className="border-t border-foreground/5">
+                  <td className="px-3 py-2">{r.label}</td>
+                  <td className="px-3 py-2 text-end tabular-nums">{Number(r.ordered)}</td>
+                  <td className="px-3 py-2 text-end tabular-nums">{Number(r.received)}</td>
+                  <td className="px-3 py-2 text-end tabular-nums">{Number(r.remaining)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
         <table className="w-full text-sm">
