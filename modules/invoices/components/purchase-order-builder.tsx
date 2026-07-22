@@ -14,9 +14,12 @@ import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
 import {
   createPurchaseOrderAction,
+  updatePurchaseOrderAction,
+  updateVendorInvoiceAction,
   searchPurchasableProductsAction,
   type FormState,
 } from "../actions";
+import type { EditTarget } from "./order-builder";
 
 export type VendorOption = { id: string; code: string; name: string; currency: string };
 
@@ -57,12 +60,16 @@ export function PurchaseOrderBuilder({
   initialTotal,
   pageSize,
   locale,
+  edit,
+  extraProducts = [],
 }: {
   vendors: VendorOption[];
   initialProducts: PurchaseProduct[];
   initialTotal: number;
   pageSize: number;
   locale: Locale;
+  edit?: EditTarget;
+  extraProducts?: PurchaseProduct[]; // products already on the draft — see OrderBuilder
 }) {
   const dict = useDict();
   const t = dict.purchases.form;
@@ -70,15 +77,17 @@ export function PurchaseOrderBuilder({
   const errors = dict.invoices.errors as Record<string, string>;
   const unitLabel = (u: string) => (dict.products.unit as Record<string, string>)[u] ?? "";
 
-  const [state, formAction, pending] = useActionState<FormState, FormData>(
-    createPurchaseOrderAction,
-    {},
-  );
+  const submitAction = !edit
+    ? createPurchaseOrderAction
+    : edit.kind === "invoice"
+      ? updateVendorInvoiceAction
+      : updatePurchaseOrderAction;
+  const [state, formAction, pending] = useActionState<FormState, FormData>(submitAction, {});
 
-  const [vendorId, setVendorId] = useState("");
-  const [note, setNote] = useState("");
+  const [vendorId, setVendorId] = useState(edit?.customerId ?? "");
+  const [note, setNote] = useState(edit?.note ?? "");
   const [draft, setDraft] = useState<Record<string, string>>({});
-  const [lines, setLines] = useState<Line[]>([]);
+  const [lines, setLines] = useState<Line[]>(edit?.lines ?? []);
 
   // --- Server-side product search + pagination -----------------------------
   const [q, setQ] = useState("");
@@ -88,7 +97,7 @@ export function PurchaseOrderBuilder({
   const [total, setTotal] = useState(initialTotal);
   const [loading, setLoading] = useState(false);
   const [known, setKnown] = useState<Map<string, PurchaseProduct>>(
-    () => new Map(initialProducts.map((p) => [p.id, p])),
+    () => new Map([...initialProducts, ...extraProducts].map((p) => [p.id, p])),
   );
   const reqId = useRef(0);
   const firstRun = useRef(true);
@@ -191,6 +200,7 @@ export function PurchaseOrderBuilder({
   return (
     <form action={formAction} className="space-y-8">
       <input type="hidden" name="payload" value={payload} />
+      {edit && <input type="hidden" name="documentId" value={edit.id} />}
 
       {formError && (
         <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -447,9 +457,12 @@ export function PurchaseOrderBuilder({
 
       <div className="flex gap-3">
         <Button type="submit" disabled={!canSubmit || pending}>
-          {t.submit}
+          {edit ? t.saveChanges : t.submit}
         </Button>
-        <Link href="/invoices/purchases/orders" className={cn(buttonVariants({ variant: "outline" }))}>
+        <Link
+          href={edit?.backHref ?? "/invoices/purchases/orders"}
+          className={cn(buttonVariants({ variant: "outline" }))}
+        >
           {dict.common.cancel}
         </Link>
       </div>

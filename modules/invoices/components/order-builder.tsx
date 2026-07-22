@@ -20,12 +20,27 @@ import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
 import {
   createOrderAction,
+  updateOrderAction,
+  updateInvoiceAction,
   searchProductsAction,
   getLastOrderAction,
   type FormState,
 } from "../actions";
 
 export type CustomerOption = { id: string; code: string; name: string; currency: string };
+
+// Present only when the builder is editing an existing DRAFT rather than
+// creating one. `kind` decides which document is being replaced; the two share
+// this screen because their line shape is identical — an invoice raised from an
+// order is a copy of it, so correcting one is the same act as correcting the other.
+export type EditTarget = {
+  id: string;
+  kind: "order" | "invoice";
+  customerId: string;
+  note: string;
+  lines: Line[];
+  backHref: string;
+};
 
 // Row shape flows from the server action's return type, so it stays in lockstep
 // with the service without importing from the server-only module.
@@ -59,12 +74,19 @@ export function OrderBuilder({
   initialTotal,
   pageSize,
   locale,
+  edit,
+  extraProducts = [],
 }: {
   customers: CustomerOption[];
   initialProducts: OrderProduct[];
   initialTotal: number;
   pageSize: number;
   locale: Locale;
+  edit?: EditTarget;
+  // Products already on the draft. They seed `known` without joining the picker
+  // page, so an existing line still shows its ref and availability even when the
+  // product is on another search page (or wouldn't be returned by one at all).
+  extraProducts?: OrderProduct[];
 }) {
   const dict = useDict();
   const t = dict.invoices.form;
@@ -72,15 +94,17 @@ export function OrderBuilder({
   const errors = dict.invoices.errors as Record<string, string>;
   const unitLabel = (u: string) => (dict.products.unit as Record<string, string>)[u] ?? "";
 
-  const [state, formAction, pending] = useActionState<FormState, FormData>(
-    createOrderAction,
-    {},
-  );
+  const submitAction = !edit
+    ? createOrderAction
+    : edit.kind === "invoice"
+      ? updateInvoiceAction
+      : updateOrderAction;
+  const [state, formAction, pending] = useActionState<FormState, FormData>(submitAction, {});
 
-  const [customerId, setCustomerId] = useState("");
-  const [note, setNote] = useState("");
+  const [customerId, setCustomerId] = useState(edit?.customerId ?? "");
+  const [note, setNote] = useState(edit?.note ?? "");
   const [draft, setDraft] = useState<Record<string, string>>({});
-  const [lines, setLines] = useState<Line[]>([]);
+  const [lines, setLines] = useState<Line[]>(edit?.lines ?? []);
 
   // --- Server-side product search + pagination -----------------------------
   const [q, setQ] = useState(""); // live input
@@ -92,7 +116,7 @@ export function OrderBuilder({
   // Every product ever seen, so selected lines still render after their row
   // scrolls out of the current search page.
   const [known, setKnown] = useState<Map<string, OrderProduct>>(
-    () => new Map(initialProducts.map((p) => [p.id, p])),
+    () => new Map([...initialProducts, ...extraProducts].map((p) => [p.id, p])),
   );
   const reqId = useRef(0);
   const firstRun = useRef(true);
@@ -133,17 +157,21 @@ export function OrderBuilder({
   }, [query, page]);
 
   // --- Last order for the selected customer --------------------------------
+  // Only when composing something new: while correcting an existing draft, what
+  // the customer bought last time is noise, and the draft itself may be the
+  // order the banner would be quoting back.
+  const isEdit = Boolean(edit);
   const [lastOrder, setLastOrder] = useState<LastOrder | null>(null);
   useEffect(() => {
     let active = true;
     (async () => {
-      const o = customerId ? await getLastOrderAction(customerId) : null;
+      const o = customerId && !isEdit ? await getLastOrderAction(customerId) : null;
       if (active) setLastOrder(o);
     })();
     return () => {
       active = false;
     };
-  }, [customerId]);
+  }, [customerId, isEdit]);
 
   const currency = customers.find((c) => c.id === customerId)?.currency ?? "LYD";
   const availableOf = (productId: string) => Number(known.get(productId)?.available ?? 0);
@@ -213,6 +241,7 @@ export function OrderBuilder({
     <TooltipProvider>
       <form action={formAction} className="space-y-8">
         <input type="hidden" name="payload" value={payload} />
+        {edit && <input type="hidden" name="documentId" value={edit.id} />}
 
         {formError && (
           <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -557,9 +586,12 @@ export function OrderBuilder({
 
         <div className="flex gap-3">
           <Button type="submit" disabled={!canSubmit || pending}>
-            {t.submit}
+            {edit ? t.saveChanges : t.submit}
           </Button>
-          <Link href="/invoices/orders" className={cn(buttonVariants({ variant: "outline" }))}>
+          <Link
+            href={edit?.backHref ?? "/invoices/orders"}
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
             {dict.common.cancel}
           </Link>
         </div>

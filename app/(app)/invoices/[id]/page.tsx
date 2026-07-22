@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Printer, Truck, Undo2 } from "lucide-react";
+import { ArrowLeft, Pencil, Printer, Truck, Undo2 } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
@@ -117,6 +117,15 @@ export default async function InvoiceDetailPage({
         </div>
 
         <div className="flex items-center gap-2">
+          {canUpdate && isDraft && !isCreditNote && (
+            <Link
+              href={`/invoices/${invoice.id}/edit`}
+              className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+            >
+              <Pencil />
+              {dict.invoices.form.edit}
+            </Link>
+          )}
           {isDraft &&
             canValidate &&
             (isCreditNote ? (

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Pencil } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,16 @@ export function PurchaseOrderActions({
 
   return (
     <div className="flex items-center gap-2">
+      {status === "DRAFT" && (
+        <Link
+          href={`/invoices/purchases/orders/${orderId}/edit`}
+          className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+        >
+          <Pencil />
+          {dict.purchases.form.edit}
+        </Link>
+      )}
+
       {status === "DRAFT" && (
         <form action={confirmPurchaseOrderAction.bind(null, orderId)}>
           <Button type="submit" size="sm">

@@ -126,6 +126,16 @@ export function getCreditables(invoiceId: string) {
   return getInvoiceCreditables(invoiceId);
 }
 
+// --- Draft editing ----------------------------------------------------------
+
+// The exact products already sitting on a draft, so the edit screens can render
+// those lines whether or not the product would still turn up in a search.
+export function getProductsByIds(ids: string[], direction: "SALE" | "PURCHASE") {
+  if (ids.length === 0) return Promise.resolve({ rows: [], total: 0 });
+  const search = direction === "SALE" ? searchSellableProducts : searchPurchasableProducts;
+  return search({ page: 1, ids });
+}
+
 // --- Multi-invoice payment --------------------------------------------------
 
 export function getAllPaymentAccounts() {

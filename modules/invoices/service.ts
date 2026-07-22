@@ -192,14 +192,23 @@ export async function searchSellableProducts(params: {
   q?: string;
   page: number;
   pageSize?: number;
+  ids?: string[]; // exact set, unfiltered/unpaginated — see below
 }): Promise<SellableProductPage> {
   await enforce("invoices:read");
   const pageSize = params.pageSize ?? SELLABLE_PAGE_SIZE;
   const page = Math.max(1, Math.trunc(params.page) || 1);
   const q = params.q?.trim();
 
-  const where: Prisma.ProductWhereInput = { status: "ACTIVE", forSale: true };
-  if (q) {
+  // `ids` fetches an exact set for the edit screens: the products already on a
+  // draft, so their rows can be rendered even when they'd never come back from a
+  // search (archived since, or no longer flagged for sale). Deliberately skips
+  // the status/forSale filter — the line exists whether we'd sell it again today
+  // or not — and ignores paging.
+  const byIds = Boolean(params.ids);
+  const where: Prisma.ProductWhereInput = byIds
+    ? { id: { in: params.ids } }
+    : { status: "ACTIVE", forSale: true };
+  if (q && !byIds) {
     where.OR = [
       { label: { contains: q, mode: "insensitive" } },
       { ref: { contains: q, mode: "insensitive" } },
@@ -214,8 +223,7 @@ export async function searchSellableProducts(params: {
     prisma.product.findMany({
       where,
       orderBy: { label: "asc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
+      ...(byIds ? {} : { skip: (page - 1) * pageSize, take: pageSize }),
       select: {
         id: true,
         ref: true,
@@ -660,13 +668,27 @@ export async function createOrder(input: OrderInput) {
   });
 }
 
-// Replace an order's lines/header — only while still DRAFT.
-export async function updateOrder(id: string, input: OrderInput) {
-  await enforce("invoices:update");
+// Replace an order's lines/header — only while still DRAFT. Lines are wiped and
+// re-created rather than diffed: nothing downstream points at an OrderLine while
+// the order is still a draft (reservations are derived from CONFIRMED lines, and
+// receipts/invoices don't exist yet), so identity is worth nothing here and a
+// wholesale replace is the one version that can't drift from what was submitted.
+// `direction` is checked so the sale screen can't be pointed at a PO by id.
+async function replaceOrder(id: string, input: OrderInput, direction: "SALE" | "PURCHASE") {
   return prisma.$transaction(async (tx) => {
-    const order = await tx.order.findUnique({ where: { id }, select: { status: true } });
-    if (!order) throw new InvoiceError("ORDER_NOT_FOUND");
+    const order = await tx.order.findUnique({
+      where: { id },
+      select: { status: true, direction: true },
+    });
+    if (!order || order.direction !== direction) throw new InvoiceError("ORDER_NOT_FOUND");
     if (order.status !== "DRAFT") throw new InvoiceError("ORDER_NOT_DRAFT");
+    if (direction === "PURCHASE") {
+      const vendor = await tx.thirdParty.findUnique({
+        where: { id: input.customerId },
+        select: { isVendor: true },
+      });
+      if (!vendor?.isVendor) throw new InvoiceError("NOT_A_VENDOR");
+    }
     await tx.orderLine.deleteMany({ where: { orderId: id } });
     return tx.order.update({
       where: { id },
@@ -690,6 +712,16 @@ export async function updateOrder(id: string, input: OrderInput) {
       include: orderInclude,
     });
   });
+}
+
+export async function updateOrder(id: string, input: OrderInput) {
+  await enforce("invoices:update");
+  return replaceOrder(id, input, "SALE");
+}
+
+export async function updatePurchaseOrder(id: string, input: OrderInput) {
+  await enforce("invoices:update");
+  return replaceOrder(id, input, "PURCHASE");
 }
 
 // DRAFT → CONFIRMED: the reservation goes live (soft; never blocks).
@@ -763,6 +795,82 @@ export async function createInvoiceFromOrder(orderId: string) {
       include: invoiceInclude,
     });
   });
+}
+
+// Replace a DRAFT invoice's lines/header. Same wholesale-replace reasoning as
+// `replaceOrder`, with one addition: an invoice line carries FROZEN amounts, so
+// the totals are recomputed here exactly the way `createInvoiceFromOrder` froze
+// them — a draft invoice that has been edited must be indistinguishable from one
+// raised fresh. Deliberately does NOT touch `orderId`: the invoice stays attached
+// to the order it came from even after its lines diverge, because that link is
+// the audit trail, not a claim that the two still match.
+async function replaceInvoice(id: string, input: OrderInput, direction: "SALE" | "PURCHASE") {
+  return prisma.$transaction(async (tx) => {
+    const invoice = await tx.invoice.findUnique({
+      where: { id },
+      select: { status: true, direction: true, type: true },
+    });
+    if (!invoice || invoice.direction !== direction) throw new InvoiceError("INVOICE_NOT_FOUND");
+    // Credit notes are edited through their own builder, against the creditable
+    // remainder — this screen would let one drift past what it credits.
+    if (invoice.type !== "INVOICE") throw new InvoiceError("NOT_CREDITABLE");
+    if (invoice.status !== "DRAFT") throw new InvoiceError("INVOICE_NOT_DRAFT");
+    if (direction === "PURCHASE") {
+      const vendor = await tx.thirdParty.findUnique({
+        where: { id: input.customerId },
+        select: { isVendor: true },
+      });
+      if (!vendor?.isVendor) throw new InvoiceError("NOT_A_VENDOR");
+    }
+
+    let subtotal = ZERO;
+    let taxTotal = ZERO;
+    const lines = input.lines.map((l) => {
+      const amt = lineAmounts(
+        dec(l.quantity),
+        dec(l.unitPrice),
+        dec(l.discountPct),
+        dec(l.taxRate),
+      );
+      subtotal = subtotal.plus(amt.lineSubtotal);
+      taxTotal = taxTotal.plus(amt.lineTax);
+      return {
+        productId: l.productId ?? null,
+        description: l.description,
+        quantity: dec(l.quantity),
+        unitPrice: dec(l.unitPrice),
+        discountPct: dec(l.discountPct),
+        taxRate: dec(l.taxRate),
+        ...amt,
+      };
+    });
+
+    await tx.invoiceLine.deleteMany({ where: { invoiceId: id } });
+    return tx.invoice.update({
+      where: { id },
+      data: {
+        customerId: input.customerId,
+        currency: input.currency as Currency,
+        date: input.date ? new Date(input.date) : undefined,
+        note: input.note ?? null,
+        subtotal: money(subtotal),
+        taxTotal: money(taxTotal),
+        total: money(subtotal.plus(taxTotal)),
+        lines: { create: lines },
+      },
+      include: invoiceInclude,
+    });
+  });
+}
+
+export async function updateInvoice(id: string, input: OrderInput) {
+  await enforce("invoices:update");
+  return replaceInvoice(id, input, "SALE");
+}
+
+export async function updateVendorInvoice(id: string, input: OrderInput) {
+  await enforce("invoices:update");
+  return replaceInvoice(id, input, "PURCHASE");
 }
 
 // DRAFT → VALIDATED: assign the permanent number, LOCK the row, post the
@@ -1013,14 +1121,18 @@ export async function searchPurchasableProducts(params: {
   q?: string;
   page: number;
   pageSize?: number;
+  ids?: string[]; // exact set for the edit screens — see searchSellableProducts
 }): Promise<SellableProductPage> {
   await enforce("invoices:read");
   const pageSize = params.pageSize ?? SELLABLE_PAGE_SIZE;
   const page = Math.max(1, Math.trunc(params.page) || 1);
   const q = params.q?.trim();
 
-  const where: Prisma.ProductWhereInput = { status: "ACTIVE" };
-  if (q) {
+  const byIds = Boolean(params.ids);
+  const where: Prisma.ProductWhereInput = byIds
+    ? { id: { in: params.ids } }
+    : { status: "ACTIVE" };
+  if (q && !byIds) {
     where.OR = [
       { label: { contains: q, mode: "insensitive" } },
       { ref: { contains: q, mode: "insensitive" } },
@@ -1035,8 +1147,7 @@ export async function searchPurchasableProducts(params: {
     prisma.product.findMany({
       where,
       orderBy: { label: "asc" },
-      skip: (page - 1) * pageSize,
-      take: pageSize,
+      ...(byIds ? {} : { skip: (page - 1) * pageSize, take: pageSize }),
       select: {
         id: true,
         ref: true,

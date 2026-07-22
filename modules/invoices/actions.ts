@@ -17,6 +17,10 @@ import {
 } from "./schema";
 import {
   createOrder,
+  updateOrder,
+  updatePurchaseOrder,
+  updateInvoice,
+  updateVendorInvoice,
   confirmOrder,
   cancelOrder,
   createInvoiceFromOrder,
@@ -90,6 +94,79 @@ export async function createOrderAction(
 
   revalidatePath("/invoices/orders");
   redirect("/invoices/orders");
+}
+
+// The four draft-edit screens (order/invoice × sale/purchase) all post the same
+// payload plus the document's id, and differ only in which service call and which
+// detail page they land on. The id rides in the form rather than through `.bind()`
+// so the action keeps the plain (prevState, formData) shape.
+async function runDraftUpdate(
+  formData: FormData,
+  save: (id: string, input: z.infer<typeof orderInputSchema>) => Promise<unknown>,
+  detailPath: (id: string) => string,
+): Promise<FormState> {
+  const id = String(formData.get("documentId") ?? "");
+  if (!id) return { errors: { _form: ["REQUIRED"] } };
+
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(formData.get("payload") ?? "{}"));
+  } catch {
+    return { errors: { _form: ["INVALID_PAYLOAD"] } };
+  }
+
+  const parsed = orderInputSchema.safeParse(raw);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    await save(id, parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
+    throw error;
+  }
+
+  const path = detailPath(id);
+  revalidatePath(path);
+  revalidatePath(path.slice(0, path.lastIndexOf("/")));
+  redirect(path);
+}
+
+export async function updateOrderAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return runDraftUpdate(formData, updateOrder, (id) => `/invoices/orders/${id}`);
+}
+
+export async function updatePurchaseOrderAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return runDraftUpdate(
+    formData,
+    updatePurchaseOrder,
+    (id) => `/invoices/purchases/orders/${id}`,
+  );
+}
+
+export async function updateInvoiceAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return runDraftUpdate(formData, updateInvoice, (id) => `/invoices/${id}`);
+}
+
+export async function updateVendorInvoiceAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return runDraftUpdate(
+    formData,
+    updateVendorInvoice,
+    (id) => `/invoices/purchases/${id}`,
+  );
 }
 
 // Status transitions from the order detail (soft reservation on/off). Void
