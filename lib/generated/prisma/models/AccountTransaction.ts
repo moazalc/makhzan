@@ -289,6 +289,7 @@ export type AccountTransactionWhereInput = {
   transfer?: Prisma.XOR<Prisma.AccountTransferNullableScalarRelationFilter, Prisma.AccountTransferWhereInput> | null
   creditSettlements?: Prisma.CreditEntryListRelationFilter
   invoiceAllocations?: Prisma.PaymentAllocationListRelationFilter
+  landedCostPayments?: Prisma.LandedCostPaymentListRelationFilter
 }
 
 export type AccountTransactionOrderByWithRelationInput = {
@@ -310,6 +311,7 @@ export type AccountTransactionOrderByWithRelationInput = {
   transfer?: Prisma.AccountTransferOrderByWithRelationInput
   creditSettlements?: Prisma.CreditEntryOrderByRelationAggregateInput
   invoiceAllocations?: Prisma.PaymentAllocationOrderByRelationAggregateInput
+  landedCostPayments?: Prisma.LandedCostPaymentOrderByRelationAggregateInput
 }
 
 export type AccountTransactionWhereUniqueInput = Prisma.AtLeast<{
@@ -334,6 +336,7 @@ export type AccountTransactionWhereUniqueInput = Prisma.AtLeast<{
   transfer?: Prisma.XOR<Prisma.AccountTransferNullableScalarRelationFilter, Prisma.AccountTransferWhereInput> | null
   creditSettlements?: Prisma.CreditEntryListRelationFilter
   invoiceAllocations?: Prisma.PaymentAllocationListRelationFilter
+  landedCostPayments?: Prisma.LandedCostPaymentListRelationFilter
 }, "id">
 
 export type AccountTransactionOrderByWithAggregationInput = {
@@ -392,6 +395,7 @@ export type AccountTransactionCreateInput = {
   transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
   creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionUncheckedCreateInput = {
@@ -410,6 +414,7 @@ export type AccountTransactionUncheckedCreateInput = {
   createdAt?: Date | string
   creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionUpdateInput = {
@@ -428,6 +433,7 @@ export type AccountTransactionUpdateInput = {
   transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
   creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateInput = {
@@ -446,6 +452,7 @@ export type AccountTransactionUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionCreateManyInput = {
@@ -689,6 +696,20 @@ export type AccountTransactionUpdateOneRequiredWithoutInvoiceAllocationsNestedIn
   update?: Prisma.XOR<Prisma.XOR<Prisma.AccountTransactionUpdateToOneWithWhereWithoutInvoiceAllocationsInput, Prisma.AccountTransactionUpdateWithoutInvoiceAllocationsInput>, Prisma.AccountTransactionUncheckedUpdateWithoutInvoiceAllocationsInput>
 }
 
+export type AccountTransactionCreateNestedOneWithoutLandedCostPaymentsInput = {
+  create?: Prisma.XOR<Prisma.AccountTransactionCreateWithoutLandedCostPaymentsInput, Prisma.AccountTransactionUncheckedCreateWithoutLandedCostPaymentsInput>
+  connectOrCreate?: Prisma.AccountTransactionCreateOrConnectWithoutLandedCostPaymentsInput
+  connect?: Prisma.AccountTransactionWhereUniqueInput
+}
+
+export type AccountTransactionUpdateOneRequiredWithoutLandedCostPaymentsNestedInput = {
+  create?: Prisma.XOR<Prisma.AccountTransactionCreateWithoutLandedCostPaymentsInput, Prisma.AccountTransactionUncheckedCreateWithoutLandedCostPaymentsInput>
+  connectOrCreate?: Prisma.AccountTransactionCreateOrConnectWithoutLandedCostPaymentsInput
+  upsert?: Prisma.AccountTransactionUpsertWithoutLandedCostPaymentsInput
+  connect?: Prisma.AccountTransactionWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AccountTransactionUpdateToOneWithWhereWithoutLandedCostPaymentsInput, Prisma.AccountTransactionUpdateWithoutLandedCostPaymentsInput>, Prisma.AccountTransactionUncheckedUpdateWithoutLandedCostPaymentsInput>
+}
+
 export type AccountTransactionCreateNestedManyWithoutCounterpartyInput = {
   create?: Prisma.XOR<Prisma.AccountTransactionCreateWithoutCounterpartyInput, Prisma.AccountTransactionUncheckedCreateWithoutCounterpartyInput> | Prisma.AccountTransactionCreateWithoutCounterpartyInput[] | Prisma.AccountTransactionUncheckedCreateWithoutCounterpartyInput[]
   connectOrCreate?: Prisma.AccountTransactionCreateOrConnectWithoutCounterpartyInput | Prisma.AccountTransactionCreateOrConnectWithoutCounterpartyInput[]
@@ -746,6 +767,7 @@ export type AccountTransactionCreateWithoutAccountInput = {
   transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
   creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionUncheckedCreateWithoutAccountInput = {
@@ -763,6 +785,7 @@ export type AccountTransactionUncheckedCreateWithoutAccountInput = {
   createdAt?: Date | string
   creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionCreateOrConnectWithoutAccountInput = {
@@ -825,6 +848,7 @@ export type AccountTransactionCreateWithoutTransferInput = {
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
   creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionUncheckedCreateWithoutTransferInput = {
@@ -842,6 +866,7 @@ export type AccountTransactionUncheckedCreateWithoutTransferInput = {
   createdAt?: Date | string
   creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionCreateOrConnectWithoutTransferInput = {
@@ -885,6 +910,7 @@ export type AccountTransactionCreateWithoutCreditSettlementsInput = {
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
   transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
   invoiceAllocations?: Prisma.PaymentAllocationCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionUncheckedCreateWithoutCreditSettlementsInput = {
@@ -902,6 +928,7 @@ export type AccountTransactionUncheckedCreateWithoutCreditSettlementsInput = {
   userId?: string | null
   createdAt?: Date | string
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionCreateOrConnectWithoutCreditSettlementsInput = {
@@ -935,6 +962,7 @@ export type AccountTransactionUpdateWithoutCreditSettlementsInput = {
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
   transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateWithoutCreditSettlementsInput = {
@@ -952,6 +980,7 @@ export type AccountTransactionUncheckedUpdateWithoutCreditSettlementsInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionCreateWithoutInvoiceAllocationsInput = {
@@ -969,6 +998,7 @@ export type AccountTransactionCreateWithoutInvoiceAllocationsInput = {
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
   transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
   creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionUncheckedCreateWithoutInvoiceAllocationsInput = {
@@ -986,6 +1016,7 @@ export type AccountTransactionUncheckedCreateWithoutInvoiceAllocationsInput = {
   userId?: string | null
   createdAt?: Date | string
   creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionCreateOrConnectWithoutInvoiceAllocationsInput = {
@@ -1019,6 +1050,7 @@ export type AccountTransactionUpdateWithoutInvoiceAllocationsInput = {
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
   transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
   creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateWithoutInvoiceAllocationsInput = {
@@ -1036,6 +1068,95 @@ export type AccountTransactionUncheckedUpdateWithoutInvoiceAllocationsInput = {
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput
+}
+
+export type AccountTransactionCreateWithoutLandedCostPaymentsInput = {
+  id?: string
+  type: $Enums.AccountTxnType
+  amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  sourceType?: string | null
+  sourceId?: string | null
+  valueDate?: Date | string
+  description?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  account: Prisma.BankAccountCreateNestedOneWithoutTransactionsInput
+  counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
+  transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
+  creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
+  invoiceAllocations?: Prisma.PaymentAllocationCreateNestedManyWithoutCashTxnInput
+}
+
+export type AccountTransactionUncheckedCreateWithoutLandedCostPaymentsInput = {
+  id?: string
+  accountId: string
+  type: $Enums.AccountTxnType
+  amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  counterpartyId?: string | null
+  transferId?: string | null
+  sourceType?: string | null
+  sourceId?: string | null
+  valueDate?: Date | string
+  description?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
+  invoiceAllocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutCashTxnInput
+}
+
+export type AccountTransactionCreateOrConnectWithoutLandedCostPaymentsInput = {
+  where: Prisma.AccountTransactionWhereUniqueInput
+  create: Prisma.XOR<Prisma.AccountTransactionCreateWithoutLandedCostPaymentsInput, Prisma.AccountTransactionUncheckedCreateWithoutLandedCostPaymentsInput>
+}
+
+export type AccountTransactionUpsertWithoutLandedCostPaymentsInput = {
+  update: Prisma.XOR<Prisma.AccountTransactionUpdateWithoutLandedCostPaymentsInput, Prisma.AccountTransactionUncheckedUpdateWithoutLandedCostPaymentsInput>
+  create: Prisma.XOR<Prisma.AccountTransactionCreateWithoutLandedCostPaymentsInput, Prisma.AccountTransactionUncheckedCreateWithoutLandedCostPaymentsInput>
+  where?: Prisma.AccountTransactionWhereInput
+}
+
+export type AccountTransactionUpdateToOneWithWhereWithoutLandedCostPaymentsInput = {
+  where?: Prisma.AccountTransactionWhereInput
+  data: Prisma.XOR<Prisma.AccountTransactionUpdateWithoutLandedCostPaymentsInput, Prisma.AccountTransactionUncheckedUpdateWithoutLandedCostPaymentsInput>
+}
+
+export type AccountTransactionUpdateWithoutLandedCostPaymentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
+  amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  account?: Prisma.BankAccountUpdateOneRequiredWithoutTransactionsNestedInput
+  counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
+  transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
+  creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
+  invoiceAllocations?: Prisma.PaymentAllocationUpdateManyWithoutCashTxnNestedInput
+}
+
+export type AccountTransactionUncheckedUpdateWithoutLandedCostPaymentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
+  amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
+  invoiceAllocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionCreateWithoutCounterpartyInput = {
@@ -1053,6 +1174,7 @@ export type AccountTransactionCreateWithoutCounterpartyInput = {
   transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
   creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionUncheckedCreateWithoutCounterpartyInput = {
@@ -1070,6 +1192,7 @@ export type AccountTransactionUncheckedCreateWithoutCounterpartyInput = {
   createdAt?: Date | string
   creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutCashTxnInput
 }
 
 export type AccountTransactionCreateOrConnectWithoutCounterpartyInput = {
@@ -1128,6 +1251,7 @@ export type AccountTransactionUpdateWithoutAccountInput = {
   transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
   creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateWithoutAccountInput = {
@@ -1145,6 +1269,7 @@ export type AccountTransactionUncheckedUpdateWithoutAccountInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateManyWithoutAccountInput = {
@@ -1192,6 +1317,7 @@ export type AccountTransactionUpdateWithoutTransferInput = {
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
   creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateWithoutTransferInput = {
@@ -1209,6 +1335,7 @@ export type AccountTransactionUncheckedUpdateWithoutTransferInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateManyWithoutTransferInput = {
@@ -1256,6 +1383,7 @@ export type AccountTransactionUpdateWithoutCounterpartyInput = {
   transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
   creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateWithoutCounterpartyInput = {
@@ -1273,6 +1401,7 @@ export type AccountTransactionUncheckedUpdateWithoutCounterpartyInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionUncheckedUpdateManyWithoutCounterpartyInput = {
@@ -1298,11 +1427,13 @@ export type AccountTransactionUncheckedUpdateManyWithoutCounterpartyInput = {
 export type AccountTransactionCountOutputType = {
   creditSettlements: number
   invoiceAllocations: number
+  landedCostPayments: number
 }
 
 export type AccountTransactionCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   creditSettlements?: boolean | AccountTransactionCountOutputTypeCountCreditSettlementsArgs
   invoiceAllocations?: boolean | AccountTransactionCountOutputTypeCountInvoiceAllocationsArgs
+  landedCostPayments?: boolean | AccountTransactionCountOutputTypeCountLandedCostPaymentsArgs
 }
 
 /**
@@ -1329,6 +1460,13 @@ export type AccountTransactionCountOutputTypeCountInvoiceAllocationsArgs<ExtArgs
   where?: Prisma.PaymentAllocationWhereInput
 }
 
+/**
+ * AccountTransactionCountOutputType without action
+ */
+export type AccountTransactionCountOutputTypeCountLandedCostPaymentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.LandedCostPaymentWhereInput
+}
+
 
 export type AccountTransactionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1349,6 +1487,7 @@ export type AccountTransactionSelect<ExtArgs extends runtime.Types.Extensions.In
   transfer?: boolean | Prisma.AccountTransaction$transferArgs<ExtArgs>
   creditSettlements?: boolean | Prisma.AccountTransaction$creditSettlementsArgs<ExtArgs>
   invoiceAllocations?: boolean | Prisma.AccountTransaction$invoiceAllocationsArgs<ExtArgs>
+  landedCostPayments?: boolean | Prisma.AccountTransaction$landedCostPaymentsArgs<ExtArgs>
   _count?: boolean | Prisma.AccountTransactionCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["accountTransaction"]>
 
@@ -1413,6 +1552,7 @@ export type AccountTransactionInclude<ExtArgs extends runtime.Types.Extensions.I
   transfer?: boolean | Prisma.AccountTransaction$transferArgs<ExtArgs>
   creditSettlements?: boolean | Prisma.AccountTransaction$creditSettlementsArgs<ExtArgs>
   invoiceAllocations?: boolean | Prisma.AccountTransaction$invoiceAllocationsArgs<ExtArgs>
+  landedCostPayments?: boolean | Prisma.AccountTransaction$landedCostPaymentsArgs<ExtArgs>
   _count?: boolean | Prisma.AccountTransactionCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type AccountTransactionIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1434,6 +1574,7 @@ export type $AccountTransactionPayload<ExtArgs extends runtime.Types.Extensions.
     transfer: Prisma.$AccountTransferPayload<ExtArgs> | null
     creditSettlements: Prisma.$CreditEntryPayload<ExtArgs>[]
     invoiceAllocations: Prisma.$PaymentAllocationPayload<ExtArgs>[]
+    landedCostPayments: Prisma.$LandedCostPaymentPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1848,6 +1989,7 @@ export interface Prisma__AccountTransactionClient<T, Null = never, ExtArgs exten
   transfer<T extends Prisma.AccountTransaction$transferArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransaction$transferArgs<ExtArgs>>): Prisma.Prisma__AccountTransferClient<runtime.Types.Result.GetResult<Prisma.$AccountTransferPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   creditSettlements<T extends Prisma.AccountTransaction$creditSettlementsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransaction$creditSettlementsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CreditEntryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   invoiceAllocations<T extends Prisma.AccountTransaction$invoiceAllocationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransaction$invoiceAllocationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PaymentAllocationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  landedCostPayments<T extends Prisma.AccountTransaction$landedCostPaymentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransaction$landedCostPaymentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$LandedCostPaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2374,6 +2516,30 @@ export type AccountTransaction$invoiceAllocationsArgs<ExtArgs extends runtime.Ty
   take?: number
   skip?: number
   distinct?: Prisma.PaymentAllocationScalarFieldEnum | Prisma.PaymentAllocationScalarFieldEnum[]
+}
+
+/**
+ * AccountTransaction.landedCostPayments
+ */
+export type AccountTransaction$landedCostPaymentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the LandedCostPayment
+   */
+  select?: Prisma.LandedCostPaymentSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the LandedCostPayment
+   */
+  omit?: Prisma.LandedCostPaymentOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.LandedCostPaymentInclude<ExtArgs> | null
+  where?: Prisma.LandedCostPaymentWhereInput
+  orderBy?: Prisma.LandedCostPaymentOrderByWithRelationInput | Prisma.LandedCostPaymentOrderByWithRelationInput[]
+  cursor?: Prisma.LandedCostPaymentWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.LandedCostPaymentScalarFieldEnum | Prisma.LandedCostPaymentScalarFieldEnum[]
 }
 
 /**

@@ -4,10 +4,15 @@ import { ArrowLeft, Pencil, Printer, Truck, Undo2 } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
-import { getInvoiceById, getPaymentAccounts } from "@/modules/invoices/queries";
+import {
+  getInvoiceById,
+  getPaymentAccounts,
+  getRefundableForCreditNote,
+} from "@/modules/invoices/queries";
 import { InvoiceValidateButton } from "@/modules/invoices/components/invoice-validate-button";
 import { PaymentDialog } from "@/modules/invoices/components/payment-dialog";
 import { CreditNoteValidateDialog } from "@/modules/invoices/components/credit-note-validate-dialog";
+import { RefundCreditNoteDialog } from "@/modules/invoices/components/refund-credit-note-dialog";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
@@ -68,6 +73,14 @@ export default async function InvoiceDetailPage({
     credited < Number(invoice.total);
 
   const payAccounts = canUpdate && payable ? await getPaymentAccounts(invoice.currency) : [];
+
+  // Refund: a validated SALE credit note against a paid invoice leaves the
+  // customer in credit; `refundable` is how much cash can be handed back now.
+  const canRefund =
+    isCreditNote && invoice.direction === "SALE" && invoice.status === "VALIDATED";
+  const refundable = canRefund ? await getRefundableForCreditNote(invoice.id) : "0";
+  const showRefund = canUpdate && Number(refundable) > 0;
+  const refundAccounts = showRefund ? await getPaymentAccounts(invoice.currency) : [];
 
   const dateFmt = (d: Date) =>
     new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
@@ -162,6 +175,14 @@ export default async function InvoiceDetailPage({
               accounts={payAccounts}
             />
           )}
+          {canUpdate && showRefund && (
+            <RefundCreditNoteDialog
+              creditNoteId={invoice.id}
+              currency={invoice.currency}
+              refundable={refundable}
+              accounts={refundAccounts}
+            />
+          )}
           {/* New tab: printing shouldn't cost the user their place in the app. */}
           <Link
             href={`/invoices/${invoice.id}/print`}
@@ -209,6 +230,22 @@ export default async function InvoiceDetailPage({
               />
             )}
             <Stat label={t.remaining} value={formatMoney(remaining, invoice.currency, locale)} />
+          </>
+        )}
+        {isCreditNote && invoice.direction === "SALE" && (
+          <>
+            {n(invoice.refundedAmount) > 0 && (
+              <Stat
+                label={dict.invoices.creditNote.refunded}
+                value={formatMoney(invoice.refundedAmount, invoice.currency, locale)}
+              />
+            )}
+            {Number(refundable) > 0 && (
+              <Stat
+                label={dict.invoices.creditNote.owedToCustomer}
+                value={formatMoney(refundable, invoice.currency, locale)}
+              />
+            )}
           </>
         )}
       </div>

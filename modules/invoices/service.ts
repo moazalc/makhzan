@@ -13,6 +13,9 @@ import type {
   PaymentInput,
   ReceiptInput,
   CreditNoteInput,
+  RefundInput,
+  LandedCostInput,
+  LandedCostPaymentInput,
 } from "./schema";
 
 // Domain error with a short CODE the action layer maps to a localized message,
@@ -40,9 +43,15 @@ export class InvoiceError extends Error {
       | "NO_RECEIVABLE_LINES" // the PO has no product lines to receive
       | "NOT_CREDITABLE" // the document can't be credited (draft, cancelled, or itself a credit note)
       | "NOTHING_TO_CREDIT" // every line is already fully credited
+      | "NOT_REFUNDABLE" // not a validated SALE credit note, or no customer credit is owed
+      | "OVER_REFUND" // refund exceeds the customer credit this note left owing
       | "NO_LINES" // backstop: every pick came through at zero quantity
       | "CREDIT_MISMATCH" // credited qty exceeds what's still creditable on some line
-      | "WAREHOUSE_REQUIRED", // a returned-to-stock line must name a warehouse
+      | "WAREHOUSE_REQUIRED" // a returned-to-stock line must name a warehouse
+      | "LANDED_COST_NOT_FOUND"
+      | "LANDED_COST_LOCKED" // goods already received — the multiplier is baked into stock
+      | "LANDED_COST_PAID" // cash has moved against it; it can no longer be deleted
+      | "RATE_REQUIRED", // a cross-currency amount arrived without an exchange rate
   ) {
     super(code);
     this.name = "InvoiceError";
@@ -99,7 +108,7 @@ function lineAmounts(
 
 export async function getProductAvailability(productId: string) {
   await enforce("invoices:read");
-  const [onHandAgg, reservedAgg] = await prisma.$transaction([
+  const [onHandAgg, reservedAgg] = await Promise.all([
     prisma.stockLevel.aggregate({
       where: { productId },
       _sum: { quantity: true },
@@ -219,7 +228,7 @@ export async function searchSellableProducts(params: {
     ];
   }
 
-  const [products, total] = await prisma.$transaction([
+  const [products, total] = await Promise.all([
     prisma.product.findMany({
       where,
       orderBy: { label: "asc" },
@@ -382,7 +391,7 @@ export async function listUnpaidInvoices(customerId: string) {
 // list so the user can see every option.
 export async function listWarehouseStockForProducts(productIds: string[]) {
   await enforce("invoices:read");
-  const [warehouses, levels] = await prisma.$transaction([
+  const [warehouses, levels] = await Promise.all([
     prisma.warehouse.findMany({
       where: { status: "ACTIVE" },
       orderBy: [{ isDefault: "desc" }, { name: "asc" }],
@@ -520,7 +529,7 @@ export async function listOrders(
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
 
-  const [raw, total] = await prisma.$transaction([
+  const [raw, total] = await Promise.all([
     prisma.order.findMany({
       where,
       orderBy,
@@ -560,6 +569,23 @@ const invoiceInclude = {
 
 export type InvoiceRow = Prisma.InvoiceGetPayload<{ include: typeof invoiceInclude }>;
 
+// The product identity stitched onto a purchase invoice line for its cost
+// table. Looked up by `productId`, not joined — see getPurchaseInvoiceDetail.
+export type InvoiceLineProduct = {
+  id: string;
+  ref: string;
+  alternativeNumber: string | null;
+  oemNumber: string | null;
+  carName: string | null;
+  manufacturer: { name: string } | null;
+};
+export type InvoiceDetailLine = InvoiceRow["lines"][number] & {
+  product: InvoiceLineProduct | null;
+};
+export type PurchaseInvoiceDetail = Omit<InvoiceRow, "lines"> & {
+  lines: InvoiceDetailLine[];
+};
+
 export async function listInvoices(
   params: ListParams & {
     status?: Prisma.InvoiceWhereInput["status"];
@@ -581,7 +607,7 @@ export async function listInvoices(
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.invoice.findMany({
       where,
       orderBy,
@@ -597,6 +623,43 @@ export async function listInvoices(
 export async function getInvoice(id: string) {
   await enforce("invoices:read");
   return prisma.invoice.findUnique({ where: { id }, include: invoiceInclude });
+}
+
+// Purchase detail wants each line's product identity (ref/alt/OEM/maker/car) so
+// the invoice can show its own cost table without a warehouse trip. InvoiceLine
+// keeps `productId` as a loose snapshot ref (no FK relation — a line outlives a
+// deleted product), so the identity is looked up separately and stitched on;
+// `product` is null for a free-text line or one whose product is gone.
+export async function getPurchaseInvoiceDetail(id: string): Promise<PurchaseInvoiceDetail | null> {
+  await enforce("invoices:read");
+  const invoice = await prisma.invoice.findUnique({ where: { id }, include: invoiceInclude });
+  if (!invoice) return null;
+
+  const ids = [
+    ...new Set(invoice.lines.map((l) => l.productId).filter((x): x is string => !!x)),
+  ];
+  const products = ids.length
+    ? await prisma.product.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          ref: true,
+          alternativeNumber: true,
+          oemNumber: true,
+          carName: true,
+          manufacturer: { select: { name: true } },
+        },
+      })
+    : [];
+  const byId = new Map(products.map((p) => [p.id, p]));
+
+  return {
+    ...invoice,
+    lines: invoice.lines.map((l) => ({
+      ...l,
+      product: l.productId ? byId.get(l.productId) ?? null : null,
+    })),
+  };
 }
 
 // Everything the printable document needs in one read: the invoice with its
@@ -1143,7 +1206,7 @@ export async function searchPurchasableProducts(params: {
     ];
   }
 
-  const [products, total] = await prisma.$transaction([
+  const [products, total] = await Promise.all([
     prisma.product.findMany({
       where,
       orderBy: { label: "asc" },
@@ -1397,6 +1460,364 @@ export async function getOrderReceivables(orderId: string): Promise<ReceivableRo
   }));
 }
 
+// ===========================================================================
+// Landed costs (تكاليف الاستيراد) — freight, customs, clearing, the truck.
+//
+// Raised against a VALIDATED vendor invoice and BEFORE the goods are received.
+// That ordering is the whole design: the extra costs are already known when a
+// receipt runs, so the uplifted cost goes straight into the moving weighted
+// average on the first pass. Nothing is ever re-costed afterwards, and the
+// "only the unsold units can absorb it" problem never arises.
+//
+// Allocation is ONE invoice-wide multiplier, applied to every product alike:
+//
+//               invoice net + landed total
+//     rate  =  ────────────────────────────
+//                     invoice net
+//
+// so a 5,000 shipment carrying 1,000 of costs gives 1.2, and a part that cost
+// 50 lands at 60. Deliberately NOT weight- or quantity-based: the multiplier is
+// value-proportional by construction, which is the one basis that needs no data
+// the catalog might be missing.
+//
+// The base is the invoice's NET (`subtotal`, pre-tax), not its grand total,
+// because the figure being multiplied — a PO line's net unit price — is also
+// pre-tax. Using the taxed total would make rate × Σ(net) miss the target.
+// ===========================================================================
+
+// The multiplier in force for an invoice. 1 when nothing has been entered, or
+// when the invoice nets to zero (no basis to spread across — a free shipment
+// can't take a proportional share of anything).
+async function landedRateOf(
+  tx: Prisma.TransactionClient,
+  invoiceId: string,
+): Promise<Prisma.Decimal> {
+  const [invoice, agg] = await Promise.all([
+    tx.invoice.findUnique({ where: { id: invoiceId }, select: { subtotal: true } }),
+    tx.landedCost.aggregate({ where: { invoiceId }, _sum: { total: true } }),
+  ]);
+  const net = invoice?.subtotal ?? ZERO;
+  const landed = agg._sum.total ?? ZERO;
+  if (net.lessThanOrEqualTo(0) || landed.lessThanOrEqualTo(0)) return ONE;
+  // 6dp: the rate multiplies a money figure, so it needs more precision than
+  // the money itself or the uplift rounds away on cheap parts.
+  return net.plus(landed).dividedBy(net).toDecimalPlaces(6);
+}
+
+// Landed costs are editable only until the goods land. Once ANY receipt on the
+// order has run, the multiplier is inside `Product.costPrice` and inside every
+// StockMovement it wrote — editing the costs here would describe a number the
+// ledger never saw. Derived from the receipts, so there is no "locked" flag to
+// keep in step.
+async function landedCostsLocked(
+  tx: Prisma.TransactionClient,
+  invoiceId: string,
+): Promise<boolean> {
+  const invoice = await tx.invoice.findUnique({
+    where: { id: invoiceId },
+    select: { orderId: true },
+  });
+  if (!invoice?.orderId) return false;
+  const received = await tx.receipt.count({
+    where: { orderId: invoice.orderId, status: "VALIDATED" },
+  });
+  return received > 0;
+}
+
+// Shared guard for every write: the invoice must be a PURCHASE invoice that has
+// been validated (costs belong to a real, agreed purchase) and whose goods
+// haven't landed yet.
+async function assertLandedCostWritable(tx: Prisma.TransactionClient, invoiceId: string) {
+  const invoice = await tx.invoice.findUnique({
+    where: { id: invoiceId },
+    select: { direction: true, type: true, status: true, currency: true },
+  });
+  if (!invoice || invoice.direction !== "PURCHASE" || invoice.type !== "INVOICE")
+    throw new InvoiceError("INVOICE_NOT_FOUND");
+  if (invoice.status === "DRAFT" || invoice.status === "CANCELLED")
+    throw new InvoiceError("INVOICE_NOT_VALIDATED");
+  if (await landedCostsLocked(tx, invoiceId)) throw new InvoiceError("LANDED_COST_LOCKED");
+  return invoice;
+}
+
+// Convert the submitted rows into the document's currency. A row already in that
+// currency converts at 1 regardless of what the form sent; a row in another
+// currency MUST carry a real rate — defaulting it to 1 would silently record a
+// 1,000 USD freight bill as 1,000 LYD.
+function convertLandedLines(input: LandedCostInput, docCurrency: Currency) {
+  return input.lines.map((l) => {
+    const same = l.currency === docCurrency;
+    const rate = same ? ONE : dec(l.exchangeRate);
+    if (!same && rate.equals(ONE)) throw new InvoiceError("RATE_REQUIRED");
+    return {
+      label: l.label,
+      categoryId: l.categoryId,
+      amount: money(dec(l.amount)),
+      currency: l.currency as Currency,
+      exchangeRate: rate,
+      amountConverted: money(dec(l.amount).times(rate)),
+    };
+  });
+}
+
+export async function createLandedCost(input: LandedCostInput) {
+  await enforce("invoices:update");
+  const user = await getCurrentUser();
+  return prisma.$transaction(async (tx) => {
+    const invoice = await assertLandedCostWritable(tx, input.invoiceId);
+    const lines = convertLandedLines(input, invoice.currency);
+    const total = lines.reduce((s, l) => s.plus(l.amountConverted), ZERO);
+
+    const ref = await nextRef(tx, "landedCost", "LC");
+    return tx.landedCost.create({
+      data: {
+        ref,
+        invoiceId: input.invoiceId,
+        containerNo: input.containerNo ?? null,
+        note: input.note ?? null,
+        currency: invoice.currency,
+        total: money(total),
+        date: input.date ? new Date(input.date) : undefined,
+        userId: user?.id ?? null,
+        lines: { create: lines },
+      },
+    });
+  });
+}
+
+// Wholesale line replacement, same reasoning as the draft-edit screens: nothing
+// downstream points at a LandedCostLine while the goods are still in transit, so
+// identity buys nothing and a replace can't drift from what was submitted.
+// `paidAmount` and the payment history are untouched — money that has already
+// moved is not part of what's being corrected here.
+export async function updateLandedCost(id: string, input: LandedCostInput) {
+  await enforce("invoices:update");
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.landedCost.findUnique({
+      where: { id },
+      select: { invoiceId: true, paidAmount: true },
+    });
+    if (!existing) throw new InvoiceError("LANDED_COST_NOT_FOUND");
+    const invoice = await assertLandedCostWritable(tx, existing.invoiceId);
+
+    const lines = convertLandedLines(input, invoice.currency);
+    const total = money(lines.reduce((s, l) => s.plus(l.amountConverted), ZERO));
+    // Editing down past what's already been paid would leave the document
+    // over-settled with no way to express the refund.
+    if (total.lessThan(existing.paidAmount)) throw new InvoiceError("OVER_PAYMENT");
+
+    await tx.landedCostLine.deleteMany({ where: { landedCostId: id } });
+    return tx.landedCost.update({
+      where: { id },
+      data: {
+        containerNo: input.containerNo ?? null,
+        note: input.note ?? null,
+        total,
+        status: statusFor(total, existing.paidAmount),
+        date: input.date ? new Date(input.date) : undefined,
+        lines: { create: lines },
+      },
+    });
+  });
+}
+
+// Paid/partial/unpaid is derived from the two amounts, never set by hand.
+function statusFor(total: Prisma.Decimal, paid: Prisma.Decimal) {
+  if (paid.lessThanOrEqualTo(0)) return "UNPAID" as const;
+  return paid.greaterThanOrEqualTo(total) ? ("PAID" as const) : ("PARTIAL" as const);
+}
+
+// Deletable only while untouched by cash and by the warehouse. A paid document
+// is deleted by first reversing its payments, which the banking ledger has no
+// notion of — so it simply can't be, and the correction is a 0-amount edit.
+export async function deleteLandedCost(id: string) {
+  await enforce("invoices:update");
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.landedCost.findUnique({
+      where: { id },
+      select: { invoiceId: true, paidAmount: true },
+    });
+    if (!existing) throw new InvoiceError("LANDED_COST_NOT_FOUND");
+    await assertLandedCostWritable(tx, existing.invoiceId);
+    if (existing.paidAmount.greaterThan(0)) throw new InvoiceError("LANDED_COST_PAID");
+    await tx.landedCost.delete({ where: { id } });
+  });
+}
+
+// Pay a landed-cost document. Mirrors payExpense: one cash leg out of a bank
+// account per payment, several payments allowed. `amount` is in the DOCUMENT's
+// currency; paying from an account in another currency needs a rate and the
+// cash leg is converted. Unlike a vendor invoice this posts NO آجل entry — the
+// obligation is to a shipper or the customs authority, not to a counterparty
+// whose running balance we track.
+export async function payLandedCost(input: LandedCostPaymentInput) {
+  await enforce("invoices:update");
+  const user = await getCurrentUser();
+  const amount = money(dec(input.amount));
+
+  return prisma.$transaction(async (tx) => {
+    const doc = await tx.landedCost.findUnique({
+      where: { id: input.landedCostId },
+      select: { id: true, ref: true, currency: true, total: true, paidAmount: true },
+    });
+    if (!doc) throw new InvoiceError("LANDED_COST_NOT_FOUND");
+
+    const remaining = doc.total.minus(doc.paidAmount);
+    if (amount.greaterThan(remaining)) throw new InvoiceError("OVER_PAYMENT");
+
+    const account = await tx.bankAccount.findUnique({
+      where: { id: input.accountId },
+      select: { currency: true },
+    });
+    if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
+
+    const same = account.currency === doc.currency;
+    let rate = ONE;
+    let cash = amount;
+    if (!same) {
+      if (!input.rate) throw new InvoiceError("RATE_REQUIRED");
+      rate = dec(input.rate);
+      cash = money(amount.times(rate));
+    }
+
+    const txn = await postTransaction(tx, {
+      accountId: input.accountId,
+      type: "LANDED_COST",
+      amountDelta: cash.negated(),
+      sourceType: "LANDED_COST",
+      sourceId: doc.id,
+      valueDate: input.date ? new Date(input.date) : null,
+      description: same
+        ? doc.ref
+        : `${doc.ref} · ${amount.toString()} ${doc.currency} @ ${rate.toString()}`,
+      userId: user?.id ?? null,
+    });
+
+    await tx.landedCostPayment.create({
+      data: { landedCostId: doc.id, cashTxnId: txn.id, amount },
+    });
+
+    const paidAmount = doc.paidAmount.plus(amount);
+    return tx.landedCost.update({
+      where: { id: doc.id },
+      data: { paidAmount, status: statusFor(doc.total, paidAmount) },
+    });
+  });
+}
+
+// Everything the invoice detail page needs to show about landed costs: the
+// documents, and the multiplier they add up to. Decimals → strings at the edge.
+export type LandedCostLineRow = {
+  id: string;
+  label: string;
+  categoryId: string;
+  categoryName: string;
+  amount: string;
+  currency: Currency;
+  exchangeRate: string;
+  amountConverted: string;
+};
+
+export type LandedCostRow = {
+  id: string;
+  ref: string;
+  containerNo: string | null;
+  note: string | null;
+  status: "UNPAID" | "PARTIAL" | "PAID";
+  currency: Currency;
+  total: string;
+  paidAmount: string;
+  remaining: string;
+  date: Date;
+  lines: LandedCostLineRow[];
+};
+
+export type LandedCostSummary = {
+  rows: LandedCostRow[];
+  total: string; // Σ of the documents, in the invoice's currency
+  rate: string; // the multiplier itself, e.g. "1.2"
+  locked: boolean; // goods received — no more edits
+  currency: Currency;
+};
+
+const landedCostInclude = {
+  lines: { include: { category: { select: { name: true } } }, orderBy: { createdAt: "asc" } },
+} satisfies Prisma.LandedCostInclude;
+
+function toLandedCostRow(
+  c: Prisma.LandedCostGetPayload<{ include: typeof landedCostInclude }>,
+): LandedCostRow {
+  return {
+    id: c.id,
+    ref: c.ref,
+    containerNo: c.containerNo,
+    note: c.note,
+    status: c.status,
+    currency: c.currency,
+    total: decimalToString(c.total),
+    paidAmount: decimalToString(c.paidAmount),
+    remaining: decimalToString(c.total.minus(c.paidAmount)),
+    date: c.date,
+    lines: c.lines.map((l) => ({
+      id: l.id,
+      label: l.label,
+      categoryId: l.categoryId,
+      categoryName: l.category.name,
+      amount: decimalToString(l.amount),
+      currency: l.currency,
+      exchangeRate: decimalToString(l.exchangeRate),
+      amountConverted: decimalToString(l.amountConverted),
+    })),
+  };
+}
+
+export async function getLandedCosts(invoiceId: string): Promise<LandedCostSummary | null> {
+  await enforce("invoices:read");
+  const invoice = await prisma.invoice.findUnique({
+    where: { id: invoiceId },
+    select: { currency: true, direction: true },
+  });
+  if (!invoice || invoice.direction !== "PURCHASE") return null;
+
+  const [rows, rate, locked] = await Promise.all([
+    prisma.landedCost.findMany({
+      where: { invoiceId },
+      include: landedCostInclude,
+      orderBy: { createdAt: "asc" },
+    }),
+    landedRateOf(prisma, invoiceId),
+    landedCostsLocked(prisma, invoiceId),
+  ]);
+
+  return {
+    rows: rows.map(toLandedCostRow),
+    total: decimalToString(money(rows.reduce((s, r) => s.plus(r.total), ZERO))),
+    rate: decimalToString(rate),
+    locked,
+    currency: invoice.currency,
+  };
+}
+
+// The shared ExpenseCategory vocabulary, for the cost-row dropdown. Read through
+// this module's own permission rather than banking's `listExpenseCategories` —
+// filling in a shipment's freight shouldn't require access to the ledger.
+export async function listCostCategoryOptions() {
+  await enforce("invoices:read");
+  return prisma.expenseCategory.findMany({
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, nameEn: true },
+  });
+}
+
+// One document, for the edit screen and its own detail page.
+export async function getLandedCost(id: string) {
+  await enforce("invoices:read");
+  const doc = await prisma.landedCost.findUnique({ where: { id }, include: landedCostInclude });
+  if (!doc) return null;
+  const locked = await landedCostsLocked(prisma, doc.invoiceId);
+  return { ...toLandedCostRow(doc), invoiceId: doc.invoiceId, locked };
+}
+
 // Stage 1b — Receipt (استلام). Receive a CONFIRMED purchase order's goods into
 // warehouses. Partial: each instalment may cover any subset of what's still
 // outstanding, split across warehouses. Writes one PURCHASE_IN movement per line and updates
@@ -1406,7 +1827,11 @@ export async function getOrderReceivables(orderId: string): Promise<ReceivableRo
 //             ────────────────────────────────────────────────────
 //                        qtyOnHand + qtyReceived
 //
-// `purchaseCost` is the PO line's net unit price (after discount, before tax).
+// `purchaseCost` is the PO line's net unit price (after discount, before tax),
+// UPLIFTED by the landed-cost multiplier on the PO's vendor invoice (freight,
+// customs, clearing — see `landedRateOf`). That uplift happens here and only
+// here: costs entered later can't reach stock that has already been valued, which
+// is exactly why they're required before receiving.
 // Receiving is allowed BEFORE the invoice arrives, so it hangs off the PO and leaves
 // it CONFIRMED — the vendor invoice can still be recorded afterwards. Over-receipt
 // is what's guarded against now (see `receivableOf`), not a second receipt.
@@ -1441,8 +1866,19 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
       if (!o || got.greaterThan(o.remaining)) throw new InvoiceError("RECEIPT_MISMATCH");
     }
 
-    // Net purchase cost per unit, per product (rounded to money precision).
-    const unitCostOf = (productId: string) => outstanding.get(productId)!.unitCost;
+    // The shipment's landed-cost multiplier, if a vendor invoice exists and
+    // carries any. Read once for the whole receipt — every product on a shipment
+    // takes the same proportional share.
+    const invoice = await tx.invoice.findUnique({
+      where: { orderId: order.id },
+      select: { id: true },
+    });
+    const landedRate = invoice ? await landedRateOf(tx, invoice.id) : ONE;
+
+    // Net purchase cost per unit, per product, with the shipment's share of
+    // freight/customs on top (rounded to money precision).
+    const unitCostOf = (productId: string) =>
+      money(outstanding.get(productId)!.unitCost.times(landedRate));
     // Same attribution as on the delivery side — the picker groups by product,
     // so the PO line is resolved here rather than guessed on the client.
     const sourceLine = soleLineByProduct(order.lines);
@@ -1455,6 +1891,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
         orderId: order.id,
         receivedAt: new Date(),
         note: input.note ?? null,
+        landedRate,
         userId: user?.id ?? null,
         lines: {
           create: input.lines.map((l) => ({
@@ -1893,10 +2330,10 @@ export async function validateCreditNote(id: string) {
 
     // آجل leg: the balance comes DOWN by the credited amount. ADJUSTMENT, not
     // SETTLEMENT — no cash was involved, which is what SETTLEMENT records.
-    // NOTE: postCreditEntry refuses to drive a balance below zero, so crediting
-    // an already-settled invoice throws OVER_SETTLEMENT. That is the honest
-    // consequence of offset-only credit notes: with nothing left owing there is
-    // nothing to offset, and handing money back would need a cash refund.
+    // `allowNegative`: if the invoice is already settled the balance goes
+    // negative, which is exactly right — the customer is now in credit (we owe
+    // them). That credit is discharged later by `refundCreditNote` (cash back)
+    // or simply carried against their next invoice.
     if (total.greaterThan(0)) {
       await postCreditEntry(tx, {
         counterpartyId: note.customerId,
@@ -1904,6 +2341,7 @@ export async function validateCreditNote(id: string) {
         direction: isSale ? "RECEIVABLE" : "PAYABLE",
         type: "ADJUSTMENT",
         amountDelta: total.negated(),
+        allowNegative: true,
         sourceType: "CREDIT_NOTE",
         sourceId: note.id,
         description: `Credit note ${number ?? note.ref}`,
@@ -1928,6 +2366,149 @@ export async function validateCreditNote(id: string) {
       }
     }
     return updated;
+  });
+}
+
+// ===========================================================================
+// Refunds (استرداد نقدي) — cash handed back to a customer against a credit note.
+//
+// A validated SALE credit note reduces the customer's receivable; when the
+// invoice was already paid, that pushes the balance NEGATIVE — the customer is
+// in credit (we owe them). A refund discharges that credit with real cash:
+//   • cash leg — money OUT of an account (REFUND_OUT), floor-guarded like any
+//     other withdrawal.
+//   • آجل leg — a SETTLEMENT that lifts the negative receivable back toward zero.
+// Capped by BOTH the credit still owed to the customer AND this note's own
+// unrefunded total, so neither an overpaid party nor a double refund is possible.
+// PURCHASE credit notes are the mirror (a vendor refunding us) and aren't built
+// here yet.
+// ===========================================================================
+
+// The store credit a customer is currently owed in a currency: the NEGATIVE part
+// of their RECEIVABLE balance, as a positive number (0 when they still owe us or
+// are square).
+async function customerCreditOf(
+  tx: Prisma.TransactionClient,
+  counterpartyId: string,
+  currency: Currency,
+): Promise<Prisma.Decimal> {
+  const bal = await tx.creditBalance.findUnique({
+    where: {
+      counterpartyId_currency_direction: { counterpartyId, currency, direction: "RECEIVABLE" },
+    },
+    select: { balance: true },
+  });
+  const balance = bal?.balance ?? ZERO;
+  return balance.lessThan(0) ? balance.negated() : ZERO;
+}
+
+// How much cash can still be handed back on this credit note right now — the
+// lesser of the customer's outstanding credit and the note's unrefunded total.
+// Drives the Refund button's visibility and the dialog's prefilled amount; "0"
+// for anything that can't be refunded (wrong type/direction/status, or square).
+export async function getCreditNoteRefundable(id: string): Promise<string> {
+  await enforce("invoices:read");
+  const note = await prisma.invoice.findUnique({
+    where: { id },
+    select: {
+      type: true,
+      direction: true,
+      status: true,
+      customerId: true,
+      currency: true,
+      total: true,
+      refundedAmount: true,
+    },
+  });
+  if (
+    !note ||
+    note.type !== "CREDIT_NOTE" ||
+    note.direction !== "SALE" ||
+    note.status !== "VALIDATED"
+  ) {
+    return decimalToString(ZERO);
+  }
+  const credit = await customerCreditOf(prisma, note.customerId, note.currency);
+  const noteRoom = note.total.minus(note.refundedAmount);
+  return decimalToString(Prisma.Decimal.min(credit, noteRoom));
+}
+
+// Hand cash back against a validated SALE credit note. Mirrors registerPayment
+// with the signs flipped: cash leaves, the receivable is settled UP toward zero.
+export async function refundCreditNote(input: RefundInput) {
+  await enforce("invoices:update");
+  const user = await getCurrentUser();
+  return prisma.$transaction(async (tx) => {
+    const note = await tx.invoice.findUnique({
+      where: { id: input.creditNoteId },
+      select: {
+        type: true,
+        direction: true,
+        status: true,
+        customerId: true,
+        currency: true,
+        ref: true,
+        number: true,
+        total: true,
+        refundedAmount: true,
+      },
+    });
+    if (!note) throw new InvoiceError("INVOICE_NOT_FOUND");
+    // Only a validated SALE credit note can be refunded — a PURCHASE one is the
+    // vendor's document, a separate mirrored flow.
+    if (note.type !== "CREDIT_NOTE" || note.direction !== "SALE" || note.status !== "VALIDATED") {
+      throw new InvoiceError("NOT_REFUNDABLE");
+    }
+
+    const account = await tx.bankAccount.findUnique({
+      where: { id: input.accountId },
+      select: { currency: true },
+    });
+    if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
+    // Paid out in the credit's own currency, so the account must match it — no
+    // cross-currency guessing on money going back to a customer.
+    if (account.currency !== note.currency) throw new InvoiceError("CURRENCY_MISMATCH");
+
+    const amount = money(dec(input.amount));
+    const credit = await customerCreditOf(tx, note.customerId, note.currency);
+    const maxRefund = Prisma.Decimal.min(credit, note.total.minus(note.refundedAmount));
+    if (amount.greaterThan(maxRefund)) throw new InvoiceError("OVER_REFUND");
+
+    const valueDate = input.date ? new Date(input.date) : null;
+    const label = `Refund ${note.number ?? note.ref}`;
+
+    // Cash leg: money genuinely leaves the account (floor-guarded).
+    const cashTxn = await postTransaction(tx, {
+      accountId: input.accountId,
+      type: "REFUND_OUT",
+      amountDelta: amount.negated(),
+      counterpartyId: note.customerId,
+      sourceType: "CREDIT_NOTE_REFUND",
+      sourceId: input.creditNoteId,
+      valueDate,
+      description: input.note ?? label,
+      userId: user?.id ?? null,
+    });
+
+    // آجل leg: lift the negative receivable back UP toward zero. A plain
+    // SETTLEMENT — it never crosses zero, since `amount` is capped by the credit.
+    await postCreditEntry(tx, {
+      counterpartyId: note.customerId,
+      currency: note.currency,
+      direction: "RECEIVABLE",
+      type: "SETTLEMENT",
+      amountDelta: amount,
+      cashTxnId: cashTxn.id,
+      sourceType: "CREDIT_NOTE_REFUND",
+      sourceId: input.creditNoteId,
+      description: label,
+      userId: user?.id ?? null,
+    });
+
+    return tx.invoice.update({
+      where: { id: input.creditNoteId },
+      data: { refundedAmount: money(note.refundedAmount.plus(amount)) },
+    });
   });
 }
 
@@ -1983,7 +2564,7 @@ export async function listReceipts(params: ListParams) {
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
 
-  const [raw, total] = await prisma.$transaction([
+  const [raw, total] = await Promise.all([
     prisma.receipt.findMany({
       where,
       orderBy,
@@ -2044,6 +2625,9 @@ export type ReceiptDetail = {
   vendor: { id: string; code: string; name: string };
   lines: StockDocLine[];
   totalValue: string;
+  // The landed-cost multiplier applied when this receipt ran ("1" = none). Each
+  // line's `unitCost` already includes it, so this is how you read the two apart.
+  landedRate: string;
 };
 
 export async function getReceipt(id: string): Promise<ReceiptDetail | null> {
@@ -2093,6 +2677,7 @@ export async function getReceipt(id: string): Promise<ReceiptDetail | null> {
       unitCost: l.unitCost.toString(),
     })),
     totalValue: money(receiptValue(receipt.lines)).toString(),
+    landedRate: receipt.landedRate.toString(),
   };
 }
 
@@ -2229,7 +2814,7 @@ function computeNextRef(prefix: string, last: string | null | undefined): string
 
 async function nextRef(
   tx: Prisma.TransactionClient,
-  model: "order" | "invoice" | "delivery" | "receipt",
+  model: "order" | "invoice" | "delivery" | "receipt" | "landedCost",
   prefix: string,
 ): Promise<string> {
   const last = await (

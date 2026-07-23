@@ -148,6 +148,12 @@ model Invoice {
   total      Decimal @default(0) @db.Decimal(16, 2) // grand total
   paidAmount Decimal @default(0) @db.Decimal(16, 2) // sum of allocations so far
 
+  // Credit notes only: cash actually handed back to the customer against this
+  // note (money OUT, REFUND_OUT). A validated credit note against a fully-paid
+  // invoice leaves the customer in credit; refunding pays that credit down. Caps
+  // repeat refunds at the note's total, exactly as paidAmount caps payments.
+  refundedAmount Decimal @default(0) @db.Decimal(16, 2)
+
   date        DateTime  @default(now())
   dueDate     DateTime?
   validatedAt DateTime?
@@ -157,6 +163,7 @@ model Invoice {
   lines       InvoiceLine[]
   delivery    Delivery?
   allocations PaymentAllocation[]
+  landedCosts LandedCost[] // PURCHASE only — freight/customs/clearing on this shipment
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -268,6 +275,12 @@ model Receipt {
   note       String?
   userId     String?
 
+  // The landed-cost multiplier in force when this receipt ran, e.g. 1.200000 for
+  // a shipment whose extra costs were 20% of the invoice. Stored so a line's
+  // `unitCost` can be read back apart into what the vendor charged and what
+  // getting it here cost — 1 means no landed costs had been entered.
+  landedRate Decimal @default(1) @db.Decimal(18, 6)
+
   lines ReceiptLine[]
 
   createdAt DateTime @default(now())
@@ -314,5 +327,113 @@ model PaymentAllocation {
   createdAt DateTime @default(now())
 
   @@index([invoiceId])
+  @@index([cashTxnId])
+}
+
+// --- Landed costs (تكاليف الاستيراد) -----------------------------------------
+
+enum LandedCostStatus {
+  UNPAID // recorded, no cash has moved yet
+  PARTIAL // some of the total has been paid
+  PAID // fully settled
+}
+
+// The extra costs of getting a purchase to the warehouse — freight, customs,
+// clearing, the delivery truck. Raised against a VALIDATED vendor invoice and
+// BEFORE the goods are received, which is the whole reason this model is simple:
+// by the time a receipt runs, the costs are already known, so the uplifted cost
+// goes into the moving weighted average on the first pass. Nothing is ever
+// re-costed after the fact.
+//
+// MANY per invoice — one per حاوية is the normal case — and they all sum into a
+// single invoice-wide multiplier (see `landedRateOf` in the service).
+//
+// Editable only until the first goods receipt: after that the number is baked
+// into stock, and changing it here would describe a cost the ledger never saw.
+model LandedCost {
+  id  String @id @default(cuid())
+  ref String @unique // auto "LC0001"
+
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  containerNo String? // رقم الحاوية — the shipment these costs belong to
+  note        String?
+
+  status LandedCostStatus @default(UNPAID)
+
+  // Always the INVOICE's currency. Foreign-currency cost rows are converted into
+  // it on the way in (see LandedCostLine.exchangeRate), so the multiplier is
+  // always computed in one currency and never needs an FX step of its own.
+  currency Currency
+
+  total      Decimal @default(0) @db.Decimal(16, 2) // Σ of the converted lines
+  paidAmount Decimal @default(0) @db.Decimal(16, 2) // Σ of payments so far
+
+  date   DateTime @default(now())
+  userId String?
+
+  lines    LandedCostLine[]
+  payments LandedCostPayment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([invoiceId])
+  @@index([status])
+}
+
+// One cost on a landed-cost document: "sea freight", "customs duty", "truck".
+// Categorised against the SAME ExpenseCategory table Banking's مصروفات use, so
+// freight spend is one vocabulary across the app rather than two.
+model LandedCostLine {
+  id           String     @id @default(cuid())
+  landedCostId String
+  landedCost   LandedCost @relation(fields: [landedCostId], references: [id], onDelete: Cascade)
+
+  label String
+
+  categoryId String
+  category   ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  // What was actually quoted, in whatever currency it was quoted in.
+  amount   Decimal  @db.Decimal(16, 2)
+  currency Currency
+
+  // Manual rate INTO the parent's currency — 1 when they already match. Stored
+  // per line, not per document: a shipment may carry a USD freight bill and a
+  // LYD customs bill, each converted at its own agreed rate.
+  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
+
+  // amount × exchangeRate, in the parent's currency. Denormalized because the
+  // rate is a point-in-time agreement — recomputing it later would silently
+  // restate a cost that has already gone into stock.
+  amountConverted Decimal @db.Decimal(16, 2)
+
+  createdAt DateTime @default(now())
+
+  @@index([landedCostId])
+  @@index([categoryId])
+}
+
+// One real cash payment against a landed-cost document. Mirrors
+// PaymentAllocation: the cash leg lives on the banking ledger and this row is
+// the link. Several per document — freight is routinely paid in instalments,
+// and the customs agent is paid separately from the shipping line.
+model LandedCostPayment {
+  id           String     @id @default(cuid())
+  landedCostId String
+  landedCost   LandedCost @relation(fields: [landedCostId], references: [id], onDelete: Restrict)
+
+  cashTxnId String
+  cashTxn   AccountTransaction @relation("LandedCostPayment", fields: [cashTxnId], references: [id], onDelete: Restrict)
+
+  // Settled amount in the DOCUMENT's currency (the cash leg may differ when
+  // paying from an account in another currency — see payLandedCost).
+  amount Decimal @db.Decimal(16, 2)
+
+  createdAt DateTime @default(now())
+
+  @@index([landedCostId])
   @@index([cashTxnId])
 }

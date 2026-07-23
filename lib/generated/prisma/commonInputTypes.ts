@@ -474,6 +474,23 @@ export type EnumReceiptStatusWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumReceiptStatusFilter<$PrismaModel>
 }
 
+export type EnumLandedCostStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.LandedCostStatus | Prisma.EnumLandedCostStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.LandedCostStatus[] | Prisma.ListEnumLandedCostStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.LandedCostStatus[] | Prisma.ListEnumLandedCostStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumLandedCostStatusFilter<$PrismaModel> | $Enums.LandedCostStatus
+}
+
+export type EnumLandedCostStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.LandedCostStatus | Prisma.EnumLandedCostStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.LandedCostStatus[] | Prisma.ListEnumLandedCostStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.LandedCostStatus[] | Prisma.ListEnumLandedCostStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumLandedCostStatusWithAggregatesFilter<$PrismaModel> | $Enums.LandedCostStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumLandedCostStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumLandedCostStatusFilter<$PrismaModel>
+}
+
 export type EnumProductStatusFilter<$PrismaModel = never> = {
   equals?: $Enums.ProductStatus | Prisma.EnumProductStatusFieldRefInput<$PrismaModel>
   in?: $Enums.ProductStatus[] | Prisma.ListEnumProductStatusFieldRefInput<$PrismaModel>
@@ -1183,6 +1200,23 @@ export type NestedEnumReceiptStatusWithAggregatesFilter<$PrismaModel = never> = 
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumReceiptStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumReceiptStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumLandedCostStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.LandedCostStatus | Prisma.EnumLandedCostStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.LandedCostStatus[] | Prisma.ListEnumLandedCostStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.LandedCostStatus[] | Prisma.ListEnumLandedCostStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumLandedCostStatusFilter<$PrismaModel> | $Enums.LandedCostStatus
+}
+
+export type NestedEnumLandedCostStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.LandedCostStatus | Prisma.EnumLandedCostStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.LandedCostStatus[] | Prisma.ListEnumLandedCostStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.LandedCostStatus[] | Prisma.ListEnumLandedCostStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumLandedCostStatusWithAggregatesFilter<$PrismaModel> | $Enums.LandedCostStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumLandedCostStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumLandedCostStatusFilter<$PrismaModel>
 }
 
 export type NestedEnumProductStatusFilter<$PrismaModel = never> = {

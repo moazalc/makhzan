@@ -62,7 +62,7 @@ export async function listWarehouses(params: ListWarehousesParams) {
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.warehouse.findMany({
       where,
       orderBy,
@@ -209,7 +209,7 @@ export async function listStockLevels(
     };
   }
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.stockLevel.findMany({
       where,
       orderBy: { updatedAt: "desc" },
@@ -373,7 +373,7 @@ export async function listMovements(
     };
   }
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.stockMovement.findMany({
       where,
       orderBy: { createdAt: "desc" },

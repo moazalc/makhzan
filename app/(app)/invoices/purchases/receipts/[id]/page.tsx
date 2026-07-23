@@ -78,6 +78,14 @@ export default async function GoodsReceiptDetailPage({
           label={t.value}
           value={formatMoney(receipt.totalValue, receipt.currency, locale)}
         />
+        {/* Only worth showing when it isn't 1 — every unit cost below already
+            carries it, and without it the figures wouldn't reconcile to the PO. */}
+        {Number(receipt.landedRate) !== 1 && (
+          <Stat
+            label={dict.purchases.landedCosts.rate}
+            value={`×${Number(receipt.landedRate).toFixed(4)}`}
+          />
+        )}
       </div>
 
       <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">

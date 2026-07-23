@@ -117,6 +117,63 @@ export const creditNoteInputSchema = z.object({
 });
 export type CreditNoteInput = z.infer<typeof creditNoteInputSchema>;
 
+// A cash refund against a validated SALE credit note. `amount` is in the credit
+// note's currency; the service caps it at the customer credit still owed and
+// rejects an account in a different currency.
+export const refundInputSchema = z.object({
+  creditNoteId: z.string().min(1, { message: "REQUIRED" }),
+  accountId: z.string().min(1, { message: "REQUIRED" }),
+  amount: positive,
+  date: text.optional(),
+  note: text.optional(),
+});
+export type RefundInput = z.infer<typeof refundInputSchema>;
+
+// --- Landed costs (تكاليف الاستيراد) -----------------------------------------
+
+// A strictly-positive rate. Defaults to "1" so a cost row quoted in the invoice's
+// own currency needs no rate at all; the service still rejects a mismatched pair
+// that arrives with 1, since converting at 1 would be a silent lie.
+const rate = z
+  .string()
+  .trim()
+  .regex(/^\d+(\.\d+)?$/, { message: "INVALID_NUMBER" })
+  .refine((v) => Number(v) > 0, { message: "MUST_BE_POSITIVE" })
+  .default("1");
+
+// One cost on the shipment. `amount` is what was quoted, in `currency`;
+// `exchangeRate` converts it into the invoice's currency. Zero is allowed — a
+// cost line placeheld at 0 until the bill lands is legitimate, and it simply
+// contributes nothing to the multiplier.
+const landedCostLineSchema = z.object({
+  label: z.string().trim().min(1, { message: "REQUIRED" }),
+  categoryId: z.string().min(1, { message: "REQUIRED" }),
+  amount: money,
+  currency,
+  exchangeRate: rate,
+});
+
+export const landedCostInputSchema = z.object({
+  invoiceId: z.string().min(1, { message: "REQUIRED" }),
+  containerNo: text.optional(), // رقم الحاوية
+  date: text.optional(),
+  note: text.optional(),
+  lines: z.array(landedCostLineSchema).min(1, { message: "NO_LINES" }),
+});
+export type LandedCostInput = z.infer<typeof landedCostInputSchema>;
+
+// A payment against a landed-cost document. `amount` is always in the document's
+// currency; `rate` (document currency → account currency) is demanded by the
+// service only when paying from an account in another currency.
+export const landedCostPaymentSchema = z.object({
+  landedCostId: z.string().min(1, { message: "REQUIRED" }),
+  accountId: z.string().min(1, { message: "REQUIRED" }),
+  amount: positive,
+  rate: text.optional(),
+  date: text.optional(),
+});
+export type LandedCostPaymentInput = z.infer<typeof landedCostPaymentSchema>;
+
 // --- Vendor invoice validation -------------------------------------------------
 
 // A vendor invoice is locked with the vendor's OWN invoice number transcribed in.

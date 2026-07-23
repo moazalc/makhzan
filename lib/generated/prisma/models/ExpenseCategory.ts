@@ -191,6 +191,7 @@ export type ExpenseCategoryWhereInput = {
   createdAt?: Prisma.DateTimeFilter<"ExpenseCategory"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"ExpenseCategory"> | Date | string
   expenses?: Prisma.ExpenseListRelationFilter
+  landedCostLines?: Prisma.LandedCostLineListRelationFilter
 }
 
 export type ExpenseCategoryOrderByWithRelationInput = {
@@ -201,6 +202,7 @@ export type ExpenseCategoryOrderByWithRelationInput = {
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   expenses?: Prisma.ExpenseOrderByRelationAggregateInput
+  landedCostLines?: Prisma.LandedCostLineOrderByRelationAggregateInput
 }
 
 export type ExpenseCategoryWhereUniqueInput = Prisma.AtLeast<{
@@ -214,6 +216,7 @@ export type ExpenseCategoryWhereUniqueInput = Prisma.AtLeast<{
   createdAt?: Prisma.DateTimeFilter<"ExpenseCategory"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"ExpenseCategory"> | Date | string
   expenses?: Prisma.ExpenseListRelationFilter
+  landedCostLines?: Prisma.LandedCostLineListRelationFilter
 }, "id">
 
 export type ExpenseCategoryOrderByWithAggregationInput = {
@@ -248,6 +251,7 @@ export type ExpenseCategoryCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   expenses?: Prisma.ExpenseCreateNestedManyWithoutCategoryInput
+  landedCostLines?: Prisma.LandedCostLineCreateNestedManyWithoutCategoryInput
 }
 
 export type ExpenseCategoryUncheckedCreateInput = {
@@ -258,6 +262,7 @@ export type ExpenseCategoryUncheckedCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutCategoryInput
+  landedCostLines?: Prisma.LandedCostLineUncheckedCreateNestedManyWithoutCategoryInput
 }
 
 export type ExpenseCategoryUpdateInput = {
@@ -268,6 +273,7 @@ export type ExpenseCategoryUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expenses?: Prisma.ExpenseUpdateManyWithoutCategoryNestedInput
+  landedCostLines?: Prisma.LandedCostLineUpdateManyWithoutCategoryNestedInput
 }
 
 export type ExpenseCategoryUncheckedUpdateInput = {
@@ -278,6 +284,7 @@ export type ExpenseCategoryUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutCategoryNestedInput
+  landedCostLines?: Prisma.LandedCostLineUncheckedUpdateManyWithoutCategoryNestedInput
 }
 
 export type ExpenseCategoryCreateManyInput = {
@@ -353,6 +360,20 @@ export type ExpenseCategoryUpdateOneRequiredWithoutExpensesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ExpenseCategoryUpdateToOneWithWhereWithoutExpensesInput, Prisma.ExpenseCategoryUpdateWithoutExpensesInput>, Prisma.ExpenseCategoryUncheckedUpdateWithoutExpensesInput>
 }
 
+export type ExpenseCategoryCreateNestedOneWithoutLandedCostLinesInput = {
+  create?: Prisma.XOR<Prisma.ExpenseCategoryCreateWithoutLandedCostLinesInput, Prisma.ExpenseCategoryUncheckedCreateWithoutLandedCostLinesInput>
+  connectOrCreate?: Prisma.ExpenseCategoryCreateOrConnectWithoutLandedCostLinesInput
+  connect?: Prisma.ExpenseCategoryWhereUniqueInput
+}
+
+export type ExpenseCategoryUpdateOneRequiredWithoutLandedCostLinesNestedInput = {
+  create?: Prisma.XOR<Prisma.ExpenseCategoryCreateWithoutLandedCostLinesInput, Prisma.ExpenseCategoryUncheckedCreateWithoutLandedCostLinesInput>
+  connectOrCreate?: Prisma.ExpenseCategoryCreateOrConnectWithoutLandedCostLinesInput
+  upsert?: Prisma.ExpenseCategoryUpsertWithoutLandedCostLinesInput
+  connect?: Prisma.ExpenseCategoryWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ExpenseCategoryUpdateToOneWithWhereWithoutLandedCostLinesInput, Prisma.ExpenseCategoryUpdateWithoutLandedCostLinesInput>, Prisma.ExpenseCategoryUncheckedUpdateWithoutLandedCostLinesInput>
+}
+
 export type ExpenseCategoryCreateWithoutExpensesInput = {
   id?: string
   name: string
@@ -360,6 +381,7 @@ export type ExpenseCategoryCreateWithoutExpensesInput = {
   note?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  landedCostLines?: Prisma.LandedCostLineCreateNestedManyWithoutCategoryInput
 }
 
 export type ExpenseCategoryUncheckedCreateWithoutExpensesInput = {
@@ -369,6 +391,7 @@ export type ExpenseCategoryUncheckedCreateWithoutExpensesInput = {
   note?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
+  landedCostLines?: Prisma.LandedCostLineUncheckedCreateNestedManyWithoutCategoryInput
 }
 
 export type ExpenseCategoryCreateOrConnectWithoutExpensesInput = {
@@ -394,6 +417,7 @@ export type ExpenseCategoryUpdateWithoutExpensesInput = {
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  landedCostLines?: Prisma.LandedCostLineUpdateManyWithoutCategoryNestedInput
 }
 
 export type ExpenseCategoryUncheckedUpdateWithoutExpensesInput = {
@@ -403,6 +427,63 @@ export type ExpenseCategoryUncheckedUpdateWithoutExpensesInput = {
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  landedCostLines?: Prisma.LandedCostLineUncheckedUpdateManyWithoutCategoryNestedInput
+}
+
+export type ExpenseCategoryCreateWithoutLandedCostLinesInput = {
+  id?: string
+  name: string
+  nameEn?: string | null
+  note?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  expenses?: Prisma.ExpenseCreateNestedManyWithoutCategoryInput
+}
+
+export type ExpenseCategoryUncheckedCreateWithoutLandedCostLinesInput = {
+  id?: string
+  name: string
+  nameEn?: string | null
+  note?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutCategoryInput
+}
+
+export type ExpenseCategoryCreateOrConnectWithoutLandedCostLinesInput = {
+  where: Prisma.ExpenseCategoryWhereUniqueInput
+  create: Prisma.XOR<Prisma.ExpenseCategoryCreateWithoutLandedCostLinesInput, Prisma.ExpenseCategoryUncheckedCreateWithoutLandedCostLinesInput>
+}
+
+export type ExpenseCategoryUpsertWithoutLandedCostLinesInput = {
+  update: Prisma.XOR<Prisma.ExpenseCategoryUpdateWithoutLandedCostLinesInput, Prisma.ExpenseCategoryUncheckedUpdateWithoutLandedCostLinesInput>
+  create: Prisma.XOR<Prisma.ExpenseCategoryCreateWithoutLandedCostLinesInput, Prisma.ExpenseCategoryUncheckedCreateWithoutLandedCostLinesInput>
+  where?: Prisma.ExpenseCategoryWhereInput
+}
+
+export type ExpenseCategoryUpdateToOneWithWhereWithoutLandedCostLinesInput = {
+  where?: Prisma.ExpenseCategoryWhereInput
+  data: Prisma.XOR<Prisma.ExpenseCategoryUpdateWithoutLandedCostLinesInput, Prisma.ExpenseCategoryUncheckedUpdateWithoutLandedCostLinesInput>
+}
+
+export type ExpenseCategoryUpdateWithoutLandedCostLinesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  expenses?: Prisma.ExpenseUpdateManyWithoutCategoryNestedInput
+}
+
+export type ExpenseCategoryUncheckedUpdateWithoutLandedCostLinesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutCategoryNestedInput
 }
 
 
@@ -412,10 +493,12 @@ export type ExpenseCategoryUncheckedUpdateWithoutExpensesInput = {
 
 export type ExpenseCategoryCountOutputType = {
   expenses: number
+  landedCostLines: number
 }
 
 export type ExpenseCategoryCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   expenses?: boolean | ExpenseCategoryCountOutputTypeCountExpensesArgs
+  landedCostLines?: boolean | ExpenseCategoryCountOutputTypeCountLandedCostLinesArgs
 }
 
 /**
@@ -435,6 +518,13 @@ export type ExpenseCategoryCountOutputTypeCountExpensesArgs<ExtArgs extends runt
   where?: Prisma.ExpenseWhereInput
 }
 
+/**
+ * ExpenseCategoryCountOutputType without action
+ */
+export type ExpenseCategoryCountOutputTypeCountLandedCostLinesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.LandedCostLineWhereInput
+}
+
 
 export type ExpenseCategorySelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -444,6 +534,7 @@ export type ExpenseCategorySelect<ExtArgs extends runtime.Types.Extensions.Inter
   createdAt?: boolean
   updatedAt?: boolean
   expenses?: boolean | Prisma.ExpenseCategory$expensesArgs<ExtArgs>
+  landedCostLines?: boolean | Prisma.ExpenseCategory$landedCostLinesArgs<ExtArgs>
   _count?: boolean | Prisma.ExpenseCategoryCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["expenseCategory"]>
 
@@ -477,6 +568,7 @@ export type ExpenseCategorySelectScalar = {
 export type ExpenseCategoryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "nameEn" | "note" | "createdAt" | "updatedAt", ExtArgs["result"]["expenseCategory"]>
 export type ExpenseCategoryInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   expenses?: boolean | Prisma.ExpenseCategory$expensesArgs<ExtArgs>
+  landedCostLines?: boolean | Prisma.ExpenseCategory$landedCostLinesArgs<ExtArgs>
   _count?: boolean | Prisma.ExpenseCategoryCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type ExpenseCategoryIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -486,6 +578,7 @@ export type $ExpenseCategoryPayload<ExtArgs extends runtime.Types.Extensions.Int
   name: "ExpenseCategory"
   objects: {
     expenses: Prisma.$ExpensePayload<ExtArgs>[]
+    landedCostLines: Prisma.$LandedCostLinePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -889,6 +982,7 @@ readonly fields: ExpenseCategoryFieldRefs;
 export interface Prisma__ExpenseCategoryClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   expenses<T extends Prisma.ExpenseCategory$expensesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ExpenseCategory$expensesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ExpensePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  landedCostLines<T extends Prisma.ExpenseCategory$landedCostLinesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ExpenseCategory$landedCostLinesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$LandedCostLinePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1338,6 +1432,30 @@ export type ExpenseCategory$expensesArgs<ExtArgs extends runtime.Types.Extension
   take?: number
   skip?: number
   distinct?: Prisma.ExpenseScalarFieldEnum | Prisma.ExpenseScalarFieldEnum[]
+}
+
+/**
+ * ExpenseCategory.landedCostLines
+ */
+export type ExpenseCategory$landedCostLinesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the LandedCostLine
+   */
+  select?: Prisma.LandedCostLineSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the LandedCostLine
+   */
+  omit?: Prisma.LandedCostLineOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.LandedCostLineInclude<ExtArgs> | null
+  where?: Prisma.LandedCostLineWhereInput
+  orderBy?: Prisma.LandedCostLineOrderByWithRelationInput | Prisma.LandedCostLineOrderByWithRelationInput[]
+  cursor?: Prisma.LandedCostLineWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.LandedCostLineScalarFieldEnum | Prisma.LandedCostLineScalarFieldEnum[]
 }
 
 /**

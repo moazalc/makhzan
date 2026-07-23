@@ -142,10 +142,16 @@ export type PostCreditArgs = {
   valueDate?: Date | null;
   description?: string | null;
   userId?: string | null;
+  // A credit note may drive the balance NEGATIVE — a customer who returns goods
+  // on a fully-paid invoice is now in credit (we owe them), which is a real
+  // liability, not an error. Only credit notes set this; payments stay guarded so
+  // a settlement can never overshoot what's owed.
+  allowNegative?: boolean;
 };
 
 // Move a counterparty's obligation balance and append the immutable آجل row. An
-// obligation can't drop below zero (you can't settle more than is owed).
+// obligation can't drop below zero (you can't settle more than is owed) unless
+// allowNegative — see the flag's note.
 export async function postCreditEntry(
   tx: Prisma.TransactionClient,
   args: PostCreditArgs,
@@ -163,7 +169,7 @@ export async function postCreditEntry(
   });
   const current = existing?.balance ?? ZERO;
   const balanceAfter = current.plus(args.amountDelta);
-  if (balanceAfter.lessThan(0)) throw new BankError("OVER_SETTLEMENT");
+  if (!args.allowNegative && balanceAfter.lessThan(0)) throw new BankError("OVER_SETTLEMENT");
 
   await tx.creditBalance.upsert({
     where: key,
@@ -218,7 +224,7 @@ export async function listAccounts(params: ListAccountsParams) {
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.bankAccount.findMany({
       where,
       orderBy,
@@ -373,7 +379,7 @@ export async function listTransactions(
       { counterparty: { name: { contains: params.q, mode: "insensitive" } } },
     ];
   }
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.accountTransaction.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -426,7 +432,7 @@ export async function listTransfers(params: ListParams) {
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.accountTransfer.findMany({
       where,
       orderBy,
@@ -657,7 +663,7 @@ export async function listExpenses(
     ? { [params.sort.field]: params.sort.dir }
     : { date: "desc" };
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.expense.findMany({
       where,
       orderBy,
@@ -874,7 +880,7 @@ export async function listEmployees(params: ListEmployeesParams) {
     ? { [params.sort.field]: params.sort.dir }
     : { name: "asc" };
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.employee.findMany({
       where,
       orderBy,
@@ -983,7 +989,7 @@ export async function listAdvances(params: ListParams & { employeeId?: string })
     ? { [params.sort.field]: params.sort.dir }
     : { date: "desc" };
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.salaryAdvance.findMany({
       where,
       orderBy,
@@ -1119,7 +1125,7 @@ export async function listPayslips(
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.payslip.findMany({
       where,
       orderBy,
@@ -1299,7 +1305,7 @@ export async function listLoans(
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.loan.findMany({
       where,
       orderBy,
@@ -1536,7 +1542,7 @@ export async function listCreditBalances(
   if (params.q) {
     where.counterparty = { name: { contains: params.q, mode: "insensitive" } };
   }
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.creditBalance.findMany({
       where,
       orderBy: [{ balance: "desc" }, { updatedAt: "desc" }],
@@ -1567,7 +1573,7 @@ export async function listAccountCreditSettlements(
   const where: Prisma.CreditEntryWhereInput = {
     cashTxn: { accountId: params.accountId },
   };
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.creditEntry.findMany({
       where,
       orderBy: { createdAt: "desc" },

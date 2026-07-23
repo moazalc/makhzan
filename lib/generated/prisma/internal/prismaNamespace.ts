@@ -410,6 +410,9 @@ export const ModelName = {
   Receipt: 'Receipt',
   ReceiptLine: 'ReceiptLine',
   PaymentAllocation: 'PaymentAllocation',
+  LandedCost: 'LandedCost',
+  LandedCostLine: 'LandedCostLine',
+  LandedCostPayment: 'LandedCostPayment',
   Organization: 'Organization',
   Product: 'Product',
   ProductCategory: 'ProductCategory',
@@ -440,7 +443,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "paymentAllocation" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "role" | "permission" | "rolePermission" | "userRole" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
+    modelProps: "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "paymentAllocation" | "landedCost" | "landedCostLine" | "landedCostPayment" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "role" | "permission" | "rolePermission" | "userRole" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2368,6 +2371,228 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    LandedCost: {
+      payload: Prisma.$LandedCostPayload<ExtArgs>
+      fields: Prisma.LandedCostFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.LandedCostFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.LandedCostFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPayload>
+        }
+        findFirst: {
+          args: Prisma.LandedCostFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.LandedCostFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPayload>
+        }
+        findMany: {
+          args: Prisma.LandedCostFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPayload>[]
+        }
+        create: {
+          args: Prisma.LandedCostCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPayload>
+        }
+        createMany: {
+          args: Prisma.LandedCostCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.LandedCostCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPayload>[]
+        }
+        delete: {
+          args: Prisma.LandedCostDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPayload>
+        }
+        update: {
+          args: Prisma.LandedCostUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPayload>
+        }
+        deleteMany: {
+          args: Prisma.LandedCostDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.LandedCostUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.LandedCostUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPayload>[]
+        }
+        upsert: {
+          args: Prisma.LandedCostUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPayload>
+        }
+        aggregate: {
+          args: Prisma.LandedCostAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateLandedCost>
+        }
+        groupBy: {
+          args: Prisma.LandedCostGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LandedCostGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.LandedCostCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LandedCostCountAggregateOutputType> | number
+        }
+      }
+    }
+    LandedCostLine: {
+      payload: Prisma.$LandedCostLinePayload<ExtArgs>
+      fields: Prisma.LandedCostLineFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.LandedCostLineFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostLinePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.LandedCostLineFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostLinePayload>
+        }
+        findFirst: {
+          args: Prisma.LandedCostLineFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostLinePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.LandedCostLineFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostLinePayload>
+        }
+        findMany: {
+          args: Prisma.LandedCostLineFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostLinePayload>[]
+        }
+        create: {
+          args: Prisma.LandedCostLineCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostLinePayload>
+        }
+        createMany: {
+          args: Prisma.LandedCostLineCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.LandedCostLineCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostLinePayload>[]
+        }
+        delete: {
+          args: Prisma.LandedCostLineDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostLinePayload>
+        }
+        update: {
+          args: Prisma.LandedCostLineUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostLinePayload>
+        }
+        deleteMany: {
+          args: Prisma.LandedCostLineDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.LandedCostLineUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.LandedCostLineUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostLinePayload>[]
+        }
+        upsert: {
+          args: Prisma.LandedCostLineUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostLinePayload>
+        }
+        aggregate: {
+          args: Prisma.LandedCostLineAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateLandedCostLine>
+        }
+        groupBy: {
+          args: Prisma.LandedCostLineGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LandedCostLineGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.LandedCostLineCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LandedCostLineCountAggregateOutputType> | number
+        }
+      }
+    }
+    LandedCostPayment: {
+      payload: Prisma.$LandedCostPaymentPayload<ExtArgs>
+      fields: Prisma.LandedCostPaymentFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.LandedCostPaymentFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPaymentPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.LandedCostPaymentFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPaymentPayload>
+        }
+        findFirst: {
+          args: Prisma.LandedCostPaymentFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPaymentPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.LandedCostPaymentFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPaymentPayload>
+        }
+        findMany: {
+          args: Prisma.LandedCostPaymentFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPaymentPayload>[]
+        }
+        create: {
+          args: Prisma.LandedCostPaymentCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPaymentPayload>
+        }
+        createMany: {
+          args: Prisma.LandedCostPaymentCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.LandedCostPaymentCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPaymentPayload>[]
+        }
+        delete: {
+          args: Prisma.LandedCostPaymentDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPaymentPayload>
+        }
+        update: {
+          args: Prisma.LandedCostPaymentUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPaymentPayload>
+        }
+        deleteMany: {
+          args: Prisma.LandedCostPaymentDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.LandedCostPaymentUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.LandedCostPaymentUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPaymentPayload>[]
+        }
+        upsert: {
+          args: Prisma.LandedCostPaymentUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostPaymentPayload>
+        }
+        aggregate: {
+          args: Prisma.LandedCostPaymentAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateLandedCostPayment>
+        }
+        groupBy: {
+          args: Prisma.LandedCostPaymentGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LandedCostPaymentGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.LandedCostPaymentCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LandedCostPaymentCountAggregateOutputType> | number
+        }
+      }
+    }
     Organization: {
       payload: Prisma.$OrganizationPayload<ExtArgs>
       fields: Prisma.OrganizationFieldRefs
@@ -3853,6 +4078,7 @@ export const InvoiceScalarFieldEnum = {
   taxTotal: 'taxTotal',
   total: 'total',
   paidAmount: 'paidAmount',
+  refundedAmount: 'refundedAmount',
   date: 'date',
   dueDate: 'dueDate',
   validatedAt: 'validatedAt',
@@ -3919,6 +4145,7 @@ export const ReceiptScalarFieldEnum = {
   receivedAt: 'receivedAt',
   note: 'note',
   userId: 'userId',
+  landedRate: 'landedRate',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -3948,6 +4175,51 @@ export const PaymentAllocationScalarFieldEnum = {
 } as const
 
 export type PaymentAllocationScalarFieldEnum = (typeof PaymentAllocationScalarFieldEnum)[keyof typeof PaymentAllocationScalarFieldEnum]
+
+
+export const LandedCostScalarFieldEnum = {
+  id: 'id',
+  ref: 'ref',
+  invoiceId: 'invoiceId',
+  containerNo: 'containerNo',
+  note: 'note',
+  status: 'status',
+  currency: 'currency',
+  total: 'total',
+  paidAmount: 'paidAmount',
+  date: 'date',
+  userId: 'userId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type LandedCostScalarFieldEnum = (typeof LandedCostScalarFieldEnum)[keyof typeof LandedCostScalarFieldEnum]
+
+
+export const LandedCostLineScalarFieldEnum = {
+  id: 'id',
+  landedCostId: 'landedCostId',
+  label: 'label',
+  categoryId: 'categoryId',
+  amount: 'amount',
+  currency: 'currency',
+  exchangeRate: 'exchangeRate',
+  amountConverted: 'amountConverted',
+  createdAt: 'createdAt'
+} as const
+
+export type LandedCostLineScalarFieldEnum = (typeof LandedCostLineScalarFieldEnum)[keyof typeof LandedCostLineScalarFieldEnum]
+
+
+export const LandedCostPaymentScalarFieldEnum = {
+  id: 'id',
+  landedCostId: 'landedCostId',
+  cashTxnId: 'cashTxnId',
+  amount: 'amount',
+  createdAt: 'createdAt'
+} as const
+
+export type LandedCostPaymentScalarFieldEnum = (typeof LandedCostPaymentScalarFieldEnum)[keyof typeof LandedCostPaymentScalarFieldEnum]
 
 
 export const OrganizationScalarFieldEnum = {
@@ -4495,6 +4767,20 @@ export type ListEnumReceiptStatusFieldRefInput<$PrismaModel> = FieldRefInputType
 
 
 /**
+ * Reference to a field of type 'LandedCostStatus'
+ */
+export type EnumLandedCostStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'LandedCostStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'LandedCostStatus[]'
+ */
+export type ListEnumLandedCostStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'LandedCostStatus[]'>
+    
+
+
+/**
  * Reference to a field of type 'ProductStatus'
  */
 export type EnumProductStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ProductStatus'>
@@ -4839,6 +5125,9 @@ export type GlobalOmitConfig = {
   receipt?: Prisma.ReceiptOmit
   receiptLine?: Prisma.ReceiptLineOmit
   paymentAllocation?: Prisma.PaymentAllocationOmit
+  landedCost?: Prisma.LandedCostOmit
+  landedCostLine?: Prisma.LandedCostLineOmit
+  landedCostPayment?: Prisma.LandedCostPaymentOmit
   organization?: Prisma.OrganizationOmit
   product?: Prisma.ProductOmit
   productCategory?: Prisma.ProductCategoryOmit

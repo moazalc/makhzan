@@ -148,6 +148,21 @@ export type ReceiptLine = Prisma.ReceiptLineModel
  */
 export type PaymentAllocation = Prisma.PaymentAllocationModel
 /**
+ * Model LandedCost
+ * 
+ */
+export type LandedCost = Prisma.LandedCostModel
+/**
+ * Model LandedCostLine
+ * 
+ */
+export type LandedCostLine = Prisma.LandedCostLineModel
+/**
+ * Model LandedCostPayment
+ * 
+ */
+export type LandedCostPayment = Prisma.LandedCostPaymentModel
+/**
  * Model Organization
  * 
  */

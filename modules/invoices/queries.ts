@@ -4,6 +4,7 @@ import {
   getOrder,
   listInvoices,
   getInvoice,
+  getPurchaseInvoiceDetail,
   listCustomerOptions,
   searchSellableProducts,
   getLastOrderForCustomer,
@@ -22,6 +23,10 @@ import {
   listAllPaymentAccounts,
   listOpenInvoices,
   getInvoiceCreditables,
+  getCreditNoteRefundable,
+  getLandedCosts,
+  getLandedCost,
+  listCostCategoryOptions,
 } from "./service";
 import type { ListParams } from "@/lib/list-params";
 import type { OrderStatus, InvoiceStatus, Currency } from "@/lib/generated/prisma/client";
@@ -43,6 +48,10 @@ export function getInvoices(params: ListParams & { status?: InvoiceStatus }) {
 
 export function getInvoiceById(id: string) {
   return getInvoice(id);
+}
+
+export function getPurchaseInvoiceById(id: string) {
+  return getPurchaseInvoiceDetail(id);
 }
 
 export function getCustomerOptions() {
@@ -126,6 +135,12 @@ export function getCreditables(invoiceId: string) {
   return getInvoiceCreditables(invoiceId);
 }
 
+// How much cash can still be refunded on a credit note (customer credit still
+// owed, capped by the note's unrefunded total). "0" when nothing is refundable.
+export function getRefundableForCreditNote(id: string) {
+  return getCreditNoteRefundable(id);
+}
+
 // --- Draft editing ----------------------------------------------------------
 
 // The exact products already sitting on a draft, so the edit screens can render
@@ -134,6 +149,23 @@ export function getProductsByIds(ids: string[], direction: "SALE" | "PURCHASE") 
   if (ids.length === 0) return Promise.resolve({ rows: [], total: 0 });
   const search = direction === "SALE" ? searchSellableProducts : searchPurchasableProducts;
   return search({ page: 1, ids });
+}
+
+// --- Landed costs (تكاليف الاستيراد) -----------------------------------------
+
+// Every landed-cost document on a vendor invoice, plus the multiplier they add
+// up to and whether the goods have landed (which freezes them).
+export function getInvoiceLandedCosts(invoiceId: string) {
+  return getLandedCosts(invoiceId);
+}
+
+export function getLandedCostById(id: string) {
+  return getLandedCost(id);
+}
+
+// Shared ExpenseCategory options for the cost-row dropdown.
+export function getCostCategories() {
+  return listCostCategoryOptions();
 }
 
 // --- Multi-invoice payment --------------------------------------------------

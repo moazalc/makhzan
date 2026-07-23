@@ -31,7 +31,7 @@ export async function listRoles(params: ListParams) {
     ? { [params.sort.field]: params.sort.dir }
     : { name: "asc" };
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.role.findMany({
       where,
       orderBy,

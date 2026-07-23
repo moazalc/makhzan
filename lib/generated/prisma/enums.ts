@@ -47,7 +47,9 @@ export const AccountTxnType = {
   LOAN_IN: 'LOAN_IN',
   ADJUSTMENT: 'ADJUSTMENT',
   INVOICE_PAYMENT_IN: 'INVOICE_PAYMENT_IN',
-  INVOICE_PAYMENT_OUT: 'INVOICE_PAYMENT_OUT'
+  INVOICE_PAYMENT_OUT: 'INVOICE_PAYMENT_OUT',
+  LANDED_COST: 'LANDED_COST',
+  REFUND_OUT: 'REFUND_OUT'
 } as const
 
 export type AccountTxnType = (typeof AccountTxnType)[keyof typeof AccountTxnType]
@@ -158,6 +160,15 @@ export const ReceiptStatus = {
 } as const
 
 export type ReceiptStatus = (typeof ReceiptStatus)[keyof typeof ReceiptStatus]
+
+
+export const LandedCostStatus = {
+  UNPAID: 'UNPAID',
+  PARTIAL: 'PARTIAL',
+  PAID: 'PAID'
+} as const
+
+export type LandedCostStatus = (typeof LandedCostStatus)[keyof typeof LandedCostStatus]
 
 
 export const ProductStatus = {

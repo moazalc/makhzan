@@ -1,10 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Pencil, Printer, Undo2 } from "lucide-react";
+import { ArrowLeft, Pencil, Printer, Ship, Undo2 } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
-import { getInvoiceById, getPaymentAccounts } from "@/modules/invoices/queries";
+import {
+  getPurchaseInvoiceById,
+  getPaymentAccounts,
+  getInvoiceLandedCosts,
+  getAllPaymentAccounts,
+} from "@/modules/invoices/queries";
+import { StaticTable } from "@/components/data-table/static-table";
+import { purchaseLineColumns } from "@/modules/invoices/purchase-line-columns";
+import { PayLandedCostDialog } from "@/modules/invoices/components/pay-landed-cost-dialog";
 import { VendorInvoiceValidateDialog } from "@/modules/invoices/components/vendor-invoice-validate-dialog";
 import { PayVendorDialog } from "@/modules/invoices/components/pay-vendor-dialog";
 import { CreditNoteValidateDialog } from "@/modules/invoices/components/credit-note-validate-dialog";
@@ -22,15 +30,13 @@ const STATUS_VARIANT = {
   CANCELLED: "destructive",
 } as const;
 
-const n = (d: { toString(): string }) => Number(d.toString());
-
 export default async function VendorInvoiceDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const invoice = await getInvoiceById(id);
+  const invoice = await getPurchaseInvoiceById(id);
   if (!invoice || invoice.direction !== "PURCHASE") notFound();
 
   const user = await getCurrentUser();
@@ -62,6 +68,20 @@ export default async function VendorInvoiceDetailPage({
     credited < Number(invoice.total);
 
   const payAccounts = canUpdate && payable ? await getPaymentAccounts(invoice.currency) : [];
+
+  // Landed costs (تكاليف الاستيراد) — only ever on a real vendor invoice, never
+  // a credit note. `landed.rate` is the multiplier every product's cost is
+  // raised by at receipt; `landed.locked` says the goods have landed and it can
+  // no longer change. Payment accounts aren't filtered by currency here: a USD
+  // freight bill routinely gets paid out of the dinar account, at a rate typed
+  // into the dialog.
+  const landed = !isCreditNote ? await getInvoiceLandedCosts(invoice.id) : null;
+  const canAddLanded = canUpdate && !isDraft && invoice.status !== "CANCELLED" && !!landed && !landed.locked;
+  const landedAccounts =
+    canUpdate && landed && landed.rows.some((r) => Number(r.remaining) > 0)
+      ? await getAllPaymentAccounts()
+      : [];
+  const lc = dict.purchases.landedCosts;
 
   const dateFmt = (d: Date) =>
     new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
@@ -141,6 +161,15 @@ export default async function VendorInvoiceDetailPage({
               {dict.invoices.creditNote.create}
             </Link>
           )}
+          {canAddLanded && (
+            <Link
+              href={`/invoices/purchases/${invoice.id}/landed-costs/new`}
+              className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+            >
+              <Ship />
+              {lc.add}
+            </Link>
+          )}
           {canUpdate && payable && (
             <PayVendorDialog
               invoiceId={invoice.id}
@@ -186,6 +215,17 @@ export default async function VendorInvoiceDetailPage({
             <Stat label={t.remaining} value={formatMoney(remaining, invoice.currency, locale)} />
           </>
         )}
+        {/* The multiplier earns a place next to the money because it, not the
+            landed total, is what actually reaches Product.costPrice. */}
+        {landed && landed.rows.length > 0 && (
+          <>
+            <Stat
+              label={lc.total}
+              value={formatMoney(landed.total, invoice.currency, locale)}
+            />
+            <Stat label={lc.rate} value={`×${Number(landed.rate).toFixed(4)}`} />
+          </>
+        )}
       </div>
 
       {invoice.creditNotes.length > 0 && (
@@ -214,36 +254,98 @@ export default async function VendorInvoiceDetailPage({
         </section>
       )}
 
-      <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/60 text-muted-foreground">
-            <tr>
-              <th className="px-3 py-2 text-start font-medium">{t.cols.product}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.qty}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.price}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.discount}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.tax}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.total}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {invoice.lines.map((l) => (
-              <tr key={l.id} className="border-t border-foreground/5">
-                <td className="px-3 py-2">{l.description}</td>
-                <td className="px-3 py-2 text-end tabular-nums">{n(l.quantity)}</td>
-                <td className="px-3 py-2 text-end tabular-nums">
-                  {formatMoney(l.unitPrice, invoice.currency, locale)}
-                </td>
-                <td className="px-3 py-2 text-end tabular-nums">{n(l.discountPct)}%</td>
-                <td className="px-3 py-2 text-end tabular-nums">{n(l.taxRate)}%</td>
-                <td className="px-3 py-2 text-end tabular-nums">
-                  {formatMoney(l.lineTotal, invoice.currency, locale)}
-                </td>
-              </tr>
+      {landed && landed.rows.length > 0 && (
+        <section className="space-y-2">
+          <div className="flex items-center gap-3">
+            <h2 className="text-sm font-semibold">{lc.title}</h2>
+            {landed.locked && <Badge variant="secondary">{lc.lockedShort}</Badge>}
+          </div>
+          {/* Once the goods land the costs are inside the stock valuation, so
+              say so plainly rather than leaving dead edit buttons around. */}
+          {landed.locked && <p className="text-xs text-muted-foreground">{lc.locked}</p>}
+
+          <div className="divide-y divide-foreground/5 rounded-lg ring-1 ring-foreground/10">
+            {landed.rows.map((c) => (
+              <div key={c.id} className="space-y-2 px-3 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="flex items-center gap-3">
+                    <span className="font-mono text-xs">{c.ref}</span>
+                    {c.containerNo && (
+                      <span className="text-xs text-muted-foreground">
+                        {lc.containerNo}: {c.containerNo}
+                      </span>
+                    )}
+                    <Badge
+                      variant={
+                        c.status === "PAID"
+                          ? "secondary"
+                          : c.status === "PARTIAL"
+                            ? "outline"
+                            : "destructive"
+                      }
+                    >
+                      {lc.status[c.status]}
+                    </Badge>
+                  </span>
+                  <span className="flex items-center gap-3 text-sm">
+                    <span className="tabular-nums font-semibold">
+                      {formatMoney(c.total, c.currency, locale)}
+                    </span>
+                    {Number(c.paidAmount) > 0 && (
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {lc.paid}: {formatMoney(c.paidAmount, c.currency, locale)}
+                      </span>
+                    )}
+                    {canUpdate && Number(c.remaining) > 0 && landedAccounts.length > 0 && (
+                      <PayLandedCostDialog
+                        landedCostId={c.id}
+                        invoiceId={invoice.id}
+                        currency={c.currency}
+                        remaining={c.remaining}
+                        accounts={landedAccounts}
+                      />
+                    )}
+                    {canUpdate && !landed.locked && (
+                      <Link
+                        href={`/invoices/purchases/${invoice.id}/landed-costs/${c.id}/edit`}
+                        className={cn(buttonVariants({ size: "sm", variant: "ghost" }))}
+                      >
+                        <Pencil />
+                      </Link>
+                    )}
+                  </span>
+                </div>
+
+                <ul className="text-xs text-muted-foreground">
+                  {c.lines.map((l) => (
+                    <li key={l.id} className="flex items-center justify-between gap-3 py-0.5">
+                      <span>
+                        {l.label} · {l.categoryName}
+                      </span>
+                      <span className="tabular-nums">
+                        {/* A converted row shows its original quote and rate —
+                            the number that was agreed, not just the result. */}
+                        {l.currency !== c.currency && (
+                          <span className="me-2">
+                            {formatMoney(l.amount, l.currency, locale)} × {Number(l.exchangeRate)}
+                          </span>
+                        )}
+                        {formatMoney(l.amountConverted, c.currency, locale)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </div>
+        </section>
+      )}
+
+      <StaticTable
+        columns={purchaseLineColumns(invoice.currency, landed ? Number(landed.rate) : 1)}
+        rows={invoice.lines}
+        getRowId={(l) => l.id}
+      />
 
       {invoice.allocations.length > 0 && (
         <section className="space-y-2">

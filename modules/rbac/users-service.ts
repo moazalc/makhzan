@@ -45,7 +45,7 @@ export async function listUsers(
     ? { [params.sort.field]: params.sort.dir }
     : { name: "asc" };
 
-  const [users, total] = await prisma.$transaction([
+  const [users, total] = await Promise.all([
     prisma.user.findMany({
       where,
       orderBy,

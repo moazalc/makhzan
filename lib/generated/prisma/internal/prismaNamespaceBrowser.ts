@@ -77,6 +77,9 @@ export const ModelName = {
   Receipt: 'Receipt',
   ReceiptLine: 'ReceiptLine',
   PaymentAllocation: 'PaymentAllocation',
+  LandedCost: 'LandedCost',
+  LandedCostLine: 'LandedCostLine',
+  LandedCostPayment: 'LandedCostPayment',
   Organization: 'Organization',
   Product: 'Product',
   ProductCategory: 'ProductCategory',
@@ -446,6 +449,7 @@ export const InvoiceScalarFieldEnum = {
   taxTotal: 'taxTotal',
   total: 'total',
   paidAmount: 'paidAmount',
+  refundedAmount: 'refundedAmount',
   date: 'date',
   dueDate: 'dueDate',
   validatedAt: 'validatedAt',
@@ -512,6 +516,7 @@ export const ReceiptScalarFieldEnum = {
   receivedAt: 'receivedAt',
   note: 'note',
   userId: 'userId',
+  landedRate: 'landedRate',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -541,6 +546,51 @@ export const PaymentAllocationScalarFieldEnum = {
 } as const
 
 export type PaymentAllocationScalarFieldEnum = (typeof PaymentAllocationScalarFieldEnum)[keyof typeof PaymentAllocationScalarFieldEnum]
+
+
+export const LandedCostScalarFieldEnum = {
+  id: 'id',
+  ref: 'ref',
+  invoiceId: 'invoiceId',
+  containerNo: 'containerNo',
+  note: 'note',
+  status: 'status',
+  currency: 'currency',
+  total: 'total',
+  paidAmount: 'paidAmount',
+  date: 'date',
+  userId: 'userId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type LandedCostScalarFieldEnum = (typeof LandedCostScalarFieldEnum)[keyof typeof LandedCostScalarFieldEnum]
+
+
+export const LandedCostLineScalarFieldEnum = {
+  id: 'id',
+  landedCostId: 'landedCostId',
+  label: 'label',
+  categoryId: 'categoryId',
+  amount: 'amount',
+  currency: 'currency',
+  exchangeRate: 'exchangeRate',
+  amountConverted: 'amountConverted',
+  createdAt: 'createdAt'
+} as const
+
+export type LandedCostLineScalarFieldEnum = (typeof LandedCostLineScalarFieldEnum)[keyof typeof LandedCostLineScalarFieldEnum]
+
+
+export const LandedCostPaymentScalarFieldEnum = {
+  id: 'id',
+  landedCostId: 'landedCostId',
+  cashTxnId: 'cashTxnId',
+  amount: 'amount',
+  createdAt: 'createdAt'
+} as const
+
+export type LandedCostPaymentScalarFieldEnum = (typeof LandedCostPaymentScalarFieldEnum)[keyof typeof LandedCostPaymentScalarFieldEnum]
 
 
 export const OrganizationScalarFieldEnum = {

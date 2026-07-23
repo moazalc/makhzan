@@ -64,7 +64,7 @@ export async function listProducts(params: ListProductsParams) {
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.product.findMany({
       where,
       orderBy,
@@ -86,7 +86,7 @@ export async function getProduct(id: string): Promise<ProductDetail | null> {
 // Summary counts for the dashboard / list headers.
 export async function getProductStats() {
   await enforce("products:read");
-  const [total, forSale, forPurchase, archived] = await prisma.$transaction([
+  const [total, forSale, forPurchase, archived] = await Promise.all([
     prisma.product.count({ where: { status: "ACTIVE" } }),
     prisma.product.count({ where: { status: "ACTIVE", forSale: true } }),
     prisma.product.count({ where: { status: "ACTIVE", forPurchase: true } }),
@@ -357,7 +357,7 @@ export async function listManufacturers(params: ListParams) {
     ? { [params.sort.field]: params.sort.dir }
     : { name: "asc" };
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.manufacturer.findMany({
       where,
       orderBy,

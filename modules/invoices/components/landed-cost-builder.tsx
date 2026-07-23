@@ -1,0 +1,295 @@
+"use client";
+
+import { useActionState, useMemo, useState } from "react";
+import Link from "next/link";
+import { Plus, Trash2 } from "lucide-react";
+import { useI18n } from "@/components/providers/i18n-provider";
+import { CURRENCIES } from "@/lib/currencies";
+import { formatMoney } from "@/lib/format";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import {
+  createLandedCostAction,
+  updateLandedCostAction,
+  type FormState,
+} from "../actions";
+
+export type CostCategoryOption = { id: string; name: string; nameEn: string | null };
+
+export type CostRow = {
+  label: string;
+  categoryId: string;
+  amount: string;
+  currency: string;
+  exchangeRate: string;
+};
+
+// Present only when correcting an existing document rather than raising one.
+export type LandedCostEdit = {
+  id: string;
+  containerNo: string;
+  note: string;
+  date: string;
+  lines: CostRow[];
+};
+
+const blankRow = (currency: string): CostRow => ({
+  label: "",
+  categoryId: "",
+  amount: "",
+  currency,
+  exchangeRate: "1",
+});
+
+// Numbers straight off a form are text, and a half-typed "1." must not crash the
+// running total — an unparseable field simply contributes nothing until it's
+// finished.
+const num = (v: string) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+// The cost document for one shipment: freight, customs, clearing, the truck.
+// Every row converts into the INVOICE's currency through its own rate, so a USD
+// freight bill and an LYD customs bill can sit on the same حاوية. The running
+// multiplier is shown live because it, not the total, is what actually reaches
+// the products.
+export function LandedCostBuilder({
+  invoiceId,
+  invoiceRef,
+  currency,
+  invoiceNet,
+  categories,
+  backHref,
+  edit,
+}: {
+  invoiceId: string;
+  invoiceRef: string;
+  currency: string;
+  invoiceNet: string; // the invoice's pre-tax net — the multiplier's base
+  categories: CostCategoryOption[];
+  backHref: string;
+  edit?: LandedCostEdit;
+}) {
+  const { locale, dict } = useI18n();
+  const t = dict.purchases.landedCosts;
+
+  const [state, formAction, pending] = useActionState<FormState, FormData>(
+    edit ? updateLandedCostAction : createLandedCostAction,
+    {},
+  );
+
+  const [containerNo, setContainerNo] = useState(edit?.containerNo ?? "");
+  const [date, setDate] = useState(edit?.date ?? "");
+  const [note, setNote] = useState(edit?.note ?? "");
+  const [rows, setRows] = useState<CostRow[]>(edit?.lines ?? [blankRow(currency)]);
+
+  const patch = (i: number, next: Partial<CostRow>) =>
+    setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...next } : r)));
+
+  const { total, rate } = useMemo(() => {
+    const sum = rows.reduce((s, r) => s + num(r.amount) * num(r.exchangeRate), 0);
+    const net = num(invoiceNet);
+    return { total: sum, rate: net > 0 ? (net + sum) / net : 1 };
+  }, [rows, invoiceNet]);
+
+  const err = (field: string) => {
+    const code = state.errors?.[field]?.[0];
+    if (!code) return undefined;
+    return (dict.invoices.errors as Record<string, string>)[code] ?? code;
+  };
+  const formError = err("_form");
+
+  const payload = JSON.stringify({
+    invoiceId,
+    containerNo,
+    date,
+    note,
+    lines: rows,
+  });
+
+  const categoryName = (c: CostCategoryOption) =>
+    locale === "ar" ? c.name : c.nameEn || c.name;
+
+  return (
+    <form action={formAction} className="space-y-6">
+      <input type="hidden" name="payload" value={payload} />
+      {edit && <input type="hidden" name="landedCostId" value={edit.id} />}
+
+      {formError && (
+        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {formError}
+        </p>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="space-y-2">
+          <Label htmlFor="lc-container">{t.containerNo}</Label>
+          <Input
+            id="lc-container"
+            value={containerNo}
+            onChange={(e) => setContainerNo(e.target.value)}
+            autoComplete="off"
+            placeholder={t.containerNoHint}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="lc-date">{t.date}</Label>
+          <Input id="lc-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="lc-note">{t.note}</Label>
+          <Input
+            id="lc-note"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            autoComplete="off"
+          />
+        </div>
+      </div>
+
+      <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
+        <table className="w-full text-sm">
+          <thead className="bg-muted/60 text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2 text-start font-medium">{t.cols.label}</th>
+              <th className="px-3 py-2 text-start font-medium">{t.cols.category}</th>
+              <th className="px-3 py-2 text-end font-medium">{t.cols.amount}</th>
+              <th className="px-3 py-2 text-start font-medium">{t.cols.currency}</th>
+              <th className="px-3 py-2 text-end font-medium">{t.cols.rate}</th>
+              <th className="px-3 py-2 text-end font-medium">
+                {t.cols.converted} ({currency})
+              </th>
+              <th className="w-10" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => {
+              // A row already in the invoice's currency has nothing to convert;
+              // the rate is pinned at 1 rather than left editable, so it can't
+              // be set to something meaningless.
+              const same = r.currency === currency;
+              return (
+                <tr key={i} className="border-t border-foreground/5">
+                  <td className="px-2 py-1.5">
+                    <Input
+                      value={r.label}
+                      onChange={(e) => patch(i, { label: e.target.value })}
+                      autoComplete="off"
+                      placeholder={t.labelHint}
+                    />
+                  </td>
+                  <td className="px-2 py-1.5">
+                    <Select
+                      value={r.categoryId}
+                      onChange={(e) => patch(i, { categoryId: e.target.value })}
+                    >
+                      <option value="">—</option>
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {categoryName(c)}
+                        </option>
+                      ))}
+                    </Select>
+                  </td>
+                  <td className="px-2 py-1.5">
+                    <Input
+                      value={r.amount}
+                      onChange={(e) => patch(i, { amount: e.target.value })}
+                      inputMode="decimal"
+                      className="text-end tabular-nums"
+                      autoComplete="off"
+                    />
+                  </td>
+                  <td className="px-2 py-1.5">
+                    <Select
+                      value={r.currency}
+                      onChange={(e) =>
+                        patch(i, {
+                          currency: e.target.value,
+                          // Switching back to the invoice's own currency resets a
+                          // stale rate that would otherwise be silently ignored.
+                          exchangeRate: e.target.value === currency ? "1" : r.exchangeRate,
+                        })
+                      }
+                    >
+                      {CURRENCIES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code}
+                        </option>
+                      ))}
+                    </Select>
+                  </td>
+                  <td className="px-2 py-1.5">
+                    <Input
+                      value={same ? "1" : r.exchangeRate}
+                      onChange={(e) => patch(i, { exchangeRate: e.target.value })}
+                      disabled={same}
+                      inputMode="decimal"
+                      className="text-end tabular-nums"
+                      autoComplete="off"
+                    />
+                  </td>
+                  <td className="px-3 py-1.5 text-end tabular-nums">
+                    {formatMoney(num(r.amount) * num(r.exchangeRate), currency, locale)}
+                  </td>
+                  <td className="px-2 py-1.5">
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => setRows((prev) => prev.filter((_, idx) => idx !== i))}
+                      aria-label={t.delete}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <Button type="button" variant="outline" size="sm" onClick={() => setRows((p) => [...p, blankRow(currency)])}>
+        <Plus />
+        {t.addRow}
+      </Button>
+
+      {/* The multiplier is the point of the whole screen — the total is just how
+          it got there — so it leads and is stated in words underneath. */}
+      <div className="flex flex-wrap items-end justify-between gap-6 rounded-lg ring-1 ring-foreground/10 p-4">
+        <div>
+          <p className="text-xs text-muted-foreground">{t.total}</p>
+          <p className="text-lg font-semibold tabular-nums">
+            {formatMoney(total, currency, locale)}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">{t.invoiceNet}</p>
+          <p className="text-lg font-semibold tabular-nums">
+            {formatMoney(num(invoiceNet), currency, locale)}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">{t.rate}</p>
+          <p className="text-lg font-semibold tabular-nums">×{rate.toFixed(4)}</p>
+          <p className="text-xs text-muted-foreground">{t.rateHint}</p>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Button type="submit" disabled={pending || rows.length === 0}>
+          {edit ? t.saveChanges : t.submit}
+        </Button>
+        <Link href={backHref} className={cn(buttonVariants({ variant: "outline" }))}>
+          {dict.common.cancel}
+        </Link>
+        <span className="text-sm text-muted-foreground">{invoiceRef}</span>
+      </div>
+    </form>
+  );
+}

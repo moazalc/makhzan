@@ -99,6 +99,8 @@ enum AccountTxnType {
   ADJUSTMENT // manual correction
   INVOICE_PAYMENT_IN // customer paid a sales invoice (money in)
   INVOICE_PAYMENT_OUT // paid a vendor invoice (money out) — vendor pass
+  LANDED_COST // paid freight/customs/clearing on a shipment (money out)
+  REFUND_OUT // cash handed back to a customer against a credit note (money out)
 }
 
 // Immutable cash-ledger row. Never updated or deleted — a correction is a NEW
@@ -126,6 +128,9 @@ model AccountTransaction {
 
   // invoice allocations funded by this cash txn (Invoices module)
   invoiceAllocations PaymentAllocation[] @relation("InvoicePayment")
+
+  // landed-cost payments funded by this cash txn (Invoices module)
+  landedCostPayments LandedCostPayment[] @relation("LandedCostPayment")
 
   // loose link to the originating domain doc (Expense / Loan / SalaryPayment /
   // future Invoice). Kept loose like StockMovement.sourceType/sourceId.
@@ -248,6 +253,10 @@ model ExpenseCategory {
   nameEn   String?
   note     String?
   expenses Expense[]
+
+  // Landed-cost rows classify against the same vocabulary (Invoices module), so
+  // "freight" means one thing whether it was a نثري or came in on a shipment.
+  landedCostLines LandedCostLine[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

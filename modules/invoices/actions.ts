@@ -14,6 +14,9 @@ import {
   vendorInvoiceValidateSchema,
   receiptInputSchema,
   creditNoteInputSchema,
+  refundInputSchema,
+  landedCostInputSchema,
+  landedCostPaymentSchema,
 } from "./schema";
 import {
   createOrder,
@@ -38,6 +41,11 @@ import {
   listOpenInvoices,
   createCreditNote,
   validateCreditNote,
+  refundCreditNote,
+  createLandedCost,
+  updateLandedCost,
+  deleteLandedCost,
+  payLandedCost,
   InvoiceError,
   type SellableProductPage,
   type LastOrderSummary,
@@ -340,6 +348,38 @@ export async function validateCreditNoteAction(
   return { ok: true };
 }
 
+// Refund cash to a customer against a validated credit note. A dialog, so it
+// reports `ok`; cash moves, so banking is revalidated. OVER_REFUND (more than the
+// customer credit) and INSUFFICIENT_FUNDS (account floor) surface as form errors.
+export async function refundCreditNoteAction(
+  creditNoteId: string,
+  _prev: DialogFormState,
+  formData: FormData,
+): Promise<DialogFormState> {
+  const parsed = refundInputSchema.safeParse({
+    creditNoteId,
+    accountId: formData.get("accountId") ?? "",
+    amount: formData.get("amount") ?? "",
+    date: formData.get("date") ?? "",
+    note: formData.get("note") ?? "",
+  });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    await refundCreditNote(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath(`/invoices/${creditNoteId}`);
+  revalidatePath("/invoices");
+  revalidatePath("/banking");
+  return { ok: true };
+}
+
 // --- Multi-invoice payment --------------------------------------------------
 
 // The party's open documents, fetched once a party is picked (there is none at
@@ -533,6 +573,99 @@ export async function payVendorAction(
 
   revalidatePath(`/invoices/purchases/${invoiceId}`);
   revalidatePath("/invoices/purchases");
+  revalidatePath("/banking");
+  return { ok: true };
+}
+
+// --- Landed costs (تكاليف الاستيراد) -----------------------------------------
+
+// The builder posts the whole document (header + cost rows) as one JSON payload,
+// same as the order builders — a variable number of rows doesn't survive FormData
+// any other way. `landedCostId` rides in a hidden field when editing.
+async function runLandedCostSave(
+  formData: FormData,
+  save: (input: z.infer<typeof landedCostInputSchema>) => Promise<unknown>,
+): Promise<FormState> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(formData.get("payload") ?? "{}"));
+  } catch {
+    return { errors: { _form: ["INVALID_PAYLOAD"] } };
+  }
+
+  const parsed = landedCostInputSchema.safeParse(raw);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    await save(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
+    throw error;
+  }
+
+  const path = `/invoices/purchases/${parsed.data.invoiceId}`;
+  revalidatePath(path);
+  revalidatePath("/invoices/purchases");
+  redirect(path);
+}
+
+export async function createLandedCostAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  return runLandedCostSave(formData, createLandedCost);
+}
+
+export async function updateLandedCostAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const id = String(formData.get("landedCostId") ?? "");
+  if (!id) return { errors: { _form: ["REQUIRED"] } };
+  return runLandedCostSave(formData, (input) => updateLandedCost(id, input));
+}
+
+export async function deleteLandedCostAction(id: string, invoiceId: string) {
+  try {
+    await deleteLandedCost(id);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+  revalidatePath(`/invoices/purchases/${invoiceId}`);
+  redirect(`/invoices/purchases/${invoiceId}`);
+}
+
+// Paying is a dialog, so it reports `ok` rather than redirecting. Cash moves, so
+// the banking pages are revalidated too.
+export async function payLandedCostAction(
+  landedCostId: string,
+  invoiceId: string,
+  _prev: DialogFormState,
+  formData: FormData,
+): Promise<DialogFormState> {
+  const parsed = landedCostPaymentSchema.safeParse({
+    landedCostId,
+    accountId: formData.get("accountId") ?? "",
+    amount: formData.get("amount") ?? "",
+    rate: formData.get("rate") ?? "",
+    date: formData.get("date") ?? "",
+  });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    await payLandedCost(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath(`/invoices/purchases/${invoiceId}`);
   revalidatePath("/banking");
   return { ok: true };
 }

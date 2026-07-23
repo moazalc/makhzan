@@ -45,7 +45,9 @@
       "Bash(sed -i 's#@/modules/invoices/vendor-bill-columns#@/modules/invoices/vendor-invoice-columns#' \"app/\\(app\\)/invoices/purchases/page.tsx\")",
       "Bash(sed -i 's#@/modules/invoices/components/vendor-bill-validate-dialog#@/modules/invoices/components/vendor-invoice-validate-dialog#' \"app/\\(app\\)/invoices/purchases/[id]/page.tsx\")",
       "Bash(sed -i 's/the bill currency/the invoice currency/' modules/invoices/components/pay-vendor-dialog.tsx)",
-      "Bash(sed -i 's/Validating a vendor bill/Validating a vendor invoice/' modules/invoices/components/vendor-invoice-validate-dialog.tsx)"
+      "Bash(sed -i 's/Validating a vendor bill/Validating a vendor invoice/' modules/invoices/components/vendor-invoice-validate-dialog.tsx)",
+      "Bash(grep -n 'Promise.all\\\\|$transaction\\\\|findMany\\\\|count\\(' modules/invoices/queries.ts)",
+      "Bash(grep -n 'getInvoices\\\\|listInvoices\\\\|Promise.all\\\\|$transaction' modules/invoices/service.ts)"
     ]
   }
 }

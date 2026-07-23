@@ -41,7 +41,7 @@ export async function listThirdParties(params: ListThirdPartiesParams) {
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
 
-  const [rows, total] = await prisma.$transaction([
+  const [rows, total] = await Promise.all([
     prisma.thirdParty.findMany({
       where,
       orderBy,
@@ -62,7 +62,7 @@ export async function getThirdParty(id: string) {
 // Summary counts for the dashboard.
 export async function getThirdPartyStats() {
   await enforce("third-parties:read");
-  const [total, customers, vendors, archived] = await prisma.$transaction([
+  const [total, customers, vendors, archived] = await Promise.all([
     prisma.thirdParty.count({ where: { status: "ACTIVE" } }),
     prisma.thirdParty.count({ where: { status: "ACTIVE", isCustomer: true } }),
     prisma.thirdParty.count({ where: { status: "ACTIVE", isVendor: true } }),
