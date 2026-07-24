@@ -205,13 +205,17 @@ export async function postCreditEntry(
 // ===========================================================================
 
 export type AccountStatusFilter = "active" | "archived";
-export type ListAccountsParams = ListParams & { status?: AccountStatusFilter };
+export type ListAccountsParams = ListParams & {
+  status?: AccountStatusFilter;
+  currency?: Currency[];
+};
 
 export async function listAccounts(params: ListAccountsParams) {
   await enforce("banking:read");
   const where: Prisma.BankAccountWhereInput = {
     status: params.status === "archived" ? "ARCHIVED" : "ACTIVE",
   };
+  if (params.currency?.length) where.currency = { in: params.currency };
   if (params.q) {
     where.OR = [
       { name: { contains: params.q, mode: "insensitive" } },
@@ -417,9 +421,17 @@ export type TransferRow = Prisma.AccountTransferGetPayload<{
   include: typeof transferInclude;
 }>;
 
-export async function listTransfers(params: ListParams) {
+export async function listTransfers(
+  params: ListParams & { dateFrom?: Date; dateTo?: Date },
+) {
   await enforce("banking:read");
   const where: Prisma.AccountTransferWhereInput = {};
+  if (params.dateFrom || params.dateTo) {
+    where.valueDate = {
+      ...(params.dateFrom && { gte: params.dateFrom }),
+      ...(params.dateTo && { lte: params.dateTo }),
+    };
+  }
   if (params.q) {
     where.OR = [
       { ref: { contains: params.q, mode: "insensitive" } },
@@ -646,12 +658,23 @@ const expenseInclude = {
 export type ExpenseRow = Prisma.ExpenseGetPayload<{ include: typeof expenseInclude }>;
 
 export async function listExpenses(
-  params: ListParams & { categoryId?: string; status?: "UNPAID" | "PARTIAL" | "PAID" },
+  params: ListParams & {
+    categoryId?: string;
+    status?: ("UNPAID" | "PARTIAL" | "PAID")[];
+    dateFrom?: Date;
+    dateTo?: Date;
+  },
 ) {
   await enforce("banking:read");
   const where: Prisma.ExpenseWhereInput = {};
   if (params.categoryId) where.categoryId = params.categoryId;
-  if (params.status) where.status = params.status;
+  if (params.status?.length) where.status = { in: params.status };
+  if (params.dateFrom || params.dateTo) {
+    where.date = {
+      ...(params.dateFrom && { gte: params.dateFrom }),
+      ...(params.dateTo && { lte: params.dateTo }),
+    };
+  }
   if (params.q) {
     where.OR = [
       { ref: { contains: params.q, mode: "insensitive" } },
@@ -1289,12 +1312,23 @@ const loanInclude = {
 export type LoanRow = Prisma.LoanGetPayload<{ include: typeof loanInclude }>;
 
 export async function listLoans(
-  params: ListParams & { direction?: CreditDirection; status?: "OPEN" | "SETTLED" },
+  params: ListParams & {
+    direction?: CreditDirection;
+    status?: ("OPEN" | "SETTLED" | "REVERSED")[];
+    dateFrom?: Date;
+    dateTo?: Date;
+  },
 ) {
   await enforce("banking:read");
   const where: Prisma.LoanWhereInput = {};
   if (params.direction) where.direction = params.direction;
-  if (params.status) where.status = params.status;
+  if (params.status?.length) where.status = { in: params.status };
+  if (params.dateFrom || params.dateTo) {
+    where.date = {
+      ...(params.dateFrom && { gte: params.dateFrom }),
+      ...(params.dateTo && { lte: params.dateTo }),
+    };
+  }
   if (params.q) {
     where.OR = [
       { ref: { contains: params.q, mode: "insensitive" } },
@@ -1623,4 +1657,47 @@ async function nextRef(
     }
   ).findFirst({ orderBy: { ref: "desc" }, select: { ref: true } });
   return computeNextRef(prefix, last?.ref);
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard aggregates. Cheap grouped sums for the overview page. Money never
+// crosses currency, so every figure is returned per-currency, never totalled.
+// ---------------------------------------------------------------------------
+
+/** Cash on hand across all ACTIVE accounts, grouped by currency. */
+export async function sumCashByCurrency() {
+  await enforce("banking:read");
+  const rows = await prisma.bankAccount.groupBy({
+    by: ["currency"],
+    where: { status: "ACTIVE" },
+    _sum: { balance: true },
+  });
+  return rows
+    .map((r) => ({
+      currency: r.currency,
+      total: r._sum.balance ?? new Prisma.Decimal(0),
+    }))
+    .sort((a, b) => a.currency.localeCompare(b.currency));
+}
+
+/**
+ * الآجل credit ledger, split RECEIVABLE (owed to us) vs PAYABLE (we owe), each
+ * grouped by currency. Only outstanding (balance > 0) obligations are counted.
+ */
+export async function sumCreditByCurrency() {
+  await enforce("banking:read");
+  const rows = await prisma.creditBalance.groupBy({
+    by: ["direction", "currency"],
+    where: { balance: { gt: 0 } },
+    _sum: { balance: true },
+  });
+  const pick = (dir: "RECEIVABLE" | "PAYABLE") =>
+    rows
+      .filter((r) => r.direction === dir)
+      .map((r) => ({
+        currency: r.currency,
+        total: r._sum.balance ?? new Prisma.Decimal(0),
+      }))
+      .sort((a, b) => a.currency.localeCompare(b.currency));
+  return { receivable: pick("RECEIVABLE"), payable: pick("PAYABLE") };
 }

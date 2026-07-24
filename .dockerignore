@@ -1,0 +1,29 @@
+node_modules
+.next
+.git
+.gitignore
+npm-debug.log*
+.pnpm-debug.log*
+
+# local env — provide production values via --env-file at runtime
+.env
+.env.*
+!.env.production.example
+
+# editor / tooling noise
+.claude
+.vscode
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+
+# project-local artifacts not needed in the image
+graphify-out
+docs
+coverage
+Dockerfile
+.dockerignore
+docker-compose.yml
+deploy
+DEPLOY.md
+README.md

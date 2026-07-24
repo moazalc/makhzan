@@ -14,13 +14,8 @@ import { LoanReverseButton } from "@/modules/banking/components/loan-reverse-but
 import { LedgerHistory } from "@/modules/banking/components/ledger-history";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
-import { Badge } from "@/components/ui/badge";
-
-const STATUS_VARIANT = {
-  OPEN: "secondary",
-  SETTLED: "outline",
-  REVERSED: "destructive",
-} as const;
+import { StatusBadge } from "@/components/ui/status-badge";
+import { loanTone } from "@/modules/invoices/status-tone";
 
 export default async function LoanDetailPage({
   params,
@@ -78,7 +73,7 @@ export default async function LoanDetailPage({
             <h1 className="text-2xl font-semibold tracking-tight">
               {loan.counterparty.name}
             </h1>
-            <Badge variant={STATUS_VARIANT[loan.status]}>{t.loanStatus[loan.status]}</Badge>
+            <StatusBadge {...loanTone(loan.status)} label={t.loanStatus[loan.status]} />
           </div>
           <p className="font-mono text-xs text-muted-foreground">
             {loan.ref} · {t.directions[loan.direction]}

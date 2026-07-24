@@ -356,14 +356,22 @@ export async function listMovements(
   params: ListParams & {
     warehouseId?: string;
     productId?: string;
-    type?: StockMovementType;
+    type?: StockMovementType[];
+    dateFrom?: Date;
+    dateTo?: Date;
   },
 ) {
   await enforce("stock:read");
   const where: Prisma.StockMovementWhereInput = {};
   if (params.warehouseId) where.warehouseId = params.warehouseId;
   if (params.productId) where.productId = params.productId;
-  if (params.type) where.type = params.type;
+  if (params.type?.length) where.type = { in: params.type };
+  if (params.dateFrom || params.dateTo) {
+    where.createdAt = {
+      ...(params.dateFrom && { gte: params.dateFrom }),
+      ...(params.dateTo && { lte: params.dateTo }),
+    };
+  }
   if (params.q) {
     where.product = {
       OR: [
@@ -556,4 +564,46 @@ async function nextTransferRef(tx: Prisma.TransactionClient): Promise<string> {
     select: { ref: true },
   });
   return computeNextRef("T", last?.ref);
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard: low-stock alert. A product is low when its total on-hand across
+// all warehouses is at or below its global minStock threshold. The comparison
+// can't be a single SQL predicate (aggregate vs. column), so we pull the
+// thresholded products, sum their levels in one grouped query, and compare in
+// memory — cheap because only products that set a threshold are considered.
+// ---------------------------------------------------------------------------
+export async function listLowStockProducts(take = 8) {
+  await enforce("stock:read");
+  const products = await prisma.product.findMany({
+    where: { status: "ACTIVE", minStock: { gt: 0 } },
+    select: { id: true, ref: true, label: true, labelEn: true, minStock: true },
+  });
+  if (products.length === 0) return { items: [], count: 0 };
+
+  const sums = await prisma.stockLevel.groupBy({
+    by: ["productId"],
+    where: { productId: { in: products.map((p) => p.id) } },
+    _sum: { quantity: true },
+  });
+  const onHand = new Map(
+    sums.map((s) => [s.productId, s._sum.quantity ?? new Prisma.Decimal(0)]),
+  );
+
+  const low = products
+    .map((p) => ({
+      id: p.id,
+      ref: p.ref,
+      label: p.label,
+      labelEn: p.labelEn,
+      minStock: p.minStock!, // guaranteed non-null by the `gt: 0` filter
+      onHand: onHand.get(p.id) ?? new Prisma.Decimal(0),
+    }))
+    .filter((p) => p.onHand.lte(p.minStock))
+    // Most-depleted first: smallest on-hand / threshold ratio.
+    .sort((a, b) =>
+      a.onHand.div(a.minStock).comparedTo(b.onHand.div(b.minStock)),
+    );
+
+  return { items: low.slice(0, take), count: low.length };
 }

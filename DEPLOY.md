@@ -1,0 +1,111 @@
+# Deploying Makhzan (Docker + nginx + certbot)
+
+Single-tenant deployment: one app container, one PostgreSQL container, fronted by
+the host's nginx with a Let's Encrypt certificate. The app listens only on
+`127.0.0.1:3000`; nginx terminates TLS and reverse-proxies to it.
+
+## Prerequisites on the VPS
+
+- Docker Engine + Compose plugin (`docker compose version`)
+- nginx (`apt install nginx`)
+- certbot with the nginx plugin (`apt install certbot python3-certbot-nginx`)
+- A DNS **A record** pointing `app.yourdomain.com` → the VPS public IP
+
+## 1. Get the code and configure
+
+```bash
+git clone <your-repo> /opt/makhzan && cd /opt/makhzan
+cp .env.production.example .env.production
+# edit .env.production: set strong POSTGRES_PASSWORD, matching DATABASE_URL,
+# BETTER_AUTH_SECRET (openssl rand -base64 32), and BETTER_AUTH_URL.
+```
+
+## 2. Build and start
+
+```bash
+docker compose --env-file .env.production up -d --build
+```
+
+This builds the image, starts Postgres, runs `prisma migrate deploy` (the
+one-shot `migrate` service), then starts the app once migrations complete.
+
+Check status / logs:
+
+```bash
+docker compose --env-file .env.production ps
+docker compose --env-file .env.production logs -f app
+```
+
+## 3. Seed the first admin (once, first deploy only)
+
+The `migrate` build target carries the seed scripts:
+
+```bash
+docker compose --env-file .env.production run --rm migrate pnpm db:seed
+```
+
+Verify the app is up locally on the box:
+
+```bash
+curl -I http://127.0.0.1:3000
+```
+
+## 4. nginx vhost
+
+```bash
+sudo cp deploy/nginx/makhzan.conf /etc/nginx/sites-available/makhzan
+# edit server_name to your real domain
+sudo ln -s /etc/nginx/sites-available/makhzan /etc/nginx/sites-enabled/makhzan
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+## 5. TLS with certbot
+
+```bash
+sudo certbot --nginx -d app.yourdomain.com
+```
+
+Certbot rewrites the vhost to add the `443 ssl` server block, certificate paths,
+and an HTTP→HTTPS redirect. Renewal is automatic via the certbot systemd timer
+(`systemctl list-timers | grep certbot`). Test renewal with
+`sudo certbot renew --dry-run`.
+
+## Day-2 operations
+
+**Deploy a new version**
+
+```bash
+git pull
+docker compose --env-file .env.production up -d --build
+# `migrate` re-runs automatically and applies any new migrations before app restarts.
+```
+
+**Backups** (do this on a schedule / cron):
+
+```bash
+docker compose --env-file .env.production exec -T db \
+  pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip > backup-$(date +%F).sql.gz
+```
+
+**Restore**
+
+```bash
+gunzip -c backup-YYYY-MM-DD.sql.gz | \
+  docker compose --env-file .env.production exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+```
+
+**Run an ad-hoc migration or Prisma command**
+
+```bash
+docker compose --env-file .env.production run --rm migrate pnpm exec prisma migrate status
+```
+
+## Notes
+
+- Postgres data lives in the `pgdata` Docker volume — it survives
+  `docker compose down`. Only `docker compose down -v` deletes it.
+- The `db` port is not published to the host; nothing outside the compose
+  network can reach Postgres. Keep it that way.
+- When you later add subdomain-based multi-tenant routing, only the app layer
+  and a control-plane DB change — this nginx/TLS setup becomes a single wildcard
+  vhost (`*.yourdomain.com`) with a DNS-01 wildcard cert.

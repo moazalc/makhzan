@@ -3,11 +3,17 @@ import { Plus } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
+import {
+  parseFilters,
+  selectedValues,
+  dateBounds,
+} from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
 import { buttonVariants } from "@/components/ui/button";
 import { getLoans } from "@/modules/banking/queries";
 import { LOAN_SORTABLE } from "@/modules/banking/service";
 import { loanColumns } from "@/modules/banking/loan-columns";
+import { loanFilters } from "@/modules/banking/filters";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
@@ -23,7 +29,14 @@ export default async function LoansPage({
     defaultSort: { field: "createdAt", dir: "desc" },
   });
 
-  const { rows, total } = await getLoans(params);
+  const filters = parseFilters(raw, loanFilters);
+  const { from, to } = dateBounds(filters.date);
+  const { rows, total } = await getLoans({
+    ...params,
+    status: selectedValues<"OPEN" | "SETTLED" | "REVERSED">(filters.status),
+    dateFrom: from,
+    dateTo: to,
+  });
   const user = await getCurrentUser();
   const canManage = can(user, "loans:manage");
 
@@ -46,6 +59,7 @@ export default async function LoansPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        filters={loanFilters}
         toolbar={
           canManage ? (
             <Link href="/banking/loans/new" className={cn(buttonVariants({ size: "sm" }))}>

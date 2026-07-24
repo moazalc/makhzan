@@ -51,7 +51,7 @@ export const creditColumns: Column<CreditBalanceRow>[] = [
         className={cn(
           "tabular-nums font-medium",
           row.direction === "RECEIVABLE"
-            ? "text-emerald-600 dark:text-emerald-500"
+            ? "text-success"
             : "text-destructive",
         )}
       >

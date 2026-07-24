@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import Link from "next/link";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -140,22 +141,3 @@ export function UserForm({
   );
 }
 
-function Field({
-  id,
-  label,
-  error,
-  children,
-}: {
-  id?: string;
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-      {error && <p className="text-sm text-destructive">{error}</p>}
-    </div>
-  );
-}

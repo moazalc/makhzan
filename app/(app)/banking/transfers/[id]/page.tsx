@@ -142,7 +142,7 @@ function Stat({
 }) {
   const toneClass =
     tone === "in"
-      ? "text-emerald-600 dark:text-emerald-500"
+      ? "text-success"
       : tone === "out"
         ? "text-destructive"
         : "";

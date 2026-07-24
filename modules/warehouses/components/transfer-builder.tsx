@@ -292,8 +292,8 @@ export function TransferBuilder({
                         className={cn(
                           "font-medium",
                           avail <= 0
-                            ? "text-red-600 dark:text-red-500"
-                            : "text-green-600 dark:text-green-500",
+                            ? "text-destructive"
+                            : "text-success",
                         )}
                       >
                         {avail} <span className="text-xs text-muted-foreground">{unitLabel(p.unit)}</span>

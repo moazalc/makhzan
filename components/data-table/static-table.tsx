@@ -62,7 +62,7 @@ export async function StaticTable<Row>({
                     key={col.id}
                     className={cn(
                       "px-3 py-2 align-middle",
-                      col.align === "end" && "text-end",
+                      col.align === "end" && "text-end tabular-nums",
                     )}
                   >
                     {col.cell(row, { locale })}

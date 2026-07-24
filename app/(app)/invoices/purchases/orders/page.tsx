@@ -3,9 +3,16 @@ import { Plus } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
+import {
+  parseFilters,
+  selectedValues,
+  dateBounds,
+} from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
 import { buttonVariants } from "@/components/ui/button";
 import { getPurchaseOrders } from "@/modules/invoices/queries";
+import { orderFilters } from "@/modules/invoices/filters";
+import type { OrderStatus } from "@/lib/generated/prisma/client";
 import { ORDER_SORTABLE } from "@/modules/invoices/service";
 import { purchaseOrderColumns } from "@/modules/invoices/purchase-order-columns";
 import { can } from "@/lib/rbac/access";
@@ -23,7 +30,14 @@ export default async function PurchaseOrdersPage({
     defaultSort: { field: "createdAt", dir: "desc" },
   });
 
-  const { rows, total } = await getPurchaseOrders(params);
+  const filters = parseFilters(raw, orderFilters);
+  const { from, to } = dateBounds(filters.date);
+  const { rows, total } = await getPurchaseOrders({
+    ...params,
+    status: selectedValues<OrderStatus>(filters.status),
+    dateFrom: from,
+    dateTo: to,
+  });
   const user = await getCurrentUser();
   const canCreate = can(user, "invoices:create");
 
@@ -46,6 +60,7 @@ export default async function PurchaseOrdersPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        filters={orderFilters}
         toolbar={
           canCreate ? (
             <Link

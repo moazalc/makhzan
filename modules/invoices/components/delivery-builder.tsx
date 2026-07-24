@@ -109,7 +109,7 @@ export function DeliveryBuilder({
           <section key={p.productId} className="space-y-3 rounded-lg ring-1 ring-foreground/10 p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-sm font-semibold">{p.label}</h2>
-              <span className={cn("text-sm tabular-nums", ok ? "text-emerald-600 dark:text-emerald-500" : "text-muted-foreground")}>
+              <span className={cn("text-sm tabular-nums", ok ? "text-success" : "text-muted-foreground")}>
                 {t.allocated}: {allocated} / {t.required}: {required}
                 {ok && <Check className="ms-1 inline size-4" />}
               </span>
@@ -140,7 +140,7 @@ export function DeliveryBuilder({
                       value={r.quantity}
                       placeholder={t.quantity}
                       onChange={(e) => patchRow(p.productId, i, { quantity: e.target.value })}
-                      className={cn("w-28 text-end tabular-nums", over && "border-amber-500")}
+                      className={cn("w-28 text-end tabular-nums", over && "border-warning")}
                     />
                     <Button
                       type="button"

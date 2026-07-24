@@ -9,10 +9,10 @@ import { salaryPaymentColumns } from "@/modules/banking/salary-payment-columns";
 import { PaySalaryDialog } from "@/modules/banking/components/pay-salary-dialog";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { payableTone } from "@/modules/invoices/status-tone";
 import { DataTable } from "@/components/data-table/data-table";
 
-const STATUS_VARIANT = { UNPAID: "destructive", PARTIAL: "outline", PAID: "secondary" } as const;
 
 export default async function PayslipDetailPage({
   params,
@@ -62,7 +62,7 @@ export default async function PayslipDetailPage({
                 {payslip.employee.name}
               </Link>
             </h1>
-            <Badge variant={STATUS_VARIANT[payslip.status]}>{t.status[payslip.status]}</Badge>
+            <StatusBadge {...payableTone(payslip.status)} label={t.status[payslip.status]} />
           </div>
           <p className="font-mono text-xs text-muted-foreground">
             {payslip.ref} · {payslip.period}

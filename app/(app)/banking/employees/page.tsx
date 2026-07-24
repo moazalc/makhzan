@@ -3,11 +3,13 @@ import { Plus } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
+import { parseFilters } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
 import { buttonVariants } from "@/components/ui/button";
 import { getEmployees } from "@/modules/banking/queries";
 import { EMPLOYEE_SORTABLE, type EmployeeStatusFilter } from "@/modules/banking/service";
 import { employeeColumns } from "@/modules/banking/employee-columns";
+import { employeeFilters } from "@/modules/banking/filters";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
@@ -22,7 +24,9 @@ export default async function EmployeesPage({
     sortable: EMPLOYEE_SORTABLE,
     defaultSort: { field: "name", dir: "asc" },
   });
-  const status: EmployeeStatusFilter = raw.status === "archived" ? "archived" : "active";
+  const filters = parseFilters(raw, employeeFilters);
+  const status: EmployeeStatusFilter =
+    filters.status.values[0] === "archived" ? "archived" : "active";
 
   const user = await getCurrentUser();
   const canManage = can(user, "salaries:manage");
@@ -47,21 +51,6 @@ export default async function EmployeesPage({
         )}
       </div>
 
-      <div className="flex gap-2 text-sm">
-        <Link
-          href="/banking/employees"
-          className={cn(buttonVariants({ variant: status === "active" ? "secondary" : "ghost", size: "sm" }))}
-        >
-          {t.all}
-        </Link>
-        <Link
-          href="/banking/employees?status=archived"
-          className={cn(buttonVariants({ variant: status === "archived" ? "secondary" : "ghost", size: "sm" }))}
-        >
-          {t.archived}
-        </Link>
-      </div>
-
       <DataTable
         columns={employeeColumns}
         rows={rows}
@@ -71,6 +60,7 @@ export default async function EmployeesPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        filters={employeeFilters}
       />
     </div>
   );

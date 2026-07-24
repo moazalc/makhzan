@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Package } from "lucide-react";
 import { activeModuleId, visibleModules } from "@/lib/navigation";
 import { accessChecker, type AccessSnapshot } from "@/lib/rbac/access";
 import { useI18n } from "@/components/providers/i18n-provider";
@@ -31,6 +32,12 @@ export function Topbar({
         href="/"
         className="me-3 flex items-center gap-2 text-lg font-semibold tracking-tight"
       >
+        <span
+          aria-hidden
+          className="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground"
+        >
+          <Package className="size-4" />
+        </span>
         {dict.common.appName}
       </Link>
 

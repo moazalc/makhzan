@@ -30,6 +30,15 @@ export function purchaseLineColumns(
 
   return [
     {
+      id: "ref",
+      header: header("ref"),
+      cell: (l) => (
+        <span className="font-mono text-xs text-muted-foreground">
+          {l.product?.ref ?? dash}
+        </span>
+      ),
+    },
+    {
       id: "product",
       header: header("product"),
       cell: (l) =>
@@ -40,15 +49,6 @@ export function purchaseLineColumns(
         ) : (
           l.description
         ),
-    },
-    {
-      id: "ref",
-      header: header("ref"),
-      cell: (l) => (
-        <span className="font-mono text-xs text-muted-foreground">
-          {l.product?.ref ?? dash}
-        </span>
-      ),
     },
     {
       id: "altNumber",

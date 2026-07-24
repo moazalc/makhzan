@@ -79,7 +79,7 @@ export function transactionColumns({
           <span
             className={cn(
               "tabular-nums font-medium",
-              positive ? "text-emerald-600 dark:text-emerald-500" : "text-destructive",
+              positive ? "text-success" : "text-destructive",
             )}
           >
             {positive ? "+" : "−"}

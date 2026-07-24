@@ -1,8 +1,15 @@
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
+import {
+  parseFilters,
+  selectedValues,
+  dateBounds,
+} from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
 import { getInvoices } from "@/modules/invoices/queries";
+import { invoiceFilters } from "@/modules/invoices/filters";
+import type { InvoiceStatus } from "@/lib/generated/prisma/client";
 import { INVOICE_SORTABLE } from "@/modules/invoices/service";
 import { invoiceColumns } from "@/modules/invoices/invoice-columns";
 
@@ -17,7 +24,14 @@ export default async function InvoicesPage({
     defaultSort: { field: "createdAt", dir: "desc" },
   });
 
-  const { rows, total } = await getInvoices(params);
+  const filters = parseFilters(raw, invoiceFilters);
+  const { from, to } = dateBounds(filters.date);
+  const { rows, total } = await getInvoices({
+    ...params,
+    status: selectedValues<InvoiceStatus>(filters.status),
+    dateFrom: from,
+    dateTo: to,
+  });
 
   const locale = await getLocale();
   const t = (await getDictionary(locale)).invoices.list;
@@ -38,6 +52,7 @@ export default async function InvoicesPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        filters={invoiceFilters}
       />
     </div>
   );

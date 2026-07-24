@@ -326,7 +326,7 @@ export function OrderBuilder({
                           <span className="font-mono text-xs text-muted-foreground">{p?.ref}</span>{" "}
                           {p?.label ?? line.description}
                           {over && (
-                            <span className="ms-2 text-xs text-amber-600 dark:text-amber-500">
+                            <span className="ms-2 text-xs text-warning">
                               {t.overAvailable}
                             </span>
                           )}
@@ -336,7 +336,7 @@ export function OrderBuilder({
                             inputMode="decimal"
                             value={line.quantity}
                             onChange={(e) => patchLine(line.productId, { quantity: e.target.value })}
-                            className={cn("text-end tabular-nums", over && "border-amber-500")}
+                            className={cn("text-end tabular-nums", over && "border-warning")}
                           />
                         </td>
                         <td className="px-2 py-1.5">
@@ -461,8 +461,8 @@ export function OrderBuilder({
                               hasReservations
                                 ? "text-blue-600 dark:text-blue-500" // some stock is reserved
                                 : avail <= 0
-                                  ? "text-red-600 dark:text-red-500" // nothing available
-                                  : "text-green-600 dark:text-green-500", // available
+                                  ? "text-destructive" // nothing available
+                                  : "text-success", // available
                             )}
                           >
                             {avail} <span className="text-xs text-muted-foreground">{unitLabel(p.unit)}</span>

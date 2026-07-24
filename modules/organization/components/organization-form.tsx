@@ -4,12 +4,11 @@ import { useActionState } from "react";
 import type { Organization } from "@/lib/generated/prisma/client";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { CurrencySelect } from "@/components/ui/currency-select";
 import { DEFAULT_CURRENCY } from "@/lib/currencies";
 import { CountrySelect } from "@/components/ui/country-select";
-import { cn } from "@/lib/utils";
 import type { OrganizationFormState } from "../actions";
 
 type Action = (
@@ -48,7 +47,7 @@ export function OrganizationForm({
         </p>
       )}
       {state.ok && (
-        <p className="rounded-md border bg-muted px-3 py-2 text-sm text-emerald-600">
+        <p className="rounded-md border bg-muted px-3 py-2 text-sm text-success">
           {t.saved}
         </p>
       )}
@@ -119,24 +118,3 @@ export function OrganizationForm({
   );
 }
 
-function Field({
-  id,
-  label,
-  error,
-  className,
-  children,
-}: {
-  id?: string;
-  label: string;
-  error?: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={cn("space-y-2", className)}>
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-      {error && <p className="text-sm text-destructive">{error}</p>}
-    </div>
-  );
-}

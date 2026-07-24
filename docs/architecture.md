@@ -228,7 +228,7 @@ UserRole    userId, roleId                   (a user has a role; start with one 
 
 ## 11. Products module — decisions (implemented)
 
-The Products module ships **catalog-only** and **goods-only** (no service type), opinionated for a spare-parts business. Warehouses, stock-on-hand, movement ledgers, valuation, per-supplier pricing, price tiers, variants and batch/lot tracking are **deferred to a later inventory pass**.
+The Products module ships **catalog-only** and **goods-only** (no service type), opinionated for a spare-parts business. It defined the catalog; **stock-on-hand, movement ledgers and low-stock thresholds have since shipped in the Warehouses module (§14)**. Still deferred: valuation, per-supplier pricing, price tiers, variants and batch/lot tracking.
 
 - **Entity:** a single `Product` with a human `ref` (auto `P0001`, **editable** in the create form — pre-filled from `peekNextProductRef()`, overridable, uniqueness enforced in `service.ts`). Bilingual labels: `label` (Arabic, primary) + `labelEn`.
 - **Identifiers:** `alternativeNumber` (الرقم البديل, indexed), `oemNumber` (indexed), unique `barcode`.
@@ -262,14 +262,43 @@ The Banking module (bank accounts, transfers, salaries, loans, misc expenses) is
 - **Permissions:** `banking:read|create|update|archive`, `banking:transfer`, `expenses:manage`, `salaries:manage`, `loans:manage`.
 - **Currencies:** **AED** added alongside USD/LYD in `lib/currencies.ts`.
 
-## 14. Open / upcoming decisions
+## 14. Warehouses & inventory module — decisions (implemented)
 
-- Whether a user may hold **multiple roles** eventually (start with one).
-- Reporting approach (materialized views vs. on-the-fly queries) — deferred until modules exist.
-- **Products inventory pass:** warehouses, stock-on-hand per warehouse, movement ledger, valuation, low-stock alerts (using the `minStock`/`maxStock` thresholds already on `Product`).
+The inventory pass deferred by §11 is now shipped, applying the **same ledger pattern** as banking/stock everywhere else: immutable append-only movements + a denormalized balance + one atomic post-helper.
+
+- **Entities:** `Warehouse` (auto `ref` `W0001`); `StockLevel` (denormalized on-hand per `(product, warehouse)`, unique) — the balance; `StockMovement` (immutable, signed, typed). All writes go through one helper, **`applyMovement(tx, …)`**, inside a DB transaction.
+- **Movement types:** `INITIAL`, `PURCHASE_IN`, `SALE_OUT`, `TRANSFER_IN`/`TRANSFER_OUT`, `SALE_RETURN_IN`, `PURCHASE_RETURN_OUT`, `ADJUSTMENT`. The originating doc is a loose `sourceType`/`sourceId` (e.g. `CREDIT_NOTE`), same as banking.
+- **Negative stock blocked in `service.ts`, allowed in the schema** — identical rule to banking overdraft (corrections can always be written).
+- **Thresholds are global per product** (`Product.minStock`/`maxStock`), **not per-warehouse**. Low-stock is total on-hand across all warehouses vs. `minStock`, surfaced on the dashboard (§16) — the thresholds §11 defined but didn't yet act on.
+- **Transfers:** `StockTransfer` **Option A** — OUT leg then IN leg, atomic (auto `ref` `T…`). This is the pattern banking transfers (§13) were modelled on.
+- **Placement:** lives under `/products/warehouses` (nested in the Products nav) rather than as a top-level module.
+- **Permissions:** `warehouses:read|create|update|archive`, `stock:read|adjust|transfer`.
+
+## 15. Invoices module — decisions (implemented)
+
+A **two-directional** document pipeline (SALE = customer, PURCHASE = vendor), an opinionated trim of Dolibarr 3.6. It's the surface that ties Products, Warehouses and Banking together.
+
+- **Sales flow:** `Order → Invoice → Delivery → Payment`, plus **Credit notes**. Reservation = `CONFIRMED` order lines (no stock move yet); **stock moves at delivery** (via `applyMovement`). Validating an invoice posts a `CreditEntry` (receivable, §13); payment settles it against cash.
+- **Purchase flow:** `Purchase Order → Goods Receipt → Vendor Invoice → Payment`, with **landed costs** (freight/customs/clearing allocated onto the shipment) and vendor credit notes. The vendor's own invoice number is transcribed (`vendorRef`), not issued.
+- **Status & money:** `DRAFT → VALIDATED → PARTIALLY_PAID → PAID` (paid is **derived** from allocations, never set by hand) + `CANCELLED` via correction. Totals (`subtotal`/`taxTotal`/`total`/`paidAmount`) are denormalized onto the row at validation, when a permanent `number` (`INV-2026-0001`) is also assigned (SALE).
+- **Banking ↔ Invoices wiring** (the hook §13/old-§14 reserved) is **done:** `INVOICE_PAYMENT_IN`/`INVOICE_PAYMENT_OUT` transaction types + a `PaymentAllocation` join that **splits one real cash movement across several open invoices** (multi-invoice payment). Credit-note refunds move cash as `REFUND_OUT`, capped at the note's total.
+- **Printing:** a dedicated `(print)` route group renders invoices, deliveries and receipts.
+- **Permissions:** `invoices:read|create|update|validate|delete`.
+
+## 16. Dashboard (implemented)
+
+The landing page is a Server Component composed of **permission-gated widgets** — each widget only runs its (enforced) query and renders when the viewer may read that module, all fetched in one `Promise.all`.
+
+- **Money KPIs** (cash on hand, الآجل receivable/payable) render **one line per currency** — money never crosses currency, so nothing is totalled across USD/LYD/AED.
+- **Unpaid invoices** (outstanding + overdue by direction/currency) is kept as a *document* lens, deliberately distinct from the الآجل *ledger* KPI so the same receivables aren't double-counted.
+- **Low-stock** finally surfaces the §14 threshold check; plus recent-activity feeds and permission-gated quick actions.
+- Aggregates live in each module's `service.ts`/`queries.ts` as cheap grouped `count`/`sum` queries — no new tables, no materialized views yet (see §17).
+
+## 17. Open / upcoming decisions
+
+- Whether a user may hold **multiple roles** eventually — the `UserRole` join already supports many-to-many; the UI assigns one.
+- **Reporting / analytics module** — not built. Now **unblocked** (all operational modules exist); the dashboard uses on-the-fly grouped queries, and the open question is when hot reports justify materialized views. This is the next major build.
 - Whether `company`/manufacturer should later relate to a **vendor** (`ThirdParty`) instead of standing alone.
-- **Banking ↔ Invoices:** wire `INVOICE_PAYMENT_*` transaction types + a `PaymentAllocation` join when Invoices lands (the `sourceType`/`counterparty` hooks are already in place).
-- **Employee entity** for salaries (currently free-text `payeeName`).
 ```
 
 ## Current status
@@ -280,8 +309,11 @@ The Banking module (bank accounts, transfers, salaries, loans, misc expenses) is
 | Routing | Thin `app/`, `(auth)` + `(app)` route groups, shell in `(app)/layout.tsx` |
 | Writes / reads / APIs | Actions for writes, Server Components for reads, Route Handlers only where HTTP is required |
 | Pagination | URL-driven offset by default; keyset for large/infinite tables |
-| RBAC | Single super admin manages roles → permissions → users; permissions in a dedicated table |
+| RBAC | Single super admin manages roles → permissions → users; permissions in a dedicated table. **Enforced:** server-authoritative `enforce()` in services, `can()` hides nav/dashboard as presentation only |
 | UI | shadcn on Base UI, bilingual ar/en, RTL via logical properties |
-| Products | Catalog-only, goods-only; simple pricing (bulk/retail/cost) with per-product currency; hierarchical categories + manufacturer table; automotive/spare-parts fields; inventory deferred |
+| Products | Catalog-only, goods-only; simple pricing (bulk/retail/cost) with per-product currency; hierarchical categories + manufacturer table; automotive/spare-parts fields; inventory now shipped in Warehouses |
 | Money & countries | Currency (USD/LYD/AED) and country are shared dropdowns; per-product currency; `formatMoney` renders ISO-code-prefixed amounts; country names via `Intl.DisplayNames` |
-| Banking | Single-entry, two parallel ledgers (cash + الآجل credit), warehouses ledger pattern; accounts CASH/CURRENT/SAVINGS, one currency each, overdraft blocked in service; cross-currency transfers with manual rate; loans running-balance-only; salaries free-text payee; counterparty FK + loose source hooks for Invoices |
+| Banking | Single-entry, two parallel ledgers (cash + الآجل credit), warehouses ledger pattern; accounts CASH/CURRENT/SAVINGS, one currency each, overdraft blocked in service; cross-currency transfers with manual rate; loans running-balance-only; **payroll shipped (Employee + advances + payslips)**; INVOICE_PAYMENT + PaymentAllocation wired to Invoices |
+| Warehouses | Ledger pattern (immutable movements + denormalized StockLevel + `applyMovement`); negative stock blocked in service; global per-product thresholds; transfers Option A; nested under Products |
+| Invoices | Two-directional (SALE/PURCHASE); sales Order→Invoice→Delivery→Payment + credit notes, purchases PO→Receipt→VendorInvoice→Payment + landed costs; stock moves at delivery; status/paid derived from allocations; multi-invoice payment; `(print)` route group |
+| Dashboard | Server Component of permission-gated widgets; money KPIs per-currency (never totalled); low-stock + unpaid-invoice + activity feeds via cheap grouped queries |

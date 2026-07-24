@@ -50,9 +50,9 @@ export function Sidebar({
                     key={page.href}
                     href={page.href}
                     className={cn(
-                      "rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                      "relative rounded-md px-3 py-2 text-sm text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                       active &&
-                        "bg-sidebar-accent font-medium text-sidebar-accent-foreground",
+                        "bg-sidebar-accent font-medium text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:start-0 before:w-[3px] before:rounded-e-full before:bg-primary",
                     )}
                   >
                     {page.label[locale]}

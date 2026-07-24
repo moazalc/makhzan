@@ -5,6 +5,7 @@ import {
   getProductStats,
   listCategoryTree,
   listCategories,
+  listCategoryOptions,
   listManufacturers,
   listManufacturerOptions,
   type ListProductsParams,
@@ -32,6 +33,10 @@ export function getCategoryTree() {
 
 export function getCategories(params: ListParams) {
   return listCategories(params);
+}
+
+export function getCategoryOptions() {
+  return listCategoryOptions();
 }
 
 export function getManufacturers(params: ListParams) {

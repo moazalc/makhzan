@@ -55,7 +55,7 @@ export const transferColumns: Column<TransferRow>[] = [
     header: header("received"),
     align: "end",
     cell: (row, { locale }) => (
-      <span className="tabular-nums text-emerald-600 dark:text-emerald-500">
+      <span className="tabular-nums text-success">
         +{formatMoney(row.toAmount, row.toAccount.currency, locale)}
       </span>
     ),

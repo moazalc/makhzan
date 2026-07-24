@@ -57,7 +57,7 @@ export function LedgerHistory({
                       className={cn(
                         "p-3 text-end tabular-nums font-medium",
                         positive
-                          ? "text-emerald-600 dark:text-emerald-500"
+                          ? "text-success"
                           : "text-destructive",
                       )}
                     >

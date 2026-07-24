@@ -3,11 +3,17 @@ import { Plus } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
+import {
+  parseFilters,
+  selectedValues,
+} from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
 import { buttonVariants } from "@/components/ui/button";
 import { getAccounts } from "@/modules/banking/queries";
 import { ACCOUNT_SORTABLE } from "@/modules/banking/service";
 import { accountColumns } from "@/modules/banking/columns";
+import { accountFilters } from "@/modules/banking/filters";
+import type { Currency } from "@/lib/generated/prisma/client";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
@@ -18,14 +24,19 @@ export default async function BankingPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const raw = await searchParams;
-  const status = raw.status === "archived" ? "archived" : "active";
+  const filters = parseFilters(raw, accountFilters);
+  const status = filters.status.values[0] === "archived" ? "archived" : "active";
 
   const params = parseListParams(raw, {
     sortable: ACCOUNT_SORTABLE,
     defaultSort: { field: "createdAt", dir: "desc" },
   });
 
-  const { rows, total } = await getAccounts({ ...params, status });
+  const { rows, total } = await getAccounts({
+    ...params,
+    status,
+    currency: selectedValues<Currency>(filters.currency),
+  });
 
   const user = await getCurrentUser();
   const canCreate = can(user, "banking:create");
@@ -50,6 +61,7 @@ export default async function BankingPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        filters={accountFilters}
         toolbar={
           canCreate ? (
             <Link href="/banking/new" className={cn(buttonVariants({ size: "sm" }))}>

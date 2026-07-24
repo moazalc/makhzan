@@ -3,11 +3,16 @@ import { Plus } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
+import { parseFilters } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
 import { buttonVariants } from "@/components/ui/button";
 import { getThirdParties } from "@/modules/third-parties/queries";
-import { THIRD_PARTY_SORTABLE } from "@/modules/third-parties/service";
+import {
+  THIRD_PARTY_SORTABLE,
+  type ThirdPartyTypeFilter,
+} from "@/modules/third-parties/service";
 import { thirdPartyColumns } from "@/modules/third-parties/columns";
+import { thirdPartyFilters } from "@/modules/third-parties/filters";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
@@ -18,9 +23,9 @@ export default async function ThirdPartiesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const raw = await searchParams;
-  const type =
-    raw.type === "customer" || raw.type === "vendor" ? raw.type : undefined;
-  const status = raw.status === "archived" ? "archived" : "active";
+  const filters = parseFilters(raw, thirdPartyFilters);
+  const type = filters.type.values[0] as ThirdPartyTypeFilter;
+  const status = filters.status.values[0] === "archived" ? "archived" : "active";
 
   const params = parseListParams(raw, {
     sortable: THIRD_PARTY_SORTABLE,
@@ -63,6 +68,7 @@ export default async function ThirdPartiesPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        filters={thirdPartyFilters}
         toolbar={
           canCreate ? (
             <Link

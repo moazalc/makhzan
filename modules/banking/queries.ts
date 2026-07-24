@@ -25,9 +25,14 @@ import {
   listAccountCreditSettlements,
   type ListAccountsParams,
   type ListEmployeesParams,
+  sumCashByCurrency,
+  sumCreditByCurrency,
 } from "./service";
 import type { ListParams } from "@/lib/list-params";
-import type { AccountTxnType, CreditDirection } from "@/lib/generated/prisma/client";
+import type {
+  AccountTxnType,
+  CreditDirection,
+} from "@/lib/generated/prisma/client";
 
 // Read functions for Server Components — thin wrappers over the service so pages
 // never touch the data layer directly (architecture §3).
@@ -54,7 +59,9 @@ export function getTransactions(
   return listTransactions(params);
 }
 
-export function getTransfers(params: ListParams) {
+export function getTransfers(
+  params: ListParams & { dateFrom?: Date; dateTo?: Date },
+) {
   return listTransfers(params);
 }
 
@@ -71,7 +78,12 @@ export function getExpenseCategories() {
 }
 
 export function getExpenses(
-  params: ListParams & { categoryId?: string; status?: "UNPAID" | "PARTIAL" | "PAID" },
+  params: ListParams & {
+    categoryId?: string;
+    status?: ("UNPAID" | "PARTIAL" | "PAID")[];
+    dateFrom?: Date;
+    dateTo?: Date;
+  },
 ) {
   return listExpenses(params);
 }
@@ -115,7 +127,12 @@ export function getAdvanceTotal(employeeId: string) {
 }
 
 export function getLoans(
-  params: ListParams & { direction?: CreditDirection; status?: "OPEN" | "SETTLED" },
+  params: ListParams & {
+    direction?: CreditDirection;
+    status?: ("OPEN" | "SETTLED" | "REVERSED")[];
+    dateFrom?: Date;
+    dateTo?: Date;
+  },
 ) {
   return listLoans(params);
 }
@@ -134,4 +151,13 @@ export function getAccountCreditSettlements(
   params: ListParams & { accountId: string },
 ) {
   return listAccountCreditSettlements(params);
+}
+
+// Dashboard aggregates.
+export function getCashPositionByCurrency() {
+  return sumCashByCurrency();
+}
+
+export function getCreditPositionByCurrency() {
+  return sumCreditByCurrency();
 }

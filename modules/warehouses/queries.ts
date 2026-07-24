@@ -11,6 +11,7 @@ import {
   listProductsWithStock,
   listMovements,
   type ListWarehousesParams,
+  listLowStockProducts,
 } from "./service";
 import type { ListParams } from "@/lib/list-params";
 import type { StockMovementType } from "@/lib/generated/prisma/client";
@@ -60,8 +61,15 @@ export function getMovements(
   params: ListParams & {
     warehouseId?: string;
     productId?: string;
-    type?: StockMovementType;
+    type?: StockMovementType[];
+    dateFrom?: Date;
+    dateTo?: Date;
   },
 ) {
   return listMovements(params);
+}
+
+// Dashboard: products at or below their low-stock threshold.
+export function getLowStockProducts(take?: number) {
+  return listLowStockProducts(take);
 }

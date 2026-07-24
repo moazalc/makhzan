@@ -4,7 +4,7 @@ import {
   getOrder,
   listInvoices,
   getInvoice,
-  getPurchaseInvoiceDetail,
+  getInvoiceDetail,
   listCustomerOptions,
   searchSellableProducts,
   getLastOrderForCustomer,
@@ -27,14 +27,23 @@ import {
   getLandedCosts,
   getLandedCost,
   listCostCategoryOptions,
+  getOpenInvoiceSummary,
+  listRecentInvoices,
 } from "./service";
 import type { ListParams } from "@/lib/list-params";
-import type { OrderStatus, InvoiceStatus, Currency } from "@/lib/generated/prisma/client";
+import type {
+  OrderStatus,
+  InvoiceStatus,
+  ReceiptStatus,
+  Currency,
+} from "@/lib/generated/prisma/client";
 
 // Read functions for Server Components — thin wrappers over the service so pages
 // never touch the data layer directly (architecture §3).
 
-export function getOrders(params: ListParams & { status?: OrderStatus }) {
+export function getOrders(
+  params: ListParams & { status?: OrderStatus[]; dateFrom?: Date; dateTo?: Date },
+) {
   return listOrders(params);
 }
 
@@ -42,16 +51,32 @@ export function getOrderById(id: string) {
   return getOrder(id);
 }
 
-export function getInvoices(params: ListParams & { status?: InvoiceStatus }) {
-  return listInvoices(params);
+export function getInvoices(
+  params: ListParams & { status?: InvoiceStatus[]; dateFrom?: Date; dateTo?: Date },
+) {
+  return listInvoices({ ...params, type: "INVOICE" });
+}
+
+// Customer credit notes (إشعارات دائنة) — the same table, scoped to reversals so
+// they read on their own page instead of muddling the invoice register.
+export function getCreditNotes(
+  params: ListParams & { status?: InvoiceStatus[]; dateFrom?: Date; dateTo?: Date },
+) {
+  return listInvoices({ ...params, type: "CREDIT_NOTE" });
 }
 
 export function getInvoiceById(id: string) {
   return getInvoice(id);
 }
 
+// Detail read that stitches each line's product identity on (ref/alt/OEM/…), so
+// both the sale and purchase detail pages can show a Ref column.
+export function getInvoiceDetailById(id: string) {
+  return getInvoiceDetail(id);
+}
+
 export function getPurchaseInvoiceById(id: string) {
-  return getPurchaseInvoiceDetail(id);
+  return getInvoiceDetail(id);
 }
 
 export function getCustomerOptions() {
@@ -80,12 +105,23 @@ export function getPaymentAccounts(currency: Currency) {
 
 // --- Vendor / purchase side -------------------------------------------------
 
-export function getPurchaseOrders(params: ListParams & { status?: OrderStatus }) {
+export function getPurchaseOrders(
+  params: ListParams & { status?: OrderStatus[]; dateFrom?: Date; dateTo?: Date },
+) {
   return listOrders({ ...params, direction: "PURCHASE" });
 }
 
-export function getVendorInvoices(params: ListParams & { status?: InvoiceStatus }) {
-  return listInvoices({ ...params, direction: "PURCHASE" });
+export function getVendorInvoices(
+  params: ListParams & { status?: InvoiceStatus[]; dateFrom?: Date; dateTo?: Date },
+) {
+  return listInvoices({ ...params, direction: "PURCHASE", type: "INVOICE" });
+}
+
+// Vendor credit notes (إشعارات دائنة من الموردين) — the purchase-side reversals.
+export function getVendorCreditNotes(
+  params: ListParams & { status?: InvoiceStatus[]; dateFrom?: Date; dateTo?: Date },
+) {
+  return listInvoices({ ...params, direction: "PURCHASE", type: "CREDIT_NOTE" });
 }
 
 export function getVendorOptions() {
@@ -112,7 +148,9 @@ export function getReceivables(orderId: string) {
 
 // --- Stock documents (goods receipts, delivery notes) -----------------------
 
-export function getGoodsReceipts(params: ListParams) {
+export function getGoodsReceipts(
+  params: ListParams & { status?: ReceiptStatus[]; dateFrom?: Date; dateTo?: Date },
+) {
   return listReceipts(params);
 }
 
@@ -176,4 +214,13 @@ export function getAllPaymentAccounts() {
 
 export function getOpenInvoices(partyId: string, direction: "SALE" | "PURCHASE") {
   return listOpenInvoices(partyId, direction);
+}
+
+// Dashboard aggregates.
+export function getOpenInvoicesSummary() {
+  return getOpenInvoiceSummary();
+}
+
+export function getRecentInvoices(take?: number) {
+  return listRecentInvoices(take);
 }

@@ -512,13 +512,21 @@ function orderTotal(lines: OrderRow["lines"]): Prisma.Decimal {
 
 export async function listOrders(
   params: ListParams & {
-    status?: "DRAFT" | "CONFIRMED" | "DELIVERED" | "CANCELLED";
+    status?: ("DRAFT" | "CONFIRMED" | "DELIVERED" | "CANCELLED")[];
     direction?: "SALE" | "PURCHASE";
+    dateFrom?: Date;
+    dateTo?: Date;
   },
 ) {
   await enforce("invoices:read");
   const where: Prisma.OrderWhereInput = { direction: params.direction ?? "SALE" };
-  if (params.status) where.status = params.status;
+  if (params.status?.length) where.status = { in: params.status };
+  if (params.dateFrom || params.dateTo) {
+    where.date = {
+      ...(params.dateFrom && { gte: params.dateFrom }),
+      ...(params.dateTo && { lte: params.dateTo }),
+    };
+  }
   if (params.q) {
     where.OR = [
       { ref: { contains: params.q, mode: "insensitive" } },
@@ -582,19 +590,31 @@ export type InvoiceLineProduct = {
 export type InvoiceDetailLine = InvoiceRow["lines"][number] & {
   product: InvoiceLineProduct | null;
 };
-export type PurchaseInvoiceDetail = Omit<InvoiceRow, "lines"> & {
+export type InvoiceDetail = Omit<InvoiceRow, "lines"> & {
   lines: InvoiceDetailLine[];
 };
 
 export async function listInvoices(
   params: ListParams & {
-    status?: Prisma.InvoiceWhereInput["status"];
+    status?: ("DRAFT" | "VALIDATED" | "PARTIALLY_PAID" | "PAID" | "CANCELLED")[];
     direction?: "SALE" | "PURCHASE";
+    dateFrom?: Date;
+    dateTo?: Date;
+    // Ordinary invoices and credit notes share this table; each list scopes to
+    // one so credit notes get their own register (see getCreditNotes).
+    type?: "INVOICE" | "CREDIT_NOTE";
   },
 ) {
   await enforce("invoices:read");
   const where: Prisma.InvoiceWhereInput = { direction: params.direction ?? "SALE" };
-  if (params.status) where.status = params.status;
+  if (params.status?.length) where.status = { in: params.status };
+  if (params.type) where.type = params.type;
+  if (params.dateFrom || params.dateTo) {
+    where.date = {
+      ...(params.dateFrom && { gte: params.dateFrom }),
+      ...(params.dateTo && { lte: params.dateTo }),
+    };
+  }
   if (params.q) {
     where.OR = [
       { ref: { contains: params.q, mode: "insensitive" } },
@@ -630,7 +650,7 @@ export async function getInvoice(id: string) {
 // keeps `productId` as a loose snapshot ref (no FK relation — a line outlives a
 // deleted product), so the identity is looked up separately and stitched on;
 // `product` is null for a free-text line or one whose product is gone.
-export async function getPurchaseInvoiceDetail(id: string): Promise<PurchaseInvoiceDetail | null> {
+export async function getInvoiceDetail(id: string): Promise<InvoiceDetail | null> {
   await enforce("invoices:read");
   const invoice = await prisma.invoice.findUnique({ where: { id }, include: invoiceInclude });
   if (!invoice) return null;
@@ -2550,9 +2570,22 @@ function receiptValue(lines: ReceiptRow["lines"]): Prisma.Decimal {
   return lines.reduce((sum, l) => sum.plus(l.quantity.times(l.unitCost)), ZERO);
 }
 
-export async function listReceipts(params: ListParams) {
+export async function listReceipts(
+  params: ListParams & {
+    status?: ("DRAFT" | "VALIDATED")[];
+    dateFrom?: Date;
+    dateTo?: Date;
+  },
+) {
   await enforce("invoices:read");
   const where: Prisma.ReceiptWhereInput = {};
+  if (params.status?.length) where.status = { in: params.status };
+  if (params.dateFrom || params.dateTo) {
+    where.receivedAt = {
+      ...(params.dateFrom && { gte: params.dateFrom }),
+      ...(params.dateTo && { lte: params.dateTo }),
+    };
+  }
   if (params.q) {
     where.OR = [
       { ref: { contains: params.q, mode: "insensitive" } },
@@ -2849,4 +2882,82 @@ async function nextInvoiceNumber(
   });
   const n = last?.number ? parseInt(last.number.slice(prefix.length), 10) || 0 : 0;
   return `${prefix}${String(n + 1).padStart(4, "0")}`;
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard aggregates.
+// ---------------------------------------------------------------------------
+
+/**
+ * Open invoices (validated, not fully paid), split by direction and grouped by
+ * currency: count, outstanding (total − paidAmount) and how many are past due.
+ * Credit notes are excluded; money never crosses currency. This is a document
+ * lens (which invoices to collect/pay), distinct from the الآجل ledger total.
+ */
+export async function getOpenInvoiceSummary() {
+  await enforce("invoices:read");
+  const now = new Date();
+  const rows = await prisma.invoice.findMany({
+    where: {
+      type: "INVOICE",
+      status: { in: ["VALIDATED", "PARTIALLY_PAID"] },
+    },
+    select: {
+      direction: true,
+      currency: true,
+      total: true,
+      paidAmount: true,
+      dueDate: true,
+    },
+  });
+
+  type Bucket = {
+    currency: Currency;
+    count: number;
+    outstanding: Prisma.Decimal;
+    overdue: number;
+  };
+  const sale = new Map<Currency, Bucket>();
+  const purchase = new Map<Currency, Bucket>();
+
+  for (const r of rows) {
+    const map = r.direction === "SALE" ? sale : purchase;
+    const b =
+      map.get(r.currency) ??
+      {
+        currency: r.currency,
+        count: 0,
+        outstanding: new Prisma.Decimal(0),
+        overdue: 0,
+      };
+    b.count += 1;
+    b.outstanding = b.outstanding.plus(r.total).minus(r.paidAmount);
+    if (r.dueDate && r.dueDate < now) b.overdue += 1;
+    map.set(r.currency, b);
+  }
+
+  const list = (m: Map<Currency, Bucket>) =>
+    [...m.values()].sort((a, b) => a.currency.localeCompare(b.currency));
+  return { sale: list(sale), purchase: list(purchase) };
+}
+
+/** The most recently validated invoices (both directions) for the activity feed. */
+export async function listRecentInvoices(take = 6) {
+  await enforce("invoices:read");
+  return prisma.invoice.findMany({
+    where: { status: { not: "DRAFT" } },
+    orderBy: [{ validatedAt: "desc" }, { createdAt: "desc" }],
+    take,
+    select: {
+      id: true,
+      ref: true,
+      number: true,
+      direction: true,
+      status: true,
+      currency: true,
+      total: true,
+      date: true,
+      customer: { select: { id: true, name: true, displayName: true } },
+    },
+  });
 }

@@ -92,7 +92,7 @@ export function movementColumns({
             className={
               "whitespace-nowrap tabular-nums font-medium " +
               (d.positive
-                ? "text-emerald-600"
+                ? "text-success"
                 : d.negative
                   ? "text-destructive"
                   : "")

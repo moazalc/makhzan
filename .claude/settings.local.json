@@ -47,7 +47,15 @@
       "Bash(sed -i 's/the bill currency/the invoice currency/' modules/invoices/components/pay-vendor-dialog.tsx)",
       "Bash(sed -i 's/Validating a vendor bill/Validating a vendor invoice/' modules/invoices/components/vendor-invoice-validate-dialog.tsx)",
       "Bash(grep -n 'Promise.all\\\\|$transaction\\\\|findMany\\\\|count\\(' modules/invoices/queries.ts)",
-      "Bash(grep -n 'getInvoices\\\\|listInvoices\\\\|Promise.all\\\\|$transaction' modules/invoices/service.ts)"
+      "Bash(grep -n 'getInvoices\\\\|listInvoices\\\\|Promise.all\\\\|$transaction' modules/invoices/service.ts)",
+      "Artifact",
+      "Bash(echo \"---exit $?---\")",
+      "Bash(node -e \"const p=require\\('./package.json'\\);console.log\\(JSON.stringify\\(p.scripts,null,2\\)\\)\")",
+      "Bash(awk '/model Account /,/^}/' prisma/schema/auth.prisma)",
+      "Bash(awk '/model BankAccount /,/^}/' prisma/schema/banking.prisma)",
+      "Bash(awk '/model AccountTransfer /,/^}/' prisma/schema/banking.prisma)",
+      "Bash(awk '/model Expense /,/^}/' prisma/schema/banking.prisma)",
+      "Bash(awk '/model Loan /,/^}/' prisma/schema/banking.prisma)"
     ]
   }
 }

@@ -3,11 +3,13 @@ import { Plus } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
+import { parseFilters } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
 import { buttonVariants } from "@/components/ui/button";
 import { getWarehouses } from "@/modules/warehouses/queries";
 import { WAREHOUSE_SORTABLE } from "@/modules/warehouses/service";
 import { warehouseColumns } from "@/modules/warehouses/columns";
+import { warehouseFilters } from "@/modules/warehouses/filters";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
@@ -18,7 +20,9 @@ export default async function WarehousesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const raw = await searchParams;
-  const status = raw.status === "archived" ? "archived" : "active";
+  const filters = parseFilters(raw, warehouseFilters);
+  const status =
+    filters.status.values[0] === "archived" ? "archived" : "active";
 
   const params = parseListParams(raw, {
     sortable: WAREHOUSE_SORTABLE,
@@ -50,6 +54,7 @@ export default async function WarehousesPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        filters={warehouseFilters}
         toolbar={
           canCreate ? (
             <Link

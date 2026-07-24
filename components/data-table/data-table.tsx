@@ -7,9 +7,11 @@ import {
 } from "@/lib/list-params";
 import { cn } from "@/lib/utils";
 import { DataTableSearch } from "./data-table-search";
+import { DataTableFilters } from "./data-table-filters";
 import { DataTablePagination } from "./data-table-pagination";
 import { SortableHeader } from "./sortable-header";
 import type { Column } from "./types";
+import type { FilterDef } from "./filter-types";
 
 type DataTableProps<Row> = {
   columns: Column<Row>[];
@@ -21,7 +23,9 @@ type DataTableProps<Row> = {
   searchValue: string;
   getRowId: (row: Row) => string;
   pageSizeOptions?: number[];
-  /** Optional extra controls (filters, "New" button) rendered next to search. */
+  /** Declarative filter chips (select/multi/boolean/date-range), URL-synced. */
+  filters?: FilterDef[];
+  /** Optional extra controls ("New" button, etc.) rendered next to search. */
   toolbar?: React.ReactNode;
 };
 
@@ -38,6 +42,7 @@ export async function DataTable<Row>({
   searchValue,
   getRowId,
   pageSizeOptions = [...DEFAULT_PAGE_SIZES],
+  filters,
   toolbar,
 }: DataTableProps<Row>) {
   const locale = await getLocale();
@@ -47,11 +52,16 @@ export async function DataTable<Row>({
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <DataTableSearch
-          value={searchValue}
-          placeholder={t.searchPlaceholder}
-          clearLabel={t.clear}
-        />
+        <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+          <DataTableSearch
+            value={searchValue}
+            placeholder={t.searchPlaceholder}
+            clearLabel={t.clear}
+          />
+          {filters && filters.length > 0 && (
+            <DataTableFilters defs={filters} />
+          )}
+        </div>
         {toolbar}
       </div>
 
@@ -103,7 +113,7 @@ export async function DataTable<Row>({
                       key={col.id}
                       className={cn(
                         "px-3 py-2 align-middle",
-                        col.align === "end" && "text-end",
+                        col.align === "end" && "text-end tabular-nums",
                       )}
                     >
                       {col.cell(row, { locale })}

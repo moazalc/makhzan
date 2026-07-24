@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Pencil, Printer, Truck, Undo2 } from "lucide-react";
+import { ArrowLeft, FileText, MoreHorizontal, Pencil, Printer, Truck, Undo2 } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
 import {
-  getInvoiceById,
+  getInvoiceDetailById,
   getPaymentAccounts,
   getRefundableForCreditNote,
 } from "@/modules/invoices/queries";
@@ -13,30 +13,44 @@ import { InvoiceValidateButton } from "@/modules/invoices/components/invoice-val
 import { PaymentDialog } from "@/modules/invoices/components/payment-dialog";
 import { CreditNoteValidateDialog } from "@/modules/invoices/components/credit-note-validate-dialog";
 import { RefundCreditNoteDialog } from "@/modules/invoices/components/refund-credit-note-dialog";
+import { DataTable } from "@/components/data-table/data-table";
+import { parseListParams } from "@/lib/list-params";
+import { searchInvoiceLines } from "@/modules/invoices/line-search";
+import { invoiceLineColumns } from "@/modules/invoices/invoice-line-columns";
+import { creditNoteDisplayStatus } from "@/modules/invoices/credit-note-status";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { paymentDocTone } from "@/modules/invoices/status-tone";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-
-const STATUS_VARIANT = {
-  DRAFT: "outline",
-  VALIDATED: "default",
-  PARTIALLY_PAID: "secondary",
-  PAID: "secondary",
-  CANCELLED: "destructive",
-} as const;
 
 const n = (d: { toString(): string }) => Number(d.toString());
 
 export default async function InvoiceDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
-  const invoice = await getInvoiceById(id);
+  const invoice = await getInvoiceDetailById(id);
   if (!invoice) notFound();
+
+  // The line table gets the catalog's own search + pagination, filtered and
+  // paged in memory over the already-loaded lines (no allowlist → never sorts).
+  const listParams = parseListParams(await searchParams, { sortable: [] });
+  const filteredLines = searchInvoiceLines(invoice.lines, listParams.q);
+  const lineStart = (listParams.page - 1) * listParams.pageSize;
+  const pageLines = filteredLines.slice(lineStart, lineStart + listParams.pageSize);
 
   const user = await getCurrentUser();
   const canValidate = can(user, "invoices:validate");
@@ -49,6 +63,8 @@ export default async function InvoiceDetailPage({
   // A credit note is an Invoice row too, so this page renders both — the type
   // decides which chrome and which actions apply.
   const isCreditNote = invoice.type === "CREDIT_NOTE";
+  // A credit note's stored status stays VALIDATED; its chip tracks refund progress.
+  const displayStatus = isCreditNote ? creditNoteDisplayStatus(invoice) : invoice.status;
   const validCredits = invoice.creditNotes.filter((c) => c.status === "VALIDATED");
   const credited = validCredits.reduce((s, c) => s + Number(c.total), 0);
 
@@ -88,7 +104,7 @@ export default async function InvoiceDetailPage({
   return (
     <div className="space-y-6">
       <Link
-        href="/invoices"
+        href={isCreditNote ? "/invoices/credit-notes" : "/invoices"}
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4 rtl:rotate-180" />
@@ -102,9 +118,10 @@ export default async function InvoiceDetailPage({
               {invoice.number ?? (isCreditNote ? dict.invoices.creditNote.title : t.title)} ·{" "}
               {invoice.customer.name}
             </h1>
-            <Badge variant={STATUS_VARIANT[invoice.status]}>
-              {dict.invoices.list.status[invoice.status]}
-            </Badge>
+            <StatusBadge
+              {...paymentDocTone(displayStatus)}
+              label={dict.invoices.list.status[displayStatus]}
+            />
             {isCreditNote ? (
               <Badge variant="destructive">{dict.invoices.creditNote.badge}</Badge>
             ) : invoice.delivery ? (
@@ -130,6 +147,7 @@ export default async function InvoiceDetailPage({
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Secondary actions — real but not the expected next step. */}
           {canUpdate && isDraft && !isCreditNote && (
             <Link
               href={`/invoices/${invoice.id}/edit`}
@@ -139,16 +157,6 @@ export default async function InvoiceDetailPage({
               {dict.invoices.form.edit}
             </Link>
           )}
-          {isDraft &&
-            canValidate &&
-            (isCreditNote ? (
-              <CreditNoteValidateDialog
-                creditNoteId={invoice.id}
-                returnToStock={invoice.returnToStock}
-              />
-            ) : (
-              <InvoiceValidateButton invoiceId={invoice.id} />
-            ))}
           {canUpdate && canCredit && (
             <Link
               href={`/invoices/${invoice.id}/credit`}
@@ -167,6 +175,20 @@ export default async function InvoiceDetailPage({
               {t.deliver}
             </Link>
           )}
+
+          {/* Primary — exactly one shows at a time: validate a draft, then pay
+              (or, on a credit note, validate then refund). Teal marks it as the
+              step the user is here to take. */}
+          {isDraft &&
+            canValidate &&
+            (isCreditNote ? (
+              <CreditNoteValidateDialog
+                creditNoteId={invoice.id}
+                returnToStock={invoice.returnToStock}
+              />
+            ) : (
+              <InvoiceValidateButton invoiceId={invoice.id} />
+            ))}
           {canUpdate && payable && (
             <PaymentDialog
               invoiceId={invoice.id}
@@ -183,34 +205,47 @@ export default async function InvoiceDetailPage({
               accounts={refundAccounts}
             />
           )}
-          {/* New tab: printing shouldn't cost the user their place in the app. */}
-          <Link
-            href={`/invoices/${invoice.id}/print`}
-            target="_blank"
-            className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
-          >
-            <Printer />
-            {dict.invoices.print.print}
-          </Link>
-          {/* The إذن تسليم exists only once the goods have actually gone out. */}
-          {invoice.delivery && (
-            <Link
-              href={`/invoices/deliveries/${invoice.delivery.id}/print`}
-              target="_blank"
-              className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+
+          {/* Everything reachable but rarely the next move lives behind ⋯ so it
+              never competes with the primary action. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button size="icon-sm" variant="ghost" aria-label={dict.common.more} />}
             >
-              <Truck />
-              {t.viewDelivery}
-            </Link>
-          )}
-          {invoice.orderId && (
-            <Link
-              href={`/invoices/orders/${invoice.orderId}`}
-              className={cn(buttonVariants({ size: "sm", variant: "ghost" }))}
-            >
-              {t.viewOrder}
-            </Link>
-          )}
+              <MoreHorizontal />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {/* New tab: printing shouldn't cost the user their place. */}
+              <DropdownMenuItem
+                render={<Link href={`/invoices/${invoice.id}/print`} target="_blank" />}
+              >
+                <Printer />
+                {dict.invoices.print.print}
+              </DropdownMenuItem>
+              {/* The إذن تسليم exists only once the goods have gone out. */}
+              {invoice.delivery && (
+                <DropdownMenuItem
+                  render={
+                    <Link
+                      href={`/invoices/deliveries/${invoice.delivery.id}/print`}
+                      target="_blank"
+                    />
+                  }
+                >
+                  <Truck />
+                  {t.viewDelivery}
+                </DropdownMenuItem>
+              )}
+              {invoice.orderId && (
+                <DropdownMenuItem
+                  render={<Link href={`/invoices/orders/${invoice.orderId}`} />}
+                >
+                  <FileText />
+                  {t.viewOrder}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
@@ -265,7 +300,7 @@ export default async function InvoiceDetailPage({
                   <Badge variant={c.status === "VALIDATED" ? "secondary" : "outline"}>
                     {dict.invoices.list.status[c.status]}
                   </Badge>
-                  <span className="tabular-nums text-red-600 dark:text-red-500">
+                  <span className="tabular-nums text-destructive">
                     −{formatMoney(c.total, invoice.currency, locale)}
                   </span>
                 </span>
@@ -275,36 +310,16 @@ export default async function InvoiceDetailPage({
         </section>
       )}
 
-      <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/60 text-muted-foreground">
-            <tr>
-              <th className="px-3 py-2 text-start font-medium">{t.cols.product}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.qty}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.price}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.discount}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.tax}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.total}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {invoice.lines.map((l) => (
-              <tr key={l.id} className="border-t border-foreground/5">
-                <td className="px-3 py-2">{l.description}</td>
-                <td className="px-3 py-2 text-end tabular-nums">{n(l.quantity)}</td>
-                <td className="px-3 py-2 text-end tabular-nums">
-                  {formatMoney(l.unitPrice, invoice.currency, locale)}
-                </td>
-                <td className="px-3 py-2 text-end tabular-nums">{n(l.discountPct)}%</td>
-                <td className="px-3 py-2 text-end tabular-nums">{n(l.taxRate)}%</td>
-                <td className="px-3 py-2 text-end tabular-nums">
-                  {formatMoney(l.lineTotal, invoice.currency, locale)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        columns={invoiceLineColumns(invoice.currency)}
+        rows={pageLines}
+        total={filteredLines.length}
+        page={listParams.page}
+        pageSize={listParams.pageSize}
+        sort={null}
+        searchValue={listParams.q}
+        getRowId={(l) => l.id}
+      />
 
       {invoice.allocations.length > 0 && (
         <section className="space-y-2">
@@ -313,7 +328,7 @@ export default async function InvoiceDetailPage({
             {invoice.allocations.map((a) => (
               <li key={a.id} className="flex items-center justify-between px-3 py-2 text-sm">
                 <span className="text-muted-foreground">{dateFmt(a.createdAt)}</span>
-                <span className="tabular-nums text-emerald-600 dark:text-emerald-500">
+                <span className="tabular-nums text-success">
                   +{formatMoney(a.amount, invoice.currency, locale)}
                 </span>
               </li>

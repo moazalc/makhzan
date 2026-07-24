@@ -8,14 +8,8 @@ import { getOrderById } from "@/modules/invoices/queries";
 import { OrderActions } from "@/modules/invoices/components/order-actions";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
-import { Badge } from "@/components/ui/badge";
-
-const STATUS_VARIANT = {
-  DRAFT: "outline",
-  CONFIRMED: "default",
-  DELIVERED: "secondary",
-  CANCELLED: "destructive",
-} as const;
+import { StatusBadge } from "@/components/ui/status-badge";
+import { orderTone } from "@/modules/invoices/status-tone";
 
 // Decimal → number for display arithmetic (values are 2dp money / 3dp qty).
 const n = (d: { toString(): string }) => Number(d.toString());
@@ -59,9 +53,10 @@ export default async function OrderDetailPage({
             <h1 className="text-2xl font-semibold tracking-tight">
               {t.title} · {order.customer.name}
             </h1>
-            <Badge variant={STATUS_VARIANT[order.status]}>
-              {dict.invoices.orders.status[order.status]}
-            </Badge>
+            <StatusBadge
+              {...orderTone(order.status)}
+              label={dict.invoices.orders.status[order.status]}
+            />
           </div>
           <p className="font-mono text-xs text-muted-foreground">{order.ref}</p>
         </div>

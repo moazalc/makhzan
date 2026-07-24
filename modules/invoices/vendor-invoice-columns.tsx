@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { formatMoney } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { InvoiceRow } from "./service";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { paymentDocTone } from "./status-tone";
 
 const header = (key: keyof typeof en.purchases.list.columns) => ({
   en: en.purchases.list.columns[key],
@@ -13,14 +14,6 @@ const header = (key: keyof typeof en.purchases.list.columns) => ({
 
 const statusLabel = (v: InvoiceRow["status"], locale: "en" | "ar") =>
   (locale === "ar" ? ar : en).purchases.list.status[v];
-
-const STATUS_STYLES: Record<InvoiceRow["status"], string> = {
-  DRAFT: "bg-muted text-muted-foreground",
-  VALIDATED: "bg-destructive/10 text-destructive",
-  PARTIALLY_PAID: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
-  PAID: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-  CANCELLED: "bg-muted text-muted-foreground line-through",
-};
 
 function dateCell(d: Date, locale: "en" | "ar") {
   return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
@@ -82,14 +75,10 @@ export const vendorInvoiceColumns: Column<InvoiceRow>[] = [
     id: "status",
     header: header("status"),
     cell: (row, { locale }) => (
-      <span
-        className={cn(
-          "inline-flex rounded-full px-2 py-0.5 text-xs font-medium",
-          STATUS_STYLES[row.status],
-        )}
-      >
-        {statusLabel(row.status, locale)}
-      </span>
+      <StatusBadge
+        {...paymentDocTone(row.status)}
+        label={statusLabel(row.status, locale)}
+      />
     ),
   },
   {

@@ -134,7 +134,7 @@ export function ReceiptBuilder({
                   over
                     ? "text-destructive"
                     : complete
-                      ? "text-emerald-600 dark:text-emerald-500"
+                      ? "text-success"
                       : "text-muted-foreground",
                 )}
               >

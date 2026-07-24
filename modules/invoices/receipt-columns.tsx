@@ -1,10 +1,11 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { formatMoney } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { ReceiptListRow } from "./service";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { receiptTone } from "./status-tone";
 
 const header = (key: keyof typeof en.purchases.receipts.columns) => ({
   en: en.purchases.receipts.columns[key],
@@ -13,11 +14,6 @@ const header = (key: keyof typeof en.purchases.receipts.columns) => ({
 
 const statusLabel = (v: ReceiptListRow["status"], locale: "en" | "ar") =>
   (locale === "ar" ? ar : en).purchases.receipts.status[v];
-
-const STATUS_STYLES: Record<ReceiptListRow["status"], string> = {
-  DRAFT: "bg-muted text-muted-foreground",
-  VALIDATED: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-};
 
 export const receiptColumns: Column<ReceiptListRow>[] = [
   {
@@ -76,14 +72,10 @@ export const receiptColumns: Column<ReceiptListRow>[] = [
     id: "status",
     header: header("status"),
     cell: (row, { locale }) => (
-      <span
-        className={cn(
-          "inline-flex rounded-full px-2 py-0.5 text-xs font-medium",
-          STATUS_STYLES[row.status],
-        )}
-      >
-        {statusLabel(row.status, locale)}
-      </span>
+      <StatusBadge
+        {...receiptTone(row.status)}
+        label={statusLabel(row.status, locale)}
+      />
     ),
   },
   {

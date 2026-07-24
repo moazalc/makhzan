@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ThirdParty } from "@/lib/generated/prisma/client";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -191,24 +192,3 @@ export function ThirdPartyForm({
   );
 }
 
-function Field({
-  id,
-  label,
-  error,
-  className,
-  children,
-}: {
-  id?: string;
-  label: string;
-  error?: string;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className={cn("space-y-2", className)}>
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-      {error && <p className="text-sm text-destructive">{error}</p>}
-    </div>
-  );
-}

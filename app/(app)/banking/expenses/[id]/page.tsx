@@ -16,13 +16,8 @@ import { ExpenseDeleteButton } from "@/modules/banking/components/expense-delete
 import { LedgerHistory } from "@/modules/banking/components/ledger-history";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
-import { Badge } from "@/components/ui/badge";
-
-const STATUS_VARIANT = {
-  UNPAID: "destructive",
-  PARTIAL: "outline",
-  PAID: "secondary",
-} as const;
+import { StatusBadge } from "@/components/ui/status-badge";
+import { payableTone } from "@/modules/invoices/status-tone";
 
 export default async function ExpenseDetailPage({
   params,
@@ -81,7 +76,7 @@ export default async function ExpenseDetailPage({
             <h1 className="text-2xl font-semibold tracking-tight">
               {locale === "ar" ? expense.category.name : expense.category.nameEn ?? expense.category.name}
             </h1>
-            <Badge variant={STATUS_VARIANT[expense.status]}>{t.status[expense.status]}</Badge>
+            <StatusBadge {...payableTone(expense.status)} label={t.status[expense.status]} />
           </div>
           <p className="font-mono text-xs text-muted-foreground">{expense.ref}</p>
         </div>

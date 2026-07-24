@@ -8,14 +8,8 @@ import { getOrderById, getReceivables } from "@/modules/invoices/queries";
 import { PurchaseOrderActions } from "@/modules/invoices/components/purchase-order-actions";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
-import { Badge } from "@/components/ui/badge";
-
-const STATUS_VARIANT = {
-  DRAFT: "outline",
-  CONFIRMED: "default",
-  DELIVERED: "secondary",
-  CANCELLED: "destructive",
-} as const;
+import { StatusBadge } from "@/components/ui/status-badge";
+import { orderTone } from "@/modules/invoices/status-tone";
 
 const n = (d: { toString(): string }) => Number(d.toString());
 const lineTotal = (q: number, price: number, disc: number, tax: number) =>
@@ -65,9 +59,10 @@ export default async function PurchaseOrderDetailPage({
             <h1 className="text-2xl font-semibold tracking-tight">
               {t.title} · {order.customer.name}
             </h1>
-            <Badge variant={STATUS_VARIANT[order.status]}>
-              {dict.purchases.orders.status[order.status]}
-            </Badge>
+            <StatusBadge
+              {...orderTone(order.status)}
+              label={dict.purchases.orders.status[order.status]}
+            />
           </div>
           <p className="font-mono text-xs text-muted-foreground">{order.ref}</p>
         </div>

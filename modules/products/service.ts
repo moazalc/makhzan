@@ -22,7 +22,7 @@ export type ProductStatusFilter = "active" | "archived";
 export type ListProductsParams = ListParams & {
   status?: ProductStatusFilter;
   category?: string;
-  nature?: string;
+  nature?: string[];
 };
 
 // Rows carry the manufacturer name for the list; detail also pulls categories.
@@ -46,7 +46,7 @@ export async function listProducts(params: ListProductsParams) {
   };
 
   if (params.category) where.categories = { some: { categoryId: params.category } };
-  if (params.nature) where.nature = params.nature as ProductNature;
+  if (params.nature?.length) where.nature = { in: params.nature as ProductNature[] };
 
   if (params.q) {
     where.OR = [
@@ -271,6 +271,14 @@ export async function listCategories(
   const total = rows.length;
   rows = rows.slice(offset(params), offset(params) + params.pageSize);
   return { rows, total };
+}
+
+// Flat, unpaginated category list for filter chips and pickers — id + both
+// names, in tree order.
+export async function listCategoryOptions() {
+  await enforce("products:read");
+  const tree = await buildCategoryTree();
+  return tree.map((n) => ({ id: n.id, name: n.name, nameEn: n.nameEn }));
 }
 
 async function buildCategoryTree(): Promise<CategoryNode[]> {

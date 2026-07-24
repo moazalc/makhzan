@@ -8,7 +8,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-mono: var(--font-plex-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -39,6 +39,9 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -54,73 +57,86 @@
      even in dark mode, so option text forced to --foreground renders white-on-
      white — the "blank/white dropdown". */
   color-scheme: light;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  /* Makhzan design system — teal/emerald brand, warm-neutral grays, amber accent.
+     Neutrals carry a faint warm hue (~106) and surfaces are layered
+     (canvas < sidebar < card) so panels read with depth, not as one flat sheet.
+     Brand teal lives at hue ~168; charts are a real categorical palette. */
+  --background: oklch(0.985 0.003 106);
+  --foreground: oklch(0.2 0.012 165);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.2 0.012 165);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.2 0.012 165);
+  --primary: oklch(0.52 0.11 168);
+  --primary-foreground: oklch(0.985 0.01 150);
+  --secondary: oklch(0.96 0.006 106);
+  --secondary-foreground: oklch(0.28 0.02 168);
+  --muted: oklch(0.965 0.005 106);
+  --muted-foreground: oklch(0.52 0.015 140);
+  --accent: oklch(0.95 0.02 168);
+  --accent-foreground: oklch(0.32 0.04 168);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  /* Semantic status tones — the shared vocabulary for "good / caution / info",
+     paired with --destructive for "bad". Consumed only via <StatusBadge> and
+     money helpers so a status is coloured in exactly one place. */
+  --success: oklch(0.55 0.13 160);
+  --warning: oklch(0.68 0.15 70);
+  --info: oklch(0.55 0.13 245);
+  --border: oklch(0.905 0.006 106);
+  --input: oklch(0.905 0.006 106);
+  --ring: oklch(0.52 0.09 168);
+  --chart-1: oklch(0.58 0.11 172);
+  --chart-2: oklch(0.75 0.14 78);
+  --chart-3: oklch(0.55 0.12 245);
+  --chart-4: oklch(0.63 0.17 18);
+  --chart-5: oklch(0.56 0.14 305);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.975 0.004 106);
+  --sidebar-foreground: oklch(0.24 0.012 165);
+  --sidebar-primary: oklch(0.52 0.11 168);
+  --sidebar-primary-foreground: oklch(0.985 0.01 150);
+  --sidebar-accent: oklch(0.94 0.025 168);
+  --sidebar-accent-foreground: oklch(0.3 0.04 168);
+  --sidebar-border: oklch(0.9 0.006 106);
+  --sidebar-ring: oklch(0.52 0.09 168);
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --background: oklch(0.185 0.008 165);
+  --foreground: oklch(0.97 0.004 106);
+  --card: oklch(0.215 0.01 165);
+  --card-foreground: oklch(0.97 0.004 106);
+  --popover: oklch(0.215 0.01 165);
+  --popover-foreground: oklch(0.97 0.004 106);
+  --primary: oklch(0.7 0.12 172);
+  --primary-foreground: oklch(0.19 0.03 168);
+  --secondary: oklch(0.26 0.012 165);
+  --secondary-foreground: oklch(0.97 0.004 106);
+  --muted: oklch(0.26 0.012 165);
+  --muted-foreground: oklch(0.7 0.012 130);
+  --accent: oklch(0.3 0.03 168);
+  --accent-foreground: oklch(0.92 0.02 150);
   --destructive: oklch(0.704 0.191 22.216);
+  --success: oklch(0.72 0.13 160);
+  --warning: oklch(0.8 0.14 75);
+  --info: oklch(0.68 0.12 245);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --ring: oklch(0.7 0.1 172);
+  --chart-1: oklch(0.68 0.12 172);
+  --chart-2: oklch(0.78 0.14 80);
+  --chart-3: oklch(0.62 0.13 245);
+  --chart-4: oklch(0.68 0.17 20);
+  --chart-5: oklch(0.66 0.14 305);
+  --sidebar: oklch(0.205 0.01 165);
+  --sidebar-foreground: oklch(0.95 0.004 106);
+  --sidebar-primary: oklch(0.7 0.12 172);
+  --sidebar-primary-foreground: oklch(0.19 0.03 168);
+  --sidebar-accent: oklch(0.3 0.03 168);
+  --sidebar-accent-foreground: oklch(0.92 0.02 150);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar-ring: oklch(0.7 0.1 172);
 }
 
 @layer base {
@@ -132,11 +148,16 @@
   }
   html {
     @apply font-sans;
-    /* Latin UI font by default; swap to an Arabic face when the document is
-       in Arabic. `--font-sans` is consumed by the @theme font-sans token. */
-    --font-sans: var(--font-geist-sans);
+    /* Latin UI font by default; swap to the Arabic sibling when the document is
+       in Arabic. `--font-sans` is consumed by the @theme font-sans token. Both
+       are IBM Plex, so the switch keeps one consistent design voice. */
+    --font-sans: var(--font-plex-sans);
   }
   html[lang="ar"] {
-    --font-sans: var(--font-noto-arabic);
+    --font-sans: var(--font-plex-arabic);
+  }
+  /* Sharper heading hierarchy: Plex headings read best slightly tightened. */
+  :is(h1, h2, h3) {
+    letter-spacing: -0.015em;
   }
 }

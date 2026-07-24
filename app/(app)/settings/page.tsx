@@ -1,7 +1,6 @@
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { LanguageToggle } from "@/components/language-toggle";
-import { ChangePasswordForm } from "@/components/settings/change-password-form";
 import {
   Card,
   CardContent,
@@ -30,16 +29,6 @@ export default async function SettingsPage() {
         </CardHeader>
         <CardContent>
           <LanguageToggle />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{dict.settings.password.title}</CardTitle>
-          <CardDescription>{dict.settings.password.description}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ChangePasswordForm />
         </CardContent>
       </Card>
     </div>

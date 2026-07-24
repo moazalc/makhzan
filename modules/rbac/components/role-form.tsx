@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useDict } from "@/components/providers/i18n-provider";
 import { PERMISSIONS, type PermissionKey } from "@/lib/rbac/permissions";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -189,22 +190,3 @@ export function RoleForm({
   );
 }
 
-function Field({
-  id,
-  label,
-  error,
-  children,
-}: {
-  id?: string;
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-      {error && <p className="text-sm text-destructive">{error}</p>}
-    </div>
-  );
-}

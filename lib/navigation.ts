@@ -2,9 +2,10 @@
 // contextual sidebar (architecture §5). Labels are carried in the descriptor as
 // { en, ar } so client components localize without a dictionary round-trip.
 //
-// NOTE: `permission` keys are declarative for now. RBAC enforcement/filtering is
-// not wired yet (single super admin sees everything); `visibleModules()` is the
-// seam where a real `can(key)` predicate will plug in.
+// The `permission` keys are live: `visibleModules(can)` filters the nav with a
+// real predicate (topbar/sidebar pass `accessChecker(access)`), and the same
+// keys back server-authoritative `enforce()` checks in each module's service.
+// This filtering is presentation only — hiding UI, never the security boundary.
 
 import type { LucideIcon } from "lucide-react";
 import type { Locale } from "@/lib/i18n/config";
