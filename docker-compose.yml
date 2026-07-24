@@ -60,7 +60,7 @@ services:
     build:
       context: .
       target: builder
-    command: pnpm exec prisma studio --port 5566
+    command: pnpm exec prisma studio --port 5566 --browser none
     restart: unless-stopped
     environment:
       DATABASE_URL: ${DATABASE_URL}
