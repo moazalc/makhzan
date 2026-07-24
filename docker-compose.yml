@@ -4,9 +4,9 @@
 #   db      – PostgreSQL (data persisted in the `pgdata` volume)
 #   migrate – one-shot: runs `prisma migrate deploy`, then exits
 #   app     – Next.js standalone server, bound to 127.0.0.1:3000 for host nginx
-#   studio  – Prisma Studio, bound to 127.0.0.1:5555 — access via SSH tunnel:
-#               ssh -L 5555:127.0.0.1:5555 <user>@<vps-host>
-#             then open http://127.0.0.1:5555 locally. Never expose this port publicly.
+#   studio  – Prisma Studio, bound to 127.0.0.1:5566 — access via SSH tunnel:
+#               ssh -L 5566:127.0.0.1:5566 <user>@<vps-host>
+#             then open http://127.0.0.1:5566 locally. Never expose this port publicly.
 
 services:
   db:
@@ -60,7 +60,7 @@ services:
     build:
       context: .
       target: builder
-    command: pnpm exec prisma studio --port 5555 --hostname 0.0.0.0
+    command: pnpm exec prisma studio --port 5566 --hostname 0.0.0.0
     restart: unless-stopped
     environment:
       DATABASE_URL: ${DATABASE_URL}
@@ -69,7 +69,7 @@ services:
         condition: service_healthy
     # Loopback-only, same as `app` — reach it over an SSH tunnel, never publicly.
     ports:
-      - "127.0.0.1:5555:5555"
+      - "127.0.0.1:5566:5566"
 
 volumes:
   pgdata:
