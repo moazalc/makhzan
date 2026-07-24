@@ -51,7 +51,7 @@ services:
         condition: service_completed_successfully
     # Publish only on loopback; the host's nginx terminates TLS and proxies here.
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3300:3000"
 
 volumes:
   pgdata:

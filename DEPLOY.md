@@ -2,7 +2,7 @@
 
 Single-tenant deployment: one app container, one PostgreSQL container, fronted by
 the host's nginx with a Let's Encrypt certificate. The app listens only on
-`127.0.0.1:3000`; nginx terminates TLS and reverse-proxies to it.
+`127.0.0.1:3300`; nginx terminates TLS and reverse-proxies to it.
 
 ## Prerequisites on the VPS
 
@@ -47,7 +47,7 @@ docker compose --env-file .env.production run --rm migrate pnpm db:seed
 Verify the app is up locally on the box:
 
 ```bash
-curl -I http://127.0.0.1:3000
+curl -I http://127.0.0.1:3300
 ```
 
 ## 4. nginx vhost
