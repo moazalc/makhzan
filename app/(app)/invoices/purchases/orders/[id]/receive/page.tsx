@@ -11,12 +11,14 @@ import {
   ReceiptBuilder,
   type ReceiptProduct,
 } from "@/modules/invoices/components/receipt-builder";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ReceivePurchaseOrderPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("invoices:read", "invoices:update");
   const { id } = await params;
   const order = await getOrderById(id);
   if (!order || order.direction !== "PURCHASE") notFound();

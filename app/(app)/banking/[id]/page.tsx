@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table/data-table";
 import { cn } from "@/lib/utils";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function AccountDetailPage({
   params,
@@ -32,6 +33,7 @@ export default async function AccountDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("banking:read");
   const { id } = await params;
   const raw = await searchParams;
   const record = await getAccountById(id);

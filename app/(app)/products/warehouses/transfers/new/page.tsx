@@ -9,8 +9,10 @@ import {
   TransferBuilder,
   type TransferProduct,
 } from "@/modules/warehouses/components/transfer-builder";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function NewTransferPage() {
+  await guardPage("stock:transfer");
   const [warehouses, products] = await Promise.all([
     getWarehouseOptions(),
     getProductsForTransfer(),

@@ -9,12 +9,14 @@ import {
 } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { OrderBuilder } from "@/modules/invoices/components/order-builder";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditOrderPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("invoices:read", "invoices:update");
   const { id } = await params;
   const order = await getOrderById(id);
   // A confirmed order is a live reservation and an invoiced one has a copy

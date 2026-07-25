@@ -4,18 +4,17 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getUserById, getAssignableRoles } from "@/modules/rbac/queries";
 import { updateUserAction } from "@/modules/rbac/users-actions";
 import { UserForm } from "@/modules/rbac/components/user-form";
-import { can } from "@/lib/rbac/access";
-import { getCurrentUser } from "@/lib/rbac/session";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditUserPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  // The whole page is an editor, so `users:manage` (not `users:read`) gates it —
+  // replacing a `notFound()` on the same permission with a proper 403.
+  await guardPage("users:manage");
   const { id } = await params;
-
-  const currentUser = await getCurrentUser();
-  if (!can(currentUser, "users:manage")) notFound();
 
   const target = await getUserById(id);
   if (!target) notFound();

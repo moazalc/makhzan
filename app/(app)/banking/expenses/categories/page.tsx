@@ -6,8 +6,10 @@ import { categoryColumns } from "@/modules/banking/category-columns";
 import { CategoryDialog } from "@/modules/banking/components/category-dialog";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ExpenseCategoriesPage() {
+  await guardPage("expenses:manage");
   const rows = await getExpenseCategories();
   const user = await getCurrentUser();
   const canManage = can(user, "expenses:manage");

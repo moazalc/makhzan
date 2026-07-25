@@ -16,6 +16,7 @@ import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { loanTone } from "@/modules/invoices/status-tone";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function LoanDetailPage({
   params,
@@ -24,6 +25,7 @@ export default async function LoanDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("loans:manage");
   const { id } = await params;
   const { error } = await searchParams;
   const loan = await getLoanById(id);

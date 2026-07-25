@@ -7,12 +7,14 @@ import {
   getCostCategories,
 } from "@/modules/invoices/queries";
 import { LandedCostBuilder } from "@/modules/invoices/components/landed-cost-builder";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function NewLandedCostPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("invoices:read", "invoices:update");
   const { id } = await params;
   const invoice = await getInvoiceById(id);
   // Landed costs belong to a real, agreed purchase whose goods haven't landed:

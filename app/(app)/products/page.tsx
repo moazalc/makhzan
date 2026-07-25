@@ -16,12 +16,14 @@ import { productFilters } from "@/modules/products/filters";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ProductsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("products:read");
   const raw = await searchParams;
   const categories = await getCategoryOptions();
   const filterDefs = productFilters(categories);

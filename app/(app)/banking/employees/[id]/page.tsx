@@ -28,6 +28,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table/data-table";
 import { cn } from "@/lib/utils";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EmployeeDetailPage({
   params,
@@ -36,6 +37,7 @@ export default async function EmployeeDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("salaries:manage");
   const { id } = await params;
   const raw = await searchParams;
   const employee = await getEmployeeById(id);

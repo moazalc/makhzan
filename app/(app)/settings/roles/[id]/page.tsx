@@ -6,12 +6,14 @@ import { updateRoleAction } from "@/modules/rbac/actions";
 import { RoleForm } from "@/modules/rbac/components/role-form";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditRolePage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("roles:read");
   const { id } = await params;
   const role = await getRoleById(id);
   if (!role) notFound();

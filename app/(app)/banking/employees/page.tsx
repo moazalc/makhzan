@@ -13,12 +13,14 @@ import { employeeFilters } from "@/modules/banking/filters";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EmployeesPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("salaries:manage");
   const raw = await searchParams;
   const params = parseListParams(raw, {
     sortable: EMPLOYEE_SORTABLE,

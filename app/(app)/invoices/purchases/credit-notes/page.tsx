@@ -12,12 +12,14 @@ import { creditNoteFilters } from "@/modules/invoices/filters";
 import type { InvoiceStatus } from "@/lib/generated/prisma/client";
 import { INVOICE_SORTABLE } from "@/modules/invoices/service";
 import { vendorCreditNoteColumns } from "@/modules/invoices/credit-note-columns";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function VendorCreditNotesPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("invoices:read");
   const raw = await searchParams;
   const params = parseListParams(raw, {
     sortable: INVOICE_SORTABLE,

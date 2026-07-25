@@ -16,12 +16,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ProductDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("products:read");
   const { id } = await params;
   const record = await getProductById(id);
   if (!record) notFound();

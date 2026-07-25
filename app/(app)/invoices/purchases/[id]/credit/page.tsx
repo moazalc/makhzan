@@ -9,6 +9,7 @@ import {
   getWarehouseStockForProducts,
 } from "@/modules/invoices/queries";
 import { CreditNoteBuilder } from "@/modules/invoices/components/credit-note-builder";
+import { guardPage } from "@/lib/rbac/guard";
 
 // Record a credit note the VENDOR issued us — goods sent back, or an overcharge
 // they've agreed to knock off. Same builder, mirrored direction.
@@ -17,6 +18,7 @@ export default async function CreditVendorInvoicePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("invoices:read", "invoices:create");
   const { id } = await params;
   const invoice = await getInvoiceById(id);
   if (!invoice || invoice.direction !== "PURCHASE") notFound();

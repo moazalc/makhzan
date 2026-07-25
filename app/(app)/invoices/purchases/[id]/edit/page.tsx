@@ -9,12 +9,14 @@ import {
 } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { PurchaseOrderBuilder } from "@/modules/invoices/components/purchase-order-builder";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditVendorInvoicePage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("invoices:read", "invoices:update");
   const { id } = await params;
   const invoice = await getInvoiceById(id);
   if (

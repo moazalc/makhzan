@@ -31,6 +31,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { guardPage } from "@/lib/rbac/guard";
 
 const n = (d: { toString(): string }) => Number(d.toString());
 
@@ -41,6 +42,7 @@ export default async function InvoiceDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("invoices:read");
   const { id } = await params;
   const invoice = await getInvoiceDetailById(id);
   if (!invoice) notFound();

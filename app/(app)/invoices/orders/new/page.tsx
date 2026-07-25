@@ -3,8 +3,10 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getCustomerOptions, getSellableProductPage } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { OrderBuilder } from "@/modules/invoices/components/order-builder";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function NewOrderPage() {
+  await guardPage("invoices:read", "invoices:create");
   // Only the first page of the catalog — the builder searches/paginates the rest
   // through a server action rather than shipping thousands of SKUs to the client.
   const [customers, firstPage] = await Promise.all([

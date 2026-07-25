@@ -3,6 +3,8 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
+import { command, type CommandCtx } from "@/lib/command";
+import { diff } from "@/lib/audit";
 import type { ThirdPartyInput } from "./schema";
 
 // Columns the list may be sorted by (see the sort allowlist contract in §8).
@@ -80,33 +82,121 @@ export async function getRecentThirdParties(take = 5) {
   });
 }
 
-export async function createThirdParty(input: ThirdPartyInput) {
-  await enforce("third-parties:create");
-  return prisma.$transaction(async (tx) => {
-    const code = await nextCode(tx);
-    return tx.thirdParty.create({ data: { code, ...toData(input) } });
-  });
+// ---------------------------------------------------------------------------
+// Mutations. This module is the reference implementation of the command
+// envelope (lib/command.ts, spec §3.6): permission → transaction → handler →
+// audit row in the same transaction → post-commit events.
+//
+// Each command is paired with a thin shim keeping the original signature, so
+// actions.ts and every existing caller are unchanged. `command()` takes exactly
+// one input value, which is the only reason the shims exist; they cost a line
+// and they keep the migration diff inside this file.
+// ---------------------------------------------------------------------------
+
+const createThirdPartyCmd = command({
+  permission: "third-parties:create",
+  audit: { action: "third-party.create", entityType: "ThirdParty" },
+  async handler(ctx, input: ThirdPartyInput) {
+    const code = await nextCode(ctx.tx);
+    const created = await ctx.tx.thirdParty.create({
+      data: { code, ...toData(input) },
+    });
+
+    // A creation has no pre-image; recording the row as `after` gives the
+    // Activity tab something to show for "created" instead of an empty diff.
+    ctx.audit({
+      entityId: created.id,
+      entityRef: created.code,
+      after: created,
+    });
+    ctx.emit({
+      type: "third-party.created",
+      entityType: "ThirdParty",
+      entityId: created.id,
+      entityRef: created.code,
+    });
+    return created;
+  },
+});
+
+export function createThirdParty(input: ThirdPartyInput) {
+  return createThirdPartyCmd(input);
 }
 
-export async function updateThirdParty(id: string, input: ThirdPartyInput) {
-  await enforce("third-parties:update");
-  return prisma.thirdParty.update({ where: { id }, data: toData(input) });
+const updateThirdPartyCmd = command({
+  permission: "third-parties:update",
+  audit: { action: "third-party.update", entityType: "ThirdParty" },
+  async handler(ctx, { id, input }: { id: string; input: ThirdPartyInput }) {
+    const before = await ctx.tx.thirdParty.findUniqueOrThrow({ where: { id } });
+    const after = await ctx.tx.thirdParty.update({
+      where: { id },
+      data: toData(input),
+    });
+
+    // `diff` returns null when the form was saved unchanged — the audit row
+    // still records that someone saved, with no before/after noise.
+    ctx.audit({ entityId: id, entityRef: after.code, ...(diff(before, after) ?? {}) });
+    ctx.emit({
+      type: "third-party.updated",
+      entityType: "ThirdParty",
+      entityId: id,
+      entityRef: after.code,
+    });
+    return after;
+  },
+});
+
+export function updateThirdParty(id: string, input: ThirdPartyInput) {
+  return updateThirdPartyCmd({ id, input });
 }
 
-export async function archiveThirdParty(id: string) {
-  await enforce("third-parties:archive");
-  return prisma.thirdParty.update({
+// Archive and restore are the same write with a different target status, but
+// they stay two commands: they are two different things to a reader of the
+// audit log, and collapsing them would make "who archived this customer"
+// unanswerable without opening the diff.
+const archiveThirdPartyCmd = command({
+  permission: "third-parties:archive",
+  audit: { action: "third-party.archive", entityType: "ThirdParty" },
+  handler: (ctx, id: string) => setStatus(ctx, id, "ARCHIVED", "third-party.archived"),
+});
+
+export function archiveThirdParty(id: string) {
+  return archiveThirdPartyCmd(id);
+}
+
+const restoreThirdPartyCmd = command({
+  permission: "third-parties:archive",
+  audit: { action: "third-party.restore", entityType: "ThirdParty" },
+  handler: (ctx, id: string) => setStatus(ctx, id, "ACTIVE", "third-party.restored"),
+});
+
+export function restoreThirdParty(id: string) {
+  return restoreThirdPartyCmd(id);
+}
+
+// Shared by the two commands above. Extracted as a plain function taking `ctx`
+// rather than having one command call the other: a command inside a command
+// would open a nested transaction (lib/command.ts).
+async function setStatus(
+  ctx: CommandCtx,
+  id: string,
+  status: "ACTIVE" | "ARCHIVED",
+  event: string,
+) {
+  const before = await ctx.tx.thirdParty.findUniqueOrThrow({
     where: { id },
-    data: { status: "ARCHIVED" },
+    select: { status: true },
   });
-}
+  const after = await ctx.tx.thirdParty.update({ where: { id }, data: { status } });
 
-export async function restoreThirdParty(id: string) {
-  await enforce("third-parties:archive");
-  return prisma.thirdParty.update({
-    where: { id },
-    data: { status: "ACTIVE" },
+  ctx.audit({
+    entityId: id,
+    entityRef: after.code,
+    before: { status: before.status },
+    after: { status: after.status },
   });
+  ctx.emit({ type: event, entityType: "ThirdParty", entityId: id, entityRef: after.code });
+  return after;
 }
 
 // Maps validated input to the persisted row. `name` is derived from the person's

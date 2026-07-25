@@ -9,6 +9,15 @@
 * 🟢 You can import this file directly.
 */
 
+export const AuditResult = {
+  OK: 'OK',
+  FORBIDDEN: 'FORBIDDEN',
+  ERROR: 'ERROR'
+} as const
+
+export type AuditResult = (typeof AuditResult)[keyof typeof AuditResult]
+
+
 export const Currency = {
   LYD: 'LYD',
   USD: 'USD',

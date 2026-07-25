@@ -5,12 +5,14 @@ import { getAccountById } from "@/modules/banking/queries";
 import { updateAccountAction } from "@/modules/banking/actions";
 import { serializeAccountForForm } from "@/modules/banking/serialize";
 import { AccountForm } from "@/modules/banking/components/account-form";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditAccountPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("banking:read", "banking:update");
   const { id } = await params;
   const record = await getAccountById(id);
   if (!record) notFound();

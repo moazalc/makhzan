@@ -1,0 +1,66 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+// ---------------------------------------------------------------------------
+// Every page under app/(app) must gate itself with `guardPage`, or be on the
+// exempt list below.
+//
+// This is a UX contract, not a security one — `enforce()` in the service is
+// still what refuses the work (lib/rbac/guard.ts). Without `guardPage`, a
+// permission denial renders `error.tsx`: "Something went wrong — try again",
+// on a page where trying again cannot possibly help. The test exists because
+// the failure is silent: nobody notices a wrong error page for a permission
+// they don't have.
+// ---------------------------------------------------------------------------
+
+const APP_DIR = path.resolve(import.meta.dirname, "../../app/(app)");
+
+// Pages every signed-in user may see, so there is nothing to gate.
+const EXEMPT = new Set([
+  "page.tsx", // the dashboard — its widgets gate themselves per permission
+  "profile/page.tsx", // your own account
+  "settings/page.tsx", // the hub; each card is permission-filtered in place
+]);
+
+function pagesUnder(dir: string, prefix = ""): string[] {
+  const out: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) out.push(...pagesUnder(path.join(dir, entry.name), rel));
+    else if (entry.name === "page.tsx") out.push(rel);
+  }
+  return out;
+}
+
+describe("guardPage coverage", () => {
+  const pages = pagesUnder(APP_DIR);
+
+  it("finds the app's pages at all (guards against a silently empty sweep)", () => {
+    expect(pages.length).toBeGreaterThan(50);
+  });
+
+  it.each(pages)("%s gates itself with guardPage", (page) => {
+    if (EXEMPT.has(page)) return;
+    const source = fs.readFileSync(path.join(APP_DIR, page), "utf8");
+    expect(source).toContain("await guardPage(");
+  });
+
+  it("only names permissions that exist in the catalog", async () => {
+    const { PERMISSION_KEYS } = await import("@/lib/rbac/permissions");
+    const known = new Set<string>(PERMISSION_KEYS);
+
+    for (const page of pages) {
+      const source = fs.readFileSync(path.join(APP_DIR, page), "utf8");
+      for (const call of source.matchAll(/await guardPage\(([^)]*)\)/g)) {
+        for (const literal of call[1].matchAll(/"([^"]+)"/g)) {
+          expect(known, `${page} → ${literal[1]}`).toContain(literal[1]);
+        }
+      }
+    }
+  });
+
+  it("keeps the exempt list honest — every exempt page still exists", () => {
+    for (const page of EXEMPT) expect(pages).toContain(page);
+  });
+});

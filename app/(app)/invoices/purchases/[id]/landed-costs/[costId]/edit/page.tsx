@@ -7,12 +7,14 @@ import {
   getCostCategories,
 } from "@/modules/invoices/queries";
 import { LandedCostBuilder } from "@/modules/invoices/components/landed-cost-builder";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditLandedCostPage({
   params,
 }: {
   params: Promise<{ id: string; costId: string }>;
 }) {
+  await guardPage("invoices:read", "invoices:update");
   const { id, costId } = await params;
   const [invoice, doc] = await Promise.all([getInvoiceById(id), getLandedCostById(costId)]);
   // `locked` is the real guard — once the goods are received the multiplier is

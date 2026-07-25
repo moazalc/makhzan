@@ -3,8 +3,10 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getVendorOptions, getPurchasableProductPage } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { PurchaseOrderBuilder } from "@/modules/invoices/components/purchase-order-builder";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function NewPurchaseOrderPage() {
+  await guardPage("invoices:read", "invoices:create");
   const [vendors, firstPage] = await Promise.all([
     getVendorOptions(),
     getPurchasableProductPage({ page: 1 }),

@@ -5,12 +5,14 @@ import { WarehouseForm } from "@/modules/warehouses/components/warehouse-form";
 import { updateWarehouseAction } from "@/modules/warehouses/actions";
 import { getWarehouseById } from "@/modules/warehouses/queries";
 import { serializeWarehouseForForm } from "@/modules/warehouses/serialize";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditWarehousePage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("warehouses:read", "warehouses:update");
   const { id } = await params;
   const record = await getWarehouseById(id);
   if (!record) notFound();

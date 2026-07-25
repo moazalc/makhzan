@@ -5,12 +5,14 @@ import { ProductForm } from "@/modules/products/components/product-form";
 import { updateProductAction } from "@/modules/products/actions";
 import { getProductById, getCategoryTree, getManufacturerOptions } from "@/modules/products/queries";
 import { serializeProductForForm } from "@/modules/products/serialize";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditProductPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("products:read", "products:update");
   const { id } = await params;
   const [record, categories, manufacturers] = await Promise.all([
     getProductById(id),

@@ -3,8 +3,10 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { createAccountAction } from "@/modules/banking/actions";
 import { peekNextAccountRef } from "@/modules/banking/service";
 import { AccountForm } from "@/modules/banking/components/account-form";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function NewAccountPage() {
+  await guardPage("banking:create");
   const nextRef = await peekNextAccountRef();
   const locale = await getLocale();
   const t = (await getDictionary(locale)).banking;

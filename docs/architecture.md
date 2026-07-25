@@ -294,7 +294,61 @@ The landing page is a Server Component composed of **permission-gated widgets** 
 - **Low-stock** finally surfaces the §14 threshold check; plus recent-activity feeds and permission-gated quick actions.
 - Aggregates live in each module's `service.ts`/`queries.ts` as cheap grouped `count`/`sum` queries — no new tables, no materialized views yet (see §17).
 
-## 17. Open / upcoming decisions
+## 17. The command envelope & audit trail (implemented)
+
+`lib/command.ts` is the mutation seam every migrated service function passes
+through: **permission → transaction → handler → audit row in the same
+transaction → commit → post-commit event dispatch.** It exists because RBAC
+survived being one `enforce()` line per function and audit would not: doing it
+per call site means touching ~168 service functions today and every new one
+forever.
+
+- **Adoption is incremental.** `enforce()` stays exported and authoritative; a
+  function that hasn't migrated is untouched and correct. `third-parties` and
+  `organization` are on the envelope; products is next, banking and invoices
+  last (they have the most complex transactions and the most to lose).
+- **`command()` takes one input value**, so multi-arg functions keep a one-line
+  shim (`updateThirdParty(id, input)` → `cmd({ id, input })`) and call sites
+  never change.
+- **It observes; it never swallows.** `ForbiddenError` and the domain errors
+  propagate unchanged, because the action layer catches them by type.
+- **Never call a command from inside a command** — that opens a nested
+  transaction. Share logic as a plain `async function core(tx, …)`.
+
+`AuditLog` (`prisma/schema/audit.prisma`) complements, and does not replace, the
+domain ledgers (`StockMovement` / `AccountTransaction` / `CreditEntry`), which
+remain the financial record. It answers "who changed this row, when, from what,
+to what" for everything else, plus auth events and denials.
+
+- **Diffs are minimal** (`lib/audit.ts` → `diff`): changed fields only, with
+  `updatedAt`/`createdAt` always ignored. A full snapshot per save would make
+  this the largest table in the database within a year.
+- **Values are redacted and JSON-safed on the way in** — `Decimal` → string,
+  `Date` → ISO, secret-shaped keys → `[REDACTED]`. An audit row is permanent and
+  is the row most likely to be exported and emailed.
+- **Four outcomes, each tested:** `OK` (row commits with the change), `FORBIDDEN`
+  (written outside the transaction — a denial is the intrusion signal), `ERROR`
+  (the `OK` row rolls back with the failed handler; a separate `ERROR` row
+  records the failure), and no row at all for `audit: false`.
+- **Actions come from a fixed vocabulary** (`lib/audit-actions.ts`, typed the way
+  `lib/rbac/permissions.ts` is) so filters and future reports stay stable.
+- **Reads are not commands.** `list*`/`get*` keep plain `enforce()`; an audit row
+  per page view would dwarf every other row.
+- Auth events (`lib/auth-events.ts`) go straight to `writeAudit` — there is no
+  permission to enforce and, on a failed sign-in, no user yet. A **failed**
+  sign-in cannot be seen by any Better Auth hook (the endpoint throws first), so
+  it is caught by wrapping the route handler; the attempted email is recorded,
+  the attempted password never is.
+- UI: `/settings/audit` (permission `audit:read`, granted to no seeded role —
+  super admin sees it via `isSuperAdmin`) plus an **Activity card** on detail
+  pages, which is where it actually gets read.
+
+**`guardPage` is now on every page** under `app/(app)` except `/`, `/profile`
+and `/settings`, enforced by `tests/rbac/guard-pages.test.ts`. Still
+presentation, not security — it only decides whether a denial renders the 403
+card or the generic "try again" boundary.
+
+## 18. Open / upcoming decisions
 
 - Whether a user may hold **multiple roles** eventually — the `UserRole` join already supports many-to-many; the UI assigns one.
 - **Reporting / analytics module** — not built. Now **unblocked** (all operational modules exist); the dashboard uses on-the-fly grouped queries, and the open question is when hot reports justify materialized views. This is the next major build.
@@ -317,3 +371,4 @@ The landing page is a Server Component composed of **permission-gated widgets** 
 | Warehouses | Ledger pattern (immutable movements + denormalized StockLevel + `applyMovement`); negative stock blocked in service; global per-product thresholds; transfers Option A; nested under Products |
 | Invoices | Two-directional (SALE/PURCHASE); sales Order→Invoice→Delivery→Payment + credit notes, purchases PO→Receipt→VendorInvoice→Payment + landed costs; stock moves at delivery; status/paid derived from allocations; multi-invoice payment; `(print)` route group |
 | Dashboard | Server Component of permission-gated widgets; money KPIs per-currency (never totalled); low-stock + unpaid-invoice + activity feeds via cheap grouped queries |
+| Commands & audit | `lib/command.ts` seam (permission → tx → handler → audit row in the same tx → post-commit events), adopted incrementally; `AuditLog` complements the domain ledgers, minimal diffs, redacted values, fixed action vocabulary; auth events + denials recorded; `/settings/audit` + per-entity Activity card |

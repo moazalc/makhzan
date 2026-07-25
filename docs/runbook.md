@@ -1,0 +1,260 @@
+# Makhzan — Operations Runbook
+
+Day-two operations: backups, restores, migrations, logs, incidents.
+
+`DEPLOY.md` covers first-time deployment. This file covers keeping it alive.
+`docs/spec.md` §2.1 specifies the backup work; this is its operator-facing half.
+
+---
+
+## 1. Backups
+
+### 1.1 What is backed up
+
+| Thing | How | Where |
+|---|---|---|
+| PostgreSQL database | `pg_dump --format=custom --compress=9 --no-owner` | `$BACKUP_ROOT/{daily,weekly,monthly}/makhzan-<stamp>.dump` |
+| File storage (logos, attachments) | `tar -czf` of `storage/` | `…/storage-<stamp>.tar.gz` |
+| Checksum sidecar | `sha256sum` | `…/makhzan-<stamp>.dump.sha256` |
+
+**Not** backed up (recreate from git/env instead): the container images, `.env.production`
+(**back this up separately and out of band — a database restore is useless without
+`BETTER_AUTH_SECRET`, since every session and password reset token is derived from it**),
+and the nginx/certbot config.
+
+### 1.2 Retention
+
+Sunday runs and 1st-of-month runs are **hardlinked** into `weekly/` and
+`monthly/`, so a dump kept in all three tiers occupies the space of one.
+
+| Tier | Kept | Populated |
+|---|---|---|
+| `daily/` | 14 | every run |
+| `weekly/` | 8 | when the run happens on a Sunday |
+| `monthly/` | 12 | when the run happens on the 1st |
+
+Override with `KEEP_DAILY` / `KEEP_WEEKLY` / `KEEP_MONTHLY`.
+
+Pruning only ever happens **after** a dump has been written and verified, so a
+run of consecutive failures can never age out the last good backup.
+
+### 1.3 Running a backup by hand
+
+```bash
+# Production (docker): dumps inside the db container, verifies, copies out.
+cd /opt/makhzan
+BACKUP_ROOT=/backups/makhzan ./deploy/backup.sh
+
+# Local dev database (uses DATABASE_URL from .env)
+MAKHZAN_BACKUP_MODE=local BACKUP_ROOT=/tmp/mk-backups ./deploy/backup.sh
+```
+
+Configuration (all optional, shown with defaults):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `BACKUP_ROOT` | `/backups/makhzan` | Destination. **Put this on a mounted volume or a different disk than the DB.** |
+| `MAKHZAN_BACKUP_MODE` | `docker` | `docker` = dump inside the `db` service; `local` = host `pg_dump` + `DATABASE_URL` |
+| `ENV_FILE` | `<repo>/.env.production` | Where `POSTGRES_USER`/`POSTGRES_DB` are read from |
+| `DB_SERVICE` | `db` | Compose service name of Postgres |
+| `STORAGE_DIR` | `<repo>/storage` | Skipped with a log line if absent (expected before spec Phase 4) |
+
+**Why the dump runs inside the container:** the in-container `pg_dump` always
+matches the server version. A newer/older host `pg_dump` is the most common
+cause of a dump that refuses to restore, and you find out at the worst moment.
+
+### 1.4 Scheduling
+
+Host cron (not in-container cron — it dies with the container):
+
+```cron
+# /etc/cron.d/makhzan-backup
+0 2 * * * root cd /opt/makhzan && BACKUP_ROOT=/backups/makhzan ./deploy/backup.sh >> /var/log/makhzan-backup.log 2>&1
+```
+
+The script exits **non-zero** on any failure and prints `FATAL:` to stderr.
+Wire that into whatever you actually read — at minimum, check the log weekly;
+better, alert on non-zero exit (spec §7.4 adds a `backup.failed` notification).
+
+### 1.5 Verifying a backup exists and is sane
+
+```bash
+ls -lh /backups/makhzan/daily/ | tail
+sha256sum -c /backups/makhzan/daily/makhzan-<stamp>.dump.sha256
+pg_restore --list /backups/makhzan/daily/makhzan-<stamp>.dump | head
+```
+
+Every run already does the checksum and a `pg_restore --list` verification
+before promoting the file. **That is not the same as proving it restores** — for
+that, do the drill (§2.2).
+
+---
+
+## 2. Restore
+
+### 2.1 The real thing (production is down / data is corrupt)
+
+```bash
+cd /opt/makhzan
+
+# 1. STOP THE APP FIRST. Restoring under a live app gives you FK errors from
+#    concurrent writes and, worse, a half-restored database.
+docker compose --env-file .env.production stop app studio
+
+# 2. Restore. --confirm is mandatory; the target is echoed before anything runs.
+./deploy/restore.sh --file /backups/makhzan/daily/makhzan-<stamp>.dump --confirm
+
+# 3. Confirm the schema matches the code before letting users back in.
+docker compose --env-file .env.production run --rm migrate pnpm exec prisma migrate status
+
+# 4. Restore file storage if the incident touched it.
+tar -xzf /backups/makhzan/daily/storage-<stamp>.tar.gz -C /opt/makhzan
+
+# 5. Back up.
+docker compose --env-file .env.production start app studio
+```
+
+Safety rails built into `restore.sh`:
+
+- **`--confirm` is required.** Without it the script prints the target and exits non-zero.
+- **Checksum is verified** against the `.sha256` sidecar; a mismatch aborts before touching the DB.
+- **Target database must already exist** (pg_restore does not create it); the error tells you the exact `createdb` command.
+- **Post-restore sanity check** counts tables in `public` and applied migrations, and fails if fewer than 10 tables landed.
+
+### 2.2 The drill — do this quarterly
+
+**An untested backup is not a backup.** Restore into a scratch database and
+compare row counts against the live one. This never touches production data.
+
+```bash
+# 1. Create a scratch database
+createdb makhzan_drill                        # local
+# docker: docker compose --env-file .env.production exec db createdb -U makhzan makhzan_drill
+
+# 2. Restore last night's dump into it
+MAKHZAN_BACKUP_MODE=local ./deploy/restore.sh \
+  --file /backups/makhzan/daily/makhzan-<stamp>.dump \
+  --database makhzan_drill --confirm
+
+# 3. Schema matches the code?
+DATABASE_URL="postgresql://<user>:<pass>@localhost:5432/makhzan_drill" \
+  npx prisma migrate status        # expect: "Database schema is up to date!"
+
+# 4. EXACT row counts, every table, source vs. restored.
+#    Do NOT use pg_stat_user_tables.n_live_tup — it's an autovacuum estimate and
+#    will show false differences. This builds a real count(*) over every table:
+SRC="postgresql://<user>:<pass>@localhost:5432/makhzan_db"
+DRILL="postgresql://<user>:<pass>@localhost:5432/makhzan_drill"
+Q="select string_agg(format('select %L as t, count(*) as n from %I.%I', tablename, schemaname, tablename), ' union all ' order by tablename) from pg_tables where schemaname='public'"
+SQL="$(psql "$SRC" -tAc "$Q")"
+diff <(psql "$SRC" -tAF'|' -c "$SQL order by t") \
+     <(psql "$DRILL" -tAF'|' -c "$SQL order by t") \
+  && echo "IDENTICAL"
+
+# 5. Clean up
+dropdb makhzan_drill
+```
+
+Record every drill in §5 below.
+
+---
+
+## 3. Migrations
+
+```bash
+# Production: the one-shot migrate service runs `prisma migrate deploy` on every
+# `up`. To run it on demand:
+docker compose --env-file .env.production run --rm migrate pnpm exec prisma migrate deploy
+
+# Check state without changing anything
+docker compose --env-file .env.production run --rm migrate pnpm exec prisma migrate status
+```
+
+**Always take a backup immediately before a migration that drops or rewrites a
+column.** `prisma migrate deploy` is not reversible.
+
+### Rolling back a bad migration
+
+Prisma has no `migrate down`. The options, in order of preference:
+
+1. **Roll forward.** Write a new migration that corrects the mistake. Correct
+   choice whenever the data is intact.
+2. **Restore from backup** (§2.1), then check out the previous code revision so
+   the schema and code agree. Loses everything written since the dump.
+3. **Manual SQL + `prisma migrate resolve --rolled-back <name>`** to mark the
+   failed migration. Expert-only; take a backup first, and never hand-edit the
+   database without one.
+
+If `migrate deploy` fails halfway, the `migrate` container exits non-zero and
+compose refuses to start `app` (`service_completed_successfully`). That is
+deliberate — a half-migrated database must not serve traffic. Read
+`docker compose logs migrate`.
+
+---
+
+## 4. Logs & diagnosis
+
+```bash
+docker compose --env-file .env.production ps                 # what's up
+docker compose --env-file .env.production logs -f app        # app (JSON lines)
+docker compose --env-file .env.production logs --tail=200 db
+docker compose --env-file .env.production logs migrate
+sudo tail -f /var/log/nginx/error.log
+tail -f /var/log/makhzan-backup.log
+```
+
+The app logs structured JSON to stdout (`lib/logger.ts`), one object per line:
+`{ at, level, msg, requestId, userId, … }`. Raise verbosity with `LOG_LEVEL=debug`
+in `.env.production` and restart `app`. Secrets are redacted by key name on the
+way out (`password`, `token`, `secret`, `cookie`, …) — if you see one in a log,
+that is a bug worth fixing immediately.
+
+Correlate a user report to a request with `requestId`, which is also returned
+to the browser as the `x-request-id` response header:
+
+```bash
+docker compose --env-file .env.production logs app | grep <requestId>
+```
+
+### Running the production build locally
+
+`next start` **does not work** with this project — `next.config.ts` sets
+`output: "standalone"`, and `next start` says so and then serves a broken app
+(every page renders the error boundary, which looks exactly like an application
+bug). Run the standalone server instead:
+
+```bash
+pnpm build
+cp -r public .next/standalone/
+mkdir -p .next/standalone/.next && cp -r .next/static .next/standalone/.next/
+set -a; . .env; set +a
+PORT=3400 HOSTNAME=127.0.0.1 LOG_LEVEL=debug node .next/standalone/server.js
+```
+
+(The Dockerfile does the same two copies; they're only needed for a local run.)
+
+### Quick triage
+
+| Symptom | First check |
+|---|---|
+| 502 from nginx | `docker compose ps` — is `app` up? `curl -I http://127.0.0.1:3300` |
+| App won't start after deploy | `logs migrate` — a failed migration blocks `app` by design |
+| Everyone logged out | `BETTER_AUTH_SECRET` changed, or the DB was restored from a dump taken under a different secret |
+| Login fails for one user | Is the account `disabled`? Check the audit log for `auth.login.failed` (spec Phase 1) |
+| Slow lists | Missing index. Get the query from the logs, `EXPLAIN ANALYZE` it |
+| Disk full | `du -sh /backups/makhzan` — retention misconfigured? Then Docker: `docker system prune` |
+
+---
+
+## 5. Drill record
+
+Append a row after every restore drill. **Do not delete rows** — the history is
+the evidence that the backups work.
+
+| Date | Operator | Dump used | Result |
+|---|---|---|---|
+| 2026-07-25 | Claude (initial drill, dev DB) | `makhzan-20260725-163633.dump` (147 KB, 342 TOC entries) | **PASS.** Restored into scratch `makhzan_drill`: 45 tables, 22 applied migrations, `prisma migrate status` → "Database schema is up to date!", exact `count(*)` identical for **45/45** tables. Also verified: `--confirm` refusal, missing-target-database error, and checksum-mismatch abort. |
+
+> Next drill due: **2026-10-25** (quarterly). The 2026-07-25 drill ran against the
+> **dev** database — repeat it on the production VPS against a real
+> `/backups/makhzan` dump at the first opportunity, and record that row here.

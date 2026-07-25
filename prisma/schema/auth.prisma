@@ -22,6 +22,10 @@ model User {
   // payroll (see banking.prisma) — additive, optional employee profile
   employee Employee?
 
+  // audit (see audit.prisma) — additive, not managed by Better Auth. onDelete:
+  // SetNull on the far side, so history outlives the account that produced it.
+  auditLogs AuditLog[]
+
   @@map("user")
 }
 

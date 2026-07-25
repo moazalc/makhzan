@@ -5,12 +5,14 @@ import { getEmployeeById, getUnlinkedUserOptions } from "@/modules/banking/queri
 import { updateEmployeeAction } from "@/modules/banking/actions";
 import { serializeEmployeeForForm } from "@/modules/banking/serialize";
 import { EmployeeForm } from "@/modules/banking/components/employee-form";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditEmployeePage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("salaries:manage");
   const { id } = await params;
   const record = await getEmployeeById(id);
   if (!record) notFound();

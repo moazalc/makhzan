@@ -8,12 +8,14 @@ import { payslipColumns } from "@/modules/banking/payslip-columns";
 import { PayslipDialog } from "@/modules/banking/components/payslip-dialog";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function PayslipsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("salaries:manage");
   const raw = await searchParams;
   const params = parseListParams(raw, {
     sortable: PAYSLIP_SORTABLE,

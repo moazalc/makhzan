@@ -18,6 +18,7 @@ import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { payableTone } from "@/modules/invoices/status-tone";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ExpenseDetailPage({
   params,
@@ -26,6 +27,7 @@ export default async function ExpenseDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("expenses:manage");
   const { id } = await params;
   const { error } = await searchParams;
   const expense = await getExpenseById(id);

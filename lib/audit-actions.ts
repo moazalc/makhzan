@@ -1,0 +1,151 @@
+// ---------------------------------------------------------------------------
+// Audit action vocabulary — the SINGLE SOURCE OF TRUTH for what an audit row's
+// `action` may say, in the same spirit as lib/rbac/permissions.ts.
+//
+// Shape: `<entity>.<verb>`, lowercase, dot-separated, verb last. `AuditAction`
+// is a union of these keys, so `command({ audit: { action: … } })` cannot
+// invent a name — a typo is a compile error rather than a row that no filter
+// will ever match. Reports and the audit-log filters depend on this vocabulary
+// being stable, so add to it; don't rename.
+//
+// Client-safe: no server-only imports. The audit columns and filter chips read
+// the labels from here.
+// ---------------------------------------------------------------------------
+
+import type { Locale } from "@/lib/i18n/config";
+
+type Label = Record<Locale, string>;
+
+export const AUDIT_ACTIONS = {
+  "third-party.create": { en: "Create", ar: "إنشاء" },
+  "third-party.update": { en: "Edit", ar: "تعديل" },
+  "third-party.archive": { en: "Archive", ar: "أرشفة" },
+  "third-party.restore": { en: "Restore", ar: "استعادة" },
+
+  "product.create": { en: "Create", ar: "إنشاء" },
+  "product.update": { en: "Edit", ar: "تعديل" },
+  "product.archive": { en: "Archive", ar: "أرشفة" },
+  "product.restore": { en: "Restore", ar: "استعادة" },
+
+  "product-category.create": { en: "Create", ar: "إنشاء" },
+  "product-category.update": { en: "Edit", ar: "تعديل" },
+  "product-category.delete": { en: "Delete", ar: "حذف" },
+
+  "manufacturer.create": { en: "Create", ar: "إنشاء" },
+  "manufacturer.update": { en: "Edit", ar: "تعديل" },
+  "manufacturer.delete": { en: "Delete", ar: "حذف" },
+
+  "warehouse.create": { en: "Create", ar: "إنشاء" },
+  "warehouse.update": { en: "Edit", ar: "تعديل" },
+  "warehouse.archive": { en: "Archive", ar: "أرشفة" },
+
+  "stock.receive": { en: "Receive", ar: "استلام" },
+  "stock.adjust": { en: "Adjust", ar: "تسوية" },
+  "stock.transfer": { en: "Transfer", ar: "تحويل" },
+
+  "bank-account.create": { en: "Create", ar: "إنشاء" },
+  "bank-account.update": { en: "Edit", ar: "تعديل" },
+  "bank-account.archive": { en: "Archive", ar: "أرشفة" },
+
+  "transfer.create": { en: "Create", ar: "إنشاء" },
+
+  "expense.create": { en: "Create", ar: "إنشاء" },
+  "expense.pay": { en: "Pay", ar: "دفع" },
+
+  "salary.pay": { en: "Pay salary", ar: "دفع راتب" },
+  "salary.advance": { en: "Advance", ar: "سلفة" },
+  "salary.advance-repay": { en: "Advance repayment", ar: "سداد سلفة" },
+  "salary.payslip.create": { en: "Create payslip", ar: "إنشاء قسيمة" },
+
+  "loan.create": { en: "Create", ar: "إنشاء" },
+  "loan.repay": { en: "Repay", ar: "سداد" },
+
+  "order.create": { en: "Create", ar: "إنشاء" },
+  "order.update": { en: "Edit", ar: "تعديل" },
+  "order.confirm": { en: "Confirm", ar: "تأكيد" },
+  "order.cancel": { en: "Cancel", ar: "إلغاء" },
+  "order.delete": { en: "Delete", ar: "حذف" },
+
+  "invoice.create": { en: "Create", ar: "إنشاء" },
+  "invoice.update": { en: "Edit", ar: "تعديل" },
+  "invoice.validate": { en: "Validate", ar: "اعتماد" },
+  "invoice.delete": { en: "Delete", ar: "حذف" },
+  "invoice.credit-note.create": { en: "Create credit note", ar: "إنشاء إشعار دائن" },
+
+  "delivery.create": { en: "Create", ar: "إنشاء" },
+
+  "payment.register": { en: "Register", ar: "تسجيل" },
+  "payment.refund": { en: "Refund", ar: "استرداد" },
+
+  "role.create": { en: "Create", ar: "إنشاء" },
+  "role.update": { en: "Edit", ar: "تعديل" },
+  "role.delete": { en: "Delete", ar: "حذف" },
+
+  "user.create": { en: "Create", ar: "إنشاء" },
+  "user.update": { en: "Edit", ar: "تعديل" },
+  "user.disable": { en: "Disable", ar: "تعطيل" },
+  "user.enable": { en: "Enable", ar: "تفعيل" },
+  "user.role.assign": { en: "Assign roles", ar: "إسناد الأدوار" },
+
+  "organization.update": { en: "Edit company profile", ar: "تعديل بيانات الشركة" },
+  "settings.update": { en: "Edit settings", ar: "تعديل الإعدادات" },
+
+  "profile.update": { en: "Edit profile", ar: "تعديل الملف الشخصي" },
+  "profile.password.change": { en: "Change password", ar: "تغيير كلمة المرور" },
+
+  "auth.login": { en: "Sign in", ar: "تسجيل الدخول" },
+  "auth.login.failed": { en: "Failed sign-in", ar: "محاولة دخول فاشلة" },
+  "auth.logout": { en: "Sign out", ar: "تسجيل الخروج" },
+  "auth.password.reset.request": { en: "Password reset requested", ar: "طلب استعادة كلمة المرور" },
+  "auth.password.reset": { en: "Password reset", ar: "استعادة كلمة المرور" },
+  "auth.session.revoke": { en: "Session revoked", ar: "إلغاء جلسة" },
+
+  "export.run": { en: "Export", ar: "تصدير" },
+  "import.run": { en: "Import", ar: "استيراد" },
+} as const satisfies Record<string, Label>;
+
+export type AuditAction = keyof typeof AUDIT_ACTIONS;
+
+export const AUDIT_ACTION_KEYS = Object.keys(AUDIT_ACTIONS) as AuditAction[];
+
+/** The module an action belongs to — its first dot segment. Groups the filter. */
+export function auditActionModule(action: string): string {
+  return action.split(".")[0];
+}
+
+// Module headings for the filter chips and list column. Keyed by the prefix
+// `auditActionModule` returns; an unknown prefix falls back to the raw key, so
+// a new action shows up readably even before it gets a label here.
+export const AUDIT_MODULE_LABELS: Record<string, Label> = {
+  "third-party": { en: "Third party", ar: "طرف" },
+  product: { en: "Product", ar: "منتج" },
+  "product-category": { en: "Product category", ar: "فئة منتجات" },
+  manufacturer: { en: "Manufacturer", ar: "الشركة الصانعة" },
+  warehouse: { en: "Warehouse", ar: "مستودع" },
+  stock: { en: "Stock", ar: "المخزون" },
+  "bank-account": { en: "Bank account", ar: "حساب" },
+  transfer: { en: "Transfer", ar: "تحويل" },
+  expense: { en: "Expense", ar: "مصروف" },
+  salary: { en: "Payroll", ar: "الرواتب" },
+  loan: { en: "Loan", ar: "قرض" },
+  order: { en: "Order", ar: "طلب" },
+  invoice: { en: "Invoice", ar: "فاتورة" },
+  delivery: { en: "Delivery", ar: "تسليم" },
+  payment: { en: "Payment", ar: "دفعة" },
+  role: { en: "Role", ar: "دور" },
+  user: { en: "User", ar: "مستخدم" },
+  organization: { en: "Company", ar: "الشركة" },
+  settings: { en: "Settings", ar: "الإعدادات" },
+  profile: { en: "Profile", ar: "الملف الشخصي" },
+  auth: { en: "Authentication", ar: "الدخول" },
+  export: { en: "Export", ar: "تصدير" },
+  import: { en: "Import", ar: "استيراد" },
+};
+
+/** "Third party · Edit" — the label a filter chip and the list column show. */
+export function auditActionLabel(action: string, locale: Locale): string {
+  const own = (AUDIT_ACTIONS as Record<string, Label | undefined>)[action];
+  const moduleKey = auditActionModule(action);
+  const moduleLabel = AUDIT_MODULE_LABELS[moduleKey]?.[locale] ?? moduleKey;
+  return own ? `${moduleLabel} · ${own[locale]}` : action;
+}

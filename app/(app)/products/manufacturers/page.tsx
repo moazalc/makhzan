@@ -11,12 +11,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CountrySelect } from "@/components/ui/country-select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ManufacturersPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("manufacturers:manage");
   const locale = await getLocale();
   const dict = await getDictionary(locale);
   const t = dict.products.manufacturers;

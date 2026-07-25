@@ -8,12 +8,14 @@ import {
   type DeliveryProduct,
 } from "@/modules/invoices/components/delivery-builder";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function DeliverInvoicePage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("invoices:read", "invoices:update");
   const { id } = await params;
   const invoice = await getInvoiceById(id);
   if (!invoice) notFound();

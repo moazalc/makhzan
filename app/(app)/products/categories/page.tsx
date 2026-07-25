@@ -10,12 +10,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CategoryParentSelect } from "@/modules/products/components/category-parent-select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ProductCategoriesPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("product-categories:manage");
   const locale = await getLocale();
   const dict = await getDictionary(locale);
   const t = dict.products.categories;

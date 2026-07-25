@@ -12,6 +12,7 @@ import { receiptFilters } from "@/modules/invoices/filters";
 import type { ReceiptStatus } from "@/lib/generated/prisma/client";
 import { RECEIPT_SORTABLE } from "@/modules/invoices/service";
 import { receiptColumns } from "@/modules/invoices/receipt-columns";
+import { guardPage } from "@/lib/rbac/guard";
 
 // Goods receipts are created from a purchase order, never from here — this is a
 // read-only register, so the toolbar carries no "new" action.
@@ -20,6 +21,7 @@ export default async function GoodsReceiptsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("invoices:read");
   const raw = await searchParams;
   const params = parseListParams(raw, {
     sortable: RECEIPT_SORTABLE,

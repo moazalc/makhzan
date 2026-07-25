@@ -12,6 +12,7 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { payableTone } from "@/modules/invoices/status-tone";
 import { DataTable } from "@/components/data-table/data-table";
+import { guardPage } from "@/lib/rbac/guard";
 
 
 export default async function PayslipDetailPage({
@@ -19,6 +20,7 @@ export default async function PayslipDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("salaries:manage");
   const { id } = await params;
   const payslip = await getPayslipById(id);
   if (!payslip) notFound();

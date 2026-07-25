@@ -1,0 +1,1515 @@
+# Makhzan — Cross-Cutting Platform Spec
+
+> Status: **specification / not yet implemented.** This document specifies the
+> cross-cutting platform work agreed on 2026-07-25: the command envelope, audit,
+> settings/configuration, export/import, the document (print/PDF) layer,
+> notifications/email, and the foundational gaps found during the codebase audit.
+>
+> `docs/architecture.md` remains the record of *what has been built and why*.
+> **This file is the record of what to build next.** When a phase here ships,
+> summarize the outcome as a new numbered section in `architecture.md` and mark
+> the phase DONE here — do not delete it (the rationale stays useful).
+>
+> It is written to be picked up cold by another session. Every section states
+> the current reality, the target, the exact files to create, and how to verify.
+
+---
+
+## 0. How to work through this document
+
+**Read first:** `docs/architecture.md` §3 (layering), §6 (actions vs handlers),
+§7 (RBAC), §8 (lists/validation). This spec assumes those conventions and never
+overrides them.
+
+**Non-negotiable conventions inherited from the architecture:**
+
+- Layering: `app/` (routing only) → `modules/*/components` → `modules/*/actions|queries` → `modules/*/service.ts` → `lib/prisma`.
+- A component never imports Prisma. A page never contains a query.
+- **All authorization lives in `service.ts`.** Actions/handlers are thin wrappers.
+- Zod schema per module, shared client + server. Error messages are short CODES
+  the UI localizes (e.g. `"REQUIRED"`, `"FORBIDDEN"`).
+- Money is Prisma `Decimal`; it never crosses the server→client boundary
+  un-serialized (`lib/format.ts` → `decimalToString`, `formatMoney`).
+- Tailwind **logical** properties only (`ms-`/`me-`/`ps-`/`pe-`/`start`/`end`).
+- Every user-visible string exists in **both** `lib/i18n/dictionaries/en.ts` and
+  `ar.ts`. `Dictionary = typeof en`, so a missing Arabic key is a type error.
+- Native `<select>` for enum dropdowns (`components/ui/select.tsx`), not popovers.
+
+**Verification without a dev server** (important — `next dev` gets killed in this
+environment):
+
+```bash
+npx prisma migrate dev --name <name>   # after schema edits
+npx prisma generate                    # ALWAYS, explicitly, or build type-checks a stale client
+npx next build                         # the real type check
+npx eslint .
+npx tsx scripts/<probe>.ts             # ad-hoc runtime probes against the dev DB
+```
+
+**Phase discipline:** phases 0→7 are ordered by dependency. Do not start a phase
+before its predecessors are green (`next build` + `eslint` clean, migrations
+applied, probes pass). Each phase ends with an explicit **Done when** list.
+
+**Keep the graph current:** run `graphify update .` after each phase.
+
+---
+
+## 1. Audit findings — the state of the codebase (2026-07-25)
+
+Recorded so a later session doesn't have to re-derive it.
+
+| Area | Reality |
+|---|---|
+| RBAC | Strong. `lib/rbac/permissions.ts` = 38-key `as const` catalog → reflected into `Permission` table by `prisma/seed-rbac.ts`. `enforce(key)` in `lib/rbac/enforce.ts` throws `ForbiddenError`; called at the top of every service function. `can()`/`accessChecker()` in `lib/rbac/access.ts` filter nav (presentation only). `getCurrentUser()` is `cache()`d, flattens all roles' permissions into a `Set`, and treats a `disabled` user as no session. |
+| Users / roles | Full CRUD: `app/(app)/settings/users/**`, `app/(app)/settings/roles/**`, `modules/rbac/*`. System-role guard (`SystemRoleError`), self-disable guard (`SelfActionError`), session revoke on disable. UI assigns **one** role; `UserRole` join is already many-to-many. |
+| Company | `Organization` singleton, `id = "org"`, 14 fields + `baseCurrency`, upsert-on-save. **No logo.** |
+| Profile | `/profile`: details form + password change (reuses Better Auth). No session list. |
+| Settings hub | `app/(app)/settings/page.tsx` = **one card with a language toggle**, and it is **unreachable from the UI** — settings is not in `lib/navigation.ts` and `components/layout/user-menu.tsx` links only `/profile`. |
+| Printing | 4 hand-written pages in `app/(print)/**`, invoices only (invoice, delivery, purchase bill, purchase receipt). `@page` CSS inlined in `app/(print)/layout.tsx`. `modules/invoices/components/invoice-document.tsx` = 260 lines, invoice-specific. Browser print only. |
+| PDF | None. |
+| Export / import | **None.** No CSV, no XLSX, no lib in `package.json`. |
+| Email | **None.** `lib/auth.ts` has no transport → no password reset, no verification, `disableSignUp: true`. |
+| Notifications | **None** beyond `components/ui/toast.tsx` (in-page only). |
+| Audit | **No global audit.** Domain ledgers (`StockMovement`, `AccountTransaction`, `CreditEntry`) are immutable and carry a nullable `userId` — that is the *financial* trail. There is **no** record of who edited a product price, changed a role, disabled a user, or logged in. |
+| Tests | **None.** No test runner in `package.json`. ~168 exported service functions holding money/stock invariants. |
+| Backups | **None documented.** |
+| Logging | None. No `requestId`, no structured logger, no error tracking. |
+| Boundaries | `app/(app)/error.tsx` + several `loading.tsx` exist. **`forbidden.tsx` does not** — despite `enforce.ts`'s comment claiming reads bubble to it. |
+| Sequences | `nextRef(tx, model, prefix)` is **duplicated** in `modules/banking/service.ts:1634` and `modules/invoices/service.ts`; `peekNext*Ref()` exists in banking, products, warehouses. Max+1 style → collides under concurrency. |
+| Hardcoded policy | Negative stock blocked in `modules/warehouses/service.ts`; overdraft blocked in `modules/banking/service.ts`; low-stock thresholds are `Product.minStock`. All literals — not admin-configurable. |
+| Rate limiting | `proxy.ts` checks cookie **presence** only. Better Auth rate-limit config not enabled. |
+
+**Scale of the surface** (matters for any per-call-site change):
+
+```
+modules/invoices/service.ts    54 exported fns    actions.ts   30
+modules/banking/service.ts     52                              22
+modules/warehouses/service.ts  20                               7
+modules/products/service.ts    18                               8
+modules/rbac (2 services)      12                               7
+modules/third-parties          8                                4
+modules/organization           2                                1
+modules/profile                2                                1
+                              ───                             ───
+                              168 service fns                  80 actions
+```
+
+### 1.1 The structural gap
+
+There is **no chokepoint**. RBAC survives this because `enforce()` is one cheap
+line per function. Audit, notifications, and export do **not** — implementing
+them per-call-site means touching ~168 functions now and every new function
+forever, which will silently rot.
+
+**Therefore Phase 1 builds the seam (`lib/command.ts`) before any of the four
+requested features.** Audit and notifications then arrive as a property of the
+seam rather than as scattered calls.
+
+---
+
+## 2. Phase 0 — Foundations  ✅ DONE (2026-07-25)
+
+Small, cheap, and everything else is unsafe without them. Done first even though
+none of it was on the original feature list.
+
+**What shipped:**
+
+| Item | Files |
+|---|---|
+| Backup + restore + runbook | `deploy/backup.sh`, `deploy/restore.sh`, `docs/runbook.md` |
+| Vitest harness | `vitest.config.ts`, `tests/{env,global-setup,setup}.ts`, `tests/helpers/*`, `.env.test.example` |
+| Invariant tests | `tests/{harness,logger}.test.ts`, `tests/{warehouses,banking,invoices,rbac}/**` — **89 tests, ~4s** |
+| Forbidden boundary | `app/(app)/forbidden.tsx`, `lib/rbac/guard.ts`, `experimental.authInterrupts` in `next.config.ts`, 7 settings pages |
+| Logger + requestId | `lib/logger.ts`, `lib/request-context.ts`, `proxy.ts`, `lib/rbac/enforce.ts` |
+
+**Findings worth carrying forward:**
+
+1. **`resetDb` uses dependency-ordered `DELETE`, not `TRUNCATE`.** Measured on
+   this schema: `TRUNCATE … RESTART IDENTITY CASCADE` across 45 tables costs
+   **~1.3 s**; `DELETE FROM` in FK order costs **~2 ms**. The suite went from
+   10.1 s to 0.2 s for the same 7 tests. No model uses `autoincrement()`, so
+   nothing needs `RESTART IDENTITY`.
+2. **Money and quantities are `string` at every schema boundary** (they're
+   form-derived, validated by regex, converted to `Decimal` in the service).
+   Tests must pass strings — `tests/helpers/invoice-flow.ts` is the adapter that
+   lets test bodies read as numbers.
+3. **The Prisma adapter issues concurrent queries on one transaction client.**
+   Any nested `create` (`lines: { create: [...] }`) triggers
+   `DeprecationWarning: Calling client.query() when the client is already
+   executing a query … will be removed in pg@9.0` — from Prisma's own query
+   interpreter (`Array.map` over `interpretNode`), not from app code. **This
+   becomes an error in pg@9.** Not actionable here; pin `pg` and re-check before
+   any Prisma/pg major upgrade.
+4. **`forbidden()` is opt-in, not automatic.** A thrown `ForbiddenError` does
+   **not** reach `forbidden.tsx` — only Next's `forbidden()` interrupt does.
+   Hence `guardPage()`. Verified over HTTP: a page calling `guardPage` produces
+   `HTTP_ERROR_FALLBACK` in the RSC payload and renders the forbidden card; a
+   page without it throws `ForbiddenError` and renders `error.tsx`.
+5. **The 403 arrives as HTTP 200.** The shell streams before the boundary
+   throws, so the status is already committed. The UI is correct; the status code
+   is not. Acceptable, and unavoidable without blocking the shell.
+6. **65 of 72 pages still lack `guardPage`.** Only the 7 settings/admin pages
+   have it (two of which were wrongly using `notFound()` for a permission
+   denial). Hand-mapping the rest to correct permissions is error-prone and is
+   superseded by Phase 1 — see §3.10.
+7. **`next start` is broken by `output: "standalone"`** and fails in a way that
+   looks like an app bug (every page renders the error boundary). Use
+   `node .next/standalone/server.js`; documented in `docs/runbook.md`.
+8. **Mutation-tested.** Deleting the negative-stock guard and the overdraft guard
+   produced 7 failures across 2 files — the suite does detect the invariants it
+   claims to.
+
+### 2.1 Backup & restore  ⚠ highest severity item in the project
+
+A self-hosted ERP with money and stock and **no tested restore path**.
+
+Create `deploy/backup.sh`:
+
+- `pg_dump --format=custom --compress=9` of the app DB.
+- Also tar `storage/` (created in Phase 4) — the DB alone won't restore logos/attachments.
+- Write to `/backups/makhzan-YYYYMMDD-HHMMSS.dump` (a mounted volume, **not**
+  inside the container's writable layer).
+- Retention: keep 14 daily, 8 weekly, 12 monthly (prune by filename date).
+- Exit non-zero and log loudly on failure; a silent backup failure is worse than none.
+
+Create `deploy/restore.sh` — `pg_restore --clean --if-exists` into a target DB,
+with a required `--confirm` flag so it can't be run by accident.
+
+Create `docs/runbook.md` with, at minimum:
+
+1. How to take a manual backup right now.
+2. **A restore drill**: restore last night's dump into a scratch DB, run
+   `npx prisma migrate status` against it, spot-check row counts. Do this drill
+   once *for real* and record the date in the runbook. An untested backup is not a backup.
+3. How to roll back a bad migration.
+4. Where logs are and how to raise the log level.
+
+Schedule via host cron/systemd timer (not in-container cron):
+`0 2 * * * /opt/makhzan/deploy/backup.sh >> /var/log/makhzan-backup.log 2>&1`.
+
+**Done when:** a dump exists on the host, `restore.sh` has been executed against
+a scratch DB successfully, and the drill date is written in `docs/runbook.md`.
+
+### 2.2 Test harness
+
+`pnpm add -D vitest @vitest/coverage-v8 dotenv-cli`
+
+- `vitest.config.ts` — `environment: "node"`, `setupFiles: ["tests/setup.ts"]`,
+  `pool: "forks"`, `singleFork: true` (the DB is shared state; do not run
+  integration tests concurrently).
+- `tests/setup.ts` — load `.env.test`, assert `DATABASE_URL` contains `test`
+  (a guard so a mistake can't truncate the dev DB), then
+  `prisma migrate deploy` once per run.
+- `tests/helpers/db.ts` — `resetDb()` truncating all tables in FK-safe order
+  (`TRUNCATE ... RESTART IDENTITY CASCADE` over `information_schema`), plus
+  seeding the permission catalog.
+- `tests/helpers/auth.ts` — `asUser(permissions: PermissionKey[])` and
+  `asSuperAdmin()`. `getCurrentUser` is `cache()`d over `headers()`, so the
+  cleanest hook is a Vitest module mock of `@/lib/rbac/session` returning a
+  fabricated `CurrentUser`. Do **not** add test-only branches to production code.
+
+Scripts: `"test": "vitest run"`, `"test:watch": "vitest"`, `"test:cov": "vitest run --coverage"`.
+
+**First tests — the invariants that are catastrophic when broken, not coverage padding:**
+
+| File | Asserts |
+|---|---|
+| `tests/warehouses/movements.test.ts` | `applyMovement` rejects a movement driving `StockLevel` negative; `balanceAfter` chains correctly; a transfer is atomic (failed IN leg rolls back the OUT leg). |
+| `tests/banking/ledger.test.ts` | `postTransaction` rejects overdraft; `balanceAfter` matches `BankAccount.balance`; cross-currency transfer honours the manual rate; same-currency forces rate 1. |
+| `tests/banking/credit.test.ts` | `postCreditEntry` keeps `CreditBalance` unique on `(counterparty, currency, direction)` and equal to the sum of its entries. |
+| `tests/invoices/payments.test.ts` | `paidAmount` is derived from `PaymentAllocation` and never set by hand; allocation across several invoices can't exceed the cash movement; a refund is capped at the credit note's total. |
+| `tests/invoices/validate.test.ts` | Validation assigns a permanent `number` exactly once and denormalizes totals; a validated invoice can't be edited. |
+| `tests/rbac/enforce.test.ts` | Each mutation throws `ForbiddenError` without its permission; `isSuperAdmin` bypasses; a `disabled` user is treated as signed out. |
+
+**Done when:** `pnpm test` is green and CI-runnable, and each table row above has
+at least one passing assertion.
+
+### 2.3 `forbidden.tsx`
+
+`enforce.ts` documents that a denied *read* bubbles to the nearest
+`forbidden.tsx`. It doesn't exist, so denials render the generic error page.
+
+Create `app/(app)/forbidden.tsx` — a small centered card: title, "you don't have
+permission to view this", a link back to the dashboard. Localized via
+`getLocale()`/`getDictionary()` (new `dict.common.forbidden.*` keys).
+
+**As built (2026-07-25).** The convention exists in Next 16.2.10 and needs
+`experimental.authInterrupts: true` (now set). The important discovery: it fires
+**only** from Next's `forbidden()` call, never from a thrown `ForbiddenError` —
+so `enforce.ts`'s old comment was simply wrong. Three consequences:
+
+- `lib/rbac/guard.ts` exports **`guardPage(...keys)`**: a page-level gate that
+  calls `forbidden()`. Services keep throwing `ForbiddenError`, because
+  `forbidden()` inside a Server Action would replace the page with a 403 and
+  destroy the field-level `FORBIDDEN` message the forms rely on — and it has no
+  meaning outside a request (route handlers, scripts, tests).
+- `guardPage` is **presentation, not security.** `enforce()` in the service is
+  still authoritative; a page that forgets `guardPage` is not insecure, it just
+  renders the wrong error page.
+- Applied to the 7 settings/admin pages. **`/settings/users/new`,
+  `/settings/users/[id]` and `/settings/roles/new` were using `notFound()` for a
+  permission denial** — a 404 for something that exists. Replaced.
+
+`app/(app)/error.tsx` keeps its "try again" for genuine faults; `forbidden.tsx`
+deliberately has no retry, because retrying a denial just reproduces it.
+
+### 2.4 Structured logging
+
+`lib/logger.ts` — dependency-free, JSON to stdout (Docker collects stdout):
+
+```ts
+type Level = "debug" | "info" | "warn" | "error";
+// { at, level, msg, requestId?, userId?, module?, ...fields }
+export const logger = { debug, info, warn, error, child(bindings) };
+```
+
+- Level from `LOG_LEVEL` env (default `info`).
+- **Redact** by key name on the way out: `password`, `passwordHash`, `token`,
+  `secret`, `authorization`, `cookie`, `sessionToken`.
+- `requestId`: generate in `proxy.ts` (`crypto.randomUUID()`), set it as an
+  `x-request-id` response header **and** forward it as a request header so
+  server components can read it via `headers()`. Wrap that read in a `cache()`d
+  `getRequestId()` in `lib/request-context.ts` — Phase 1's envelope needs it.
+- Log every `ForbiddenError` at `warn` and every unhandled service error at `error`.
+
+Error tracking (Sentry or GlitchTip, self-hosted) is optional and can wait, but
+leave `logger.error` as the single funnel so it's a one-file change later.
+
+**Phase 0 done when:** backup drill recorded; `pnpm test` green with the
+invariant tests above; `forbidden.tsx` (or the error.tsx fallback) renders;
+`logger` in use in `enforce`/`error.tsx`; `next build` + `eslint` clean.
+
+---
+
+## 3. Phase 1 — The command envelope + audit log  ✅ DONE (2026-07-25)
+
+The seam. Everything downstream depends on it.
+
+**What shipped:**
+
+| Item | Files |
+|---|---|
+| Audit schema | `prisma/schema/audit.prisma`, `User.auditLogs`, migration `…_audit_log` |
+| Audit primitives | `lib/audit.ts` (`diff`, `auditSafe`, `writeAudit`), `lib/audit-actions.ts` (typed vocabulary) |
+| The envelope | `lib/command.ts`, `lib/events.ts`, `getClientInfo()` in `lib/request-context.ts` |
+| Migrated modules | `modules/third-parties` (4 mutations), `modules/organization` (1) |
+| Auth events | `lib/auth-events.ts`, hooks in `lib/auth.ts`, failed-login wrapper in `app/api/auth/[...all]/route.ts` |
+| Audit UI | `audit:read` permission, `modules/audit/**`, `app/(app)/settings/audit/page.tsx`, Activity card on third-party + company pages, `dict.audit.*` in en/ar |
+| guardPage rollout | 62 pages patched + `tests/rbac/guard-pages.test.ts` |
+| Tests | `tests/audit/{command,auth-events}.test.ts` — suite now **185 tests, ~5.6 s** |
+
+**Findings worth carrying forward:**
+
+1. **`command()` takes one input value.** Multi-arg service functions keep a
+   one-line shim (`updateThirdParty(id, input)` → `cmd({ id, input })`). The
+   shims turned out to be worth keeping permanently, not just during migration:
+   they are where the module's public signature lives, and dropping them would
+   push `{ id, input }` into every call site for no gain.
+2. **The action vocabulary is a TYPE, not a string.** `AuditDraft["action"]` is a
+   union over `lib/audit-actions.ts`, mirroring how `PermissionKey` works. A typo
+   is now a compile error instead of a row no filter will ever match.
+3. **A failed sign-in is invisible to every Better Auth hook.** The endpoint
+   throws an `APIError` before `hooks.after` and before any database hook, so the
+   only reliable signal is the response status — which is only visible outside
+   the library. Hence the wrapper in the route handler. Verified against real
+   endpoints in `tests/audit/auth-events.test.ts`.
+4. **Sign-out and session revokes are recorded in `hooks.before`, not `after`**:
+   each destroys the session that identifies the actor, so afterwards there is
+   nobody left to name. They are therefore recorded as intent. Sign-in is caught
+   at the *database* layer (`databaseHooks.session.create.after`) rather than by
+   path, so a Better Auth upgrade that renames an endpoint can't silently stop
+   recording logins.
+5. **`getSettings`-style policy reads don't exist yet**, so the two hardcoded
+   guards (negative stock, overdraft) are untouched — that is Phase 2 §4.2, as
+   planned.
+6. **The audit filter options are built from the data**, not declared: the action
+   and entity vocabularies grow with the app, and offering a filter that matches
+   nothing is worse than not offering it. `parseFilters` still validates against
+   the generated defs, so nothing unvalidated reaches Prisma.
+7. **65 pages became 62.** The remaining three (`/`, `/profile`, `/settings`) are
+   the exempt list, and the coverage test asserts they still exist so the list
+   can't quietly become a dumping ground.
+8. **Retention (`/api/cron/audit-retention`) was deliberately not built**: it
+   deletes by `AppSettings.auditRetentionMonths`, and `AppSettings` arrives in
+   Phase 2 §4.2. Building it now would mean hardcoding the one number the whole
+   feature exists to make configurable.
+
+**Verified over HTTP** (standalone server, per `docs/runbook.md`): `/settings/audit`
+lists real rows and filters by result; the third-party Activity card renders a
+row with its localized action label; both `en` and `ar` render.
+
+### 3.1 Design goals
+
+1. One place that runs: permission check → transaction → handler → audit write
+   (same transaction) → post-commit event dispatch.
+2. **Adoptable incrementally.** A non-migrated service function must keep working
+   untouched. `enforce()` stays exported and valid forever.
+3. Zero magic in call sites: a migrated function is still
+   `export const createProduct = ...` with the same signature callers already use.
+4. Never swallow errors. `ForbiddenError` and domain errors
+   (`SystemRoleError`, `SelfActionError`, …) must propagate unchanged, because
+   actions catch them by type.
+
+### 3.2 `lib/command.ts`
+
+```ts
+import "server-only";
+import { Prisma } from "@/lib/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
+import { enforce } from "@/lib/rbac/enforce";
+import { getCurrentUser, type CurrentUser } from "@/lib/rbac/session";
+
+/** Everything a handler is allowed to know about its invocation. */
+export type CommandCtx = {
+  tx: Prisma.TransactionClient;
+  user: CurrentUser;            // non-null: enforce() already ran
+  requestId: string;
+  /** Queue a domain event; dispatched AFTER the transaction commits. */
+  emit: (event: DomainEvent) => void;
+  /** Override/extend what gets written to the audit log. */
+  audit: (patch: Partial<AuditDraft>) => void;
+};
+
+export type AuditDraft = {
+  action: string;              // "product.update" — dot-namespaced, past-tense-able
+  entityType: string;          // "Product"
+  entityId?: string | null;
+  entityRef?: string | null;   // human ref: "P0042", "INV-2026-0001"
+  before?: unknown;
+  after?: unknown;
+  meta?: Record<string, unknown>;
+};
+
+export type CommandDef<I, O> = {
+  permission: PermissionKey;
+  /** Static part of the audit record; the handler refines it via ctx.audit(). */
+  audit: Omit<AuditDraft, "before" | "after"> | false;  // false = do not log
+  /** Prisma tx options — invoices/banking need Serializable in places. */
+  txOptions?: { isolationLevel?: Prisma.TransactionIsolationLevel; timeout?: number };
+  handler: (ctx: CommandCtx, input: I) => Promise<O>;
+};
+
+export function command<I, O>(def: CommandDef<I, O>): (input: I) => Promise<O>;
+```
+
+**Execution order — get this exactly right:**
+
+1. `await enforce(def.permission)`. On `ForbiddenError`: write a
+   `result: "FORBIDDEN"` audit row **outside** any transaction (there is none
+   yet), `logger.warn`, rethrow. Denials are the single most valuable audit
+   signal; do not skip them.
+2. `const user = await getCurrentUser()` (already cached from step 1).
+3. Open `prisma.$transaction`. Inside: run `handler`, collect the audit draft,
+   `INSERT` the audit row **in the same tx**. If the handler throws, the audit
+   row rolls back with it — then write a separate `result: "ERROR"` row
+   afterwards (outside the tx) carrying the error name/message, and rethrow.
+4. After commit: dispatch queued events (Phase 5 wires this; until then the
+   dispatcher is a no-op that only logs). **Post-commit, never inside** — a
+   notification about a rolled-back invoice is a bug.
+
+**Nesting:** a command handler must be able to call another service function
+that itself wants a tx. Pass `ctx.tx` down explicitly (the existing services
+already take `tx` in their helpers — `applyMovement(tx, …)`, `postTransaction(tx, …)`,
+`nextRef(tx, …)`). **Do not** let `command()` call another `command()`; that
+would open a nested transaction. If a composite operation is needed, extract the
+inner logic into a plain `async function core(tx, …)` and have both commands call it.
+
+### 3.3 `lib/audit.ts`
+
+```ts
+export type AuditResult = "OK" | "FORBIDDEN" | "ERROR";
+
+/** Shallow field-level diff. Returns null when nothing changed. */
+export function diff<T extends object>(
+  before: T | null | undefined,
+  after: T | null | undefined,
+  options?: { ignore?: string[] },
+): { before: Record<string, unknown>; after: Record<string, unknown> } | null;
+
+export const REDACTED_KEYS: readonly string[];  // password, passwordHash, token, secret, …
+
+/** Prisma Decimal / Date / BigInt → JSON-safe. Applies redaction. */
+export function auditSafe(value: unknown): unknown;
+
+export async function writeAudit(
+  db: Prisma.TransactionClient | PrismaClient,
+  record: { /* full row */ },
+): Promise<void>;
+```
+
+Rules:
+
+- **Diff changed fields only.** A full row snapshot per product save bloats the
+  table fast. `ignore: ["updatedAt"]` always.
+- Always run values through `auditSafe` — `Decimal` is not JSON-serializable and
+  a stray `passwordHash` in an audit row is a security incident.
+- Denormalize `userEmail` onto the row so the trail survives user deletion.
+
+### 3.4 Schema — `prisma/schema/audit.prisma`
+
+```prisma
+// ---------------------------------------------------------------------------
+// Global administrative audit trail. Complements — does not replace — the
+// domain ledgers (StockMovement / AccountTransaction / CreditEntry), which
+// remain the financial record. This table answers "who changed this row, when,
+// from what, to what" for everything else, plus auth events and denials.
+//
+// Append-only BY CONVENTION: no code path updates or deletes a row except the
+// retention job. Written by lib/command.ts inside the same transaction as the
+// change it describes.
+// ---------------------------------------------------------------------------
+
+enum AuditResult {
+  OK
+  FORBIDDEN
+  ERROR
+}
+
+model AuditLog {
+  id String @id @default(cuid())
+  at DateTime @default(now())
+
+  // Actor. userId is nullable + SetNull so deleting a user never deletes history;
+  // userEmail/userName are denormalized snapshots that survive it.
+  userId    String?
+  userEmail String?
+  userName  String?
+  user      User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  action     String  // "product.update", "role.grant", "auth.login.failed"
+  entityType String? // "Product"
+  entityId   String?
+  entityRef  String? // "P0042" — what a human searches for
+
+  result AuditResult @default(OK)
+  error  String?     // error name + message when result = ERROR
+
+  before Json? // changed fields only, pre-image
+  after  Json? // changed fields only, post-image
+  meta   Json? // permission key on denial, amounts, counts, import batch id…
+
+  ip        String?
+  userAgent String?
+  requestId String?
+
+  @@index([at(sort: Desc)])
+  @@index([entityType, entityId, at(sort: Desc)]) // the per-entity Activity tab
+  @@index([userId, at(sort: Desc)])
+  @@index([action, at(sort: Desc)])
+  @@index([result, at(sort: Desc)])               // "show me all denials"
+}
+```
+
+Add `auditLogs AuditLog[]` to `User` in `auth.prisma` (with the comment noting
+it's additive and not Better-Auth-managed, matching the existing style).
+
+### 3.5 Action naming convention
+
+`<module>.<entity>.<verb>` collapsed to `<entity>.<verb>` where unambiguous.
+Lowercase, dot-separated, verb last. Fix the vocabulary now — reports and
+filters depend on it being stable:
+
+```
+third-party.create | .update | .archive | .restore
+product.create | .update | .archive | .restore
+product-category.create | .update | .delete
+manufacturer.create | .update | .delete
+warehouse.create | .update | .archive
+stock.receive | .adjust | .transfer
+bank-account.create | .update | .archive
+transfer.create
+expense.create | .pay
+salary.pay | .advance | .advance-repay | .payslip.create
+loan.create | .repay
+order.create | .update | .confirm | .cancel | .delete
+invoice.create | .update | .validate | .delete | .credit-note.create
+delivery.create
+payment.register | .refund
+role.create | .update | .delete
+user.create | .update | .disable | .enable | .role.assign
+organization.update
+settings.update
+profile.update | .password.change
+auth.login | .login.failed | .logout | .password.reset.request | .password.reset | .session.revoke
+export.run
+import.run
+```
+
+### 3.6 Migration example (verbatim shape to follow)
+
+Before — `modules/third-parties/service.ts`:
+
+```ts
+export async function updateThirdParty(id: string, input: ThirdPartyInput) {
+  await enforce("third-parties:update");
+  return prisma.thirdParty.update({ where: { id }, data: toData(input) });
+}
+```
+
+After:
+
+```ts
+export const updateThirdParty = command({
+  permission: "third-parties:update",
+  audit: { action: "third-party.update", entityType: "ThirdParty" },
+  async handler(ctx, { id, input }: { id: string; input: ThirdPartyInput }) {
+    const before = await ctx.tx.thirdParty.findUniqueOrThrow({ where: { id } });
+    const after = await ctx.tx.thirdParty.update({ where: { id }, data: toData(input) });
+    ctx.audit({ entityId: id, entityRef: after.code, ...diff(before, after) });
+    ctx.emit({ type: "third-party.updated", entityId: id });
+    return after;
+  },
+});
+```
+
+**Note the signature change:** `command()` takes a single input object, so
+multi-arg functions become `{ id, input }`. Update the call sites in
+`actions.ts`/`queries.ts` in the same commit. Alternatively keep a thin
+`export async function updateThirdParty(id, input) { return updateThirdPartyCmd({ id, input }); }`
+shim per function — **prefer the shim** during migration to keep diffs small,
+then drop the shims module-by-module.
+
+**Reads are not commands.** `list*`/`get*` keep plain `enforce()` — no audit row
+per page view (it would dwarf every other row). The exception is deliberate:
+if a specific report is sensitive enough to log, add an explicit `writeAudit`
+call there.
+
+### 3.7 Migration order
+
+Phase 1 migrates the two smallest modules only, to prove the seam:
+`modules/third-parties` (8 fns) and `modules/organization` (2 fns).
+`modules/products` (18) follows in Phase 1b if the shape holds.
+Banking (52) and invoices (54) are **Phase 6** — they have the most complex
+transactions and the most to lose from a rushed conversion.
+
+### 3.8 Auth events
+
+Better Auth exposes lifecycle hooks; check the installed version's API in
+`node_modules/better-auth` before writing code. Wire in `lib/auth.ts`:
+
+- `auth.login` (success) with ip/userAgent from the request.
+- `auth.login.failed` — **including the attempted email**, since this is the
+  brute-force signal. Never log the attempted password.
+- `auth.logout`, `auth.password.change`, `auth.session.revoke`.
+
+These go through `writeAudit` directly (no permission to enforce — there's no
+user yet on a failed login).
+
+### 3.9 Audit UI
+
+- **Permission:** add `"audit:read": "View the audit log"` to
+  `lib/rbac/permissions.ts` and re-run `pnpm db:seed:rbac`. Grant it to no
+  seeded role by default — super admin sees it via `isSuperAdmin`.
+- **`/settings/audit`** — `DataTable` list, newest first. Columns: at, user,
+  action, entity (ref, linked to the entity page when resolvable), result.
+  Filters (reuse `components/data-table/data-table-filters.tsx`): action
+  (multi-select, grouped by module prefix), user (select), result (select),
+  entity type (select), date range. Search `q` over `entityRef` + `userEmail`.
+  Row expands (or a detail drawer) to show the before/after diff as a two-column
+  field table — render `Json` defensively, it's untyped.
+- **Per-entity Activity tab** on detail pages — this is where it actually gets
+  read. `getEntityAudit(entityType, entityId, take)` hits the
+  `(entityType, entityId, at desc)` index. Add it to third-party, product,
+  invoice, bank-account detail pages as a `StaticTable`
+  (`components/data-table/static-table.tsx` — the primitive for fixed in-page
+  sub-tables; `DataTable` is for list pages only).
+- **Retention:** `POST /api/cron/audit-retention` (Phase 5's cron pattern) deleting
+  `result = OK` rows older than `AppSettings.auditRetentionMonths` (default 24).
+  Never auto-delete `FORBIDDEN`/`ERROR` rows.
+
+### 3.10 Finish the `guardPage` rollout (carried over from Phase 0)
+
+Phase 0 built the 403 boundary and applied it to the 7 settings/admin pages.
+**65 of 72 pages under `app/(app)` still have no `guardPage`**, so a permission
+denial on those renders `error.tsx` ("something went wrong / try again") instead
+of the forbidden card. Not a security hole — `enforce()` still refuses — but the
+wrong message, and "try again" is actively misleading.
+
+It was deliberately *not* done by hand in Phase 0: mapping 65 pages to the right
+key is error-prone (`/invoices/[id]/deliver` needs `invoices:update`,
+`/banking/loans` needs `loans:manage`, `/products/warehouses/movements` needs
+`stock:read`, …), and a wrong key here silently locks out a legitimate user.
+
+Do it as part of this phase, when the audit envelope makes the permission for
+each operation explicit and machine-readable:
+
+1. Derive the mapping from `lib/navigation.ts` — every module nav page already
+   declares its `permission`, so the page→key map mostly exists as data.
+2. For pages absent from the nav (detail/edit routes), take the key from the
+   service function the page's `queries.ts` call ends up in.
+3. Add a test that walks `app/(app)/**/page.tsx` and asserts each file either
+   calls `guardPage` or is on an explicit exempt list (`/`, `/profile`,
+   `/settings`), so new pages can't silently skip it.
+
+**Phase 1 done when:** migration applied + `prisma generate` run; `third-parties`
+and `organization` fully on `command()`; an update writes exactly one audit row
+with a minimal diff in the same transaction; a denied write writes a `FORBIDDEN`
+row; a throwing handler leaves **no** `OK` row but one `ERROR` row; auth
+login/failed-login rows appear; `/settings/audit` lists and filters; one entity
+Activity tab renders; tests cover the four envelope outcomes; `next build` + `eslint` clean.
+
+---
+
+## 4. Phase 2 — Settings module & configuration store
+
+### 4.1 Make settings a real module
+
+Currently `/settings/**` pages exist but nothing links to them.
+
+Create `modules/settings/nav.ts`:
+
+```ts
+export const settingsNav: ModuleNav = {
+  id: "settings",
+  label: { en: "Settings", ar: "الإعدادات" },
+  icon: Settings,          // lucide
+  href: "/settings",
+  permission: undefined,   // the hub itself is visible to all; pages are gated
+  pages: [ /* sections below */ ],
+};
+```
+
+Sections and pages (each with its `permission`, so the sidebar self-filters):
+
+| Section | Page | Permission |
+|---|---|---|
+| Company | Company profile `/settings/company` | `organization:read` |
+| Company | Preferences `/settings/preferences` | `settings:manage` |
+| Company | Document numbering `/settings/numbering` | `settings:manage` |
+| Access | Users `/settings/users`, New user | `users:read` / `users:manage` |
+| Access | Roles `/settings/roles`, New role | `roles:read` / `roles:manage` |
+| Data | Import `/settings/import` | `data:import` |
+| Data | Export `/settings/export` (optional hub) | — |
+| System | Audit log `/settings/audit` | `audit:read` |
+| System | Email & notifications `/settings/notifications` | `settings:manage` |
+
+Register `settingsNav` **last** in `lib/navigation.ts`'s `modules` array (topbar
+order = registry order). Add a `/settings` item to
+`components/layout/user-menu.tsx` above the profile link.
+
+Rewrite `app/(app)/settings/page.tsx` as a **hub**: a permission-filtered grid
+of cards (icon, title, description, link) generated from the nav descriptor —
+not hand-written JSX. The language toggle moves to `/settings/preferences`.
+
+New permissions to add to `lib/rbac/permissions.ts`:
+
+```ts
+"settings:read":  "View application settings",
+"settings:manage":"Edit application settings, numbering and preferences",
+"audit:read":     "View the audit log",
+"data:export":    "Export list data to CSV/Excel",
+"data:import":    "Import data from CSV/Excel",
+```
+
+(`data:export` is deliberately separate from per-module `:read` — see §5.3 for
+why, and note the decision there.)
+
+### 4.2 `AppSettings` — the configuration singleton
+
+Today three real business rules are literals in service code. Make them policy.
+
+`prisma/schema/settings.prisma`:
+
+```prisma
+// ---------------------------------------------------------------------------
+// Application configuration singleton (id "app"), sibling to Organization
+// (which holds *identity*: name, address, tax id). This holds *policy*.
+// Read through a cache()d getSettings() — one query per request, same pattern
+// as getCurrentUser(). Written only via /settings/preferences.
+// ---------------------------------------------------------------------------
+
+model AppSettings {
+  id String @id @default("app")
+
+  // ---- documents ----
+  fiscalYearStartMonth Int     @default(1)  // 1–12
+  defaultTaxRate       Decimal @default(0) @db.Decimal(6, 3)
+  defaultPaymentTermDays Int   @default(30)
+  invoiceFooterAr      String? // terms printed on documents
+  invoiceFooterEn      String?
+  showTaxColumn        Boolean @default(true)
+  documentPaperSize    String  @default("A4") // A4 | A5
+
+  // ---- policy (today hardcoded in service.ts) ----
+  allowNegativeStock Boolean @default(false)
+  allowOverdraft     Boolean @default(false)
+
+  // ---- alerts ----
+  lowStockAlertEnabled     Boolean @default(true)
+  overdueInvoiceAlertDays  Int     @default(1)
+  loanDueAlertDays         Int     @default(3)
+
+  // ---- localization defaults (fallback when a user has no preference) ----
+  defaultLocale String @default("ar")
+  defaultTheme  String @default("light")
+
+  // ---- mail (Phase 5) ----
+  mailEnabled  Boolean @default(false)
+  mailFromName String?
+  mailFromEmail String?
+  // SMTP host/port/user/pass live in ENV, not here — see §7.1.
+
+  // ---- retention ----
+  auditRetentionMonths Int @default(24)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+```
+
+`modules/settings/service.ts`:
+
+```ts
+const APP_ID = "app";
+
+/** cache()d per request. Returns defaults if the row doesn't exist yet — the app
+ *  must never crash because settings weren't seeded. */
+export const getSettings = cache(async (): Promise<AppSettingsView> => { … });
+
+export const updateSettings = command({
+  permission: "settings:manage",
+  audit: { action: "settings.update", entityType: "AppSettings" },
+  …  // upsert on id "app", diff before/after
+});
+```
+
+**Important:** `getSettings()` is called from the *service* layer (e.g. the stock
+guard), not just pages. It must therefore be safe to call inside a transaction —
+keep it a plain read with no `enforce()` (it's not user data; gating it would
+break every service that needs policy). Gate only the **page** and the **write**.
+
+Seed the row in `prisma/seed.ts`.
+
+**Then wire the two policy flags:**
+
+- `modules/warehouses/service.ts` — the negative-stock guard becomes
+  `if (!settings.allowNegativeStock && next < 0) throw new NegativeStockError()`.
+  Schema still allows negatives (corrections must always be writable) —
+  unchanged from architecture §14.
+- `modules/banking/service.ts` — same for overdraft (architecture §13).
+- Log a `FORBIDDEN`-flavoured audit row (`result: ERROR`, action
+  `stock.adjust`, meta with attempted delta) when a guard blocks a write.
+  Blocked attempts are exactly what an owner wants to see.
+
+### 4.3 `lib/sequence.ts` — unified document numbering
+
+Current state: `nextRef` duplicated in banking + invoices, `peekNext*Ref` in
+three modules, max+1 semantics that can collide under concurrency.
+
+`prisma/schema/settings.prisma` (same file):
+
+```prisma
+model DocumentSequence {
+  key         String @id  // "invoice.sale", "order.purchase", "product", "bank-account"
+  labelEn     String
+  labelAr     String
+  prefix      String      // "SI", "P0", "INV-"
+  padding     Int    @default(4)
+  nextValue   Int    @default(1)
+  resetPeriod SequenceReset @default(NEVER)
+  periodKey   String?     // "2026" / "2026-07" — the period nextValue belongs to
+  /** Template. Tokens: {PREFIX} {SEQ} {YYYY} {YY} {MM}. e.g. "INV-{YYYY}-{SEQ}" */
+  format      String @default("{PREFIX}{SEQ}")
+  updatedAt   DateTime @updatedAt
+}
+
+enum SequenceReset { NEVER YEARLY MONTHLY }
+```
+
+API:
+
+```ts
+/** Allocates and consumes the next number. MUST be called inside a transaction.
+ *  Uses SELECT … FOR UPDATE on the sequence row so concurrent callers serialize
+ *  — this is the fix for the current max+1 race. */
+export async function nextRef(tx: Prisma.TransactionClient, key: SequenceKey): Promise<string>;
+
+/** Renders what the next number WOULD be, without consuming it. For pre-filling
+ *  a create form's editable ref field (the existing peekNext*Ref behaviour). */
+export async function peekRef(key: SequenceKey): Promise<string>;
+
+export type SequenceKey = keyof typeof SEQUENCES;  // as const catalog, like PERMISSIONS
+```
+
+Notes:
+
+- `SEQUENCES` is an `as const` catalog in `lib/sequence.ts` mirrored into the
+  `DocumentSequence` table by the seed — **exactly the pattern
+  `lib/rbac/permissions.ts` uses for permissions.** Referencing an undeclared key
+  is a compile error.
+- On `resetPeriod`, compare the current period (derived with
+  `AppSettings.fiscalYearStartMonth` for `YEARLY`) against `periodKey`; if it
+  differs, reset `nextValue` to 1 and update `periodKey` in the same locked row.
+- **Migration:** for each existing sequence, seed `nextValue` as
+  `max(existing numeric suffix) + 1` so no ref is ever reissued. Write this as a
+  one-off `prisma/seed-sequences.ts` and *verify counts against real data* before
+  deleting the old `nextRef` helpers.
+- Keep user-editable refs working: services already accept
+  `input.ref?.trim() ? input.ref.trim() : await nextRef(...)`. Preserve that.
+- `/settings/numbering` — a `StaticTable` of sequences with inline edit of
+  prefix/padding/format/resetPeriod and a live preview of the rendered next
+  number. **`nextValue` is not editable in the UI** (super-admin-only escape
+  hatch at most); letting someone rewind a sequence creates duplicate invoice
+  numbers, which is a legal problem, not a UX one.
+
+### 4.4 `UserPreference` — per-user settings
+
+Locale and theme are cookie-only today, so they reset on every new device.
+
+```prisma
+model UserPreference {
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  locale String? // null = follow AppSettings.defaultLocale
+  theme  String?
+  pageSize Int?  // default rows per page in DataTable
+
+  // operational defaults — big quality-of-life win on data entry
+  defaultWarehouseId  String?
+  defaultBankAccountId String?
+
+  // notifications (Phase 5)
+  emailDigest  String  @default("immediate") // off | immediate | daily
+  notifyChannels Json? // per-event-type opt-out
+
+  updatedAt DateTime @updatedAt
+}
+```
+
+Resolution order for locale/theme: **cookie → UserPreference → AppSettings →
+hardcoded default.** Keep the cookie as the fast path (it's read in the root
+layout on every request; a DB hit there is not worth it) and write it *from* the
+preference on login. `/profile` gets a Preferences card that saves both.
+
+### 4.5 Multi-role
+
+`UserRole` is already many-to-many and `getCurrentUser` already unions
+permissions across all of a user's roles — so this is a **UI-only** change:
+
+- `modules/rbac/users-schema.ts` — `roleIds: string[]` instead of `roleId`.
+- `modules/rbac/components/user-role-select.tsx` — multi-select (checkbox list is
+  fine and matches the native-select philosophy; avoid a heavy combobox).
+- `users-service.ts` — replace the "take the first role" projection with the full
+  list; `UserRow.role` becomes `roles: {id,name}[]`; the list column renders chips.
+- Audit `user.role.assign` with before/after role name arrays.
+
+Do it: "warehouse clerk + cashier" is a real combination and the data model
+already pays for it.
+
+### 4.6 Profile completion
+
+- **Active sessions** card: list `Session` rows (created, ip, userAgent, "this
+  device"), with "sign out" per row and "sign out everywhere". Better Auth owns
+  session revocation — use its API, don't delete rows directly.
+- **Password reset** self-service arrives with Phase 5 (needs mail).
+- Keep the existing details + password forms as they are.
+
+**Phase 2 done when:** settings appears in the topbar and user menu; the hub
+renders permission-filtered cards; `AppSettings` seeded, editable, and the two
+policy flags actually drive the stock/overdraft guards (with a test each);
+`lib/sequence.ts` is the only `nextRef` in the codebase and the old duplicates
+are deleted; sequence values verified against existing data; `UserPreference`
+persists locale/theme across devices; multi-role assignable; sessions listed in
+`/profile`; audit rows exist for `settings.update` / `user.role.assign`;
+`next build` + `eslint` clean.
+
+---
+
+## 5. Phase 3 — Export (CSV / Excel)
+
+Highest user-visible value per hour of work, and it needs nothing new
+architecturally — list state already lives in the URL.
+
+### 5.1 The key insight
+
+Every list page already funnels through `parseListParams(searchParams, {sortable})`
+→ `service.list*(params)` → `{ rows, total }`. If an export endpoint parses the
+**same** searchParams and calls the **same** service function with an unbounded
+page size, "export exactly what I'm looking at, filters and sort included" comes
+for free. Do not write a second query per resource.
+
+### 5.2 Files
+
+```
+lib/export/
+  csv.ts        toCsv(columns, rows): string      — RFC 4180 quoting
+  xlsx.ts       toXlsxStream(columns, rows)       — exceljs streaming writer
+  registry.ts   EXPORTABLES — the resource catalog
+  types.ts      ExportColumn, ExportResource
+app/api/export/[resource]/route.ts                — the one endpoint
+components/data-table/data-table-export.tsx       — the button (client)
+```
+
+`pnpm add exceljs`
+
+**CSV gotcha that will bite you:** Excel on Windows opens UTF-8 CSV as mojibake
+unless the file starts with a **BOM** (`﻿`). Arabic product names make this
+non-optional. Also: separator is `,`; quote any field containing `,`, `"`, `\n`;
+escape `"` as `""`; and **prefix a leading `=`/`+`/`-`/`@` with `'`** to prevent
+CSV formula injection — an exported field is untrusted content.
+
+**XLSX:** use `exceljs`'s streaming workbook writer (`WorkbookWriter`) piped to
+the response, not the in-memory workbook — a 50k-row product export otherwise
+buffers the whole file. Set column widths, freeze the header row, bold the
+header, right-to-left worksheet view when locale is `ar`
+(`worksheet.views = [{ rightToLeft: true }]`), and number formats for money
+(`#,##0.00`) and dates.
+
+### 5.3 The registry
+
+```ts
+export type ExportColumn<Row> = {
+  id: string;
+  header: Record<Locale, string>;
+  /** Plain value for the cell — NOT ReactNode. Decimal → number, Date → Date. */
+  value: (row: Row, ctx: { locale: Locale }) => string | number | Date | null;
+  format?: "text" | "number" | "money" | "date" | "boolean";
+  width?: number;
+};
+
+export type ExportResource = {
+  key: string;                       // URL segment: /api/export/products
+  permission: PermissionKey;         // the resource's own :read key
+  sortable: readonly string[];       // same allowlist as the page
+  filename: (ctx) => string;         // "products-2026-07-25"
+  /** Reuses the module's list service. Must accept an unbounded pageSize. */
+  fetch: (params: ListParams & Record<string, unknown>) => Promise<{ rows: unknown[] }>;
+  columns: ExportColumn<never>[];
+  maxRows?: number;                  // default 50_000
+};
+
+export const EXPORTABLES: Record<string, ExportResource>;
+```
+
+**Decision — permission model:** the endpoint enforces **both** `data:export`
+*and* the resource's own `:read` permission. Rationale: bulk extraction of the
+entire customer list is a materially different act from paging through it in the
+UI, and an owner wants to grant it separately. The `data:export` permission is
+granted to admin-ish roles by default in the seed.
+
+**Column definitions:** `components/data-table/types.ts`'s `Column.cell` returns
+`ReactNode`, which is useless for a spreadsheet. Two options; take the second:
+
+1. Duplicate column defs per resource in the registry — simple, drifts.
+2. **Add an optional `exportValue?: (row, ctx) => string | number | Date | null`
+   to `Column<Row>`**, and have the registry derive its export columns from the
+   existing `*-columns.tsx` arrays, skipping columns with no `exportValue`
+   (actions columns, badges). One source of truth; a new column is exportable by
+   adding one line. Columns whose `cell` is already plain text can get a trivial
+   `exportValue`.
+
+Resources to ship in Phase 3: products, third parties, stock levels, stock
+movements, invoices (sale + purchase), account transactions, credit entries
+(الآجل), expenses, loans, payslips, audit log. That covers every list page.
+
+### 5.4 The endpoint
+
+`GET /api/export/[resource]?format=csv|xlsx&<all the page's searchParams>`
+
+This is legitimately a Route Handler, not an action (architecture §6: "file /
+PDF export & download" is explicitly listed). Flow:
+
+1. Look up the resource; 404 on unknown key.
+2. `enforce("data:export")` then `enforce(resource.permission)`.
+3. Parse the URL with `parseListParams(raw, { sortable: resource.sortable })`,
+   plus the resource's own filter params (reuse
+   `components/data-table/parse-filters.ts` so filter chips carry over).
+4. Override `pageSize` to `maxRows`, `page` to 1.
+5. Stream the response with
+   `Content-Disposition: attachment; filename="…"; filename*=UTF-8''…`
+   (the RFC 5987 form is needed for Arabic filenames).
+6. Write an `export.run` audit row with `meta: { resource, format, rowCount, filters }`.
+   Bulk data egress is an audit event.
+
+Guardrails: cap at `maxRows` and, if exceeded, still return the capped file with
+a warning row/sheet note rather than failing — or return 413 with a clear
+message. Pick one and document it; **don't** silently truncate.
+
+### 5.5 The button
+
+Add to `DataTableProps`:
+
+```ts
+/** Enables the export menu. Points at /api/export/<resource> with the current URL params. */
+export?: { resource: string };
+```
+
+`data-table-export.tsx` is a client component (needs `useSearchParams`): a small
+dropdown with "CSV" / "Excel" whose items are plain `<a href>` links carrying the
+current query string plus `format=`. No fetch, no client-side file assembly —
+the browser downloads it. Renders next to the existing `toolbar` slot.
+
+Then add `export={{ resource: "products" }}` to each list page — one line each.
+
+**Phase 3 done when:** every list page has a working export in both formats;
+Arabic renders correctly in Excel on Windows (BOM verified) and in LibreOffice;
+filters/sort/search from the URL are reflected in the file; a user without
+`data:export` gets 403; a 50k-row export streams without the container OOMing;
+`export.run` audit rows appear; `next build` + `eslint` clean.
+
+---
+
+## 6. Phase 4 — The document layer (printing, PDF, storage)
+
+### 6.1 Keep browser print — and say why
+
+Server-rendered `(print)` page → `window.print()` is the **right** call for a
+self-hosted bilingual ERP: zero dependencies, correct Arabic shaping and
+bidi via the browser's own text engine, the app's real fonts (IBM Plex), and
+"Save as PDF" already produces a PDF. A PDF DSL (pdfkit/jsPDF) would mean
+re-solving Arabic shaping badly. **Do not replace this.** Generalize it.
+
+### 6.2 `components/document/` primitives
+
+Extract from `modules/invoices/components/invoice-document.tsx` (260 lines,
+invoice-specific) into reusable, paper-first server components:
+
+| Component | Responsibility |
+|---|---|
+| `document-sheet.tsx` | `<DocumentSheet size="A4"\|"A5">` — the sheet + `@page` rules. **Move the `@page`/`@media print` CSS out of `app/(print)/layout.tsx` into here**, so size is per-document (A5 for receipts) instead of global. |
+| `document-header.tsx` | Org logo + name/legal name/tax id/address/contact, document title + number + dates. Reads `Organization` + `AppSettings`. |
+| `party-block.tsx` | A `ThirdParty` address block, labelled ("Bill to" / "From"). |
+| `line-items-table.tsx` | Generic line table: column config in, paper-styled table out. Handles the `showTaxColumn` setting and per-currency formatting. |
+| `totals-block.tsx` | Subtotal / discount / tax / total / paid / balance due, per currency. |
+| `signature-block.tsx` | Signature/stamp lines (received by, delivered by) — needed on delivery notes and receipts. |
+| `document-footer.tsx` | Terms from `AppSettings.invoiceFooter{Ar,En}`, page numbering, "printed by X at Y". |
+| `document-toolbar.tsx` | The screen-only `no-print` bar: Print, Download PDF, Back. Generalize `modules/invoices/components/print-toolbar.tsx`. |
+
+Rules: greys + one rule line only (a mono office laser must print it
+faithfully — the existing invoice document's comment already states this);
+no interactivity; no `Decimal` crossing to the client; logical CSS properties so
+one stylesheet serves both directions.
+
+Then **refactor `invoice-document.tsx` onto these primitives** and confirm the
+four existing print pages are visually unchanged before adding new documents.
+
+### 6.3 File storage (needed for the logo)
+
+No storage layer exists. Self-hosted → **local disk on a mounted volume**, not S3.
+
+```
+lib/storage/
+  index.ts    put(namespace, file) → { path, size, mime }; get(path); remove(path)
+  config.ts   STORAGE_ROOT from env (default /app/storage), max sizes, mime allowlist
+```
+
+- Path layout: `<STORAGE_ROOT>/<namespace>/<yyyy>/<mm>/<cuid>.<ext>` — never trust
+  or reuse the client filename (path traversal); keep the original name as metadata.
+- MIME allowlist by namespace (`logo`: png/jpeg/svg+xml/webp; `attachment`: those
+  plus pdf). **Sniff the magic bytes**, don't trust `file.type`. SVG is an XSS
+  vector when served inline — serve all files with
+  `Content-Disposition: inline` only for images, `Content-Type` from the sniff,
+  and `Content-Security-Policy: default-src 'none'` on the response; or convert
+  SVG uploads to PNG. Simplest safe answer: **don't allow SVG for the logo.**
+- Size caps (logo 2 MB, attachment 10 MB) from `lib/storage/config.ts`.
+- Serve via `app/api/files/[...path]/route.ts` — resolves the path **inside**
+  `STORAGE_ROOT` (reject `..`), checks auth (`getCurrentUser()`), streams.
+  Cache-Control `private, max-age=3600`.
+- Docker: add a named volume for `/app/storage` in `docker-compose.yml`, and
+  include it in `deploy/backup.sh` (§2.1).
+
+Then: `Organization.logoPath String?` + upload/remove in the company form
+(server action reading the `File` out of `FormData`), rendered by
+`document-header.tsx` and in the topbar.
+
+### 6.4 Documents to add
+
+Once the primitives exist, each is a thin composition. Ordered by how much
+users will ask for them:
+
+1. **Statement of account (كشف حساب)** per third party — opening balance, every
+   invoice/payment/credit entry in date order, running balance, closing balance,
+   per currency. You already have both ledgers (`CreditEntry` +
+   `PaymentAllocation`) to build it from. **This is the single most-requested
+   document in a business like this.** Route: `/(print)/third-parties/[id]/statement?from=&to=`.
+2. **Payment receipt** (سند قبض / سند صرف) — A5. Both directions.
+3. **Purchase order** — you can create POs but not print them.
+4. **Goods receipt note** — same for receipts.
+5. **Payslip** — payroll exists (Employee + payslips) with no printable output.
+6. **Credit note** — currently prints as an invoice; give it its own title/labels.
+7. **Stock count sheet** — blank quantity column for a physical count, per warehouse.
+8. **Low-stock / reorder report** — the dashboard widget as paper.
+
+Each gets a `(print)` route + a `getPrintable*` query in the owning module
+(architecture §6: reads go through `queries.ts`), following the exact shape of
+`app/(print)/invoices/[id]/print/page.tsx`.
+
+### 6.5 Server-side PDF — only for email attachments
+
+**Scope it narrowly.** The only genuine need is *attaching* a document to an
+email (Phase 5). Implementation when that day comes:
+
+- `app/api/pdf/[...doc]/route.ts` — launches headless Chromium
+  (`puppeteer-core` + the system Chromium already in the image, or `playwright`),
+  navigates to the **same** `(print)` URL with a short-lived signed token
+  (HMAC over path+exp, verified server-side — the print pages require auth and a
+  headless browser has no session cookie), `page.pdf({ format, printBackground })`.
+- Add Chromium to the `Dockerfile` (`chromium` + the font packages — **Arabic
+  fonts must be installed in the image** or the PDF renders boxes; verify with a
+  real Arabic invoice).
+- Cache generated PDFs in `storage/pdf/` keyed by document + `updatedAt` so
+  re-sending doesn't re-render.
+- Do **not** build a second layout for PDF. One document, one renderer.
+
+**Phase 4 done when:** the four existing print pages render identically on the
+new primitives; logo uploads, is served securely, and appears on documents and
+in the topbar; storage volume is mounted and backed up; documents 1–5 above ship;
+A5 receipts print on A5; both `ar` and `en` verified in an actual print preview;
+`next build` + `eslint` clean.
+
+---
+
+## 7. Phase 5 — Email & notifications
+
+Two distinct channels, one model.
+
+### 7.1 Mail transport
+
+`pnpm add nodemailer` + `pnpm add -D @types/nodemailer`
+
+```
+lib/mail/
+  index.ts      sendMail({ to, subject, html, text, attachments }) → dispatches to driver
+  driver.ts     MailDriver interface
+  smtp.ts       nodemailer SMTP driver
+  log.ts        dev/test driver: logs the message, sends nothing
+  render.ts     renderTemplate(name, locale, data) → { subject, html, text }
+  templates/    per-template ar + en
+```
+
+- **Self-hosted → SMTP.** Not Resend/SES (an air-gapped install must work).
+- **Credentials in env, never in the DB:** `SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`. `AppSettings` holds only
+  `mailEnabled`, `mailFromName`, `mailFromEmail` (safe to expose in a UI).
+- Driver selection: `log` when `!mailEnabled` or `NODE_ENV === "test"`.
+- **Templates are RTL-aware HTML emails**: table-based layout,
+  `dir="rtl"` on the wrapper, inline styles only (email clients strip `<style>`),
+  a plain-text alternative always. Keep them boring; email CSS is not web CSS.
+- Always send a `text` part; some clients and most spam filters want it.
+- `/settings/notifications` gets a **"send test email"** button — the only
+  reliable way to debug SMTP config, and it saves hours.
+
+**Wire into `lib/auth.ts` immediately** (biggest single support-load win):
+
+```ts
+emailAndPassword: {
+  enabled: true,
+  disableSignUp: true,
+  sendResetPassword: async ({ user, url }) => { … },   // localized to the user's preference
+  requireEmailVerification: false,                      // internal ERP; admin creates accounts
+},
+```
+
+Plus `sendVerificationEmail` if email-change verification is wanted later.
+Check the installed Better Auth version's option names in `node_modules/better-auth`
+before writing — do not trust this snippet's exact keys.
+
+Add the forgot-password UI: `app/(auth)/forgot-password/page.tsx` and
+`app/(auth)/reset-password/page.tsx`, both public, both audited
+(`auth.password.reset.request`, `auth.password.reset`).
+
+### 7.2 Notification model
+
+```prisma
+model Notification {
+  id String @id @default(cuid())
+  at DateTime @default(now())
+
+  type     String  // "invoice.overdue", "stock.low", "loan.due", "payment.received"
+  severity NotificationSeverity @default(INFO)
+
+  /** Localize at RENDER time from this payload. NEVER store a rendered string —
+   *  the UI is bilingual and a stored English sentence can't become Arabic. */
+  payload Json
+
+  entityType String?
+  entityId   String?
+  entityRef  String?
+
+  /** Idempotency key for scheduled jobs: unique per (type, entity, period) so a
+   *  re-run doesn't spam. e.g. "invoice.overdue:INV-2026-0001:2026-07". */
+  dedupeKey String? @unique
+
+  targets NotificationTarget[]
+
+  @@index([type, at(sort: Desc)])
+}
+
+model NotificationTarget {
+  notificationId String
+  userId         String
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  readAt      DateTime?
+  emailedAt   DateTime?
+  dismissedAt DateTime?
+
+  @@id([notificationId, userId])
+  @@index([userId, readAt])   // the unread-count query
+}
+
+enum NotificationSeverity { INFO SUCCESS WARNING CRITICAL }
+```
+
+### 7.3 Recipient resolution — reuse RBAC as the routing table
+
+**Never hardcode a recipient list.** Each notification type declares the
+permission its audience holds:
+
+```ts
+// lib/notifications/registry.ts
+export const NOTIFICATION_TYPES = {
+  "invoice.overdue":   { audience: "invoices:read", severity: "WARNING", emailable: true },
+  "stock.low":         { audience: "stock:read",    severity: "WARNING", emailable: true },
+  "loan.due":          { audience: "loans:manage",  severity: "WARNING", emailable: true },
+  "payment.received":  { audience: "invoices:read", severity: "SUCCESS", emailable: false },
+  "invoice.validated": { audience: "invoices:read", severity: "INFO",    emailable: false },
+  "stock.blocked":     { audience: "stock:adjust",  severity: "CRITICAL",emailable: true },
+  "user.disabled":     { audience: "users:manage",  severity: "INFO",    emailable: false },
+  "backup.failed":     { audience: null /* super admins only */, severity: "CRITICAL", emailable: true },
+} as const;
+```
+
+`resolveAudience(permission)` → all non-disabled users who are `isSuperAdmin` or
+hold that permission via a role. This stays correct as staff change, which a
+stored user list never does.
+
+### 7.4 Event sources
+
+**a) Event-driven** — from `ctx.emit()` in the Phase 1 envelope, dispatched
+post-commit by `lib/notifications/dispatch.ts`:
+invoice validated, payment received/registered, delivery received, transfer
+received, credit note issued, user disabled/enabled, role changed, negative-stock
+or overdraft attempt **blocked** (that one is `CRITICAL` — it means someone tried
+to break an invariant).
+
+**b) Scheduled** — the ones the business actually cares about. These need a
+scheduler; in a single container the honest options are:
+
+| Option | Verdict |
+|---|---|
+| Host cron/systemd → `POST /api/cron/[job]` with a shared-secret header | **Recommended.** Same mechanism as the backup job (§2.1), visible in host logs, trivially testable by curl. |
+| `pg_cron` | Fine but puts business logic in SQL. |
+| In-process `setInterval` | **No.** Dies with the process, double-fires on multiple instances, no observability. |
+
+Jobs: `invoice-overdue` (daily), `low-stock` (daily), `loan-due` (daily),
+`audit-retention` (weekly), `daily-digest` (daily). Every job must be
+**idempotent** via `dedupeKey`, and must log start/end/count through
+`lib/logger.ts`. Protect the route with a constant-time compare of
+`x-cron-secret` against `CRON_SECRET`, and return 401 otherwise.
+
+### 7.5 UI
+
+- **Bell in the topbar** — unread count from a cheap
+  `notificationTarget.count({ where: { userId, readAt: null } })` in the app
+  shell; a popover listing the 10 most recent with mark-read; link to the page.
+- **`/notifications`** — the standard `DataTable` list (filters: type, severity,
+  read/unread, date range), bulk mark-read.
+- **Localize at render** from `payload` + the type registry: a
+  `renderNotification(type, payload, dict, locale)` function returning
+  `{ title, body, href }`. Add the strings to both dictionaries.
+- **`/settings/notifications`** — org-level: mail on/off, from name/address, test
+  send, per-type enable/disable, alert day thresholds.
+- **`/profile`** — per-user: `emailDigest` (off / immediate / daily) and per-type
+  opt-outs. **Ship this with the first release of notifications, not later.** An
+  ERP that emails on every event gets muted in a week, and then nobody sees the
+  overdue invoices either.
+
+**Phase 5 done when:** password reset works end-to-end via real SMTP; test-email
+button works; event-driven notifications appear in the bell for the right
+audience (verified with two users of different roles); the overdue-invoice and
+low-stock cron jobs produce exactly one notification per entity per period on
+repeated runs; email respects `emailDigest`; both locales render; all of it
+audited; `next build` + `eslint` clean.
+
+---
+
+## 8. Phase 6 — Full envelope migration, import, PDF-for-email
+
+### 8.1 Finish the envelope migration
+
+Remaining after Phases 1–2: `products` (18), `warehouses` (20), `rbac` (12),
+`profile` (2), `banking` (52), `invoices` (54).
+
+Order: products → warehouses → rbac/profile → banking → invoices (ascending
+complexity). Rules while migrating:
+
+- One module per commit, tests green between each.
+- Do not change behaviour and structure in the same commit.
+- Banking and invoices have multi-step transactions
+  (`postTransaction`, `applyMovement`, `nextRef`, allocation splitting) that
+  already take a `tx` — pass `ctx.tx` straight through. Watch for functions that
+  currently open their **own** `prisma.$transaction`: they must be converted to
+  accept `ctx.tx` instead, or you'll nest transactions.
+- One audit row per **business** operation, not per SQL statement. A transfer is
+  `transfer.create` with meta describing both legs — not two rows.
+- After each module, `graphify update .`.
+
+### 8.2 Import wizard — **products and third parties only**
+
+`data:import`. Scope this deliberately: a mis-mapped price column is silent data
+corruption you find months later. **Do not** build a generic "upload anything"
+importer, and do not add other entities without a specific request.
+
+Flow (each step a URL, state in a DB batch — not client state, so a big import
+survives a refresh):
+
+1. **Upload** — CSV or XLSX to `lib/storage` namespace `import`.
+2. **Parse & preview** — first 20 rows, detected headers, detected delimiter/encoding.
+3. **Map columns** — dropdown per target field, auto-matched by header name
+   (both languages), remembered per resource in the batch. Show required fields
+   unmapped as blocking errors.
+4. **Validate** — run **every** row through the module's existing Zod schema
+   (`productInputSchema`, `thirdPartyInputSchema`). Classify each row:
+   `CREATE` / `UPDATE` (matched on `ref`/`code`/`barcode`) / `ERROR` (with the
+   field-level codes) / `SKIP` (unchanged). Show counts + a paged error table.
+5. **Commit** — one transaction, calling the **existing service commands** per row
+   (`createProduct`/`updateProduct`), so business rules, sequences, and audit all
+   apply. Never write rows directly to Prisma from the importer.
+6. **Result** — counts, a downloadable error report (reuse Phase 3's CSV writer),
+   and the batch stays inspectable.
+
+```prisma
+model ImportBatch {
+  id String @id @default(cuid())
+  resource String        // "products" | "third-parties"
+  status ImportStatus @default(DRAFT)   // DRAFT VALIDATED COMMITTED FAILED REVERTED
+  filePath String
+  fileName String
+  mapping  Json?
+  totalRows Int @default(0)
+  createdRows Int @default(0)
+  updatedRows Int @default(0)
+  errorRows   Int @default(0)
+  createdById String?
+  createdAt DateTime @default(now())
+  committedAt DateTime?
+  rows ImportRow[]
+}
+
+model ImportRow {
+  id String @id @default(cuid())
+  batchId String
+  batch ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  rowNumber Int
+  raw Json
+  action String   // CREATE | UPDATE | SKIP | ERROR
+  errors Json?
+  entityId String?   // what it created/updated — makes a revert possible
+  @@index([batchId, rowNumber])
+}
+```
+
+Because `ImportRow.entityId` is recorded, a **revert** of an import is possible
+for `CREATE` rows (archive/delete them). Implement it — it's the safety net that
+makes people willing to use the importer at all. `UPDATE` rows can be reverted
+from the audit log's `before` payload, which is a nice payoff for Phase 1.
+
+Audit: one `import.run` row with the batch id and counts; per-row audit rows come
+free from the service commands.
+
+### 8.3 PDF-for-email
+
+Implement §6.5 now that Phase 5 needs attachments.
+
+### 8.4 Remaining hardening
+
+- **Rate limiting:** enable Better Auth's rate limiter on the login/reset
+  endpoints; consider an IP-based counter in `proxy.ts` for `/api/auth/*`.
+  Every failed attempt is already audited (Phase 1), so also surface repeated
+  failures as a `CRITICAL` notification.
+- **Attachments** (`Attachment(entityType, entityId, path, mime, size, uploadedById)`)
+  — scanned vendor invoices, delivery photos, employee documents. Same storage
+  layer, polymorphic like `sourceType`/`sourceId` elsewhere in the schema. An
+  `<AttachmentPanel>` on detail pages.
+- **Internal notes/comments** on documents (`Comment(entityType, entityId, body, authorId)`),
+  with an activity feed merged with the audit trail on the Activity tab. Dolibarr
+  users lean on this hard.
+- **Archive/soft-delete consistency:** `archive` permissions exist across
+  modules; confirm they behave uniformly (status enum vs `deletedAt`) and that
+  archived rows are excluded from every list, lookup, and export by default.
+
+---
+
+## 9. Phase 7 — Reporting
+
+Deliberately last. `architecture.md` §17 already flags it as the next major
+build; it belongs **after** this platform work because it wants:
+
+- the **audit log** (who changed what, for change reports),
+- the **export layer** (every report needs CSV/Excel),
+- the **document layer** (every report needs a printable form),
+- **`AppSettings.fiscalYearStartMonth`** (every period comparison needs it),
+- **cron** (scheduled/emailed reports).
+
+Not specified here. Open question from §17 stands: when do hot reports justify
+materialized views over the current on-the-fly grouped queries.
+
+---
+
+## 10. Deferred / explicitly out of scope
+
+Recorded so they're not re-litigated:
+
+| Item | Decision |
+|---|---|
+| Server-side PDF as its own subsystem | **No.** Browser print + one headless-Chrome route for email attachments only (§6.5). |
+| Generic import for all entities | **No.** Products + third parties only (§8.2). |
+| S3 / object storage | **No.** Local disk on a mounted volume; self-hosted (§6.3). |
+| Resend / SES / API mail providers | **No.** SMTP (§7.1). |
+| In-process schedulers (`setInterval`) | **No.** Host cron → secret-protected route (§7.4). |
+| Multi-tenancy | Out of scope. `Organization` is a singleton by design. |
+| Real-time push (websockets) for notifications | Deferred. Poll the unread count in the shell; revisit only if asked. |
+| Full ICU / pluralization i18n | Deferred per `architecture.md` §9; `useDict()` is the migration seam. |
+| Approval workflows / document states beyond the current status enums | Out of scope. |
+| SSO / OIDC | Out of scope. |
+
+---
+
+## 11. Build order summary
+
+| Phase | Content | Depends on | Rough size |
+|---|---|---|---|
+| ~~**0**~~ ✅ | Backups + restore drill, Vitest + invariant tests, `forbidden.tsx`, logger + requestId | — | **DONE 2026-07-25** |
+| **1** | `lib/command.ts`, `lib/audit.ts`, `AuditLog`, auth events, `/settings/audit` + Activity tabs, migrate third-parties + organization | 0 | L |
+| **2** | Settings module + nav, `AppSettings` (+ wire the 2 policy flags), `lib/sequence.ts`, `UserPreference`, multi-role, profile sessions | 1 | L |
+| **3** | Export: `lib/export`, registry, `/api/export/[resource]`, DataTable button, all list pages | 2 (audit for `export.run`) | M |
+| **4** | `components/document/`, `lib/storage` + logo, 8 new documents | 2 (`AppSettings` footer/paper) | L |
+| **5** | Mail transport + auth emails + forgot-password UI, `Notification`/`Target`, registry + audience, bell + `/notifications`, cron jobs, per-user prefs | 1, 2, 4 (PDF optional) | L |
+| **6** | Finish envelope migration (products→invoices), import wizard, PDF-for-email, rate limiting, attachments, comments | 1–5 | XL |
+| **7** | Reporting module | 1–6 | XL |
+
+**Highest value per hour, if the order ever needs to be compressed:** Phase 0's
+backup script, then Phase 3 (export), then Phase 4's statement of account. But
+skipping Phase 1 to get there means paying for audit and notifications ~168 times
+instead of once — don't.
+
+---
+
+## 12. Cross-cutting checklists
+
+**Every new permission:** add to `lib/rbac/permissions.ts` → `pnpm db:seed:rbac`
+→ used in a service `enforce()`/`command()` → used in the nav descriptor →
+verified denied for a user without it.
+
+**Every new user-visible string:** `en.ts` **and** `ar.ts` (a missing key is a
+type error, so `next build` catches it) → verified in an RTL screenshot.
+
+**Every new model:** in the right `prisma/schema/*.prisma` file with a header
+comment explaining *why* it exists → indexes for the queries that will hit it →
+`migrate dev` → **`prisma generate` explicitly** → seeded if it's a singleton or
+catalog → included in the backup (it's the same DB, so this is automatic) →
+tested.
+
+**Every new list page:** `parseListParams` with a sort allowlist → filters via
+`FilterDef` → `DataTable` with `export={{ resource }}` → service enforces `:read`.
+
+**Every new mutation:** a `command()` with a permission and an audit action →
+domain errors as typed error classes surfaced as CODES → `revalidatePath` in the
+action → test for the denied case.
+
+**Every phase:** `npx prisma generate && npx next build && npx eslint . && pnpm test`
+→ `graphify update .` → summarize into `architecture.md` as a new numbered
+section and mark the phase DONE here.

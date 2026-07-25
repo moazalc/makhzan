@@ -22,6 +22,10 @@ const en = {
     somethingWrong: "Something went wrong",
     somethingWrongBody: "This page couldn't be loaded. You may not have access, or an error occurred.",
     retry: "Try again",
+    forbidden: "No permission",
+    forbiddenBody:
+      "You don't have permission to view this page. Ask an administrator if you need access.",
+    backToDashboard: "Back to dashboard",
   },
   login: {
     subtitle: "Sign in to your account",
@@ -97,6 +101,42 @@ const en = {
         MISMATCH: "The new passwords don't match.",
         FAILED: "Couldn't change password. Check your current password.",
       },
+    },
+    audit: {
+      title: "Audit log",
+      description: "Every change, sign-in and denied attempt.",
+    },
+  },
+  audit: {
+    title: "Audit log",
+    subtitle: "Who changed what, when — plus sign-ins and denied attempts.",
+    anonymous: "No account",
+    activity: {
+      title: "Activity",
+      empty: "Nothing recorded for this record yet.",
+    },
+    columns: {
+      at: "When",
+      user: "User",
+      action: "Action",
+      entity: "Record",
+      result: "Result",
+      detail: "Details",
+    },
+    result: {
+      OK: "Succeeded",
+      FORBIDDEN: "Denied",
+      ERROR: "Failed",
+    },
+    detail: {
+      title: "Audit entry",
+      field: "Field",
+      before: "Before",
+      after: "After",
+      noChanges: "No field-level changes were recorded.",
+      empty: "—",
+      ip: "IP address",
+      requestId: "Request id",
     },
   },
   profile: {

@@ -9,12 +9,14 @@ import {
 } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { OrderBuilder } from "@/modules/invoices/components/order-builder";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditInvoicePage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("invoices:read", "invoices:update");
   const { id } = await params;
   const invoice = await getInvoiceById(id);
   // Validating is what freezes an invoice; before that it's still a draft of a

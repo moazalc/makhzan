@@ -4,12 +4,14 @@ import { parseListParams } from "@/lib/list-params";
 import { DataTable } from "@/components/data-table/data-table";
 import { getCreditBalances } from "@/modules/banking/queries";
 import { creditColumns } from "@/modules/banking/credit-columns";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function CreditPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("banking:read");
   const raw = await searchParams;
   const params = parseListParams(raw, { sortable: [] });
 

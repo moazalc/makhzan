@@ -18,12 +18,14 @@ import { orderColumns } from "@/modules/invoices/order-columns";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function OrdersPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("invoices:read");
   const raw = await searchParams;
   const params = parseListParams(raw, {
     sortable: ORDER_SORTABLE,

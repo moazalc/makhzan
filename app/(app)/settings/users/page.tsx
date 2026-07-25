@@ -11,12 +11,14 @@ import { userColumns } from "@/modules/rbac/users-columns";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function UsersPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("users:read");
   const raw = await searchParams;
   const params = parseListParams(raw, {
     sortable: USER_SORTABLE,

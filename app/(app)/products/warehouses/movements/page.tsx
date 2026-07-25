@@ -12,12 +12,14 @@ import { MOVEMENT_SORTABLE } from "@/modules/warehouses/service";
 import { movementColumns } from "@/modules/warehouses/movement-columns";
 import { movementFilters } from "@/modules/warehouses/filters";
 import type { StockMovementType } from "@/lib/generated/prisma/client";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function MovementsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("stock:read");
   const raw = await searchParams;
   const warehouses = await getWarehouseOptions();
   const filterDefs = movementFilters(warehouses);

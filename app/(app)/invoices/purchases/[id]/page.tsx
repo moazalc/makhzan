@@ -32,6 +32,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function VendorInvoiceDetailPage({
   params,
@@ -40,6 +41,7 @@ export default async function VendorInvoiceDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("invoices:read");
   const { id } = await params;
   const invoice = await getPurchaseInvoiceById(id);
   if (!invoice || invoice.direction !== "PURCHASE") notFound();

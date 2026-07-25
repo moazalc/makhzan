@@ -10,6 +10,7 @@ import { LedgerHistory } from "@/modules/banking/components/ledger-history";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function TransferDetailPage({
   params,
@@ -18,6 +19,7 @@ export default async function TransferDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("banking:transfer");
   const { id } = await params;
   const { error } = await searchParams;
   const transfer = await getTransferById(id);

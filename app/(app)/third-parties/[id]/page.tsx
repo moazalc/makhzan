@@ -21,12 +21,15 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { EntityActivity } from "@/modules/audit/components/entity-activity";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ThirdPartyDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("third-parties:read");
   const { id } = await params;
   const record = await getThirdPartyById(id);
   if (!record) notFound();
@@ -152,6 +155,9 @@ export default async function ThirdPartyDetailPage({
           </CardContent>
         </Card>
       )}
+
+      {/* Renders itself away for a viewer without `audit:read`. */}
+      <EntityActivity entityType="ThirdParty" entityId={record.id} />
     </div>
   );
 }

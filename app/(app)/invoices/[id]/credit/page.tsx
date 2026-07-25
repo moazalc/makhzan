@@ -9,6 +9,7 @@ import {
   getWarehouseStockForProducts,
 } from "@/modules/invoices/queries";
 import { CreditNoteBuilder } from "@/modules/invoices/components/credit-note-builder";
+import { guardPage } from "@/lib/rbac/guard";
 
 // Raise a credit note against a customer invoice.
 export default async function CreditCustomerInvoicePage({
@@ -16,6 +17,7 @@ export default async function CreditCustomerInvoicePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("invoices:read", "invoices:create");
   const { id } = await params;
   const invoice = await getInvoiceById(id);
   if (!invoice || invoice.direction !== "SALE") notFound();

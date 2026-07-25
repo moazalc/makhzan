@@ -10,6 +10,7 @@ import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { orderTone } from "@/modules/invoices/status-tone";
+import { guardPage } from "@/lib/rbac/guard";
 
 // Decimal → number for display arithmetic (values are 2dp money / 3dp qty).
 const n = (d: { toString(): string }) => Number(d.toString());
@@ -21,6 +22,7 @@ export default async function OrderDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("invoices:read");
   const { id } = await params;
   const order = await getOrderById(id);
   if (!order) notFound();

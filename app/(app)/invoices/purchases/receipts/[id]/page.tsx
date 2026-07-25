@@ -8,12 +8,14 @@ import { getGoodsReceiptById } from "@/modules/invoices/queries";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function GoodsReceiptDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("invoices:read");
   const { id } = await params;
   const receipt = await getGoodsReceiptById(id);
   if (!receipt) notFound();

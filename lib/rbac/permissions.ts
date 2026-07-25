@@ -49,6 +49,10 @@ export const PERMISSIONS = {
   "users:manage": "Assign roles to users",
   "organization:read": "View company settings",
   "organization:manage": "Edit company settings",
+  // Granted to no seeded role: the audit log is where an owner checks up on
+  // everyone else, so it starts super-admin-only (isSuperAdmin bypasses) and is
+  // handed out deliberately.
+  "audit:read": "View the audit log",
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;

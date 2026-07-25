@@ -18,12 +18,14 @@ import { expenseFilters } from "@/modules/banking/filters";
 import { ExpenseDialog } from "@/modules/banking/components/expense-dialog";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ExpensesPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("expenses:manage");
   const raw = await searchParams;
   const params = parseListParams(raw, {
     sortable: EXPENSE_SORTABLE,

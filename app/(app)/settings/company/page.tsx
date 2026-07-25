@@ -5,8 +5,11 @@ import { updateOrganizationAction } from "@/modules/organization/actions";
 import { OrganizationForm } from "@/modules/organization/components/organization-form";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { guardPage } from "@/lib/rbac/guard";
+import { EntityActivity } from "@/modules/audit/components/entity-activity";
 
 export default async function CompanySettingsPage() {
+  await guardPage("organization:read");
   const organization = await getOrganizationProfile();
 
   const user = await getCurrentUser();
@@ -28,6 +31,9 @@ export default async function CompanySettingsPage() {
         initial={organization}
         canManage={canManage}
       />
+
+      {/* Renders itself away for a viewer without `audit:read`. */}
+      <EntityActivity entityType="Organization" entityId="org" />
     </div>
   );
 }

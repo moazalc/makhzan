@@ -10,6 +10,7 @@ import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { orderTone } from "@/modules/invoices/status-tone";
+import { guardPage } from "@/lib/rbac/guard";
 
 const n = (d: { toString(): string }) => Number(d.toString());
 const lineTotal = (q: number, price: number, disc: number, tax: number) =>
@@ -20,6 +21,7 @@ export default async function PurchaseOrderDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("invoices:read");
   const { id } = await params;
   const order = await getOrderById(id);
   if (!order || order.direction !== "PURCHASE") notFound();

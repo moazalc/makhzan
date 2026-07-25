@@ -4,8 +4,10 @@ import { ProductForm } from "@/modules/products/components/product-form";
 import { createProductAction } from "@/modules/products/actions";
 import { getCategoryTree, getManufacturerOptions } from "@/modules/products/queries";
 import { peekNextProductRef } from "@/modules/products/service";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function NewProductPage() {
+  await guardPage("products:create");
   const locale = await getLocale();
   const dict = await getDictionary(locale);
 

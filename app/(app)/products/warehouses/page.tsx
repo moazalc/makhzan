@@ -13,12 +13,14 @@ import { warehouseFilters } from "@/modules/warehouses/filters";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function WarehousesPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("warehouses:read");
   const raw = await searchParams;
   const filters = parseFilters(raw, warehouseFilters);
   const status =

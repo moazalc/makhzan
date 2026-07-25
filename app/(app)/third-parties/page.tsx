@@ -16,12 +16,14 @@ import { thirdPartyFilters } from "@/modules/third-parties/filters";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ThirdPartiesPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await guardPage("third-parties:read");
   const raw = await searchParams;
   const filters = parseFilters(raw, thirdPartyFilters);
   const type = filters.type.values[0] as ThirdPartyTypeFilter;

@@ -1,0 +1,36 @@
+// Loads and validates the test environment. Imported by BOTH global-setup.ts
+// and setup.ts, and it must run before anything imports `@/lib/prisma` — that
+// module reads `process.env.DATABASE_URL` at module load to build the Prisma 7
+// driver adapter, so a late load would silently point the suite at the dev DB.
+import path from "node:path";
+import fs from "node:fs";
+import dotenv from "dotenv";
+
+const ENV_FILE = path.resolve(import.meta.dirname, "../.env.test");
+
+export function loadTestEnv(): string {
+  if (!fs.existsSync(ENV_FILE)) {
+    throw new Error(
+      `Missing .env.test — copy .env.test.example and point DATABASE_URL at a throwaway database.\n` +
+        `  createdb makhzan_test`,
+    );
+  }
+
+  dotenv.config({ path: ENV_FILE, override: true, quiet: true });
+
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set by .env.test");
+
+  // The guard that matters. resetDb() TRUNCATEs every table, so pointing this
+  // suite at the dev or production database would destroy it. Requiring "test"
+  // in the database name makes that mistake impossible rather than unlikely.
+  const database = new URL(url).pathname.replace(/^\//, "");
+  if (!database.includes("test")) {
+    throw new Error(
+      `Refusing to run: the test database name must contain "test" (got "${database}").\n` +
+        `These tests TRUNCATE every table.`,
+    );
+  }
+
+  return url;
+}

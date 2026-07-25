@@ -1,0 +1,50 @@
+// ---------------------------------------------------------------------------
+// Global administrative audit trail. Complements — does not replace — the
+// domain ledgers (StockMovement / AccountTransaction / CreditEntry), which
+// remain the financial record. This table answers "who changed this row, when,
+// from what, to what" for everything else, plus auth events and denials.
+//
+// Append-only BY CONVENTION: no code path updates or deletes a row except the
+// retention job. Written by lib/command.ts inside the same transaction as the
+// change it describes.
+// ---------------------------------------------------------------------------
+
+enum AuditResult {
+  OK
+  FORBIDDEN
+  ERROR
+}
+
+model AuditLog {
+  id String   @id @default(cuid())
+  at DateTime @default(now())
+
+  // Actor. userId is nullable + SetNull so deleting a user never deletes history;
+  // userEmail/userName are denormalized snapshots that survive it.
+  userId    String?
+  userEmail String?
+  userName  String?
+  user      User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  action     String // "product.update", "role.grant", "auth.login.failed"
+  entityType String? // "Product"
+  entityId   String?
+  entityRef  String? // "P0042" — what a human searches for
+
+  result AuditResult @default(OK)
+  error  String? // error name + message when result = ERROR
+
+  before Json? // changed fields only, pre-image
+  after  Json? // changed fields only, post-image
+  meta   Json? // permission key on denial, amounts, counts, import batch id…
+
+  ip        String?
+  userAgent String?
+  requestId String?
+
+  @@index([at(sort: Desc)])
+  @@index([entityType, entityId, at(sort: Desc)]) // the per-entity Activity tab
+  @@index([userId, at(sort: Desc)])
+  @@index([action, at(sort: Desc)])
+  @@index([result, at(sort: Desc)]) // "show me all denials"
+}

@@ -2,8 +2,10 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getAccountOptions } from "@/modules/banking/queries";
 import { TransferForm } from "@/modules/banking/components/transfer-form";
+import { guardPage } from "@/lib/rbac/guard";
 
 export default async function NewTransferPage() {
+  await guardPage("banking:transfer");
   const accounts = await getAccountOptions();
   const locale = await getLocale();
   const t = (await getDictionary(locale)).banking.transfer;
