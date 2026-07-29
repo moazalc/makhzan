@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { Badge } from "@/components/ui/badge";
-import { formatNumber } from "@/lib/format";
+import { formatNumber, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { MovementRow } from "./service";
@@ -43,6 +43,8 @@ export function movementColumns({
           }).format(row.createdAt)}
         </span>
       ),
+      exportValue: (row) => row.createdAt,
+      exportFormat: "datetime",
     },
     {
       id: "product",
@@ -53,6 +55,7 @@ export function movementColumns({
           {row.product.label}
         </Link>
       ),
+      exportValue: (row) => `${row.product.ref} ${row.product.label}`,
     },
   ];
 
@@ -68,6 +71,7 @@ export function movementColumns({
           {row.warehouse.name}
         </Link>
       ),
+      exportValue: (row) => row.warehouse.name,
     });
   }
 
@@ -80,6 +84,7 @@ export function movementColumns({
           {typeLabel(row.type, locale)}
         </Badge>
       ),
+      exportValue: (row, { locale }) => typeLabel(row.type, locale),
     },
     {
       id: "delta",
@@ -102,6 +107,10 @@ export function movementColumns({
           </span>
         );
       },
+      // The sign is data, not decoration: it is what makes an OUT movement an
+      // OUT movement, so the export keeps the raw signed number.
+      exportValue: (row) => decimalToNumber(row.qtyDelta),
+      exportFormat: "number",
     },
     {
       id: "after",
@@ -112,6 +121,8 @@ export function movementColumns({
           {formatNumber(row.qtyAfter, locale, { maximumFractionDigits: 3 })}
         </span>
       ),
+      exportValue: (row) => decimalToNumber(row.qtyAfter),
+      exportFormat: "number",
     },
     {
       id: "reason",
@@ -119,6 +130,7 @@ export function movementColumns({
       cell: (row) => (
         <span className="text-xs text-muted-foreground">{row.reason ?? "—"}</span>
       ),
+      exportValue: (row) => row.reason,
     },
   );
 

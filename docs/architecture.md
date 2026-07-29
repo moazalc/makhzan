@@ -202,6 +202,8 @@ UserRole    userId, roleId                   (a user has a role; start with one 
 
 **Generic table:** one `<DataTable>` in `components/data-table/` implements sort/filter/paginate UI and simply reflects the URL. Every module's list view reuses it with a column config. This is the primary "dynamic" surface.
 
+**Export falls out of the same contract.** Because list state lives in the URL and every list funnels through `parseListParams` → `service.list*()`, `/api/export/[resource]` parses the *same* searchParams and calls the *same* query — so a CSV/XLSX download is exactly what the user is looking at, filters and sort included, with no second query per resource. A column becomes exportable by declaring `exportValue` beside its `cell` (`cell` returns a `ReactNode`, useless to a spreadsheet); the catalog lives in `lib/export/registry.ts`, and a list page opts in with `export={{ resource }}`.
+
 ## 9. UI, i18n & RTL
 
 - **shadcn/ui on Base UI** primitives (not Radix). Base UI has first-class RTL support.
@@ -348,9 +350,71 @@ and `/settings`, enforced by `tests/rbac/guard-pages.test.ts`. Still
 presentation, not security — it only decides whether a denial renders the 403
 card or the generic "try again" boundary.
 
-## 18. Open / upcoming decisions
+## 18. Settings, configuration & per-user preferences (implemented)
 
-- Whether a user may hold **multiple roles** eventually — the `UserRole` join already supports many-to-many; the UI assigns one.
+Shipped 2026-07-27 (spec §4). Turns three kinds of buried decision — a hardcoded
+business rule, a duplicated numbering helper, a cookie-only preference — into
+data with a screen in front of it.
+
+**Settings is a module like any other.** `modules/settings/nav.ts` is registered
+last in `lib/navigation.ts` (administration, not daily work, so it sits at the
+end of the topbar). `/settings` is a hub **generated from that same descriptor**,
+not hand-written JSX: a new settings page is one entry and appears in both the
+sidebar and the hub. It is intentionally not `guardPage`d — it renders only the
+cards the viewer can open, so someone with no settings permissions sees an empty
+state rather than a denial from a page that denies nothing.
+
+**`AppSettings` is a policy singleton** (id `"app"`), the sibling of
+`Organization`, which holds *identity*. `getSettings()` is `cache()`d and
+carries **no `enforce()`**: it is called from inside `applyMovement` and
+`postTransaction`, and gating it would mean a clerk's own movement can't read
+the rule that governs it. The page and the write are gated instead.
+`DEFAULT_SETTINGS` mirrors the schema defaults so an unseeded database never
+changes behaviour — the path every test runs, since `resetDb()` leaves no row.
+
+Two rules that were literals are now policy: `allowNegativeStock` and
+`allowOverdraft`. The **schema still permits** negative stock and sub-floor
+balances — corrections must always be writable (§13, §14) — the flags govern the
+guard, not the column.
+
+**`lib/sequences.ts` + `lib/sequence.ts` are the only document numbering.**
+`nextRef` existed twice and `peekNext*Ref` three times, all `max(ref) + 1`. That
+raced (two concurrent creates computed the same number; the `@unique` turned it
+into a failed save) and it was **already wrong on real data**: text sorting puts
+a hand-typed `A-REFUND-DEMO` after `A0003`, and stripping its non-digits yields
+`A0001`, a ref that exists. Now one locked counter row per series, taken with
+`SELECT … FOR UPDATE` inside the caller's transaction. The catalog is an
+`as const` map mirrored into `DocumentSequence` — the `lib/rbac/permissions.ts`
+pattern — split across two files because the allocator needs `server-only` while
+the seed script and the numbering form's live preview do not. Counters seed
+themselves from existing documents on first use, so a database that never ran
+`seed-sequences.ts` still cannot reissue a number. `nextValue` is **not editable
+in the UI**: rewinding it duplicates invoice numbers, which is a legal problem
+rather than a UX one.
+
+**`UserPreference`** puts locale and theme somewhere that survives a new device.
+The cookie stays the fast path (it is read in the root layout on every request);
+resolution is cookie → `UserPreference` → `AppSettings` → hardcoded default, and
+a successful sign-in mirrors the stored preference back into the cookie.
+`lib/preferences.ts` talks to Prisma directly rather than through
+`modules/settings/service.ts`, which would have dragged `lib/command` and the
+audit machinery under `lib/i18n/locale.ts`.
+
+**Multi-role is UI-only**, as predicted: `UserRole` was always many-to-many and
+`getCurrentUser` already unioned permissions across roles. The users list shows
+read-only chips (an in-cell picker for several roles would have to be a popover
+in a table cell) and assignment moved to the user's page. Role changes audit
+role **names**, not ids, so the record survives a rename; `setRoles` runs in the
+caller's transaction with an explicit `writeAudit` rather than as a `command()`,
+because roles must land atomically with the name/email change beside them.
+
+**Active sessions** on `/profile` revoke through Better Auth's own endpoints,
+which are already in `lib/auth.ts`'s `BEFORE_ACTIONS` — so each revoke lands in
+the audit log. Deleting `Session` rows directly would be invisible to both the
+library's caches and the trail.
+
+## 19. Open / upcoming decisions
+
 - **Reporting / analytics module** — not built. Now **unblocked** (all operational modules exist); the dashboard uses on-the-fly grouped queries, and the open question is when hot reports justify materialized views. This is the next major build.
 - Whether `company`/manufacturer should later relate to a **vendor** (`ThirdParty`) instead of standing alone.
 ```
@@ -371,4 +435,5 @@ card or the generic "try again" boundary.
 | Warehouses | Ledger pattern (immutable movements + denormalized StockLevel + `applyMovement`); negative stock blocked in service; global per-product thresholds; transfers Option A; nested under Products |
 | Invoices | Two-directional (SALE/PURCHASE); sales Order→Invoice→Delivery→Payment + credit notes, purchases PO→Receipt→VendorInvoice→Payment + landed costs; stock moves at delivery; status/paid derived from allocations; multi-invoice payment; `(print)` route group |
 | Dashboard | Server Component of permission-gated widgets; money KPIs per-currency (never totalled); low-stock + unpaid-invoice + activity feeds via cheap grouped queries |
+| Settings & preferences | `AppSettings` policy singleton read through an ungated `cache()`d `getSettings()`; `allowNegativeStock`/`allowOverdraft` drive the stock and cash guards; one locked `DocumentSequence` counter per series replaces every `max(ref)+1` helper; `UserPreference` under the locale/theme cookie; multi-role assignment; active-session revocation on `/profile` |
 | Commands & audit | `lib/command.ts` seam (permission → tx → handler → audit row in the same tx → post-commit events), adopted incrementally; `AuditLog` complements the domain ledgers, minimal diffs, redacted values, fixed action vocabulary; auth events + denials recorded; `/settings/audit` + per-entity Activity card |

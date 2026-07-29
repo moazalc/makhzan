@@ -63,6 +63,7 @@ export default async function AuditPage({
         sort={params.sort}
         searchValue={params.q}
         filters={defs}
+        export={{ resource: "audit" }}
         getRowId={(row) => row.id}
       />
     </div>

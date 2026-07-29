@@ -1,0 +1,70 @@
+import "server-only";
+import { cache } from "react";
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/rbac/session";
+import { defaultLocale, isLocale, type Locale } from "@/lib/i18n/config";
+import { defaultTheme, isTheme, type Theme } from "@/lib/theme/config";
+
+// ---------------------------------------------------------------------------
+// Locale/theme resolution below the cookie (spec §4.4).
+//
+//   cookie → UserPreference → AppSettings → hardcoded default
+//
+// The cookie is the fast path and stays first: it is read in the root layout on
+// every request, and a database round-trip there would tax every page for a
+// value that changes about twice a year. This module is only consulted when
+// there is NO cookie — a new device, or a cleared browser — which is exactly
+// the case that used to silently fall back to English.
+//
+// Deliberately talks to Prisma directly instead of calling
+// modules/settings/service.getSettings(): that module imports lib/command,
+// which imports the audit and event machinery, and lib/i18n/locale.ts sits far
+// enough underneath all of it that the import cycle is a real risk. Two
+// columns' worth of duplication is the cheaper trade.
+// ---------------------------------------------------------------------------
+
+type Fallbacks = { locale: Locale; theme: Theme };
+
+/**
+ * cache()d per request: the layout asks for the locale and the theme
+ * separately, and neither should cost its own pair of queries.
+ */
+const resolveFallbacks = cache(async (): Promise<Fallbacks> => {
+  const user = await getCurrentUser();
+
+  const [preference, settings] = await Promise.all([
+    user
+      ? prisma.userPreference.findUnique({
+          where: { userId: user.id },
+          select: { locale: true, theme: true },
+        })
+      : null,
+    prisma.appSettings.findUnique({
+      where: { id: "app" },
+      select: { defaultLocale: true, defaultTheme: true },
+    }),
+  ]);
+
+  return {
+    locale: firstLocale(preference?.locale, settings?.defaultLocale),
+    theme: firstTheme(preference?.theme, settings?.defaultTheme),
+  };
+});
+
+export async function preferredLocale(): Promise<Locale> {
+  return (await resolveFallbacks()).locale;
+}
+
+export async function preferredTheme(): Promise<Theme> {
+  return (await resolveFallbacks()).theme;
+}
+
+function firstLocale(...values: (string | null | undefined)[]): Locale {
+  for (const value of values) if (isLocale(value)) return value;
+  return defaultLocale;
+}
+
+function firstTheme(...values: (string | null | undefined)[]): Theme {
+  for (const value of values) if (isTheme(value)) return value;
+  return defaultTheme;
+}

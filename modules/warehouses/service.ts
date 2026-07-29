@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { getSettings } from "@/modules/settings/service";
+import { nextRef, peekRef } from "@/lib/sequence";
 import type {
   WarehouseInput,
   ReceiveStockInput,
@@ -94,17 +96,13 @@ export async function listWarehouseOptions() {
 // Next auto ref, exposed so the create form can pre-fill (and stay editable).
 export async function peekNextWarehouseRef(): Promise<string> {
   await enforce("warehouses:create");
-  const last = await prisma.warehouse.findFirst({
-    orderBy: { ref: "desc" },
-    select: { ref: true },
-  });
-  return computeNextRef("W", last?.ref);
+  return peekRef("warehouse");
 }
 
 export async function createWarehouse(input: WarehouseInput) {
   await enforce("warehouses:create");
   return prisma.$transaction(async (tx) => {
-    const ref = input.ref?.trim() ? input.ref.trim() : await nextWarehouseRef(tx);
+    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "warehouse");
     // At most one default warehouse — clear the others when this one claims it.
     if (input.isDefault) {
       await tx.warehouse.updateMany({ where: { isDefault: true }, data: { isDefault: false } });
@@ -421,7 +419,14 @@ export async function applyMovement(tx: Prisma.TransactionClient, args: Movement
   });
   const current = level?.quantity ?? new Prisma.Decimal(0);
   const qtyAfter = current.plus(args.qtyDelta);
-  if (qtyAfter.lessThan(0)) throw new StockError("INSUFFICIENT_STOCK");
+  // Policy, not schema (spec §4.2). The column still accepts negatives —
+  // corrections must always be writable — but by default a movement that would
+  // drive stock below zero is refused. An owner who sells before the paperwork
+  // catches up turns `allowNegativeStock` on in /settings/preferences.
+  if (qtyAfter.lessThan(0)) {
+    const settings = await getSettings();
+    if (!settings.allowNegativeStock) throw new StockError("INSUFFICIENT_STOCK");
+  }
 
   await tx.stockLevel.upsert({
     where: { productId_warehouseId: { productId: args.productId, warehouseId: args.warehouseId } },
@@ -494,7 +499,7 @@ export async function createTransfer(input: TransferInput) {
   const user = await getCurrentUser();
 
   return prisma.$transaction(async (tx) => {
-    const ref = input.ref?.trim() ? input.ref.trim() : await nextTransferRef(tx);
+    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "stock-transfer");
     const transfer = await tx.stockTransfer.create({
       data: {
         ref,
@@ -538,32 +543,6 @@ export async function createTransfer(input: TransferInput) {
 
     return transfer;
   });
-}
-
-// --- Ref generation ---------------------------------------------------------
-
-// Sequential human ref (e.g. W0001 / T0001), zero-padded to 4 so a lexicographic
-// max equals the numeric max. Runs inside the create transaction; the `@unique`
-// on `ref` is the backstop against a race.
-function computeNextRef(prefix: string, last: string | null | undefined): string {
-  const n = last ? parseInt(last.replace(/\D/g, ""), 10) || 0 : 0;
-  return `${prefix}${String(n + 1).padStart(4, "0")}`;
-}
-
-async function nextWarehouseRef(tx: Prisma.TransactionClient): Promise<string> {
-  const last = await tx.warehouse.findFirst({
-    orderBy: { ref: "desc" },
-    select: { ref: true },
-  });
-  return computeNextRef("W", last?.ref);
-}
-
-async function nextTransferRef(tx: Prisma.TransactionClient): Promise<string> {
-  const last = await tx.stockTransfer.findFirst({
-    orderBy: { ref: "desc" },
-    select: { ref: true },
-  });
-  return computeNextRef("T", last?.ref);
 }
 
 // ---------------------------------------------------------------------------

@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { EXPORTABLES } from "@/lib/export/registry";
+import { exportableColumns } from "@/lib/export/types";
+import { PERMISSION_KEYS } from "@/lib/rbac/permissions";
+
+// ---------------------------------------------------------------------------
+// Structural checks on the catalog. These are cheap and they catch the two ways
+// this file rots: a resource wired to a permission that no longer exists, and a
+// resource whose columns all lost their `exportValue` (which would ship an
+// empty-but-successful download — the failure mode nobody notices).
+// ---------------------------------------------------------------------------
+
+const entries = Object.entries(EXPORTABLES);
+
+describe("EXPORTABLES", () => {
+  it("covers every list page named in the spec", () => {
+    expect(Object.keys(EXPORTABLES).sort()).toEqual(
+      [
+        "account-transactions",
+        "audit",
+        "credit-balances",
+        "credit-entries",
+        "expenses",
+        "invoices",
+        "loans",
+        "payslips",
+        "products",
+        "purchase-invoices",
+        "stock-levels",
+        "stock-movements",
+        "third-parties",
+      ].sort(),
+    );
+  });
+
+  it.each(entries)("%s: key matches its map slot", (slot, resource) => {
+    expect(resource.key).toBe(slot);
+  });
+
+  it.each(entries)("%s: names a permission that exists", (_slot, resource) => {
+    expect(PERMISSION_KEYS).toContain(resource.permission);
+  });
+
+  it.each(entries)("%s: is titled in both locales", (_slot, resource) => {
+    expect(resource.title.en.length).toBeGreaterThan(0);
+    expect(resource.title.ar.length).toBeGreaterThan(0);
+  });
+
+  it.each(entries)("%s: has at least one exportable column", async (_slot, resource) => {
+    const columns = exportableColumns(await resource.columns({}));
+    expect(columns.length).toBeGreaterThan(0);
+  });
+
+  it.each(entries)("%s: every exported column is headed in both locales", async (
+    _slot,
+    resource,
+  ) => {
+    for (const column of exportableColumns(await resource.columns({}))) {
+      expect(column.header.en, column.id).toBeTruthy();
+      expect(column.header.ar, column.id).toBeTruthy();
+    }
+  });
+
+  it.each(entries)("%s: column ids are unique within the file", async (_slot, resource) => {
+    const ids = exportableColumns(await resource.columns({})).map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("sorts only by fields its list actually allows", () => {
+    for (const [slot, resource] of entries) {
+      if (!resource.defaultSort) continue;
+      // A default outside the allowlist would silently be dropped by
+      // parseListParams, so the export would order differently from the page.
+      expect(resource.sortable, slot).toContain(resource.defaultSort.field);
+    }
+  });
+});

@@ -5,17 +5,14 @@ import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { Locale } from "@/lib/i18n/config";
 import type { UserRow } from "./users-service";
-import { UserRoleSelect } from "./components/user-role-select";
 import { UserRowActions } from "./components/user-row-actions";
 
 const dict: Record<Locale, typeof en.users> = { en: en.users, ar: ar.users };
 
 export function userColumns({
-  roles,
   canManage,
   currentUserId,
 }: {
-  roles: { id: string; name: string }[];
   canManage: boolean;
   currentUserId: string;
 }): Column<UserRow>[] {
@@ -54,14 +51,20 @@ export function userColumns({
     {
       id: "role",
       header: { en: en.users.columns.role, ar: ar.users.columns.role },
-      cell: (row) => (
-        <UserRoleSelect
-          userId={row.id}
-          roleId={row.role?.id ?? null}
-          roles={roles}
-          disabled={!canManage}
-        />
-      ),
+      // Chips, not a picker: a user can hold several roles now, and assignment
+      // lives on the user's own page where each role can be seen in full.
+      cell: (row, { locale }) =>
+        row.roles.length > 0 ? (
+          <span className="flex flex-wrap gap-1">
+            {row.roles.map((role) => (
+              <Badge key={role.id} variant="secondary">
+                {role.name}
+              </Badge>
+            ))}
+          </span>
+        ) : (
+          <span className="text-muted-foreground">{dict[locale].noRole}</span>
+        ),
     },
   ];
 

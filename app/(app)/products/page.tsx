@@ -68,6 +68,7 @@ export default async function ProductsPage({
         searchValue={params.q}
         getRowId={(row) => row.id}
         filters={filterDefs}
+        export={{ resource: "products" }}
         toolbar={
           canCreate ? (
             <Link href="/products/new" className={cn(buttonVariants({ size: "sm" }))}>

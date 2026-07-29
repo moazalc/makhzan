@@ -5,7 +5,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import { DataTable } from "@/components/data-table/data-table";
 import { buttonVariants } from "@/components/ui/button";
-import { getUsers, getAssignableRoles } from "@/modules/rbac/queries";
+import { getUsers } from "@/modules/rbac/queries";
 import { USER_SORTABLE } from "@/modules/rbac/users-service";
 import { userColumns } from "@/modules/rbac/users-columns";
 import { can } from "@/lib/rbac/access";
@@ -26,7 +26,6 @@ export default async function UsersPage({
   });
 
   const { rows, total } = await getUsers(params);
-  const roles = await getAssignableRoles();
 
   const currentUser = await getCurrentUser();
   const canManage = can(currentUser, "users:manage");
@@ -44,7 +43,6 @@ export default async function UsersPage({
 
       <DataTable
         columns={userColumns({
-          roles,
           canManage,
           currentUserId: currentUser?.id ?? "",
         })}

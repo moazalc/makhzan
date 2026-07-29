@@ -3,6 +3,7 @@ import { Prisma, type ProductNature, type BoxType } from "@/lib/generated/prisma
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
+import { nextRef, peekRef } from "@/lib/sequence";
 import type { ProductInput, CategoryInput, ManufacturerInput } from "./schema";
 
 // Columns the list may be sorted by (see the sort allowlist contract in §8).
@@ -98,17 +99,13 @@ export async function getProductStats() {
 // Next auto ref, exposed so the create form can pre-fill (and stay editable).
 export async function peekNextProductRef(): Promise<string> {
   await enforce("products:create");
-  const last = await prisma.product.findFirst({
-    orderBy: { ref: "desc" },
-    select: { ref: true },
-  });
-  return computeNextRef(last?.ref);
+  return peekRef("product");
 }
 
 export async function createProduct(input: ProductInput) {
   await enforce("products:create");
   return prisma.$transaction(async (tx) => {
-    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx);
+    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "product");
     return tx.product.create({
       data: {
         ref,
@@ -194,22 +191,6 @@ function toData(input: ProductInput) {
     notePublic: input.notePublic ?? null,
     notePrivate: input.notePrivate ?? null,
   };
-}
-
-// Sequential human ref (P0001, P0002, …), zero-padded to 4 so a lexicographic
-// max equals the numeric max. Runs inside the create transaction; the `@unique`
-// on `ref` is the backstop against a race.
-function computeNextRef(last: string | null | undefined): string {
-  const n = last ? parseInt(last.replace(/\D/g, ""), 10) || 0 : 0;
-  return `P${String(n + 1).padStart(4, "0")}`;
-}
-
-async function nextRef(tx: Prisma.TransactionClient): Promise<string> {
-  const last = await tx.product.findFirst({
-    orderBy: { ref: "desc" },
-    select: { ref: true },
-  });
-  return computeNextRef(last?.ref);
 }
 
 // --- Categories (hierarchical) ----------------------------------------------

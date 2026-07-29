@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { ProductListRow } from "./service";
@@ -18,6 +18,7 @@ export const productColumns: Column<ProductListRow>[] = [
     header: header("ref"),
     sortable: true,
     cell: (row) => <span className="font-mono text-xs">{row.ref}</span>,
+    exportValue: (row) => row.ref,
   },
   {
     id: "label",
@@ -28,6 +29,7 @@ export const productColumns: Column<ProductListRow>[] = [
         {row.label}
       </Link>
     ),
+    exportValue: (row) => row.label,
   },
   {
     id: "alternativeNumber",
@@ -35,6 +37,7 @@ export const productColumns: Column<ProductListRow>[] = [
     cell: (row) => (
       <span className="font-mono text-xs">{row.alternativeNumber ?? "—"}</span>
     ),
+    exportValue: (row) => row.alternativeNumber,
   },
   {
     id: "oemNumber",
@@ -42,16 +45,19 @@ export const productColumns: Column<ProductListRow>[] = [
     cell: (row) => (
       <span className="font-mono text-xs">{row.oemNumber ?? "—"}</span>
     ),
+    exportValue: (row) => row.oemNumber,
   },
   {
     id: "manufacturer",
     header: header("manufacturer"),
     cell: (row) => row.manufacturer?.name ?? "—",
+    exportValue: (row) => row.manufacturer?.name ?? null,
   },
   {
     id: "carName",
     header: header("carName"),
     cell: (row) => row.carName ?? "—",
+    exportValue: (row) => row.carName,
   },
   {
     id: "sellPrice",
@@ -63,6 +69,8 @@ export const productColumns: Column<ProductListRow>[] = [
         {formatMoney(row.sellPrice, row.currency, locale)}
       </span>
     ),
+    exportValue: (row) => decimalToNumber(row.sellPrice),
+    exportFormat: "money",
   },
   {
     id: "retailPrice",
@@ -74,6 +82,8 @@ export const productColumns: Column<ProductListRow>[] = [
         {formatMoney(row.retailPrice, row.currency, locale)}
       </span>
     ),
+    exportValue: (row) => decimalToNumber(row.retailPrice),
+    exportFormat: "money",
   },
   {
     id: "actions",

@@ -14,8 +14,10 @@ import { guardPage } from "@/lib/rbac/guard";
 
 // Decimal → number for display arithmetic (values are 2dp money / 3dp qty).
 const n = (d: { toString(): string }) => Number(d.toString());
-const lineTotal = (q: number, price: number, disc: number, tax: number) =>
-  q * price * (1 - disc / 100) * (1 + tax / 100);
+// `docDisc` is the whole-order discount, which multiplies every line on top of
+// the line's own discount — the same shape as `lineAmounts` in the service.
+const lineTotal = (q: number, price: number, disc: number, tax: number, docDisc: number) =>
+  q * price * (1 - disc / 100) * (1 - docDisc / 100) * (1 + tax / 100);
 
 export default async function OrderDetailPage({
   params,
@@ -34,8 +36,14 @@ export default async function OrderDetailPage({
   const dict = await getDictionary(locale);
   const t = dict.invoices.orderDetail;
 
+  const docDiscountPct = n(order.discountPct);
+  // Pre-discount, so the header discount can be shown as the money it takes off.
+  const gross = order.lines.reduce(
+    (s, l) => s + lineTotal(n(l.quantity), n(l.unitPrice), n(l.discountPct), n(l.taxRate), 0),
+    0,
+  );
   const grand = order.lines.reduce(
-    (s, l) => s + lineTotal(n(l.quantity), n(l.unitPrice), n(l.discountPct), n(l.taxRate)),
+    (s, l) => s + lineTotal(n(l.quantity), n(l.unitPrice), n(l.discountPct), n(l.taxRate), docDiscountPct),
     0,
   );
 
@@ -74,6 +82,15 @@ export default async function OrderDetailPage({
           label={t.date}
           value={new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(order.date)}
         />
+        {docDiscountPct > 0 && (
+          <>
+            <Stat label={t.linesTotal} value={formatMoney(gross, order.currency, locale)} />
+            <Stat
+              label={`${t.discount} (${docDiscountPct}%)`}
+              value={`−${formatMoney(gross - grand, order.currency, locale)}`}
+            />
+          </>
+        )}
         <Stat label={t.total} value={formatMoney(grand, order.currency, locale)} />
       </div>
 
@@ -101,7 +118,7 @@ export default async function OrderDetailPage({
                 <td className="px-3 py-2 text-end tabular-nums">{n(l.taxRate)}%</td>
                 <td className="px-3 py-2 text-end tabular-nums">
                   {formatMoney(
-                    lineTotal(n(l.quantity), n(l.unitPrice), n(l.discountPct), n(l.taxRate)),
+                    lineTotal(n(l.quantity), n(l.unitPrice), n(l.discountPct), n(l.taxRate), docDiscountPct),
                     order.currency,
                     locale,
                   )}

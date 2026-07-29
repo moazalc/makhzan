@@ -13,6 +13,7 @@ import {
   DialogFooter,
   DialogClose,
 } from "@/components/ui/dialog";
+import { AmountField } from "@/components/ui/amount-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,8 +44,16 @@ export function PayLandedCostDialog({
   const action = payLandedCostAction.bind(null, landedCostId, invoiceId);
   const [open, setOpen] = useState(false);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const [amount, setAmount] = useState(remaining);
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
+
+  // Freight is routinely paid in instalments, so each open starts from what's
+  // still owed on the document rather than from the last typed figure.
+  const handleOpenChange = (next: boolean) => {
+    if (next) setAmount(remaining);
+    setOpen(next);
+  };
 
   useEffect(() => {
     if (state.ok && !handled.current) {
@@ -66,7 +75,7 @@ export function PayLandedCostDialog({
   const formError = err("_form");
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger render={<Button size="sm" variant="outline" />}>
         <HandCoins />
         {t.pay}
@@ -83,21 +92,15 @@ export function PayLandedCostDialog({
             </p>
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="lcp-amount">
-              {t.payAmount} ({currency})
-            </Label>
-            <Input
-              id="lcp-amount"
-              name="amount"
-              type="text"
-              inputMode="decimal"
-              className="text-end tabular-nums"
-              autoComplete="off"
-              defaultValue={remaining}
-            />
-            {err("amount") && <p className="text-sm text-destructive">{err("amount")}</p>}
-          </div>
+          <AmountField
+            id="lcp-amount"
+            name="amount"
+            label={`${t.payAmount} (${currency})`}
+            full={remaining}
+            value={amount}
+            onValueChange={setAmount}
+            error={err("amount")}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="lcp-account">{t.payAccount}</Label>

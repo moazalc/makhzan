@@ -13,8 +13,9 @@
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
     "seed": "tsx prisma/seed.ts",
-    "db:seed": "tsx prisma/seed.ts && tsx prisma/seed-rbac.ts && tsx prisma/seed-third-parties.ts && tsx prisma/seed-products.ts",
+    "db:seed": "tsx prisma/seed.ts && tsx prisma/seed-rbac.ts && tsx prisma/seed-third-parties.ts && tsx prisma/seed-products.ts && tsx prisma/seed-sequences.ts",
     "db:seed:rbac": "tsx prisma/seed-rbac.ts",
+    "db:seed:sequences": "tsx prisma/seed-sequences.ts",
     "db:seed:third-parties": "tsx prisma/seed-third-parties.ts",
     "db:seed:products": "tsx prisma/seed-products.ts"
   },
@@ -25,6 +26,7 @@
     "better-auth": "^1.6.23",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "exceljs": "^4.4.0",
     "lucide-react": "^1.24.0",
     "next": "16.2.10",
     "react": "19.2.4",

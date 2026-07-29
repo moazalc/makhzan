@@ -30,3 +30,13 @@ export function accessChecker(
   const permissions = new Set(snapshot.permissions);
   return (key) => snapshot.isSuperAdmin || permissions.has(key);
 }
+
+// Same predicate for a Server Component that already holds the Viewer and has
+// no reason to build a snapshot first (the settings hub filters nav entries,
+// whose `permission` is a plain string).
+export function viewerChecker(
+  viewer: Viewer | null | undefined,
+): (key: string) => boolean {
+  if (!viewer) return () => false;
+  return (key) => viewer.isSuperAdmin || viewer.permissions.has(key);
+}

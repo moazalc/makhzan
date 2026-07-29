@@ -1,8 +1,11 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { Ship } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { decimalToString } from "@/lib/format";
 import {
+  getInvoiceLandedCosts,
   getOrderById,
   getReceivables,
   getWarehouseStockForProducts,
@@ -49,6 +52,14 @@ export default async function ReceivePurchaseOrderPage({
   const locale = await getLocale();
   const t = (await getDictionary(locale)).purchases.receive;
 
+  // Receiving is the point of no return for landed costs — they're editable only
+  // until the goods land, because after that the uplift is already baked into
+  // Product.costPrice and every movement written. Warn while it still matters,
+  // and only when there's genuinely nothing recorded yet.
+  const invoiceId = order.invoice?.id ?? null;
+  const landed = invoiceId ? await getInvoiceLandedCosts(invoiceId) : null;
+  const warnLanded = !!invoiceId && !!landed && landed.rows.length === 0 && !landed.locked;
+
   return (
     <div className="max-w-3xl space-y-6">
       <div>
@@ -57,6 +68,19 @@ export default async function ReceivePurchaseOrderPage({
         </h1>
         <p className="text-sm text-muted-foreground">{t.subtitle}</p>
       </div>
+
+      {warnLanded && (
+        <div className="space-y-2 rounded-lg border border-warning/50 bg-warning/10 p-3">
+          <p className="text-sm">{t.landedWarning}</p>
+          <Link
+            href={`/invoices/purchases/${invoiceId}/landed-costs/new`}
+            className="inline-flex items-center gap-1 text-sm font-medium underline-offset-2 hover:underline"
+          >
+            <Ship className="size-4" />
+            {t.landedWarningAction}
+          </Link>
+        </div>
+      )}
       <ReceiptBuilder
         orderId={order.id}
         products={products}

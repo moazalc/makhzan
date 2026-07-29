@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
+import { UserRoleSelect } from "./user-role-select";
 import type { UserFormState } from "../users-actions";
 
 type Action = (
@@ -20,7 +21,7 @@ export type UserInitial = {
   id: string;
   name: string;
   email: string;
-  roleId: string | null;
+  roleIds: string[];
   disabled: boolean;
   isSuperAdmin: boolean;
 };
@@ -83,20 +84,8 @@ export function UserForm({
         </Field>
       )}
 
-      <Field id="roleId" label={t.fields.role}>
-        <select
-          id="roleId"
-          name="roleId"
-          defaultValue={initial?.roleId ?? ""}
-          className="h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          <option value="">{t.noRole}</option>
-          {roles.map((role) => (
-            <option key={role.id} value={role.id}>
-              {role.name}
-            </option>
-          ))}
-        </select>
+      <Field id="roleIds" label={t.fields.roles}>
+        <UserRoleSelect roles={roles} selected={initial?.roleIds ?? []} />
       </Field>
 
       {isEdit && (

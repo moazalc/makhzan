@@ -1,0 +1,412 @@
+import "server-only";
+import {
+  parseFilters,
+  selectedValues,
+  dateBounds,
+} from "@/components/data-table/parse-filters";
+import { decimalToNumber } from "@/lib/format";
+import type { StockMovementType, InvoiceStatus } from "@/lib/generated/prisma/client";
+import type { AuditResult } from "@/lib/generated/prisma/enums";
+
+import { getProducts, getCategoryOptions } from "@/modules/products/queries";
+import { PRODUCT_SORTABLE, type ProductListRow } from "@/modules/products/service";
+import { productColumns } from "@/modules/products/columns";
+import { productFilters } from "@/modules/products/filters";
+
+import { getThirdParties } from "@/modules/third-parties/queries";
+import {
+  THIRD_PARTY_SORTABLE,
+  type ThirdPartyTypeFilter,
+} from "@/modules/third-parties/service";
+import { thirdPartyColumns } from "@/modules/third-parties/columns";
+import { thirdPartyFilters } from "@/modules/third-parties/filters";
+
+import {
+  getStockLevels,
+  getMovements,
+  getWarehouseOptions,
+} from "@/modules/warehouses/queries";
+import { MOVEMENT_SORTABLE, type StockLevelRow } from "@/modules/warehouses/service";
+import { stockColumns } from "@/modules/warehouses/stock-columns";
+import { movementColumns } from "@/modules/warehouses/movement-columns";
+import { movementFilters } from "@/modules/warehouses/filters";
+
+import { getInvoices, getVendorInvoices } from "@/modules/invoices/queries";
+import { INVOICE_SORTABLE, type InvoiceRow } from "@/modules/invoices/service";
+import { invoiceColumns } from "@/modules/invoices/invoice-columns";
+import { vendorInvoiceColumns } from "@/modules/invoices/vendor-invoice-columns";
+import { invoiceFilters } from "@/modules/invoices/filters";
+
+import {
+  getTransactions,
+  getCreditBalances,
+  getAccountCreditSettlements,
+  getExpenses,
+  getExpenseCategories,
+  getLoans,
+  getPayslips,
+} from "@/modules/banking/queries";
+import {
+  TXN_SORTABLE,
+  EXPENSE_SORTABLE,
+  LOAN_SORTABLE,
+  PAYSLIP_SORTABLE,
+  type TransactionRow,
+  type CreditEntryRow,
+  type ExpenseRow,
+  type LoanRow,
+  type PayslipRow,
+} from "@/modules/banking/service";
+import { transactionColumns } from "@/modules/banking/transaction-columns";
+import { creditColumns } from "@/modules/banking/credit-columns";
+import { accountCreditColumns } from "@/modules/banking/account-credit-columns";
+import { expenseColumns } from "@/modules/banking/expense-columns";
+import { loanColumns } from "@/modules/banking/loan-columns";
+import { payslipColumns } from "@/modules/banking/payslip-columns";
+import { expenseFilters, loanFilters } from "@/modules/banking/filters";
+
+import { getAuditLogs, getAuditFilterOptions } from "@/modules/audit/queries";
+import { AUDIT_SORTABLE, type AuditRow } from "@/modules/audit/service";
+import { auditColumns } from "@/modules/audit/columns";
+import { auditFilters } from "@/modules/audit/filters";
+
+import {
+  defineExport,
+  exportOnlyColumn,
+  requireParam,
+  type AnyExportResource,
+} from "./types";
+
+// ---------------------------------------------------------------------------
+// EXPORTABLES — the catalog (spec §5.3).
+//
+// Every entry does the SAME two things its page does, in the same order: parse
+// the URL into filters, then call the module's own list query. Nothing here
+// queries Prisma. That is the property that makes "export exactly what I'm
+// looking at" true rather than aspirational, and it is worth protecting: if a
+// list ever grows a filter, this file changes in exactly one line, next to the
+// page's own.
+//
+// The columns come straight from the page's `*-columns.tsx` array, filtered to
+// those declaring an `exportValue`. Money columns are exported as bare numbers
+// so a spreadsheet can sum them, so most resources append an export-only
+// currency column — otherwise "1200" would be an unanswerable question.
+// ---------------------------------------------------------------------------
+
+const CURRENCY = { en: "Currency", ar: "العملة" };
+
+export const EXPORTABLES: Record<string, AnyExportResource> = {
+  products: defineExport({
+    key: "products",
+    permission: "products:read",
+    title: { en: "Products", ar: "المنتجات" },
+    sortable: PRODUCT_SORTABLE,
+    defaultSort: { field: "createdAt", dir: "desc" },
+    columns: () => [
+      ...productColumns,
+      exportOnlyColumn<ProductListRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
+    ],
+    load: async ({ raw, params }) => {
+      const filters = parseFilters(raw, productFilters(await getCategoryOptions()));
+      return getProducts({
+        ...params,
+        status: filters.status.values[0] === "archived" ? "archived" : "active",
+        category: filters.category.values[0],
+        nature: selectedValues(filters.nature),
+      });
+    },
+  }),
+
+  "third-parties": defineExport({
+    key: "third-parties",
+    permission: "third-parties:read",
+    title: { en: "Third parties", ar: "الأطراف" },
+    sortable: THIRD_PARTY_SORTABLE,
+    defaultSort: { field: "createdAt", dir: "desc" },
+    columns: () => thirdPartyColumns,
+    load: ({ raw, params }) => {
+      const filters = parseFilters(raw, thirdPartyFilters);
+      return getThirdParties({
+        ...params,
+        type: filters.type.values[0] as ThirdPartyTypeFilter,
+        status: filters.status.values[0] === "archived" ? "archived" : "active",
+      });
+    },
+  }),
+
+  // Stock is always read in the context of one warehouse (there is no global
+  // stock page), so `warehouseId` is required rather than optional.
+  "stock-levels": defineExport({
+    key: "stock-levels",
+    permission: "stock:read",
+    title: { en: "Stock levels", ar: "أرصدة المخزون" },
+    sortable: [],
+    columns: () => [
+      // The row-actions column carries no `exportValue`, so the empty warehouse
+      // list it would otherwise need never matters.
+      ...stockColumns({ warehouses: [] }),
+      exportOnlyColumn<StockLevelRow>({
+        id: "warehouse",
+        header: { en: "Warehouse", ar: "المستودع" },
+        exportValue: (row) => row.warehouse.name,
+      }),
+      exportOnlyColumn<StockLevelRow>({
+        id: "currency",
+        header: CURRENCY,
+        exportValue: (row) => row.product.currency,
+      }),
+    ],
+    load: ({ raw, params }) =>
+      getStockLevels({ ...params, warehouseId: requireParam(raw, "warehouseId") }),
+  }),
+
+  "stock-movements": defineExport({
+    key: "stock-movements",
+    permission: "stock:read",
+    title: { en: "Stock movements", ar: "حركات المخزون" },
+    sortable: MOVEMENT_SORTABLE,
+    defaultSort: { field: "createdAt", dir: "desc" },
+    columns: () => movementColumns({ showWarehouse: true }),
+    load: async ({ raw, params }) => {
+      const filters = parseFilters(raw, movementFilters(await getWarehouseOptions()));
+      const { from, to } = dateBounds(filters.date);
+      return getMovements({
+        ...params,
+        type: selectedValues<StockMovementType>(filters.type),
+        // A per-warehouse tab passes its id in the query string; the global
+        // register has the chip instead. Either way it lands here.
+        warehouseId:
+          filters.warehouseId.values[0] ??
+          (Array.isArray(raw.warehouseId) ? raw.warehouseId[0] : raw.warehouseId),
+        dateFrom: from,
+        dateTo: to,
+      });
+    },
+  }),
+
+  invoices: defineExport({
+    key: "invoices",
+    permission: "invoices:read",
+    title: { en: "Invoices", ar: "الفواتير" },
+    sortable: INVOICE_SORTABLE,
+    defaultSort: { field: "createdAt", dir: "desc" },
+    columns: () => [
+      ...invoiceColumns,
+      exportOnlyColumn<InvoiceRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
+    ],
+    load: ({ raw, params }) => {
+      const filters = parseFilters(raw, invoiceFilters);
+      const { from, to } = dateBounds(filters.date);
+      return getInvoices({
+        ...params,
+        status: selectedValues<InvoiceStatus>(filters.status),
+        dateFrom: from,
+        dateTo: to,
+      });
+    },
+  }),
+
+  "purchase-invoices": defineExport({
+    key: "purchase-invoices",
+    permission: "invoices:read",
+    title: { en: "Purchase invoices", ar: "فواتير الشراء" },
+    sortable: INVOICE_SORTABLE,
+    defaultSort: { field: "createdAt", dir: "desc" },
+    columns: () => [
+      ...vendorInvoiceColumns,
+      exportOnlyColumn<InvoiceRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
+    ],
+    load: ({ raw, params }) => {
+      const filters = parseFilters(raw, invoiceFilters);
+      const { from, to } = dateBounds(filters.date);
+      return getVendorInvoices({
+        ...params,
+        status: selectedValues<InvoiceStatus>(filters.status),
+        dateFrom: from,
+        dateTo: to,
+      });
+    },
+  }),
+
+  // The account column is shown even though the page hides it on a single
+  // account's tab: a file that leaves its own scope implicit is a file nobody
+  // can reconcile six months later.
+  "account-transactions": defineExport({
+    key: "account-transactions",
+    permission: "banking:read",
+    title: { en: "Account transactions", ar: "حركات الحساب" },
+    sortable: TXN_SORTABLE,
+    defaultSort: { field: "createdAt", dir: "desc" },
+    columns: () => [
+      ...transactionColumns({ showAccount: true }),
+      exportOnlyColumn<TransactionRow>({
+        id: "currency",
+        header: CURRENCY,
+        exportValue: (row) => row.account.currency,
+      }),
+    ],
+    load: ({ raw, params }) =>
+      getTransactions({ ...params, accountId: requireParam(raw, "accountId") }),
+  }),
+
+  "credit-balances": defineExport({
+    key: "credit-balances",
+    permission: "banking:read",
+    title: { en: "Credit balances", ar: "أرصدة الآجل" },
+    sortable: [],
+    columns: () => creditColumns,
+    load: ({ params }) => getCreditBalances(params),
+  }),
+
+  "credit-entries": defineExport({
+    key: "credit-entries",
+    permission: "banking:read",
+    title: { en: "Credit entries", ar: "حركات الآجل" },
+    sortable: [],
+    columns: () => [
+      ...accountCreditColumns,
+      exportOnlyColumn<CreditEntryRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
+    ],
+    load: ({ raw, params }) =>
+      getAccountCreditSettlements({ ...params, accountId: requireParam(raw, "accountId") }),
+  }),
+
+  expenses: defineExport({
+    key: "expenses",
+    permission: "expenses:manage",
+    title: { en: "Expenses", ar: "المصروفات" },
+    sortable: EXPENSE_SORTABLE,
+    defaultSort: { field: "date", dir: "desc" },
+    columns: () => [
+      ...expenseColumns,
+      exportOnlyColumn<ExpenseRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
+      exportOnlyColumn<ExpenseRow>({
+        id: "paid",
+        header: { en: "Paid", ar: "المدفوع" },
+        exportValue: (row) => decimalToNumber(row.paidAmount),
+        exportFormat: "money",
+      }),
+    ],
+    load: async ({ raw, params }) => {
+      const filters = parseFilters(raw, expenseFilters(await getExpenseCategories()));
+      const { from, to } = dateBounds(filters.date);
+      return getExpenses({
+        ...params,
+        categoryId: filters.categoryId.values[0],
+        status: selectedValues<"UNPAID" | "PARTIAL" | "PAID">(filters.status),
+        dateFrom: from,
+        dateTo: to,
+      });
+    },
+  }),
+
+  loans: defineExport({
+    key: "loans",
+    permission: "loans:manage",
+    title: { en: "Loans", ar: "القروض" },
+    sortable: LOAN_SORTABLE,
+    defaultSort: { field: "createdAt", dir: "desc" },
+    columns: () => [
+      ...loanColumns,
+      exportOnlyColumn<LoanRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
+    ],
+    load: ({ raw, params }) => {
+      const filters = parseFilters(raw, loanFilters);
+      const { from, to } = dateBounds(filters.date);
+      return getLoans({
+        ...params,
+        status: selectedValues<"OPEN" | "SETTLED" | "REVERSED">(filters.status),
+        dateFrom: from,
+        dateTo: to,
+      });
+    },
+  }),
+
+  payslips: defineExport({
+    key: "payslips",
+    permission: "salaries:manage",
+    title: { en: "Payslips", ar: "قسائم الرواتب" },
+    sortable: PAYSLIP_SORTABLE,
+    defaultSort: { field: "createdAt", dir: "desc" },
+    columns: () => [
+      ...payslipColumns(),
+      exportOnlyColumn<PayslipRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
+      exportOnlyColumn<PayslipRow>({
+        id: "paid",
+        header: { en: "Paid", ar: "المدفوع" },
+        exportValue: (row) => decimalToNumber(row.paidAmount),
+        exportFormat: "money",
+      }),
+      exportOnlyColumn<PayslipRow>({
+        id: "advanceDeducted",
+        header: { en: "Advance deducted", ar: "خصم السلف" },
+        exportValue: (row) => decimalToNumber(row.advanceDeducted),
+        exportFormat: "money",
+      }),
+    ],
+    load: ({ params }) => getPayslips(params),
+  }),
+
+  // The one export whose file is deliberately WIDER than its page: the trail is
+  // read outside the app (a dispute, an incident review), where the request id
+  // and the client address are the point.
+  audit: defineExport({
+    key: "audit",
+    permission: "audit:read",
+    title: { en: "Audit log", ar: "سجل التدقيق" },
+    sortable: AUDIT_SORTABLE,
+    defaultSort: { field: "at", dir: "desc" },
+    columns: () => [
+      ...auditColumns,
+      exportOnlyColumn<AuditRow>({
+        id: "userEmailRaw",
+        header: { en: "User email", ar: "بريد المستخدم" },
+        exportValue: (row) => row.userEmail,
+      }),
+      exportOnlyColumn<AuditRow>({
+        id: "actionKey",
+        header: { en: "Action key", ar: "مفتاح الإجراء" },
+        exportValue: (row) => row.action,
+      }),
+      exportOnlyColumn<AuditRow>({
+        id: "entityType",
+        header: { en: "Record type", ar: "نوع السجل" },
+        exportValue: (row) => row.entityType,
+      }),
+      exportOnlyColumn<AuditRow>({
+        id: "ip",
+        header: { en: "IP address", ar: "عنوان IP" },
+        exportValue: (row) => row.ip,
+      }),
+      exportOnlyColumn<AuditRow>({
+        id: "requestId",
+        header: { en: "Request id", ar: "معرف الطلب" },
+        exportValue: (row) => row.requestId,
+      }),
+      exportOnlyColumn<AuditRow>({
+        id: "error",
+        header: { en: "Error", ar: "الخطأ" },
+        exportValue: (row) => row.error,
+      }),
+    ],
+    load: async ({ raw, params }) => {
+      const filters = parseFilters(raw, auditFilters(await getAuditFilterOptions()));
+      const at = dateBounds(filters.at);
+      return getAuditLogs({
+        ...params,
+        action: selectedValues(filters.action),
+        userId: selectedValues(filters.user)?.[0],
+        result: selectedValues<AuditResult>(filters.result),
+        entityType: selectedValues(filters.entity),
+        from: at.from,
+        to: at.to,
+      });
+    },
+  }),
+};
+
+export function findExportable(key: string): AnyExportResource | null {
+  return Object.hasOwn(EXPORTABLES, key) ? EXPORTABLES[key] : null;
+}
+
+export const EXPORT_KEYS = Object.keys(EXPORTABLES);

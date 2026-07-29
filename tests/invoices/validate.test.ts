@@ -92,6 +92,7 @@ describe("invoice validation", () => {
       updateInvoice(invoice.id, {
         customerId: setup.customerId,
         currency: "LYD",
+        discountPct: "0",
         lines: [
           {
             productId: setup.productId,

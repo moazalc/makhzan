@@ -133,6 +133,7 @@ export default async function AccountDetailPage({
           <DataTable
             columns={accountCreditColumns}
             rows={rows as CreditEntryRow[]}
+            export={{ resource: "credit-entries", params: { accountId: record.id } }}
             total={total}
             page={listParams.page}
             pageSize={listParams.pageSize}
@@ -144,6 +145,7 @@ export default async function AccountDetailPage({
           <DataTable
             columns={transactionColumns({ showAccount: false })}
             rows={rows as TransactionRow[]}
+            export={{ resource: "account-transactions", params: { accountId: record.id } }}
             total={total}
             page={listParams.page}
             pageSize={listParams.pageSize}

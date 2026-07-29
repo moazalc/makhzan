@@ -55,6 +55,7 @@ export default async function InvoicesPage({
         searchValue={params.q}
         getRowId={(row) => row.id}
         filters={invoiceFilters}
+        export={{ resource: "invoices" }}
       />
     </div>
   );

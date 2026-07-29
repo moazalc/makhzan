@@ -58,6 +58,15 @@ model Order {
 
   currency Currency // fixed per order, defaulted from the customer
 
+  // A discount on the WHOLE document, on top of whatever each line already
+  // discounts. Not a footer subtraction: it is folded into every line's net (see
+  // `lineAmounts` in service.ts), because the purchase cost basis, the
+  // landed-cost spread and per-line crediting all read line nets and would
+  // otherwise never see it. Lives on the Order as well as the Invoice because
+  // receipts hang off the ORDER and may run before the vendor invoice exists —
+  // an invoice-only field would cost the goods at the undiscounted price.
+  discountPct Decimal @default(0) @db.Decimal(5, 2)
+
   date   DateTime @default(now())
   note   String?
   userId String? // who created it (audit)
@@ -141,6 +150,14 @@ model Invoice {
   customer   ThirdParty @relation("CustomerInvoices", fields: [customerId], references: [id], onDelete: Restrict)
 
   currency Currency
+
+  // Document-wide discount, copied from the order when the invoice is raised and
+  // re-editable while DRAFT. Folded into the line nets, exactly as on Order — so
+  // `subtotal` below is already net of it, and the discount is shown on the
+  // printed document as a DERIVED footer row (pre-discount gross − subtotal)
+  // rather than being stored twice. A credit note inherits it from the invoice
+  // it credits, so a credit reverses at the rate actually charged.
+  discountPct Decimal @default(0) @db.Decimal(5, 2)
 
   // money totals (computed from lines at validation, denormalized onto the row)
   subtotal   Decimal @default(0) @db.Decimal(16, 2) // sum of line nets, pre-tax

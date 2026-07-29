@@ -1,0 +1,231 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import ExcelJS from "exceljs";
+
+// `getLocale()` reads cookies and the audit row reads request headers, neither
+// of which exists outside an HTTP request. This is the only thing stubbed here:
+// the registry, the services, Prisma and Postgres below it are all real, so
+// what this file proves is that a URL in, a correct file out.
+let cookieLocale: string | undefined;
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === "makhzan_locale" && cookieLocale ? { value: cookieLocale } : undefined,
+  }),
+  headers: async () => new Headers({ "x-request-id": "test-request" }),
+}));
+
+const { prisma, resetDb } = await import("../helpers/db");
+const { asSuperAdmin, asUser } = await import("../helpers/auth");
+const { makeProduct } = await import("../helpers/fixtures");
+const { GET } = await import("@/app/api/export/[resource]/route");
+
+function call(resource: string, query = "") {
+  return GET(new Request(`http://localhost/api/export/${resource}${query}`), {
+    params: Promise.resolve({ resource }),
+  });
+}
+
+describe("GET /api/export/[resource]", () => {
+  beforeEach(async () => {
+    await resetDb();
+  });
+
+  it("404s an unknown resource", async () => {
+    await asSuperAdmin();
+    expect((await call("nope")).status).toBe(404);
+  });
+
+  it("400s an unsupported format", async () => {
+    await asSuperAdmin();
+    expect((await call("products", "?format=pdf")).status).toBe(400);
+  });
+
+  it("403s a user holding the resource's :read but not data:export", async () => {
+    // The whole reason `data:export` exists: bulk extraction is grantable
+    // separately from paging through the same list in the UI.
+    await asUser(["products:read"]);
+    expect((await call("products", "?format=csv")).status).toBe(403);
+  });
+
+  it("403s a user holding data:export but not the resource's :read", async () => {
+    await asUser(["data:export"]);
+    expect((await call("products", "?format=csv")).status).toBe(403);
+  });
+
+  it("400s a parent-scoped resource asked for without its parent", async () => {
+    await asSuperAdmin();
+    expect((await call("account-transactions", "?format=csv")).status).toBe(400);
+  });
+
+  it("streams a CSV that opens correctly in Excel and carries Arabic", async () => {
+    await asSuperAdmin();
+    await makeProduct({ ref: "P-EXP-1", label: "مفتاح ربط", sellPrice: "125.5" });
+
+    const response = await call("products", "?format=csv");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toContain("text/csv");
+    expect(response.headers.get("Content-Disposition")).toContain("attachment;");
+    // RFC 5987, so an Arabic file name survives the trip.
+    expect(response.headers.get("Content-Disposition")).toContain("filename*=UTF-8''");
+
+    // Checked on the bytes, not on `text()`: the Fetch decoder strips the BOM,
+    // which is precisely the byte Excel on Windows needs to see.
+    const bytes = new Uint8Array(await response.clone().arrayBuffer());
+    expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+
+    const body = await response.text();
+    expect(body).toContain("P-EXP-1");
+    expect(body).toContain("مفتاح ربط");
+    // Money leaves as a bare number, with its currency in its own column.
+    expect(body).toContain("125.5");
+    expect(body.trimEnd().split("\r\n")).toHaveLength(2);
+  });
+
+  it("reflects the URL's filters, exactly as the page does", async () => {
+    await asSuperAdmin();
+    await makeProduct({ ref: "P-ACTIVE" });
+    await makeProduct({ ref: "P-GONE", status: "ARCHIVED" });
+
+    const active = await (await call("products", "?format=csv")).text();
+    expect(active).toContain("P-ACTIVE");
+    expect(active).not.toContain("P-GONE");
+
+    const archived = await (
+      await call("products", "?format=csv&status=archived")
+    ).text();
+    expect(archived).toContain("P-GONE");
+    expect(archived).not.toContain("P-ACTIVE");
+  });
+
+  it("reflects the URL's search and sort", async () => {
+    await asSuperAdmin();
+    await makeProduct({ ref: "AAA-1", label: "alpha" });
+    await makeProduct({ ref: "BBB-2", label: "beta" });
+
+    const searched = await (
+      await call("products", "?format=csv&q=alpha")
+    ).text();
+    expect(searched).toContain("AAA-1");
+    expect(searched).not.toContain("BBB-2");
+
+    const sorted = await (await call("products", "?format=csv&sort=ref.asc")).text();
+    expect(sorted.indexOf("AAA-1")).toBeLessThan(sorted.indexOf("BBB-2"));
+  });
+
+  it("ignores the page's paging — a file is never one screen", async () => {
+    await asSuperAdmin();
+    for (let i = 0; i < 3; i++) await makeProduct({ ref: `P-PAGE-${i}` });
+
+    const body = await (
+      await call("products", "?format=csv&page=2&pageSize=20")
+    ).text();
+    for (let i = 0; i < 3; i++) expect(body).toContain(`P-PAGE-${i}`);
+  });
+
+  it("reads past the first chunk — the whole list, not the first page of it", async () => {
+    await asSuperAdmin();
+    // One more than EXPORT_CHUNK_SIZE, so the endpoint must fetch a second page.
+    const count = 1_100;
+    await prisma.product.createMany({
+      data: Array.from({ length: count }, (_, i) => ({
+        ref: `P-BULK-${String(i).padStart(5, "0")}`,
+        label: `صنف ${i}`,
+        currency: "LYD",
+      })),
+    });
+
+    const body = await (await call("products", "?format=csv")).text();
+    // Header + one line per product.
+    expect(body.trimEnd().split("\r\n")).toHaveLength(count + 1);
+    expect(body).toContain("P-BULK-00000");
+    expect(body).toContain("P-BULK-01099");
+  });
+
+  it("streams a real XLSX workbook", async () => {
+    await asSuperAdmin();
+    await makeProduct({ ref: "P-XLSX" });
+
+    const response = await call("products", "?format=xlsx");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toContain("spreadsheetml");
+
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    // A .xlsx is a zip: "PK\x03\x04".
+    expect(Array.from(bytes.slice(0, 4))).toEqual([0x50, 0x4b, 0x03, 0x04]);
+    expect(bytes.byteLength).toBeGreaterThan(1000);
+  });
+
+  it("writes an Arabic, right-to-left sheet a spreadsheet can actually read back", async () => {
+    cookieLocale = "ar";
+    try {
+      await asSuperAdmin();
+      await makeProduct({ ref: "P-AR", label: "مفتاح ربط", sellPrice: "125.5" });
+
+      const response = await call("products", "?format=xlsx");
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(await response.arrayBuffer());
+
+      const sheet = workbook.worksheets[0];
+      expect(sheet.name).toBe("المنتجات");
+      expect(sheet.views[0]).toMatchObject({ rightToLeft: true, state: "frozen", ySplit: 1 });
+
+      const header = sheet.getRow(1);
+      expect(header.getCell(1).value).toBe("المرجع");
+      expect(header.font?.bold).toBe(true);
+
+      const first = sheet.getRow(2);
+      expect(first.getCell(1).value).toBe("P-AR");
+      expect(first.getCell(2).value).toBe("مفتاح ربط");
+      // Money arrives as a NUMBER, not "LYD 125.50" — otherwise nothing sums.
+      const price = first.values as unknown[];
+      expect(price).toContain(125.5);
+    } finally {
+      cookieLocale = undefined;
+    }
+  });
+
+  it("writes an export.run audit row — bulk egress is an audit event", async () => {
+    const user = await asSuperAdmin();
+    await makeProduct();
+    await (await call("products", "?format=csv&status=active")).text();
+
+    const rows = await prisma.auditLog.findMany({ where: { action: "export.run" } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].result).toBe("OK");
+    expect(rows[0].userId).toBe(user.id);
+    expect(rows[0].entityRef).toBe("products");
+    expect(rows[0].meta).toMatchObject({
+      resource: "products",
+      format: "csv",
+      rowCount: 1,
+      filters: { status: "active" },
+    });
+  });
+
+  it("records the denial too", async () => {
+    await asUser(["products:read"]);
+    await call("products", "?format=csv");
+
+    const rows = await prisma.auditLog.findMany({ where: { action: "export.run" } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].result).toBe("FORBIDDEN");
+  });
+
+  it("refuses rather than silently truncating above the row cap", async () => {
+    await asSuperAdmin();
+    await makeProduct();
+    await makeProduct();
+
+    const { EXPORTABLES } = await import("@/lib/export/registry");
+    const original = EXPORTABLES.products.maxRows;
+    EXPORTABLES.products.maxRows = 1;
+    try {
+      const response = await call("products", "?format=csv");
+      // A short file that looks complete is the worst outcome; 413 says so.
+      expect(response.status).toBe(413);
+      expect(await response.json()).toMatchObject({ total: 2, maxRows: 1 });
+    } finally {
+      EXPORTABLES.products.maxRows = original;
+    }
+  });
+});

@@ -79,6 +79,10 @@ export function getPurchaseInvoiceById(id: string) {
   return getInvoiceDetail(id);
 }
 
+// Pure, ungated: the money a document's whole-document discount took off. Both
+// detail pages read it so the discount row can never disagree with `subtotal`.
+export { docDiscountAmountOf } from "./service";
+
 export function getCustomerOptions() {
   return listCustomerOptions();
 }

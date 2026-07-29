@@ -73,6 +73,7 @@ export default async function ExpensesPage({
         searchValue={params.q}
         getRowId={(row) => row.id}
         filters={filterDefs}
+        export={{ resource: "expenses" }}
         toolbar={
           canManage ? (
             <ExpenseDialog categories={categories} accounts={accounts} />

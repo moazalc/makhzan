@@ -90,6 +90,9 @@ export const ModelName = {
   Permission: 'Permission',
   RolePermission: 'RolePermission',
   UserRole: 'UserRole',
+  AppSettings: 'AppSettings',
+  DocumentSequence: 'DocumentSequence',
+  UserPreference: 'UserPreference',
   ThirdParty: 'ThirdParty',
   Warehouse: 'Warehouse',
   StockLevel: 'StockLevel',
@@ -432,6 +435,7 @@ export const OrderScalarFieldEnum = {
   status: 'status',
   customerId: 'customerId',
   currency: 'currency',
+  discountPct: 'discountPct',
   date: 'date',
   note: 'note',
   userId: 'userId',
@@ -469,6 +473,7 @@ export const InvoiceScalarFieldEnum = {
   returnToStock: 'returnToStock',
   customerId: 'customerId',
   currency: 'currency',
+  discountPct: 'discountPct',
   subtotal: 'subtotal',
   taxTotal: 'taxTotal',
   total: 'total',
@@ -752,6 +757,64 @@ export const UserRoleScalarFieldEnum = {
 } as const
 
 export type UserRoleScalarFieldEnum = (typeof UserRoleScalarFieldEnum)[keyof typeof UserRoleScalarFieldEnum]
+
+
+export const AppSettingsScalarFieldEnum = {
+  id: 'id',
+  fiscalYearStartMonth: 'fiscalYearStartMonth',
+  defaultTaxRate: 'defaultTaxRate',
+  defaultPaymentTermDays: 'defaultPaymentTermDays',
+  invoiceFooterAr: 'invoiceFooterAr',
+  invoiceFooterEn: 'invoiceFooterEn',
+  showTaxColumn: 'showTaxColumn',
+  documentPaperSize: 'documentPaperSize',
+  allowNegativeStock: 'allowNegativeStock',
+  allowOverdraft: 'allowOverdraft',
+  lowStockAlertEnabled: 'lowStockAlertEnabled',
+  overdueInvoiceAlertDays: 'overdueInvoiceAlertDays',
+  loanDueAlertDays: 'loanDueAlertDays',
+  defaultLocale: 'defaultLocale',
+  defaultTheme: 'defaultTheme',
+  mailEnabled: 'mailEnabled',
+  mailFromName: 'mailFromName',
+  mailFromEmail: 'mailFromEmail',
+  auditRetentionMonths: 'auditRetentionMonths',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AppSettingsScalarFieldEnum = (typeof AppSettingsScalarFieldEnum)[keyof typeof AppSettingsScalarFieldEnum]
+
+
+export const DocumentSequenceScalarFieldEnum = {
+  key: 'key',
+  labelEn: 'labelEn',
+  labelAr: 'labelAr',
+  prefix: 'prefix',
+  padding: 'padding',
+  format: 'format',
+  nextValue: 'nextValue',
+  resetPeriod: 'resetPeriod',
+  periodKey: 'periodKey',
+  updatedAt: 'updatedAt'
+} as const
+
+export type DocumentSequenceScalarFieldEnum = (typeof DocumentSequenceScalarFieldEnum)[keyof typeof DocumentSequenceScalarFieldEnum]
+
+
+export const UserPreferenceScalarFieldEnum = {
+  userId: 'userId',
+  locale: 'locale',
+  theme: 'theme',
+  pageSize: 'pageSize',
+  defaultWarehouseId: 'defaultWarehouseId',
+  defaultBankAccountId: 'defaultBankAccountId',
+  emailDigest: 'emailDigest',
+  notifyChannels: 'notifyChannels',
+  updatedAt: 'updatedAt'
+} as const
+
+export type UserPreferenceScalarFieldEnum = (typeof UserPreferenceScalarFieldEnum)[keyof typeof UserPreferenceScalarFieldEnum]
 
 
 export const ThirdPartyScalarFieldEnum = {

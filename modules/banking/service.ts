@@ -12,6 +12,8 @@ import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { getSettings } from "@/modules/settings/service";
+import { nextRef, peekRef } from "@/lib/sequence";
 import type {
   BankAccountInput,
   TransferInput,
@@ -104,8 +106,13 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
   const balanceAfter = account.balance.plus(args.amountDelta);
   // Hard floor: the الحد الادنى المسموح, or 0 when none is set.
   const floor = account.minAllowed ?? ZERO;
+  // `args.allowNegative` is the per-call escape hatch (loans, corrections);
+  // `allowOverdraft` is the org-wide policy behind it (spec §4.2). Both are
+  // checked lazily, so the settings row is only read on the path that would
+  // otherwise reject.
   if (!args.allowNegative && balanceAfter.lessThan(floor)) {
-    throw new BankError("INSUFFICIENT_FUNDS");
+    const settings = await getSettings();
+    if (!settings.allowOverdraft) throw new BankError("INSUFFICIENT_FUNDS");
   }
 
   await tx.bankAccount.update({
@@ -268,18 +275,14 @@ export async function listCounterpartyOptions() {
 
 export async function peekNextAccountRef(): Promise<string> {
   await enforce("banking:create");
-  const last = await prisma.bankAccount.findFirst({
-    orderBy: { ref: "desc" },
-    select: { ref: true },
-  });
-  return computeNextRef("A", last?.ref);
+  return peekRef("bank-account");
 }
 
 export async function createAccount(input: BankAccountInput) {
   await enforce("banking:create");
   const user = await getCurrentUser();
   return prisma.$transaction(async (tx) => {
-    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "bankAccount", "A");
+    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "bank-account");
     if (input.isDefault) {
       await tx.bankAccount.updateMany({
         where: { isDefault: true },
@@ -493,7 +496,7 @@ export async function createTransfer(input: TransferInput) {
       toAmount = fromAmount.times(rate).toDecimalPlaces(2);
     }
 
-    const ref = await nextRef(tx, "accountTransfer", "X");
+    const ref = await nextRef(tx, "transfer");
     const transfer = await tx.accountTransfer.create({
       data: {
         ref,
@@ -581,7 +584,7 @@ export async function reverseTransfer(id: string) {
     // Realized rate of the mirror: newFrom (= orig.toAmount) * rate = newTo
     // (= orig.fromAmount). Same-currency amounts are equal, so this is 1.
     const rate = original.fromAmount.div(original.toAmount).toDecimalPlaces(8);
-    const ref = await nextRef(tx, "accountTransfer", "X");
+    const ref = await nextRef(tx, "transfer");
     const reversal = await tx.accountTransfer.create({
       data: {
         ref,
@@ -713,7 +716,7 @@ export async function createExpense(input: ExpenseInput) {
     });
     if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
 
-    const ref = await nextRef(tx, "expense", "E");
+    const ref = await nextRef(tx, "expense");
     return tx.expense.create({
       data: {
         ref,
@@ -946,11 +949,7 @@ export async function listUnlinkedUserOptions(currentUserId?: string | null) {
 
 export async function peekNextEmployeeRef(): Promise<string> {
   await enforce("salaries:manage");
-  const last = await prisma.employee.findFirst({
-    orderBy: { ref: "desc" },
-    select: { ref: true },
-  });
-  return computeNextRef("EM", last?.ref);
+  return peekRef("employee");
 }
 
 function toEmployeeData(input: EmployeeInput) {
@@ -968,7 +967,7 @@ function toEmployeeData(input: EmployeeInput) {
 export async function createEmployee(input: EmployeeInput) {
   await enforce("salaries:manage");
   return prisma.$transaction(async (tx) => {
-    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "employee", "EM");
+    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "employee");
     return tx.employee.create({ data: { ref, ...toEmployeeData(input) } });
   });
 }
@@ -1044,7 +1043,7 @@ export async function createAdvance(input: AdvanceInput) {
     if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
     if (account.currency !== employee.currency) throw new BankError("CURRENCY_MISMATCH");
 
-    const ref = await nextRef(tx, "salaryAdvance", "SA");
+    const ref = await nextRef(tx, "salary-advance");
     const advance = await tx.salaryAdvance.create({
       data: {
         ref,
@@ -1093,7 +1092,7 @@ export async function createAdvanceRepayment(input: AdvanceRepaymentInput) {
     if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
     if (account.currency !== employee.currency) throw new BankError("CURRENCY_MISMATCH");
 
-    const ref = await nextRef(tx, "advanceRepayment", "AR");
+    const ref = await nextRef(tx, "advance-repayment");
     const repayment = await tx.advanceRepayment.create({
       data: {
         ref,
@@ -1207,7 +1206,7 @@ export async function createPayslip(input: PayslipInput) {
     if (existing) throw new BankError("PAYSLIP_EXISTS");
 
     const gross = input.grossSalary ? dec(input.grossSalary) : employee.baseSalary;
-    const ref = await nextRef(tx, "payslip", "PS");
+    const ref = await nextRef(tx, "payslip");
     return tx.payslip.create({
       data: {
         ref,
@@ -1258,7 +1257,7 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
       accountId = input.accountId;
     }
 
-    const ref = await nextRef(tx, "salaryPayment", "S");
+    const ref = await nextRef(tx, "salary-payment");
     const payment = await tx.salaryPayment.create({
       data: {
         ref,
@@ -1376,7 +1375,7 @@ export async function createLoan(input: LoanInput) {
       if (account.currency !== input.currency) throw new BankError("CURRENCY_MISMATCH");
     }
 
-    const ref = await nextRef(tx, "loan", "L");
+    const ref = await nextRef(tx, "loan");
     const loan = await tx.loan.create({
       data: {
         ref,
@@ -1621,44 +1620,6 @@ export async function listAccountCreditSettlements(
 }
 
 // ===========================================================================
-// Ref generation (A0001 / X0001 / E0001 / S0001 / L0001)
-// ===========================================================================
-
-function computeNextRef(prefix: string, last: string | null | undefined): string {
-  const n = last ? parseInt(last.replace(/\D/g, ""), 10) || 0 : 0;
-  return `${prefix}${String(n + 1).padStart(4, "0")}`;
-}
-
-// Generic "next ref" for the ref-bearing banking models. The `@unique` on `ref`
-// is the backstop against a race.
-async function nextRef(
-  tx: Prisma.TransactionClient,
-  model:
-    | "bankAccount"
-    | "accountTransfer"
-    | "expense"
-    | "employee"
-    | "salaryAdvance"
-    | "advanceRepayment"
-    | "payslip"
-    | "salaryPayment"
-    | "loan",
-  prefix: string,
-): Promise<string> {
-  // Each delegate shares the same findFirst shape; narrow per model. The cast
-  // goes through `unknown` because the delegate union doesn't structurally
-  // overlap this minimal shape.
-  const last = await (
-    tx[model] as unknown as {
-      findFirst: (args: {
-        orderBy: { ref: "desc" };
-        select: { ref: true };
-      }) => Promise<{ ref: string } | null>;
-    }
-  ).findFirst({ orderBy: { ref: "desc" }, select: { ref: true } });
-  return computeNextRef(prefix, last?.ref);
-}
-
 // ---------------------------------------------------------------------------
 // Dashboard aggregates. Cheap grouped sums for the overview page. Money never
 // crosses currency, so every figure is returned per-currency, never totalled.

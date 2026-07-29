@@ -62,6 +62,7 @@ export default async function LoansPage({
         searchValue={params.q}
         getRowId={(row) => row.id}
         filters={loanFilters}
+        export={{ resource: "loans" }}
         toolbar={
           canManage ? (
             <Link href="/banking/loans/new" className={cn(buttonVariants({ size: "sm" }))}>

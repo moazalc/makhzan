@@ -17,6 +17,18 @@ export function decimalToString(value: DecimalLike): string {
 }
 
 /**
+ * Numeric form of a Decimal, for consumers that need a real number rather than
+ * a rendered string — the spreadsheet exports, above all, where a money cell
+ * must arrive as a number so Excel can sum it. Returns null for empty or
+ * unparseable input, which the writers turn into an empty cell.
+ */
+export function decimalToNumber(value: DecimalLike): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  const n = typeof value === "number" ? value : Number(value.toString());
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
  * Localized number for display. Returns the given `empty` placeholder for
  * null/undefined/unparseable values. Kept locale-aware now; money/currency
  * formatting is deferred (architecture §11).

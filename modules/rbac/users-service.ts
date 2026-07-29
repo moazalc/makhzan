@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { writeAudit } from "@/lib/audit";
+import { getClientInfo, getRequestId } from "@/lib/request-context";
 import type { CreateUserInput, UpdateUserInput } from "./users-schema";
 
 // Sortable columns for the users list (sort allowlist — see architecture §8).
@@ -25,7 +27,8 @@ export type UserRow = {
   email: string;
   isSuperAdmin: boolean;
   disabled: boolean;
-  role: { id: string; name: string } | null;
+  /** All of them: getCurrentUser unions the permissions across every role. */
+  roles: { id: string; name: string }[];
 };
 
 export async function listUsers(
@@ -57,9 +60,8 @@ export async function listUsers(
         email: true,
         isSuperAdmin: true,
         disabled: true,
-        // One role per user for now; take the first if more are ever assigned.
         roles: {
-          take: 1,
+          orderBy: { role: { name: "asc" } },
           select: { role: { select: { id: true, name: true } } },
         },
       },
@@ -73,7 +75,7 @@ export async function listUsers(
     email: u.email,
     isSuperAdmin: u.isSuperAdmin,
     disabled: u.disabled,
-    role: u.roles[0]?.role ?? null,
+    roles: u.roles.map((r) => r.role),
   }));
 
   return { rows, total };
@@ -89,11 +91,11 @@ export async function getUser(id: string) {
       email: true,
       isSuperAdmin: true,
       disabled: true,
-      roles: { take: 1, select: { roleId: true } },
+      roles: { select: { roleId: true } },
     },
   });
   if (!user) return null;
-  return { ...user, roleId: user.roles[0]?.roleId ?? null };
+  return { ...user, roleIds: user.roles.map((r) => r.roleId) };
 }
 
 // Role options for the assignment picker.
@@ -105,17 +107,79 @@ export async function listAssignableRoles() {
   });
 }
 
-// Sets a user's single role (or clears it when roleId is null). Replaces any
-// existing assignment — the UserRole join stays multi-role-ready, but the UI is
-// one-role-per-user for now.
-export async function assignRole(userId: string, roleId: string | null) {
-  await enforce("users:manage");
-  await prisma.$transaction(async (tx) => {
-    await tx.userRole.deleteMany({ where: { userId } });
-    if (roleId) {
-      await tx.userRole.create({ data: { userId, roleId } });
-    }
+/**
+ * Replace a user's role set, and record it. Shared by createUser, updateUser and
+ * the standalone assignment path so all three audit identically.
+ *
+ * Runs inside the caller's transaction rather than being a `command()`: the
+ * roles must land atomically with the name/email/disabled change that comes
+ * with them, and a command opens its own transaction (spec §3.2 — do not nest).
+ * Hence the explicit `writeAudit`, which is the sanctioned escape hatch for a
+ * mutation that isn't on the envelope yet.
+ *
+ * The audit row carries role NAMES, not ids: "who gave the new hire the
+ * Accountant role" has to stay readable after that role is renamed or deleted.
+ * Nothing is written when the set is unchanged — a no-op is not an event.
+ */
+async function setRoles(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  roleIds: string[],
+): Promise<void> {
+  const wanted = [...new Set(roleIds)];
+
+  const existing = await tx.userRole.findMany({
+    where: { userId },
+    select: { roleId: true, role: { select: { name: true } } },
   });
+  const had = new Set(existing.map((r) => r.roleId));
+  const unchanged =
+    had.size === wanted.length && wanted.every((id) => had.has(id));
+  if (unchanged) return;
+
+  await tx.userRole.deleteMany({ where: { userId } });
+  if (wanted.length > 0) {
+    await tx.userRole.createMany({
+      data: wanted.map((roleId) => ({ userId, roleId })),
+    });
+  }
+
+  const after = await tx.role.findMany({
+    where: { id: { in: wanted } },
+    select: { name: true },
+    orderBy: { name: "asc" },
+  });
+  const target = await tx.user.findUnique({
+    where: { id: userId },
+    select: { email: true },
+  });
+
+  const [actor, client, requestId] = await Promise.all([
+    getCurrentUser(),
+    getClientInfo(),
+    getRequestId(),
+  ]);
+
+  await writeAudit(tx, {
+    action: "user.role.assign",
+    entityType: "User",
+    entityId: userId,
+    entityRef: target?.email ?? null,
+    userId: actor?.id ?? null,
+    userEmail: actor?.email ?? null,
+    userName: actor?.name ?? null,
+    before: { roles: existing.map((r) => r.role.name).sort() },
+    after: { roles: after.map((r) => r.name) },
+    ip: client.ip,
+    userAgent: client.userAgent,
+    requestId,
+  });
+}
+
+/** Replace a user's roles from the list UI. */
+export async function assignRoles(userId: string, roleIds: string[]) {
+  await enforce("users:manage");
+  await prisma.$transaction((tx) => setRoles(tx, userId, roleIds));
 }
 
 // Creates a credential (email + password) user, mirroring the seed's account
@@ -124,22 +188,24 @@ export async function createUser(input: CreateUserInput) {
   await enforce("users:manage");
   const userId = randomUUID();
   const passwordHash = await hashPassword(input.password);
-  await prisma.user.create({
-    data: {
-      id: userId,
-      name: input.name,
-      email: input.email,
-      emailVerified: true,
-      accounts: {
-        create: {
-          id: randomUUID(),
-          accountId: userId,
-          providerId: "credential",
-          password: passwordHash,
+  await prisma.$transaction(async (tx) => {
+    await tx.user.create({
+      data: {
+        id: userId,
+        name: input.name,
+        email: input.email,
+        emailVerified: true,
+        accounts: {
+          create: {
+            id: randomUUID(),
+            accountId: userId,
+            providerId: "credential",
+            password: passwordHash,
+          },
         },
       },
-      ...(input.roleId ? { roles: { create: { roleId: input.roleId } } } : {}),
-    },
+    });
+    await setRoles(tx, userId, input.roleIds);
   });
   return { id: userId };
 }
@@ -163,10 +229,7 @@ export async function updateUser(id: string, input: UpdateUserInput) {
       where: { id },
       data: { name: input.name, email: input.email, disabled: input.disabled },
     });
-    await tx.userRole.deleteMany({ where: { userId: id } });
-    if (input.roleId) {
-      await tx.userRole.create({ data: { userId: id, roleId: input.roleId } });
-    }
+    await setRoles(tx, id, input.roleIds);
     if (passwordHash) {
       await tx.account.updateMany({
         where: { userId: id, providerId: "credential" },

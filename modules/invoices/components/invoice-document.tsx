@@ -61,6 +61,7 @@ type Invoice = {
   currency: string;
   date: Date;
   dueDate: Date | null;
+  discountPct: unknown;
   subtotal: unknown;
   taxTotal: unknown;
   total: unknown;
@@ -101,6 +102,14 @@ export function InvoiceDocument({
   // A tax column is noise on the many invoices that carry no tax at all.
   const anyTax = invoice.lines.some((l) => n(l.taxRate) > 0);
   const anyDiscount = invoice.lines.some((l) => n(l.discountPct) > 0);
+  // The whole-document discount, and what the lines summed to before it. Mirrors
+  // `grossBeforeDocDiscount` in the service (rounding each line the same way).
+  const docDiscountPct = n(invoice.discountPct);
+  const grossBeforeDiscount = invoice.lines.reduce(
+    (s, l) =>
+      s + Math.round(n(l.quantity) * n(l.unitPrice) * (1 - n(l.discountPct) / 100) * 100) / 100,
+    0,
+  );
 
   return (
     <article className="doc-sheet mx-auto flex min-h-[297mm] w-[210mm] flex-col bg-white p-[14mm] text-[10pt] leading-relaxed text-black">
@@ -198,6 +207,20 @@ export function InvoiceDocument({
       <section className="mt-4 flex justify-end break-inside-avoid">
         <table className="w-[75mm] text-[9.5pt]">
           <tbody>
+            {/* A whole-document discount is folded into every line net, so the
+                line amounts printed above are already discounted. The customer
+                still needs to SEE the concession, so the pre-discount gross and
+                the money taken off are derived here from the same lines rather
+                than stored — the footer can't drift from the subtotal. */}
+            {docDiscountPct > 0 && (
+              <>
+                <Total label={t.linesTotal} value={money(grossBeforeDiscount)} />
+                <Total
+                  label={`${t.discount} (${docDiscountPct}%)`}
+                  value={`−${money(grossBeforeDiscount - n(invoice.subtotal))}`}
+                />
+              </>
+            )}
             <Total label={t.subtotal} value={money(invoice.subtotal)} />
             {n(invoice.taxTotal) > 0 && <Total label={t.tax} value={money(invoice.taxTotal)} />}
             <Total label={t.total} value={money(invoice.total)} strong />

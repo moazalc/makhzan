@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { InvoiceRow } from "./service";
@@ -40,11 +40,13 @@ export const invoiceColumns: Column<InvoiceRow>[] = [
         )}
       </span>
     ),
+    exportValue: (row) => row.number ?? row.ref,
   },
   {
     id: "customer",
     header: header("customer"),
     cell: (row) => row.customer.name,
+    exportValue: (row) => row.customer.name,
   },
   {
     id: "total",
@@ -54,6 +56,8 @@ export const invoiceColumns: Column<InvoiceRow>[] = [
     cell: (row, { locale }) => (
       <span className="tabular-nums">{formatMoney(row.total, row.currency, locale)}</span>
     ),
+    exportValue: (row) => decimalToNumber(row.total),
+    exportFormat: "money",
   },
   {
     id: "paid",
@@ -64,6 +68,8 @@ export const invoiceColumns: Column<InvoiceRow>[] = [
         {formatMoney(row.paidAmount, row.currency, locale)}
       </span>
     ),
+    exportValue: (row) => decimalToNumber(row.paidAmount),
+    exportFormat: "money",
   },
   {
     id: "status",
@@ -74,6 +80,7 @@ export const invoiceColumns: Column<InvoiceRow>[] = [
         label={statusLabel(row.status, locale)}
       />
     ),
+    exportValue: (row, { locale }) => statusLabel(row.status, locale),
   },
   {
     id: "date",
@@ -84,5 +91,7 @@ export const invoiceColumns: Column<InvoiceRow>[] = [
         {dateCell(row.date, locale)}
       </span>
     ),
+    exportValue: (row) => row.date,
+    exportFormat: "date",
   },
 ];

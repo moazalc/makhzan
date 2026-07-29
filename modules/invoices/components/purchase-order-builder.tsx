@@ -41,13 +41,15 @@ type Line = {
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-// net = qty * cost * (1 - disc%); grand = net * (1 + tax%).
-function lineTotal(l: Line): number {
+// Mirrors `lineAmounts` in the service — see the note there. The whole-document
+// discount multiplies each line on top of its own discount; tax follows the net.
+// net = qty * cost * (1 - disc%) * (1 - docDisc%); grand = net * (1 + tax%).
+function lineTotal(l: Line, docDiscountPct: number): number {
   const qty = Number(l.quantity) || 0;
   const price = Number(l.unitPrice) || 0;
   const disc = Number(l.discountPct) || 0;
   const tax = Number(l.taxRate) || 0;
-  const net = qty * price * (1 - disc / 100);
+  const net = qty * price * (1 - disc / 100) * (1 - docDiscountPct / 100);
   return net * (1 + tax / 100);
 }
 
@@ -86,6 +88,7 @@ export function PurchaseOrderBuilder({
 
   const [vendorId, setVendorId] = useState(edit?.customerId ?? "");
   const [note, setNote] = useState(edit?.note ?? "");
+  const [discountPct, setDiscountPct] = useState(edit?.discountPct ?? "0");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<Line[]>(edit?.lines ?? []);
 
@@ -175,7 +178,10 @@ export function PurchaseOrderBuilder({
   };
   const formError = err("_form");
 
-  const grandTotal = lines.reduce((s, l) => s + lineTotal(l), 0);
+  // Clamped for the preview only — the server rejects anything outside 0–100.
+  const docDiscount = Math.min(Math.max(Number(discountPct) || 0, 0), 100);
+  const grossTotal = lines.reduce((s, l) => s + lineTotal(l, 0), 0);
+  const grandTotal = lines.reduce((s, l) => s + lineTotal(l, docDiscount), 0);
   const canSubmit = Boolean(vendorId && lines.length > 0);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
@@ -185,6 +191,7 @@ export function PurchaseOrderBuilder({
         customerId: vendorId, // the counterparty column is shared (holds the vendor)
         currency,
         note: note.trim() || undefined,
+        discountPct: discountPct.trim() || "0",
         lines: lines.map((l) => ({
           productId: l.productId,
           description: l.description,
@@ -194,7 +201,7 @@ export function PurchaseOrderBuilder({
           taxRate: l.taxRate || "0",
         })),
       }),
-    [vendorId, currency, note, lines],
+    [vendorId, currency, note, discountPct, lines],
   );
 
   return (
@@ -225,17 +232,9 @@ export function PurchaseOrderBuilder({
 
       {/* Selected lines */}
       <section className="space-y-3">
-        <div className="flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold">{t.lines}</h2>
-          {lines.length > 0 && (
-            <span className="text-sm text-muted-foreground">
-              {t.total}:{" "}
-              <span className="font-medium tabular-nums text-foreground">
-                {formatMoney(grandTotal, currency, locale)}
-              </span>
-            </span>
-          )}
-        </div>
+        {/* The total moved into the totals block below, which owns the
+            discount input and the derived discount amount. */}
+        <h2 className="text-sm font-semibold">{t.lines}</h2>
         {lines.length === 0 ? (
           <p className="rounded-lg border border-dashed border-foreground/15 px-3 py-6 text-center text-sm text-muted-foreground">
             {t.noLines}
@@ -296,7 +295,7 @@ export function PurchaseOrderBuilder({
                         />
                       </td>
                       <td className="px-3 py-2 text-end tabular-nums">
-                        {formatMoney(lineTotal(line), currency, locale)}
+                        {formatMoney(lineTotal(line, docDiscount), currency, locale)}
                       </td>
                       <td className="px-3 py-2 text-end">
                         <Button
@@ -314,6 +313,53 @@ export function PurchaseOrderBuilder({
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* Document-level discount + totals. On the purchase side this also
+            lowers the cost the goods are received at, since the receipt derives
+            its unit cost from these line nets. */}
+        {lines.length > 0 && (
+          <div className="flex justify-end">
+            <dl className="w-full max-w-sm space-y-2 rounded-lg border border-foreground/10 bg-muted/30 px-4 py-3 text-sm">
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-muted-foreground">{t.linesTotal}</dt>
+                <dd className="tabular-nums">{formatMoney(grossTotal, currency, locale)}</dd>
+              </div>
+              <div className="flex items-start justify-between gap-4">
+                <dt className="pt-1.5">
+                  <Label htmlFor="doc-discount" className="font-normal text-muted-foreground">
+                    {t.docDiscount}
+                  </Label>
+                  <p className="mt-0.5 text-xs text-muted-foreground/80">{t.docDiscountHint}</p>
+                </dt>
+                <dd>
+                  <Input
+                    id="doc-discount"
+                    inputMode="decimal"
+                    value={discountPct}
+                    onChange={(e) => setDiscountPct(e.target.value)}
+                    className="w-20 text-end tabular-nums"
+                    aria-invalid={err("discountPct") ? true : undefined}
+                  />
+                </dd>
+              </div>
+              {err("discountPct") && (
+                <p className="text-end text-xs text-destructive">{err("discountPct")}</p>
+              )}
+              {docDiscount > 0 && (
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-muted-foreground">{t.docDiscountAmount}</dt>
+                  <dd className="tabular-nums text-muted-foreground">
+                    −{formatMoney(grossTotal - grandTotal, currency, locale)}
+                  </dd>
+                </div>
+              )}
+              <div className="flex items-baseline justify-between gap-4 border-t border-foreground/10 pt-2 font-medium">
+                <dt>{t.total}</dt>
+                <dd className="tabular-nums">{formatMoney(grandTotal, currency, locale)}</dd>
+              </div>
+            </dl>
           </div>
         )}
       </section>

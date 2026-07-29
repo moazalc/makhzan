@@ -27,7 +27,7 @@ export const invoicesNav: ModuleNav = {
     // --- Sales: invoices ---
     { label: { en: "All invoices", ar: "كل الفواتير" }, href: "/invoices", section: INVOICES },
     {
-      label: { en: "Credit notes", ar: "الإشعارات الدائنة" },
+      label: { en: "Returns", ar: "المرتجعات" },
       href: "/invoices/credit-notes",
       section: INVOICES,
     },
@@ -61,7 +61,7 @@ export const invoicesNav: ModuleNav = {
       section: VENDOR_INVOICES,
     },
     {
-      label: { en: "Credit notes", ar: "الإشعارات الدائنة" },
+      label: { en: "Returns", ar: "المرتجعات" },
       href: "/invoices/purchases/credit-notes",
       section: VENDOR_INVOICES,
     },

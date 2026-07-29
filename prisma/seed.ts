@@ -14,6 +14,17 @@ async function main() {
   const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
   const prisma = new PrismaClient({ adapter });
 
+  // Application policy singleton. Created empty so every column takes its
+  // schema default — the defaults ARE the intended starting policy, and
+  // DEFAULT_SETTINGS in modules/settings/service.ts mirrors them for the case
+  // where this seed hasn't run.
+  await prisma.appSettings.upsert({
+    where: { id: "app" },
+    update: {},
+    create: { id: "app" },
+  });
+  console.log("Seeded application settings.");
+
   const existing = await prisma.user.findUnique({
     where: { email: ADMIN_EMAIL },
   });

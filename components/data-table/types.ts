@@ -16,4 +16,31 @@ export type Column<Row> = {
   sortable?: boolean;
   /** Logical alignment — "end" for numbers/dates/money (RTL-correct). */
   align?: "start" | "end";
+  /**
+   * The spreadsheet value of this cell (spec §5.3). `cell` returns a ReactNode,
+   * which is useless to a CSV or an XLSX sheet, so an exportable column states
+   * its plain value here: Decimal → number, Date → Date, enum → its label.
+   *
+   * A column WITHOUT `exportValue` is skipped by the export — that is how the
+   * actions column and other pure-UI columns opt out. Adding one line here is
+   * all it takes to make a new column exportable; the export registry derives
+   * its columns from these arrays, so there is one source of truth.
+   */
+  exportValue?: (
+    row: Row,
+    ctx: CellContext,
+  ) => string | number | boolean | Date | null;
+  /** How the XLSX writer should format the cell. Defaults to "text". */
+  exportFormat?: ExportCellFormat;
+  /** Column width in characters for the XLSX sheet. Defaults by format. */
+  exportWidth?: number;
 };
+
+/** Drives the number format and alignment of an XLSX cell. */
+export type ExportCellFormat =
+  | "text"
+  | "number"
+  | "money"
+  | "date"
+  | "datetime"
+  | "boolean";

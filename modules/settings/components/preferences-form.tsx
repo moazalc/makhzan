@@ -1,0 +1,307 @@
+"use client";
+
+import { useActionState } from "react";
+import { useDict } from "@/components/providers/i18n-provider";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { LOCALES, PAPER_SIZES, THEMES } from "../schema";
+import type { SettingsFormState } from "../actions";
+import type { AppSettingsView } from "../service";
+
+type Action = (
+  state: SettingsFormState,
+  formData: FormData,
+) => Promise<SettingsFormState>;
+
+const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+
+export function PreferencesForm({
+  action,
+  initial,
+  canManage,
+}: {
+  action: Action;
+  initial: AppSettingsView;
+  canManage: boolean;
+}) {
+  const dict = useDict();
+  const t = dict.settings.preferences;
+  const [state, formAction, pending] = useActionState<
+    SettingsFormState,
+    FormData
+  >(action, {});
+
+  const err = (field: string) => {
+    const code = state.errors?.[field]?.[0];
+    if (!code) return undefined;
+    return (t.errors as Record<string, string>)[code] ?? code;
+  };
+  const formError = err("_form");
+
+  return (
+    <form action={formAction} className="max-w-2xl space-y-8">
+      {formError && (
+        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {formError}
+        </p>
+      )}
+      {state.ok && (
+        <p className="rounded-md border bg-muted px-3 py-2 text-sm text-success">
+          {t.saved}
+        </p>
+      )}
+
+      {/* --- Documents --- */}
+      <fieldset className="grid gap-4 sm:grid-cols-2">
+        <legend className="mb-2 text-sm font-medium">
+          {t.sections.documents}
+        </legend>
+        <Field
+          id="fiscalYearStartMonth"
+          label={t.fields.fiscalYearStartMonth}
+          hint={t.hints.fiscalYearStartMonth}
+          error={err("fiscalYearStartMonth")}
+        >
+          <Select
+            id="fiscalYearStartMonth"
+            name="fiscalYearStartMonth"
+            defaultValue={String(initial.fiscalYearStartMonth)}
+            disabled={!canManage}
+          >
+            {MONTHS.map((m) => (
+              <option key={m} value={m}>
+                {t.months[m - 1]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          id="documentPaperSize"
+          label={t.fields.documentPaperSize}
+          error={err("documentPaperSize")}
+        >
+          <Select
+            id="documentPaperSize"
+            name="documentPaperSize"
+            defaultValue={initial.documentPaperSize}
+            disabled={!canManage}
+          >
+            {PAPER_SIZES.map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          id="defaultTaxRate"
+          label={t.fields.defaultTaxRate}
+          error={err("defaultTaxRate")}
+        >
+          <Input
+            id="defaultTaxRate"
+            name="defaultTaxRate"
+            inputMode="decimal"
+            defaultValue={initial.defaultTaxRate}
+            disabled={!canManage}
+          />
+        </Field>
+        <Field
+          id="defaultPaymentTermDays"
+          label={t.fields.defaultPaymentTermDays}
+          error={err("defaultPaymentTermDays")}
+        >
+          <Input
+            id="defaultPaymentTermDays"
+            name="defaultPaymentTermDays"
+            inputMode="numeric"
+            defaultValue={String(initial.defaultPaymentTermDays)}
+            disabled={!canManage}
+          />
+        </Field>
+        <Label className="group/field flex items-center gap-2 sm:col-span-2">
+          <Checkbox
+            name="showTaxColumn"
+            value="on"
+            defaultChecked={initial.showTaxColumn}
+            disabled={!canManage}
+          />
+          {t.fields.showTaxColumn}
+        </Label>
+        <Field
+          id="invoiceFooterEn"
+          label={t.fields.invoiceFooterEn}
+          hint={t.hints.invoiceFooter}
+          className="sm:col-span-2"
+        >
+          <Textarea
+            id="invoiceFooterEn"
+            name="invoiceFooterEn"
+            rows={3}
+            defaultValue={initial.invoiceFooterEn ?? ""}
+            disabled={!canManage}
+          />
+        </Field>
+        <Field
+          id="invoiceFooterAr"
+          label={t.fields.invoiceFooterAr}
+          className="sm:col-span-2"
+        >
+          <Textarea
+            id="invoiceFooterAr"
+            name="invoiceFooterAr"
+            rows={3}
+            dir="rtl"
+            defaultValue={initial.invoiceFooterAr ?? ""}
+            disabled={!canManage}
+          />
+        </Field>
+      </fieldset>
+
+      {/* --- Policy. These two flags are the reason this page exists: before
+          Phase 2 they were literals in warehouses/service.ts and
+          banking/service.ts. --- */}
+      <fieldset className="space-y-4">
+        <legend className="mb-2 text-sm font-medium">{t.sections.policy}</legend>
+        <div className="space-y-1">
+          <Label className="group/field flex items-center gap-2">
+            <Checkbox
+              name="allowNegativeStock"
+              value="on"
+              defaultChecked={initial.allowNegativeStock}
+              disabled={!canManage}
+            />
+            {t.fields.allowNegativeStock}
+          </Label>
+          <p className="text-xs text-muted-foreground">
+            {t.hints.allowNegativeStock}
+          </p>
+        </div>
+        <div className="space-y-1">
+          <Label className="group/field flex items-center gap-2">
+            <Checkbox
+              name="allowOverdraft"
+              value="on"
+              defaultChecked={initial.allowOverdraft}
+              disabled={!canManage}
+            />
+            {t.fields.allowOverdraft}
+          </Label>
+          <p className="text-xs text-muted-foreground">
+            {t.hints.allowOverdraft}
+          </p>
+        </div>
+      </fieldset>
+
+      {/* --- Alerts --- */}
+      <fieldset className="grid gap-4 sm:grid-cols-2">
+        <legend className="mb-2 text-sm font-medium">{t.sections.alerts}</legend>
+        <Label className="group/field flex items-center gap-2 sm:col-span-2">
+          <Checkbox
+            name="lowStockAlertEnabled"
+            value="on"
+            defaultChecked={initial.lowStockAlertEnabled}
+            disabled={!canManage}
+          />
+          {t.fields.lowStockAlertEnabled}
+        </Label>
+        <Field
+          id="overdueInvoiceAlertDays"
+          label={t.fields.overdueInvoiceAlertDays}
+          error={err("overdueInvoiceAlertDays")}
+        >
+          <Input
+            id="overdueInvoiceAlertDays"
+            name="overdueInvoiceAlertDays"
+            inputMode="numeric"
+            defaultValue={String(initial.overdueInvoiceAlertDays)}
+            disabled={!canManage}
+          />
+        </Field>
+        <Field
+          id="loanDueAlertDays"
+          label={t.fields.loanDueAlertDays}
+          error={err("loanDueAlertDays")}
+        >
+          <Input
+            id="loanDueAlertDays"
+            name="loanDueAlertDays"
+            inputMode="numeric"
+            defaultValue={String(initial.loanDueAlertDays)}
+            disabled={!canManage}
+          />
+        </Field>
+      </fieldset>
+
+      {/* --- Defaults & retention --- */}
+      <fieldset className="grid gap-4 sm:grid-cols-2">
+        <legend className="mb-2 text-sm font-medium">
+          {t.sections.defaults}
+        </legend>
+        <Field
+          id="defaultLocale"
+          label={t.fields.defaultLocale}
+          hint={t.hints.defaultLocale}
+          error={err("defaultLocale")}
+        >
+          <Select
+            id="defaultLocale"
+            name="defaultLocale"
+            defaultValue={initial.defaultLocale}
+            disabled={!canManage}
+          >
+            {LOCALES.map((code) => (
+              <option key={code} value={code}>
+                {t.locales[code]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          id="defaultTheme"
+          label={t.fields.defaultTheme}
+          error={err("defaultTheme")}
+        >
+          <Select
+            id="defaultTheme"
+            name="defaultTheme"
+            defaultValue={initial.defaultTheme}
+            disabled={!canManage}
+          >
+            {THEMES.map((code) => (
+              <option key={code} value={code}>
+                {t.themes[code]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          id="auditRetentionMonths"
+          label={t.fields.auditRetentionMonths}
+          hint={t.hints.auditRetentionMonths}
+          error={err("auditRetentionMonths")}
+          className="sm:col-span-2"
+        >
+          <Input
+            id="auditRetentionMonths"
+            name="auditRetentionMonths"
+            inputMode="numeric"
+            defaultValue={String(initial.auditRetentionMonths)}
+            disabled={!canManage}
+          />
+        </Field>
+      </fieldset>
+
+      {canManage && (
+        <Button type="submit" disabled={pending}>
+          {dict.common.save}
+        </Button>
+      )}
+    </form>
+  );
+}

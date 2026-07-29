@@ -57,8 +57,14 @@ import {
 } from "./service";
 
 export type FormState = { errors?: Record<string, string[]> };
-// Dialog ops return `ok` so the client can close + toast.
-export type DialogFormState = { ok?: boolean; errors?: Record<string, string[]> };
+// Dialog ops return `ok` so the client can close + toast. `created` carries the
+// new row back to callers that opened the dialog from somewhere else and need to
+// use it immediately, without a round trip that would discard their form state.
+export type DialogFormState = {
+  ok?: boolean;
+  errors?: Record<string, string[]>;
+  created?: { id: string; name: string; nameEn: string | null };
+};
 
 function fieldErrors(error: z.ZodError): Record<string, string[]> {
   const out: Record<string, string[]> = {};
@@ -186,8 +192,9 @@ export async function createExpenseCategoryAction(
   );
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let created;
   try {
-    await createExpenseCategory(parsed.data);
+    created = await createExpenseCategory(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     throw error;
@@ -195,7 +202,10 @@ export async function createExpenseCategoryAction(
 
   revalidatePath("/banking/expenses/categories");
   revalidatePath("/banking/expenses");
-  return { ok: true };
+  return {
+    ok: true,
+    created: { id: created.id, name: created.name, nameEn: created.nameEn },
+  };
 }
 
 // --- Expense (dialog) -------------------------------------------------------

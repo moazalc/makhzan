@@ -65,6 +65,7 @@ export default async function EditVendorInvoicePage({
           kind: "invoice",
           customerId: invoice.customerId ?? "",
           note: invoice.note ?? "",
+          discountPct: invoice.discountPct.toString(),
           backHref: `/invoices/purchases/${invoice.id}`,
           lines: lines.map((l) => ({
             productId: l.productId as string,

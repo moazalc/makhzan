@@ -14,6 +14,7 @@ import {
   DialogFooter,
   DialogClose,
 } from "@/components/ui/dialog";
+import { AmountField } from "@/components/ui/amount-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -107,22 +108,15 @@ export function PayExpenseDialog({
             </p>
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="pay-amount">
-              {t.amount} ({expenseCurrency})
-            </Label>
-            <Input
-              id="pay-amount"
-              name="amount"
-              type="text"
-              inputMode="decimal"
-              className="text-end tabular-nums"
-              autoComplete="off"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-            {err("amount") && <p className="text-sm text-destructive">{err("amount")}</p>}
-          </div>
+          <AmountField
+            id="pay-amount"
+            name="amount"
+            label={`${t.amount} (${expenseCurrency})`}
+            full={remaining}
+            value={amount}
+            onValueChange={setAmount}
+            error={err("amount")}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="pay-account">{t.account}</Label>

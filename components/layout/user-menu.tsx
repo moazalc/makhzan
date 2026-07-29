@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogOut, User as UserIcon } from "lucide-react";
+import { LogOut, Settings, User as UserIcon } from "lucide-react";
 import { signOut } from "@/lib/auth-client";
 import { useDict } from "@/components/providers/i18n-provider";
 import { buttonVariants } from "@/components/ui/button";
@@ -49,6 +49,10 @@ export function UserMenu({ user }: { user: { name: string; email: string } }) {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem render={<Link href="/settings" />}>
+          <Settings />
+          {dict.settings.title}
+        </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/profile" />}>
           <UserIcon />
           {dict.common.profile}

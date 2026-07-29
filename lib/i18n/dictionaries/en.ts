@@ -19,6 +19,9 @@ const en = {
     account: "Account",
     profile: "Profile",
     more: "More",
+    // Shortcut under a payment dialog's amount input — puts the whole
+    // outstanding figure back in the field.
+    fullAmount: "Full amount",
     somethingWrong: "Something went wrong",
     somethingWrongBody: "This page couldn't be loaded. You may not have access, or an error occurred.",
     retry: "Try again",
@@ -85,7 +88,8 @@ const en = {
   },
   settings: {
     title: "Settings",
-    subtitle: "Manage your preferences.",
+    subtitle: "Company profile, access and system configuration.",
+    empty: "You don't have access to any settings.",
     language: "Language",
     password: {
       title: "Password",
@@ -105,6 +109,95 @@ const en = {
     audit: {
       title: "Audit log",
       description: "Every change, sign-in and denied attempt.",
+    },
+    preferences: {
+      title: "Preferences",
+      subtitle:
+        "Document defaults, stock and cash policy, alerts and retention.",
+      saved: "Preferences saved.",
+      sections: {
+        documents: "Documents",
+        policy: "Policy",
+        alerts: "Alerts",
+        defaults: "Defaults & retention",
+      },
+      fields: {
+        fiscalYearStartMonth: "Fiscal year starts",
+        defaultTaxRate: "Default tax rate (%)",
+        defaultPaymentTermDays: "Default payment term (days)",
+        documentPaperSize: "Paper size",
+        showTaxColumn: "Show the tax column on documents",
+        invoiceFooterEn: "Document footer (English)",
+        invoiceFooterAr: "Document footer (Arabic)",
+        allowNegativeStock: "Allow negative stock",
+        allowOverdraft: "Allow overdraft",
+        lowStockAlertEnabled: "Alert when stock falls below its minimum",
+        overdueInvoiceAlertDays: "Overdue invoice alert after (days)",
+        loanDueAlertDays: "Loan due alert before (days)",
+        defaultLocale: "Default language",
+        defaultTheme: "Default theme",
+        auditRetentionMonths: "Keep audit history for (months)",
+      },
+      hints: {
+        fiscalYearStartMonth:
+          "Also decides when yearly document numbers reset to 1.",
+        invoiceFooter: "Printed at the bottom of invoices and delivery notes.",
+        sessionLanguage: "Changes the language on this device only.",
+        allowNegativeStock:
+          "Off: a movement that would take stock below zero is rejected. On: it is recorded, and the shortfall shows as a negative balance.",
+        allowOverdraft:
+          "Off: a payment that would take an account below its minimum balance is rejected.",
+        defaultLocale: "Used for people who haven't picked a language.",
+        auditRetentionMonths:
+          "Only successful entries are pruned — denials and errors are kept forever.",
+      },
+      months: [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+      ],
+      locales: { ar: "Arabic", en: "English" },
+      themes: { light: "Light", dark: "Dark" },
+      errors: {
+        FORBIDDEN: "You don't have permission to change settings.",
+        INVALID_NUMBER: "Enter a valid number.",
+        OUT_OF_RANGE: "That value is out of range.",
+      },
+    },
+    numbering: {
+      title: "Document numbering",
+      subtitle:
+        "How each document series is named. The counter itself is not editable — rewinding it would reissue numbers that are already on paper.",
+      saved: "Saved.",
+      formatHint:
+        "Format tokens: {PREFIX} {SEQ} {YYYY} {YY} {MM}. {SEQ} is required.",
+      columns: {
+        series: "Series",
+        prefix: "Prefix",
+        padding: "Digits",
+        format: "Format",
+        reset: "Resets",
+        next: "Next document",
+      },
+      reset: { NEVER: "Never", YEARLY: "Yearly", MONTHLY: "Monthly" },
+      errors: {
+        FORBIDDEN: "You don't have permission to change numbering.",
+        UNKNOWN_KEY: "Unknown document series.",
+        REQUIRED: "Required.",
+        TOO_LONG: "Too long.",
+        INVALID_NUMBER: "Enter a valid number.",
+        OUT_OF_RANGE: "Use between 1 and 12 digits.",
+        SEQ_REQUIRED: "The format must contain {SEQ}.",
+      },
     },
   },
   audit: {
@@ -145,9 +238,46 @@ const en = {
       title: "Account details",
       description: "Your name and sign-in email.",
     },
+    preferences: {
+      title: "Preferences",
+      description: "Language, appearance and the defaults you work with.",
+      saved: "Preferences saved.",
+      inherit: "Organization default",
+      none: "None",
+      fields: {
+        locale: "Language",
+        theme: "Appearance",
+        pageSize: "Rows per page",
+        defaultWarehouse: "Default warehouse",
+        defaultAccount: "Default account",
+      },
+      hints: {
+        pageSize: "Leave empty to use the standard page size.",
+        operationalDefaults: "Pre-selected on new documents.",
+      },
+      locales: { ar: "Arabic", en: "English" },
+      themes: { light: "Light", dark: "Dark" },
+      errors: {
+        INVALID: "That value isn't allowed.",
+        INVALID_NUMBER: "Enter a valid number.",
+        OUT_OF_RANGE: "Use between 5 and 200 rows.",
+      },
+    },
     security: {
       title: "Security",
       description: "Change your account password.",
+    },
+    sessions: {
+      title: "Active sessions",
+      description: "Devices currently signed in to your account.",
+      thisDevice: "This device",
+      unknownDevice: "Unknown device",
+      unknownIp: "Unknown location",
+      revoke: "Sign out",
+      revokeOthers: "Sign out everywhere else",
+      revoked: "That device has been signed out.",
+      revokedAll: "All other devices have been signed out.",
+      failed: "Couldn't sign that device out.",
     },
     access: {
       title: "My access",
@@ -671,6 +801,8 @@ const en = {
     title: "Users",
     subtitle: "Create users and assign their roles.",
     noRole: "No role",
+    noRolesDefined: "No roles have been created yet.",
+    rolesHint: "A user gets the combined permissions of every role selected.",
     superAdmin: "Super admin",
     disabledBadge: "Disabled",
     roleUpdated: "Role updated.",
@@ -691,7 +823,7 @@ const en = {
       password: "Password",
       newPassword: "New password",
       newPasswordHint: "Leave blank to keep current",
-      role: "Role",
+      roles: "Roles",
       disabled: "Account disabled",
     },
     actions: {
@@ -709,6 +841,11 @@ const en = {
     },
   },
   dataTable: {
+    export: {
+      label: "Export",
+      csv: "CSV",
+      excel: "Excel",
+    },
     searchPlaceholder: "Search…",
     clear: "Clear search",
     empty: "No results.",
@@ -1133,6 +1270,8 @@ const en = {
         tax: "Tax",
         amount: "Amount",
       },
+      linesTotal: "Lines total",
+      discount: "Discount",
       subtotal: "Subtotal",
       tax: "Tax",
       total: "Total",
@@ -1171,10 +1310,13 @@ const en = {
       badge: "Credit note",
       credits: "Credits",
       credited: "Credited",
-      listTitle: "Credit notes",
-      listSubtitle: "Customer credit notes, with refund status.",
-      listSubtitlePurchase: "Vendor credit notes recorded against purchases.",
-      create: "Credit note",
+      // "Returns" is the word the warehouse uses, so it's the word the action and
+      // the list carry. The document itself stays a credit note (`title`,
+      // `badge`) — that's its accounting identity and what gets printed.
+      listTitle: "Returns",
+      listSubtitle: "Customer returns and credits, with refund status.",
+      listSubtitlePurchase: "Returns and credits recorded against purchases.",
+      create: "Return",
       cols: {
         product: "Product",
         invoiced: "Invoiced",
@@ -1190,6 +1332,10 @@ const en = {
       noStockLine: "No stock",
       returnToStock: "The goods came back",
       returnToVendor: "The goods went back to the vendor",
+      // Header chips, so the restock decision stays visible on the document
+      // instead of being answered once at creation and then disappearing.
+      stockBadge: "Goods returned",
+      moneyOnlyBadge: "Money only",
       returnHintSale:
         "Tick this when the customer physically returned the parts and they go back on the shelf. Leave it clear for an overcharge, a discount agreed after the fact, or goods returned damaged and scrapped.",
       returnHintPurchase:
@@ -1290,6 +1436,10 @@ const en = {
       tax: "Tax %",
       lineTotal: "Line total",
       total: "Total",
+      linesTotal: "Lines total",
+      docDiscount: "Whole-invoice discount %",
+      docDiscountHint: "Applied to every line on top of its own discount.",
+      docDiscountAmount: "Discount",
       add: "Add",
       remove: "Remove",
       submit: "Create order",
@@ -1316,6 +1466,8 @@ const en = {
       customer: "Customer",
       date: "Date",
       note: "Note",
+      linesTotal: "Lines total",
+      discount: "Discount",
       total: "Total",
       confirm: "Confirm order",
       confirmHint: "Confirming reserves the parts for this customer.",
@@ -1338,6 +1490,8 @@ const en = {
       date: "Date",
       order: "Order",
       viewOrder: "View order",
+      linesTotal: "Lines total",
+      discount: "Discount",
       subtotal: "Subtotal",
       tax: "Tax",
       total: "Total",
@@ -1476,6 +1630,10 @@ const en = {
       rateHint: "Every product's cost is multiplied by this.",
       locked: "Goods received — landed costs are now fixed.",
       lockedShort: "Fixed",
+      // Shown when the goods have landed and NOTHING was ever recorded: the "Add
+      // landed costs" button is gone, and without this the page never says why.
+      lockedNone:
+        "Goods received — landed costs can no longer be added. They have to be recorded before a shipment lands, or the cost uplift can't reach the stock valuation.",
       submit: "Save landed costs",
       saveChanges: "Save changes",
       cols: {
@@ -1541,6 +1699,10 @@ const en = {
       tax: "Tax %",
       lineTotal: "Line total",
       total: "Total",
+      linesTotal: "Lines total",
+      docDiscount: "Whole-invoice discount %",
+      docDiscountHint: "Applied to every line on top of its own discount. Lowers the recorded cost of the parts.",
+      docDiscountAmount: "Discount",
       add: "Add",
       remove: "Remove",
       submit: "Create purchase order",
@@ -1563,6 +1725,8 @@ const en = {
       vendor: "Vendor",
       date: "Date",
       note: "Note",
+      linesTotal: "Lines total",
+      discount: "Discount",
       total: "Total",
       confirm: "Confirm order",
       cancel: "Cancel order",
@@ -1608,6 +1772,11 @@ const en = {
       partialHint: "Anything you leave short stays outstanding and can be received later.",
       pickSomething: "Enter a quantity for at least one product.",
       overReceipt: "More than the outstanding quantity.",
+      // Receiving is the point of no return for landed costs, and the only warning
+      // that matters is the one BEFORE it — afterwards the option is just gone.
+      landedWarning:
+        "Receiving fixes this shipment's landed costs for good, and none have been recorded yet. If there is freight, customs or clearing to add, add it first.",
+      landedWarningAction: "Add landed costs",
     },
     receipts: {
       title: "Goods receipts",
@@ -1650,6 +1819,8 @@ const en = {
       date: "Date",
       order: "Purchase order",
       viewOrder: "View order",
+      linesTotal: "Lines total",
+      discount: "Discount",
       subtotal: "Subtotal",
       tax: "Tax",
       total: "Total",

@@ -242,6 +242,7 @@ async function StockTab({
       sort={listParams.sort}
       searchValue={listParams.q}
       getRowId={(row) => row.id}
+      export={{ resource: "stock-levels", params: { warehouseId } }}
       toolbar={
         canReceive ? (
           <ReceiveStockDialog
@@ -275,6 +276,7 @@ async function MovementsTab({
       sort={listParams.sort}
       searchValue={listParams.q}
       getRowId={(row) => row.id}
+      export={{ resource: "stock-movements", params: { warehouseId } }}
     />
   );
 }

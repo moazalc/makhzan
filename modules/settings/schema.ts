@@ -1,0 +1,128 @@
+import { z } from "zod";
+
+// Validation for the application preferences form, shared by the Server Action
+// (authoritative) and the client form. Error messages are short CODES the UI
+// maps to localized strings (see settings.preferences.errors).
+
+// Trim, and treat empty strings as "not provided".
+const text = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" ? undefined : v));
+
+// Checkbox semantics: an unchecked box submits nothing at all, so absence is
+// false rather than "leave unchanged".
+const flag = z
+  .union([z.literal("on"), z.literal("true"), z.literal("false"), z.undefined()])
+  .transform((v) => v === "on" || v === "true");
+
+/** A non-negative integer arriving as a form string. */
+const count = (max: number) =>
+  z
+    .string()
+    .trim()
+    .regex(/^\d+$/, "INVALID_NUMBER")
+    .transform(Number)
+    .refine((n) => n <= max, "OUT_OF_RANGE");
+
+export const LOCALES = ["ar", "en"] as const;
+export const THEMES = ["light", "dark"] as const;
+export const PAPER_SIZES = ["A4", "A5"] as const;
+
+export const settingsInputSchema = z.object({
+  // documents
+  fiscalYearStartMonth: z
+    .string()
+    .trim()
+    .regex(/^([1-9]|1[0-2])$/, "OUT_OF_RANGE")
+    .transform(Number),
+  // Money-shaped, so it stays a string to the boundary and becomes Decimal in
+  // the service — same rule as every other amount in the app.
+  defaultTaxRate: z
+    .string()
+    .trim()
+    .regex(/^\d{1,3}(\.\d{1,3})?$/, "INVALID_NUMBER")
+    .refine((v) => Number(v) <= 100, "OUT_OF_RANGE"),
+  defaultPaymentTermDays: count(3650),
+  invoiceFooterAr: text.optional(),
+  invoiceFooterEn: text.optional(),
+  showTaxColumn: flag,
+  documentPaperSize: z.enum(PAPER_SIZES),
+
+  // policy
+  allowNegativeStock: flag,
+  allowOverdraft: flag,
+
+  // alerts
+  lowStockAlertEnabled: flag,
+  overdueInvoiceAlertDays: count(365),
+  loanDueAlertDays: count(365),
+
+  // localization defaults
+  defaultLocale: z.enum(LOCALES),
+  defaultTheme: z.enum(THEMES),
+
+  // retention. A floor of 1 month, because 0 would mean "delete the audit log
+  // nightly", which is not a retention policy but a cover-up.
+  auditRetentionMonths: count(240).refine((n) => n >= 1, "OUT_OF_RANGE"),
+});
+
+export type SettingsInput = z.infer<typeof settingsInputSchema>;
+
+/** Read a preferences submission out of FormData into the input shape. */
+export function settingsFormToRaw(formData: FormData) {
+  const str = (key: string) => (formData.get(key) as string | null) ?? "";
+  const box = (key: string) =>
+    (formData.get(key) as string | null) ?? undefined;
+  return {
+    fiscalYearStartMonth: str("fiscalYearStartMonth"),
+    defaultTaxRate: str("defaultTaxRate"),
+    defaultPaymentTermDays: str("defaultPaymentTermDays"),
+    invoiceFooterAr: str("invoiceFooterAr"),
+    invoiceFooterEn: str("invoiceFooterEn"),
+    showTaxColumn: box("showTaxColumn"),
+    documentPaperSize: str("documentPaperSize"),
+    allowNegativeStock: box("allowNegativeStock"),
+    allowOverdraft: box("allowOverdraft"),
+    lowStockAlertEnabled: box("lowStockAlertEnabled"),
+    overdueInvoiceAlertDays: str("overdueInvoiceAlertDays"),
+    loanDueAlertDays: str("loanDueAlertDays"),
+    defaultLocale: str("defaultLocale"),
+    defaultTheme: str("defaultTheme"),
+    auditRetentionMonths: str("auditRetentionMonths"),
+  };
+}
+
+// --- Document numbering (§4.3) ----------------------------------------------
+
+export const RESET_PERIODS = ["NEVER", "YEARLY", "MONTHLY"] as const;
+
+export const sequenceInputSchema = z.object({
+  prefix: z.string().trim().max(12, "TOO_LONG"),
+  padding: z
+    .string()
+    .trim()
+    .regex(/^\d+$/, "INVALID_NUMBER")
+    .transform(Number)
+    .refine((n) => n >= 1 && n <= 12, "OUT_OF_RANGE"),
+  // {SEQ} is what makes a template a sequence; without it every document would
+  // be called the same thing and the @unique would reject the second one.
+  format: z
+    .string()
+    .trim()
+    .min(1, "REQUIRED")
+    .refine((v) => v.includes("{SEQ}"), "SEQ_REQUIRED"),
+  resetPeriod: z.enum(RESET_PERIODS),
+});
+
+export type SequenceInput = z.infer<typeof sequenceInputSchema>;
+
+export function sequenceFormToRaw(formData: FormData) {
+  const str = (key: string) => (formData.get(key) as string | null) ?? "";
+  return {
+    prefix: str("prefix"),
+    padding: str("padding"),
+    format: str("format"),
+    resetPeriod: str("resetPeriod"),
+  };
+}

@@ -1,0 +1,129 @@
+// ---------------------------------------------------------------------------
+// Application configuration singleton (id "app"), sibling to Organization
+// (which holds *identity*: name, address, tax id). This holds *policy*: the
+// rules that were literals in service code before Phase 2.
+//
+// Read through a cache()d getSettings() in modules/settings/service.ts — one
+// query per request, the same pattern as getCurrentUser(). That read carries NO
+// enforce(): it is called from inside the stock and cash guards, and gating it
+// would mean a warehouse clerk's own movement couldn't read the policy that
+// governs it. The PAGE and the WRITE are gated instead.
+//
+// Written only via /settings/preferences, through the command envelope, so a
+// change to (say) allowNegativeStock leaves an audit row naming who did it.
+// ---------------------------------------------------------------------------
+
+model AppSettings {
+  id String @id @default("app")
+
+  // ---- documents ----
+  fiscalYearStartMonth   Int     @default(1) // 1–12; also drives YEARLY sequence resets
+  defaultTaxRate         Decimal @default(0) @db.Decimal(6, 3)
+  defaultPaymentTermDays Int     @default(30)
+  invoiceFooterAr        String? // terms printed on documents
+  invoiceFooterEn        String?
+  showTaxColumn          Boolean @default(true)
+  documentPaperSize      String  @default("A4") // A4 | A5
+
+  // ---- policy (literals in service.ts before Phase 2) ----
+  // The schema still ALLOWS negative stock and sub-floor balances: corrections
+  // must always be writable (architecture §13, §14). These flags govern the
+  // guard, not the column.
+  allowNegativeStock Boolean @default(false)
+  allowOverdraft     Boolean @default(false)
+
+  // ---- alerts ----
+  lowStockAlertEnabled    Boolean @default(true)
+  overdueInvoiceAlertDays Int     @default(1)
+  loanDueAlertDays        Int     @default(3)
+
+  // ---- localization defaults (fallback when a user has no preference) ----
+  defaultLocale String @default("ar")
+  defaultTheme  String @default("light")
+
+  // ---- mail (Phase 5) ----
+  mailEnabled   Boolean @default(false)
+  mailFromName  String?
+  mailFromEmail String?
+  // SMTP host/port/user/password live in ENV, not here — a secret in a table an
+  // admin UI can read back is a secret you have given away.
+
+  // ---- retention ----
+  auditRetentionMonths Int @default(24)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Document numbering. One row per document series, mirrored from the `SEQUENCES`
+// catalog in lib/sequence.ts — the same relationship lib/rbac/permissions.ts has
+// with the Permission table: the code is the source of truth, this table is
+// state (where the counter is) plus the admin-editable presentation (prefix,
+// padding, format, reset period).
+//
+// Replaces the max(ref)+1 helpers that were duplicated across banking,
+// invoices, products and warehouses. Those raced: two concurrent creates read
+// the same maximum and computed the same next number, and only the @unique on
+// `ref` stopped it becoming a duplicate — by failing the user's save. Here the
+// row is taken with SELECT … FOR UPDATE, so concurrent callers serialize.
+// ---------------------------------------------------------------------------
+
+model DocumentSequence {
+  key     String @id // "invoice.sale", "order.purchase", "product" — a SequenceKey
+  labelEn String
+  labelAr String
+
+  prefix  String // "SI", "P", "INV"
+  padding Int    @default(4)
+  /// Template. Tokens: {PREFIX} {SEQ} {YYYY} {YY} {MM}. e.g. "{PREFIX}-{YYYY}-{SEQ}"
+  format  String @default("{PREFIX}{SEQ}")
+
+  /// The number the NEXT document gets. Never editable in the UI: rewinding it
+  /// reissues invoice numbers, which is a legal problem, not a UX one.
+  nextValue   Int           @default(1)
+  resetPeriod SequenceReset @default(NEVER)
+  /// The period `nextValue` belongs to — "2026" / "2026-07". When the current
+  /// period no longer matches this, the counter resets to 1.
+  periodKey   String?
+
+  updatedAt DateTime @updatedAt
+}
+
+enum SequenceReset {
+  NEVER
+  YEARLY
+  MONTHLY
+}
+
+// ---------------------------------------------------------------------------
+// Per-user settings. Locale and theme were cookie-only before Phase 2, so they
+// reset on every new device — this is where they actually live.
+//
+// The cookie stays the FAST PATH: it is read in the root layout on every single
+// request, and a database round-trip there is not worth it. Resolution order is
+// cookie → UserPreference → AppSettings → hardcoded default (lib/preferences.ts),
+// and a successful sign-in writes the cookie from the preference so a new
+// device is correct from the first render.
+// ---------------------------------------------------------------------------
+
+model UserPreference {
+  userId String @id
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  locale   String? // null = follow AppSettings.defaultLocale
+  theme    String?
+  pageSize Int? // default rows per page in DataTable
+
+  // Operational defaults — the big quality-of-life win on data entry, since a
+  // clerk works out of one warehouse and one till all day.
+  defaultWarehouseId   String?
+  defaultBankAccountId String?
+
+  // Notifications (Phase 5). Declared now so the shape is settled; nothing
+  // reads them yet.
+  emailDigest    String @default("immediate") // off | immediate | daily
+  notifyChannels Json? // per-event-type opt-out
+
+  updatedAt DateTime @updatedAt
+}

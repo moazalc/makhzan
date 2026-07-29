@@ -35,7 +35,7 @@ export default async function EditUserPage({
           id: target.id,
           name: target.name,
           email: target.email,
-          roleId: target.roleId,
+          roleIds: target.roleIds,
           disabled: target.disabled,
           isSuperAdmin: target.isSuperAdmin,
         }}

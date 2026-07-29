@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { CategoryDialog } from "@/modules/banking/components/category-dialog";
 import { cn } from "@/lib/utils";
 import {
   createLandedCostAction,
@@ -63,6 +64,7 @@ export function LandedCostBuilder({
   currency,
   invoiceNet,
   categories,
+  canCreateCategory,
   backHref,
   edit,
 }: {
@@ -71,6 +73,7 @@ export function LandedCostBuilder({
   currency: string;
   invoiceNet: string; // the invoice's pre-tax net — the multiplier's base
   categories: CostCategoryOption[];
+  canCreateCategory?: boolean;
   backHref: string;
   edit?: LandedCostEdit;
 }) {
@@ -86,6 +89,11 @@ export function LandedCostBuilder({
   const [date, setDate] = useState(edit?.date ?? "");
   const [note, setNote] = useState(edit?.note ?? "");
   const [rows, setRows] = useState<CostRow[]>(edit?.lines ?? [blankRow(currency)]);
+  // Categories created from the shortcut below. They're merged in locally rather
+  // than waited for from the server, because re-fetching this page would throw
+  // away the cost rows already typed into it.
+  const [added, setAdded] = useState<CostCategoryOption[]>([]);
+  const options = useMemo(() => [...categories, ...added], [categories, added]);
 
   const patch = (i: number, next: Partial<CostRow>) =>
     setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...next } : r)));
@@ -151,6 +159,18 @@ export function LandedCostBuilder({
         </div>
       </div>
 
+      {/* A cost line often needs a category nobody has entered yet ("تخليص",
+          "أرضيات"). Sending the user to the banking module for it would cost them
+          everything typed here, so the same dialog is opened in place. */}
+      {canCreateCategory && (
+        <div className="flex justify-end">
+          <CategoryDialog
+            variant="outline"
+            onCreated={(c) => setAdded((prev) => [...prev, c])}
+          />
+        </div>
+      )}
+
       <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
         <table className="w-full text-sm">
           <thead className="bg-muted/60 text-muted-foreground">
@@ -188,7 +208,7 @@ export function LandedCostBuilder({
                       onChange={(e) => patch(i, { categoryId: e.target.value })}
                     >
                       <option value="">—</option>
-                      {categories.map((c) => (
+                      {options.map((c) => (
                         <option key={c.id} value={c.id}>
                           {categoryName(c)}
                         </option>

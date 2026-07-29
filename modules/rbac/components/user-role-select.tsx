@@ -1,43 +1,54 @@
 "use client";
 
-import { useTransition } from "react";
 import { useDict } from "@/components/providers/i18n-provider";
-import { toast } from "@/components/ui/toast";
-import { assignRoleAction } from "../users-actions";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 
+// Multi-role assignment. `UserRole` was always many-to-many and `getCurrentUser`
+// already unions permissions across every role a user holds, so this is a
+// UI-only change (spec §4.5) — "warehouse clerk + cashier" is a real
+// combination the data model had been paying for and the UI refused to express.
+//
+// A checkbox list rather than a combobox: it submits with the enclosing form's
+// FormData without any client state, matching the native-<select> philosophy
+// the rest of the app uses for enums, and role lists are short.
+//
+// This replaces the inline per-row <select> the users list used to render. With
+// several roles per user an inline control would have to be a popover inside a
+// table cell; the list now shows read-only chips and assignment happens on the
+// user's own page, where there is room to see what each role means.
 export function UserRoleSelect({
-  userId,
-  roleId,
   roles,
+  selected,
   disabled,
 }: {
-  userId: string;
-  roleId: string | null;
   roles: { id: string; name: string }[];
-  disabled: boolean;
+  selected: string[];
+  disabled?: boolean;
 }) {
   const t = useDict().users;
-  const [pending, startTransition] = useTransition();
+
+  if (roles.length === 0) {
+    return <p className="text-sm text-muted-foreground">{t.noRolesDefined}</p>;
+  }
 
   return (
-    <select
-      value={roleId ?? ""}
-      disabled={disabled || pending}
-      onChange={(e) => {
-        const value = e.target.value;
-        startTransition(async () => {
-          await assignRoleAction(userId, value);
-          toast.success(t.roleUpdated);
-        });
-      }}
-      className="h-8 rounded-md border border-border bg-background px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
-    >
-      <option value="">{t.noRole}</option>
+    <div className="space-y-2 rounded-lg border border-input p-3">
       {roles.map((role) => (
-        <option key={role.id} value={role.id}>
+        <Label
+          key={role.id}
+          className="group/field flex items-center gap-2 font-normal"
+        >
+          <Checkbox
+            name="roleIds"
+            value={role.id}
+            defaultChecked={selected.includes(role.id)}
+            disabled={disabled}
+          />
           {role.name}
-        </option>
+        </Label>
       ))}
-    </select>
+      <p className="text-xs text-muted-foreground">{t.rolesHint}</p>
+    </div>
   );
 }

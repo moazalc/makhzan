@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
-import { formatNumber, formatMoney } from "@/lib/format";
+import { formatNumber, formatMoney, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { StockLevelRow } from "./service";
@@ -18,11 +18,13 @@ const unitLabel = (unit: string, locale: "en" | "ar") =>
 // own warehouse, filtered out in the dialog).
 export type WarehousePickOption = { id: string; ref: string; name: string };
 
-// Numeric product of a nullable price and a quantity, or null when no price.
+// Price × quantity, or null when the product has no such price. Multiplied as
+// Decimals, not as floats: `Number(32.98) * Number(10)` is 329.79999999999995,
+// which formatMoney hides but the spreadsheet export would print in full.
 const lineValue = (
   price: StockLevelRow["product"]["costPrice"],
   qty: StockLevelRow["quantity"],
-) => (price == null ? null : Number(price.toString()) * Number(qty.toString()));
+) => (price == null ? null : price.mul(qty));
 
 export function stockColumns({
   warehouses,
@@ -34,6 +36,7 @@ export function stockColumns({
       id: "ref",
       header: header("ref"),
       cell: (row) => <span className="font-mono text-xs">{row.product.ref}</span>,
+      exportValue: (row) => row.product.ref,
     },
     {
       id: "product",
@@ -43,6 +46,7 @@ export function stockColumns({
           {row.product.label}
         </Link>
       ),
+      exportValue: (row) => row.product.label,
     },
     {
       id: "category",
@@ -51,6 +55,8 @@ export function stockColumns({
         row.product.categories.length
           ? row.product.categories.map((c) => c.category.name).join(", ")
           : "—",
+      exportValue: (row) =>
+        row.product.categories.map((c) => c.category.name).join(", "),
     },
     {
       id: "oemNumber",
@@ -58,11 +64,13 @@ export function stockColumns({
       cell: (row) => (
         <span className="font-mono text-xs">{row.product.oemNumber ?? "—"}</span>
       ),
+      exportValue: (row) => row.product.oemNumber,
     },
     {
       id: "manufacturer",
       header: header("manufacturer"),
       cell: (row) => row.product.manufacturer?.name ?? "—",
+      exportValue: (row) => row.product.manufacturer?.name ?? null,
     },
     {
       id: "quantity",
@@ -76,6 +84,8 @@ export function stockColumns({
           </span>
         </span>
       ),
+      exportValue: (row) => decimalToNumber(row.quantity),
+      exportFormat: "number",
     },
     {
       id: "costPrice",
@@ -86,6 +96,8 @@ export function stockColumns({
           {formatMoney(row.product.costPrice, row.product.currency, locale)}
         </span>
       ),
+      exportValue: (row) => decimalToNumber(row.product.costPrice),
+      exportFormat: "money",
     },
     {
       id: "totalCost",
@@ -96,6 +108,8 @@ export function stockColumns({
           {formatMoney(lineValue(row.product.costPrice, row.quantity), row.product.currency, locale)}
         </span>
       ),
+      exportValue: (row) => decimalToNumber(lineValue(row.product.costPrice, row.quantity)),
+      exportFormat: "money",
     },
     {
       id: "sellPrice",
@@ -106,6 +120,8 @@ export function stockColumns({
           {formatMoney(row.product.sellPrice, row.product.currency, locale)}
         </span>
       ),
+      exportValue: (row) => decimalToNumber(row.product.sellPrice),
+      exportFormat: "money",
     },
     {
       id: "totalSell",
@@ -116,6 +132,8 @@ export function stockColumns({
           {formatMoney(lineValue(row.product.sellPrice, row.quantity), row.product.currency, locale)}
         </span>
       ),
+      exportValue: (row) => decimalToNumber(lineValue(row.product.sellPrice, row.quantity)),
+      exportFormat: "money",
     },
     {
       id: "actions",

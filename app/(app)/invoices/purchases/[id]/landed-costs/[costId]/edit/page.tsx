@@ -8,6 +8,8 @@ import {
 } from "@/modules/invoices/queries";
 import { LandedCostBuilder } from "@/modules/invoices/components/landed-cost-builder";
 import { guardPage } from "@/lib/rbac/guard";
+import { can } from "@/lib/rbac/access";
+import { getCurrentUser } from "@/lib/rbac/session";
 
 export default async function EditLandedCostPage({
   params,
@@ -24,6 +26,7 @@ export default async function EditLandedCostPage({
   if (!invoice || !doc || doc.invoiceId !== id || doc.locked) notFound();
 
   const categories = await getCostCategories();
+  const canCreateCategory = can(await getCurrentUser(), "expenses:manage");
 
   const locale = await getLocale();
   const t = (await getDictionary(locale)).purchases.landedCosts;
@@ -42,6 +45,7 @@ export default async function EditLandedCostPage({
         currency={doc.currency}
         invoiceNet={invoice.subtotal.toString()}
         categories={categories}
+        canCreateCategory={canCreateCategory}
         backHref={`/invoices/purchases/${id}`}
         edit={{
           id: doc.id,

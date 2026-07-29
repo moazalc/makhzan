@@ -13,6 +13,7 @@ import {
   DialogFooter,
   DialogClose,
 } from "@/components/ui/dialog";
+import { AmountField } from "@/components/ui/amount-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,8 +39,16 @@ export function PayVendorDialog({
   const t = dict.purchases.payment;
   const action = payVendorAction.bind(null, invoiceId, vendorId);
   const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState(remaining);
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
+
+  // Each open starts from the current remaining — an earlier partial payment in
+  // this same session may have moved it since the dialog last closed.
+  const handleOpenChange = (next: boolean) => {
+    if (next) setAmount(remaining);
+    setOpen(next);
+  };
 
   useEffect(() => {
     if (state.ok && !handled.current) {
@@ -58,7 +67,7 @@ export function PayVendorDialog({
   const formError = err("_form");
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger render={<Button size="sm" />}>
         <HandCoins />
         {dict.purchases.invoiceDetail.payVendor}
@@ -75,19 +84,15 @@ export function PayVendorDialog({
             </p>
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="pay-amount">{t.amount}</Label>
-            <Input
-              id="pay-amount"
-              name="amount"
-              type="text"
-              inputMode="decimal"
-              className="text-end tabular-nums"
-              autoComplete="off"
-              defaultValue={remaining}
-            />
-            {err("amount") && <p className="text-sm text-destructive">{err("amount")}</p>}
-          </div>
+          <AmountField
+            id="pay-amount"
+            name="amount"
+            label={t.amount}
+            full={remaining}
+            value={amount}
+            onValueChange={setAmount}
+            error={err("amount")}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="pay-account">{t.account}</Label>

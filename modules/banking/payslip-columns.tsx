@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { Badge } from "@/components/ui/badge";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { PayslipRow } from "./service";
@@ -31,6 +31,7 @@ export function payslipColumns({ showEmployee = true }: { showEmployee?: boolean
           {row.ref}
         </Link>
       ),
+      exportValue: (row) => row.ref,
     },
   ];
   if (showEmployee) {
@@ -38,6 +39,7 @@ export function payslipColumns({ showEmployee = true }: { showEmployee?: boolean
       id: "employee",
       header: header("employee"),
       cell: (row) => row.employee.name,
+      exportValue: (row) => row.employee.name,
     });
   }
   cols.push(
@@ -46,6 +48,7 @@ export function payslipColumns({ showEmployee = true }: { showEmployee?: boolean
       header: header("period"),
       sortable: true,
       cell: (row) => <span className="font-mono text-xs">{row.period}</span>,
+      exportValue: (row) => row.period,
     },
     {
       id: "gross",
@@ -54,6 +57,8 @@ export function payslipColumns({ showEmployee = true }: { showEmployee?: boolean
       cell: (row, { locale }) => (
         <span className="tabular-nums">{formatMoney(row.grossSalary, row.currency, locale)}</span>
       ),
+      exportValue: (row) => decimalToNumber(row.grossSalary),
+      exportFormat: "money",
     },
     {
       id: "remaining",
@@ -67,6 +72,11 @@ export function payslipColumns({ showEmployee = true }: { showEmployee?: boolean
           </span>
         );
       },
+      exportValue: (row) =>
+        decimalToNumber(
+          row.grossSalary.minus(row.paidAmount).minus(row.advanceDeducted),
+        ),
+      exportFormat: "money",
     },
     {
       id: "status",
@@ -76,6 +86,8 @@ export function payslipColumns({ showEmployee = true }: { showEmployee?: boolean
           {(locale === "ar" ? ar : en).banking.payslip.status[row.status]}
         </Badge>
       ),
+      exportValue: (row, { locale }) =>
+        (locale === "ar" ? ar : en).banking.payslip.status[row.status],
     },
   );
   return cols;

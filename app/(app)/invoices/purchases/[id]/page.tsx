@@ -1,14 +1,26 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileText, MoreHorizontal, Pencil, Printer, Ship, Undo2 } from "lucide-react";
+import {
+  ArrowLeft,
+  FileText,
+  MoreHorizontal,
+  PackageCheck,
+  Pencil,
+  Printer,
+  Ship,
+  Undo2,
+} from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
 import {
+  docDiscountAmountOf,
   getPurchaseInvoiceById,
   getPaymentAccounts,
   getInvoiceLandedCosts,
   getAllPaymentAccounts,
+  getReceivables,
+  getWarehouseStockForProducts,
 } from "@/modules/invoices/queries";
 import { DataTable } from "@/components/data-table/data-table";
 import { parseListParams } from "@/lib/list-params";
@@ -63,6 +75,8 @@ export default async function VendorInvoiceDetailPage({
 
   // Credit notes are Invoice rows too, so this page renders both.
   const isCreditNote = invoice.type === "CREDIT_NOTE";
+  // Derived from the lines, never stored — see `docDiscountAmountOf`.
+  const docDiscount = docDiscountAmountOf(invoice);
   // A credit note's stored status stays VALIDATED; its chip tracks refund progress.
   const displayStatus = isCreditNote ? creditNoteDisplayStatus(invoice) : invoice.status;
   const validCredits = invoice.creditNotes.filter((c) => c.status === "VALIDATED");
@@ -99,6 +113,25 @@ export default async function VendorInvoiceDetailPage({
       : [];
   const lc = dict.purchases.landedCosts;
 
+  // Receiving lives here now rather than on the purchase order: the vendor
+  // invoice is the document in hand when the shipment turns up. It hangs off the
+  // PO underneath (a PO takes many partial receipts), so this needs the PO's
+  // outstanding quantities. The PO page keeps the button only while no invoice
+  // exists yet, so receiving-before-the-invoice stays possible.
+  const receivables = !isCreditNote && invoice.orderId ? await getReceivables(invoice.orderId) : [];
+  const canReceive =
+    canUpdate &&
+    invoice.status !== "CANCELLED" &&
+    invoice.order?.status === "CONFIRMED" &&
+    receivables.some((r) => Number(r.remaining) > 0);
+
+  // A DRAFT credit note can still change its mind about whether the goods went
+  // back, so the validate dialog gets the warehouse list. No product ids: only
+  // the warehouse names are wanted, not per-product stock.
+  const restockLines = isCreditNote ? invoice.lines.filter((l) => l.productId) : [];
+  const creditWarehouses =
+    isCreditNote && isDraft ? (await getWarehouseStockForProducts([])).warehouses : [];
+
   const dateFmt = (d: Date) =>
     new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
 
@@ -123,7 +156,17 @@ export default async function VendorInvoiceDetailPage({
               label={dict.purchases.list.status[displayStatus]}
             />
             {isCreditNote && (
-              <Badge variant="destructive">{dict.invoices.creditNote.badge}</Badge>
+              <>
+                <Badge variant="destructive">{dict.invoices.creditNote.badge}</Badge>
+                {/* The restock decision, stated on the document — see the SALE page. */}
+                {restockLines.length > 0 && (
+                  <Badge variant={invoice.returnToStock ? "secondary" : "outline"}>
+                    {invoice.returnToStock
+                      ? dict.invoices.creditNote.stockBadge
+                      : dict.invoices.creditNote.moneyOnlyBadge}
+                  </Badge>
+                )}
+              </>
             )}
           </div>
           <p className="font-mono text-xs text-muted-foreground">
@@ -178,6 +221,15 @@ export default async function VendorInvoiceDetailPage({
               {lc.add}
             </Link>
           )}
+          {canReceive && (
+            <Link
+              href={`/invoices/purchases/orders/${invoice.orderId}/receive`}
+              className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+            >
+              <PackageCheck />
+              {dict.purchases.orderDetail.receive}
+            </Link>
+          )}
 
           {/* Primary — exactly one shows: validate a draft, then pay the vendor.
               Teal marks the step the user came here to take. */}
@@ -187,6 +239,10 @@ export default async function VendorInvoiceDetailPage({
               <CreditNoteValidateDialog
                 creditNoteId={invoice.id}
                 returnToStock={invoice.returnToStock}
+                isPurchase
+                warehouseId={restockLines.find((l) => l.warehouseId)?.warehouseId ?? null}
+                warehouses={creditWarehouses}
+                hasStockLines={restockLines.length > 0}
               />
             ) : (
               <VendorInvoiceValidateDialog invoiceId={invoice.id} />
@@ -233,6 +289,14 @@ export default async function VendorInvoiceDetailPage({
       <div className="flex flex-wrap gap-x-10 gap-y-3 rounded-lg ring-1 ring-foreground/10 p-4">
         <Stat label={t.vendor} value={invoice.customer.name} />
         <Stat label={t.date} value={dateFmt(invoice.date)} />
+        {/* Derived, and only when there is a header discount — on a purchase it
+            also states why the parts were costed lower than the list price. */}
+        {docDiscount.greaterThan(0) && (
+          <Stat
+            label={`${t.discount} (${invoice.discountPct.toString()}%)`}
+            value={`−${formatMoney(docDiscount, invoice.currency, locale)}`}
+          />
+        )}
         <Stat label={t.subtotal} value={formatMoney(invoice.subtotal, invoice.currency, locale)} />
         <Stat label={t.tax} value={formatMoney(invoice.taxTotal, invoice.currency, locale)} />
         <Stat label={t.total} value={formatMoney(invoice.total, invoice.currency, locale)} />
@@ -274,9 +338,12 @@ export default async function VendorInvoiceDetailPage({
                   {c.ref}
                 </Link>
                 <span className="flex items-center gap-3">
-                  <Badge variant={c.status === "VALIDATED" ? "secondary" : "outline"}>
-                    {dict.purchases.list.status[c.status]}
-                  </Badge>
+                  {/* Derived, not `c.status` — see the SALE page: a credit note's
+                      stored status never leaves VALIDATED. */}
+                  <StatusBadge
+                    {...paymentDocTone(creditNoteDisplayStatus(c))}
+                    label={dict.purchases.list.status[creditNoteDisplayStatus(c)]}
+                  />
                   <span className="tabular-nums text-success">
                     -{formatMoney(c.total, invoice.currency, locale)}
                   </span>
@@ -285,6 +352,15 @@ export default async function VendorInvoiceDetailPage({
             ))}
           </ul>
         </section>
+      )}
+
+      {/* The one case the section below can't cover: the goods landed and nothing
+          was ever recorded, so there are no rows to hang the explanation off and
+          the "Add landed costs" button has simply disappeared. */}
+      {landed && landed.locked && landed.rows.length === 0 && (
+        <p className="rounded-lg ring-1 ring-foreground/10 p-3 text-xs text-muted-foreground">
+          {lc.lockedNone}
+        </p>
       )}
 
       {landed && landed.rows.length > 0 && (

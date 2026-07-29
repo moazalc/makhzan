@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, decimalToNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
@@ -33,11 +33,14 @@ export function transactionColumns({
           {dateCell(row.valueDate, locale)}
         </span>
       ),
+      exportValue: (row) => row.valueDate,
+      exportFormat: "date",
     },
     {
       id: "type",
       header: header("type"),
       cell: (row, { locale }) => typeLabel(row.type, locale),
+      exportValue: (row, { locale }) => typeLabel(row.type, locale),
     },
   ];
 
@@ -50,6 +53,7 @@ export function transactionColumns({
           {row.account.name}
         </Link>
       ),
+      exportValue: (row) => row.account.name,
     });
   }
 
@@ -68,6 +72,7 @@ export function transactionColumns({
         ) : (
           <span className="text-muted-foreground">{row.description ?? "—"}</span>
         ),
+      exportValue: (row) => row.counterparty?.name ?? row.description,
     },
     {
       id: "amount",
@@ -87,6 +92,9 @@ export function transactionColumns({
           </span>
         );
       },
+      // Signed, like the ledger itself: the sign IS the direction of the move.
+      exportValue: (row) => decimalToNumber(row.amountDelta),
+      exportFormat: "money",
     },
     {
       id: "balance",
@@ -97,6 +105,8 @@ export function transactionColumns({
           {formatMoney(row.balanceAfter, row.account.currency, locale)}
         </span>
       ),
+      exportValue: (row) => decimalToNumber(row.balanceAfter),
+      exportFormat: "money",
     },
   );
 

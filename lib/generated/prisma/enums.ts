@@ -295,6 +295,15 @@ export const BoxType = {
 export type BoxType = (typeof BoxType)[keyof typeof BoxType]
 
 
+export const SequenceReset = {
+  NEVER: 'NEVER',
+  YEARLY: 'YEARLY',
+  MONTHLY: 'MONTHLY'
+} as const
+
+export type SequenceReset = (typeof SequenceReset)[keyof typeof SequenceReset]
+
+
 export const ThirdPartyKind = {
   COMPANY: 'COMPANY',
   INDIVIDUAL: 'INDIVIDUAL'

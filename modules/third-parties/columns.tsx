@@ -19,6 +19,7 @@ export const thirdPartyColumns: Column<ThirdParty>[] = [
     header: { en: en.thirdParties.columns.code, ar: ar.thirdParties.columns.code },
     sortable: true,
     cell: (row) => <span className="font-mono text-xs">{row.code}</span>,
+    exportValue: (row) => row.code,
   },
   {
     id: "name",
@@ -32,6 +33,7 @@ export const thirdPartyColumns: Column<ThirdParty>[] = [
         {row.displayName ?? row.name}
       </Link>
     ),
+    exportValue: (row) => row.displayName ?? row.name,
   },
   {
     id: "kind",
@@ -43,6 +45,8 @@ export const thirdPartyColumns: Column<ThirdParty>[] = [
           : dict[locale].kind.individual}
       </Badge>
     ),
+    exportValue: (row, { locale }) =>
+      row.kind === "COMPANY" ? dict[locale].kind.company : dict[locale].kind.individual,
   },
   {
     id: "roles",
@@ -55,12 +59,21 @@ export const thirdPartyColumns: Column<ThirdParty>[] = [
         )}
       </div>
     ),
+    // Both roles are possible, so the export joins them rather than picking one.
+    exportValue: (row, { locale }) =>
+      [
+        row.isCustomer ? dict[locale].role.customer : null,
+        row.isVendor ? dict[locale].role.vendor : null,
+      ]
+        .filter(Boolean)
+        .join(" / "),
   },
   {
     id: "city",
     header: { en: en.thirdParties.columns.city, ar: ar.thirdParties.columns.city },
     sortable: true,
     cell: (row) => row.city ?? "—",
+    exportValue: (row) => row.city,
   },
   {
     id: "createdAt",
@@ -77,6 +90,8 @@ export const thirdPartyColumns: Column<ThirdParty>[] = [
         }).format(row.createdAt)}
       </span>
     ),
+    exportValue: (row) => row.createdAt,
+    exportFormat: "date",
   },
   {
     id: "actions",

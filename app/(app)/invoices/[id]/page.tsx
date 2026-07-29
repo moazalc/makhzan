@@ -5,9 +5,11 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
 import {
+  docDiscountAmountOf,
   getInvoiceDetailById,
   getPaymentAccounts,
   getRefundableForCreditNote,
+  getWarehouseStockForProducts,
 } from "@/modules/invoices/queries";
 import { InvoiceValidateButton } from "@/modules/invoices/components/invoice-validate-button";
 import { PaymentDialog } from "@/modules/invoices/components/payment-dialog";
@@ -65,6 +67,8 @@ export default async function InvoiceDetailPage({
   // A credit note is an Invoice row too, so this page renders both — the type
   // decides which chrome and which actions apply.
   const isCreditNote = invoice.type === "CREDIT_NOTE";
+  // Derived from the lines, never stored — see `docDiscountAmountOf`.
+  const docDiscount = docDiscountAmountOf(invoice);
   // A credit note's stored status stays VALIDATED; its chip tracks refund progress.
   const displayStatus = isCreditNote ? creditNoteDisplayStatus(invoice) : invoice.status;
   const validCredits = invoice.creditNotes.filter((c) => c.status === "VALIDATED");
@@ -100,6 +104,13 @@ export default async function InvoiceDetailPage({
   const showRefund = canUpdate && Number(refundable) > 0;
   const refundAccounts = showRefund ? await getPaymentAccounts(invoice.currency) : [];
 
+  // A DRAFT credit note can still change its mind about whether the goods came
+  // back, so the validate dialog gets the warehouse list. No product ids: only
+  // the warehouse names are wanted, not per-product stock.
+  const restockLines = isCreditNote ? invoice.lines.filter((l) => l.productId) : [];
+  const creditWarehouses =
+    isCreditNote && isDraft ? (await getWarehouseStockForProducts([])).warehouses : [];
+
   const dateFmt = (d: Date) =>
     new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
 
@@ -125,7 +136,18 @@ export default async function InvoiceDetailPage({
               label={dict.invoices.list.status[displayStatus]}
             />
             {isCreditNote ? (
-              <Badge variant="destructive">{dict.invoices.creditNote.badge}</Badge>
+              <>
+                <Badge variant="destructive">{dict.invoices.creditNote.badge}</Badge>
+                {/* The restock decision, stated on the document — it drives the
+                    stock leg, so it shouldn't only exist inside the builder. */}
+                {restockLines.length > 0 && (
+                  <Badge variant={invoice.returnToStock ? "secondary" : "outline"}>
+                    {invoice.returnToStock
+                      ? dict.invoices.creditNote.stockBadge
+                      : dict.invoices.creditNote.moneyOnlyBadge}
+                  </Badge>
+                )}
+              </>
             ) : invoice.delivery ? (
               <Badge variant="secondary">{t.delivered}</Badge>
             ) : (
@@ -187,6 +209,10 @@ export default async function InvoiceDetailPage({
               <CreditNoteValidateDialog
                 creditNoteId={invoice.id}
                 returnToStock={invoice.returnToStock}
+                isPurchase={false}
+                warehouseId={restockLines.find((l) => l.warehouseId)?.warehouseId ?? null}
+                warehouses={creditWarehouses}
+                hasStockLines={restockLines.length > 0}
               />
             ) : (
               <InvoiceValidateButton invoiceId={invoice.id} />
@@ -254,6 +280,14 @@ export default async function InvoiceDetailPage({
       <div className="flex flex-wrap gap-x-10 gap-y-3 rounded-lg ring-1 ring-foreground/10 p-4">
         <Stat label={t.customer} value={invoice.customer.name} />
         <Stat label={t.date} value={dateFmt(invoice.date)} />
+        {/* Only when there IS a header discount — the row is derived, so it
+            states the money the percentage actually took off the lines. */}
+        {docDiscount.greaterThan(0) && (
+          <Stat
+            label={`${t.discount} (${invoice.discountPct.toString()}%)`}
+            value={`−${formatMoney(docDiscount, invoice.currency, locale)}`}
+          />
+        )}
         <Stat label={t.subtotal} value={formatMoney(invoice.subtotal, invoice.currency, locale)} />
         <Stat label={t.tax} value={formatMoney(invoice.taxTotal, invoice.currency, locale)} />
         <Stat label={t.total} value={formatMoney(invoice.total, invoice.currency, locale)} />
@@ -299,9 +333,13 @@ export default async function InvoiceDetailPage({
                   {c.number ?? c.ref}
                 </Link>
                 <span className="flex items-center gap-3">
-                  <Badge variant={c.status === "VALIDATED" ? "secondary" : "outline"}>
-                    {dict.invoices.list.status[c.status]}
-                  </Badge>
+                  {/* Derived, not `c.status`: the stored status stays VALIDATED
+                      for the life of a credit note, so the raw value would read
+                      "Unpaid" here even after the refund was handed over. */}
+                  <StatusBadge
+                    {...paymentDocTone(creditNoteDisplayStatus(c))}
+                    label={dict.invoices.list.status[creditNoteDisplayStatus(c)]}
+                  />
                   <span className="tabular-nums text-destructive">
                     −{formatMoney(c.total, invoice.currency, locale)}
                   </span>

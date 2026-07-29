@@ -71,6 +71,7 @@ export default async function ThirdPartiesPage({
         searchValue={params.q}
         getRowId={(row) => row.id}
         filters={thirdPartyFilters}
+        export={{ resource: "third-parties" }}
         toolbar={
           canCreate ? (
             <Link

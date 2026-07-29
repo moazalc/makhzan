@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { Badge } from "@/components/ui/badge";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { LoanRow } from "./service";
@@ -32,11 +32,13 @@ export const loanColumns: Column<LoanRow>[] = [
         {row.ref}
       </Link>
     ),
+    exportValue: (row) => row.ref,
   },
   {
     id: "counterparty",
     header: header("counterparty"),
     cell: (row) => <span className="font-medium">{row.counterparty.name}</span>,
+    exportValue: (row) => row.counterparty.name,
   },
   {
     id: "direction",
@@ -44,6 +46,7 @@ export const loanColumns: Column<LoanRow>[] = [
     cell: (row, { locale }) => (
       <span className="text-muted-foreground">{dirLabel(row.direction, locale)}</span>
     ),
+    exportValue: (row, { locale }) => dirLabel(row.direction, locale),
   },
   {
     id: "principal",
@@ -53,6 +56,8 @@ export const loanColumns: Column<LoanRow>[] = [
     cell: (row, { locale }) => (
       <span className="tabular-nums">{formatMoney(row.principal, row.currency, locale)}</span>
     ),
+    exportValue: (row) => decimalToNumber(row.principal),
+    exportFormat: "money",
   },
   {
     id: "outstanding",
@@ -63,6 +68,8 @@ export const loanColumns: Column<LoanRow>[] = [
         {formatMoney(row.outstanding, row.currency, locale)}
       </span>
     ),
+    exportValue: (row) => decimalToNumber(row.outstanding),
+    exportFormat: "money",
   },
   {
     id: "status",
@@ -72,6 +79,7 @@ export const loanColumns: Column<LoanRow>[] = [
         {statusLabel(row.status, locale)}
       </Badge>
     ),
+    exportValue: (row, { locale }) => statusLabel(row.status, locale),
   },
   {
     id: "date",
@@ -82,5 +90,7 @@ export const loanColumns: Column<LoanRow>[] = [
         {dateCell(row.date, locale)}
       </span>
     ),
+    exportValue: (row) => row.date,
+    exportFormat: "date",
   },
 ];

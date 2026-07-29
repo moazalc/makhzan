@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { Badge } from "@/components/ui/badge";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { ExpenseRow } from "./service";
@@ -40,17 +40,21 @@ export const expenseColumns: Column<ExpenseRow>[] = [
         {row.ref}
       </Link>
     ),
+    exportValue: (row) => row.ref,
   },
   {
     id: "category",
     header: header("category"),
     cell: (row, { locale }) =>
       locale === "ar" ? row.category.name : row.category.nameEn ?? row.category.name,
+    exportValue: (row, { locale }) =>
+      locale === "ar" ? row.category.name : row.category.nameEn ?? row.category.name,
   },
   {
     id: "account",
     header: header("account"),
     cell: (row) => row.account?.name ?? <span className="text-muted-foreground">—</span>,
+    exportValue: (row) => row.account?.name ?? null,
   },
   {
     id: "amount",
@@ -62,6 +66,8 @@ export const expenseColumns: Column<ExpenseRow>[] = [
         {formatMoney(row.amount, row.currency, locale)}
       </span>
     ),
+    exportValue: (row) => decimalToNumber(row.amount),
+    exportFormat: "money",
   },
   {
     id: "status",
@@ -71,6 +77,7 @@ export const expenseColumns: Column<ExpenseRow>[] = [
         {statusLabel(row.status, locale)}
       </Badge>
     ),
+    exportValue: (row, { locale }) => statusLabel(row.status, locale),
   },
   {
     id: "date",
@@ -81,5 +88,7 @@ export const expenseColumns: Column<ExpenseRow>[] = [
         {dateCell(row.date, locale)}
       </span>
     ),
+    exportValue: (row) => row.date,
+    exportFormat: "date",
   },
 ];

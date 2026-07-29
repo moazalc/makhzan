@@ -64,6 +64,7 @@ export default async function EditOrderPage({
           kind: "order",
           customerId: order.customerId ?? "",
           note: order.note ?? "",
+          discountPct: order.discountPct.toString(),
           backHref: `/invoices/orders/${order.id}`,
           lines: lines.map((l) => ({
             productId: l.productId as string,

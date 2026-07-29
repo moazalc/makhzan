@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
+import { nextRef } from "@/lib/sequence";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
 import { applyMovement } from "@/modules/warehouses/service";
@@ -87,17 +88,65 @@ function soleLineByProduct(
   return out;
 }
 
-// Frozen per-line amounts: net = qty * price * (1 - discount%); tax on the net.
+// Frozen per-line amounts:
+//
+//   net = qty * price * (1 - lineDiscount%) * (1 - docDiscount%)
+//   tax = net * taxRate%
+//
+// `docDiscountPct` is the whole-document discount (Order/Invoice header). It is
+// folded in HERE rather than subtracted from the totals at the end, and that is
+// the whole design: every consumer downstream reads line nets, not the header —
+// `receivableOf` turns a net into the purchase unit cost that feeds
+// `Product.costPrice`, `landedRateOf` spreads freight over Σ nets, and
+// `createCreditNote` credits at the line's own rate. A footer subtraction would
+// be invisible to all three, and would tax the undiscounted amount besides.
+//
+// Consequence worth knowing: each line is rounded to money precision after both
+// discounts, so Σ(line nets) is the definition of the document's `subtotal` (it
+// already was) and can sit a cent off `gross × (1 - docDiscount%)`. The stored
+// per-line figures are the ones that must reconcile, so they win.
 function lineAmounts(
   quantity: Prisma.Decimal,
   unitPrice: Prisma.Decimal,
   discountPct: Prisma.Decimal,
   taxRate: Prisma.Decimal,
+  docDiscountPct: Prisma.Decimal = ZERO,
 ) {
   const gross = quantity.times(unitPrice);
-  const net = money(gross.times(ONE.minus(discountPct.dividedBy(HUNDRED))));
+  const net = money(
+    gross
+      .times(ONE.minus(discountPct.dividedBy(HUNDRED)))
+      .times(ONE.minus(docDiscountPct.dividedBy(HUNDRED))),
+  );
   const tax = money(net.times(taxRate.dividedBy(HUNDRED)));
   return { lineSubtotal: net, lineTax: tax, lineTotal: money(net.plus(tax)) };
+}
+
+// The pre-document-discount gross of a set of lines — Σ(qty × price × (1 − line
+// discount%)), i.e. what `subtotal` would have been with no header discount.
+// Nothing stores it: the printed document derives its "discount" footer row as
+// this minus `subtotal`, so the header percentage and the money it took off never
+// get a chance to disagree.
+export function grossBeforeDocDiscount(
+  lines: { quantity: Prisma.Decimal; unitPrice: Prisma.Decimal; discountPct: Prisma.Decimal }[],
+): Prisma.Decimal {
+  return lines.reduce(
+    (sum, l) =>
+      sum.plus(money(l.quantity.times(l.unitPrice).times(ONE.minus(l.discountPct.dividedBy(HUNDRED))))),
+    ZERO,
+  );
+}
+
+// The money a document's header discount actually took off, for display. The one
+// definition every screen and the printed document share, so the footer row can
+// never contradict the stored `subtotal`. Zero when there is no header discount.
+export function docDiscountAmountOf(doc: {
+  discountPct: Prisma.Decimal;
+  subtotal: Prisma.Decimal;
+  lines: { quantity: Prisma.Decimal; unitPrice: Prisma.Decimal; discountPct: Prisma.Decimal }[];
+}): Prisma.Decimal {
+  if (doc.discountPct.lessThanOrEqualTo(0)) return ZERO;
+  return money(grossBeforeDocDiscount(doc.lines).minus(doc.subtotal));
 }
 
 // ===========================================================================
@@ -503,9 +552,12 @@ export type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
 // Decimal has to cross the RSC boundary and be re-summed on the client).
 export type OrderListRow = OrderRow & { itemCount: number; total: string };
 
-function orderTotal(lines: OrderRow["lines"]): Prisma.Decimal {
+function orderTotal(lines: OrderRow["lines"], docDiscountPct: Prisma.Decimal): Prisma.Decimal {
   return lines.reduce(
-    (sum, l) => sum.plus(lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate).lineTotal),
+    (sum, l) =>
+      sum.plus(
+        lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate, docDiscountPct).lineTotal,
+      ),
     ZERO,
   );
 }
@@ -550,7 +602,7 @@ export async function listOrders(
   const rows: OrderListRow[] = raw.map((o) => ({
     ...o,
     itemCount: o.lines.length,
-    total: money(orderTotal(o.lines)).toString(),
+    total: money(orderTotal(o.lines, o.discountPct)).toString(),
   }));
   return { rows, total };
 }
@@ -563,13 +615,28 @@ export async function getOrder(id: string) {
 const invoiceInclude = {
   customer: { select: { id: true, code: true, name: true } },
   lines: true,
+  // The originating order's status, because receiving hangs off the PO (many
+  // partial receipts per order) while the button for it lives on the invoice.
+  order: { select: { id: true, ref: true, status: true } },
   delivery: { include: { lines: true } },
   allocations: true,
   // Credit notes raised against this document, and (when this row IS one) the
   // document it credits — both sides of the link, so a detail page can render
   // whichever it turns out to be.
   creditNotes: {
-    select: { id: true, ref: true, number: true, status: true, total: true, date: true },
+    // `refundedAmount` rides along because a credit note's stored `status` never
+    // leaves VALIDATED — the chip a parent invoice shows for it has to be derived
+    // from refund progress (see creditNoteDisplayStatus), or a fully refunded
+    // note reads "Unpaid" on the invoice while reading "Paid" on its own page.
+    select: {
+      id: true,
+      ref: true,
+      number: true,
+      status: true,
+      total: true,
+      refundedAmount: true,
+      date: true,
+    },
     orderBy: { createdAt: "asc" },
   },
   credits: { select: { id: true, ref: true, number: true, vendorRef: true } },
@@ -724,7 +791,7 @@ export async function createOrder(input: OrderInput) {
   await enforce("invoices:create");
   const user = await getCurrentUser();
   return prisma.$transaction(async (tx) => {
-    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "order", "SO");
+    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "order.sale");
     return tx.order.create({
       data: {
         ref,
@@ -732,6 +799,7 @@ export async function createOrder(input: OrderInput) {
         status: "DRAFT",
         customerId: input.customerId,
         currency: input.currency as Currency,
+        discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         userId: user?.id ?? null,
@@ -779,6 +847,7 @@ async function replaceOrder(id: string, input: OrderInput, direction: "SALE" | "
         ...(input.ref?.trim() ? { ref: input.ref.trim() } : {}),
         customerId: input.customerId,
         currency: input.currency as Currency,
+        discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         lines: {
@@ -842,11 +911,11 @@ export async function createInvoiceFromOrder(orderId: string) {
     if (order.status !== "CONFIRMED") throw new InvoiceError("ORDER_NOT_CONFIRMED");
     if (order.invoice) throw new InvoiceError("ALREADY_INVOICED");
 
-    const ref = await nextRef(tx, "invoice", "SI");
+    const ref = await nextRef(tx, "invoice.sale");
     let subtotal = ZERO;
     let taxTotal = ZERO;
     const lines = order.lines.map((l) => {
-      const amt = lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate);
+      const amt = lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate, order.discountPct);
       subtotal = subtotal.plus(amt.lineSubtotal);
       taxTotal = taxTotal.plus(amt.lineTax);
       return {
@@ -868,6 +937,9 @@ export async function createInvoiceFromOrder(orderId: string) {
         orderId: order.id,
         customerId: order.customerId,
         currency: order.currency,
+        // Carried over, not re-derived: the invoice must be able to state the
+        // rate it was discounted at, and stays editable while DRAFT.
+        discountPct: order.discountPct,
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
@@ -906,6 +978,7 @@ async function replaceInvoice(id: string, input: OrderInput, direction: "SALE" |
       if (!vendor?.isVendor) throw new InvoiceError("NOT_A_VENDOR");
     }
 
+    const docDiscountPct = dec(input.discountPct);
     let subtotal = ZERO;
     let taxTotal = ZERO;
     const lines = input.lines.map((l) => {
@@ -914,6 +987,7 @@ async function replaceInvoice(id: string, input: OrderInput, direction: "SALE" |
         dec(l.unitPrice),
         dec(l.discountPct),
         dec(l.taxRate),
+        docDiscountPct,
       );
       subtotal = subtotal.plus(amt.lineSubtotal);
       taxTotal = taxTotal.plus(amt.lineTax);
@@ -934,6 +1008,7 @@ async function replaceInvoice(id: string, input: OrderInput, direction: "SALE" |
       data: {
         customerId: input.customerId,
         currency: input.currency as Currency,
+        discountPct: docDiscountPct,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         subtotal: money(subtotal),
@@ -977,7 +1052,7 @@ export async function validateInvoice(id: string) {
       taxTotal = taxTotal.plus(l.lineTax);
     }
     const total = money(subtotal.plus(taxTotal));
-    const number = await nextInvoiceNumber(tx);
+    const number = await nextRef(tx, "invoice.number");
 
     const updated = await tx.invoice.update({
       where: { id },
@@ -1048,7 +1123,7 @@ export async function deliverInvoice(input: DeliveryInput) {
     // resolved here (a caller-supplied id still wins).
     const sourceLine = soleLineByProduct(invoice.lines);
 
-    const ref = await nextRef(tx, "delivery", "DN");
+    const ref = await nextRef(tx, "delivery");
     const delivery = await tx.delivery.create({
       data: {
         ref,
@@ -1316,7 +1391,7 @@ export async function createPurchaseOrder(input: OrderInput) {
     });
     if (!vendor?.isVendor) throw new InvoiceError("NOT_A_VENDOR");
 
-    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "order", "PO");
+    const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "order.purchase");
     return tx.order.create({
       data: {
         ref,
@@ -1324,6 +1399,7 @@ export async function createPurchaseOrder(input: OrderInput) {
         status: "DRAFT",
         customerId: input.customerId,
         currency: input.currency as Currency,
+        discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         userId: user?.id ?? null,
@@ -1358,11 +1434,11 @@ export async function createInvoiceFromPO(orderId: string) {
     if (order.status !== "CONFIRMED") throw new InvoiceError("ORDER_NOT_CONFIRMED");
     if (order.invoice) throw new InvoiceError("ALREADY_INVOICED");
 
-    const ref = await nextRef(tx, "invoice", "PB");
+    const ref = await nextRef(tx, "invoice.purchase");
     let subtotal = ZERO;
     let taxTotal = ZERO;
     const lines = order.lines.map((l) => {
-      const amt = lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate);
+      const amt = lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate, order.discountPct);
       subtotal = subtotal.plus(amt.lineSubtotal);
       taxTotal = taxTotal.plus(amt.lineTax);
       return {
@@ -1384,6 +1460,7 @@ export async function createInvoiceFromPO(orderId: string) {
         orderId: order.id,
         customerId: order.customerId,
         currency: order.currency,
+        discountPct: order.discountPct, // see createInvoiceFromOrder
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
@@ -1414,11 +1491,15 @@ type Receivable = {
 export function receivableOf(
   lines: { productId: string | null; quantity: Prisma.Decimal; unitPrice: Prisma.Decimal; discountPct: Prisma.Decimal; taxRate: Prisma.Decimal }[],
   receipts: { lines: { productId: string; quantity: Prisma.Decimal }[] }[],
+  // The PO's whole-document discount. Passed in rather than read from a line,
+  // because it is what makes the cost basis match what the vendor actually
+  // charged — and receiving may run before any invoice exists to state it.
+  docDiscountPct: Prisma.Decimal = ZERO,
 ): Map<string, Receivable> {
   const ordered = new Map<string, { qty: Prisma.Decimal; net: Prisma.Decimal }>();
   for (const l of lines) {
     if (!l.productId) continue;
-    const amt = lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate);
+    const amt = lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate, docDiscountPct);
     const cur = ordered.get(l.productId) ?? { qty: ZERO, net: ZERO };
     ordered.set(l.productId, {
       qty: cur.qty.plus(l.quantity),
@@ -1471,7 +1552,7 @@ export async function getOrderReceivables(orderId: string): Promise<ReceivableRo
   for (const l of order.lines) {
     if (l.productId && !labelOf.has(l.productId)) labelOf.set(l.productId, l.description);
   }
-  return [...receivableOf(order.lines, order.receipts)].map(([productId, r]) => ({
+  return [...receivableOf(order.lines, order.receipts, order.discountPct)].map(([productId, r]) => ({
     productId,
     label: labelOf.get(productId) ?? productId,
     ordered: r.ordered.toString(),
@@ -1588,7 +1669,7 @@ export async function createLandedCost(input: LandedCostInput) {
     const lines = convertLandedLines(input, invoice.currency);
     const total = lines.reduce((s, l) => s.plus(l.amountConverted), ZERO);
 
-    const ref = await nextRef(tx, "landedCost", "LC");
+    const ref = await nextRef(tx, "landed-cost");
     return tx.landedCost.create({
       data: {
         ref,
@@ -1868,7 +1949,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
 
     // Ordered / already-received / outstanding per product. Free-text lines
     // (productId null) aren't received. The per-unit cost basis = net / qty.
-    const outstanding = receivableOf(order.lines, order.receipts);
+    const outstanding = receivableOf(order.lines, order.receipts, order.discountPct);
     if (outstanding.size === 0) throw new InvoiceError("NO_RECEIVABLE_LINES");
     // Nothing left on any product → the PO is done (there is no "received" flag;
     // completion is derived, so this is the only place it's asserted).
@@ -1903,7 +1984,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     // so the PO line is resolved here rather than guessed on the client.
     const sourceLine = soleLineByProduct(order.lines);
 
-    const ref = await nextRef(tx, "receipt", "GR");
+    const ref = await nextRef(tx, "receipt");
     const receipt = await tx.receipt.create({
       data: {
         ref,
@@ -1972,7 +2053,9 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
       });
     }
 
-    return receipt;
+    // `invoiceId` rides along so the caller can send the user back to the vendor
+    // invoice they started from, when there is one.
+    return { ...receipt, invoiceId: invoice?.id ?? null };
   });
 }
 
@@ -2270,8 +2353,10 @@ export async function createCreditNote(input: CreditNoteInput) {
         }
 
         // Price, discount and tax are copied from the original line, never
-        // re-entered — a credit must reverse at the rate actually charged.
-        const amt = lineAmounts(qty, src.unitPrice, src.discountPct, src.taxRate);
+        // re-entered — a credit must reverse at the rate actually charged. That
+        // includes the invoice's document-wide discount: without it, crediting
+        // one unit of a discounted invoice would hand back more than was taken.
+        const amt = lineAmounts(qty, src.unitPrice, src.discountPct, src.taxRate, invoice.discountPct);
         subtotal = subtotal.plus(amt.lineSubtotal);
         taxTotal = taxTotal.plus(amt.lineTax);
         return {
@@ -2289,7 +2374,7 @@ export async function createCreditNote(input: CreditNoteInput) {
     if (lines.length === 0) throw new InvoiceError("NO_LINES");
 
     const isSale = invoice.direction === "SALE";
-    const ref = await nextRef(tx, "invoice", isSale ? "CN" : "VC");
+    const ref = await nextRef(tx, isSale ? "credit-note.sale" : "credit-note.purchase");
 
     return tx.invoice.create({
       data: {
@@ -2301,6 +2386,7 @@ export async function createCreditNote(input: CreditNoteInput) {
         returnToStock: input.returnToStock,
         customerId: invoice.customerId,
         currency: invoice.currency,
+        discountPct: invoice.discountPct, // inherited — see the line math above
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
@@ -2313,9 +2399,23 @@ export async function createCreditNote(input: CreditNoteInput) {
   });
 }
 
+export type CreditNoteValidateOptions = {
+  // The restock decision, re-confirmed at validation. Undefined keeps whatever
+  // the draft was created with.
+  returnToStock?: boolean;
+  // Where returned goods land, for lines that don't already name a warehouse.
+  warehouseId?: string | null;
+};
+
 // DRAFT → VALIDATED for a credit note. The side-effect hinge: reverses the
 // balance and, if the goods came back, moves the stock.
-export async function validateCreditNote(id: string) {
+//
+// The restock decision is settled HERE, not at creation. It's the flag that
+// moves stock, and until validation no stock has moved — so a note raised as a
+// money-only credit can still become a real return (and back again) right up to
+// the irreversible step. The builder sets an initial value; the validate dialog
+// shows it again and may flip it.
+export async function validateCreditNote(id: string, opts: CreditNoteValidateOptions = {}) {
   await enforce("invoices:validate");
   const user = await getCurrentUser();
   return prisma.$transaction(async (tx) => {
@@ -2323,6 +2423,29 @@ export async function validateCreditNote(id: string) {
     if (!note) throw new InvoiceError("INVOICE_NOT_FOUND");
     if (note.type !== "CREDIT_NOTE") throw new InvoiceError("NOT_CREDITABLE");
     if (note.status !== "DRAFT") throw new InvoiceError("INVOICE_NOT_DRAFT");
+
+    const returnToStock = opts.returnToStock ?? note.returnToStock;
+    // Lines built money-only carry no warehouse, so turning the stock leg on now
+    // has to supply one. ONE warehouse for the whole note — splitting a return
+    // across warehouses isn't worth the machinery (see InvoiceLine.warehouseId).
+    const warehouseOf = (line: { warehouseId: string | null }) =>
+      line.warehouseId ?? opts.warehouseId ?? null;
+    if (returnToStock && note.lines.some((l) => l.productId && !warehouseOf(l))) {
+      throw new InvoiceError("WAREHOUSE_REQUIRED");
+    }
+
+    // Keep the stored lines honest about where the goods went — or that they
+    // went nowhere, when the note ends up money-only.
+    if (returnToStock) {
+      for (const l of note.lines) {
+        const warehouseId = warehouseOf(l);
+        if (l.productId && warehouseId && l.warehouseId !== warehouseId) {
+          await tx.invoiceLine.update({ where: { id: l.id }, data: { warehouseId } });
+        }
+      }
+    } else if (note.lines.some((l) => l.warehouseId)) {
+      await tx.invoiceLine.updateMany({ where: { invoiceId: id }, data: { warehouseId: null } });
+    }
 
     let subtotal = ZERO;
     let taxTotal = ZERO;
@@ -2334,13 +2457,14 @@ export async function validateCreditNote(id: string) {
     const isSale = note.direction === "SALE";
     // Own sequence, SALE only — a purchase credit note is the VENDOR's document,
     // recorded not issued, exactly like a vendor bill.
-    const number = isSale ? await nextInvoiceNumber(tx, "CN") : null;
+    const number = isSale ? await nextRef(tx, "credit-note.number") : null;
 
     const updated = await tx.invoice.update({
       where: { id },
       data: {
         status: "VALIDATED",
         number,
+        returnToStock,
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total,
@@ -2371,12 +2495,13 @@ export async function validateCreditNote(id: string) {
 
     // Stock leg: a sale return comes back IN, a purchase return goes back OUT
     // (which can fail on INSUFFICIENT_STOCK and roll the whole thing back).
-    if (note.returnToStock) {
+    if (returnToStock) {
       for (const l of note.lines) {
-        if (!l.productId || !l.warehouseId) continue; // free-text lines hold no stock
+        const warehouseId = warehouseOf(l);
+        if (!l.productId || !warehouseId) continue; // free-text lines hold no stock
         await applyMovement(tx, {
           productId: l.productId,
-          warehouseId: l.warehouseId,
+          warehouseId,
           type: isSale ? "SALE_RETURN_IN" : "PURCHASE_RETURN_OUT",
           qtyDelta: isSale ? l.quantity : l.quantity.negated(),
           sourceType: "CREDIT_NOTE",
@@ -2839,50 +2964,6 @@ export async function getReceiptForPrint(id: string) {
 // ===========================================================================
 // Ref generation
 // ===========================================================================
-
-function computeNextRef(prefix: string, last: string | null | undefined): string {
-  const n = last ? parseInt(last.replace(/\D/g, ""), 10) || 0 : 0;
-  return `${prefix}${String(n + 1).padStart(4, "0")}`;
-}
-
-async function nextRef(
-  tx: Prisma.TransactionClient,
-  model: "order" | "invoice" | "delivery" | "receipt" | "landedCost",
-  prefix: string,
-): Promise<string> {
-  const last = await (
-    tx[model] as unknown as {
-      findFirst: (args: {
-        where: { ref: { startsWith: string } };
-        orderBy: { ref: "desc" };
-        select: { ref: true };
-      }) => Promise<{ ref: string } | null>;
-    }
-  ).findFirst({
-    where: { ref: { startsWith: prefix } },
-    orderBy: { ref: "desc" },
-    select: { ref: true },
-  });
-  return computeNextRef(prefix, last?.ref);
-}
-
-// Permanent, year-scoped document number: INV-2026-0001, or CN-2026-0001 for a
-// credit note (its own sequence — a credit note must never consume an invoice
-// number). The `@unique` on `number` is the backstop against a race inside the
-// validation transaction.
-async function nextInvoiceNumber(
-  tx: Prisma.TransactionClient,
-  series = "INV",
-): Promise<string> {
-  const prefix = `${series}-${new Date().getFullYear()}-`;
-  const last = await tx.invoice.findFirst({
-    where: { number: { startsWith: prefix } },
-    orderBy: { number: "desc" },
-    select: { number: true },
-  });
-  const n = last?.number ? parseInt(last.number.slice(prefix.length), 10) || 0 : 0;
-  return `${prefix}${String(n + 1).padStart(4, "0")}`;
-}
 
 // ---------------------------------------------------------------------------
 // Dashboard aggregates.

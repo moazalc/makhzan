@@ -14,6 +14,7 @@ import { thirdPartiesNav } from "@/modules/third-parties/nav";
 import { productsNav } from "@/modules/products/nav";
 import { bankingNav } from "@/modules/banking/nav";
 import { invoicesNav } from "@/modules/invoices/nav";
+import { settingsNav } from "@/modules/settings/nav";
 
 export type LocalizedLabel = Record<Locale, string>;
 
@@ -27,6 +28,15 @@ export type NavPage = {
    * pages with no section render ungrouped above the first heading.
    */
   section?: LocalizedLabel;
+  /**
+   * Card metadata for a module that renders its own pages as a hub (settings).
+   * The sidebar ignores both; they exist so the hub is generated from this
+   * descriptor rather than hand-written JSX that drifts from it.
+   */
+  icon?: LucideIcon;
+  description?: LocalizedLabel;
+  /** Hide from the hub grid (create/sub routes that a section card already covers). */
+  hubHidden?: boolean;
 };
 
 export type NavSection = {
@@ -70,6 +80,9 @@ export const modules: ModuleNav[] = [
   productsNav,
   bankingNav,
   invoicesNav,
+  // Last: settings is administration, not daily work, so it sits at the end of
+  // the topbar regardless of how many modules get added before it.
+  settingsNav,
 ];
 
 /**

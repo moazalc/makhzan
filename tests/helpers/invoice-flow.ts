@@ -79,10 +79,13 @@ export async function makeValidatedInvoice(
   setup: Pick<SaleSetup, "customerId" | "productId">,
   lines: LineSpec[] = [{ quantity: 1, unitPrice: 100 }],
   currency: "LYD" | "USD" = "LYD",
+  // Whole-document discount, as the builders submit it (a percentage string).
+  discountPct = "0",
 ) {
   const order = await createOrder({
     customerId: setup.customerId,
     currency,
+    discountPct,
     lines: lines.map(toLineInput(setup.productId)),
   });
   await confirmOrder(order.id);
@@ -99,6 +102,7 @@ export async function makeDraftInvoice(
   const order = await createOrder({
     customerId: setup.customerId,
     currency: "LYD",
+    discountPct: "0",
     lines: lines.map(toLineInput(setup.productId)),
   });
   await confirmOrder(order.id);

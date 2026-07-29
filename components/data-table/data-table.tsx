@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { DataTableSearch } from "./data-table-search";
 import { DataTableFilters } from "./data-table-filters";
 import { DataTablePagination } from "./data-table-pagination";
+import { DataTableExport, type DataTableExportProps } from "./data-table-export";
 import { SortableHeader } from "./sortable-header";
 import type { Column } from "./types";
 import type { FilterDef } from "./filter-types";
@@ -27,6 +28,12 @@ type DataTableProps<Row> = {
   filters?: FilterDef[];
   /** Optional extra controls ("New" button, etc.) rendered next to search. */
   toolbar?: React.ReactNode;
+  /**
+   * Enables the CSV/Excel menu, pointing at /api/export/<resource> with this
+   * page's current URL params. The columns that end up in the file are the ones
+   * declaring an `exportValue` (see ./types.ts).
+   */
+  export?: DataTableExportProps;
 };
 
 // The one generic table (architecture §8). Server Component: it renders the
@@ -44,6 +51,7 @@ export async function DataTable<Row>({
   pageSizeOptions = [...DEFAULT_PAGE_SIZES],
   filters,
   toolbar,
+  export: exportProps,
 }: DataTableProps<Row>) {
   const locale = await getLocale();
   const t = (await getDictionary(locale)).dataTable;
@@ -62,7 +70,10 @@ export async function DataTable<Row>({
             <DataTableFilters defs={filters} />
           )}
         </div>
-        {toolbar}
+        <div className="flex items-center gap-2">
+          {exportProps && <DataTableExport {...exportProps} />}
+          {toolbar}
+        </div>
       </div>
 
       <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">

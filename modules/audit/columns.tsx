@@ -69,6 +69,8 @@ export const auditColumns: Column<AuditRow>[] = [
         {formatAt(row.at, locale)}
       </span>
     ),
+    exportValue: (row) => row.at,
+    exportFormat: "datetime",
   },
   {
     id: "userEmail",
@@ -87,12 +89,15 @@ export const auditColumns: Column<AuditRow>[] = [
         // user, or a row whose user was deleted without a snapshot.
         <span className="text-muted-foreground">{dict[locale].anonymous}</span>
       ),
+    exportValue: (row, { locale }) =>
+      row.userName ?? row.userEmail ?? dict[locale].anonymous,
   },
   {
     id: "action",
     header: { en: en.audit.columns.action, ar: ar.audit.columns.action },
     sortable: true,
     cell: (row, { locale }) => auditActionLabel(row.action, locale),
+    exportValue: (row, { locale }) => auditActionLabel(row.action, locale),
   },
   {
     id: "entity",
@@ -109,6 +114,7 @@ export const auditColumns: Column<AuditRow>[] = [
         <span className="font-mono text-xs">{label}</span>
       );
     },
+    exportValue: (row) => row.entityRef ?? row.entityType,
   },
   {
     id: "result",
@@ -120,11 +126,14 @@ export const auditColumns: Column<AuditRow>[] = [
         label={dict[locale].result[row.result]}
       />
     ),
+    exportValue: (row, { locale }) => dict[locale].result[row.result],
   },
   {
     id: "detail",
     header: { en: en.audit.columns.detail, ar: ar.audit.columns.detail },
     align: "end",
+    // The detail column is a dialog trigger, so it has no export value; the
+    // audit export carries the underlying facts instead (see the registry).
     cell: (row, { locale }) => auditDetailFor(row, locale),
   },
 ];

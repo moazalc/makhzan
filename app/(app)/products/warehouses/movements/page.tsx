@@ -59,6 +59,7 @@ export default async function MovementsPage({
         searchValue={params.q}
         getRowId={(row) => row.id}
         filters={filterDefs}
+        export={{ resource: "stock-movements" }}
       />
     </div>
   );

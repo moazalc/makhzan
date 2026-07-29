@@ -49,6 +49,13 @@ export const PERMISSIONS = {
   "users:manage": "Assign roles to users",
   "organization:read": "View company settings",
   "organization:manage": "Edit company settings",
+  "settings:read": "View application settings",
+  "settings:manage": "Edit application settings, numbering and preferences",
+  // Bulk extraction of an entire list is a materially different act from paging
+  // through it in the UI, so it is grantable separately from the resource's own
+  // `:read` key — the export endpoint (Phase 3) enforces BOTH.
+  "data:export": "Export list data to CSV/Excel",
+  "data:import": "Import data from CSV/Excel",
   // Granted to no seeded role: the audit log is where an owner checks up on
   // everyone else, so it starts super-admin-only (isSuperAdmin bypasses) and is
   // handed out deliberately.

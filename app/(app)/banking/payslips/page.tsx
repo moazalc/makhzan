@@ -49,6 +49,7 @@ export default async function PayslipsPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        export={{ resource: "payslips" }}
         toolbar={canManage ? <PayslipDialog employees={employees} /> : undefined}
       />
     </div>

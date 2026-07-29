@@ -49,10 +49,14 @@ export function PurchaseOrderActions({
         </form>
       )}
 
-      {status === "CONFIRMED" && canReceive && (
+      {/* Receiving normally happens from the vendor invoice — that's the document
+          in hand when the shipment lands. It stays here only while no invoice
+          exists yet, because receiving before the vendor's invoice arrives is
+          allowed by design and would otherwise have nowhere to happen from. */}
+      {status === "CONFIRMED" && canReceive && !invoiceId && (
         <Link
           href={`/invoices/purchases/orders/${orderId}/receive`}
-          className={cn(buttonVariants({ size: "sm" }))}
+          className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
         >
           {t.receive}
         </Link>

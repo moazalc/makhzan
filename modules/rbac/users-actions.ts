@@ -6,7 +6,6 @@ import { z } from "zod";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { ForbiddenError } from "@/lib/rbac/enforce";
 import {
-  assignRole,
   createUser,
   updateUser,
   setUserDisabled,
@@ -43,14 +42,6 @@ function writeErrorState(error: unknown): UserFormState {
     return { errors: { email: ["EMAIL_TAKEN"] } };
   }
   throw error;
-}
-
-// Assigns (or clears, when roleId is empty) a user's role, then refreshes the
-// list. Enforcement lives in the service; a denied call throws and surfaces via
-// the error boundary.
-export async function assignRoleAction(userId: string, roleId: string) {
-  await assignRole(userId, roleId || null);
-  revalidatePath("/settings/users");
 }
 
 export async function createUserAction(

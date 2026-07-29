@@ -8,6 +8,8 @@ import {
 } from "@/modules/invoices/queries";
 import { LandedCostBuilder } from "@/modules/invoices/components/landed-cost-builder";
 import { guardPage } from "@/lib/rbac/guard";
+import { can } from "@/lib/rbac/access";
+import { getCurrentUser } from "@/lib/rbac/session";
 
 export default async function NewLandedCostPage({
   params,
@@ -36,6 +38,10 @@ export default async function NewLandedCostPage({
   ]);
   if (landed?.locked) notFound();
 
+  // The in-place category shortcut is a banking write, so it's offered only to
+  // someone who could have made the category over there anyway.
+  const canCreateCategory = can(await getCurrentUser(), "expenses:manage");
+
   const locale = await getLocale();
   const t = (await getDictionary(locale)).purchases.landedCosts;
 
@@ -51,6 +57,7 @@ export default async function NewLandedCostPage({
         currency={invoice.currency}
         invoiceNet={invoice.subtotal.toString()}
         categories={categories}
+        canCreateCategory={canCreateCategory}
         backHref={`/invoices/purchases/${invoice.id}`}
       />
     </div>

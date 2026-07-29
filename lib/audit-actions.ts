@@ -89,6 +89,7 @@ export const AUDIT_ACTIONS = {
 
   "organization.update": { en: "Edit company profile", ar: "تعديل بيانات الشركة" },
   "settings.update": { en: "Edit settings", ar: "تعديل الإعدادات" },
+  "sequence.update": { en: "Edit numbering", ar: "تعديل الترقيم" },
 
   "profile.update": { en: "Edit profile", ar: "تعديل الملف الشخصي" },
   "profile.password.change": { en: "Change password", ar: "تغيير كلمة المرور" },
@@ -136,6 +137,7 @@ export const AUDIT_MODULE_LABELS: Record<string, Label> = {
   user: { en: "User", ar: "مستخدم" },
   organization: { en: "Company", ar: "الشركة" },
   settings: { en: "Settings", ar: "الإعدادات" },
+  sequence: { en: "Document numbering", ar: "ترقيم المستندات" },
   profile: { en: "Profile", ar: "الملف الشخصي" },
   auth: { en: "Authentication", ar: "الدخول" },
   export: { en: "Export", ar: "تصدير" },

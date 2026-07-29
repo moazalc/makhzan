@@ -52,6 +52,8 @@ export const orderInputSchema = z.object({
   currency,
   date: text.optional(),
   note: text.optional(),
+  // Whole-document discount, applied on top of each line's own discount.
+  discountPct: pct,
   lines: z.array(orderLineSchema).min(1, { message: "NO_LINES" }),
 });
 export type OrderInput = z.infer<typeof orderInputSchema>;

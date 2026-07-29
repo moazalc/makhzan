@@ -13,6 +13,7 @@ import {
   DialogFooter,
   DialogClose,
 } from "@/components/ui/dialog";
+import { AmountField } from "@/components/ui/amount-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,8 +42,16 @@ export function RefundCreditNoteDialog({
   const action = refundCreditNoteAction.bind(null, creditNoteId);
   const [open, setOpen] = useState(false);
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const [amount, setAmount] = useState(refundable);
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
+
+  // Each open starts from what's currently refundable — an earlier partial
+  // refund in this session may have moved it since the dialog last closed.
+  const handleOpenChange = (next: boolean) => {
+    if (next) setAmount(refundable);
+    setOpen(next);
+  };
 
   useEffect(() => {
     if (state.ok && !handled.current) {
@@ -61,7 +70,7 @@ export function RefundCreditNoteDialog({
   const formError = err("_form");
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger render={<Button size="sm" />}>
         <Banknote />
         {t.refund}
@@ -80,21 +89,15 @@ export function RefundCreditNoteDialog({
             </p>
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="rf-amount">
-              {t.refundAmount} ({currency})
-            </Label>
-            <Input
-              id="rf-amount"
-              name="amount"
-              type="text"
-              inputMode="decimal"
-              className="text-end tabular-nums"
-              autoComplete="off"
-              defaultValue={refundable}
-            />
-            {err("amount") && <p className="text-sm text-destructive">{err("amount")}</p>}
-          </div>
+          <AmountField
+            id="rf-amount"
+            name="amount"
+            label={`${t.refundAmount} (${currency})`}
+            full={refundable}
+            value={amount}
+            onValueChange={setAmount}
+            error={err("amount")}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="rf-account">{t.refundAccount}</Label>

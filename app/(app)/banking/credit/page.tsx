@@ -36,6 +36,7 @@ export default async function CreditPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        export={{ resource: "credit-balances" }}
       />
     </div>
   );

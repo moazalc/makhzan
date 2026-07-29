@@ -1,6 +1,6 @@
 import type { Column } from "@/components/data-table/types";
 import { Badge } from "@/components/ui/badge";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { CreditEntryRow } from "./service";
@@ -26,16 +26,20 @@ export const accountCreditColumns: Column<CreditEntryRow>[] = [
         {dateCell(row.valueDate, locale)}
       </span>
     ),
+    exportValue: (row) => row.valueDate,
+    exportFormat: "date",
   },
   {
     id: "counterparty",
     header: { en: txnCols.en.counterparty, ar: txnCols.ar.counterparty },
     cell: (row) => row.counterparty.name,
+    exportValue: (row) => row.counterparty.name,
   },
   {
     id: "type",
     header: { en: txnCols.en.type, ar: txnCols.ar.type },
     cell: (row, { locale }) => entryType[locale][row.type],
+    exportValue: (row, { locale }) => entryType[locale][row.type],
   },
   {
     id: "direction",
@@ -45,6 +49,7 @@ export const accountCreditColumns: Column<CreditEntryRow>[] = [
         {directions[locale][row.direction]}
       </Badge>
     ),
+    exportValue: (row, { locale }) => directions[locale][row.direction],
   },
   {
     id: "amount",
@@ -55,6 +60,8 @@ export const accountCreditColumns: Column<CreditEntryRow>[] = [
         {formatMoney(row.amountDelta, row.currency, locale)}
       </span>
     ),
+    exportValue: (row) => decimalToNumber(row.amountDelta),
+    exportFormat: "money",
   },
   {
     id: "balance",
@@ -65,5 +72,7 @@ export const accountCreditColumns: Column<CreditEntryRow>[] = [
         {formatMoney(row.balanceAfter, row.currency, locale)}
       </span>
     ),
+    exportValue: (row) => decimalToNumber(row.balanceAfter),
+    exportFormat: "money",
   },
 ];

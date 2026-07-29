@@ -650,7 +650,88 @@ Activity tab renders; tests cover the four envelope outcomes; `next build` + `es
 
 ---
 
-## 4. Phase 2 — Settings module & configuration store
+## 4. Phase 2 — Settings module & configuration store  ✅ DONE (2026-07-27)
+
+**What shipped:**
+
+| Item | Files |
+|---|---|
+| Settings module + hub | `modules/settings/nav.ts`, `settingsNav` in `lib/navigation.ts`, `viewerChecker()` in `lib/rbac/access.ts`, rewritten `app/(app)/settings/page.tsx`, `/settings` in `components/layout/user-menu.tsx` |
+| New permissions | `settings:read`, `settings:manage`, `data:export`, `data:import` |
+| `AppSettings` | `prisma/schema/settings.prisma`, migration `…_app_settings`, `modules/settings/{service,schema,actions,queries}.ts`, `app/(app)/settings/preferences/page.tsx`, seeded in `prisma/seed.ts` |
+| Policy flags wired | `allowNegativeStock` → `applyMovement`, `allowOverdraft` → `postTransaction` |
+| Unified numbering | `lib/sequences.ts` (catalog, client-safe) + `lib/sequence.ts` (allocator), `DocumentSequence` model, `prisma/seed-sequences.ts`, `/settings/numbering`, `sequence.update` audit action |
+| `UserPreference` | model + migration, `lib/preferences.ts`, `getLocale`/`getTheme` fallbacks, Preferences card on `/profile`, cookie mirroring in `app/api/auth/[...all]/route.ts` |
+| Multi-role | `roleIds: string[]` through `users-{schema,service,actions}.ts`, checkbox `user-role-select.tsx`, chips in `users-columns.tsx`, audited `setRoles` |
+| Active sessions | `listMySessions()`, `modules/profile/components/sessions-card.tsx` |
+| Tests | `tests/settings/{policy,sequence,preferences}.test.ts`, `tests/rbac/multi-role.test.ts` — suite now **224 tests, ~7.6 s** |
+
+**Findings worth carrying forward:**
+
+1. **The old `nextRef` was already broken on real data, and the backfill found
+   it.** `max(ref)` sorted refs as *text*: under the database's collation
+   `A-REFUND-DEMO` sorts **after** `A0003`, and stripping its non-digits leaves
+   an empty string, so the "next" account ref computed as `A0001` — a ref that
+   already existed. The old code would have hit the `@unique` and failed the
+   user's save. `backfillValue` therefore does **not** reproduce the old read: it
+   takes `MAX` over refs matching `^<prefix>[0-9]+$` and ignores the rest. A
+   hand-typed ref is deliberately outside the sequence; the user named that
+   document themselves and it was never a counter value.
+2. **Verified counter-by-counter against the dev database** before the old
+   helpers were deleted: `product` 21, `invoice.sale` 4, `bank-account` 4,
+   `invoice.number` `INV-2026-0004`, 23 series in total. Re-running
+   `pnpm db:seed:sequences` never rewinds an existing row.
+3. **The catalog had to be split in two.** `lib/sequence.ts` needs `server-only`
+   (it reads the database and the settings), but `prisma/seed-sequences.ts` runs
+   under `tsx`, where importing `server-only` throws. So the catalog and its pure
+   helpers live in **`lib/sequences.ts`** (client-safe, like
+   `lib/rbac/permissions.ts`) and only the allocator is server-only. The
+   numbering form's live preview calls the very same `renderRef`, so the preview
+   cannot disagree with what gets issued.
+4. **Sequences create themselves on first use**, seeded from `backfillValue`.
+   Adding a series to `SEQUENCES` needs no deploy step, and — the real reason — a
+   database that never ran `seed-sequences.ts` still cannot reissue a number.
+5. **`getSettings()` carries no `enforce()`, on purpose.** It is called from
+   inside `applyMovement`/`postTransaction`, so gating it would mean a clerk's
+   own movement can't read the policy governing it. The page and the write are
+   gated instead. It is `cache()`d, and `cache()` outside a request context
+   (tests, scripts) neither throws nor stale-memoizes — verified.
+6. **`DEFAULT_SETTINGS` earns its keep.** `resetDb()` leaves no `AppSettings`
+   row, so every test runs the unseeded path — which is exactly the guarantee
+   wanted: the app must never change behaviour because a seed didn't run.
+7. **The inline role `<select>` in the users list had to go.** With several roles
+   per user an in-cell control becomes a popover in a table cell; the list now
+   shows read-only chips and assignment happens on the user's own page.
+   `assignRolesAction` was deleted rather than left uncalled — an exported
+   `"use server"` function is a reachable endpoint.
+8. **Role changes audit NAMES, not ids**, so "who gave the new hire Accountant"
+   survives that role being renamed or deleted. `setRoles` runs in the caller's
+   transaction with an explicit `writeAudit` rather than being a `command()`:
+   roles must land atomically with the name/email/disabled change beside them,
+   and a command would open a nested transaction (§3.2).
+9. **The cookie stays the fast path for locale/theme.** `lib/preferences.ts`
+   talks to Prisma directly instead of calling `getSettings()` — that module
+   pulls in `lib/command` and the audit machinery, and `lib/i18n/locale.ts` sits
+   far enough beneath all of it that the import cycle was a real risk. Two
+   columns of duplication was the cheaper trade.
+10. **Session revocation goes through Better Auth's endpoints**, not a `DELETE`
+    on `Session`: those paths are already in `lib/auth.ts`'s `BEFORE_ACTIONS`, so
+    each revoke lands in the audit log as `auth.session.revoke`. Deleting rows
+    would be invisible to both the library's caches and the trail.
+11. **The `/settings` hub is not `guardPage`d.** It renders only the cards the
+    viewer can open; a user with no settings permissions gets an empty state,
+    which is the honest answer ("nothing here for you") rather than a denial from
+    a page that denies nothing.
+12. **`/settings/import`, `/settings/export` and `/settings/notifications` are
+    deliberately absent** from the nav — they belong to Phases 3 and 5, and a
+    link that 404s is worse than no link.
+
+**Verified over HTTP** (standalone server, per `docs/runbook.md`): the hub
+renders its permission-filtered cards; `/settings/numbering` shows the live
+counters (`P0021`, `SI0004`, `INV-2026-0004`) matching the backfill;
+`/settings/preferences` renders the policy switches; `/profile` shows the
+sessions card with "This device"; the users list shows role chips; both `en` and
+`ar` render; no server errors.
 
 ### 4.1 Make settings a real module
 
@@ -916,7 +997,83 @@ persists locale/theme across devices; multi-role assignable; sessions listed in
 
 ---
 
-## 5. Phase 3 — Export (CSV / Excel)
+## 5. Phase 3 — Export (CSV / Excel)  ✅ DONE (2026-07-28)
+
+**What shipped:**
+
+| Item | Files |
+|---|---|
+| Export primitives | `lib/export/{types,csv,xlsx,stream,registry}.ts`, `pnpm add exceljs` |
+| The one endpoint | `app/api/export/[resource]/route.ts` |
+| The button | `components/data-table/data-table-export.tsx`, `export?: {resource, params?}` on `DataTable`, `dataTable.export` in both dictionaries |
+| Column contract | `exportValue?` / `exportFormat?` / `exportWidth?` on `Column<Row>` (`components/data-table/types.ts`) |
+| 13 resources | `exportValue` added across `modules/{products,third-parties,warehouses,invoices,banking,audit}/*-columns.tsx`, one line per column |
+| Wired into pages | one `export={{…}}` line on every list page, incl. the account/warehouse tabs which pass their parent id |
+| `decimalToNumber` | `lib/format.ts` — money leaves as a *number* so a spreadsheet can sum it |
+| Tests | `tests/export/{csv,registry,endpoint}.test.ts` — suite now **332 tests, ~9 s** |
+
+**Findings worth carrying forward:**
+
+1. **The registry's `load` is the page's own filter mapping, not a second
+   query.** Each entry calls `parseFilters(raw, <the page's own defs>)` and then
+   the module's `get*` query — the same two calls, in the same order, that the
+   page makes. Nothing in `lib/export/` touches Prisma. That is what makes
+   "export exactly what I'm looking at" true rather than aspirational.
+2. **Deviation from §5.3: `title: Record<Locale, string>` replaced
+   `filename: (ctx) => string`.** One localized name serves as the worksheet tab
+   AND the download name, and the endpoint builds `<title>-<date>.<ext>` from
+   it. The ASCII fallback is derived from `key`, so `Content-Disposition` carries
+   both forms — verified over HTTP: `filename="invoices-2026-07-28.csv";
+   filename*=UTF-8''%D8%A7%D9%84%D9%81…`.
+3. **Rows are read in 1,000-row chunks, not one unbounded `findMany`.** The spec
+   said "override pageSize to maxRows"; that would hold the whole result set of
+   a JOIN-heavy query in memory before a byte was written. The generator pages
+   through as the response drains, so `exceljs`'s streaming writer is actually
+   fed a stream. Tested at 1,100 rows, which is the first count that forces a
+   second page. A concurrent insert can shift offsets mid-read; the alternative
+   (a long-lived REPEATABLE READ transaction spanning a download) is the worse
+   trade for a report.
+4. **Over-cap returns 413, never a truncated file** (the §5.4 choice). A short
+   file that looks complete is the worst outcome: it gets reconciled against.
+   The body names the actual total, the cap, and the fix.
+5. **Money exports as a bare number, so most resources gained an export-only
+   currency column.** `formatMoney` renders "LYD 1,250.00", which no spreadsheet
+   can sum. `exportOnlyColumn()` (a `Column` with `cell: () => null`, held only
+   by the registry) covers the facts a file needs and a screen doesn't —
+   currency, the audit trail's request id / IP / raw action key.
+6. **A float bug came out of the export, in display code.** `stock-columns.tsx`
+   computed line totals as `Number(price) * Number(qty)` → `329.79999999999995`.
+   `formatMoney` rounded it away on screen; the CSV printed it in full. Fixed at
+   the source with `price.mul(qty)` on the Decimals, which also makes the
+   displayed figure right. **Anything a cell computes must be Decimal
+   arithmetic** — the export is the place where float artifacts become visible.
+7. **CSV formula-injection guarding applies to STRINGS only.** Prefixing `'` to
+   any cell starting with `=+-@` would mangle every negative number, so the
+   guard tests the source type: a `number` is emitted bare, a `string` starting
+   with those characters gets the apostrophe.
+8. **`response.text()` strips the BOM**, so the endpoint test asserts on the
+   first three *bytes* (`EF BB BF`). Testing the decoded string would have
+   passed with the BOM missing — i.e. it would have proved nothing about the
+   one thing that makes Arabic readable in Excel on Windows.
+9. **The columns files stayed server-safe.** They import client components
+   (`ProductRowActions`), which the Route Handler pulls in as client references
+   and never renders — `cell` is never called by the export, only `exportValue`.
+   No `*-columns.tsx` needed splitting.
+10. **`export.run` is written for denials too.** Bulk egress is the audit event;
+    an *attempted* bulk egress by someone without `data:export` is the more
+    interesting one. Written via `writeAudit` directly, not `command()` — this
+    is a read, and a command would open a transaction around a download.
+11. **The export button is a plain `<a href>`, never a fetch.** The browser
+    downloads the response because of `Content-Disposition: attachment`, which
+    also means a 50k-row file never has to fit in a tab's memory.
+
+**Verified over HTTP** (standalone server): the Export menu renders on every
+list page including the account and warehouse tabs; CSV arrives BOM-first with
+Arabic intact; `file(1)` identifies the XLSX as "Microsoft Excel 2007+" and
+`ExcelJS` reads it back with an RTL sheet named `المنتجات`, a bold frozen header
+and money as numbers; `stock-levels` without `warehouseId` is a 400.
+
+---
 
 Highest user-visible value per hour of work, and it needs nothing new
 architecturally — list state already lives in the URL.
@@ -1473,9 +1630,9 @@ Recorded so they're not re-litigated:
 | Phase | Content | Depends on | Rough size |
 |---|---|---|---|
 | ~~**0**~~ ✅ | Backups + restore drill, Vitest + invariant tests, `forbidden.tsx`, logger + requestId | — | **DONE 2026-07-25** |
-| **1** | `lib/command.ts`, `lib/audit.ts`, `AuditLog`, auth events, `/settings/audit` + Activity tabs, migrate third-parties + organization | 0 | L |
-| **2** | Settings module + nav, `AppSettings` (+ wire the 2 policy flags), `lib/sequence.ts`, `UserPreference`, multi-role, profile sessions | 1 | L |
-| **3** | Export: `lib/export`, registry, `/api/export/[resource]`, DataTable button, all list pages | 2 (audit for `export.run`) | M |
+| ~~**1**~~ ✅ | `lib/command.ts`, `lib/audit.ts`, `AuditLog`, auth events, `/settings/audit` + Activity tabs, migrate third-parties + organization | 0 | **DONE 2026-07-25** |
+| ~~**2**~~ ✅ | Settings module + nav, `AppSettings` (+ wire the 2 policy flags), `lib/sequence.ts`, `UserPreference`, multi-role, profile sessions | 1 | **DONE 2026-07-27** |
+| ~~**3**~~ ✅ | Export: `lib/export`, registry, `/api/export/[resource]`, DataTable button, all list pages | 2 (audit for `export.run`) | **DONE 2026-07-28** |
 | **4** | `components/document/`, `lib/storage` + logo, 8 new documents | 2 (`AppSettings` footer/paper) | L |
 | **5** | Mail transport + auth emails + forgot-password UI, `Notification`/`Target`, registry + audience, bell + `/notifications`, cron jobs, per-user prefs | 1, 2, 4 (PDF optional) | L |
 | **6** | Finish envelope migration (products→invoices), import wizard, PDF-for-email, rate limiting, attachments, comments | 1–5 | XL |

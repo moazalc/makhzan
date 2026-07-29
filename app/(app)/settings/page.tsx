@@ -1,25 +1,35 @@
 import Link from "next/link";
-import { ScrollText } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { LanguageToggle } from "@/components/language-toggle";
-import { can } from "@/lib/rbac/access";
+import { viewerChecker } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { groupPages } from "@/lib/navigation";
+import { settingsNav } from "@/modules/settings/nav";
 import {
   Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 
+// The settings hub. Generated from `settingsNav` rather than hand-written, so a
+// new settings page is one entry in the descriptor and shows up here and in the
+// sidebar at once — the two can't drift.
+//
+// No guardPage: the hub is open to everyone and simply renders the cards the
+// user can open. A user with no settings permissions sees the empty state, not
+// a 403, which is the honest answer ("nothing here for you") rather than a
+// denial for a page that denies nothing.
 export default async function SettingsPage() {
   const locale = await getLocale();
   const dict = await getDictionary(locale);
-  // Phase 2 turns this page into a permission-filtered hub generated from the
-  // settings nav descriptor. Until then the audit log needs a way in, since
-  // nothing else links to /settings/audit.
-  const canReadAudit = can(await getCurrentUser(), "audit:read");
+  const can = viewerChecker(await getCurrentUser());
+
+  const sections = groupPages(
+    settingsNav.pages.filter(
+      (page) => !page.hubHidden && (!page.permission || can(page.permission)),
+    ),
+  );
 
   return (
     <div className="space-y-6">
@@ -30,33 +40,51 @@ export default async function SettingsPage() {
         <p className="text-sm text-muted-foreground">{dict.settings.subtitle}</p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{dict.settings.language}</CardTitle>
-          <CardDescription>{dict.common.language}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <LanguageToggle />
-        </CardContent>
-      </Card>
-
-      {canReadAudit && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{dict.settings.audit.title}</CardTitle>
-            <CardDescription>{dict.settings.audit.description}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link
-              href="/settings/audit"
-              className="inline-flex items-center gap-2 text-sm font-medium hover:underline"
-            >
-              <ScrollText className="size-4" />
-              {dict.settings.audit.title}
-            </Link>
-          </CardContent>
-        </Card>
+      {sections.length === 0 && (
+        <p className="text-sm text-muted-foreground">{dict.settings.empty}</p>
       )}
+
+      {sections.map((group) => (
+        <section key={group.section?.en ?? "_"} className="space-y-3">
+          {group.section && (
+            <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              {group.section[locale]}
+            </h2>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {group.pages.map((page) => {
+              const Icon = page.icon;
+              return (
+                <Card
+                  key={page.href}
+                  className="relative transition-shadow hover:ring-primary/40"
+                >
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      {Icon && (
+                        <Icon className="size-4 shrink-0 text-muted-foreground" />
+                      )}
+                      {/* The whole card is the hit target; the link stretches
+                          over it so the focus ring still lands on the title. */}
+                      <Link
+                        href={page.href}
+                        className="after:absolute after:inset-0 hover:underline"
+                      >
+                        {page.label[locale]}
+                      </Link>
+                    </CardTitle>
+                    {page.description && (
+                      <CardDescription>
+                        {page.description[locale]}
+                      </CardDescription>
+                    )}
+                  </CardHeader>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

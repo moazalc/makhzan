@@ -332,8 +332,12 @@ export async function validateCreditNoteAction(
 ): Promise<DialogFormState> {
   const id = String(formData.get("creditNoteId") ?? "");
   if (!id) return { errors: { _form: ["REQUIRED"] } };
+  // The restock decision is re-confirmed in the dialog, so it comes over the
+  // wire on every validation rather than being read back off the draft.
+  const returnToStock = formData.get("returnToStock") === "on";
+  const warehouseId = String(formData.get("warehouseId") ?? "").trim() || null;
   try {
-    await validateCreditNote(id);
+    await validateCreditNote(id, { returnToStock, warehouseId });
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
@@ -497,8 +501,9 @@ export async function receivePurchaseOrderAction(
   const parsed = receiptInputSchema.safeParse(raw);
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let invoiceId: string | null = null;
   try {
-    await receivePurchaseOrder(parsed.data);
+    ({ invoiceId } = await receivePurchaseOrder(parsed.data));
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
@@ -508,7 +513,14 @@ export async function receivePurchaseOrderAction(
 
   revalidatePath(`/invoices/purchases/orders/${parsed.data.orderId}`);
   revalidatePath("/products/warehouses");
-  redirect(`/invoices/purchases/orders/${parsed.data.orderId}`);
+  if (invoiceId) revalidatePath(`/invoices/purchases/${invoiceId}`);
+  // Back to wherever the receive button was: the vendor invoice when one exists,
+  // otherwise the PO it had to be started from.
+  redirect(
+    invoiceId
+      ? `/invoices/purchases/${invoiceId}`
+      : `/invoices/purchases/orders/${parsed.data.orderId}`,
+  );
 }
 
 // --- PO → Vendor Invoice -----------------------------------------------------

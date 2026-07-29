@@ -19,7 +19,16 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createExpenseCategoryAction, type DialogFormState } from "../actions";
 
-export function CategoryDialog() {
+// Lives on the categories page, but is also opened as a shortcut from screens
+// that pick a category (landed costs), so those don't have to leave a half-filled
+// form to go create one. `onCreated` hands the new row straight back to them.
+export function CategoryDialog({
+  variant,
+  onCreated,
+}: {
+  variant?: "default" | "outline";
+  onCreated?: (category: { id: string; name: string; nameEn: string | null }) => void;
+} = {}) {
   const dict = useDict();
   const t = dict.banking.expense.categories;
   const [open, setOpen] = useState(false);
@@ -34,9 +43,10 @@ export function CategoryDialog() {
       handled.current = true;
       setOpen(false);
       toast.success(t.success);
+      if (state.created) onCreated?.(state.created);
     }
     if (!state.ok) handled.current = false;
-  }, [state.ok, t.success]);
+  }, [state.ok, state.created, t.success, onCreated]);
 
   const err = (field: string) => {
     const code = state.errors?.[field]?.[0];
@@ -47,7 +57,7 @@ export function CategoryDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button size="sm" />}>
+      <DialogTrigger render={<Button size="sm" variant={variant} />}>
         <Plus />
         {t.new}
       </DialogTrigger>
