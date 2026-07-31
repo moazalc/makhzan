@@ -29,11 +29,15 @@ export type AggregateAccountTransaction = {
 export type AccountTransactionAvgAggregateOutputType = {
   amountDelta: runtime.Decimal | null
   balanceAfter: runtime.Decimal | null
+  exchangeRate: runtime.Decimal | null
+  amountDeltaBase: runtime.Decimal | null
 }
 
 export type AccountTransactionSumAggregateOutputType = {
   amountDelta: runtime.Decimal | null
   balanceAfter: runtime.Decimal | null
+  exchangeRate: runtime.Decimal | null
+  amountDeltaBase: runtime.Decimal | null
 }
 
 export type AccountTransactionMinAggregateOutputType = {
@@ -42,6 +46,8 @@ export type AccountTransactionMinAggregateOutputType = {
   type: $Enums.AccountTxnType | null
   amountDelta: runtime.Decimal | null
   balanceAfter: runtime.Decimal | null
+  exchangeRate: runtime.Decimal | null
+  amountDeltaBase: runtime.Decimal | null
   counterpartyId: string | null
   transferId: string | null
   sourceType: string | null
@@ -58,6 +64,8 @@ export type AccountTransactionMaxAggregateOutputType = {
   type: $Enums.AccountTxnType | null
   amountDelta: runtime.Decimal | null
   balanceAfter: runtime.Decimal | null
+  exchangeRate: runtime.Decimal | null
+  amountDeltaBase: runtime.Decimal | null
   counterpartyId: string | null
   transferId: string | null
   sourceType: string | null
@@ -74,6 +82,8 @@ export type AccountTransactionCountAggregateOutputType = {
   type: number
   amountDelta: number
   balanceAfter: number
+  exchangeRate: number
+  amountDeltaBase: number
   counterpartyId: number
   transferId: number
   sourceType: number
@@ -89,11 +99,15 @@ export type AccountTransactionCountAggregateOutputType = {
 export type AccountTransactionAvgAggregateInputType = {
   amountDelta?: true
   balanceAfter?: true
+  exchangeRate?: true
+  amountDeltaBase?: true
 }
 
 export type AccountTransactionSumAggregateInputType = {
   amountDelta?: true
   balanceAfter?: true
+  exchangeRate?: true
+  amountDeltaBase?: true
 }
 
 export type AccountTransactionMinAggregateInputType = {
@@ -102,6 +116,8 @@ export type AccountTransactionMinAggregateInputType = {
   type?: true
   amountDelta?: true
   balanceAfter?: true
+  exchangeRate?: true
+  amountDeltaBase?: true
   counterpartyId?: true
   transferId?: true
   sourceType?: true
@@ -118,6 +134,8 @@ export type AccountTransactionMaxAggregateInputType = {
   type?: true
   amountDelta?: true
   balanceAfter?: true
+  exchangeRate?: true
+  amountDeltaBase?: true
   counterpartyId?: true
   transferId?: true
   sourceType?: true
@@ -134,6 +152,8 @@ export type AccountTransactionCountAggregateInputType = {
   type?: true
   amountDelta?: true
   balanceAfter?: true
+  exchangeRate?: true
+  amountDeltaBase?: true
   counterpartyId?: true
   transferId?: true
   sourceType?: true
@@ -237,6 +257,8 @@ export type AccountTransactionGroupByOutputType = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal
   balanceAfter: runtime.Decimal
+  exchangeRate: runtime.Decimal
+  amountDeltaBase: runtime.Decimal
   counterpartyId: string | null
   transferId: string | null
   sourceType: string | null
@@ -276,6 +298,8 @@ export type AccountTransactionWhereInput = {
   type?: Prisma.EnumAccountTxnTypeFilter<"AccountTransaction"> | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   transferId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   sourceType?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
@@ -298,6 +322,8 @@ export type AccountTransactionOrderByWithRelationInput = {
   type?: Prisma.SortOrder
   amountDelta?: Prisma.SortOrder
   balanceAfter?: Prisma.SortOrder
+  exchangeRate?: Prisma.SortOrder
+  amountDeltaBase?: Prisma.SortOrder
   counterpartyId?: Prisma.SortOrderInput | Prisma.SortOrder
   transferId?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceType?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -323,6 +349,8 @@ export type AccountTransactionWhereUniqueInput = Prisma.AtLeast<{
   type?: Prisma.EnumAccountTxnTypeFilter<"AccountTransaction"> | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   transferId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   sourceType?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
@@ -345,6 +373,8 @@ export type AccountTransactionOrderByWithAggregationInput = {
   type?: Prisma.SortOrder
   amountDelta?: Prisma.SortOrder
   balanceAfter?: Prisma.SortOrder
+  exchangeRate?: Prisma.SortOrder
+  amountDeltaBase?: Prisma.SortOrder
   counterpartyId?: Prisma.SortOrderInput | Prisma.SortOrder
   transferId?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceType?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -369,6 +399,8 @@ export type AccountTransactionScalarWhereWithAggregatesInput = {
   type?: Prisma.EnumAccountTxnTypeWithAggregatesFilter<"AccountTransaction"> | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalWithAggregatesFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalWithAggregatesFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalWithAggregatesFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalWithAggregatesFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.StringNullableWithAggregatesFilter<"AccountTransaction"> | string | null
   transferId?: Prisma.StringNullableWithAggregatesFilter<"AccountTransaction"> | string | null
   sourceType?: Prisma.StringNullableWithAggregatesFilter<"AccountTransaction"> | string | null
@@ -384,6 +416,8 @@ export type AccountTransactionCreateInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -404,6 +438,8 @@ export type AccountTransactionUncheckedCreateInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   transferId?: string | null
   sourceType?: string | null
@@ -422,6 +458,8 @@ export type AccountTransactionUpdateInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -442,6 +480,8 @@ export type AccountTransactionUncheckedUpdateInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -461,6 +501,8 @@ export type AccountTransactionCreateManyInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   transferId?: string | null
   sourceType?: string | null
@@ -476,6 +518,8 @@ export type AccountTransactionUpdateManyMutationInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -490,6 +534,8 @@ export type AccountTransactionUncheckedUpdateManyInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -516,6 +562,8 @@ export type AccountTransactionCountOrderByAggregateInput = {
   type?: Prisma.SortOrder
   amountDelta?: Prisma.SortOrder
   balanceAfter?: Prisma.SortOrder
+  exchangeRate?: Prisma.SortOrder
+  amountDeltaBase?: Prisma.SortOrder
   counterpartyId?: Prisma.SortOrder
   transferId?: Prisma.SortOrder
   sourceType?: Prisma.SortOrder
@@ -529,6 +577,8 @@ export type AccountTransactionCountOrderByAggregateInput = {
 export type AccountTransactionAvgOrderByAggregateInput = {
   amountDelta?: Prisma.SortOrder
   balanceAfter?: Prisma.SortOrder
+  exchangeRate?: Prisma.SortOrder
+  amountDeltaBase?: Prisma.SortOrder
 }
 
 export type AccountTransactionMaxOrderByAggregateInput = {
@@ -537,6 +587,8 @@ export type AccountTransactionMaxOrderByAggregateInput = {
   type?: Prisma.SortOrder
   amountDelta?: Prisma.SortOrder
   balanceAfter?: Prisma.SortOrder
+  exchangeRate?: Prisma.SortOrder
+  amountDeltaBase?: Prisma.SortOrder
   counterpartyId?: Prisma.SortOrder
   transferId?: Prisma.SortOrder
   sourceType?: Prisma.SortOrder
@@ -553,6 +605,8 @@ export type AccountTransactionMinOrderByAggregateInput = {
   type?: Prisma.SortOrder
   amountDelta?: Prisma.SortOrder
   balanceAfter?: Prisma.SortOrder
+  exchangeRate?: Prisma.SortOrder
+  amountDeltaBase?: Prisma.SortOrder
   counterpartyId?: Prisma.SortOrder
   transferId?: Prisma.SortOrder
   sourceType?: Prisma.SortOrder
@@ -566,6 +620,8 @@ export type AccountTransactionMinOrderByAggregateInput = {
 export type AccountTransactionSumOrderByAggregateInput = {
   amountDelta?: Prisma.SortOrder
   balanceAfter?: Prisma.SortOrder
+  exchangeRate?: Prisma.SortOrder
+  amountDeltaBase?: Prisma.SortOrder
 }
 
 export type AccountTransactionNullableScalarRelationFilter = {
@@ -757,6 +813,8 @@ export type AccountTransactionCreateWithoutAccountInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -775,6 +833,8 @@ export type AccountTransactionUncheckedCreateWithoutAccountInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   transferId?: string | null
   sourceType?: string | null
@@ -823,6 +883,8 @@ export type AccountTransactionScalarWhereInput = {
   type?: Prisma.EnumAccountTxnTypeFilter<"AccountTransaction"> | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   transferId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   sourceType?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
@@ -838,6 +900,8 @@ export type AccountTransactionCreateWithoutTransferInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -857,6 +921,8 @@ export type AccountTransactionUncheckedCreateWithoutTransferInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   sourceType?: string | null
   sourceId?: string | null
@@ -900,6 +966,8 @@ export type AccountTransactionCreateWithoutCreditSettlementsInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -919,6 +987,8 @@ export type AccountTransactionUncheckedCreateWithoutCreditSettlementsInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   transferId?: string | null
   sourceType?: string | null
@@ -952,6 +1022,8 @@ export type AccountTransactionUpdateWithoutCreditSettlementsInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -971,6 +1043,8 @@ export type AccountTransactionUncheckedUpdateWithoutCreditSettlementsInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -988,6 +1062,8 @@ export type AccountTransactionCreateWithoutInvoiceAllocationsInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -1007,6 +1083,8 @@ export type AccountTransactionUncheckedCreateWithoutInvoiceAllocationsInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   transferId?: string | null
   sourceType?: string | null
@@ -1040,6 +1118,8 @@ export type AccountTransactionUpdateWithoutInvoiceAllocationsInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1059,6 +1139,8 @@ export type AccountTransactionUncheckedUpdateWithoutInvoiceAllocationsInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1076,6 +1158,8 @@ export type AccountTransactionCreateWithoutLandedCostPaymentsInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -1095,6 +1179,8 @@ export type AccountTransactionUncheckedCreateWithoutLandedCostPaymentsInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   transferId?: string | null
   sourceType?: string | null
@@ -1128,6 +1214,8 @@ export type AccountTransactionUpdateWithoutLandedCostPaymentsInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1147,6 +1235,8 @@ export type AccountTransactionUncheckedUpdateWithoutLandedCostPaymentsInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1164,6 +1254,8 @@ export type AccountTransactionCreateWithoutCounterpartyInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -1183,6 +1275,8 @@ export type AccountTransactionUncheckedCreateWithoutCounterpartyInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   transferId?: string | null
   sourceType?: string | null
   sourceId?: string | null
@@ -1226,6 +1320,8 @@ export type AccountTransactionCreateManyAccountInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   transferId?: string | null
   sourceType?: string | null
@@ -1241,6 +1337,8 @@ export type AccountTransactionUpdateWithoutAccountInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1259,6 +1357,8 @@ export type AccountTransactionUncheckedUpdateWithoutAccountInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1277,6 +1377,8 @@ export type AccountTransactionUncheckedUpdateManyWithoutAccountInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1293,6 +1395,8 @@ export type AccountTransactionCreateManyTransferInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   sourceType?: string | null
   sourceId?: string | null
@@ -1307,6 +1411,8 @@ export type AccountTransactionUpdateWithoutTransferInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1326,6 +1432,8 @@ export type AccountTransactionUncheckedUpdateWithoutTransferInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1344,6 +1452,8 @@ export type AccountTransactionUncheckedUpdateManyWithoutTransferInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1359,6 +1469,8 @@ export type AccountTransactionCreateManyCounterpartyInput = {
   type: $Enums.AccountTxnType
   amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   transferId?: string | null
   sourceType?: string | null
   sourceId?: string | null
@@ -1373,6 +1485,8 @@ export type AccountTransactionUpdateWithoutCounterpartyInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1392,6 +1506,8 @@ export type AccountTransactionUncheckedUpdateWithoutCounterpartyInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1410,6 +1526,8 @@ export type AccountTransactionUncheckedUpdateManyWithoutCounterpartyInput = {
   type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
   amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1474,6 +1592,8 @@ export type AccountTransactionSelect<ExtArgs extends runtime.Types.Extensions.In
   type?: boolean
   amountDelta?: boolean
   balanceAfter?: boolean
+  exchangeRate?: boolean
+  amountDeltaBase?: boolean
   counterpartyId?: boolean
   transferId?: boolean
   sourceType?: boolean
@@ -1497,6 +1617,8 @@ export type AccountTransactionSelectCreateManyAndReturn<ExtArgs extends runtime.
   type?: boolean
   amountDelta?: boolean
   balanceAfter?: boolean
+  exchangeRate?: boolean
+  amountDeltaBase?: boolean
   counterpartyId?: boolean
   transferId?: boolean
   sourceType?: boolean
@@ -1516,6 +1638,8 @@ export type AccountTransactionSelectUpdateManyAndReturn<ExtArgs extends runtime.
   type?: boolean
   amountDelta?: boolean
   balanceAfter?: boolean
+  exchangeRate?: boolean
+  amountDeltaBase?: boolean
   counterpartyId?: boolean
   transferId?: boolean
   sourceType?: boolean
@@ -1535,6 +1659,8 @@ export type AccountTransactionSelectScalar = {
   type?: boolean
   amountDelta?: boolean
   balanceAfter?: boolean
+  exchangeRate?: boolean
+  amountDeltaBase?: boolean
   counterpartyId?: boolean
   transferId?: boolean
   sourceType?: boolean
@@ -1545,7 +1671,7 @@ export type AccountTransactionSelectScalar = {
   createdAt?: boolean
 }
 
-export type AccountTransactionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "type" | "amountDelta" | "balanceAfter" | "counterpartyId" | "transferId" | "sourceType" | "sourceId" | "valueDate" | "description" | "userId" | "createdAt", ExtArgs["result"]["accountTransaction"]>
+export type AccountTransactionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "type" | "amountDelta" | "balanceAfter" | "exchangeRate" | "amountDeltaBase" | "counterpartyId" | "transferId" | "sourceType" | "sourceId" | "valueDate" | "description" | "userId" | "createdAt", ExtArgs["result"]["accountTransaction"]>
 export type AccountTransactionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   account?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   counterparty?: boolean | Prisma.AccountTransaction$counterpartyArgs<ExtArgs>
@@ -1582,6 +1708,8 @@ export type $AccountTransactionPayload<ExtArgs extends runtime.Types.Extensions.
     type: $Enums.AccountTxnType
     amountDelta: runtime.Decimal
     balanceAfter: runtime.Decimal
+    exchangeRate: runtime.Decimal
+    amountDeltaBase: runtime.Decimal
     counterpartyId: string | null
     transferId: string | null
     sourceType: string | null
@@ -2024,6 +2152,8 @@ export interface AccountTransactionFieldRefs {
   readonly type: Prisma.FieldRef<"AccountTransaction", 'AccountTxnType'>
   readonly amountDelta: Prisma.FieldRef<"AccountTransaction", 'Decimal'>
   readonly balanceAfter: Prisma.FieldRef<"AccountTransaction", 'Decimal'>
+  readonly exchangeRate: Prisma.FieldRef<"AccountTransaction", 'Decimal'>
+  readonly amountDeltaBase: Prisma.FieldRef<"AccountTransaction", 'Decimal'>
   readonly counterpartyId: Prisma.FieldRef<"AccountTransaction", 'String'>
   readonly transferId: Prisma.FieldRef<"AccountTransaction", 'String'>
   readonly sourceType: Prisma.FieldRef<"AccountTransaction", 'String'>

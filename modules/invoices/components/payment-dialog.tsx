@@ -14,6 +14,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { AmountField } from "@/components/ui/amount-field";
+import { RateField } from "@/components/ui/rate-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,31 +23,58 @@ import { registerPaymentAction, type DialogFormState } from "../actions";
 
 export type PaymentAccount = { id: string; ref: string; name: string; currency: string };
 
-// Accounts are pre-filtered to the invoice's currency by the caller. `remaining`
-// pre-fills the amount so a single click settles the invoice in full.
+// `remaining` pre-fills the amount so a single click settles the invoice in full.
+//
+// Accounts are NO LONGER pre-filtered to the invoice's currency (Phase 3.5): a
+// USD invoice is payable from a dinar account, which is how this business
+// actually settles. Picking a different-currency account reveals the rate field,
+// and the difference between the rate the invoice was booked at and the rate the
+// cash moves at is recorded as a realized FX gain or loss.
 export function PaymentDialog({
   invoiceId,
   customerId,
   remaining,
+  currency,
   accounts,
+  dailyRates,
 }: {
   invoiceId: string;
   customerId: string;
   remaining: string;
+  /** The invoice's currency — what `remaining` is expressed in. */
+  currency: string;
   accounts: PaymentAccount[];
+  /** Today's rate per currency code, for prefilling. Null where none is on file. */
+  dailyRates: Record<string, string | null>;
 }) {
   const dict = useDict();
   const t = dict.invoices.payment;
   const action = registerPaymentAction.bind(null, invoiceId, customerId);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(remaining);
+  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const accountCurrency = accounts.find((a) => a.id === accountId)?.currency ?? currency;
+  // The rate that turns the INVOICE's currency into the ACCOUNT's, derived from
+  // the two currencies' rates against base — which is all we store.
+  const crossRate = (() => {
+    if (accountCurrency === currency) return null;
+    const from = dailyRates[currency];
+    const to = dailyRates[accountCurrency];
+    if (!from || !to || Number(to) === 0) return null;
+    return String(Number(from) / Number(to));
+  })();
+  const [rate, setRate] = useState("");
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
 
   // Each open starts from the current remaining — an earlier partial payment in
   // this same session may have moved it since the dialog last closed.
   const handleOpenChange = (next: boolean) => {
-    if (next) setAmount(remaining);
+    if (next) {
+      setAmount(remaining);
+      setAccountId(accounts[0]?.id ?? "");
+      setRate("");
+    }
     setOpen(next);
   };
 
@@ -96,7 +124,15 @@ export function PaymentDialog({
 
           <div className="space-y-2">
             <Label htmlFor="pay-account">{t.account}</Label>
-            <Select id="pay-account" name="accountId" defaultValue={accounts[0]?.id ?? ""}>
+            <Select
+              id="pay-account"
+              name="accountId"
+              value={accountId}
+              onChange={(e) => {
+                setAccountId(e.target.value);
+                setRate("");
+              }}
+            >
               <option value="" disabled>
                 —
               </option>
@@ -109,6 +145,18 @@ export function PaymentDialog({
             <p className="text-xs text-muted-foreground">{t.accountHint}</p>
             {err("accountId") && <p className="text-sm text-destructive">{err("accountId")}</p>}
           </div>
+
+          <RateField
+            id="pay-rate"
+            name="rate"
+            from={currency}
+            to={accountCurrency}
+            amount={amount}
+            dailyRate={crossRate}
+            value={rate || crossRate || ""}
+            onValueChange={setRate}
+            error={err("rate")}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="pay-date">{t.date}</Label>

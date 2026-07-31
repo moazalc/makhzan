@@ -86,8 +86,19 @@ export default async function DashboardPage() {
       ]
     : [];
 
-  // Money KPI cards: each amount is grouped by currency (money never crosses
-  // currency), so a card renders one line per currency rather than a total.
+  // Money KPI cards: each amount is grouped by currency, so a card renders one
+  // line per currency rather than a total.
+  //
+  // These stay per-currency under the Phase 3.5 rule (spec §3.5.9) because every
+  // one of them is a POSITION, not a measurement: cash on hand is dollars in a
+  // dollar account, and a customer's آجل balance is owed in the currency it was
+  // raised in. Converting them for display would state a number the bank will
+  // not hand over.
+  //
+  // A FLOW KPI — revenue, cost, margin, expenses, stock value — is the opposite
+  // and must be a single base figure read off the `*Base` columns. There is no
+  // flow KPI on this page yet; when one lands, it does NOT belong in
+  // `moneyCards`.
   type MoneyLine = { currency: string; total: Prisma.Decimal };
   const moneyCards: {
     key: string;

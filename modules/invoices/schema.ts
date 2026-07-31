@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCY_CODES } from "@/lib/currencies";
 
 // Validation for the invoices module (customer sales pipeline). Imported by
 // Server Actions (authoritative) and available to client forms. Error messages
@@ -31,7 +32,7 @@ const pct = z
   .refine((v) => Number(v) >= 0 && Number(v) <= 100, { message: "OUT_OF_RANGE" })
   .default("0");
 
-const currency = z.enum(["LYD", "USD", "AED"]);
+const currency = z.enum(CURRENCY_CODES);
 
 // --- Order ------------------------------------------------------------------
 
@@ -50,6 +51,11 @@ export const orderInputSchema = z.object({
   ref: text.optional(), // empty → auto "SO0001"
   customerId: z.string().min(1, { message: "REQUIRED" }),
   currency,
+  // The rate INTO base currency, frozen on the document. Optional: absent means
+  // "use the rate on file for the document's date", which is what the form
+  // prefills anyway. Present means the deal was struck at a negotiated rate,
+  // which is the normal case for an import business.
+  exchangeRate: text.optional(),
   date: text.optional(),
   note: text.optional(),
   // Whole-document discount, applied on top of each line's own discount.
@@ -133,9 +139,10 @@ export type RefundInput = z.infer<typeof refundInputSchema>;
 
 // --- Landed costs (تكاليف الاستيراد) -----------------------------------------
 
-// A strictly-positive rate. Defaults to "1" so a cost row quoted in the invoice's
-// own currency needs no rate at all; the service still rejects a mismatched pair
-// that arrives with 1, since converting at 1 would be a silent lie.
+// A strictly-positive rate. Defaults to "1" so a cost row quoted in the base
+// currency needs no rate at all; `resolveRate` in lib/fx.ts still rejects a
+// mismatched pair that arrives with 1, since converting at 1 would be a silent
+// lie — a $1,000 freight bill recorded as 1,000 dinars.
 const rate = z
   .string()
   .trim()
@@ -144,7 +151,7 @@ const rate = z
   .default("1");
 
 // One cost on the shipment. `amount` is what was quoted, in `currency`;
-// `exchangeRate` converts it into the invoice's currency. Zero is allowed — a
+// `exchangeRate` converts it into BASE currency (Phase 3.5). Zero is allowed — a
 // cost line placeheld at 0 until the bill lands is legitimate, and it simply
 // contributes nothing to the multiplier.
 const landedCostLineSchema = z.object({
@@ -192,6 +199,10 @@ export type VendorInvoiceValidateInput = z.infer<typeof vendorInvoiceValidateSch
 export const paymentInputSchema = z.object({
   customerId: z.string().min(1, { message: "REQUIRED" }),
   accountId: z.string().min(1, { message: "REQUIRED" }),
+  // Rate from the INVOICE's currency into the paying ACCOUNT's currency.
+  // Required by the service only when the two differ (Phase 3.5 §3.5.7 — a USD
+  // invoice became payable from an LYD account here).
+  rate: text.optional(),
   date: text.optional(),
   note: text.optional(),
   allocations: z

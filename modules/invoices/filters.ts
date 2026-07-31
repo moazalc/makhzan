@@ -51,3 +51,27 @@ export const receiptFilters: FilterDef[] = [
   { id: "status", type: "multi-select", label: statusLabel, options: receiptStatusOptions },
   dateFilter,
 ];
+
+const landedCostStatusOptions: FilterOption[] = [
+  { value: "UNPAID", label: { en: "Unpaid", ar: "غير مدفوعة" } },
+  { value: "PARTIAL", label: { en: "Partly paid", ar: "مدفوعة جزئيًا" } },
+  { value: "PAID", label: { en: "Paid", ar: "مدفوعة" } },
+];
+
+/**
+ * The vendor option set is DYNAMIC — built per request from the vendors that
+ * actually have landed costs, so the chip never offers a filter that returns
+ * nothing. Same shape as the banking module's expense-category filter.
+ */
+export function landedCostFilters(vendors: { id: string; name: string }[]): FilterDef[] {
+  return [
+    { id: "status", type: "multi-select", label: statusLabel, options: landedCostStatusOptions },
+    {
+      id: "vendor",
+      type: "multi-select",
+      label: { en: "Vendor", ar: "المورد" },
+      options: vendors.map((v) => ({ value: v.id, label: { en: v.name, ar: v.name } })),
+    },
+    dateFilter,
+  ];
+}

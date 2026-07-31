@@ -14,6 +14,7 @@ import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { getSettings } from "@/modules/settings/service";
 import { nextRef, peekRef } from "@/lib/sequence";
+import { rateOn, toBase } from "@/lib/fx";
 import type {
   BankAccountInput,
   TransferInput,
@@ -92,16 +93,31 @@ export type PostTxnArgs = {
   description?: string | null;
   userId?: string | null;
   allowNegative?: boolean; // OPENING may set any starting balance
+  /**
+   * The rate INTO base to freeze on the row (Phase 3.5). Pass it when the caller
+   * already agreed one — a cross-currency payment, a manual-rate transfer — so
+   * the ledger records the rate the deal actually used. Omitted, the day's rate
+   * for the ACCOUNT's currency is taken from the ExchangeRate table, which is
+   * right for the ordinary case where no rate was negotiated.
+   */
+  exchangeRate?: Prisma.Decimal | null;
 };
 
 // Move an account's cash balance and append the immutable ledger row. Rejects a
 // move that would overdraw the account (business rule) unless allowNegative.
+//
+// This is also where the base-currency value of every cash movement is frozen:
+// doing it here rather than at ~40 call sites is the same reasoning that put
+// audit in lib/command.ts — the call site that forgets is the one that matters.
 export async function postTransaction(tx: Prisma.TransactionClient, args: PostTxnArgs) {
   const account = await tx.bankAccount.findUnique({
     where: { id: args.accountId },
-    select: { balance: true, minAllowed: true },
+    select: { balance: true, minAllowed: true, currency: true },
   });
   if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
+
+  const valueDate = args.valueDate ?? new Date();
+  const exchangeRate = args.exchangeRate ?? (await rateOn(account.currency, valueDate, tx));
 
   const balanceAfter = account.balance.plus(args.amountDelta);
   // Hard floor: the الحد الادنى المسموح, or 0 when none is set.
@@ -126,6 +142,8 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
       type: args.type,
       amountDelta: args.amountDelta,
       balanceAfter,
+      exchangeRate,
+      amountDeltaBase: toBase(args.amountDelta, exchangeRate),
       counterpartyId: args.counterpartyId ?? null,
       transferId: args.transferId ?? null,
       sourceType: args.sourceType ?? null,
@@ -154,11 +172,17 @@ export type PostCreditArgs = {
   // liability, not an error. Only credit notes set this; payments stay guarded so
   // a settlement can never overshoot what's owed.
   allowNegative?: boolean;
+  /** Rate INTO base to freeze on the row; the day's rate when omitted. */
+  exchangeRate?: Prisma.Decimal | null;
 };
 
 // Move a counterparty's obligation balance and append the immutable آجل row. An
 // obligation can't drop below zero (you can't settle more than is owed) unless
 // allowNegative — see the flag's note.
+//
+// The balance stays PER CURRENCY (an obligation is a position: a customer who
+// owes $5,000 owes dollars). Only the immutable entry carries a base value, for
+// the measurement questions — "how much did we bill this month".
 export async function postCreditEntry(
   tx: Prisma.TransactionClient,
   args: PostCreditArgs,
@@ -177,6 +201,9 @@ export async function postCreditEntry(
   const current = existing?.balance ?? ZERO;
   const balanceAfter = current.plus(args.amountDelta);
   if (!args.allowNegative && balanceAfter.lessThan(0)) throw new BankError("OVER_SETTLEMENT");
+
+  const exchangeRate =
+    args.exchangeRate ?? (await rateOn(args.currency, args.valueDate ?? new Date(), tx));
 
   await tx.creditBalance.upsert({
     where: key,
@@ -197,6 +224,8 @@ export async function postCreditEntry(
       type: args.type,
       amountDelta: args.amountDelta,
       balanceAfter,
+      exchangeRate,
+      amountDeltaBase: toBase(args.amountDelta, exchangeRate),
       cashTxnId: args.cashTxnId ?? null,
       sourceType: args.sourceType ?? null,
       sourceId: args.sourceId ?? null,
@@ -716,6 +745,11 @@ export async function createExpense(input: ExpenseInput) {
     });
     if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
 
+    // Frozen on the day the expense is RAISED, not the day it is paid — the
+    // obligation is incurred now (paying it later is a separate event with its
+    // own rate on the cash leg).
+    const exchangeRate = await rateOn(account.currency, input.date ? new Date(input.date) : new Date(), tx);
+
     const ref = await nextRef(tx, "expense");
     return tx.expense.create({
       data: {
@@ -726,6 +760,8 @@ export async function createExpense(input: ExpenseInput) {
         paidAmount: ZERO,
         status: "UNPAID",
         currency: account.currency,
+        exchangeRate,
+        amountBase: toBase(amount, exchangeRate),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         userId: user?.id ?? null,
@@ -1043,6 +1079,9 @@ export async function createAdvance(input: AdvanceInput) {
     if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
     if (account.currency !== employee.currency) throw new BankError("CURRENCY_MISMATCH");
 
+    const advanceDate = input.date ? new Date(input.date) : new Date();
+    const advanceRate = await rateOn(employee.currency, advanceDate, tx);
+
     const ref = await nextRef(tx, "salary-advance");
     const advance = await tx.salaryAdvance.create({
       data: {
@@ -1050,6 +1089,8 @@ export async function createAdvance(input: AdvanceInput) {
         employeeId: input.employeeId,
         amount,
         currency: employee.currency,
+        exchangeRate: advanceRate,
+        amountBase: toBase(amount, advanceRate),
         accountId: input.accountId,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -1092,6 +1133,9 @@ export async function createAdvanceRepayment(input: AdvanceRepaymentInput) {
     if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
     if (account.currency !== employee.currency) throw new BankError("CURRENCY_MISMATCH");
 
+    const repaymentDate = input.date ? new Date(input.date) : new Date();
+    const repaymentRate = await rateOn(employee.currency, repaymentDate, tx);
+
     const ref = await nextRef(tx, "advance-repayment");
     const repayment = await tx.advanceRepayment.create({
       data: {
@@ -1099,6 +1143,8 @@ export async function createAdvanceRepayment(input: AdvanceRepaymentInput) {
         employeeId: input.employeeId,
         amount,
         currency: employee.currency,
+        exchangeRate: repaymentRate,
+        amountBase: toBase(amount, repaymentRate),
         accountId: input.accountId,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -1206,6 +1252,8 @@ export async function createPayslip(input: PayslipInput) {
     if (existing) throw new BankError("PAYSLIP_EXISTS");
 
     const gross = input.grossSalary ? dec(input.grossSalary) : employee.baseSalary;
+    const payslipRate = await rateOn(employee.currency, new Date(), tx);
+
     const ref = await nextRef(tx, "payslip");
     return tx.payslip.create({
       data: {
@@ -1214,6 +1262,8 @@ export async function createPayslip(input: PayslipInput) {
         period: input.period,
         currency: employee.currency,
         grossSalary: gross,
+        exchangeRate: payslipRate,
+        grossSalaryBase: toBase(gross, payslipRate),
         note: input.note ?? null,
       },
     });
@@ -1257,6 +1307,9 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
       accountId = input.accountId;
     }
 
+    const paymentDate = input.date ? new Date(input.date) : new Date();
+    const paymentRate = await rateOn(payslip.currency, paymentDate, tx);
+
     const ref = await nextRef(tx, "salary-payment");
     const payment = await tx.salaryPayment.create({
       data: {
@@ -1266,6 +1319,8 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
         advanceDeduction: deduction,
         accountId,
         currency: payslip.currency,
+        exchangeRate: paymentRate,
+        amountBase: toBase(amount, paymentRate),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         userId: user?.id ?? null,
@@ -1375,6 +1430,9 @@ export async function createLoan(input: LoanInput) {
       if (account.currency !== input.currency) throw new BankError("CURRENCY_MISMATCH");
     }
 
+    const loanDate = input.date ? new Date(input.date) : new Date();
+    const loanRate = await rateOn(input.currency, loanDate, tx);
+
     const ref = await nextRef(tx, "loan");
     const loan = await tx.loan.create({
       data: {
@@ -1384,6 +1442,8 @@ export async function createLoan(input: LoanInput) {
         currency: input.currency,
         principal,
         outstanding: principal,
+        exchangeRate: loanRate,
+        principalBase: toBase(principal, loanRate),
         accountId: input.accountId ?? null,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,

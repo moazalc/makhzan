@@ -6,8 +6,6 @@ import { useDict } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { CurrencySelect } from "@/components/ui/currency-select";
-import { DEFAULT_CURRENCY } from "@/lib/currencies";
 import { CountrySelect } from "@/components/ui/country-select";
 import type { OrganizationFormState } from "../actions";
 
@@ -63,15 +61,10 @@ export function OrganizationForm({
         <Field id="taxId" label={t.fields.taxId}>
           <Input id="taxId" name="taxId" defaultValue={initial?.taxId ?? ""} disabled={!canManage} />
         </Field>
-        <Field id="baseCurrency" label={t.fields.baseCurrency} error={err("baseCurrency")}>
-          <CurrencySelect
-            id="baseCurrency"
-            name="baseCurrency"
-            defaultValue={initial?.baseCurrency ?? DEFAULT_CURRENCY}
-            disabled={!canManage}
-            required
-          />
-        </Field>
+        {/* The base currency moved out of the company profile in Phase 3.5. It
+            is not identity — it is the denomination every frozen `*Base` figure
+            in history was computed in, so it is not something a profile form
+            should let anyone re-pick. See /settings/exchange-rates. */}
       </fieldset>
 
       <fieldset className="grid gap-4 sm:grid-cols-2">

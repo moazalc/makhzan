@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
+import type { CurrencyCode } from "@/lib/currencies";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
 import { dec, makeThirdParty } from "../helpers/fixtures";
@@ -31,7 +32,7 @@ const account = (over = {}) => ({
 
 async function creditBalance(
   counterpartyId: string,
-  currency: "LYD" | "USD" | "AED",
+  currency: CurrencyCode,
   direction: "RECEIVABLE" | "PAYABLE",
 ) {
   const row = await prisma.creditBalance.findUnique({

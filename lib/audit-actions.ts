@@ -87,6 +87,8 @@ export const AUDIT_ACTIONS = {
   "user.enable": { en: "Enable", ar: "تفعيل" },
   "user.role.assign": { en: "Assign roles", ar: "إسناد الأدوار" },
 
+  "exchange-rate.record": { en: "Record exchange rate", ar: "تسجيل سعر صرف" },
+
   "organization.update": { en: "Edit company profile", ar: "تعديل بيانات الشركة" },
   "settings.update": { en: "Edit settings", ar: "تعديل الإعدادات" },
   "sequence.update": { en: "Edit numbering", ar: "تعديل الترقيم" },
@@ -135,6 +137,7 @@ export const AUDIT_MODULE_LABELS: Record<string, Label> = {
   payment: { en: "Payment", ar: "دفعة" },
   role: { en: "Role", ar: "دور" },
   user: { en: "User", ar: "مستخدم" },
+  "exchange-rate": { en: "Exchange rate", ar: "سعر الصرف" },
   organization: { en: "Company", ar: "الشركة" },
   settings: { en: "Settings", ar: "الإعدادات" },
   sequence: { en: "Document numbering", ar: "ترقيم المستندات" },

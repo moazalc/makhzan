@@ -174,7 +174,7 @@ describe("command envelope", () => {
   it("keeps the upsert-shaped organization command on the same contract", async () => {
     const user = await asUser(["organization:manage"]);
 
-    await updateOrganization({ name: "Makhzan", baseCurrency: "LYD" });
+    await updateOrganization({ name: "Makhzan" });
     const [first] = await prisma.auditLog.findMany();
     expect(first).toMatchObject({
       action: "organization.update",
@@ -185,7 +185,7 @@ describe("command envelope", () => {
     });
 
     await prisma.auditLog.deleteMany();
-    await updateOrganization({ name: "Makhzan Ltd", baseCurrency: "LYD" });
+    await updateOrganization({ name: "Makhzan Ltd" });
     const [second] = await prisma.auditLog.findMany();
     expect(second.before).toEqual({ name: "Makhzan" });
     expect(second.after).toEqual({ name: "Makhzan Ltd" });

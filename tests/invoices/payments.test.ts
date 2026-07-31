@@ -221,7 +221,10 @@ describe("invoice payments", () => {
     expect(await prisma.paymentAllocation.count()).toBe(0);
   });
 
-  it("refuses a payment account whose currency differs from the invoice", async () => {
+  // Phase 3.5 §3.5.7 REPLACED the old CURRENCY_MISMATCH block here. Paying a
+  // dinar invoice out of a dollar account is a thing this business does; what
+  // the app owes the user is an explicit rate, not a refusal.
+  it("refuses a cross-currency payment that arrives without a rate", async () => {
     const setup = await setupSale({ currency: "LYD" });
     const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 100 }], "LYD");
     const usdSetup = await setupSale({ currency: "USD" });
@@ -229,10 +232,10 @@ describe("invoice payments", () => {
     await expect(
       registerPayment({
         customerId: setup.customerId,
-        accountId: usdSetup.accountId, // USD account, LYD invoice
+        accountId: usdSetup.accountId, // USD account, LYD invoice, no rate
         allocations: [{ invoiceId: invoice.id, amount: "100" }],
       }),
-    ).rejects.toThrow(InvoiceError);
+    ).rejects.toMatchObject({ code: "RATE_REQUIRED" });
   });
 
   it("rejects an unknown account", async () => {

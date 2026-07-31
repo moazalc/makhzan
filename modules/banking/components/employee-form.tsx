@@ -49,6 +49,7 @@ export function EmployeeForm({
       <Section title={t.sections.identity}>
         <Field id="ref" label={t.fields.ref}>
           <Input id="ref" name="ref" className="font-mono" defaultValue={initial?.ref ?? nextRef ?? ""} />
+          {!initial && <input type="hidden" name="refSuggested" value={nextRef ?? ""} />}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="name" label={t.fields.name} error={err("name")}>

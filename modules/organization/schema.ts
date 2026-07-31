@@ -20,7 +20,8 @@ export const organizationInputSchema = z.object({
   state: text.optional(),
   postalCode: text.optional(),
   country: text.optional(),
-  baseCurrency: z.string().trim().min(1, "REQUIRED"),
+  // `baseCurrency` left here in Phase 3.5: the books' currency is policy, not
+  // identity, and lives in AppSettings where the FX layer reads it.
 });
 
 export type OrganizationInput = z.infer<typeof organizationInputSchema>;
@@ -41,6 +42,5 @@ export function organizationFormToRaw(formData: FormData) {
     state: str("state"),
     postalCode: str("postalCode"),
     country: str("country"),
-    baseCurrency: str("baseCurrency"),
   };
 }

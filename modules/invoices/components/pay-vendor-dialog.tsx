@@ -14,6 +14,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { AmountField } from "@/components/ui/amount-field";
+import { RateField } from "@/components/ui/rate-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,31 +23,53 @@ import { payVendorAction, type DialogFormState } from "../actions";
 
 export type PaymentAccount = { id: string; ref: string; name: string; currency: string };
 
-// Mirror of PaymentDialog for the buy side — money leaves the account. Accounts
-// are pre-filtered to the invoice currency; `remaining` pre-fills a full settlement.
+// Mirror of PaymentDialog for the buy side — money leaves the account. Since
+// Phase 3.5 accounts are NOT pre-filtered to the invoice currency: a USD vendor
+// bill is payable from a dinar account, with the rate captured below and the
+// difference against the booked rate recorded as a realized FX gain or loss.
 export function PayVendorDialog({
   invoiceId,
   vendorId,
   remaining,
+  currency,
   accounts,
+  dailyRates,
 }: {
   invoiceId: string;
   vendorId: string;
   remaining: string;
+  /** The invoice's currency — what `remaining` is expressed in. */
+  currency: string;
   accounts: PaymentAccount[];
+  dailyRates: Record<string, string | null>;
 }) {
   const dict = useDict();
   const t = dict.purchases.payment;
   const action = payVendorAction.bind(null, invoiceId, vendorId);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(remaining);
+  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const accountCurrency = accounts.find((a) => a.id === accountId)?.currency ?? currency;
+  // Invoice currency → account currency, via each one's rate against base.
+  const crossRate = (() => {
+    if (accountCurrency === currency) return null;
+    const from = dailyRates[currency];
+    const to = dailyRates[accountCurrency];
+    if (!from || !to || Number(to) === 0) return null;
+    return String(Number(from) / Number(to));
+  })();
+  const [rate, setRate] = useState("");
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
 
   // Each open starts from the current remaining — an earlier partial payment in
   // this same session may have moved it since the dialog last closed.
   const handleOpenChange = (next: boolean) => {
-    if (next) setAmount(remaining);
+    if (next) {
+      setAmount(remaining);
+      setAccountId(accounts[0]?.id ?? "");
+      setRate("");
+    }
     setOpen(next);
   };
 
@@ -96,7 +119,15 @@ export function PayVendorDialog({
 
           <div className="space-y-2">
             <Label htmlFor="pay-account">{t.account}</Label>
-            <Select id="pay-account" name="accountId" defaultValue={accounts[0]?.id ?? ""}>
+            <Select
+              id="pay-account"
+              name="accountId"
+              value={accountId}
+              onChange={(e) => {
+                setAccountId(e.target.value);
+                setRate("");
+              }}
+            >
               <option value="" disabled>
                 —
               </option>
@@ -109,6 +140,18 @@ export function PayVendorDialog({
             <p className="text-xs text-muted-foreground">{t.accountHint}</p>
             {err("accountId") && <p className="text-sm text-destructive">{err("accountId")}</p>}
           </div>
+
+          <RateField
+            id="pay-rate"
+            name="rate"
+            from={currency}
+            to={accountCurrency}
+            amount={amount}
+            dailyRate={crossRate}
+            value={rate || crossRate || ""}
+            onValueChange={setRate}
+            error={err("rate")}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="pay-date">{t.date}</Label>

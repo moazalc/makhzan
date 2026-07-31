@@ -29,7 +29,7 @@ export type AggregateProduct = {
 export type ProductAvgAggregateOutputType = {
   sellPrice: runtime.Decimal | null
   retailPrice: runtime.Decimal | null
-  costPrice: runtime.Decimal | null
+  costPriceBase: runtime.Decimal | null
   taxRate: runtime.Decimal | null
   minStock: runtime.Decimal | null
   maxStock: runtime.Decimal | null
@@ -42,7 +42,7 @@ export type ProductAvgAggregateOutputType = {
 export type ProductSumAggregateOutputType = {
   sellPrice: runtime.Decimal | null
   retailPrice: runtime.Decimal | null
-  costPrice: runtime.Decimal | null
+  costPriceBase: runtime.Decimal | null
   taxRate: runtime.Decimal | null
   minStock: runtime.Decimal | null
   maxStock: runtime.Decimal | null
@@ -67,10 +67,10 @@ export type ProductMinAggregateOutputType = {
   nature: $Enums.ProductNature | null
   manufacturerId: string | null
   country: string | null
-  currency: string | null
+  currency: $Enums.Currency | null
   sellPrice: runtime.Decimal | null
   retailPrice: runtime.Decimal | null
-  costPrice: runtime.Decimal | null
+  costPriceBase: runtime.Decimal | null
   taxRate: runtime.Decimal | null
   unit: $Enums.ProductUnit | null
   minStock: runtime.Decimal | null
@@ -108,10 +108,10 @@ export type ProductMaxAggregateOutputType = {
   nature: $Enums.ProductNature | null
   manufacturerId: string | null
   country: string | null
-  currency: string | null
+  currency: $Enums.Currency | null
   sellPrice: runtime.Decimal | null
   retailPrice: runtime.Decimal | null
-  costPrice: runtime.Decimal | null
+  costPriceBase: runtime.Decimal | null
   taxRate: runtime.Decimal | null
   unit: $Enums.ProductUnit | null
   minStock: runtime.Decimal | null
@@ -152,7 +152,7 @@ export type ProductCountAggregateOutputType = {
   currency: number
   sellPrice: number
   retailPrice: number
-  costPrice: number
+  costPriceBase: number
   taxRate: number
   unit: number
   minStock: number
@@ -180,7 +180,7 @@ export type ProductCountAggregateOutputType = {
 export type ProductAvgAggregateInputType = {
   sellPrice?: true
   retailPrice?: true
-  costPrice?: true
+  costPriceBase?: true
   taxRate?: true
   minStock?: true
   maxStock?: true
@@ -193,7 +193,7 @@ export type ProductAvgAggregateInputType = {
 export type ProductSumAggregateInputType = {
   sellPrice?: true
   retailPrice?: true
-  costPrice?: true
+  costPriceBase?: true
   taxRate?: true
   minStock?: true
   maxStock?: true
@@ -221,7 +221,7 @@ export type ProductMinAggregateInputType = {
   currency?: true
   sellPrice?: true
   retailPrice?: true
-  costPrice?: true
+  costPriceBase?: true
   taxRate?: true
   unit?: true
   minStock?: true
@@ -262,7 +262,7 @@ export type ProductMaxAggregateInputType = {
   currency?: true
   sellPrice?: true
   retailPrice?: true
-  costPrice?: true
+  costPriceBase?: true
   taxRate?: true
   unit?: true
   minStock?: true
@@ -303,7 +303,7 @@ export type ProductCountAggregateInputType = {
   currency?: true
   sellPrice?: true
   retailPrice?: true
-  costPrice?: true
+  costPriceBase?: true
   taxRate?: true
   unit?: true
   minStock?: true
@@ -428,10 +428,10 @@ export type ProductGroupByOutputType = {
   nature: $Enums.ProductNature | null
   manufacturerId: string | null
   country: string | null
-  currency: string
+  currency: $Enums.Currency
   sellPrice: runtime.Decimal | null
   retailPrice: runtime.Decimal | null
-  costPrice: runtime.Decimal | null
+  costPriceBase: runtime.Decimal | null
   taxRate: runtime.Decimal | null
   unit: $Enums.ProductUnit
   minStock: runtime.Decimal | null
@@ -492,10 +492,10 @@ export type ProductWhereInput = {
   nature?: Prisma.EnumProductNatureNullableFilter<"Product"> | $Enums.ProductNature | null
   manufacturerId?: Prisma.StringNullableFilter<"Product"> | string | null
   country?: Prisma.StringNullableFilter<"Product"> | string | null
-  currency?: Prisma.StringFilter<"Product"> | string
+  currency?: Prisma.EnumCurrencyFilter<"Product"> | $Enums.Currency
   sellPrice?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFilter<"Product"> | $Enums.ProductUnit
   minStock?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -541,7 +541,7 @@ export type ProductOrderByWithRelationInput = {
   currency?: Prisma.SortOrder
   sellPrice?: Prisma.SortOrderInput | Prisma.SortOrder
   retailPrice?: Prisma.SortOrderInput | Prisma.SortOrder
-  costPrice?: Prisma.SortOrderInput | Prisma.SortOrder
+  costPriceBase?: Prisma.SortOrderInput | Prisma.SortOrder
   taxRate?: Prisma.SortOrderInput | Prisma.SortOrder
   unit?: Prisma.SortOrder
   minStock?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -587,10 +587,10 @@ export type ProductWhereUniqueInput = Prisma.AtLeast<{
   nature?: Prisma.EnumProductNatureNullableFilter<"Product"> | $Enums.ProductNature | null
   manufacturerId?: Prisma.StringNullableFilter<"Product"> | string | null
   country?: Prisma.StringNullableFilter<"Product"> | string | null
-  currency?: Prisma.StringFilter<"Product"> | string
+  currency?: Prisma.EnumCurrencyFilter<"Product"> | $Enums.Currency
   sellPrice?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFilter<"Product"> | $Enums.ProductUnit
   minStock?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -636,7 +636,7 @@ export type ProductOrderByWithAggregationInput = {
   currency?: Prisma.SortOrder
   sellPrice?: Prisma.SortOrderInput | Prisma.SortOrder
   retailPrice?: Prisma.SortOrderInput | Prisma.SortOrder
-  costPrice?: Prisma.SortOrderInput | Prisma.SortOrder
+  costPriceBase?: Prisma.SortOrderInput | Prisma.SortOrder
   taxRate?: Prisma.SortOrderInput | Prisma.SortOrder
   unit?: Prisma.SortOrder
   minStock?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -682,10 +682,10 @@ export type ProductScalarWhereWithAggregatesInput = {
   nature?: Prisma.EnumProductNatureNullableWithAggregatesFilter<"Product"> | $Enums.ProductNature | null
   manufacturerId?: Prisma.StringNullableWithAggregatesFilter<"Product"> | string | null
   country?: Prisma.StringNullableWithAggregatesFilter<"Product"> | string | null
-  currency?: Prisma.StringWithAggregatesFilter<"Product"> | string
+  currency?: Prisma.EnumCurrencyWithAggregatesFilter<"Product"> | $Enums.Currency
   sellPrice?: Prisma.DecimalNullableWithAggregatesFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.DecimalNullableWithAggregatesFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.DecimalNullableWithAggregatesFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.DecimalNullableWithAggregatesFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.DecimalNullableWithAggregatesFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitWithAggregatesFilter<"Product"> | $Enums.ProductUnit
   minStock?: Prisma.DecimalNullableWithAggregatesFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -722,10 +722,10 @@ export type ProductCreateInput = {
   forPurchase?: boolean
   nature?: $Enums.ProductNature | null
   country?: string | null
-  currency?: string
+  currency?: $Enums.Currency
   sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: $Enums.ProductUnit
   minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -768,10 +768,10 @@ export type ProductUncheckedCreateInput = {
   nature?: $Enums.ProductNature | null
   manufacturerId?: string | null
   country?: string | null
-  currency?: string
+  currency?: $Enums.Currency
   sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: $Enums.ProductUnit
   minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -812,10 +812,10 @@ export type ProductUpdateInput = {
   forPurchase?: Prisma.BoolFieldUpdateOperationsInput | boolean
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -858,10 +858,10 @@ export type ProductUncheckedUpdateInput = {
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   manufacturerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -903,10 +903,10 @@ export type ProductCreateManyInput = {
   nature?: $Enums.ProductNature | null
   manufacturerId?: string | null
   country?: string | null
-  currency?: string
+  currency?: $Enums.Currency
   sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: $Enums.ProductUnit
   minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -943,10 +943,10 @@ export type ProductUpdateManyMutationInput = {
   forPurchase?: Prisma.BoolFieldUpdateOperationsInput | boolean
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -984,10 +984,10 @@ export type ProductUncheckedUpdateManyInput = {
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   manufacturerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1028,7 +1028,7 @@ export type ProductCountOrderByAggregateInput = {
   currency?: Prisma.SortOrder
   sellPrice?: Prisma.SortOrder
   retailPrice?: Prisma.SortOrder
-  costPrice?: Prisma.SortOrder
+  costPriceBase?: Prisma.SortOrder
   taxRate?: Prisma.SortOrder
   unit?: Prisma.SortOrder
   minStock?: Prisma.SortOrder
@@ -1054,7 +1054,7 @@ export type ProductCountOrderByAggregateInput = {
 export type ProductAvgOrderByAggregateInput = {
   sellPrice?: Prisma.SortOrder
   retailPrice?: Prisma.SortOrder
-  costPrice?: Prisma.SortOrder
+  costPriceBase?: Prisma.SortOrder
   taxRate?: Prisma.SortOrder
   minStock?: Prisma.SortOrder
   maxStock?: Prisma.SortOrder
@@ -1082,7 +1082,7 @@ export type ProductMaxOrderByAggregateInput = {
   currency?: Prisma.SortOrder
   sellPrice?: Prisma.SortOrder
   retailPrice?: Prisma.SortOrder
-  costPrice?: Prisma.SortOrder
+  costPriceBase?: Prisma.SortOrder
   taxRate?: Prisma.SortOrder
   unit?: Prisma.SortOrder
   minStock?: Prisma.SortOrder
@@ -1123,7 +1123,7 @@ export type ProductMinOrderByAggregateInput = {
   currency?: Prisma.SortOrder
   sellPrice?: Prisma.SortOrder
   retailPrice?: Prisma.SortOrder
-  costPrice?: Prisma.SortOrder
+  costPriceBase?: Prisma.SortOrder
   taxRate?: Prisma.SortOrder
   unit?: Prisma.SortOrder
   minStock?: Prisma.SortOrder
@@ -1149,7 +1149,7 @@ export type ProductMinOrderByAggregateInput = {
 export type ProductSumOrderByAggregateInput = {
   sellPrice?: Prisma.SortOrder
   retailPrice?: Prisma.SortOrder
-  costPrice?: Prisma.SortOrder
+  costPriceBase?: Prisma.SortOrder
   taxRate?: Prisma.SortOrder
   minStock?: Prisma.SortOrder
   maxStock?: Prisma.SortOrder
@@ -1326,10 +1326,10 @@ export type ProductCreateWithoutCategoriesInput = {
   forPurchase?: boolean
   nature?: $Enums.ProductNature | null
   country?: string | null
-  currency?: string
+  currency?: $Enums.Currency
   sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: $Enums.ProductUnit
   minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1371,10 +1371,10 @@ export type ProductUncheckedCreateWithoutCategoriesInput = {
   nature?: $Enums.ProductNature | null
   manufacturerId?: string | null
   country?: string | null
-  currency?: string
+  currency?: $Enums.Currency
   sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: $Enums.ProductUnit
   minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1430,10 +1430,10 @@ export type ProductUpdateWithoutCategoriesInput = {
   forPurchase?: Prisma.BoolFieldUpdateOperationsInput | boolean
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1475,10 +1475,10 @@ export type ProductUncheckedUpdateWithoutCategoriesInput = {
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   manufacturerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1518,10 +1518,10 @@ export type ProductCreateWithoutManufacturerInput = {
   forPurchase?: boolean
   nature?: $Enums.ProductNature | null
   country?: string | null
-  currency?: string
+  currency?: $Enums.Currency
   sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: $Enums.ProductUnit
   minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1562,10 +1562,10 @@ export type ProductUncheckedCreateWithoutManufacturerInput = {
   forPurchase?: boolean
   nature?: $Enums.ProductNature | null
   country?: string | null
-  currency?: string
+  currency?: $Enums.Currency
   sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: $Enums.ProductUnit
   minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1636,10 +1636,10 @@ export type ProductScalarWhereInput = {
   nature?: Prisma.EnumProductNatureNullableFilter<"Product"> | $Enums.ProductNature | null
   manufacturerId?: Prisma.StringNullableFilter<"Product"> | string | null
   country?: Prisma.StringNullableFilter<"Product"> | string | null
-  currency?: Prisma.StringFilter<"Product"> | string
+  currency?: Prisma.EnumCurrencyFilter<"Product"> | $Enums.Currency
   sellPrice?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFilter<"Product"> | $Enums.ProductUnit
   minStock?: Prisma.DecimalNullableFilter<"Product"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1676,10 +1676,10 @@ export type ProductCreateWithoutStockLevelsInput = {
   forPurchase?: boolean
   nature?: $Enums.ProductNature | null
   country?: string | null
-  currency?: string
+  currency?: $Enums.Currency
   sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: $Enums.ProductUnit
   minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1721,10 +1721,10 @@ export type ProductUncheckedCreateWithoutStockLevelsInput = {
   nature?: $Enums.ProductNature | null
   manufacturerId?: string | null
   country?: string | null
-  currency?: string
+  currency?: $Enums.Currency
   sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: $Enums.ProductUnit
   minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1780,10 +1780,10 @@ export type ProductUpdateWithoutStockLevelsInput = {
   forPurchase?: Prisma.BoolFieldUpdateOperationsInput | boolean
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1825,10 +1825,10 @@ export type ProductUncheckedUpdateWithoutStockLevelsInput = {
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   manufacturerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1868,10 +1868,10 @@ export type ProductCreateWithoutMovementsInput = {
   forPurchase?: boolean
   nature?: $Enums.ProductNature | null
   country?: string | null
-  currency?: string
+  currency?: $Enums.Currency
   sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: $Enums.ProductUnit
   minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1913,10 +1913,10 @@ export type ProductUncheckedCreateWithoutMovementsInput = {
   nature?: $Enums.ProductNature | null
   manufacturerId?: string | null
   country?: string | null
-  currency?: string
+  currency?: $Enums.Currency
   sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: $Enums.ProductUnit
   minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1972,10 +1972,10 @@ export type ProductUpdateWithoutMovementsInput = {
   forPurchase?: Prisma.BoolFieldUpdateOperationsInput | boolean
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2017,10 +2017,10 @@ export type ProductUncheckedUpdateWithoutMovementsInput = {
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   manufacturerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2060,10 +2060,10 @@ export type ProductCreateWithoutTransferLinesInput = {
   forPurchase?: boolean
   nature?: $Enums.ProductNature | null
   country?: string | null
-  currency?: string
+  currency?: $Enums.Currency
   sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: $Enums.ProductUnit
   minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2105,10 +2105,10 @@ export type ProductUncheckedCreateWithoutTransferLinesInput = {
   nature?: $Enums.ProductNature | null
   manufacturerId?: string | null
   country?: string | null
-  currency?: string
+  currency?: $Enums.Currency
   sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: $Enums.ProductUnit
   minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2164,10 +2164,10 @@ export type ProductUpdateWithoutTransferLinesInput = {
   forPurchase?: Prisma.BoolFieldUpdateOperationsInput | boolean
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2209,10 +2209,10 @@ export type ProductUncheckedUpdateWithoutTransferLinesInput = {
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   manufacturerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2252,10 +2252,10 @@ export type ProductCreateManyManufacturerInput = {
   forPurchase?: boolean
   nature?: $Enums.ProductNature | null
   country?: string | null
-  currency?: string
+  currency?: $Enums.Currency
   sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: $Enums.ProductUnit
   minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2292,10 +2292,10 @@ export type ProductUpdateWithoutManufacturerInput = {
   forPurchase?: Prisma.BoolFieldUpdateOperationsInput | boolean
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2336,10 +2336,10 @@ export type ProductUncheckedUpdateWithoutManufacturerInput = {
   forPurchase?: Prisma.BoolFieldUpdateOperationsInput | boolean
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2380,10 +2380,10 @@ export type ProductUncheckedUpdateManyWithoutManufacturerInput = {
   forPurchase?: Prisma.BoolFieldUpdateOperationsInput | boolean
   nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
   minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -2482,7 +2482,7 @@ export type ProductSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   currency?: boolean
   sellPrice?: boolean
   retailPrice?: boolean
-  costPrice?: boolean
+  costPriceBase?: boolean
   taxRate?: boolean
   unit?: boolean
   minStock?: boolean
@@ -2529,7 +2529,7 @@ export type ProductSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   currency?: boolean
   sellPrice?: boolean
   retailPrice?: boolean
-  costPrice?: boolean
+  costPriceBase?: boolean
   taxRate?: boolean
   unit?: boolean
   minStock?: boolean
@@ -2571,7 +2571,7 @@ export type ProductSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   currency?: boolean
   sellPrice?: boolean
   retailPrice?: boolean
-  costPrice?: boolean
+  costPriceBase?: boolean
   taxRate?: boolean
   unit?: boolean
   minStock?: boolean
@@ -2613,7 +2613,7 @@ export type ProductSelectScalar = {
   currency?: boolean
   sellPrice?: boolean
   retailPrice?: boolean
-  costPrice?: boolean
+  costPriceBase?: boolean
   taxRate?: boolean
   unit?: boolean
   minStock?: boolean
@@ -2636,7 +2636,7 @@ export type ProductSelectScalar = {
   updatedAt?: boolean
 }
 
-export type ProductOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "label" | "labelEn" | "description" | "alternativeNumber" | "oemNumber" | "barcode" | "status" | "forSale" | "forPurchase" | "nature" | "manufacturerId" | "country" | "currency" | "sellPrice" | "retailPrice" | "costPrice" | "taxRate" | "unit" | "minStock" | "maxStock" | "size" | "sizeUnit" | "volume" | "volumeUnit" | "weight" | "weightUnit" | "area" | "areaUnit" | "carName" | "position" | "side" | "boxType" | "notePublic" | "notePrivate" | "createdAt" | "updatedAt", ExtArgs["result"]["product"]>
+export type ProductOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "label" | "labelEn" | "description" | "alternativeNumber" | "oemNumber" | "barcode" | "status" | "forSale" | "forPurchase" | "nature" | "manufacturerId" | "country" | "currency" | "sellPrice" | "retailPrice" | "costPriceBase" | "taxRate" | "unit" | "minStock" | "maxStock" | "size" | "sizeUnit" | "volume" | "volumeUnit" | "weight" | "weightUnit" | "area" | "areaUnit" | "carName" | "position" | "side" | "boxType" | "notePublic" | "notePrivate" | "createdAt" | "updatedAt", ExtArgs["result"]["product"]>
 export type ProductInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   manufacturer?: boolean | Prisma.Product$manufacturerArgs<ExtArgs>
   categories?: boolean | Prisma.Product$categoriesArgs<ExtArgs>
@@ -2676,10 +2676,10 @@ export type $ProductPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     nature: $Enums.ProductNature | null
     manufacturerId: string | null
     country: string | null
-    currency: string
+    currency: $Enums.Currency
     sellPrice: runtime.Decimal | null
     retailPrice: runtime.Decimal | null
-    costPrice: runtime.Decimal | null
+    costPriceBase: runtime.Decimal | null
     taxRate: runtime.Decimal | null
     unit: $Enums.ProductUnit
     minStock: runtime.Decimal | null
@@ -3142,10 +3142,10 @@ export interface ProductFieldRefs {
   readonly nature: Prisma.FieldRef<"Product", 'ProductNature'>
   readonly manufacturerId: Prisma.FieldRef<"Product", 'String'>
   readonly country: Prisma.FieldRef<"Product", 'String'>
-  readonly currency: Prisma.FieldRef<"Product", 'String'>
+  readonly currency: Prisma.FieldRef<"Product", 'Currency'>
   readonly sellPrice: Prisma.FieldRef<"Product", 'Decimal'>
   readonly retailPrice: Prisma.FieldRef<"Product", 'Decimal'>
-  readonly costPrice: Prisma.FieldRef<"Product", 'Decimal'>
+  readonly costPriceBase: Prisma.FieldRef<"Product", 'Decimal'>
   readonly taxRate: Prisma.FieldRef<"Product", 'Decimal'>
   readonly unit: Prisma.FieldRef<"Product", 'ProductUnit'>
   readonly minStock: Prisma.FieldRef<"Product", 'Decimal'>

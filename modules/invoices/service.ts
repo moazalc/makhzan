@@ -5,6 +5,8 @@ import { offset, type ListParams } from "@/lib/list-params";
 import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
+import { currentRateOrNull, getBaseCurrency, rateOn, resolveRate, toBase } from "@/lib/fx";
+import { CURRENCY_CODES } from "@/lib/currencies";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
 import { applyMovement } from "@/modules/warehouses/service";
@@ -52,7 +54,8 @@ export class InvoiceError extends Error {
       | "LANDED_COST_NOT_FOUND"
       | "LANDED_COST_LOCKED" // goods already received — the multiplier is baked into stock
       | "LANDED_COST_PAID" // cash has moved against it; it can no longer be deleted
-      | "RATE_REQUIRED", // a cross-currency amount arrived without an exchange rate
+      | "RATE_REQUIRED" // a cross-currency amount arrived without an exchange rate
+      | "MIXED_CURRENCIES", // one payment tried to settle invoices in different currencies
   ) {
     super(code);
     this.name = "InvoiceError";
@@ -61,12 +64,118 @@ export class InvoiceError extends Error {
 
 export const ORDER_SORTABLE = ["ref", "date", "createdAt"] as const;
 export const INVOICE_SORTABLE = ["ref", "number", "total", "date", "createdAt"] as const;
+export const LANDED_COST_SORTABLE = ["ref", "total", "date", "createdAt"] as const;
 
 const ZERO = new Prisma.Decimal(0);
 const ONE = new Prisma.Decimal(1);
 const HUNDRED = new Prisma.Decimal(100);
 const dec = (v: string | number | Prisma.Decimal) => new Prisma.Decimal(v);
 const money = (v: Prisma.Decimal) => v.toDecimalPlaces(2);
+
+// --- Phase 3.5 money helpers -------------------------------------------------
+
+/**
+ * The rate to FREEZE on a new document. A user-supplied rate wins (a rate is
+ * negotiated per deal, not looked up), otherwise the day's rate is taken from
+ * the ExchangeRate table. `rateOn` throws rather than defaulting to 1, so a
+ * document in a currency with no rate on file cannot be saved with a silently
+ * wrong base total — which is the whole failure mode this phase exists to end.
+ */
+async function documentRate(
+  currency: Currency,
+  date: Date,
+  supplied?: string | null,
+): Promise<Prisma.Decimal> {
+  const base = await getBaseCurrency();
+  if (supplied) return resolveRate(currency, base, supplied);
+  return rateOn(currency, date);
+}
+
+/**
+ * The two rates a payment runs on, resolved once for the whole document.
+ *
+ * Every allocation in one payment must share a currency — one real cash-in
+ * cannot settle a USD invoice and an LYD invoice at a single rate, and pretending
+ * otherwise would silently mis-state one of them. The UI already groups the
+ * picker by currency, so this is a guard, not a restriction.
+ */
+async function paymentRates(
+  tx: Prisma.TransactionClient,
+  args: {
+    allocations: { invoiceId: string }[];
+    accountCurrency: Currency;
+    suppliedRate?: string | null;
+    on: Date;
+  },
+) {
+  const invoices = await tx.invoice.findMany({
+    where: { id: { in: args.allocations.map((a) => a.invoiceId) } },
+    select: { currency: true },
+  });
+  const currencies = new Set(invoices.map((i) => i.currency));
+  if (currencies.size > 1) throw new InvoiceError("MIXED_CURRENCIES");
+  const invoiceCurrency = [...currencies][0] ?? args.accountCurrency;
+
+  return {
+    invoiceCurrency,
+    // The negotiated leg: what the invoice's currency bought in the account's.
+    invoiceToAccount: resolveRate(invoiceCurrency, args.accountCurrency, args.suppliedRate),
+    // The measurement leg: what the account's currency is worth in base today.
+    accountToBase: await rateOn(args.accountCurrency, args.on, tx),
+  };
+}
+
+/**
+ * The FX arithmetic of one payment (spec §3.5.7).
+ *
+ * Three currencies can be in play: the invoice's (what is owed), the account's
+ * (what actually leaves or arrives), and base (what it is all measured in). The
+ * base value of a payment is the base value of the CASH THAT MOVED —
+ * `amount × invoiceToAccount × accountToBase` — not a fresh look-up of the
+ * invoice's currency, so the ledger row and the allocation can never disagree.
+ *
+ * `fxGainLossBase` is the difference between what the obligation was booked at
+ * (the invoice's frozen rate) and what the settlement was actually worth. For a
+ * receivable, receiving more base than booked is a gain; for a payable, paying
+ * more base than booked is a loss. Signed, so + is always a gain to us.
+ */
+function paymentFx(args: {
+  amount: Prisma.Decimal;
+  /** Rate from the invoice's currency into the account's. 1 when they match. */
+  invoiceToAccount: Prisma.Decimal;
+  /** Rate from the account's currency into base. 1 when the account is base. */
+  accountToBase: Prisma.Decimal;
+  /** The rate the obligation was booked at — the invoice's frozen rate. */
+  invoiceToBase: Prisma.Decimal;
+  direction: "SALE" | "PURCHASE";
+}) {
+  const cash = money(args.amount.times(args.invoiceToAccount));
+  const amountBase = toBase(cash, args.accountToBase);
+  const bookedBase = toBase(args.amount, args.invoiceToBase);
+  const delta = amountBase.minus(bookedBase);
+  return {
+    cash,
+    amountBase,
+    // The effective invoice→base rate this settlement happened at, frozen on the
+    // allocation so the row explains its own base figure.
+    exchangeRate: args.invoiceToAccount.times(args.accountToBase),
+    fxGainLossBase: args.direction === "SALE" ? delta : delta.negated(),
+  };
+}
+
+/** The frozen base totals that accompany a document's own-currency totals. */
+function baseTotals(subtotal: Prisma.Decimal, taxTotal: Prisma.Decimal, rate: Prisma.Decimal) {
+  const subtotalBase = toBase(subtotal, rate);
+  const taxTotalBase = toBase(taxTotal, rate);
+  return {
+    subtotalBase,
+    taxTotalBase,
+    // Summed from the two rather than converting the grand total, so the three
+    // base figures agree with each other exactly — a reader who adds the first
+    // two must land on the third.
+    totalBase: subtotalBase.plus(taxTotalBase),
+  };
+}
 
 // Which source line a physical pick fulfils, for the `invoiceLineId`/`orderLineId`
 // reconciliation columns. The pickers group by PRODUCT (and `receivableOf`
@@ -97,7 +206,7 @@ function soleLineByProduct(
 // folded in HERE rather than subtracted from the totals at the end, and that is
 // the whole design: every consumer downstream reads line nets, not the header —
 // `receivableOf` turns a net into the purchase unit cost that feeds
-// `Product.costPrice`, `landedRateOf` spreads freight over Σ nets, and
+// `Product.costPriceBase`, `landedRateOf` spreads freight over Σ nets, and
 // `createCreditNote` credits at the line's own rate. A footer subtraction would
 // be invisible to all three, and would tax the undiscounted amount besides.
 //
@@ -232,7 +341,12 @@ export type SellableProductRow = {
   currency: string;
   retailPrice: string; // per-piece (falls back to sell/bulk if unset)
   sellPrice: string; // bulk / wholesale
-  costPrice: string; // last purchase cost (the PO picker prefills this)
+  /**
+   * Moving-average cost, in BASE currency. The PO picker prefills from it only
+   * when the order is denominated in base — pasting a dinar cost into a USD
+   * unit-price field is precisely the mistake Phase 3.5 exists to prevent.
+   */
+  costPriceBase: string;
   taxRate: string;
   onHand: string;
   reserved: string;
@@ -292,7 +406,7 @@ export async function searchSellableProducts(params: {
         carName: true,
         retailPrice: true,
         sellPrice: true,
-        costPrice: true,
+        costPriceBase: true,
         taxRate: true,
         currency: true,
         manufacturer: { select: { name: true } },
@@ -362,7 +476,7 @@ export async function searchSellableProducts(params: {
       currency: p.currency ?? "LYD",
       retailPrice: decimalToString(p.retailPrice ?? p.sellPrice ?? ZERO),
       sellPrice: decimalToString(p.sellPrice ?? ZERO),
-      costPrice: decimalToString(p.costPrice ?? ZERO),
+      costPriceBase: decimalToString(p.costPriceBase ?? ZERO),
       taxRate: decimalToString(p.taxRate ?? ZERO),
       onHand: decimalToString(onHand),
       reserved: decimalToString(reserved),
@@ -458,11 +572,37 @@ export async function listWarehouseStockForProducts(productIds: string[]) {
 // (the cash leg must match the invoice currency). Scoped to invoices:read.
 export async function listPaymentAccounts(currency: Currency) {
   await enforce("invoices:read");
-  return prisma.bankAccount.findMany({
-    where: { status: "ACTIVE", currency },
+  // Deliberately NOT filtered to `currency` since Phase 3.5: a USD invoice is
+  // payable from a dinar account, and hiding the account someone actually pays
+  // from was the UI half of the hard block that §3.5.7 removed. The argument is
+  // kept so the caller can order the matching accounts first — the common case
+  // still lands at the top of the list.
+  const accounts = await prisma.bankAccount.findMany({
+    where: { status: "ACTIVE" },
     orderBy: [{ isDefault: "desc" }, { name: "asc" }],
     select: { id: true, ref: true, name: true, currency: true },
   });
+  return [
+    ...accounts.filter((a) => a.currency === currency),
+    ...accounts.filter((a) => a.currency !== currency),
+  ];
+}
+
+/**
+ * Today's rate for every currency, keyed by code — what a form needs to prefill
+ * a rate field and to derive a cross rate between two non-base currencies.
+ * Null where no rate is on file, which the field surfaces rather than hides.
+ */
+export async function listDailyRates(): Promise<Record<string, string | null>> {
+  await enforce("invoices:read");
+  const base = await getBaseCurrency();
+  const entries = await Promise.all(
+    CURRENCY_CODES.map(async (code) => {
+      if (code === base) return [code, "1"] as const;
+      return [code, decimalToString(await currentRateOrNull(code))] as const;
+    }),
+  );
+  return Object.fromEntries(entries.map(([code, rate]) => [code, rate || null]));
 }
 
 // Every active account, for the multi-invoice payment screen. The currency isn't
@@ -790,6 +930,8 @@ export async function getInvoiceForPrint(id: string) {
 export async function createOrder(input: OrderInput) {
   await enforce("invoices:create");
   const user = await getCurrentUser();
+  const date = input.date ? new Date(input.date) : new Date();
+  const exchangeRate = await documentRate(input.currency as Currency, date, input.exchangeRate);
   return prisma.$transaction(async (tx) => {
     const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "order.sale");
     return tx.order.create({
@@ -799,6 +941,7 @@ export async function createOrder(input: OrderInput) {
         status: "DRAFT",
         customerId: input.customerId,
         currency: input.currency as Currency,
+        exchangeRate,
         discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -826,6 +969,8 @@ export async function createOrder(input: OrderInput) {
 // wholesale replace is the one version that can't drift from what was submitted.
 // `direction` is checked so the sale screen can't be pointed at a PO by id.
 async function replaceOrder(id: string, input: OrderInput, direction: "SALE" | "PURCHASE") {
+  const date = input.date ? new Date(input.date) : new Date();
+  const exchangeRate = await documentRate(input.currency as Currency, date, input.exchangeRate);
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
       where: { id },
@@ -847,6 +992,10 @@ async function replaceOrder(id: string, input: OrderInput, direction: "SALE" | "
         ...(input.ref?.trim() ? { ref: input.ref.trim() } : {}),
         customerId: input.customerId,
         currency: input.currency as Currency,
+        // Re-frozen on every draft edit: changing the currency (or the date)
+        // must change the rate with it, or the draft would carry a rate for a
+        // currency it is no longer denominated in.
+        exchangeRate,
         discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -940,9 +1089,14 @@ export async function createInvoiceFromOrder(orderId: string) {
         // Carried over, not re-derived: the invoice must be able to state the
         // rate it was discounted at, and stays editable while DRAFT.
         discountPct: order.discountPct,
+        // The FX rate is inherited from the order too. The deal was struck when
+        // the order was raised; re-reading today's rate here would restate the
+        // agreement because the paperwork was slow.
+        exchangeRate: order.exchangeRate,
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
+        ...baseTotals(money(subtotal), money(taxTotal), order.exchangeRate),
         note: order.note,
         userId: user?.id ?? null,
         lines: { create: lines },
@@ -960,6 +1114,8 @@ export async function createInvoiceFromOrder(orderId: string) {
 // to the order it came from even after its lines diverge, because that link is
 // the audit trail, not a claim that the two still match.
 async function replaceInvoice(id: string, input: OrderInput, direction: "SALE" | "PURCHASE") {
+  const date = input.date ? new Date(input.date) : new Date();
+  const exchangeRate = await documentRate(input.currency as Currency, date, input.exchangeRate);
   return prisma.$transaction(async (tx) => {
     const invoice = await tx.invoice.findUnique({
       where: { id },
@@ -1009,11 +1165,14 @@ async function replaceInvoice(id: string, input: OrderInput, direction: "SALE" |
         customerId: input.customerId,
         currency: input.currency as Currency,
         discountPct: docDiscountPct,
+        // Re-frozen on every draft edit, same reasoning as replaceOrder.
+        exchangeRate,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
+        ...baseTotals(money(subtotal), money(taxTotal), exchangeRate),
         lines: { create: lines },
       },
       include: invoiceInclude,
@@ -1062,6 +1221,10 @@ export async function validateInvoice(id: string) {
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total,
+        // Recomputed against the invoice's OWN frozen rate, not today's — this
+        // is a re-derivation of the same numbers from the same lines, which is
+        // the one thing that is safe to redo.
+        ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate),
         validatedAt: new Date(),
       },
     });
@@ -1179,18 +1342,26 @@ export async function registerPayment(input: PaymentInput) {
     if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
 
     const valueDate = input.date ? new Date(input.date) : null;
-    const total = input.allocations.reduce((s, a) => s.plus(dec(a.amount)), ZERO);
+    const fx = await paymentRates(tx, {
+      allocations: input.allocations,
+      accountCurrency: account.currency,
+      suppliedRate: input.rate,
+      on: valueDate ?? new Date(),
+    });
 
-    // The cash leg: money genuinely arrived into the account.
+    // The cash leg: money genuinely arrived into the account, in the ACCOUNT's
+    // currency — converted from the invoices' when they differ.
+    const total = input.allocations.reduce((s, a) => s.plus(dec(a.amount)), ZERO);
     const cashTxn = await postTransaction(tx, {
       accountId: input.accountId,
       type: "INVOICE_PAYMENT_IN",
-      amountDelta: money(total),
+      amountDelta: money(total.times(fx.invoiceToAccount)),
       counterpartyId: input.customerId,
       sourceType: "INVOICE",
       valueDate,
       description: input.note ?? null,
       userId: user?.id ?? null,
+      exchangeRate: fx.accountToBase,
     });
 
     for (const alloc of input.allocations) {
@@ -1204,6 +1375,8 @@ export async function registerPayment(input: PaymentInput) {
           paidAmount: true,
           customerId: true,
           number: true,
+          exchangeRate: true,
+          paidAmountBase: true,
           creditNotes: { select: { status: true, total: true } },
         },
       });
@@ -1211,18 +1384,35 @@ export async function registerPayment(input: PaymentInput) {
       if (invoice.status !== "VALIDATED" && invoice.status !== "PARTIALLY_PAID") {
         throw new InvoiceError("INVOICE_NOT_VALIDATED");
       }
-      if (invoice.currency !== account.currency) throw new InvoiceError("CURRENCY_MISMATCH");
 
       // Credit notes reduce what's collectable, so they cap the payment too.
       const credited = creditedTotal(invoice.creditNotes);
       const remaining = invoice.total.minus(invoice.paidAmount).minus(credited);
       if (amount.greaterThan(remaining)) throw new InvoiceError("OVER_PAYMENT");
 
-      await tx.paymentAllocation.create({
-        data: { invoiceId: alloc.invoiceId, cashTxnId: cashTxn.id, amount },
+      const settled = paymentFx({
+        amount,
+        invoiceToAccount: fx.invoiceToAccount,
+        accountToBase: fx.accountToBase,
+        invoiceToBase: invoice.exchangeRate,
+        direction: "SALE",
       });
 
-      // آجل leg: settle the receivable down by the allocated amount.
+      await tx.paymentAllocation.create({
+        data: {
+          invoiceId: alloc.invoiceId,
+          cashTxnId: cashTxn.id,
+          amount,
+          exchangeRate: settled.exchangeRate,
+          amountBase: settled.amountBase,
+          fxGainLossBase: settled.fxGainLossBase,
+        },
+      });
+
+      // آجل leg: settle the receivable down by the allocated amount. The
+      // obligation is in the INVOICE's currency and settles at the invoice's
+      // booked rate — the gap against what the cash was worth is the FX
+      // gain/loss above, recorded once, on the allocation.
       await postCreditEntry(tx, {
         counterpartyId: invoice.customerId,
         currency: invoice.currency,
@@ -1234,6 +1424,7 @@ export async function registerPayment(input: PaymentInput) {
         sourceId: alloc.invoiceId,
         description: `Payment for ${invoice.number ?? alloc.invoiceId}`,
         userId: user?.id ?? null,
+        exchangeRate: invoice.exchangeRate,
       });
 
       const paidAmount = money(invoice.paidAmount.plus(amount));
@@ -1241,6 +1432,7 @@ export async function registerPayment(input: PaymentInput) {
         where: { id: alloc.invoiceId },
         data: {
           paidAmount,
+          paidAmountBase: invoice.paidAmountBase.plus(settled.amountBase),
           status: paidAmount.greaterThanOrEqualTo(invoice.total) ? "PAID" : "PARTIALLY_PAID",
         },
       });
@@ -1274,7 +1466,7 @@ export async function listVendorOptions() {
 // sellable search so the order builder is reused, but ANY active product may be
 // bought (no `forSale` filter) and there is no reservation concept when buying —
 // `reserved` is 0 and `available` = on-hand. The line price prefills from
-// `costPrice` (the builder picks the field by mode).
+// `costPriceBase` (the builder picks the field by mode).
 export async function searchPurchasableProducts(params: {
   q?: string;
   page: number;
@@ -1316,7 +1508,7 @@ export async function searchPurchasableProducts(params: {
         carName: true,
         retailPrice: true,
         sellPrice: true,
-        costPrice: true,
+        costPriceBase: true,
         taxRate: true,
         currency: true,
         manufacturer: { select: { name: true } },
@@ -1340,7 +1532,7 @@ export async function searchPurchasableProducts(params: {
       currency: p.currency ?? "LYD",
       retailPrice: decimalToString(p.retailPrice ?? p.sellPrice ?? ZERO),
       sellPrice: decimalToString(p.sellPrice ?? ZERO),
-      costPrice: decimalToString(p.costPrice ?? ZERO),
+      costPriceBase: decimalToString(p.costPriceBase ?? ZERO),
       taxRate: decimalToString(p.taxRate ?? ZERO),
       onHand: decimalToString(onHand),
       reserved: "0",
@@ -1384,6 +1576,8 @@ export async function listUnpaidVendorInvoices(vendorId: string) {
 export async function createPurchaseOrder(input: OrderInput) {
   await enforce("invoices:create");
   const user = await getCurrentUser();
+  const date = input.date ? new Date(input.date) : new Date();
+  const exchangeRate = await documentRate(input.currency as Currency, date, input.exchangeRate);
   return prisma.$transaction(async (tx) => {
     const vendor = await tx.thirdParty.findUnique({
       where: { id: input.customerId },
@@ -1399,6 +1593,7 @@ export async function createPurchaseOrder(input: OrderInput) {
         status: "DRAFT",
         customerId: input.customerId,
         currency: input.currency as Currency,
+        exchangeRate,
         discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -1461,9 +1656,11 @@ export async function createInvoiceFromPO(orderId: string) {
         customerId: order.customerId,
         currency: order.currency,
         discountPct: order.discountPct, // see createInvoiceFromOrder
+        exchangeRate: order.exchangeRate, // inherited, not re-read — same reason
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
+        ...baseTotals(money(subtotal), money(taxTotal), order.exchangeRate),
         note: order.note,
         userId: user?.id ?? null,
         lines: { create: lines },
@@ -1593,11 +1790,14 @@ async function landedRateOf(
   tx: Prisma.TransactionClient,
   invoiceId: string,
 ): Promise<Prisma.Decimal> {
+  // Both sides in BASE (Phase 3.5). `subtotalBase` and `LandedCost.total` are
+  // already base, so the multiplier is base-on-base and dimensionless — it can
+  // then be applied to a base unit cost without any further FX step.
   const [invoice, agg] = await Promise.all([
-    tx.invoice.findUnique({ where: { id: invoiceId }, select: { subtotal: true } }),
+    tx.invoice.findUnique({ where: { id: invoiceId }, select: { subtotalBase: true } }),
     tx.landedCost.aggregate({ where: { invoiceId }, _sum: { total: true } }),
   ]);
-  const net = invoice?.subtotal ?? ZERO;
+  const net = invoice?.subtotalBase ?? ZERO;
   const landed = agg._sum.total ?? ZERO;
   if (net.lessThanOrEqualTo(0) || landed.lessThanOrEqualTo(0)) return ONE;
   // 6dp: the rate multiplies a money figure, so it needs more precision than
@@ -1606,10 +1806,11 @@ async function landedRateOf(
 }
 
 // Landed costs are editable only until the goods land. Once ANY receipt on the
-// order has run, the multiplier is inside `Product.costPrice` and inside every
-// StockMovement it wrote — editing the costs here would describe a number the
-// ledger never saw. Derived from the receipts, so there is no "locked" flag to
-// keep in step.
+// order has run, the multiplier is inside `Product.costPriceBase`, inside every
+// StockMovement it wrote, and — the reason that actually matters — inside the
+// reported margin of every sale already made from that stock. Editing it would
+// silently restate closed months. Derived from the receipts, so there is no
+// "locked" flag to keep in step.
 async function landedCostsLocked(
   tx: Prisma.TransactionClient,
   invoiceId: string,
@@ -1641,22 +1842,22 @@ async function assertLandedCostWritable(tx: Prisma.TransactionClient, invoiceId:
   return invoice;
 }
 
-// Convert the submitted rows into the document's currency. A row already in that
-// currency converts at 1 regardless of what the form sent; a row in another
-// currency MUST carry a real rate — defaulting it to 1 would silently record a
-// 1,000 USD freight bill as 1,000 LYD.
-function convertLandedLines(input: LandedCostInput, docCurrency: Currency) {
+// Convert the submitted rows into BASE currency (Phase 3.5 — it used to be the
+// invoice's currency, which meant a 1,500 LYD customs bill on a USD invoice was
+// converted into dollars only to be converted back later). A row already in base
+// converts at 1 regardless of what the form sent; a row in another currency MUST
+// carry a real rate — `resolveRate` is the single guard that enforces it, since
+// defaulting to 1 would silently record a $1,000 freight bill as 1,000 dinars.
+function convertLandedLines(input: LandedCostInput, base: Currency) {
   return input.lines.map((l) => {
-    const same = l.currency === docCurrency;
-    const rate = same ? ONE : dec(l.exchangeRate);
-    if (!same && rate.equals(ONE)) throw new InvoiceError("RATE_REQUIRED");
+    const rate = resolveRate(l.currency as Currency, base, l.exchangeRate);
     return {
       label: l.label,
       categoryId: l.categoryId,
       amount: money(dec(l.amount)),
       currency: l.currency as Currency,
       exchangeRate: rate,
-      amountConverted: money(dec(l.amount).times(rate)),
+      amountBase: toBase(dec(l.amount), rate),
     };
   });
 }
@@ -1664,10 +1865,11 @@ function convertLandedLines(input: LandedCostInput, docCurrency: Currency) {
 export async function createLandedCost(input: LandedCostInput) {
   await enforce("invoices:update");
   const user = await getCurrentUser();
+  const base = await getBaseCurrency();
   return prisma.$transaction(async (tx) => {
-    const invoice = await assertLandedCostWritable(tx, input.invoiceId);
-    const lines = convertLandedLines(input, invoice.currency);
-    const total = lines.reduce((s, l) => s.plus(l.amountConverted), ZERO);
+    await assertLandedCostWritable(tx, input.invoiceId);
+    const lines = convertLandedLines(input, base);
+    const total = lines.reduce((s, l) => s.plus(l.amountBase), ZERO);
 
     const ref = await nextRef(tx, "landed-cost");
     return tx.landedCost.create({
@@ -1676,7 +1878,6 @@ export async function createLandedCost(input: LandedCostInput) {
         invoiceId: input.invoiceId,
         containerNo: input.containerNo ?? null,
         note: input.note ?? null,
-        currency: invoice.currency,
         total: money(total),
         date: input.date ? new Date(input.date) : undefined,
         userId: user?.id ?? null,
@@ -1693,16 +1894,17 @@ export async function createLandedCost(input: LandedCostInput) {
 // moved is not part of what's being corrected here.
 export async function updateLandedCost(id: string, input: LandedCostInput) {
   await enforce("invoices:update");
+  const base = await getBaseCurrency();
   return prisma.$transaction(async (tx) => {
     const existing = await tx.landedCost.findUnique({
       where: { id },
       select: { invoiceId: true, paidAmount: true },
     });
     if (!existing) throw new InvoiceError("LANDED_COST_NOT_FOUND");
-    const invoice = await assertLandedCostWritable(tx, existing.invoiceId);
+    await assertLandedCostWritable(tx, existing.invoiceId);
 
-    const lines = convertLandedLines(input, invoice.currency);
-    const total = money(lines.reduce((s, l) => s.plus(l.amountConverted), ZERO));
+    const lines = convertLandedLines(input, base);
+    const total = money(lines.reduce((s, l) => s.plus(l.amountBase), ZERO));
     // Editing down past what's already been paid would leave the document
     // over-settled with no way to express the refund.
     if (total.lessThan(existing.paidAmount)) throw new InvoiceError("OVER_PAYMENT");
@@ -1747,19 +1949,21 @@ export async function deleteLandedCost(id: string) {
 
 // Pay a landed-cost document. Mirrors payExpense: one cash leg out of a bank
 // account per payment, several payments allowed. `amount` is in the DOCUMENT's
-// currency; paying from an account in another currency needs a rate and the
-// cash leg is converted. Unlike a vendor invoice this posts NO آجل entry — the
+// currency, which since Phase 3.5 is always BASE; paying from a foreign-currency
+// account needs a rate and the cash leg is converted. Unlike a vendor invoice
+// this posts NO آجل entry — the
 // obligation is to a shipper or the customs authority, not to a counterparty
 // whose running balance we track.
 export async function payLandedCost(input: LandedCostPaymentInput) {
   await enforce("invoices:update");
   const user = await getCurrentUser();
   const amount = money(dec(input.amount));
+  const base = await getBaseCurrency();
 
   return prisma.$transaction(async (tx) => {
     const doc = await tx.landedCost.findUnique({
       where: { id: input.landedCostId },
-      select: { id: true, ref: true, currency: true, total: true, paidAmount: true },
+      select: { id: true, ref: true, total: true, paidAmount: true },
     });
     if (!doc) throw new InvoiceError("LANDED_COST_NOT_FOUND");
 
@@ -1772,14 +1976,11 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
     });
     if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
 
-    const same = account.currency === doc.currency;
-    let rate = ONE;
-    let cash = amount;
-    if (!same) {
-      if (!input.rate) throw new InvoiceError("RATE_REQUIRED");
-      rate = dec(input.rate);
-      cash = money(amount.times(rate));
-    }
+    // The rate here runs BASE → account currency: the obligation is in base and
+    // the cash leaves in whatever the account holds.
+    const same = account.currency === base;
+    const rate = resolveRate(base, account.currency, input.rate);
+    const cash = money(amount.times(rate));
 
     const txn = await postTransaction(tx, {
       accountId: input.accountId,
@@ -1790,12 +1991,21 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
       valueDate: input.date ? new Date(input.date) : null,
       description: same
         ? doc.ref
-        : `${doc.ref} · ${amount.toString()} ${doc.currency} @ ${rate.toString()}`,
+        : `${doc.ref} · ${amount.toString()} ${base} @ ${rate.toString()}`,
       userId: user?.id ?? null,
     });
 
     await tx.landedCostPayment.create({
-      data: { landedCostId: doc.id, cashTxnId: txn.id, amount },
+      // `amount` is already base (the document is base-denominated), so its base
+      // sibling is itself; `exchangeRate` is the base→account leg that produced
+      // the cash row. Stored so reporting reads one column name everywhere.
+      data: {
+        landedCostId: doc.id,
+        cashTxnId: txn.id,
+        amount,
+        exchangeRate: rate,
+        amountBase: amount,
+      },
     });
 
     const paidAmount = doc.paidAmount.plus(amount);
@@ -1813,10 +2023,12 @@ export type LandedCostLineRow = {
   label: string;
   categoryId: string;
   categoryName: string;
+  /** What was quoted, in `currency`. */
   amount: string;
   currency: Currency;
   exchangeRate: string;
-  amountConverted: string;
+  /** amount × exchangeRate, in base currency. */
+  amountBase: string;
 };
 
 export type LandedCostRow = {
@@ -1825,7 +2037,7 @@ export type LandedCostRow = {
   containerNo: string | null;
   note: string | null;
   status: "UNPAID" | "PARTIAL" | "PAID";
-  currency: Currency;
+  /** Base currency — the document has no currency of its own since Phase 3.5. */
   total: string;
   paidAmount: string;
   remaining: string;
@@ -1835,10 +2047,13 @@ export type LandedCostRow = {
 
 export type LandedCostSummary = {
   rows: LandedCostRow[];
-  total: string; // Σ of the documents, in the invoice's currency
+  total: string; // Σ of the documents, in BASE currency
   rate: string; // the multiplier itself, e.g. "1.2"
   locked: boolean; // goods received — no more edits
-  currency: Currency;
+  /** The base currency, so the UI can label `total` without asking again. */
+  baseCurrency: Currency;
+  /** The invoice's own currency, for the "quoted in" side of the breakdown. */
+  invoiceCurrency: Currency;
 };
 
 const landedCostInclude = {
@@ -1854,7 +2069,6 @@ function toLandedCostRow(
     containerNo: c.containerNo,
     note: c.note,
     status: c.status,
-    currency: c.currency,
     total: decimalToString(c.total),
     paidAmount: decimalToString(c.paidAmount),
     remaining: decimalToString(c.total.minus(c.paidAmount)),
@@ -1867,17 +2081,20 @@ function toLandedCostRow(
       amount: decimalToString(l.amount),
       currency: l.currency,
       exchangeRate: decimalToString(l.exchangeRate),
-      amountConverted: decimalToString(l.amountConverted),
+      amountBase: decimalToString(l.amountBase),
     })),
   };
 }
 
 export async function getLandedCosts(invoiceId: string): Promise<LandedCostSummary | null> {
   await enforce("invoices:read");
-  const invoice = await prisma.invoice.findUnique({
-    where: { id: invoiceId },
-    select: { currency: true, direction: true },
-  });
+  const [invoice, base] = await Promise.all([
+    prisma.invoice.findUnique({
+      where: { id: invoiceId },
+      select: { currency: true, direction: true },
+    }),
+    getBaseCurrency(),
+  ]);
   if (!invoice || invoice.direction !== "PURCHASE") return null;
 
   const [rows, rate, locked] = await Promise.all([
@@ -1895,7 +2112,8 @@ export async function getLandedCosts(invoiceId: string): Promise<LandedCostSumma
     total: decimalToString(money(rows.reduce((s, r) => s.plus(r.total), ZERO))),
     rate: decimalToString(rate),
     locked,
-    currency: invoice.currency,
+    baseCurrency: base,
+    invoiceCurrency: invoice.currency,
   };
 }
 
@@ -1910,29 +2128,206 @@ export async function listCostCategoryOptions() {
   });
 }
 
-// One document, for the edit screen and its own detail page.
+// ---------------------------------------------------------------------------
+// The landed-cost FRONT DOOR (spec §3.5.8).
+//
+// Until Phase 3.5 the only routes were `.../[id]/landed-costs/new` and
+// `.../[costId]/edit`: you could create one and edit one but never simply look
+// at one, and the only query was scoped to a single invoice. It was built as a
+// sub-form and never promoted, which made it the one document in the app you
+// could not find unless you already knew which invoice it was buried under.
+//
+// The list is only honestly SUMMABLE because of §3.5.4 — every document's total
+// is now base currency, so "we spent 340,000 LYD on freight and customs this
+// year" is a question with an answer.
+// ---------------------------------------------------------------------------
+
+export type LandedCostListRow = LandedCostRow & {
+  invoiceId: string;
+  /** The vendor's own bill number when recorded, else our internal ref. */
+  invoiceRef: string;
+  vendorId: string;
+  vendorName: string;
+  lineCount: number;
+};
+
+export async function listLandedCosts(
+  params: ListParams & {
+    status?: ("UNPAID" | "PARTIAL" | "PAID")[];
+    vendorId?: string;
+    dateFrom?: Date;
+    dateTo?: Date;
+  },
+) {
+  await enforce("invoices:read");
+  const where: Prisma.LandedCostWhereInput = {};
+  if (params.status?.length) where.status = { in: params.status };
+  if (params.vendorId) where.invoice = { customerId: params.vendorId };
+  if (params.dateFrom || params.dateTo) {
+    where.date = {
+      ...(params.dateFrom && { gte: params.dateFrom }),
+      ...(params.dateTo && { lte: params.dateTo }),
+    };
+  }
+  if (params.q) {
+    where.OR = [
+      { ref: { contains: params.q, mode: "insensitive" } },
+      // Container number is how a shipment is actually found months later —
+      // nobody remembers the LC ref, everybody has the حاوية number on the bill.
+      { containerNo: { contains: params.q, mode: "insensitive" } },
+      { invoice: { vendorRef: { contains: params.q, mode: "insensitive" } } },
+      { invoice: { customer: { name: { contains: params.q, mode: "insensitive" } } } },
+    ];
+  }
+  const orderBy: Prisma.LandedCostOrderByWithRelationInput = params.sort
+    ? { [params.sort.field]: params.sort.dir }
+    : { date: "desc" };
+
+  const listInclude = {
+    ...landedCostInclude,
+    invoice: {
+      select: {
+        id: true,
+        ref: true,
+        vendorRef: true,
+        customerId: true,
+        customer: { select: { name: true } },
+      },
+    },
+  } satisfies Prisma.LandedCostInclude;
+
+  const [raw, total] = await Promise.all([
+    prisma.landedCost.findMany({
+      where,
+      orderBy,
+      skip: offset(params),
+      take: params.pageSize,
+      include: listInclude,
+    }),
+    prisma.landedCost.count({ where }),
+  ]);
+
+  const rows: LandedCostListRow[] = raw.map((c) => ({
+    ...toLandedCostRow(c),
+    invoiceId: c.invoice.id,
+    invoiceRef: c.invoice.vendorRef ?? c.invoice.ref,
+    vendorId: c.invoice.customerId,
+    vendorName: c.invoice.customer?.name ?? "—",
+    lineCount: c.lines.length,
+  }));
+  return { rows, total };
+}
+
+/** Vendors that actually have landed costs — the filter's option set. */
+export async function listLandedCostVendorOptions() {
+  await enforce("invoices:read");
+  const rows = await prisma.thirdParty.findMany({
+    where: { invoices: { some: { landedCosts: { some: {} } } } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+  return rows;
+}
+
+/**
+ * One document, for the edit screen and for its own detail page.
+ *
+ * Carries the links BACK to the invoice and the vendor — the direction that did
+ * not exist before Phase 3.5 and the one you need when you are looking at a list
+ * of shipments asking "which purchase was this?".
+ */
 export async function getLandedCost(id: string) {
   await enforce("invoices:read");
-  const doc = await prisma.landedCost.findUnique({ where: { id }, include: landedCostInclude });
+  const [doc, base] = await Promise.all([
+    prisma.landedCost.findUnique({
+      where: { id },
+      include: {
+        ...landedCostInclude,
+        payments: {
+          orderBy: { createdAt: "asc" },
+          include: {
+            cashTxn: {
+              select: {
+                id: true,
+                valueDate: true,
+                amountDelta: true,
+                account: { select: { id: true, name: true, currency: true } },
+              },
+            },
+          },
+        },
+        invoice: {
+          select: {
+            id: true,
+            ref: true,
+            vendorRef: true,
+            currency: true,
+            subtotal: true,
+            subtotalBase: true,
+            customerId: true,
+            customer: { select: { name: true } },
+          },
+        },
+      },
+    }),
+    getBaseCurrency(),
+  ]);
   if (!doc) return null;
   const locked = await landedCostsLocked(prisma, doc.invoiceId);
-  return { ...toLandedCostRow(doc), invoiceId: doc.invoiceId, locked };
+
+  return {
+    ...toLandedCostRow(doc),
+    invoiceId: doc.invoiceId,
+    invoiceRef: doc.invoice.vendorRef ?? doc.invoice.ref,
+    invoiceCurrency: doc.invoice.currency,
+    invoiceNetBase: decimalToString(doc.invoice.subtotalBase),
+    vendorId: doc.invoice.customerId,
+    vendorName: doc.invoice.customer?.name ?? "—",
+    baseCurrency: base,
+    locked,
+    payments: doc.payments.map((p) => ({
+      id: p.id,
+      amount: decimalToString(p.amount),
+      exchangeRate: decimalToString(p.exchangeRate),
+      date: p.cashTxn.valueDate,
+      accountId: p.cashTxn.account.id,
+      accountName: p.cashTxn.account.name,
+      accountCurrency: p.cashTxn.account.currency,
+      cashAmount: decimalToString(p.cashTxn.amountDelta.negated()),
+    })),
+  };
 }
 
 // Stage 1b — Receipt (استلام). Receive a CONFIRMED purchase order's goods into
 // warehouses. Partial: each instalment may cover any subset of what's still
 // outstanding, split across warehouses. Writes one PURCHASE_IN movement per line and updates
-// each product's `costPrice` by a MOVING WEIGHTED AVERAGE:
+// each product's `costPriceBase` by a MOVING WEIGHTED AVERAGE:
 //
 //   newCost = (qtyOnHand · oldCost + qtyReceived · purchaseCost)
 //             ────────────────────────────────────────────────────
 //                        qtyOnHand + qtyReceived
 //
 // `purchaseCost` is the PO line's net unit price (after discount, before tax),
-// UPLIFTED by the landed-cost multiplier on the PO's vendor invoice (freight,
-// customs, clearing — see `landedRateOf`). That uplift happens here and only
-// here: costs entered later can't reach stock that has already been valued, which
-// is exactly why they're required before receiving.
+// CONVERTED TO BASE CURRENCY, then UPLIFTED by the landed-cost multiplier on the
+// PO's vendor invoice (freight, customs, clearing — see `landedRateOf`):
+//
+//   unitBase = money(netUnitPrice × exchangeRate)
+//   unitCost = money(unitBase × landedRate)          ← landedRate is base-on-base
+//
+// The conversion is the Phase 3.5 fix. Before it, `unitCost` was in the PO's
+// currency and the stored cost was in whatever the last purchase happened to be, so
+// a $10 part and a 95 LYD part averaged to 54 — a number in no currency, and a
+// margin wrong by roughly the exchange rate and by a different factor every time
+// the dinar moved.
+//
+// WHICH RATE: the vendor invoice's if one exists, else the PO's — not the
+// receipt date's. The cost is what was committed to when the deal was struck;
+// goods arriving six weeks later at a different rate did not change what was
+// owed. It is frozen onto `Receipt.exchangeRate` so the receipt explains itself.
+//
+// The landed uplift happens here and only here: costs entered later can't reach
+// stock that has already been valued, which is exactly why they're required
+// before receiving.
 // Receiving is allowed BEFORE the invoice arrives, so it hangs off the PO and leaves
 // it CONFIRMED — the vendor invoice can still be recorded afterwards. Over-receipt
 // is what's guarded against now (see `receivableOf`), not a second receipt.
@@ -1972,14 +2367,21 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     // takes the same proportional share.
     const invoice = await tx.invoice.findUnique({
       where: { orderId: order.id },
-      select: { id: true },
+      select: { id: true, exchangeRate: true },
     });
     const landedRate = invoice ? await landedRateOf(tx, invoice.id) : ONE;
 
-    // Net purchase cost per unit, per product, with the shipment's share of
-    // freight/customs on top (rounded to money precision).
+    // The rate the goods are costed at — the vendor invoice's if it has arrived,
+    // otherwise the PO's. Both are already frozen, so nothing is looked up here
+    // and nothing moves if the daily rate changes tomorrow.
+    const exchangeRate = invoice?.exchangeRate ?? order.exchangeRate;
+
+    // Net purchase cost per unit, per product: converted to BASE first, then
+    // given the shipment's share of freight/customs. Rounding once at the end
+    // rather than after the conversion keeps a cheap part's uplift from
+    // vanishing into the second decimal place.
     const unitCostOf = (productId: string) =>
-      money(outstanding.get(productId)!.unitCost.times(landedRate));
+      money(outstanding.get(productId)!.unitCost.times(exchangeRate).times(landedRate));
     // Same attribution as on the delivery side — the picker groups by product,
     // so the PO line is resolved here rather than guessed on the client.
     const sourceLine = soleLineByProduct(order.lines);
@@ -1993,6 +2395,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
         receivedAt: new Date(),
         note: input.note ?? null,
         landedRate,
+        exchangeRate,
         userId: user?.id ?? null,
         lines: {
           create: input.lines.map((l) => ({
@@ -2019,11 +2422,12 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
       }),
       tx.product.findMany({
         where: { id: { in: productIds } },
-        select: { id: true, costPrice: true },
+        select: { id: true, costPriceBase: true },
       }),
     ]);
     const onHandOf = new Map(onHandRows.map((r) => [r.productId, r._sum.quantity ?? ZERO]));
-    const oldCostOf = new Map(products.map((p) => [p.id, p.costPrice]));
+    // Both sides of the average are now base, so they are finally comparable.
+    const oldCostOf = new Map(products.map((p) => [p.id, p.costPriceBase]));
 
     for (const productId of productIds) {
       const recvQty = picked.get(productId)!;
@@ -2036,7 +2440,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
         qtyOnHand.lessThanOrEqualTo(0) || oldCost == null
           ? unitCost
           : money(qtyOnHand.times(oldCost).plus(recvQty.times(unitCost)).dividedBy(denom));
-      await tx.product.update({ where: { id: productId }, data: { costPrice: newCost } });
+      await tx.product.update({ where: { id: productId }, data: { costPriceBase: newCost } });
     }
 
     // One PURCHASE_IN movement per line (source "RECEIPT"), carrying the unit cost.
@@ -2092,6 +2496,7 @@ export async function validateVendorInvoice(id: string, vendorRef: string) {
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total,
+        ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate),
         validatedAt: new Date(),
       },
     });
@@ -2128,19 +2533,26 @@ export async function payVendor(input: PaymentInput) {
     if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
 
     const valueDate = input.date ? new Date(input.date) : null;
+    const fx = await paymentRates(tx, {
+      allocations: input.allocations,
+      accountCurrency: account.currency,
+      suppliedRate: input.rate,
+      on: valueDate ?? new Date(),
+    });
     const total = input.allocations.reduce((s, a) => s.plus(dec(a.amount)), ZERO);
 
-    // The cash leg: money genuinely left the account (negated). Throws
-    // BankError("INSUFFICIENT_FUNDS") if the account can't cover it.
+    // The cash leg: money genuinely left the account (negated), in the ACCOUNT's
+    // currency. Throws BankError("INSUFFICIENT_FUNDS") if it can't cover it.
     const cashTxn = await postTransaction(tx, {
       accountId: input.accountId,
       type: "INVOICE_PAYMENT_OUT",
-      amountDelta: money(total).negated(),
+      amountDelta: money(total.times(fx.invoiceToAccount)).negated(),
       counterpartyId: input.customerId,
       sourceType: "INVOICE",
       valueDate,
       description: input.note ?? null,
       userId: user?.id ?? null,
+      exchangeRate: fx.accountToBase,
     });
 
     for (const alloc of input.allocations) {
@@ -2156,6 +2568,8 @@ export async function payVendor(input: PaymentInput) {
           customerId: true,
           ref: true,
           vendorRef: true,
+          exchangeRate: true,
+          paidAmountBase: true,
           creditNotes: { select: { status: true, total: true } },
         },
       });
@@ -2163,18 +2577,33 @@ export async function payVendor(input: PaymentInput) {
       if (invoice.status !== "VALIDATED" && invoice.status !== "PARTIALLY_PAID") {
         throw new InvoiceError("INVOICE_NOT_VALIDATED");
       }
-      if (invoice.currency !== account.currency) throw new InvoiceError("CURRENCY_MISMATCH");
 
       // A vendor credit note reduces what we owe, so it caps the payment too.
       const credited = creditedTotal(invoice.creditNotes);
       const remaining = invoice.total.minus(invoice.paidAmount).minus(credited);
       if (amount.greaterThan(remaining)) throw new InvoiceError("OVER_PAYMENT");
 
-      await tx.paymentAllocation.create({
-        data: { invoiceId: alloc.invoiceId, cashTxnId: cashTxn.id, amount },
+      const settled = paymentFx({
+        amount,
+        invoiceToAccount: fx.invoiceToAccount,
+        accountToBase: fx.accountToBase,
+        invoiceToBase: invoice.exchangeRate,
+        direction: "PURCHASE",
       });
 
-      // آجل leg: settle the payable down by the allocated amount.
+      await tx.paymentAllocation.create({
+        data: {
+          invoiceId: alloc.invoiceId,
+          cashTxnId: cashTxn.id,
+          amount,
+          exchangeRate: settled.exchangeRate,
+          amountBase: settled.amountBase,
+          fxGainLossBase: settled.fxGainLossBase,
+        },
+      });
+
+      // آجل leg: settle the payable down by the allocated amount, at the rate
+      // the payable was booked at — see the receivable side for why.
       await postCreditEntry(tx, {
         counterpartyId: invoice.customerId,
         currency: invoice.currency,
@@ -2186,6 +2615,7 @@ export async function payVendor(input: PaymentInput) {
         sourceId: alloc.invoiceId,
         description: `Payment for ${invoice.vendorRef ?? invoice.ref}`,
         userId: user?.id ?? null,
+        exchangeRate: invoice.exchangeRate,
       });
 
       const paidAmount = money(invoice.paidAmount.plus(amount));
@@ -2193,6 +2623,7 @@ export async function payVendor(input: PaymentInput) {
         where: { id: alloc.invoiceId },
         data: {
           paidAmount,
+          paidAmountBase: invoice.paidAmountBase.plus(settled.amountBase),
           status: paidAmount.greaterThanOrEqualTo(invoice.total) ? "PAID" : "PARTIALLY_PAID",
         },
       });
@@ -2387,9 +2818,14 @@ export async function createCreditNote(input: CreditNoteInput) {
         customerId: invoice.customerId,
         currency: invoice.currency,
         discountPct: invoice.discountPct, // inherited — see the line math above
+        // The credited invoice's rate, so a credit reverses at exactly the base
+        // value that was booked. Crediting at today's rate would leave a
+        // residue in base on a document that fully reverses in its own currency.
+        exchangeRate: invoice.exchangeRate,
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
+        ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate),
         note: input.note ?? null,
         userId: user?.id ?? null,
         lines: { create: lines },
@@ -2468,6 +2904,7 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total,
+        ...baseTotals(money(subtotal), money(taxTotal), note.exchangeRate),
         validatedAt: new Date(),
       },
     });
@@ -2596,6 +3033,8 @@ export async function refundCreditNote(input: RefundInput) {
         number: true,
         total: true,
         refundedAmount: true,
+        refundedAmountBase: true,
+        exchangeRate: true,
       },
     });
     if (!note) throw new InvoiceError("INVOICE_NOT_FOUND");
@@ -2621,6 +3060,11 @@ export async function refundCreditNote(input: RefundInput) {
 
     const valueDate = input.date ? new Date(input.date) : null;
     const label = `Refund ${note.number ?? note.ref}`;
+    // Refunded at the NOTE's frozen rate: a refund reverses a credit that was
+    // itself booked against the invoice's rate, so measuring it at today's rate
+    // would leave a residue in base on a document that fully reverses in its
+    // own currency.
+    const refundBase = toBase(amount, note.exchangeRate);
 
     // Cash leg: money genuinely leaves the account (floor-guarded).
     const cashTxn = await postTransaction(tx, {
@@ -2633,6 +3077,7 @@ export async function refundCreditNote(input: RefundInput) {
       valueDate,
       description: input.note ?? label,
       userId: user?.id ?? null,
+      exchangeRate: note.exchangeRate,
     });
 
     // آجل leg: lift the negative receivable back UP toward zero. A plain
@@ -2648,11 +3093,15 @@ export async function refundCreditNote(input: RefundInput) {
       sourceId: input.creditNoteId,
       description: label,
       userId: user?.id ?? null,
+      exchangeRate: note.exchangeRate,
     });
 
     return tx.invoice.update({
       where: { id: input.creditNoteId },
-      data: { refundedAmount: money(note.refundedAmount.plus(amount)) },
+      data: {
+        refundedAmount: money(note.refundedAmount.plus(amount)),
+        refundedAmountBase: note.refundedAmountBase.plus(refundBase),
+      },
     });
   });
 }

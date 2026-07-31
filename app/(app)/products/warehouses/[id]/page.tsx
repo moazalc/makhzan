@@ -6,6 +6,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import { countryName } from "@/lib/countries";
 import { formatNumber, formatMoney, decimalToString } from "@/lib/format";
+import { getBaseCurrency } from "@/lib/fx";
 import {
   getWarehouseById,
   getStockLevels,
@@ -56,7 +57,11 @@ export default async function WarehouseDetailPage({
   const canReadStock = can(user, "stock:read");
 
   // Header stats (products stocked, total quantity, weighted-avg purchase price).
-  const summary = canReadStock ? await getWarehouseSummary(id) : null;
+  // Money here is base currency — stock value is a measurement, not a holding.
+  const [summary, baseCurrency] = await Promise.all([
+    canReadStock ? getWarehouseSummary(id) : null,
+    getBaseCurrency(),
+  ]);
 
   const locale = await getLocale();
   const t = (await getDictionary(locale)).warehouses;
@@ -102,11 +107,7 @@ export default async function WarehouseDetailPage({
               />
               <Stat
                 label={t.stock.summary.avgPurchasePrice}
-                value={
-                  summary.currency
-                    ? formatMoney(summary.avgPurchasePrice, summary.currency, locale)
-                    : formatNumber(summary.avgPurchasePrice, locale)
-                }
+                value={formatMoney(summary.avgPurchasePrice, baseCurrency, locale)}
               />
             </div>
           )}
@@ -210,6 +211,9 @@ async function StockTab({
   listParams: ReturnType<typeof parseListParams>;
   canReceive: boolean;
 }) {
+  // Cost and stock-value columns are base-denominated (Phase 3.5), so the tab
+  // needs the books' currency of its own — it is a separate async component.
+  const baseCurrency = await getBaseCurrency();
   const [{ rows, total }, products, warehouses] = await Promise.all([
     getStockLevels({ ...listParams, warehouseId }),
     canReceive ? getProductOptions() : Promise.resolve([]),
@@ -234,7 +238,7 @@ async function StockTab({
 
   return (
     <DataTable
-      columns={stockColumns({ warehouses })}
+      columns={stockColumns({ warehouses, baseCurrency })}
       rows={rows}
       total={total}
       page={listParams.page}

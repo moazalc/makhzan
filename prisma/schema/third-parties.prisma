@@ -42,8 +42,10 @@ model ThirdParty {
   postalCode   String?
   country      String? // ISO 3166-1 alpha-2
 
-  // commercial defaults
-  currency String? // ISO 4217, feeds Invoices later
+  // commercial defaults. A *suggestion* that prefills a new document's
+  // currency, never a lock — the same vendor can invoice in USD one month and
+  // LYD the next, and the document decides.
+  currency Currency?
 
   // notes
   notePublic  String?

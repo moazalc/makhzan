@@ -54,15 +54,16 @@ const num = (v: string) => {
 };
 
 // The cost document for one shipment: freight, customs, clearing, the truck.
-// Every row converts into the INVOICE's currency through its own rate, so a USD
-// freight bill and an LYD customs bill can sit on the same حاوية. The running
-// multiplier is shown live because it, not the total, is what actually reaches
-// the products.
+// Every row converts into the BASE currency through its own rate (Phase 3.5), so
+// a USD freight bill and an LYD customs bill can sit on the same حاوية and the
+// 1,500 LYD customs bill is stored as 1,500 LYD rather than being converted into
+// the invoice's dollars and back again. The running multiplier is shown live
+// because it, not the total, is what actually reaches the products.
 export function LandedCostBuilder({
   invoiceId,
   invoiceRef,
-  currency,
-  invoiceNet,
+  baseCurrency,
+  invoiceNetBase,
   categories,
   canCreateCategory,
   backHref,
@@ -70,8 +71,10 @@ export function LandedCostBuilder({
 }: {
   invoiceId: string;
   invoiceRef: string;
-  currency: string;
-  invoiceNet: string; // the invoice's pre-tax net — the multiplier's base
+  /** The conversion target for every row, and the document's own denomination. */
+  baseCurrency: string;
+  /** The invoice's pre-tax net IN BASE — the multiplier's denominator. */
+  invoiceNetBase: string;
   categories: CostCategoryOption[];
   canCreateCategory?: boolean;
   backHref: string;
@@ -88,7 +91,7 @@ export function LandedCostBuilder({
   const [containerNo, setContainerNo] = useState(edit?.containerNo ?? "");
   const [date, setDate] = useState(edit?.date ?? "");
   const [note, setNote] = useState(edit?.note ?? "");
-  const [rows, setRows] = useState<CostRow[]>(edit?.lines ?? [blankRow(currency)]);
+  const [rows, setRows] = useState<CostRow[]>(edit?.lines ?? [blankRow(baseCurrency)]);
   // Categories created from the shortcut below. They're merged in locally rather
   // than waited for from the server, because re-fetching this page would throw
   // away the cost rows already typed into it.
@@ -100,9 +103,9 @@ export function LandedCostBuilder({
 
   const { total, rate } = useMemo(() => {
     const sum = rows.reduce((s, r) => s + num(r.amount) * num(r.exchangeRate), 0);
-    const net = num(invoiceNet);
+    const net = num(invoiceNetBase);
     return { total: sum, rate: net > 0 ? (net + sum) / net : 1 };
-  }, [rows, invoiceNet]);
+  }, [rows, invoiceNetBase]);
 
   const err = (field: string) => {
     const code = state.errors?.[field]?.[0];
@@ -181,17 +184,17 @@ export function LandedCostBuilder({
               <th className="px-3 py-2 text-start font-medium">{t.cols.currency}</th>
               <th className="px-3 py-2 text-end font-medium">{t.cols.rate}</th>
               <th className="px-3 py-2 text-end font-medium">
-                {t.cols.converted} ({currency})
+                {t.cols.converted} ({baseCurrency})
               </th>
               <th className="w-10" />
             </tr>
           </thead>
           <tbody>
             {rows.map((r, i) => {
-              // A row already in the invoice's currency has nothing to convert;
+              // A row already in the base currency has nothing to convert;
               // the rate is pinned at 1 rather than left editable, so it can't
               // be set to something meaningless.
-              const same = r.currency === currency;
+              const same = r.currency === baseCurrency;
               return (
                 <tr key={i} className="border-t border-foreground/5">
                   <td className="px-2 py-1.5">
@@ -230,9 +233,9 @@ export function LandedCostBuilder({
                       onChange={(e) =>
                         patch(i, {
                           currency: e.target.value,
-                          // Switching back to the invoice's own currency resets a
+                          // Switching back to the base currency resets a
                           // stale rate that would otherwise be silently ignored.
-                          exchangeRate: e.target.value === currency ? "1" : r.exchangeRate,
+                          exchangeRate: e.target.value === baseCurrency ? "1" : r.exchangeRate,
                         })
                       }
                     >
@@ -254,7 +257,7 @@ export function LandedCostBuilder({
                     />
                   </td>
                   <td className="px-3 py-1.5 text-end tabular-nums">
-                    {formatMoney(num(r.amount) * num(r.exchangeRate), currency, locale)}
+                    {formatMoney(num(r.amount) * num(r.exchangeRate), baseCurrency, locale)}
                   </td>
                   <td className="px-2 py-1.5">
                     <Button
@@ -274,7 +277,7 @@ export function LandedCostBuilder({
         </table>
       </div>
 
-      <Button type="button" variant="outline" size="sm" onClick={() => setRows((p) => [...p, blankRow(currency)])}>
+      <Button type="button" variant="outline" size="sm" onClick={() => setRows((p) => [...p, blankRow(baseCurrency)])}>
         <Plus />
         {t.addRow}
       </Button>
@@ -285,13 +288,13 @@ export function LandedCostBuilder({
         <div>
           <p className="text-xs text-muted-foreground">{t.total}</p>
           <p className="text-lg font-semibold tabular-nums">
-            {formatMoney(total, currency, locale)}
+            {formatMoney(total, baseCurrency, locale)}
           </p>
         </div>
         <div>
           <p className="text-xs text-muted-foreground">{t.invoiceNet}</p>
           <p className="text-lg font-semibold tabular-nums">
-            {formatMoney(num(invoiceNet), currency, locale)}
+            {formatMoney(num(invoiceNetBase), baseCurrency, locale)}
           </p>
         </div>
         <div>

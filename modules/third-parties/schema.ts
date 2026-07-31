@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CURRENCY_CODES } from "@/lib/currencies";
 
 // Single source of truth for third-party validation, imported by the Server
 // Action (authoritative) — and available to the client form. Error messages are
@@ -26,7 +27,9 @@ export const thirdPartyInputSchema = z
     state: text.optional(),
     postalCode: text.optional(),
     country: text.optional(),
-    currency: text.optional(),
+    // A default suggestion for new documents, never a lock — validated against
+    // the enum so a typo can't reach the column (it was bare text before 3.5).
+    currency: text.optional().pipe(z.enum(CURRENCY_CODES).optional()),
     notePublic: text.optional(),
     notePrivate: text.optional(),
   })

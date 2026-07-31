@@ -56,7 +56,12 @@ model Order {
   customerId String
   customer   ThirdParty @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
 
-  currency Currency // fixed per order, defaulted from the customer
+  currency Currency // fixed per order, defaulted from (not locked to) the customer
+
+  // The rate agreed when the order was raised, frozen here. Receipts read it —
+  // goods arriving six weeks later at a different rate did not change what was
+  // committed to (see receivePurchaseOrder). 1 when `currency` is the base.
+  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
 
   // A discount on the WHOLE document, on top of whatever each line already
   // discounts. Not a footer subtraction: it is folded into every line's net (see
@@ -159,11 +164,28 @@ model Invoice {
   // it credits, so a credit reverses at the rate actually charged.
   discountPct Decimal @default(0) @db.Decimal(5, 2)
 
+  // The rate in force on this document's date, frozen at creation. Every *Base
+  // total below is computed against it and never recomputed: that is what makes
+  // a document still explain its own numbers a year and three devaluations
+  // later. 1 when `currency` is the base currency.
+  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
+
   // money totals (computed from lines at validation, denormalized onto the row)
   subtotal   Decimal @default(0) @db.Decimal(16, 2) // sum of line nets, pre-tax
   taxTotal   Decimal @default(0) @db.Decimal(16, 2)
   total      Decimal @default(0) @db.Decimal(16, 2) // grand total
   paidAmount Decimal @default(0) @db.Decimal(16, 2) // sum of allocations so far
+
+  // The same figures in base currency. `subtotalBase` is the costing basis the
+  // landed-cost multiplier is computed on; `totalBase` is what reporting sums.
+  // `paidAmountBase`/`refundedAmountBase` are Σ of the ALLOCATIONS' own base
+  // amounts, not total × rate: a payment happens on a different day than the
+  // invoice and carries its own frozen rate (that gap is the FX gain/loss).
+  subtotalBase       Decimal @default(0) @db.Decimal(16, 2)
+  taxTotalBase       Decimal @default(0) @db.Decimal(16, 2)
+  totalBase          Decimal @default(0) @db.Decimal(16, 2)
+  paidAmountBase     Decimal @default(0) @db.Decimal(16, 2)
+  refundedAmountBase Decimal @default(0) @db.Decimal(16, 2)
 
   // Credit notes only: cash actually handed back to the customer against this
   // note (money OUT, REFUND_OUT). A validated credit note against a fully-paid
@@ -298,6 +320,12 @@ model Receipt {
   // getting it here cost — 1 means no landed costs had been entered.
   landedRate Decimal @default(1) @db.Decimal(18, 6)
 
+  // The currency rate the goods were costed at — the vendor invoice's if there
+  // is one, else the PO's. Frozen here so the receipt explains its own numbers:
+  // `unitCost × exchangeRate × landedRate` is the base cost that went into the
+  // moving average, and nothing has to be looked up to check it.
+  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
+
   lines ReceiptLine[]
 
   createdAt DateTime @default(now())
@@ -341,6 +369,18 @@ model PaymentAllocation {
 
   amount Decimal @db.Decimal(16, 2)
 
+  // A payment happens on a DIFFERENT day than the invoice, so it carries its
+  // own rate rather than deriving from the invoice's — that difference is the
+  // whole point (Phase 3.5 §3.5.7).
+  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
+  amountBase   Decimal @default(0) @db.Decimal(16, 2)
+
+  // Realized FX gain (+) or loss (−), in base: the obligation was booked at the
+  // invoice's rate and the cash left at the payment day's rate, and for a
+  // business buying at 9 and paying at 9.5 the gap is real money. One column,
+  // not a general ledger — surfaced in reporting, never posted as a journal.
+  fxGainLossBase Decimal @default(0) @db.Decimal(16, 2)
+
   createdAt DateTime @default(now())
 
   @@index([invoiceId])
@@ -379,12 +419,16 @@ model LandedCost {
 
   status LandedCostStatus @default(UNPAID)
 
-  // Always the INVOICE's currency. Foreign-currency cost rows are converted into
-  // it on the way in (see LandedCostLine.exchangeRate), so the multiplier is
-  // always computed in one currency and never needs an FX step of its own.
-  currency Currency
-
-  total      Decimal @default(0) @db.Decimal(16, 2) // Σ of the converted lines
+  // ALWAYS BASE CURRENCY, since Phase 3.5. The document used to carry the
+  // invoice's currency, which meant a genuinely-LYD customs bill was converted
+  // into USD to sit on a USD invoice, to uplift a USD cost, which then had to
+  // become LYD to mean anything — a lossy double hop to reach the currency the
+  // bill was already in. Now each line converts to base once (see
+  // LandedCostLine.amountBase) and the multiplier is computed base-on-base.
+  //
+  // It also makes the number summable: "we spent 340,000 LYD on freight and
+  // customs this year" is a question with an answer only because of this.
+  total      Decimal @default(0) @db.Decimal(16, 2) // Σ of the lines, in base
   paidAmount Decimal @default(0) @db.Decimal(16, 2) // Σ of payments so far
 
   date   DateTime @default(now())
@@ -417,15 +461,17 @@ model LandedCostLine {
   amount   Decimal  @db.Decimal(16, 2)
   currency Currency
 
-  // Manual rate INTO the parent's currency — 1 when they already match. Stored
-  // per line, not per document: a shipment may carry a USD freight bill and a
-  // LYD customs bill, each converted at its own agreed rate.
+  // Manual rate INTO BASE — 1 when the line is already in base. Stored per line,
+  // not per document: a shipment carries a USD freight bill and a LYD customs
+  // bill, each agreed at its own rate on its own day.
   exchangeRate Decimal @default(1) @db.Decimal(18, 6)
 
-  // amount × exchangeRate, in the parent's currency. Denormalized because the
-  // rate is a point-in-time agreement — recomputing it later would silently
-  // restate a cost that has already gone into stock.
-  amountConverted Decimal @db.Decimal(16, 2)
+  // amount × exchangeRate, in BASE currency. Denormalized because the rate is a
+  // point-in-time agreement — recomputing it later would silently restate a
+  // cost that has already gone into stock, and into the reported margin of
+  // every sale already made from that stock. Renamed from `amountConverted` in
+  // Phase 3.5, when the target changed from the invoice's currency to base.
+  amountBase Decimal @db.Decimal(16, 2)
 
   createdAt DateTime @default(now())
 
@@ -445,9 +491,16 @@ model LandedCostPayment {
   cashTxnId String
   cashTxn   AccountTransaction @relation("LandedCostPayment", fields: [cashTxnId], references: [id], onDelete: Restrict)
 
-  // Settled amount in the DOCUMENT's currency (the cash leg may differ when
-  // paying from an account in another currency — see payLandedCost).
+  // Settled amount in the DOCUMENT's currency, which since Phase 3.5 is always
+  // base (the cash leg may still differ when paying from a foreign-currency
+  // account — see payLandedCost).
   amount Decimal @db.Decimal(16, 2)
+
+  // The rate BASE → the paying account's currency, and the base value settled.
+  // `amountBase` equals `amount` while the document is base-denominated; it is
+  // stored anyway so reporting reads one column name across every payment type.
+  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
+  amountBase   Decimal @default(0) @db.Decimal(16, 2)
 
   createdAt DateTime @default(now())
 

@@ -167,7 +167,7 @@ const stockLevelInclude = {
       label: true,
       unit: true,
       oemNumber: true,
-      costPrice: true,
+      costPriceBase: true,
       sellPrice: true,
       currency: true,
       manufacturer: { select: { name: true } },
@@ -222,30 +222,31 @@ export async function listStockLevels(
 }
 
 // Header stats for a warehouse: how many distinct products are stocked (qty > 0),
-// the combined quantity, and the quantity-weighted average purchase price. The
-// average uses Product.costPrice (the current cost) — per-movement unitCost will
-// drive true valuation once purchases exist. `currency` is set only when every
-// stocked product shares one; mixed currencies leave it null (caller shows a
-// plain number, since summing across currencies would be meaningless).
+// the combined quantity, and the quantity-weighted average purchase price.
+//
+// ALL IN BASE CURRENCY (Phase 3.5). This used to sum `costPrice × qty` across
+// products in different currencies and then null out the label when they
+// disagreed — a number that was wrong when it had a label and unreadable when
+// it didn't. Stock value is a MEASUREMENT, not a holding: there is exactly one
+// honest denomination for it, and `Product.costPriceBase` is already in it. The
+// `currency` return field is gone; callers format against the base currency.
 export async function getWarehouseStockSummary(warehouseId: string) {
   await enforce("stock:read");
   const levels = await prisma.stockLevel.findMany({
     where: { warehouseId, quantity: { gt: 0 } },
     select: {
       quantity: true,
-      product: { select: { costPrice: true, currency: true } },
+      product: { select: { costPriceBase: true } },
     },
   });
 
   let totalQuantity = new Prisma.Decimal(0);
   let totalCost = new Prisma.Decimal(0);
-  const currencies = new Set<string>();
   for (const l of levels) {
     totalQuantity = totalQuantity.plus(l.quantity);
-    if (l.product.costPrice != null) {
-      totalCost = totalCost.plus(l.product.costPrice.times(l.quantity));
+    if (l.product.costPriceBase != null) {
+      totalCost = totalCost.plus(l.product.costPriceBase.times(l.quantity));
     }
-    currencies.add(l.product.currency);
   }
 
   const avgPurchasePrice = totalQuantity.greaterThan(0)
@@ -257,7 +258,6 @@ export async function getWarehouseStockSummary(warehouseId: string) {
     totalQuantity,
     totalCost,
     avgPurchasePrice,
-    currency: currencies.size === 1 ? [...currencies][0] : null,
   };
 }
 

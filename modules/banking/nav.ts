@@ -1,17 +1,12 @@
 import { Landmark } from "lucide-react";
 import type { LocalizedLabel, ModuleNav } from "@/lib/navigation";
 
-// Section headings for the contextual sidebar. A dynamic "My accounts" quick-
-// access list (the user's own accounts, by name) is injected above these by the
-// app layout — see MY_ACCOUNTS_SECTION.
+// Section headings for the contextual sidebar.
 const ACCOUNTS: LocalizedLabel = { en: "Accounts", ar: "الحسابات" };
 const TRANSACTIONS: LocalizedLabel = { en: "Transactions", ar: "المعاملات" };
 const EXPENSES: LocalizedLabel = { en: "Expenses", ar: "المصروفات" };
 const PAYROLL: LocalizedLabel = { en: "Payroll", ar: "الرواتب" };
 const CREDIT: LocalizedLabel = { en: "Credit & Loans", ar: "الآجل والقروض" };
-
-// The section the injected account quick-links sit under.
-export const MY_ACCOUNTS_SECTION: LocalizedLabel = { en: "My accounts", ar: "حساباتي" };
 
 export const bankingNav: ModuleNav = {
   id: "banking",

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import {
+  getDailyRates,
   getCustomerOptions,
   getInvoiceById,
   getProductsByIds,
@@ -10,6 +11,7 @@ import {
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { OrderBuilder } from "@/modules/invoices/components/order-builder";
 import { guardPage } from "@/lib/rbac/guard";
+import { getBaseCurrency } from "@/lib/fx";
 
 export default async function EditInvoicePage({
   params,
@@ -62,12 +64,16 @@ export default async function EditInvoicePage({
         extraProducts={onDraft.rows}
         pageSize={SELLABLE_PAGE_SIZE}
         locale={locale}
+        baseCurrency={await getBaseCurrency()}
+        dailyRates={await getDailyRates()}
         edit={{
           id: invoice.id,
           kind: "invoice",
           customerId: invoice.customerId ?? "",
           note: invoice.note ?? "",
           discountPct: invoice.discountPct.toString(),
+          currency: invoice.currency,
+          exchangeRate: invoice.exchangeRate.toString(),
           backHref: `/invoices/${invoice.id}`,
           lines: lines.map((l) => ({
             productId: l.productId as string,

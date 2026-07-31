@@ -4,6 +4,9 @@
 > cross-cutting platform work agreed on 2026-07-25: the command envelope, audit,
 > settings/configuration, export/import, the document (print/PDF) layer,
 > notifications/email, and the foundational gaps found during the codebase audit.
+> **Phase 3.5 (money & currency) shipped 2026-07-31** — it supersedes the
+> per-product-currency decision in `architecture.md` §12 (see the new §20) and
+> fixed a live inventory-costing bug. **Phase 4 (the document layer) is next.**
 >
 > `docs/architecture.md` remains the record of *what has been built and why*.
 > **This file is the record of what to build next.** When a phase here ships,
@@ -1207,6 +1210,418 @@ filters/sort/search from the URL are reflected in the file; a user without
 
 ---
 
+## Phase 3.5 — Money & currency (the base-currency rework)  ✅ DONE (2026-07-31)
+
+> Inserted 2026-07-31, ahead of Phase 4: printed documents will carry the rate
+> and the base totals, so the money model has to be right before the document
+> layer is built on top of it.
+
+### 3.5.1 The problem, stated plainly
+
+The business lives in **dinars**. Its money touches three currencies on the way
+to one sale: goods bought from China in **USD**, freight in **USD**, customs and
+clearing in **LYD**, the sale in **LYD**. And the dinar floats — a shipment
+bought at 9 LYD/USD is sold when the rate is 10.
+
+`architecture.md` §249 records the original decision:
+
+> **Currency scope:** per-product (`Product.currency`, default USD) — not a
+> single org-wide currency … `Organization.baseCurrency` remains the org default
+
+**That decision is what is failing.** There is no accounting base currency in the
+data — `Organization.baseCurrency` is a free-text column that no calculation
+reads. With no common denominator, every module invented its own coping
+mechanism (banking groups per currency and refuses to total; invoices lock one
+currency per document; landed costs convert *into the invoice's* currency;
+warehouses sum mixed-currency costs and null out the label). Seven answers to one
+question.
+
+### 3.5.2 The bug this causes
+
+`receivePurchaseOrder` (`modules/invoices/service.ts:2028-2040`) writes the
+moving weighted average:
+
+```
+newCost = (qtyOnHand·oldCost + qtyReceived·unitCost) / (qtyOnHand + qtyReceived)
+```
+
+`unitCost` is in the **PO's currency**; `oldCost` is whatever was in
+`Product.costPrice`. **Nothing converts.** Worked example — 100 filters, $10
+each, $200 freight, 1,500 LYD customs, rate 9:
+
+| | Truth | What the app stores |
+|---|---|---|
+| Goods | 9,000 LYD | $1,000 |
+| Freight | 1,800 LYD | $200 |
+| Customs | 1,500 LYD | converted *backwards* to ≈$166 |
+| **Unit cost** | **123 LYD** | **13.67** — currency unrecorded |
+
+Then buy the same part locally at 95 LYD and the average becomes
+`(13.67 + 95) / 2 = 54` — dollars and dinars added together. Sell at 150 LYD and
+the app reports margin against 13.67 instead of 123, wrong by ~9× and by a
+*different* factor every time the rate moves.
+
+### 3.5.3 The rule
+
+**Every time money moves, record what it was worth in base currency that day,
+and never recompute it.**
+
+Three values stored, never one: what happened (`$1,000`), the rate that day
+(`9`), what it is in base (`9,000`). The third is **frozen** — history is not
+recalculated. The purchase froze at 9, the sale freezes at 10, and the spread
+between them is real money that now shows up by itself.
+
+The codebase already has this instinct in exactly one place —
+`LandedCostLine.amountConverted` is denormalized because *"the rate is a
+point-in-time agreement — recomputing it later would silently rewrite history."*
+This phase applies that reasoning everywhere.
+
+**Second half of the rule, and the one that removes most of the confusion:**
+
+> **Holdings keep their own currency. Measurements are in base.**
+
+A USD bank account holds dollars — converting it for display would be a lie,
+because the bank gives you dollars. Same for what a customer owes. Those are real
+*positions* and stay per-currency (banking already does this correctly). But
+cost, margin, stock value, "how did we do this month" are *measurements* and are
+always base. This is why the per-currency hedging in the dashboard and warehouse
+summaries can be dropped for flows and kept only for positions.
+
+### 3.5.4 Schema
+
+**New file `prisma/schema/money.prisma`.** Move `enum Currency` here out of
+`banking.prisma` — it is no longer a banking concept.
+
+```prisma
+// ---------------------------------------------------------------------------
+// Money & currency. The company keeps its books in ONE base currency
+// (AppSettings.baseCurrency, LYD). Every transaction records the currency it
+// happened in, the rate in force, and its base-currency value — and the base
+// value is FROZEN, because a rate is a point-in-time fact, not a lookup.
+// ---------------------------------------------------------------------------
+
+enum Currency {
+  LYD
+  USD
+  AED
+}
+
+// Manually maintained daily rates — there is no market feed and there will not
+// be one; an import business agrees a rate with an exchange house, it does not
+// read one off a screen. Append-only: a correction is a new row, so a document
+// that quoted yesterday's rate keeps quoting it. The base currency itself never
+// gets a row (its rate is always 1).
+model ExchangeRate {
+  id            String   @id @default(cuid())
+  currency      Currency
+  effectiveFrom DateTime @db.Date
+  rateToBase    Decimal  @db.Decimal(18, 6) // 1 unit of `currency` = N base
+  note          String?
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+
+  @@unique([currency, effectiveFrom])
+  @@index([currency, effectiveFrom])
+}
+```
+
+**`AppSettings`** (`settings.prisma`) — add to the documents block:
+
+```prisma
+  baseCurrency Currency @default(LYD) // the books' currency; changing it later is a re-costing exercise, not a setting
+```
+
+**Deletions and type fixes** — the string-typed currency columns become the enum,
+and the dead one goes:
+
+| Column | Now | Becomes |
+|---|---|---|
+| `Organization.baseCurrency` | `String @default("LYD")`, **read by nothing** | **dropped** — superseded by `AppSettings.baseCurrency` |
+| `Product.currency` | `String @default("LYD")`, unvalidated | `Currency @default(LYD)` — **list-price currency only** |
+| `ThirdParty.currency` | `String?`, unvalidated (`schema.ts:29` is a bare `text.optional()`) | `Currency?` — a *default suggestion* for new documents, never a lock |
+
+**Rate + base columns.** The storage rule is deliberately narrow, to keep this
+from becoming a `*Base` sibling on 200 columns:
+
+> Store a base amount **only where the rate can differ from the parent
+> document's rate.** Everywhere else, derive it from the parent's frozen rate.
+
+Invoice lines all share the invoice's rate, so `InvoiceLine`/`OrderLine` get
+**nothing** — `lineTotal × invoice.exchangeRate` is exact and is not
+"recomputing history", because the rate it multiplies is itself frozen. Payments
+happen on a different day than the document, so they *do* get their own.
+
+| Model | Add |
+|---|---|
+| `Order` | `exchangeRate Decimal @db.Decimal(18,6) @default(1)` |
+| `Invoice` | `exchangeRate`, `subtotalBase`, `taxTotalBase`, `totalBase`, `paidAmountBase`, `refundedAmountBase` |
+| `Receipt` | `exchangeRate` — the rate the goods were costed at (see §3.5.6) |
+| `LandedCost` | `currency` **dropped** — the document is always base now; `total` is base |
+| `LandedCostLine` | keeps `amount`/`currency`/`exchangeRate`; `amountConverted` → **`amountBase`** (converts to base, not to the invoice's currency) |
+| `PaymentAllocation` | `exchangeRate`, `amountBase`, `fxGainLossBase` |
+| `LandedCostPayment` | `exchangeRate`, `amountBase` |
+| `AccountTransaction` | `exchangeRate`, `amountDeltaBase` |
+| `CreditEntry` | `exchangeRate`, `amountDeltaBase` |
+| `Expense`, `Payslip`, `SalaryPayment`, `SalaryAdvance`, `AdvanceRepayment`, `Loan` | `exchangeRate` + a `*Base` sibling for the one amount each carries |
+
+`BankAccount.balance` and `CreditBalance.balance` get **no** base sibling — they
+are positions, and a running base balance would drift as rates move. Their base
+value is a report-time question, answered from the entries.
+
+**Product cost changes name, not just type:**
+
+```prisma
+  costPriceBase Decimal? @db.Decimal(14, 2) // ALWAYS base currency. Renamed from costPrice — the old name lied.
+```
+
+`sellPrice` / `retailPrice` stay in `Product.currency`: a $10 imported part
+should follow the rate, and that is a commercial pricing decision. Cost is
+accounting and has exactly one denomination. **Cost is base; price is policy.**
+
+### 3.5.5 `lib/fx.ts` — the chokepoint
+
+Same role `lib/command.ts` plays for mutations: one place, so a module added in
+two years cannot invent an eighth answer.
+
+```ts
+/** cache()d per request, like getCurrentUser(). */
+export const getBaseCurrency = cache(async (): Promise<Currency> => …);
+
+/** The rate in force for `currency` on `date` — the latest row at or before it.
+ *  Returns 1 for the base currency. Throws NoRateError if a non-base currency
+ *  has no rate on or before that date: a silent 1 is how a $1,000 freight bill
+ *  becomes 1,000 dinars. */
+export async function rateOn(currency: Currency, date: Date): Promise<Prisma.Decimal>;
+
+/** Today's rate, for prefilling a form. */
+export async function currentRate(currency: Currency): Promise<Prisma.Decimal>;
+
+/** Pure. amount × rate, rounded to money precision. */
+export function toBase(amount: Prisma.Decimal, rate: Prisma.Decimal): Prisma.Decimal;
+
+/** Validates a user-supplied rate against the currency pair: must be 1 when the
+ *  currencies match, must be > 0 and present when they don't. Every cross-
+ *  currency write goes through this — it is the single guard that replaces the
+ *  RATE_REQUIRED checks currently copy-pasted across banking and invoices. */
+export function resolveRate(from: Currency, to: Currency, supplied?: string): Prisma.Decimal;
+```
+
+`lib/currencies.ts` stays the presentation source of truth (names, decimals) but
+**stops being duplicated**. Delete the three hardcoded copies of the currency
+list and import `CURRENCY_CODES`:
+
+- `modules/invoices/schema.ts:34` — `z.enum(["LYD","USD","AED"])`
+- `modules/banking/filters.ts:20` — filter options
+- `tests/banking/credit.test.ts:34`
+
+Also make `getCurrency()` throw on an unknown code instead of silently falling
+back to LYD (`lib/currencies.ts:38`). A financial app should fail loudly.
+
+### 3.5.6 Costing — the actual fix
+
+`receivePurchaseOrder` converts **before** it averages:
+
+```
+rate      = purchase invoice's exchangeRate, else the PO's        (frozen on Receipt)
+unitBase  = money(lineNetUnitPrice × rate)
+unitCost  = money(unitBase × landedRate)                          ← landedRate is now base-on-base
+newCost   = weighted average of costPriceBase and unitCost        ← both base, finally comparable
+```
+
+Which rate: the **PO/invoice's**, not the receipt date's. The cost is what was
+committed to when the deal was struck; goods arriving six weeks later at a
+different rate did not change what was owed. `Receipt.exchangeRate` freezes it so
+the receipt explains its own numbers.
+
+**Landed costs convert to base, not to the invoice's currency.** This deletes a
+lossy double hop — today a genuinely-LYD customs bill is converted *into USD* to
+sit on a USD invoice, to uplift a USD cost, which then has to become LYD to mean
+anything. `convertLandedLines` (`service.ts:1648`) targets base instead, and the
+1,500 LYD customs bill is entered and stored as 1,500 LYD.
+
+`landedRateOf` (`service.ts:1592`) computes the multiplier entirely in base:
+
+```
+rate = (invoice.subtotalBase + Σ landedCost.total) / invoice.subtotalBase
+```
+
+The lock stays as it is (`landedCostsLocked`) and it is not a tidiness rule:
+once a receipt runs, the multiplier is inside `costPriceBase`, inside every
+`StockMovement`, and — the real reason — inside the reported margin of every
+sale already made from that stock. Editing it would silently restate closed
+months. See §10 for the late-cost escape hatch, deliberately deferred.
+
+### 3.5.7 Cross-currency payment + FX gain/loss
+
+`payInvoice` (`service.ts:1214`) currently hard-blocks
+`invoice.currency !== account.currency` with `CURRENCY_MISMATCH`. Drop it; take a
+rate via `resolveRate` and convert the cash leg, exactly as `transfer` and
+`payExpense` already do.
+
+The obligation was booked to base at the invoice's rate; the cash leaves at the
+payment day's rate. The difference is a **realized FX gain or loss** and is
+stored on the allocation as `fxGainLossBase`. No general ledger, no journal
+entries — one column, surfaced in reporting (Phase 7). For a business buying at 9
+and paying at 9.5 this is real money and it should not vanish into a rounding
+difference.
+
+### 3.5.8 Landed costs get a front door
+
+Second half of the landed-cost revision. Today the *only* routes are:
+
+```
+/invoices/purchases/[id]/landed-costs/new
+/invoices/purchases/[id]/landed-costs/[costId]/edit
+```
+
+No list page, **no detail page at all** (there is no `[costId]/page.tsx` — you
+can create and edit one but never simply look at one), the only query is
+`getLandedCosts(invoiceId)` scoped to a single invoice, and it is absent from the
+export registry. It is the one document in the app that cannot be found unless
+you already know which invoice it is buried under — built as a sub-form and never
+promoted.
+
+**Create:**
+
+| File | Purpose |
+|---|---|
+| `app/(app)/invoices/purchases/landed-costs/page.tsx` | List. `parseListParams` + sort allowlist, `DataTable` with `export={{ resource: "landed-costs" }}` |
+| `app/(app)/invoices/purchases/landed-costs/[id]/page.tsx` | Detail — the missing piece and the more important half |
+| `modules/invoices/columns.tsx` | `landedCostColumns`: ref, date, container no., **linked invoice + vendor**, total (base), paid, status |
+| `modules/invoices/filters.ts` | status, vendor; search by container number — how a shipment is actually found months later |
+| `modules/invoices/service.ts` | `listLandedCosts(params)` — the "all shipments" query that does not exist today |
+| `lib/export/registry.ts` | `landed-costs` entry, reusing the page's filters + list query per §5.3 |
+| `modules/invoices/nav.ts` | entry under Purchases, beside receipts and payments |
+
+Create/edit stay where they are — raising a cost needs an invoice for context.
+The detail page shows the cost lines broken out (freight $200 @ 9.4 = 1,880 LYD;
+customs 1,500 LYD @ 1), the payment history, and links **back** to the invoice
+and vendor — the direction that does not exist today and the one you need when
+looking at a list and asking "which shipment was this?"
+
+**This is only summable because of §3.5.4.** Today a landed-cost total column
+mixes USD and LYD rows and cannot honestly be added up. With every line carrying
+its base value, *"we spent 340,000 LYD on freight and customs this year"*
+becomes a real question with a real answer.
+
+### 3.5.9 Reporting switches to base
+
+- `getWarehouseStockSummary` (`modules/warehouses/service.ts:229-260`) sums
+  `costPrice × qty` across mixed currencies today and nulls the label when they
+  differ. It becomes plain base; **drop the `currency` return field.**
+- Dashboard: cash-on-hand and آجل balances stay **per currency** (positions).
+  Revenue, cost, margin, stock value, expenses become **single base figures**
+  (measurements). `sumCashByCurrency` / `sumCreditByCurrency` stay; the flow
+  KPIs stop splitting.
+- `formatMoney` is unchanged — still prefixes the ISO code, so a base figure
+  reads `LYD 47,000.00` and stays unambiguous.
+
+### 3.5.10 UI
+
+One new settings screen and one new field, and that is the whole user-facing
+change:
+
+- **`/settings/exchange-rates`** — a rate per currency per day, entered by hand.
+  Latest rate per currency at the top, history below. `settings:manage`.
+- **A rate field on every money document form**, prefilled from `currentRate()`,
+  with the base equivalent live underneath in plain text:
+  `USD 5,000 × 9.40 = LYD 47,000`. Editable — the daily rate is a convenience
+  default, not a market lookup, because a rate is negotiated per deal. Warn (do
+  not block) when the entered rate deviates from the daily rate by >20%, which
+  catches `94` typed for `9.4`.
+- **Vendor/customer currency becomes a suggestion.** The order builder currently
+  hard-derives it (`order-builder.tsx:184`,
+  `customers.find(...)?.currency ?? "LYD"`) with no way to change it. Make it an
+  editable field prefilled from the third party.
+
+Both dictionaries, as always.
+
+### 3.5.11 Migration
+
+**Confirmed 2026-07-31: existing data is disposable** (local dev only, no client
+data). So this is a **reset, not a backfill**:
+
+```bash
+npx prisma migrate reset      # drops + recreates + reseeds
+npx prisma generate           # explicitly — or next build type-checks a stale client
+```
+
+Columns get renamed and dropped outright rather than added-then-migrated, which
+is why the schema above is clean. Seed a starting `ExchangeRate` for USD and AED
+in `prisma/seed.ts` so a fresh database can raise a purchase order immediately.
+
+This is worth stating plainly because it will not be true again: existing
+`costPrice` values are already unrecoverable where a product was bought in two
+currencies — the blend cannot be reversed, because the information needed to
+reverse it was never stored. Resetting now costs nothing. Later it would not.
+
+### 3.5.12 Order of work
+
+Do not reorder — each step leaves the app building and the next one depends on it.
+
+| # | Step | Effect |
+|---|---|---|
+| 1 | `money.prisma`, `AppSettings.baseCurrency`, `ExchangeRate`, `lib/fx.ts`, enum the three String columns, delete the three duplicated currency lists, rates settings page | Foundation. No behaviour change. |
+| 2 | `costPriceBase`, landed costs → base, receipt converts at the frozen rate | **The bug fix.** Do not defer this behind anything. |
+| 3 | `exchangeRate` + `*Base` columns on documents and ledgers; rate field in every form | History becomes recordable. |
+| 4 | Dashboard + warehouse valuation → base | Reports become true. |
+| 5 | Landed-cost list + detail + filters + export + nav | The front door. |
+| 6 | Cross-currency payment + `fxGainLossBase` | Removes the last hard block. |
+
+### 3.5.13 Done when
+
+- [x] `AppSettings.baseCurrency` exists; `Organization.baseCurrency` is gone; no
+      `String` currency column remains anywhere in `prisma/schema/`.
+- [x] `lib/currencies.ts` is imported by every currency list; `grep -rn '"AED"'`
+      returns **only** `lib/currencies.ts` and `money.prisma`.
+- [x] `rateOn()` throws rather than defaulting to 1 for a missing rate;
+      `getCurrency()` throws on an unknown code.
+- [x] A USD purchase received at rate 9 writes `costPriceBase = 123` for the
+      §3.5.2 worked example — **the acceptance test for this whole phase.**
+- [x] The same product bought locally afterwards averages two base numbers.
+- [x] A 1,500 LYD customs line on a USD invoice is stored as 1,500 LYD with
+      rate 1.
+- [x] Changing today's rate does not alter any past document's base total.
+- [x] A USD invoice is payable from an LYD account; `fxGainLossBase` is non-zero
+      when the rate moved between invoice and payment.
+- [x] `/invoices/purchases/landed-costs` lists every landed cost across all
+      invoices, filters, exports, and each row links to its invoice and vendor.
+- [x] A landed cost has a detail page reachable without knowing its invoice.
+- [x] Dashboard shows single base figures for flows, per-currency for positions.
+- [x] `tests/money/fx.test.ts` — `rateOn` picks the latest row ≤ date, throws
+      when none, returns 1 for base; `resolveRate` rejects a mismatched pair
+      without a rate and forces 1 for a matched one.
+- [x] `tests/money/costing.test.ts` — the §3.5.2 example end to end; the landed
+      multiplier computed on base; a frozen base total unchanged after a rate
+      change.
+- [x] `npx prisma generate && npx next build && npx eslint . && pnpm test` clean,
+      `graphify update .` run, outcome summarized into `architecture.md` **§20**,
+      which supersedes the §12 per-product-currency decision.
+
+**Outcome (2026-07-31).** All of the above hold. 381 tests, 380 passing —
+`tests/money/{fx,costing,fx-payment}.test.ts` add 21. The one failure,
+`tests/invoices/credit-notes.test.ts > a refunded note reads PAID …`
+(`OVER_SETTLEMENT` out of `refundCreditNote`), **pre-dates this phase**: verified
+failing on a clean checkout of HEAD before any Phase 3.5 change was made. It is
+unrelated to currency and is left for its own fix.
+
+Two deliberate departures from the plan as written, both recorded so they are not
+re-litigated:
+
+1. **The dashboard needed no conversion.** §3.5.9 assumed flow KPIs to un-split,
+   but every money KPI on the page — cash, receivable, payable, outstanding
+   invoices — is a POSITION and correctly stays per-currency. The rule is written
+   into the page as a comment so the first flow KPI added does not get it wrong.
+2. **`listPaymentAccounts` stopped filtering by currency** rather than gaining a
+   currency argument. Hiding the account someone actually pays from was the UI
+   half of the same hard block §3.5.7 removed; matching-currency accounts are
+   simply ordered first. One payment still may not span two invoice currencies
+   (`MIXED_CURRENCIES`) — one cash movement cannot honestly settle two currencies
+   at one rate.
+
+---
+
 ## 6. Phase 4 — The document layer (printing, PDF, storage)
 
 ### 6.1 Keep browser print — and say why
@@ -1621,6 +2036,11 @@ Recorded so they're not re-litigated:
 | Real-time push (websockets) for notifications | Deferred. Poll the unread count in the shell; revisit only if asked. |
 | Full ICU / pluralization i18n | Deferred per `architecture.md` §9; `useDict()` is the migration seam. |
 | Approval workflows / document states beyond the current status enums | Out of scope. |
+| Live/API exchange-rate feed | **No.** Rates are entered by hand (§3.5.4). An importer agrees a rate with an exchange house; there is no market quote to fetch, and for LYD the official and real rates differ anyway. |
+| Editing a landed cost after goods are received | **No** — the lock stays (§3.5.6). It would restate the margin on sales already invoiced from that stock, and `costPriceBase` has usually been averaged again since, which cannot be un-averaged. |
+| Late landed costs (customs bill arrives after receipt) | **Deferred, not rejected** — a real import scenario the current design has no answer for. When built: record the late bill as a *new* event handled forward, never as an edit. Two options, decided then — book it as a period expense (simpler, understates inventory slightly, what most small importers do; **recommended default**) or spread it over remaining unsold stock (inventory ends right, but those units carry cost that belonged to sold ones). Neither is undistorted; the choice is where the distortion goes. |
+| Multi-currency bank accounts (one account holding several currencies) | **No.** An account speaks one currency (`banking.prisma:54`). This is deliberate and §3.5.3's "holdings keep their currency" depends on it. |
+| Changing `AppSettings.baseCurrency` after go-live | Out of scope as a *setting*. Every frozen base amount in the database was computed against it, so changing it is a full re-costing exercise, not a dropdown. |
 | SSO / OIDC | Out of scope. |
 
 ---
@@ -1633,7 +2053,8 @@ Recorded so they're not re-litigated:
 | ~~**1**~~ ✅ | `lib/command.ts`, `lib/audit.ts`, `AuditLog`, auth events, `/settings/audit` + Activity tabs, migrate third-parties + organization | 0 | **DONE 2026-07-25** |
 | ~~**2**~~ ✅ | Settings module + nav, `AppSettings` (+ wire the 2 policy flags), `lib/sequence.ts`, `UserPreference`, multi-role, profile sessions | 1 | **DONE 2026-07-27** |
 | ~~**3**~~ ✅ | Export: `lib/export`, registry, `/api/export/[resource]`, DataTable button, all list pages | 2 (audit for `export.run`) | **DONE 2026-07-28** |
-| **4** | `components/document/`, `lib/storage` + logo, 8 new documents | 2 (`AppSettings` footer/paper) | L |
+| ~~**3.5**~~ ✅ | Base currency + `ExchangeRate` + `lib/fx.ts`, costing fix, rate/base columns, landed-cost pages, cross-currency payment | 2 (`AppSettings`), 3 (export registry) | **DONE 2026-07-31** |
+| **4** | `components/document/`, `lib/storage` + logo, 8 new documents | 2 (`AppSettings` footer/paper), **3.5** (documents print the rate + base totals) | L |
 | **5** | Mail transport + auth emails + forgot-password UI, `Notification`/`Target`, registry + audience, bell + `/notifications`, cron jobs, per-user prefs | 1, 2, 4 (PDF optional) | L |
 | **6** | Finish envelope migration (products→invoices), import wizard, PDF-for-email, rate limiting, attachments, comments | 1–5 | XL |
 | **7** | Reporting module | 1–6 | XL |
@@ -1662,6 +2083,15 @@ tested.
 
 **Every new list page:** `parseListParams` with a sort allowlist → filters via
 `FilterDef` → `DataTable` with `export={{ resource }}` → service enforces `:read`.
+
+**Every new money field** (from Phase 3.5 onward — this is the rule that keeps
+the currency rework from decaying): decide whether it is a **holding** or a
+**measurement**. A holding keeps its own currency and gets no base sibling. A
+measurement is stored in base. If its rate can differ from its parent document's
+rate (payments, anything settled on a later day) it carries its own
+`exchangeRate` + `*Base` column; otherwise derive it from the parent's frozen
+rate. Never convert at read time, never re-derive a stored base amount, and go
+through `lib/fx.ts` — never `Intl` or a literal rate.
 
 **Every new mutation:** a `command()` with a permission and an audit action →
 domain errors as typed error classes surfaced as CODES → `revalidatePath` in the

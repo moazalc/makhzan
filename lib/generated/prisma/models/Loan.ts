@@ -28,11 +28,15 @@ export type AggregateLoan = {
 
 export type LoanAvgAggregateOutputType = {
   principal: runtime.Decimal | null
+  exchangeRate: runtime.Decimal | null
+  principalBase: runtime.Decimal | null
   outstanding: runtime.Decimal | null
 }
 
 export type LoanSumAggregateOutputType = {
   principal: runtime.Decimal | null
+  exchangeRate: runtime.Decimal | null
+  principalBase: runtime.Decimal | null
   outstanding: runtime.Decimal | null
 }
 
@@ -43,6 +47,8 @@ export type LoanMinAggregateOutputType = {
   direction: $Enums.CreditDirection | null
   currency: $Enums.Currency | null
   principal: runtime.Decimal | null
+  exchangeRate: runtime.Decimal | null
+  principalBase: runtime.Decimal | null
   outstanding: runtime.Decimal | null
   status: $Enums.LoanStatus | null
   accountId: string | null
@@ -60,6 +66,8 @@ export type LoanMaxAggregateOutputType = {
   direction: $Enums.CreditDirection | null
   currency: $Enums.Currency | null
   principal: runtime.Decimal | null
+  exchangeRate: runtime.Decimal | null
+  principalBase: runtime.Decimal | null
   outstanding: runtime.Decimal | null
   status: $Enums.LoanStatus | null
   accountId: string | null
@@ -77,6 +85,8 @@ export type LoanCountAggregateOutputType = {
   direction: number
   currency: number
   principal: number
+  exchangeRate: number
+  principalBase: number
   outstanding: number
   status: number
   accountId: number
@@ -91,11 +101,15 @@ export type LoanCountAggregateOutputType = {
 
 export type LoanAvgAggregateInputType = {
   principal?: true
+  exchangeRate?: true
+  principalBase?: true
   outstanding?: true
 }
 
 export type LoanSumAggregateInputType = {
   principal?: true
+  exchangeRate?: true
+  principalBase?: true
   outstanding?: true
 }
 
@@ -106,6 +120,8 @@ export type LoanMinAggregateInputType = {
   direction?: true
   currency?: true
   principal?: true
+  exchangeRate?: true
+  principalBase?: true
   outstanding?: true
   status?: true
   accountId?: true
@@ -123,6 +139,8 @@ export type LoanMaxAggregateInputType = {
   direction?: true
   currency?: true
   principal?: true
+  exchangeRate?: true
+  principalBase?: true
   outstanding?: true
   status?: true
   accountId?: true
@@ -140,6 +158,8 @@ export type LoanCountAggregateInputType = {
   direction?: true
   currency?: true
   principal?: true
+  exchangeRate?: true
+  principalBase?: true
   outstanding?: true
   status?: true
   accountId?: true
@@ -244,6 +264,8 @@ export type LoanGroupByOutputType = {
   direction: $Enums.CreditDirection
   currency: $Enums.Currency
   principal: runtime.Decimal
+  exchangeRate: runtime.Decimal
+  principalBase: runtime.Decimal
   outstanding: runtime.Decimal
   status: $Enums.LoanStatus
   accountId: string | null
@@ -284,6 +306,8 @@ export type LoanWhereInput = {
   direction?: Prisma.EnumCreditDirectionFilter<"Loan"> | $Enums.CreditDirection
   currency?: Prisma.EnumCurrencyFilter<"Loan"> | $Enums.Currency
   principal?: Prisma.DecimalFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: Prisma.DecimalFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding?: Prisma.DecimalFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumLoanStatusFilter<"Loan"> | $Enums.LoanStatus
   accountId?: Prisma.StringNullableFilter<"Loan"> | string | null
@@ -303,6 +327,8 @@ export type LoanOrderByWithRelationInput = {
   direction?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   principal?: Prisma.SortOrder
+  exchangeRate?: Prisma.SortOrder
+  principalBase?: Prisma.SortOrder
   outstanding?: Prisma.SortOrder
   status?: Prisma.SortOrder
   accountId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -325,6 +351,8 @@ export type LoanWhereUniqueInput = Prisma.AtLeast<{
   direction?: Prisma.EnumCreditDirectionFilter<"Loan"> | $Enums.CreditDirection
   currency?: Prisma.EnumCurrencyFilter<"Loan"> | $Enums.Currency
   principal?: Prisma.DecimalFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: Prisma.DecimalFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding?: Prisma.DecimalFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumLoanStatusFilter<"Loan"> | $Enums.LoanStatus
   accountId?: Prisma.StringNullableFilter<"Loan"> | string | null
@@ -344,6 +372,8 @@ export type LoanOrderByWithAggregationInput = {
   direction?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   principal?: Prisma.SortOrder
+  exchangeRate?: Prisma.SortOrder
+  principalBase?: Prisma.SortOrder
   outstanding?: Prisma.SortOrder
   status?: Prisma.SortOrder
   accountId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -369,6 +399,8 @@ export type LoanScalarWhereWithAggregatesInput = {
   direction?: Prisma.EnumCreditDirectionWithAggregatesFilter<"Loan"> | $Enums.CreditDirection
   currency?: Prisma.EnumCurrencyWithAggregatesFilter<"Loan"> | $Enums.Currency
   principal?: Prisma.DecimalWithAggregatesFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalWithAggregatesFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: Prisma.DecimalWithAggregatesFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding?: Prisma.DecimalWithAggregatesFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumLoanStatusWithAggregatesFilter<"Loan"> | $Enums.LoanStatus
   accountId?: Prisma.StringNullableWithAggregatesFilter<"Loan"> | string | null
@@ -385,6 +417,8 @@ export type LoanCreateInput = {
   direction: $Enums.CreditDirection
   currency: $Enums.Currency
   principal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.LoanStatus
   date?: Date | string
@@ -403,6 +437,8 @@ export type LoanUncheckedCreateInput = {
   direction: $Enums.CreditDirection
   currency: $Enums.Currency
   principal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.LoanStatus
   accountId?: string | null
@@ -419,6 +455,8 @@ export type LoanUpdateInput = {
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   principal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumLoanStatusFieldUpdateOperationsInput | $Enums.LoanStatus
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -437,6 +475,8 @@ export type LoanUncheckedUpdateInput = {
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   principal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumLoanStatusFieldUpdateOperationsInput | $Enums.LoanStatus
   accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -454,6 +494,8 @@ export type LoanCreateManyInput = {
   direction: $Enums.CreditDirection
   currency: $Enums.Currency
   principal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.LoanStatus
   accountId?: string | null
@@ -470,6 +512,8 @@ export type LoanUpdateManyMutationInput = {
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   principal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumLoanStatusFieldUpdateOperationsInput | $Enums.LoanStatus
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -486,6 +530,8 @@ export type LoanUncheckedUpdateManyInput = {
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   principal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumLoanStatusFieldUpdateOperationsInput | $Enums.LoanStatus
   accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -513,6 +559,8 @@ export type LoanCountOrderByAggregateInput = {
   direction?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   principal?: Prisma.SortOrder
+  exchangeRate?: Prisma.SortOrder
+  principalBase?: Prisma.SortOrder
   outstanding?: Prisma.SortOrder
   status?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
@@ -525,6 +573,8 @@ export type LoanCountOrderByAggregateInput = {
 
 export type LoanAvgOrderByAggregateInput = {
   principal?: Prisma.SortOrder
+  exchangeRate?: Prisma.SortOrder
+  principalBase?: Prisma.SortOrder
   outstanding?: Prisma.SortOrder
 }
 
@@ -535,6 +585,8 @@ export type LoanMaxOrderByAggregateInput = {
   direction?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   principal?: Prisma.SortOrder
+  exchangeRate?: Prisma.SortOrder
+  principalBase?: Prisma.SortOrder
   outstanding?: Prisma.SortOrder
   status?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
@@ -552,6 +604,8 @@ export type LoanMinOrderByAggregateInput = {
   direction?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   principal?: Prisma.SortOrder
+  exchangeRate?: Prisma.SortOrder
+  principalBase?: Prisma.SortOrder
   outstanding?: Prisma.SortOrder
   status?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
@@ -564,6 +618,8 @@ export type LoanMinOrderByAggregateInput = {
 
 export type LoanSumOrderByAggregateInput = {
   principal?: Prisma.SortOrder
+  exchangeRate?: Prisma.SortOrder
+  principalBase?: Prisma.SortOrder
   outstanding?: Prisma.SortOrder
 }
 
@@ -661,6 +717,8 @@ export type LoanCreateWithoutAccountInput = {
   direction: $Enums.CreditDirection
   currency: $Enums.Currency
   principal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.LoanStatus
   date?: Date | string
@@ -678,6 +736,8 @@ export type LoanUncheckedCreateWithoutAccountInput = {
   direction: $Enums.CreditDirection
   currency: $Enums.Currency
   principal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.LoanStatus
   date?: Date | string
@@ -723,6 +783,8 @@ export type LoanScalarWhereInput = {
   direction?: Prisma.EnumCreditDirectionFilter<"Loan"> | $Enums.CreditDirection
   currency?: Prisma.EnumCurrencyFilter<"Loan"> | $Enums.Currency
   principal?: Prisma.DecimalFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: Prisma.DecimalFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding?: Prisma.DecimalFilter<"Loan"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumLoanStatusFilter<"Loan"> | $Enums.LoanStatus
   accountId?: Prisma.StringNullableFilter<"Loan"> | string | null
@@ -739,6 +801,8 @@ export type LoanCreateWithoutCounterpartyInput = {
   direction: $Enums.CreditDirection
   currency: $Enums.Currency
   principal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.LoanStatus
   date?: Date | string
@@ -755,6 +819,8 @@ export type LoanUncheckedCreateWithoutCounterpartyInput = {
   direction: $Enums.CreditDirection
   currency: $Enums.Currency
   principal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.LoanStatus
   accountId?: string | null
@@ -798,6 +864,8 @@ export type LoanCreateManyAccountInput = {
   direction: $Enums.CreditDirection
   currency: $Enums.Currency
   principal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.LoanStatus
   date?: Date | string
@@ -813,6 +881,8 @@ export type LoanUpdateWithoutAccountInput = {
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   principal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumLoanStatusFieldUpdateOperationsInput | $Enums.LoanStatus
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -830,6 +900,8 @@ export type LoanUncheckedUpdateWithoutAccountInput = {
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   principal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumLoanStatusFieldUpdateOperationsInput | $Enums.LoanStatus
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -846,6 +918,8 @@ export type LoanUncheckedUpdateManyWithoutAccountInput = {
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   principal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumLoanStatusFieldUpdateOperationsInput | $Enums.LoanStatus
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -861,6 +935,8 @@ export type LoanCreateManyCounterpartyInput = {
   direction: $Enums.CreditDirection
   currency: $Enums.Currency
   principal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.LoanStatus
   accountId?: string | null
@@ -877,6 +953,8 @@ export type LoanUpdateWithoutCounterpartyInput = {
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   principal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumLoanStatusFieldUpdateOperationsInput | $Enums.LoanStatus
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -893,6 +971,8 @@ export type LoanUncheckedUpdateWithoutCounterpartyInput = {
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   principal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumLoanStatusFieldUpdateOperationsInput | $Enums.LoanStatus
   accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -909,6 +989,8 @@ export type LoanUncheckedUpdateManyWithoutCounterpartyInput = {
   direction?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   principal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  principalBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   outstanding?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumLoanStatusFieldUpdateOperationsInput | $Enums.LoanStatus
   accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -928,6 +1010,8 @@ export type LoanSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   direction?: boolean
   currency?: boolean
   principal?: boolean
+  exchangeRate?: boolean
+  principalBase?: boolean
   outstanding?: boolean
   status?: boolean
   accountId?: boolean
@@ -947,6 +1031,8 @@ export type LoanSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   direction?: boolean
   currency?: boolean
   principal?: boolean
+  exchangeRate?: boolean
+  principalBase?: boolean
   outstanding?: boolean
   status?: boolean
   accountId?: boolean
@@ -966,6 +1052,8 @@ export type LoanSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   direction?: boolean
   currency?: boolean
   principal?: boolean
+  exchangeRate?: boolean
+  principalBase?: boolean
   outstanding?: boolean
   status?: boolean
   accountId?: boolean
@@ -985,6 +1073,8 @@ export type LoanSelectScalar = {
   direction?: boolean
   currency?: boolean
   principal?: boolean
+  exchangeRate?: boolean
+  principalBase?: boolean
   outstanding?: boolean
   status?: boolean
   accountId?: boolean
@@ -995,7 +1085,7 @@ export type LoanSelectScalar = {
   updatedAt?: boolean
 }
 
-export type LoanOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "counterpartyId" | "direction" | "currency" | "principal" | "outstanding" | "status" | "accountId" | "date" | "note" | "userId" | "createdAt" | "updatedAt", ExtArgs["result"]["loan"]>
+export type LoanOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "counterpartyId" | "direction" | "currency" | "principal" | "exchangeRate" | "principalBase" | "outstanding" | "status" | "accountId" | "date" | "note" | "userId" | "createdAt" | "updatedAt", ExtArgs["result"]["loan"]>
 export type LoanInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   counterparty?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
   account?: boolean | Prisma.Loan$accountArgs<ExtArgs>
@@ -1022,6 +1112,8 @@ export type $LoanPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     direction: $Enums.CreditDirection
     currency: $Enums.Currency
     principal: runtime.Decimal
+    exchangeRate: runtime.Decimal
+    principalBase: runtime.Decimal
     outstanding: runtime.Decimal
     status: $Enums.LoanStatus
     accountId: string | null
@@ -1461,6 +1553,8 @@ export interface LoanFieldRefs {
   readonly direction: Prisma.FieldRef<"Loan", 'CreditDirection'>
   readonly currency: Prisma.FieldRef<"Loan", 'Currency'>
   readonly principal: Prisma.FieldRef<"Loan", 'Decimal'>
+  readonly exchangeRate: Prisma.FieldRef<"Loan", 'Decimal'>
+  readonly principalBase: Prisma.FieldRef<"Loan", 'Decimal'>
   readonly outstanding: Prisma.FieldRef<"Loan", 'Decimal'>
   readonly status: Prisma.FieldRef<"Loan", 'LoanStatus'>
   readonly accountId: Prisma.FieldRef<"Loan", 'String'>

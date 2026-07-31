@@ -2,6 +2,7 @@ import type {
   FilterDef,
   FilterOption,
 } from "@/components/data-table/filter-types";
+import { CURRENCIES } from "@/lib/currencies";
 
 // Filter chips for the banking-module lists. Static option labels mirror the
 // status/currency dictionaries; dynamic option sets (expense categories) are
@@ -14,11 +15,13 @@ const dateFilter: FilterDef = {
   label: { en: "Date", ar: "التاريخ" },
 };
 
-const currencyOptions: FilterOption[] = [
-  { value: "LYD", label: { en: "LYD", ar: "د.ل" } },
-  { value: "USD", label: { en: "USD", ar: "$" } },
-  { value: "AED", label: { en: "AED", ar: "د.إ" } },
-];
+// Derived from lib/currencies.ts, not restated: a currency added there has to
+// show up in the filter chips too, and a hand-kept copy is a chip that quietly
+// hides rows.
+const currencyOptions: FilterOption[] = CURRENCIES.map((c) => ({
+  value: c.code,
+  label: { en: c.code, ar: c.symbolAr },
+}));
 
 const accountStatusOptions: FilterOption[] = [
   { value: "active", label: { en: "Active", ar: "نشط" } },

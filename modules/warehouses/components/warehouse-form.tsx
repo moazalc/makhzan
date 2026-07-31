@@ -55,6 +55,7 @@ export function WarehouseForm({
             className="font-mono"
             defaultValue={initial?.ref ?? nextRef ?? ""}
           />
+          {!initial && <input type="hidden" name="refSuggested" value={nextRef ?? ""} />}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="name" label={t.fields.name} error={err("name")}>

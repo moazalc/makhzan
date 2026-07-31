@@ -43,7 +43,6 @@ export type LandedCostMinAggregateOutputType = {
   containerNo: string | null
   note: string | null
   status: $Enums.LandedCostStatus | null
-  currency: $Enums.Currency | null
   total: runtime.Decimal | null
   paidAmount: runtime.Decimal | null
   date: Date | null
@@ -59,7 +58,6 @@ export type LandedCostMaxAggregateOutputType = {
   containerNo: string | null
   note: string | null
   status: $Enums.LandedCostStatus | null
-  currency: $Enums.Currency | null
   total: runtime.Decimal | null
   paidAmount: runtime.Decimal | null
   date: Date | null
@@ -75,7 +73,6 @@ export type LandedCostCountAggregateOutputType = {
   containerNo: number
   note: number
   status: number
-  currency: number
   total: number
   paidAmount: number
   date: number
@@ -103,7 +100,6 @@ export type LandedCostMinAggregateInputType = {
   containerNo?: true
   note?: true
   status?: true
-  currency?: true
   total?: true
   paidAmount?: true
   date?: true
@@ -119,7 +115,6 @@ export type LandedCostMaxAggregateInputType = {
   containerNo?: true
   note?: true
   status?: true
-  currency?: true
   total?: true
   paidAmount?: true
   date?: true
@@ -135,7 +130,6 @@ export type LandedCostCountAggregateInputType = {
   containerNo?: true
   note?: true
   status?: true
-  currency?: true
   total?: true
   paidAmount?: true
   date?: true
@@ -238,7 +232,6 @@ export type LandedCostGroupByOutputType = {
   containerNo: string | null
   note: string | null
   status: $Enums.LandedCostStatus
-  currency: $Enums.Currency
   total: runtime.Decimal
   paidAmount: runtime.Decimal
   date: Date
@@ -277,7 +270,6 @@ export type LandedCostWhereInput = {
   containerNo?: Prisma.StringNullableFilter<"LandedCost"> | string | null
   note?: Prisma.StringNullableFilter<"LandedCost"> | string | null
   status?: Prisma.EnumLandedCostStatusFilter<"LandedCost"> | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyFilter<"LandedCost"> | $Enums.Currency
   total?: Prisma.DecimalFilter<"LandedCost"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalFilter<"LandedCost"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFilter<"LandedCost"> | Date | string
@@ -296,7 +288,6 @@ export type LandedCostOrderByWithRelationInput = {
   containerNo?: Prisma.SortOrderInput | Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
-  currency?: Prisma.SortOrder
   total?: Prisma.SortOrder
   paidAmount?: Prisma.SortOrder
   date?: Prisma.SortOrder
@@ -318,7 +309,6 @@ export type LandedCostWhereUniqueInput = Prisma.AtLeast<{
   containerNo?: Prisma.StringNullableFilter<"LandedCost"> | string | null
   note?: Prisma.StringNullableFilter<"LandedCost"> | string | null
   status?: Prisma.EnumLandedCostStatusFilter<"LandedCost"> | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyFilter<"LandedCost"> | $Enums.Currency
   total?: Prisma.DecimalFilter<"LandedCost"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalFilter<"LandedCost"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFilter<"LandedCost"> | Date | string
@@ -337,7 +327,6 @@ export type LandedCostOrderByWithAggregationInput = {
   containerNo?: Prisma.SortOrderInput | Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
-  currency?: Prisma.SortOrder
   total?: Prisma.SortOrder
   paidAmount?: Prisma.SortOrder
   date?: Prisma.SortOrder
@@ -361,7 +350,6 @@ export type LandedCostScalarWhereWithAggregatesInput = {
   containerNo?: Prisma.StringNullableWithAggregatesFilter<"LandedCost"> | string | null
   note?: Prisma.StringNullableWithAggregatesFilter<"LandedCost"> | string | null
   status?: Prisma.EnumLandedCostStatusWithAggregatesFilter<"LandedCost"> | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyWithAggregatesFilter<"LandedCost"> | $Enums.Currency
   total?: Prisma.DecimalWithAggregatesFilter<"LandedCost"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalWithAggregatesFilter<"LandedCost"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeWithAggregatesFilter<"LandedCost"> | Date | string
@@ -376,7 +364,6 @@ export type LandedCostCreateInput = {
   containerNo?: string | null
   note?: string | null
   status?: $Enums.LandedCostStatus
-  currency: $Enums.Currency
   total?: runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Date | string
@@ -395,7 +382,6 @@ export type LandedCostUncheckedCreateInput = {
   containerNo?: string | null
   note?: string | null
   status?: $Enums.LandedCostStatus
-  currency: $Enums.Currency
   total?: runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Date | string
@@ -412,7 +398,6 @@ export type LandedCostUpdateInput = {
   containerNo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumLandedCostStatusFieldUpdateOperationsInput | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -431,7 +416,6 @@ export type LandedCostUncheckedUpdateInput = {
   containerNo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumLandedCostStatusFieldUpdateOperationsInput | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -449,7 +433,6 @@ export type LandedCostCreateManyInput = {
   containerNo?: string | null
   note?: string | null
   status?: $Enums.LandedCostStatus
-  currency: $Enums.Currency
   total?: runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Date | string
@@ -464,7 +447,6 @@ export type LandedCostUpdateManyMutationInput = {
   containerNo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumLandedCostStatusFieldUpdateOperationsInput | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -480,7 +462,6 @@ export type LandedCostUncheckedUpdateManyInput = {
   containerNo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumLandedCostStatusFieldUpdateOperationsInput | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -506,7 +487,6 @@ export type LandedCostCountOrderByAggregateInput = {
   containerNo?: Prisma.SortOrder
   note?: Prisma.SortOrder
   status?: Prisma.SortOrder
-  currency?: Prisma.SortOrder
   total?: Prisma.SortOrder
   paidAmount?: Prisma.SortOrder
   date?: Prisma.SortOrder
@@ -527,7 +507,6 @@ export type LandedCostMaxOrderByAggregateInput = {
   containerNo?: Prisma.SortOrder
   note?: Prisma.SortOrder
   status?: Prisma.SortOrder
-  currency?: Prisma.SortOrder
   total?: Prisma.SortOrder
   paidAmount?: Prisma.SortOrder
   date?: Prisma.SortOrder
@@ -543,7 +522,6 @@ export type LandedCostMinOrderByAggregateInput = {
   containerNo?: Prisma.SortOrder
   note?: Prisma.SortOrder
   status?: Prisma.SortOrder
-  currency?: Prisma.SortOrder
   total?: Prisma.SortOrder
   paidAmount?: Prisma.SortOrder
   date?: Prisma.SortOrder
@@ -642,7 +620,6 @@ export type LandedCostCreateWithoutInvoiceInput = {
   containerNo?: string | null
   note?: string | null
   status?: $Enums.LandedCostStatus
-  currency: $Enums.Currency
   total?: runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Date | string
@@ -659,7 +636,6 @@ export type LandedCostUncheckedCreateWithoutInvoiceInput = {
   containerNo?: string | null
   note?: string | null
   status?: $Enums.LandedCostStatus
-  currency: $Enums.Currency
   total?: runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Date | string
@@ -706,7 +682,6 @@ export type LandedCostScalarWhereInput = {
   containerNo?: Prisma.StringNullableFilter<"LandedCost"> | string | null
   note?: Prisma.StringNullableFilter<"LandedCost"> | string | null
   status?: Prisma.EnumLandedCostStatusFilter<"LandedCost"> | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyFilter<"LandedCost"> | $Enums.Currency
   total?: Prisma.DecimalFilter<"LandedCost"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalFilter<"LandedCost"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFilter<"LandedCost"> | Date | string
@@ -721,7 +696,6 @@ export type LandedCostCreateWithoutLinesInput = {
   containerNo?: string | null
   note?: string | null
   status?: $Enums.LandedCostStatus
-  currency: $Enums.Currency
   total?: runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Date | string
@@ -739,7 +713,6 @@ export type LandedCostUncheckedCreateWithoutLinesInput = {
   containerNo?: string | null
   note?: string | null
   status?: $Enums.LandedCostStatus
-  currency: $Enums.Currency
   total?: runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Date | string
@@ -771,7 +744,6 @@ export type LandedCostUpdateWithoutLinesInput = {
   containerNo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumLandedCostStatusFieldUpdateOperationsInput | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -789,7 +761,6 @@ export type LandedCostUncheckedUpdateWithoutLinesInput = {
   containerNo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumLandedCostStatusFieldUpdateOperationsInput | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -805,7 +776,6 @@ export type LandedCostCreateWithoutPaymentsInput = {
   containerNo?: string | null
   note?: string | null
   status?: $Enums.LandedCostStatus
-  currency: $Enums.Currency
   total?: runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Date | string
@@ -823,7 +793,6 @@ export type LandedCostUncheckedCreateWithoutPaymentsInput = {
   containerNo?: string | null
   note?: string | null
   status?: $Enums.LandedCostStatus
-  currency: $Enums.Currency
   total?: runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Date | string
@@ -855,7 +824,6 @@ export type LandedCostUpdateWithoutPaymentsInput = {
   containerNo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumLandedCostStatusFieldUpdateOperationsInput | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -873,7 +841,6 @@ export type LandedCostUncheckedUpdateWithoutPaymentsInput = {
   containerNo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumLandedCostStatusFieldUpdateOperationsInput | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -889,7 +856,6 @@ export type LandedCostCreateManyInvoiceInput = {
   containerNo?: string | null
   note?: string | null
   status?: $Enums.LandedCostStatus
-  currency: $Enums.Currency
   total?: runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Date | string
@@ -904,7 +870,6 @@ export type LandedCostUpdateWithoutInvoiceInput = {
   containerNo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumLandedCostStatusFieldUpdateOperationsInput | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -921,7 +886,6 @@ export type LandedCostUncheckedUpdateWithoutInvoiceInput = {
   containerNo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumLandedCostStatusFieldUpdateOperationsInput | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -938,7 +902,6 @@ export type LandedCostUncheckedUpdateManyWithoutInvoiceInput = {
   containerNo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumLandedCostStatusFieldUpdateOperationsInput | $Enums.LandedCostStatus
-  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -994,7 +957,6 @@ export type LandedCostSelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   containerNo?: boolean
   note?: boolean
   status?: boolean
-  currency?: boolean
   total?: boolean
   paidAmount?: boolean
   date?: boolean
@@ -1014,7 +976,6 @@ export type LandedCostSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ex
   containerNo?: boolean
   note?: boolean
   status?: boolean
-  currency?: boolean
   total?: boolean
   paidAmount?: boolean
   date?: boolean
@@ -1031,7 +992,6 @@ export type LandedCostSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ex
   containerNo?: boolean
   note?: boolean
   status?: boolean
-  currency?: boolean
   total?: boolean
   paidAmount?: boolean
   date?: boolean
@@ -1048,7 +1008,6 @@ export type LandedCostSelectScalar = {
   containerNo?: boolean
   note?: boolean
   status?: boolean
-  currency?: boolean
   total?: boolean
   paidAmount?: boolean
   date?: boolean
@@ -1057,7 +1016,7 @@ export type LandedCostSelectScalar = {
   updatedAt?: boolean
 }
 
-export type LandedCostOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "invoiceId" | "containerNo" | "note" | "status" | "currency" | "total" | "paidAmount" | "date" | "userId" | "createdAt" | "updatedAt", ExtArgs["result"]["landedCost"]>
+export type LandedCostOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "invoiceId" | "containerNo" | "note" | "status" | "total" | "paidAmount" | "date" | "userId" | "createdAt" | "updatedAt", ExtArgs["result"]["landedCost"]>
 export type LandedCostInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
   lines?: boolean | Prisma.LandedCost$linesArgs<ExtArgs>
@@ -1085,7 +1044,6 @@ export type $LandedCostPayload<ExtArgs extends runtime.Types.Extensions.Internal
     containerNo: string | null
     note: string | null
     status: $Enums.LandedCostStatus
-    currency: $Enums.Currency
     total: runtime.Decimal
     paidAmount: runtime.Decimal
     date: Date
@@ -1524,7 +1482,6 @@ export interface LandedCostFieldRefs {
   readonly containerNo: Prisma.FieldRef<"LandedCost", 'String'>
   readonly note: Prisma.FieldRef<"LandedCost", 'String'>
   readonly status: Prisma.FieldRef<"LandedCost", 'LandedCostStatus'>
-  readonly currency: Prisma.FieldRef<"LandedCost", 'Currency'>
   readonly total: Prisma.FieldRef<"LandedCost", 'Decimal'>
   readonly paidAmount: Prisma.FieldRef<"LandedCost", 'Decimal'>
   readonly date: Prisma.FieldRef<"LandedCost", 'DateTime'>

@@ -18,15 +18,6 @@ export const AuditResult = {
 export type AuditResult = (typeof AuditResult)[keyof typeof AuditResult]
 
 
-export const Currency = {
-  LYD: 'LYD',
-  USD: 'USD',
-  AED: 'AED'
-} as const
-
-export type Currency = (typeof Currency)[keyof typeof Currency]
-
-
 export const BankAccountType = {
   CASH: 'CASH',
   CURRENT: 'CURRENT',
@@ -178,6 +169,15 @@ export const LandedCostStatus = {
 } as const
 
 export type LandedCostStatus = (typeof LandedCostStatus)[keyof typeof LandedCostStatus]
+
+
+export const Currency = {
+  LYD: 'LYD',
+  USD: 'USD',
+  AED: 'AED'
+} as const
+
+export type Currency = (typeof Currency)[keyof typeof Currency]
 
 
 export const ProductStatus = {

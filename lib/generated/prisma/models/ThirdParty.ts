@@ -45,7 +45,7 @@ export type ThirdPartyMinAggregateOutputType = {
   state: string | null
   postalCode: string | null
   country: string | null
-  currency: string | null
+  currency: $Enums.Currency | null
   notePublic: string | null
   notePrivate: string | null
   createdAt: Date | null
@@ -73,7 +73,7 @@ export type ThirdPartyMaxAggregateOutputType = {
   state: string | null
   postalCode: string | null
   country: string | null
-  currency: string | null
+  currency: $Enums.Currency | null
   notePublic: string | null
   notePrivate: string | null
   createdAt: Date | null
@@ -288,7 +288,7 @@ export type ThirdPartyGroupByOutputType = {
   state: string | null
   postalCode: string | null
   country: string | null
-  currency: string | null
+  currency: $Enums.Currency | null
   notePublic: string | null
   notePrivate: string | null
   createdAt: Date
@@ -337,7 +337,7 @@ export type ThirdPartyWhereInput = {
   state?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
   postalCode?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
   country?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
-  currency?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
+  currency?: Prisma.EnumCurrencyNullableFilter<"ThirdParty"> | $Enums.Currency | null
   notePublic?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
   notePrivate?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ThirdParty"> | Date | string
@@ -408,7 +408,7 @@ export type ThirdPartyWhereUniqueInput = Prisma.AtLeast<{
   state?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
   postalCode?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
   country?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
-  currency?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
+  currency?: Prisma.EnumCurrencyNullableFilter<"ThirdParty"> | $Enums.Currency | null
   notePublic?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
   notePrivate?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ThirdParty"> | Date | string
@@ -476,7 +476,7 @@ export type ThirdPartyScalarWhereWithAggregatesInput = {
   state?: Prisma.StringNullableWithAggregatesFilter<"ThirdParty"> | string | null
   postalCode?: Prisma.StringNullableWithAggregatesFilter<"ThirdParty"> | string | null
   country?: Prisma.StringNullableWithAggregatesFilter<"ThirdParty"> | string | null
-  currency?: Prisma.StringNullableWithAggregatesFilter<"ThirdParty"> | string | null
+  currency?: Prisma.EnumCurrencyNullableWithAggregatesFilter<"ThirdParty"> | $Enums.Currency | null
   notePublic?: Prisma.StringNullableWithAggregatesFilter<"ThirdParty"> | string | null
   notePrivate?: Prisma.StringNullableWithAggregatesFilter<"ThirdParty"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"ThirdParty"> | Date | string
@@ -504,7 +504,7 @@ export type ThirdPartyCreateInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -538,7 +538,7 @@ export type ThirdPartyUncheckedCreateInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -572,7 +572,7 @@ export type ThirdPartyUpdateInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -606,7 +606,7 @@ export type ThirdPartyUncheckedUpdateInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -640,7 +640,7 @@ export type ThirdPartyCreateManyInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -668,7 +668,7 @@ export type ThirdPartyUpdateManyMutationInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -696,7 +696,7 @@ export type ThirdPartyUncheckedUpdateManyInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -891,6 +891,10 @@ export type EnumThirdPartyStatusFieldUpdateOperationsInput = {
   set?: $Enums.ThirdPartyStatus
 }
 
+export type NullableEnumCurrencyFieldUpdateOperationsInput = {
+  set?: $Enums.Currency | null
+}
+
 export type ThirdPartyCreateWithoutBankTransactionsInput = {
   id?: string
   code: string
@@ -912,7 +916,7 @@ export type ThirdPartyCreateWithoutBankTransactionsInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -945,7 +949,7 @@ export type ThirdPartyUncheckedCreateWithoutBankTransactionsInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -994,7 +998,7 @@ export type ThirdPartyUpdateWithoutBankTransactionsInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1027,7 +1031,7 @@ export type ThirdPartyUncheckedUpdateWithoutBankTransactionsInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1060,7 +1064,7 @@ export type ThirdPartyCreateWithoutCreditBalancesInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -1093,7 +1097,7 @@ export type ThirdPartyUncheckedCreateWithoutCreditBalancesInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -1142,7 +1146,7 @@ export type ThirdPartyUpdateWithoutCreditBalancesInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1175,7 +1179,7 @@ export type ThirdPartyUncheckedUpdateWithoutCreditBalancesInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1208,7 +1212,7 @@ export type ThirdPartyCreateWithoutCreditEntriesInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -1241,7 +1245,7 @@ export type ThirdPartyUncheckedCreateWithoutCreditEntriesInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -1290,7 +1294,7 @@ export type ThirdPartyUpdateWithoutCreditEntriesInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1323,7 +1327,7 @@ export type ThirdPartyUncheckedUpdateWithoutCreditEntriesInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1356,7 +1360,7 @@ export type ThirdPartyCreateWithoutLoansInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -1389,7 +1393,7 @@ export type ThirdPartyUncheckedCreateWithoutLoansInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -1438,7 +1442,7 @@ export type ThirdPartyUpdateWithoutLoansInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1471,7 +1475,7 @@ export type ThirdPartyUncheckedUpdateWithoutLoansInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1504,7 +1508,7 @@ export type ThirdPartyCreateWithoutOrdersInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -1537,7 +1541,7 @@ export type ThirdPartyUncheckedCreateWithoutOrdersInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -1586,7 +1590,7 @@ export type ThirdPartyUpdateWithoutOrdersInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1619,7 +1623,7 @@ export type ThirdPartyUncheckedUpdateWithoutOrdersInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1652,7 +1656,7 @@ export type ThirdPartyCreateWithoutInvoicesInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -1685,7 +1689,7 @@ export type ThirdPartyUncheckedCreateWithoutInvoicesInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
-  currency?: string | null
+  currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
   createdAt?: Date | string
@@ -1734,7 +1738,7 @@ export type ThirdPartyUpdateWithoutInvoicesInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1767,7 +1771,7 @@ export type ThirdPartyUncheckedUpdateWithoutInvoicesInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  currency?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -2018,7 +2022,7 @@ export type $ThirdPartyPayload<ExtArgs extends runtime.Types.Extensions.Internal
     state: string | null
     postalCode: string | null
     country: string | null
-    currency: string | null
+    currency: $Enums.Currency | null
     notePublic: string | null
     notePrivate: string | null
     createdAt: Date
@@ -2472,7 +2476,7 @@ export interface ThirdPartyFieldRefs {
   readonly state: Prisma.FieldRef<"ThirdParty", 'String'>
   readonly postalCode: Prisma.FieldRef<"ThirdParty", 'String'>
   readonly country: Prisma.FieldRef<"ThirdParty", 'String'>
-  readonly currency: Prisma.FieldRef<"ThirdParty", 'String'>
+  readonly currency: Prisma.FieldRef<"ThirdParty", 'Currency'>
   readonly notePublic: Prisma.FieldRef<"ThirdParty", 'String'>
   readonly notePrivate: Prisma.FieldRef<"ThirdParty", 'String'>
   readonly createdAt: Prisma.FieldRef<"ThirdParty", 'DateTime'>

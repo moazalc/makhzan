@@ -1,9 +1,14 @@
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getVendorOptions, getPurchasableProductPage } from "@/modules/invoices/queries";
+import {
+  getVendorOptions,
+  getPurchasableProductPage,
+  getDailyRates,
+} from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { PurchaseOrderBuilder } from "@/modules/invoices/components/purchase-order-builder";
 import { guardPage } from "@/lib/rbac/guard";
+import { getBaseCurrency } from "@/lib/fx";
 
 export default async function NewPurchaseOrderPage() {
   await guardPage("invoices:read", "invoices:create");
@@ -34,6 +39,8 @@ export default async function NewPurchaseOrderPage() {
         initialTotal={firstPage.total}
         pageSize={SELLABLE_PAGE_SIZE}
         locale={locale}
+        baseCurrency={await getBaseCurrency()}
+        dailyRates={await getDailyRates()}
       />
     </div>
   );

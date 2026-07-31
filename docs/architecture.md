@@ -246,7 +246,7 @@ The Products module ships **catalog-only** and **goods-only** (no service type),
 Currency and country are **dropdowns everywhere** (previously free-text inputs), sharing one source of truth so the set can't drift between org / third-party / product / manufacturer.
 
 - **Currencies:** `lib/currencies.ts` lists the supported set (**USD**, **LYD**, **AED**) with per-currency `decimals`. `LYD` is officially 3 fraction digits but we render **2** by decision, so the list overrides Intl's default. Extending the set is a one-line addition. `components/ui/currency-select.tsx` is the shared native `<select>` (with `allowEmpty` for optional fields like a third party's preferred currency).
-- **Currency scope:** **per-product** (`Product.currency`, default USD) — not a single org-wide currency — because the catalog mixes imported (USD) and local (LYD) parts. `Organization.baseCurrency` remains the org default; `ThirdParty.currency` is the customer's invoicing preference.
+- **Currency scope:** ~~per-product, no org-wide currency~~ — **superseded by §20 (Phase 3.5)**. That decision is what failed: with no accounting base currency in the data, `receivePurchaseOrder` averaged a USD unit cost into an LYD one and produced a number in no currency. There is now ONE base currency (`AppSettings.baseCurrency`, LYD). `Product.currency` survives as the **list-price** currency only; `ThirdParty.currency` is a *suggestion* that prefills a new document, never a lock.
 - **Money formatting:** `formatMoney(value, currency, locale)` in `lib/format.ts` renders **the ISO code always, prefixed** — `USD 120.00`, `LYD 1,250.00` — with the currency's fixed decimals. Code-first (not Intl's locale-dependent symbol position) so columns align. `formatNumber` stays for non-money quantities (tax %, measurements).
 - **Countries:** `lib/countries.ts` holds only the ISO 3166-1 alpha-2 **codes**; localized names come from `Intl.DisplayNames` at render (`countryName`, `countryOptions`), so we never hand-maintain ~250 names in two languages. `components/ui/country-select.tsx` is the shared native `<select>`. Stored value is the alpha-2 code; detail pages localize on display.
 
@@ -413,6 +413,98 @@ which are already in `lib/auth.ts`'s `BEFORE_ACTIONS` — so each revoke lands i
 the audit log. Deleting `Session` rows directly would be invisible to both the
 library's caches and the trail.
 
+## 20. Money & currency — the base-currency rework (implemented, Phase 3.5)
+
+Supersedes the per-product-currency decision in §12. Shipped 2026-07-31, ahead of
+the document layer, because printed documents carry the rate and the base totals.
+
+**The bug that forced it.** `receivePurchaseOrder` wrote a moving weighted average
+of `Product.costPrice` using the PO's unit cost **with no conversion**. A $10 part
+and a 95 LYD part averaged to 54 — a number in no currency at all — and every
+margin read off it was wrong by roughly the exchange rate, by a different factor
+each time the dinar moved. There was no accounting base in the data
+(`Organization.baseCurrency` was free text nothing read), so each module had
+invented its own coping mechanism: seven answers to one question.
+
+**The rule, in two halves, both load-bearing:**
+
+1. **Every time money moves, record what it was worth in base that day, and never
+   recompute it.** Three values, never one: what happened (`$1,000`), the rate
+   (`9`), what it was worth (`9,000`). The third is frozen — history is not
+   restated when the rate moves, and the spread between the purchase rate and the
+   sale rate is real money that now shows up by itself.
+2. **Holdings keep their own currency; measurements are in base.** A USD account
+   holds dollars and a customer's آجل balance is owed in the currency it was
+   raised in — those are *positions* and stay per-currency. Cost, margin, stock
+   value and "how did we do this month" are *measurements* and are always base.
+   This is the rule that settles which columns exist.
+
+**The pieces:**
+
+- **`prisma/schema/money.prisma`** — `enum Currency` moved here out of
+  `banking.prisma` (it is not a banking concept) plus **`ExchangeRate`**:
+  manually maintained, append-only, one row per (currency, day). There is no
+  market feed and there will not be one — an import business agrees a rate with
+  an exchange house. A correction is a NEW row, so a document that quoted
+  yesterday's rate keeps quoting it.
+- **`AppSettings.baseCurrency`** (enum, default LYD) replaces the dead
+  `Organization.baseCurrency` string, which is **dropped**. Deliberately not
+  editable from the settings UI: every frozen `*Base` value in history was
+  computed against it, so changing it is a re-costing exercise, not a preference.
+- **`lib/fx.ts` — the chokepoint.** Same role `lib/command.ts` plays for
+  mutations: one place, so a module added in two years cannot invent an eighth
+  answer. `getBaseCurrency()` (cache()d), `rateOn(currency, date)`,
+  `resolveRate(from, to, supplied)`, `toBase(amount, rate)`. **`rateOn` throws
+  rather than defaulting to 1** — a silent 1 is how a $1,000 freight bill becomes
+  1,000 dinars. `getCurrency()` in `lib/currencies.ts` likewise throws on an
+  unknown code, and the three duplicated currency lists now import `CURRENCIES`.
+- **Storage rule that keeps the schema small:** store a `*Base` column **only
+  where the rate can differ from the parent document's rate**. Invoice and order
+  lines share the invoice's frozen rate, so they derive — that is not
+  "recomputing history", because the multiplier they use is itself frozen.
+  Payments happen on a different day, so they carry their own.
+- **The two ledger post-helpers freeze it.** `postTransaction` and
+  `postCreditEntry` compute `exchangeRate` + `amountDeltaBase` themselves, so no
+  call site can forget — the same reasoning that put audit in the command
+  envelope rather than at ~40 call sites. `BankAccount.balance` and
+  `CreditBalance.balance` get **no** base sibling: a running base balance would
+  drift as rates move, so an account's base value is a report-time question.
+- **`Product.costPrice` → `costPriceBase`**, always base. The rename is the
+  point: the old name lied. `sellPrice`/`retailPrice` stay in `Product.currency`,
+  because pricing an imported part at $10 so it follows the rate is a commercial
+  decision. **Cost is accounting; price is policy.**
+- **Landed costs convert to BASE, not to the invoice's currency**, which deletes
+  a lossy double hop — a genuinely-LYD customs bill used to be converted into USD
+  to sit on a USD invoice, to uplift a USD cost, which then had to become LYD to
+  mean anything. `LandedCost.currency` is dropped (the document is always base);
+  `LandedCostLine.amountConverted` → `amountBase`. The multiplier is computed
+  base-on-base, and the receipt costs at the **PO/invoice's** frozen rate, not the
+  receipt date's: goods arriving six weeks later did not change what was owed.
+- **Cross-currency payment.** The `CURRENCY_MISMATCH` hard block is gone. A USD
+  invoice is payable from an LYD account; the difference between the rate the
+  obligation was booked at and the rate the cash moved at is a **realized FX gain
+  or loss**, stored once as `PaymentAllocation.fxGainLossBase`. One column, no
+  journal entries, surfaced in reporting.
+- **Landed costs got a front door** (`/invoices/purchases/landed-costs` list +
+  `[id]` detail). They were previously reachable only from inside a single vendor
+  bill — create and edit existed, but there was no detail page at all, so a
+  shipment could not be found unless you already knew which invoice it was buried
+  under. The list is only honestly summable *because* every total is now base.
+- **Reporting.** `getWarehouseStockSummary` sums base and dropped its `currency`
+  field (it used to add mixed currencies and null out the label). Dashboard money
+  KPIs stay per-currency because every one of them is a position; a future flow
+  KPI must be a single base figure.
+
+**Verification.** `tests/money/{fx,costing,fx-payment}.test.ts` — 21 tests. The
+acceptance test for the whole phase is the §3.5.2 worked example: 100 filters at
+$10, $200 freight, 1,500 LYD customs, rate 9 → **`costPriceBase = 123.00 LYD`**
+(it was 13.67, in no currency). A later local purchase then averages two base
+numbers; a rate recorded afterwards leaves every frozen total untouched.
+
+**Data was reset, not migrated** — local dev only, confirmed disposable. Existing
+blended `costPrice` values were unrecoverable by any formula, because the
+information needed to reverse the blend was never stored.
+
 ## 19. Open / upcoming decisions
 
 - **Reporting / analytics module** — not built. Now **unblocked** (all operational modules exist); the dashboard uses on-the-fly grouped queries, and the open question is when hot reports justify materialized views. This is the next major build.
@@ -430,7 +522,7 @@ library's caches and the trail.
 | RBAC | Single super admin manages roles → permissions → users; permissions in a dedicated table. **Enforced:** server-authoritative `enforce()` in services, `can()` hides nav/dashboard as presentation only |
 | UI | shadcn on Base UI, bilingual ar/en, RTL via logical properties |
 | Products | Catalog-only, goods-only; simple pricing (bulk/retail/cost) with per-product currency; hierarchical categories + manufacturer table; automotive/spare-parts fields; inventory now shipped in Warehouses |
-| Money & countries | Currency (USD/LYD/AED) and country are shared dropdowns; per-product currency; `formatMoney` renders ISO-code-prefixed amounts; country names via `Intl.DisplayNames` |
+| Money & countries | **ONE base currency** (`AppSettings.baseCurrency`, LYD) + an append-only manual `ExchangeRate` table; `lib/fx.ts` is the single conversion chokepoint and refuses to guess a missing rate. Every transaction freezes currency + rate + base value. Holdings stay per-currency, measurements are base. `Product.currency` is list-price only; cost is `costPriceBase`. Country names via `Intl.DisplayNames` (§20) |
 | Banking | Single-entry, two parallel ledgers (cash + الآجل credit), warehouses ledger pattern; accounts CASH/CURRENT/SAVINGS, one currency each, overdraft blocked in service; cross-currency transfers with manual rate; loans running-balance-only; **payroll shipped (Employee + advances + payslips)**; INVOICE_PAYMENT + PaymentAllocation wired to Invoices |
 | Warehouses | Ledger pattern (immutable movements + denormalized StockLevel + `applyMovement`); negative stock blocked in service; global per-product thresholds; transfers Option A; nested under Products |
 | Invoices | Two-directional (SALE/PURCHASE); sales Order→Invoice→Delivery→Payment + credit notes, purchases PO→Receipt→VendorInvoice→Payment + landed costs; stock moves at delivery; status/paid derived from allocations; multi-invoice payment; `(print)` route group |

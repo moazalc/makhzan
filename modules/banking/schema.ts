@@ -206,9 +206,19 @@ export type LoanRepaymentInput = z.infer<typeof loanRepaymentInputSchema>;
 
 const str = (fd: FormData, key: string) => (fd.get(key) as string | null) ?? "";
 
+// A ref left equal to the suggested value means the user accepted the
+// pre-filled suggestion rather than typing their own — treat it as unset so
+// the service consumes the sequence (and actually advances the counter)
+// instead of reusing the same peeked string forever.
+function refOrAccepted(fd: FormData): string {
+  const ref = str(fd, "ref").trim();
+  const suggested = str(fd, "refSuggested").trim();
+  return ref && ref === suggested ? "" : ref;
+}
+
 export function accountFormToRaw(fd: FormData) {
   return {
-    ref: str(fd, "ref"),
+    ref: refOrAccepted(fd),
     name: str(fd, "name"),
     nameEn: str(fd, "nameEn"),
     type: str(fd, "type") || "CASH",
@@ -264,7 +274,7 @@ export function expensePaymentFormToRaw(fd: FormData) {
 
 export function employeeFormToRaw(fd: FormData) {
   return {
-    ref: str(fd, "ref"),
+    ref: refOrAccepted(fd),
     name: str(fd, "name"),
     nameEn: str(fd, "nameEn"),
     userId: str(fd, "userId"),

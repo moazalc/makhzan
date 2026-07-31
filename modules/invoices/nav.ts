@@ -54,6 +54,13 @@ export const invoicesNav: ModuleNav = {
       href: "/invoices/purchases/receipts",
       section: PURCHASE_ORDERS,
     },
+    {
+      // Phase 3.5 §3.5.8: landed costs were reachable only from inside a single
+      // vendor bill, which made a shipment impossible to find months later.
+      label: { en: "Landed costs", ar: "تكاليف الاستيراد" },
+      href: "/invoices/purchases/landed-costs",
+      section: PURCHASE_ORDERS,
+    },
     // --- Purchases: vendor invoices ---
     {
       label: { en: "All invoices", ar: "كل الفواتير" },

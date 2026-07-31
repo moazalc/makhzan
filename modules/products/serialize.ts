@@ -21,7 +21,7 @@ export type ProductFormValues = {
   currency: string;
   sellPrice: string;
   retailPrice: string;
-  costPrice: string;
+  costPriceBase: string;
   taxRate: string;
   unit: string;
   minStock: string;
@@ -61,7 +61,7 @@ export function serializeProductForForm(p: ProductDetail): ProductFormValues {
     currency: p.currency,
     sellPrice: decimalToString(p.sellPrice),
     retailPrice: decimalToString(p.retailPrice),
-    costPrice: decimalToString(p.costPrice),
+    costPriceBase: decimalToString(p.costPriceBase),
     taxRate: decimalToString(p.taxRate),
     unit: p.unit,
     minStock: decimalToString(p.minStock),

@@ -192,6 +192,11 @@ export type LandedCostLine = Prisma.LandedCostLineModel
  */
 export type LandedCostPayment = Prisma.LandedCostPaymentModel
 /**
+ * Model ExchangeRate
+ * 
+ */
+export type ExchangeRate = Prisma.ExchangeRateModel
+/**
  * Model Organization
  * 
  */

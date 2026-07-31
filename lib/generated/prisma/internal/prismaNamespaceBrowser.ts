@@ -81,6 +81,7 @@ export const ModelName = {
   LandedCost: 'LandedCost',
   LandedCostLine: 'LandedCostLine',
   LandedCostPayment: 'LandedCostPayment',
+  ExchangeRate: 'ExchangeRate',
   Organization: 'Organization',
   Product: 'Product',
   ProductCategory: 'ProductCategory',
@@ -230,6 +231,8 @@ export const AccountTransactionScalarFieldEnum = {
   type: 'type',
   amountDelta: 'amountDelta',
   balanceAfter: 'balanceAfter',
+  exchangeRate: 'exchangeRate',
+  amountDeltaBase: 'amountDeltaBase',
   counterpartyId: 'counterpartyId',
   transferId: 'transferId',
   sourceType: 'sourceType',
@@ -281,6 +284,8 @@ export const CreditEntryScalarFieldEnum = {
   type: 'type',
   amountDelta: 'amountDelta',
   balanceAfter: 'balanceAfter',
+  exchangeRate: 'exchangeRate',
+  amountDeltaBase: 'amountDeltaBase',
   cashTxnId: 'cashTxnId',
   sourceType: 'sourceType',
   sourceId: 'sourceId',
@@ -314,6 +319,8 @@ export const ExpenseScalarFieldEnum = {
   paidAmount: 'paidAmount',
   status: 'status',
   currency: 'currency',
+  exchangeRate: 'exchangeRate',
+  amountBase: 'amountBase',
   date: 'date',
   note: 'note',
   userId: 'userId',
@@ -347,6 +354,8 @@ export const SalaryAdvanceScalarFieldEnum = {
   employeeId: 'employeeId',
   amount: 'amount',
   currency: 'currency',
+  exchangeRate: 'exchangeRate',
+  amountBase: 'amountBase',
   accountId: 'accountId',
   date: 'date',
   note: 'note',
@@ -363,6 +372,8 @@ export const AdvanceRepaymentScalarFieldEnum = {
   employeeId: 'employeeId',
   amount: 'amount',
   currency: 'currency',
+  exchangeRate: 'exchangeRate',
+  amountBase: 'amountBase',
   accountId: 'accountId',
   date: 'date',
   note: 'note',
@@ -380,6 +391,8 @@ export const PayslipScalarFieldEnum = {
   period: 'period',
   currency: 'currency',
   grossSalary: 'grossSalary',
+  exchangeRate: 'exchangeRate',
+  grossSalaryBase: 'grossSalaryBase',
   paidAmount: 'paidAmount',
   advanceDeducted: 'advanceDeducted',
   status: 'status',
@@ -397,6 +410,8 @@ export const SalaryPaymentScalarFieldEnum = {
   payslipId: 'payslipId',
   amount: 'amount',
   advanceDeduction: 'advanceDeduction',
+  exchangeRate: 'exchangeRate',
+  amountBase: 'amountBase',
   accountId: 'accountId',
   currency: 'currency',
   date: 'date',
@@ -415,6 +430,8 @@ export const LoanScalarFieldEnum = {
   direction: 'direction',
   currency: 'currency',
   principal: 'principal',
+  exchangeRate: 'exchangeRate',
+  principalBase: 'principalBase',
   outstanding: 'outstanding',
   status: 'status',
   accountId: 'accountId',
@@ -435,6 +452,7 @@ export const OrderScalarFieldEnum = {
   status: 'status',
   customerId: 'customerId',
   currency: 'currency',
+  exchangeRate: 'exchangeRate',
   discountPct: 'discountPct',
   date: 'date',
   note: 'note',
@@ -474,10 +492,16 @@ export const InvoiceScalarFieldEnum = {
   customerId: 'customerId',
   currency: 'currency',
   discountPct: 'discountPct',
+  exchangeRate: 'exchangeRate',
   subtotal: 'subtotal',
   taxTotal: 'taxTotal',
   total: 'total',
   paidAmount: 'paidAmount',
+  subtotalBase: 'subtotalBase',
+  taxTotalBase: 'taxTotalBase',
+  totalBase: 'totalBase',
+  paidAmountBase: 'paidAmountBase',
+  refundedAmountBase: 'refundedAmountBase',
   refundedAmount: 'refundedAmount',
   date: 'date',
   dueDate: 'dueDate',
@@ -546,6 +570,7 @@ export const ReceiptScalarFieldEnum = {
   note: 'note',
   userId: 'userId',
   landedRate: 'landedRate',
+  exchangeRate: 'exchangeRate',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -571,6 +596,9 @@ export const PaymentAllocationScalarFieldEnum = {
   invoiceId: 'invoiceId',
   cashTxnId: 'cashTxnId',
   amount: 'amount',
+  exchangeRate: 'exchangeRate',
+  amountBase: 'amountBase',
+  fxGainLossBase: 'fxGainLossBase',
   createdAt: 'createdAt'
 } as const
 
@@ -584,7 +612,6 @@ export const LandedCostScalarFieldEnum = {
   containerNo: 'containerNo',
   note: 'note',
   status: 'status',
-  currency: 'currency',
   total: 'total',
   paidAmount: 'paidAmount',
   date: 'date',
@@ -604,7 +631,7 @@ export const LandedCostLineScalarFieldEnum = {
   amount: 'amount',
   currency: 'currency',
   exchangeRate: 'exchangeRate',
-  amountConverted: 'amountConverted',
+  amountBase: 'amountBase',
   createdAt: 'createdAt'
 } as const
 
@@ -616,10 +643,25 @@ export const LandedCostPaymentScalarFieldEnum = {
   landedCostId: 'landedCostId',
   cashTxnId: 'cashTxnId',
   amount: 'amount',
+  exchangeRate: 'exchangeRate',
+  amountBase: 'amountBase',
   createdAt: 'createdAt'
 } as const
 
 export type LandedCostPaymentScalarFieldEnum = (typeof LandedCostPaymentScalarFieldEnum)[keyof typeof LandedCostPaymentScalarFieldEnum]
+
+
+export const ExchangeRateScalarFieldEnum = {
+  id: 'id',
+  currency: 'currency',
+  effectiveFrom: 'effectiveFrom',
+  rateToBase: 'rateToBase',
+  note: 'note',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type ExchangeRateScalarFieldEnum = (typeof ExchangeRateScalarFieldEnum)[keyof typeof ExchangeRateScalarFieldEnum]
 
 
 export const OrganizationScalarFieldEnum = {
@@ -636,7 +678,6 @@ export const OrganizationScalarFieldEnum = {
   state: 'state',
   postalCode: 'postalCode',
   country: 'country',
-  baseCurrency: 'baseCurrency',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -662,7 +703,7 @@ export const ProductScalarFieldEnum = {
   currency: 'currency',
   sellPrice: 'sellPrice',
   retailPrice: 'retailPrice',
-  costPrice: 'costPrice',
+  costPriceBase: 'costPriceBase',
   taxRate: 'taxRate',
   unit: 'unit',
   minStock: 'minStock',
@@ -761,6 +802,7 @@ export type UserRoleScalarFieldEnum = (typeof UserRoleScalarFieldEnum)[keyof typ
 
 export const AppSettingsScalarFieldEnum = {
   id: 'id',
+  baseCurrency: 'baseCurrency',
   fiscalYearStartMonth: 'fiscalYearStartMonth',
   defaultTaxRate: 'defaultTaxRate',
   defaultPaymentTermDays: 'defaultPaymentTermDays',

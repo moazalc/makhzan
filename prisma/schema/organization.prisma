@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------------------
 // Organization — the single-row company profile. Org-wide configuration that
-// documents and future domains read: company identity for invoice headers and
-// the base currency amounts are expressed in. Always exactly one row, addressed
-// by the fixed id "org" and written via upsert.
+// documents and future domains read: company identity for invoice headers.
+// Always exactly one row, addressed by the fixed id "org" and written via
+// upsert. Policy (including the base currency) lives in AppSettings.
 // ---------------------------------------------------------------------------
 
 model Organization {
@@ -19,7 +19,8 @@ model Organization {
   state        String?
   postalCode   String?
   country      String?
-  baseCurrency String   @default("LYD") // ISO 4217 — kept in step with DEFAULT_CURRENCY
+  // `baseCurrency` was dropped in Phase 3.5: it was free text that no
+  // calculation ever read. The books' currency is AppSettings.baseCurrency.
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 }

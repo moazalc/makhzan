@@ -6,6 +6,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { formatNumber, formatMoney, decimalToString } from "@/lib/format";
 import { countryName } from "@/lib/countries";
+import { getBaseCurrency } from "@/lib/fx";
 import { getProductById } from "@/modules/products/queries";
 import { getProductStock } from "@/modules/warehouses/queries";
 import { ProductStockSummary } from "@/modules/warehouses/components/product-stock-summary";
@@ -27,6 +28,7 @@ export default async function ProductDetailPage({
   const { id } = await params;
   const record = await getProductById(id);
   if (!record) notFound();
+  const baseCurrency = await getBaseCurrency();
 
   const user = await getCurrentUser();
   const canEdit = can(user, "products:update");
@@ -154,7 +156,9 @@ export default async function ProductDetailPage({
             <Value label={t.fields.currency} value={record.currency} dict={dict} />
             <Value label={t.fields.sellPrice} value={formatMoney(record.sellPrice, record.currency, locale)} dict={dict} />
             <Value label={t.fields.retailPrice} value={formatMoney(record.retailPrice, record.currency, locale)} dict={dict} />
-            <Value label={t.fields.costPrice} value={formatMoney(record.costPrice, record.currency, locale)} dict={dict} />
+            {/* Cost is base; price is policy. `record.currency` labels the sell
+                and retail prices only — the cost has one denomination. */}
+            <Value label={t.fields.costPriceBase} value={formatMoney(record.costPriceBase, baseCurrency, locale)} dict={dict} />
             <Value label={t.fields.taxRate} value={formatNumber(record.taxRate, locale)} dict={dict} />
             <Value label={t.fields.unit} value={enumLabel(t.unit as Record<string, string>, record.unit)} dict={dict} />
             <Value label={t.fields.minStock} value={formatNumber(record.minStock, locale)} dict={dict} />

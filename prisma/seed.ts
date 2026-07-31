@@ -25,6 +25,29 @@ async function main() {
   });
   console.log("Seeded application settings.");
 
+  // A starting exchange rate per foreign currency, effective from the epoch.
+  // Without one, `rateOn` refuses to guess (by design) and a fresh database
+  // cannot raise a USD purchase order at all — the first thing anyone tries.
+  // These are placeholders: the real rate is entered at /settings/exchange-rates.
+  const OPENING_RATES = [
+    { currency: "USD" as const, rateToBase: "5.00" },
+    { currency: "AED" as const, rateToBase: "1.36" },
+  ];
+  const epoch = new Date("1970-01-01T00:00:00.000Z");
+  for (const rate of OPENING_RATES) {
+    await prisma.exchangeRate.upsert({
+      where: { currency_effectiveFrom: { currency: rate.currency, effectiveFrom: epoch } },
+      update: {},
+      create: {
+        currency: rate.currency,
+        effectiveFrom: epoch,
+        rateToBase: rate.rateToBase,
+        note: "Opening placeholder — replace with the agreed rate.",
+      },
+    });
+  }
+  console.log(`Seeded opening exchange rates: ${OPENING_RATES.map((r) => r.currency).join(", ")}`);
+
   const existing = await prisma.user.findUnique({
     where: { email: ADMIN_EMAIL },
   });

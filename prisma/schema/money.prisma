@@ -1,0 +1,43 @@
+// ---------------------------------------------------------------------------
+// Money & currency. The company keeps its books in ONE base currency
+// (AppSettings.baseCurrency, LYD). Every transaction records the currency it
+// happened in, the rate in force, and its base-currency value — and the base
+// value is FROZEN, because a rate is a point-in-time fact, not a lookup.
+//
+// The corollary, and the rule that settles most arguments about which columns
+// exist: HOLDINGS keep their own currency, MEASUREMENTS are in base. A USD
+// account holds dollars and a customer's آجل balance is owed in the currency it
+// was raised in — those are positions and stay per-currency. Cost, margin,
+// stock value and "how did we do this month" are measurements and are base.
+//
+// See docs/spec.md §"Phase 3.5" for the reasoning and the costing bug that
+// forced it.
+// ---------------------------------------------------------------------------
+
+// The currencies the app supports. Mirrors lib/currencies.ts (CURRENCY_CODES) —
+// the single shared enum for every money column. Lived in banking.prisma until
+// Phase 3.5; it is not a banking concept.
+enum Currency {
+  LYD
+  USD
+  AED
+}
+
+// Manually maintained daily rates — there is no market feed and there will not
+// be one; an import business agrees a rate with an exchange house, it does not
+// read one off a screen. Append-only: a correction is a new row, so a document
+// that quoted yesterday's rate keeps quoting it. The base currency itself never
+// gets a row (its rate is always 1).
+model ExchangeRate {
+  id            String   @id @default(cuid())
+  currency      Currency
+  effectiveFrom DateTime @db.Date
+  rateToBase    Decimal  @db.Decimal(18, 6) // 1 unit of `currency` = N base
+  note          String?
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+
+  @@unique([currency, effectiveFrom])
+  @@index([currency, effectiveFrom])
+}

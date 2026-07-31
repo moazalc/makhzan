@@ -63,6 +63,5 @@ function toData(input: OrganizationInput) {
     state: input.state ?? null,
     postalCode: input.postalCode ?? null,
     country: input.country?.toUpperCase() ?? null,
-    baseCurrency: input.baseCurrency.toUpperCase(),
   } satisfies Prisma.OrganizationUncheckedUpdateInput;
 }

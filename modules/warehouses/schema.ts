@@ -121,8 +121,14 @@ export type TransferInput = z.infer<typeof transferInputSchema>;
 /** Read a warehouse submission out of FormData into the schema's input shape. */
 export function warehouseFormToRaw(formData: FormData) {
   const str = (key: string) => (formData.get(key) as string | null) ?? "";
+  // A ref left equal to the suggested value means the user accepted the
+  // pre-filled suggestion rather than typing their own — treat it as unset
+  // so the service consumes the sequence instead of reusing the same
+  // peeked string forever.
+  const ref = str("ref").trim();
+  const refSuggested = str("refSuggested").trim();
   return {
-    ref: str("ref"),
+    ref: ref && ref === refSuggested ? "" : ref,
     name: str("name"),
     nameEn: str("nameEn"),
     isDefault: formData.get("isDefault") === "on",

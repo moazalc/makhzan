@@ -225,7 +225,9 @@ function toData(input: ThirdPartyInput) {
     state: input.state ?? null,
     postalCode: input.postalCode ?? null,
     country: input.country?.toUpperCase() ?? null,
-    currency: input.currency?.toUpperCase() ?? null,
+    // Already narrowed to the Currency enum by the schema — no toUpperCase()
+    // needed now that a lowercase code is rejected rather than repaired.
+    currency: input.currency ?? null,
     notePublic: input.notePublic ?? null,
     notePrivate: input.notePrivate ?? null,
   } satisfies Prisma.ThirdPartyUncheckedCreateInput | Prisma.ThirdPartyUpdateInput;

@@ -92,6 +92,28 @@ export async function resetDb(): Promise<void> {
     const statements = ordered.map((t) => `DELETE FROM "public"."${t}"`).join("; ");
     await prisma.$executeRawUnsafe(statements);
   }
+
+  await seedExchangeRates();
+}
+
+/**
+ * Opening exchange rates, mirroring what `prisma/seed.ts` writes for a real
+ * database (Phase 3.5). Without them `rateOn` refuses to guess — correctly —
+ * and every test that moves foreign-currency money fails on NO_RATE rather than
+ * on the invariant it was written to check.
+ *
+ * Deliberately effective from the epoch, so any test date is covered. A test
+ * that cares about a SPECIFIC rate records its own newer row, which wins by
+ * `rateOn`'s latest-at-or-before rule.
+ */
+export async function seedExchangeRates(): Promise<void> {
+  await prisma.exchangeRate.createMany({
+    data: [
+      { currency: "USD", effectiveFrom: new Date("1970-01-01T00:00:00.000Z"), rateToBase: "5" },
+      { currency: "AED", effectiveFrom: new Date("1970-01-01T00:00:00.000Z"), rateToBase: "1.36" },
+    ],
+    skipDuplicates: true,
+  });
 }
 
 /**

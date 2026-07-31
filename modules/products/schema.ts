@@ -61,7 +61,7 @@ export const productInputSchema = z
     currency: z.enum(CURRENCY_CODES),
     sellPrice: numeric,
     retailPrice: numeric,
-    costPrice: numeric,
+    costPriceBase: numeric,
     taxRate: numeric,
     unit: z.enum(PRODUCT_UNITS),
     minStock: numeric,
@@ -93,8 +93,14 @@ export type ProductInput = z.infer<typeof productInputSchema>;
 /** Read a product submission out of FormData into the schema's input shape. */
 export function productFormToRaw(formData: FormData) {
   const str = (key: string) => (formData.get(key) as string | null) ?? "";
+  // A ref left equal to the suggested value means the user accepted the
+  // pre-filled suggestion rather than typing their own — treat it as unset
+  // so the service consumes the sequence instead of reusing the same
+  // peeked string forever.
+  const ref = str("ref").trim();
+  const refSuggested = str("refSuggested").trim();
   return {
-    ref: str("ref"),
+    ref: ref && ref === refSuggested ? "" : ref,
     label: str("label"),
     labelEn: str("labelEn"),
     description: str("description"),
@@ -109,7 +115,7 @@ export function productFormToRaw(formData: FormData) {
     currency: str("currency") || DEFAULT_CURRENCY,
     sellPrice: str("sellPrice"),
     retailPrice: str("retailPrice"),
-    costPrice: str("costPrice"),
+    costPriceBase: str("costPriceBase"),
     taxRate: str("taxRate"),
     unit: str("unit") || "PIECE",
     minStock: str("minStock"),

@@ -17,6 +17,7 @@ import {
   docDiscountAmountOf,
   getPurchaseInvoiceById,
   getPaymentAccounts,
+  getDailyRates,
   getInvoiceLandedCosts,
   getAllPaymentAccounts,
   getReceivables,
@@ -98,6 +99,7 @@ export default async function VendorInvoiceDetailPage({
     credited < Number(invoice.total);
 
   const payAccounts = canUpdate && payable ? await getPaymentAccounts(invoice.currency) : [];
+  const dailyRates = canUpdate && payable ? await getDailyRates() : {};
 
   // Landed costs (تكاليف الاستيراد) — only ever on a real vendor invoice, never
   // a credit note. `landed.rate` is the multiplier every product's cost is
@@ -252,7 +254,9 @@ export default async function VendorInvoiceDetailPage({
               invoiceId={invoice.id}
               vendorId={invoice.customerId}
               remaining={remaining.toString()}
+              currency={invoice.currency}
               accounts={payAccounts}
+              dailyRates={dailyRates}
             />
           )}
 
@@ -313,12 +317,14 @@ export default async function VendorInvoiceDetailPage({
           </>
         )}
         {/* The multiplier earns a place next to the money because it, not the
-            landed total, is what actually reaches Product.costPrice. */}
+            landed total, is what actually reaches Product.costPriceBase. The
+            total is in BASE currency while the totals above are in the
+            invoice's — hence the explicit code on every figure. */}
         {landed && landed.rows.length > 0 && (
           <>
             <Stat
               label={lc.total}
-              value={formatMoney(landed.total, invoice.currency, locale)}
+              value={formatMoney(landed.total, landed.baseCurrency, locale)}
             />
             <Stat label={lc.rate} value={`×${Number(landed.rate).toFixed(4)}`} />
           </>
@@ -398,18 +404,18 @@ export default async function VendorInvoiceDetailPage({
                   </span>
                   <span className="flex items-center gap-3 text-sm">
                     <span className="tabular-nums font-semibold">
-                      {formatMoney(c.total, c.currency, locale)}
+                      {formatMoney(c.total, landed.baseCurrency, locale)}
                     </span>
                     {Number(c.paidAmount) > 0 && (
                       <span className="text-xs text-muted-foreground tabular-nums">
-                        {lc.paid}: {formatMoney(c.paidAmount, c.currency, locale)}
+                        {lc.paid}: {formatMoney(c.paidAmount, landed.baseCurrency, locale)}
                       </span>
                     )}
                     {canUpdate && Number(c.remaining) > 0 && landedAccounts.length > 0 && (
                       <PayLandedCostDialog
                         landedCostId={c.id}
                         invoiceId={invoice.id}
-                        currency={c.currency}
+                        currency={landed.baseCurrency}
                         remaining={c.remaining}
                         accounts={landedAccounts}
                       />
@@ -434,12 +440,12 @@ export default async function VendorInvoiceDetailPage({
                       <span className="tabular-nums">
                         {/* A converted row shows its original quote and rate —
                             the number that was agreed, not just the result. */}
-                        {l.currency !== c.currency && (
+                        {l.currency !== landed.baseCurrency && (
                           <span className="me-2">
                             {formatMoney(l.amount, l.currency, locale)} × {Number(l.exchangeRate)}
                           </span>
                         )}
-                        {formatMoney(l.amountConverted, c.currency, locale)}
+                        {formatMoney(l.amountBase, landed.baseCurrency, locale)}
                       </span>
                     </li>
                   ))}

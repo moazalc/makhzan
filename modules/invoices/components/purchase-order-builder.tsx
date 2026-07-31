@@ -7,6 +7,8 @@ import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CurrencySelect } from "@/components/ui/currency-select";
+import { RateField } from "@/components/ui/rate-field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatMoney } from "@/lib/format";
@@ -25,7 +27,7 @@ export type VendorOption = { id: string; code: string; name: string; currency: s
 
 // Row shape flows from the server action's return type (kept in lockstep with the
 // service without importing the server-only module). Same shape as the sale
-// picker, so the fields line up — we just read `costPrice` instead of sell price.
+// picker, so the fields line up — we just read `costPriceBase` instead of sell price.
 type PurchaseProduct = Awaited<
   ReturnType<typeof searchPurchasableProductsAction>
 >["rows"][number];
@@ -62,6 +64,8 @@ export function PurchaseOrderBuilder({
   initialTotal,
   pageSize,
   locale,
+  baseCurrency,
+  dailyRates,
   edit,
   extraProducts = [],
 }: {
@@ -70,6 +74,11 @@ export function PurchaseOrderBuilder({
   initialTotal: number;
   pageSize: number;
   locale: Locale;
+  /** The books' currency — `costPriceBase` is denominated in it, and the rate
+   *  below converts the document INTO it. */
+  baseCurrency: string;
+  /** Today's rate per currency code, for prefilling. Null where none is on file. */
+  dailyRates: Record<string, string | null>;
   edit?: EditTarget;
   extraProducts?: PurchaseProduct[]; // products already on the draft — see OrderBuilder
 }) {
@@ -91,6 +100,10 @@ export function PurchaseOrderBuilder({
   const [discountPct, setDiscountPct] = useState(edit?.discountPct ?? "0");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<Line[]>(edit?.lines ?? []);
+  const [currencyOverride, setCurrencyOverride] = useState<string | null>(
+    edit?.currency ?? null,
+  );
+  const [exchangeRate, setExchangeRate] = useState(edit?.exchangeRate ?? "");
 
   // --- Server-side product search + pagination -----------------------------
   const [q, setQ] = useState("");
@@ -137,7 +150,10 @@ export function PurchaseOrderBuilder({
       });
   }, [query, page]);
 
-  const currency = vendors.find((v) => v.id === vendorId)?.currency ?? "LYD";
+  // The vendor's currency is a SUGGESTION, not a lock — see OrderBuilder.
+  const suggested = vendors.find((v) => v.id === vendorId)?.currency ?? baseCurrency;
+  const currency = currencyOverride ?? suggested;
+  const dailyRate = dailyRates[currency] ?? null;
 
   const inLine = (productId: string) => lines.some((l) => l.productId === productId);
 
@@ -151,7 +167,12 @@ export function PurchaseOrderBuilder({
         productId,
         description: p.label,
         quantity: qty,
-        unitPrice: p.costPrice || "0", // buying prefills from cost, not sell price
+        // Buying prefills from cost, not sell price — but only when the order is
+        // in base currency, because `costPriceBase` IS base. Prefilling a dinar
+        // cost into a dollar unit-price field is exactly the class of mistake
+        // Phase 3.5 exists to stop, so an FX order starts the price at 0 and the
+        // buyer types what the vendor actually quoted.
+        unitPrice: (currency === baseCurrency && p.costPriceBase) || "0",
         discountPct: "0",
         taxRate: p.taxRate || "0",
       };
@@ -190,6 +211,7 @@ export function PurchaseOrderBuilder({
       JSON.stringify({
         customerId: vendorId, // the counterparty column is shared (holds the vendor)
         currency,
+        exchangeRate: (exchangeRate || dailyRate || "").trim() || undefined,
         note: note.trim() || undefined,
         discountPct: discountPct.trim() || "0",
         lines: lines.map((l) => ({
@@ -201,7 +223,7 @@ export function PurchaseOrderBuilder({
           taxRate: l.taxRate || "0",
         })),
       }),
-    [vendorId, currency, note, discountPct, lines],
+    [vendorId, currency, exchangeRate, dailyRate, note, discountPct, lines],
   );
 
   return (
@@ -228,6 +250,32 @@ export function PurchaseOrderBuilder({
             </option>
           ))}
         </Select>
+      </div>
+
+      {/* Currency + rate. Prefilled from the vendor, editable — see OrderBuilder. */}
+      <div className="grid max-w-md gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label htmlFor="currency">{dict.money.rates.fields.currency}</Label>
+          <CurrencySelect
+            id="currency"
+            value={currency}
+            onChange={(e) => {
+              setCurrencyOverride(e.target.value);
+              setExchangeRate("");
+            }}
+          />
+        </div>
+        <RateField
+          id="exchangeRate"
+          name="exchangeRateDisplay"
+          from={currency}
+          to={baseCurrency}
+          amount={String(grandTotal)}
+          dailyRate={dailyRate}
+          value={exchangeRate || dailyRate || ""}
+          onValueChange={setExchangeRate}
+          error={err("exchangeRate")}
+        />
       </div>
 
       {/* Selected lines */}
@@ -423,7 +471,7 @@ export function PurchaseOrderBuilder({
                     <td className="px-3 py-2 text-muted-foreground">{p.manufacturer ?? "—"}</td>
                     <td className="px-3 py-2 text-muted-foreground">{p.carName ?? "—"}</td>
                     <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
-                      {formatMoney(p.costPrice, p.currency, locale)}
+                      {formatMoney(p.costPriceBase, baseCurrency, locale)}
                     </td>
                     <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
                       {p.onHand} <span className="text-xs">{unitLabel(p.unit)}</span>

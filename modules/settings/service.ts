@@ -15,7 +15,8 @@ import {
 } from "@/lib/sequences";
 import { diff } from "@/lib/audit";
 import { decimalToString } from "@/lib/format";
-import type { SequenceReset } from "@/lib/generated/prisma/client";
+import { DEFAULT_CURRENCY } from "@/lib/currencies";
+import type { Currency, SequenceReset } from "@/lib/generated/prisma/client";
 import type { SequenceInput, SettingsInput } from "./schema";
 
 // Application policy (prisma/schema/settings.prisma). Addressed by a fixed id
@@ -28,6 +29,12 @@ const APP_ID = "app";
  * boundary, and a settings object read by a page must be passable to a form.
  */
 export type AppSettingsView = {
+  /**
+   * The books' currency (Phase 3.5). Read-only from the settings UI on purpose:
+   * every frozen `*Base` value in history was computed against it, so changing
+   * it is a re-costing exercise, not a preference. Set by the seed.
+   */
+  baseCurrency: Currency;
   fiscalYearStartMonth: number;
   defaultTaxRate: string;
   defaultPaymentTermDays: number;
@@ -54,6 +61,7 @@ export type AppSettingsView = {
  * change behaviour — because settings weren't seeded.
  */
 export const DEFAULT_SETTINGS: AppSettingsView = {
+  baseCurrency: DEFAULT_CURRENCY,
   fiscalYearStartMonth: 1,
   defaultTaxRate: "0",
   defaultPaymentTermDays: 30,
@@ -93,6 +101,7 @@ export const getSettings = cache(async (): Promise<AppSettingsView> => {
   const row = await prisma.appSettings.findUnique({ where: { id: APP_ID } });
   if (!row) return DEFAULT_SETTINGS;
   return {
+    baseCurrency: row.baseCurrency,
     fiscalYearStartMonth: row.fiscalYearStartMonth,
     defaultTaxRate: decimalToString(row.defaultTaxRate),
     defaultPaymentTermDays: row.defaultPaymentTermDays,

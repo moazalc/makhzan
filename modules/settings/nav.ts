@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Building2,
   Hash,
   ScrollText,
@@ -35,8 +36,8 @@ export const settingsNav: ModuleNav = {
     {
       label: { en: "Company profile", ar: "بيانات الشركة" },
       description: {
-        en: "Name, tax id, address and base currency.",
-        ar: "الاسم والرقم الضريبي والعنوان والعملة الأساسية.",
+        en: "Name, tax id and address.",
+        ar: "الاسم والرقم الضريبي والعنوان.",
       },
       icon: Building2,
       href: "/settings/company",
@@ -51,6 +52,17 @@ export const settingsNav: ModuleNav = {
       },
       icon: SlidersHorizontal,
       href: "/settings/preferences",
+      permission: "settings:read",
+      section: COMPANY,
+    },
+    {
+      label: { en: "Exchange rates", ar: "أسعار الصرف" },
+      description: {
+        en: "The daily rate per currency against the base currency.",
+        ar: "سعر الصرف اليومي لكل عملة مقابل العملة الأساسية.",
+      },
+      icon: ArrowLeftRight,
+      href: "/settings/exchange-rates",
       permission: "settings:read",
       section: COMPANY,
     },

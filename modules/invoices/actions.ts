@@ -270,6 +270,9 @@ export async function registerPaymentAction(
   const parsed = paymentInputSchema.safeParse({
     customerId,
     accountId: formData.get("accountId") ?? "",
+    // Empty unless the paying account is in another currency — RateField only
+    // renders (and only submits) on a cross-currency pair.
+    rate: formData.get("rate") ?? "",
     date: formData.get("date") ?? "",
     note: formData.get("note") ?? "",
     allocations: [{ invoiceId, amount: formData.get("amount") ?? "" }],
@@ -568,6 +571,9 @@ export async function payVendorAction(
   const parsed = paymentInputSchema.safeParse({
     customerId: vendorId,
     accountId: formData.get("accountId") ?? "",
+    // Empty unless the paying account is in another currency — RateField only
+    // renders (and only submits) on a cross-currency pair.
+    rate: formData.get("rate") ?? "",
     date: formData.get("date") ?? "",
     note: formData.get("note") ?? "",
     allocations: [{ invoiceId, amount: formData.get("amount") ?? "" }],

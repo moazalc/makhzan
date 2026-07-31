@@ -171,7 +171,7 @@ function toData(input: ProductInput) {
     currency: input.currency,
     sellPrice: input.sellPrice ?? null,
     retailPrice: input.retailPrice ?? null,
-    costPrice: input.costPrice ?? null,
+    costPriceBase: input.costPriceBase ?? null,
     taxRate: input.taxRate ?? null,
     unit: input.unit,
     minStock: input.minStock ?? null,

@@ -414,6 +414,7 @@ export const ModelName = {
   LandedCost: 'LandedCost',
   LandedCostLine: 'LandedCostLine',
   LandedCostPayment: 'LandedCostPayment',
+  ExchangeRate: 'ExchangeRate',
   Organization: 'Organization',
   Product: 'Product',
   ProductCategory: 'ProductCategory',
@@ -447,7 +448,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "auditLog" | "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "paymentAllocation" | "landedCost" | "landedCostLine" | "landedCostPayment" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "role" | "permission" | "rolePermission" | "userRole" | "appSettings" | "documentSequence" | "userPreference" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
+    modelProps: "auditLog" | "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "paymentAllocation" | "landedCost" | "landedCostLine" | "landedCostPayment" | "exchangeRate" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "role" | "permission" | "rolePermission" | "userRole" | "appSettings" | "documentSequence" | "userPreference" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2671,6 +2672,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    ExchangeRate: {
+      payload: Prisma.$ExchangeRatePayload<ExtArgs>
+      fields: Prisma.ExchangeRateFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ExchangeRateFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ExchangeRatePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ExchangeRateFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ExchangeRatePayload>
+        }
+        findFirst: {
+          args: Prisma.ExchangeRateFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ExchangeRatePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ExchangeRateFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ExchangeRatePayload>
+        }
+        findMany: {
+          args: Prisma.ExchangeRateFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ExchangeRatePayload>[]
+        }
+        create: {
+          args: Prisma.ExchangeRateCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ExchangeRatePayload>
+        }
+        createMany: {
+          args: Prisma.ExchangeRateCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ExchangeRateCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ExchangeRatePayload>[]
+        }
+        delete: {
+          args: Prisma.ExchangeRateDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ExchangeRatePayload>
+        }
+        update: {
+          args: Prisma.ExchangeRateUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ExchangeRatePayload>
+        }
+        deleteMany: {
+          args: Prisma.ExchangeRateDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ExchangeRateUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ExchangeRateUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ExchangeRatePayload>[]
+        }
+        upsert: {
+          args: Prisma.ExchangeRateUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ExchangeRatePayload>
+        }
+        aggregate: {
+          args: Prisma.ExchangeRateAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateExchangeRate>
+        }
+        groupBy: {
+          args: Prisma.ExchangeRateGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ExchangeRateGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ExchangeRateCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ExchangeRateCountAggregateOutputType> | number
+        }
+      }
+    }
     Organization: {
       payload: Prisma.$OrganizationPayload<ExtArgs>
       fields: Prisma.OrganizationFieldRefs
@@ -4155,6 +4230,8 @@ export const AccountTransactionScalarFieldEnum = {
   type: 'type',
   amountDelta: 'amountDelta',
   balanceAfter: 'balanceAfter',
+  exchangeRate: 'exchangeRate',
+  amountDeltaBase: 'amountDeltaBase',
   counterpartyId: 'counterpartyId',
   transferId: 'transferId',
   sourceType: 'sourceType',
@@ -4206,6 +4283,8 @@ export const CreditEntryScalarFieldEnum = {
   type: 'type',
   amountDelta: 'amountDelta',
   balanceAfter: 'balanceAfter',
+  exchangeRate: 'exchangeRate',
+  amountDeltaBase: 'amountDeltaBase',
   cashTxnId: 'cashTxnId',
   sourceType: 'sourceType',
   sourceId: 'sourceId',
@@ -4239,6 +4318,8 @@ export const ExpenseScalarFieldEnum = {
   paidAmount: 'paidAmount',
   status: 'status',
   currency: 'currency',
+  exchangeRate: 'exchangeRate',
+  amountBase: 'amountBase',
   date: 'date',
   note: 'note',
   userId: 'userId',
@@ -4272,6 +4353,8 @@ export const SalaryAdvanceScalarFieldEnum = {
   employeeId: 'employeeId',
   amount: 'amount',
   currency: 'currency',
+  exchangeRate: 'exchangeRate',
+  amountBase: 'amountBase',
   accountId: 'accountId',
   date: 'date',
   note: 'note',
@@ -4288,6 +4371,8 @@ export const AdvanceRepaymentScalarFieldEnum = {
   employeeId: 'employeeId',
   amount: 'amount',
   currency: 'currency',
+  exchangeRate: 'exchangeRate',
+  amountBase: 'amountBase',
   accountId: 'accountId',
   date: 'date',
   note: 'note',
@@ -4305,6 +4390,8 @@ export const PayslipScalarFieldEnum = {
   period: 'period',
   currency: 'currency',
   grossSalary: 'grossSalary',
+  exchangeRate: 'exchangeRate',
+  grossSalaryBase: 'grossSalaryBase',
   paidAmount: 'paidAmount',
   advanceDeducted: 'advanceDeducted',
   status: 'status',
@@ -4322,6 +4409,8 @@ export const SalaryPaymentScalarFieldEnum = {
   payslipId: 'payslipId',
   amount: 'amount',
   advanceDeduction: 'advanceDeduction',
+  exchangeRate: 'exchangeRate',
+  amountBase: 'amountBase',
   accountId: 'accountId',
   currency: 'currency',
   date: 'date',
@@ -4340,6 +4429,8 @@ export const LoanScalarFieldEnum = {
   direction: 'direction',
   currency: 'currency',
   principal: 'principal',
+  exchangeRate: 'exchangeRate',
+  principalBase: 'principalBase',
   outstanding: 'outstanding',
   status: 'status',
   accountId: 'accountId',
@@ -4360,6 +4451,7 @@ export const OrderScalarFieldEnum = {
   status: 'status',
   customerId: 'customerId',
   currency: 'currency',
+  exchangeRate: 'exchangeRate',
   discountPct: 'discountPct',
   date: 'date',
   note: 'note',
@@ -4399,10 +4491,16 @@ export const InvoiceScalarFieldEnum = {
   customerId: 'customerId',
   currency: 'currency',
   discountPct: 'discountPct',
+  exchangeRate: 'exchangeRate',
   subtotal: 'subtotal',
   taxTotal: 'taxTotal',
   total: 'total',
   paidAmount: 'paidAmount',
+  subtotalBase: 'subtotalBase',
+  taxTotalBase: 'taxTotalBase',
+  totalBase: 'totalBase',
+  paidAmountBase: 'paidAmountBase',
+  refundedAmountBase: 'refundedAmountBase',
   refundedAmount: 'refundedAmount',
   date: 'date',
   dueDate: 'dueDate',
@@ -4471,6 +4569,7 @@ export const ReceiptScalarFieldEnum = {
   note: 'note',
   userId: 'userId',
   landedRate: 'landedRate',
+  exchangeRate: 'exchangeRate',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -4496,6 +4595,9 @@ export const PaymentAllocationScalarFieldEnum = {
   invoiceId: 'invoiceId',
   cashTxnId: 'cashTxnId',
   amount: 'amount',
+  exchangeRate: 'exchangeRate',
+  amountBase: 'amountBase',
+  fxGainLossBase: 'fxGainLossBase',
   createdAt: 'createdAt'
 } as const
 
@@ -4509,7 +4611,6 @@ export const LandedCostScalarFieldEnum = {
   containerNo: 'containerNo',
   note: 'note',
   status: 'status',
-  currency: 'currency',
   total: 'total',
   paidAmount: 'paidAmount',
   date: 'date',
@@ -4529,7 +4630,7 @@ export const LandedCostLineScalarFieldEnum = {
   amount: 'amount',
   currency: 'currency',
   exchangeRate: 'exchangeRate',
-  amountConverted: 'amountConverted',
+  amountBase: 'amountBase',
   createdAt: 'createdAt'
 } as const
 
@@ -4541,10 +4642,25 @@ export const LandedCostPaymentScalarFieldEnum = {
   landedCostId: 'landedCostId',
   cashTxnId: 'cashTxnId',
   amount: 'amount',
+  exchangeRate: 'exchangeRate',
+  amountBase: 'amountBase',
   createdAt: 'createdAt'
 } as const
 
 export type LandedCostPaymentScalarFieldEnum = (typeof LandedCostPaymentScalarFieldEnum)[keyof typeof LandedCostPaymentScalarFieldEnum]
+
+
+export const ExchangeRateScalarFieldEnum = {
+  id: 'id',
+  currency: 'currency',
+  effectiveFrom: 'effectiveFrom',
+  rateToBase: 'rateToBase',
+  note: 'note',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type ExchangeRateScalarFieldEnum = (typeof ExchangeRateScalarFieldEnum)[keyof typeof ExchangeRateScalarFieldEnum]
 
 
 export const OrganizationScalarFieldEnum = {
@@ -4561,7 +4677,6 @@ export const OrganizationScalarFieldEnum = {
   state: 'state',
   postalCode: 'postalCode',
   country: 'country',
-  baseCurrency: 'baseCurrency',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -4587,7 +4702,7 @@ export const ProductScalarFieldEnum = {
   currency: 'currency',
   sellPrice: 'sellPrice',
   retailPrice: 'retailPrice',
-  costPrice: 'costPrice',
+  costPriceBase: 'costPriceBase',
   taxRate: 'taxRate',
   unit: 'unit',
   minStock: 'minStock',
@@ -4686,6 +4801,7 @@ export type UserRoleScalarFieldEnum = (typeof UserRoleScalarFieldEnum)[keyof typ
 
 export const AppSettingsScalarFieldEnum = {
   id: 'id',
+  baseCurrency: 'baseCurrency',
   fiscalYearStartMonth: 'fiscalYearStartMonth',
   defaultTaxRate: 'defaultTaxRate',
   defaultPaymentTermDays: 'defaultPaymentTermDays',
@@ -5585,6 +5701,7 @@ export type GlobalOmitConfig = {
   landedCost?: Prisma.LandedCostOmit
   landedCostLine?: Prisma.LandedCostLineOmit
   landedCostPayment?: Prisma.LandedCostPaymentOmit
+  exchangeRate?: Prisma.ExchangeRateOmit
   organization?: Prisma.OrganizationOmit
   product?: Prisma.ProductOmit
   productCategory?: Prisma.ProductCategoryOmit

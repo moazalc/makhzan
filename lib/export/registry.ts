@@ -5,6 +5,7 @@ import {
   dateBounds,
 } from "@/components/data-table/parse-filters";
 import { decimalToNumber } from "@/lib/format";
+import { getBaseCurrency } from "@/lib/fx";
 import type { StockMovementType, InvoiceStatus } from "@/lib/generated/prisma/client";
 import type { AuditResult } from "@/lib/generated/prisma/enums";
 
@@ -31,11 +32,21 @@ import { stockColumns } from "@/modules/warehouses/stock-columns";
 import { movementColumns } from "@/modules/warehouses/movement-columns";
 import { movementFilters } from "@/modules/warehouses/filters";
 
-import { getInvoices, getVendorInvoices } from "@/modules/invoices/queries";
-import { INVOICE_SORTABLE, type InvoiceRow } from "@/modules/invoices/service";
+import {
+  getInvoices,
+  getVendorInvoices,
+  getLandedCostList,
+  getLandedCostVendors,
+} from "@/modules/invoices/queries";
+import {
+  INVOICE_SORTABLE,
+  LANDED_COST_SORTABLE,
+  type InvoiceRow,
+} from "@/modules/invoices/service";
+import { landedCostColumns } from "@/modules/invoices/landed-cost-columns";
 import { invoiceColumns } from "@/modules/invoices/invoice-columns";
 import { vendorInvoiceColumns } from "@/modules/invoices/vendor-invoice-columns";
-import { invoiceFilters } from "@/modules/invoices/filters";
+import { invoiceFilters, landedCostFilters } from "@/modules/invoices/filters";
 
 import {
   getTransactions,
@@ -141,10 +152,11 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     permission: "stock:read",
     title: { en: "Stock levels", ar: "أرصدة المخزون" },
     sortable: [],
-    columns: () => [
+    columns: async () => [
       // The row-actions column carries no `exportValue`, so the empty warehouse
-      // list it would otherwise need never matters.
-      ...stockColumns({ warehouses: [] }),
+      // list it would otherwise need never matters. `baseCurrency` does matter:
+      // the cost and stock-value columns are denominated in it.
+      ...stockColumns({ warehouses: [], baseCurrency: await getBaseCurrency() }),
       exportOnlyColumn<StockLevelRow>({
         id: "warehouse",
         header: { en: "Warehouse", ar: "المستودع" },
@@ -153,6 +165,8 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       exportOnlyColumn<StockLevelRow>({
         id: "currency",
         header: CURRENCY,
+        // The product's LIST-PRICE currency (what sellPrice/retailPrice are in),
+        // not the cost columns' — those are base. See stockColumns.
         exportValue: (row) => row.product.currency,
       }),
     ],
@@ -222,6 +236,33 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       return getVendorInvoices({
         ...params,
         status: selectedValues<InvoiceStatus>(filters.status),
+        dateFrom: from,
+        dateTo: to,
+      });
+    },
+  }),
+
+  // Landed costs across every shipment (spec §3.5.8). Reuses the page's own
+  // filters and list query per §5.3, so the file matches what is on screen.
+  // Only summable at all because every total is base currency now.
+  "landed-costs": defineExport({
+    key: "landed-costs",
+    permission: "invoices:read",
+    title: { en: "Landed costs", ar: "تكاليف الاستيراد" },
+    sortable: LANDED_COST_SORTABLE,
+    defaultSort: { field: "date", dir: "desc" },
+    columns: async () => landedCostColumns(await getBaseCurrency()),
+    load: async ({ raw, params }) => {
+      // The vendor chip's options are data-driven, so the definitions have to be
+      // rebuilt here exactly as the page builds them or `parseFilters` would
+      // discard a selected vendor as unknown.
+      const defs = landedCostFilters(await getLandedCostVendors());
+      const filters = parseFilters(raw, defs);
+      const { from, to } = dateBounds(filters.date);
+      return getLandedCostList({
+        ...params,
+        status: selectedValues<"UNPAID" | "PARTIAL" | "PAID">(filters.status),
+        vendorId: selectedValues<string>(filters.vendor)?.[0],
         dateFrom: from,
         dateTo: to,
       });

@@ -24,13 +24,8 @@
 // capture an explicit manual `rate`. Money is Decimal(16,2) throughout.
 // ---------------------------------------------------------------------------
 
-// The currencies the app supports. Mirrors lib/currencies.ts (CURRENCY_CODES) —
-// the single shared enum for every money column, replacing the old bare String.
-enum Currency {
-  LYD
-  USD
-  AED
-}
+// `enum Currency` moved to money.prisma in Phase 3.5 — it is not a banking
+// concept; products, invoices and the exchange-rate table all speak it.
 
 enum BankAccountType {
   CASH // a cash drawer / صندوق
@@ -113,6 +108,14 @@ model AccountTransaction {
 
   amountDelta  Decimal @db.Decimal(16, 2) // signed: + into the account, - out
   balanceAfter Decimal @db.Decimal(16, 2) // running balance after this row
+
+  // What this movement was worth in BASE currency on the day it happened, and
+  // the rate that made it so — both FROZEN (Phase 3.5). `amountDeltaBase` is
+  // what reporting sums; `balanceAfter` deliberately has NO base sibling,
+  // because a running base balance would drift as rates move. The account's
+  // base value is a report-time question, answered from these entries.
+  exchangeRate    Decimal @default(1) @db.Decimal(18, 6)
+  amountDeltaBase Decimal @default(0) @db.Decimal(16, 2)
 
   // who the money came from / went to (nullable — fees, transfers and salaries
   // may have no third party). FK because ThirdParty already exists.
@@ -224,6 +227,13 @@ model CreditEntry {
   amountDelta  Decimal @db.Decimal(16, 2) // signed
   balanceAfter Decimal @db.Decimal(16, 2) // running obligation balance after this row
 
+  // Frozen base value of this entry, same contract as AccountTransaction. The
+  // obligation itself stays per-currency — it is a POSITION, and a customer who
+  // owes $5,000 owes dollars — but "how much did we bill this month" is a
+  // measurement and reads these.
+  exchangeRate    Decimal @default(1) @db.Decimal(18, 6)
+  amountDeltaBase Decimal @default(0) @db.Decimal(16, 2)
+
   // when this entry was matched by a cash movement, the settling transaction
   cashTxnId String?
   cashTxn   AccountTransaction? @relation("CreditSettlement", fields: [cashTxnId], references: [id], onDelete: SetNull)
@@ -288,9 +298,15 @@ model Expense {
   paidAmount Decimal       @default(0) @db.Decimal(16, 2) // sum of payments so far
   status     ExpenseStatus @default(UNPAID)
   currency   Currency // equals the paying account's currency
-  date       DateTime      @default(now())
-  note       String?
-  userId     String?
+
+  // Frozen rate into base and the base value of the amount above (Phase 3.5).
+  // Stored on the document, not derived from the ledger row it posts, so the
+  // document explains its own number without a join.
+  exchangeRate Decimal  @default(1) @db.Decimal(18, 6)
+  amountBase   Decimal  @default(0) @db.Decimal(16, 2)
+  date         DateTime @default(now())
+  note         String?
+  userId       String?
 
   createdAt DateTime @default(now())
 
@@ -342,8 +358,15 @@ model SalaryAdvance {
   employeeId String
   employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
 
-  amount    Decimal     @db.Decimal(16, 2)
-  currency  Currency
+  amount   Decimal  @db.Decimal(16, 2)
+  currency Currency
+
+  // Frozen rate into base and the base value of the amount above (Phase 3.5).
+  // Stored on the document, not derived from the ledger row it posts, so the
+  // document explains its own number without a join.
+  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
+  amountBase   Decimal @default(0) @db.Decimal(16, 2)
+
   accountId String
   account   BankAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
   date      DateTime    @default(now())
@@ -364,8 +387,15 @@ model AdvanceRepayment {
   employeeId String
   employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
 
-  amount    Decimal     @db.Decimal(16, 2)
-  currency  Currency
+  amount   Decimal  @db.Decimal(16, 2)
+  currency Currency
+
+  // Frozen rate into base and the base value of the amount above (Phase 3.5).
+  // Stored on the document, not derived from the ledger row it posts, so the
+  // document explains its own number without a join.
+  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
+  amountBase   Decimal @default(0) @db.Decimal(16, 2)
+
   accountId String
   account   BankAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
   date      DateTime    @default(now())
@@ -395,7 +425,13 @@ model Payslip {
   period     String // "2026-07"
   currency   Currency
 
-  grossSalary     Decimal       @db.Decimal(16, 2) // المرتب
+  grossSalary Decimal @db.Decimal(16, 2) // المرتب
+
+  // Frozen rate into base and the base value of the amount above (Phase 3.5).
+  // Stored on the document, not derived from the ledger row it posts, so the
+  // document explains its own number without a join.
+  exchangeRate    Decimal       @default(1) @db.Decimal(18, 6)
+  grossSalaryBase Decimal       @default(0) @db.Decimal(16, 2)
   paidAmount      Decimal       @default(0) @db.Decimal(16, 2) // اجمالي الدفعات على المرتب (cash)
   advanceDeducted Decimal       @default(0) @db.Decimal(16, 2) // اجمالي الخصومات من المرتب لسداد السلف
   status          PayslipStatus @default(UNPAID)
@@ -419,14 +455,20 @@ model SalaryPayment {
   payslipId String
   payslip   Payslip @relation(fields: [payslipId], references: [id], onDelete: Restrict)
 
-  amount           Decimal      @db.Decimal(16, 2) // net cash paid (المبلغ)
-  advanceDeduction Decimal      @default(0) @db.Decimal(16, 2) // قيمة الخصم من المرتب
-  accountId        String? // null only for a deduction-only payment (no cash)
-  account          BankAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  currency         Currency
-  date             DateTime     @default(now())
-  note             String?
-  userId           String?
+  amount           Decimal @db.Decimal(16, 2) // net cash paid (المبلغ)
+  advanceDeduction Decimal @default(0) @db.Decimal(16, 2) // قيمة الخصم من المرتب
+
+  // Frozen rate into base and the base value of the amount above (Phase 3.5).
+  // Stored on the document, not derived from the ledger row it posts, so the
+  // document explains its own number without a join.
+  exchangeRate Decimal      @default(1) @db.Decimal(18, 6)
+  amountBase   Decimal      @default(0) @db.Decimal(16, 2)
+  accountId    String? // null only for a deduction-only payment (no cash)
+  account      BankAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  currency     Currency
+  date         DateTime     @default(now())
+  note         String?
+  userId       String?
 
   createdAt DateTime @default(now())
 
@@ -451,12 +493,18 @@ model Loan {
   direction      CreditDirection // RECEIVABLE = I lent, PAYABLE = I borrowed
   currency       Currency
 
-  principal   Decimal    @db.Decimal(16, 2)
+  principal Decimal @db.Decimal(16, 2)
+
+  // Frozen rate into base and the base value of the amount above (Phase 3.5).
+  // Stored on the document, not derived from the ledger row it posts, so the
+  // document explains its own number without a join.
+  exchangeRate  Decimal    @default(1) @db.Decimal(18, 6)
+  principalBase Decimal    @default(0) @db.Decimal(16, 2)
   // per-loan remaining (principal − repayments). The party-level CreditBalance
   // is the aggregate across all their loans; this is THIS loan's balance, so a
   // party with several loans settles each one independently.
-  outstanding Decimal    @db.Decimal(16, 2)
-  status      LoanStatus @default(OPEN)
+  outstanding   Decimal    @db.Decimal(16, 2)
+  status        LoanStatus @default(OPEN)
 
   // account the disbursement moved through (null = pure credit, no cash leg)
   accountId String?

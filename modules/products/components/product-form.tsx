@@ -85,6 +85,7 @@ export function ProductForm({
             className="font-mono"
             defaultValue={initial?.ref ?? nextRef ?? ""}
           />
+          {!initial && <input type="hidden" name="refSuggested" value={nextRef ?? ""} />}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="label" label={t.fields.label} error={err("label")}>
@@ -169,7 +170,15 @@ export function ProductForm({
           </Field>
           <NumberField id="sellPrice" label={t.fields.sellPrice} error={err("sellPrice")} value={initial?.sellPrice} />
           <NumberField id="retailPrice" label={t.fields.retailPrice} error={err("retailPrice")} value={initial?.retailPrice} />
-          <NumberField id="costPrice" label={t.fields.costPrice} error={err("costPrice")} value={initial?.costPrice} />
+          {/* Always base currency, whatever `currency` above says — that field
+              prices the product, this one records what it cost us. */}
+          <NumberField
+            id="costPriceBase"
+            label={t.fields.costPriceBase}
+            hint={t.costPriceHint}
+            error={err("costPriceBase")}
+            value={initial?.costPriceBase}
+          />
           <Field id="unit" label={t.fields.unit}>
             <Select id="unit" name="unit" defaultValue={initial?.unit ?? "PIECE"}>
               {PRODUCT_UNITS.map((v) => (
@@ -285,15 +294,17 @@ function NumberField({
   id,
   label,
   error,
+  hint,
   value,
 }: {
   id: string;
   label: string;
   error?: string;
+  hint?: string;
   value?: string;
 }) {
   return (
-    <Field id={id} label={label} error={error}>
+    <Field id={id} label={label} error={error} hint={hint}>
       <Input
         id={id}
         name={id}

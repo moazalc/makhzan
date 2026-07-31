@@ -11,6 +11,9 @@ import {
   listUnpaidInvoices,
   listWarehouseStockForProducts,
   listPaymentAccounts,
+  listDailyRates,
+  listLandedCosts,
+  listLandedCostVendorOptions,
   listVendorOptions,
   searchPurchasableProducts,
   listUnpaidVendorInvoices,
@@ -105,6 +108,23 @@ export function getWarehouseStockForProducts(productIds: string[]) {
 
 export function getPaymentAccounts(currency: Currency) {
   return listPaymentAccounts(currency);
+}
+
+/** Today's rate per currency, for prefilling a document's rate field. */
+export function getDailyRates() {
+  return listDailyRates();
+}
+
+// --- Landed costs: the front door (spec §3.5.8) ------------------------------
+
+export function getLandedCostList(
+  params: Parameters<typeof listLandedCosts>[0],
+) {
+  return listLandedCosts(params);
+}
+
+export function getLandedCostVendors() {
+  return listLandedCostVendorOptions();
 }
 
 // --- Vendor / purchase side -------------------------------------------------

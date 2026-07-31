@@ -120,13 +120,20 @@ model Product {
   manufacturer   Manufacturer?  @relation(fields: [manufacturerId], references: [id], onDelete: SetNull)
   country        String? // ISO 3166-1 alpha-2
 
-  // pricing — each product is priced in its own currency (imported parts are
-  // often quoted in USD, local ones in LYD). See lib/currencies.ts.
-  currency    String   @default("LYD") // ISO 4217 — kept in step with DEFAULT_CURRENCY
-  sellPrice   Decimal? @db.Decimal(14, 2) // bulk / wholesale
-  retailPrice Decimal? @db.Decimal(14, 2) // per piece
-  costPrice   Decimal? @db.Decimal(14, 2) // moving weighted-average cost, recomputed on each goods receipt (see invoices/service.ts receivePurchaseOrder)
-  taxRate     Decimal? @db.Decimal(5, 2) // VAT %
+  // pricing — the LIST-PRICE currency only (imported parts are often quoted in
+  // USD, local ones in LYD). Cost is base; price is policy: a $10 imported part
+  // whose shelf price should follow the rate is a commercial decision, so
+  // sellPrice/retailPrice are denominated here while cost is not.
+  currency      Currency @default(LYD)
+  sellPrice     Decimal? @db.Decimal(14, 2) // bulk / wholesale
+  retailPrice   Decimal? @db.Decimal(14, 2) // per piece
+  // ALWAYS BASE CURRENCY. Moving weighted average, recomputed on each goods
+  // receipt (see receivePurchaseOrder). Renamed from `costPrice` in Phase 3.5
+  // because the old name lied: it blended a USD purchase and an LYD purchase
+  // into one number in no currency at all, and every margin read off it was
+  // wrong by the exchange rate.
+  costPriceBase Decimal? @db.Decimal(14, 2)
+  taxRate       Decimal? @db.Decimal(5, 2) // VAT %
 
   // unit & stock thresholds (config only — real stock is a later module)
   unit     ProductUnit @default(PIECE)

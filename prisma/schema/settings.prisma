@@ -17,13 +17,17 @@ model AppSettings {
   id String @id @default("app")
 
   // ---- documents ----
-  fiscalYearStartMonth   Int     @default(1) // 1–12; also drives YEARLY sequence resets
-  defaultTaxRate         Decimal @default(0) @db.Decimal(6, 3)
-  defaultPaymentTermDays Int     @default(30)
+  // The books' currency. Every *Base column in the schema is denominated in
+  // this. Changing it later is a re-costing exercise, not a setting — every
+  // frozen base value in history was computed against the old one.
+  baseCurrency           Currency @default(LYD)
+  fiscalYearStartMonth   Int      @default(1) // 1–12; also drives YEARLY sequence resets
+  defaultTaxRate         Decimal  @default(0) @db.Decimal(6, 3)
+  defaultPaymentTermDays Int      @default(30)
   invoiceFooterAr        String? // terms printed on documents
   invoiceFooterEn        String?
-  showTaxColumn          Boolean @default(true)
-  documentPaperSize      String  @default("A4") // A4 | A5
+  showTaxColumn          Boolean  @default(true)
+  documentPaperSize      String   @default("A4") // A4 | A5
 
   // ---- policy (literals in service.ts before Phase 2) ----
   // The schema still ALLOWS negative stock and sub-floor balances: corrections

@@ -23,7 +23,7 @@ import {
 //
 // The design claim under test is that it is FOLDED INTO THE LINE NETS, not
 // subtracted at the end. That is what makes it reach the three things that only
-// ever read line nets: the purchase cost basis that feeds Product.costPrice,
+// ever read line nets: the purchase cost basis that feeds Product.costPriceBase,
 // the totals frozen at validation, and per-line crediting. Each of those gets a
 // test here, because a footer-style implementation would pass a naive
 // "does the total go down" check and silently break all three.
@@ -168,7 +168,7 @@ describe("whole-document discount", () => {
     });
 
     const product = await prisma.product.findUniqueOrThrow({ where: { id: setup.productId } });
-    expect(n(product.costPrice)).toBe(40);
+    expect(n(product.costPriceBase)).toBe(40);
 
     const movement = await prisma.stockMovement.findFirstOrThrow({
       where: { productId: setup.productId, type: "PURCHASE_IN" },

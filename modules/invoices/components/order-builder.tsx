@@ -7,6 +7,8 @@ import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CurrencySelect } from "@/components/ui/currency-select";
+import { RateField } from "@/components/ui/rate-field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -39,6 +41,10 @@ export type EditTarget = {
   customerId: string;
   note: string;
   discountPct: string;
+  /** The draft's own currency — it may already differ from the customer's. */
+  currency: string;
+  /** The rate it was last saved with, so an edit doesn't silently re-rate it. */
+  exchangeRate: string;
   lines: Line[];
   backHref: string;
 };
@@ -81,6 +87,8 @@ export function OrderBuilder({
   initialTotal,
   pageSize,
   locale,
+  baseCurrency,
+  dailyRates,
   edit,
   extraProducts = [],
 }: {
@@ -89,6 +97,10 @@ export function OrderBuilder({
   initialTotal: number;
   pageSize: number;
   locale: Locale;
+  /** The books' currency — the rate below converts INTO it. */
+  baseCurrency: string;
+  /** Today's rate per currency code, for prefilling. Null where none is on file. */
+  dailyRates: Record<string, string | null>;
   edit?: EditTarget;
   // Products already on the draft. They seed `known` without joining the picker
   // page, so an existing line still shows its ref and availability even when the
@@ -113,6 +125,10 @@ export function OrderBuilder({
   const [discountPct, setDiscountPct] = useState(edit?.discountPct ?? "0");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<Line[]>(edit?.lines ?? []);
+  const [currencyOverride, setCurrencyOverride] = useState<string | null>(
+    edit?.currency ?? null,
+  );
+  const [exchangeRate, setExchangeRate] = useState(edit?.exchangeRate ?? "");
 
   // --- Server-side product search + pagination -----------------------------
   const [q, setQ] = useState(""); // live input
@@ -181,7 +197,12 @@ export function OrderBuilder({
     };
   }, [customerId, isEdit]);
 
-  const currency = customers.find((c) => c.id === customerId)?.currency ?? "LYD";
+  // The customer's currency is a SUGGESTION, not a lock (spec §3.5.10): the
+  // same customer can be billed in dollars one month and dinars the next, and
+  // the document decides. `currencyOverride` is null until the user picks.
+  const suggested = customers.find((c) => c.id === customerId)?.currency ?? baseCurrency;
+  const currency = currencyOverride ?? suggested;
+  const dailyRate = dailyRates[currency] ?? null;
   const availableOf = (productId: string) => Number(known.get(productId)?.available ?? 0);
 
   const inLine = (productId: string) => lines.some((l) => l.productId === productId);
@@ -236,6 +257,9 @@ export function OrderBuilder({
       JSON.stringify({
         customerId,
         currency,
+        // Empty for a base-currency document; the service then takes the day's
+        // rate, which for base is 1 by definition.
+        exchangeRate: (exchangeRate || dailyRate || "").trim() || undefined,
         note: note.trim() || undefined,
         discountPct: discountPct.trim() || "0",
         lines: lines.map((l) => ({
@@ -247,7 +271,7 @@ export function OrderBuilder({
           taxRate: l.taxRate || "0",
         })),
       }),
-    [customerId, currency, note, discountPct, lines],
+    [customerId, currency, exchangeRate, dailyRate, note, discountPct, lines],
   );
 
   return (
@@ -275,6 +299,33 @@ export function OrderBuilder({
               </option>
             ))}
           </Select>
+        </div>
+
+        {/* Currency + rate. The currency prefills from the customer and stays
+            editable; the rate field appears only when it isn't the base one. */}
+        <div className="grid max-w-md gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="currency">{dict.money.rates.fields.currency}</Label>
+            <CurrencySelect
+              id="currency"
+              value={currency}
+              onChange={(e) => {
+                setCurrencyOverride(e.target.value);
+                setExchangeRate("");
+              }}
+            />
+          </div>
+          <RateField
+            id="exchangeRate"
+            name="exchangeRateDisplay"
+            from={currency}
+            to={baseCurrency}
+            amount={String(grandTotal)}
+            dailyRate={dailyRate}
+            value={exchangeRate || dailyRate || ""}
+            onValueChange={setExchangeRate}
+            error={err("exchangeRate")}
+          />
         </div>
 
         {/* Last order banner — what this customer bought last time. */}

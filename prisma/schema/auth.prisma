@@ -26,6 +26,10 @@ model User {
   // SetNull on the far side, so history outlives the account that produced it.
   auditLogs AuditLog[]
 
+  // money (see money.prisma) — who entered a rate. SetNull on the far side:
+  // the rate is a fact and outlives the account that recorded it.
+  exchangeRates ExchangeRate[]
+
   // settings (see settings.prisma) — additive. Cascades: a preference is
   // worthless without the account it belongs to.
   preference UserPreference?
