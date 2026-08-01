@@ -2,6 +2,7 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { RoleForm } from "@/modules/rbac/components/role-form";
 import { createRoleAction } from "@/modules/rbac/actions";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function NewRolePage() {
@@ -13,11 +14,9 @@ export default async function NewRolePage() {
   const dict = await getDictionary(locale);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {dict.roles.newTitle}
-      </h1>
+    <Page width="narrow">
+      <PageHeader title={dict.roles.newTitle} />
       <RoleForm action={createRoleAction} canManage />
-    </div>
+    </Page>
   );
 }

@@ -4,6 +4,7 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { buttonVariants } from "@/components/ui/button";
 import { getUsers } from "@/modules/rbac/queries";
 import { USER_SORTABLE } from "@/modules/rbac/users-service";
@@ -35,11 +36,22 @@ export default async function UsersPage({
   const t = dict.users;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={t.title}
+        subtitle={t.subtitle}
+        actions={
+          canManage ? (
+            <Link
+              href="/settings/users/new"
+              className={cn(buttonVariants({ size: "sm" }))}
+            >
+              <Plus />
+              {t.new}
+            </Link>
+          ) : undefined
+        }
+      />
 
       <DataTable
         columns={userColumns({
@@ -54,18 +66,7 @@ export default async function UsersPage({
         searchValue={params.q}
         getRowId={(row) => row.id}
         getRowHref={(row) => `/settings/users/${row.id}`}
-        toolbar={
-          canManage ? (
-            <Link
-              href="/settings/users/new"
-              className={cn(buttonVariants({ size: "sm" }))}
-            >
-              <Plus />
-              {t.new}
-            </Link>
-          ) : undefined
-        }
       />
-    </div>
+    </Page>
   );
 }

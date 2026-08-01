@@ -3,6 +3,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getAssignableRoles } from "@/modules/rbac/queries";
 import { createUserAction } from "@/modules/rbac/users-actions";
 import { UserForm } from "@/modules/rbac/components/user-form";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function NewUserPage() {
@@ -15,11 +16,9 @@ export default async function NewUserPage() {
   const dict = await getDictionary(locale);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {dict.users.newTitle}
-      </h1>
+    <Page width="narrow">
+      <PageHeader title={dict.users.newTitle} />
       <UserForm action={createUserAction} roles={roles} />
-    </div>
+    </Page>
   );
 }

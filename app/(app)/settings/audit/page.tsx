@@ -7,6 +7,7 @@ import {
   selectedValues,
 } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { getAuditLogs, getAuditFilterOptions } from "@/modules/audit/queries";
 import { AUDIT_SORTABLE } from "@/modules/audit/service";
@@ -48,11 +49,11 @@ export default async function AuditPage({
   const t = (await getDictionary(locale)).audit;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={t.title}
+        subtitle={t.subtitle}
+      />
 
       <DataTable
         columns={auditColumns}
@@ -66,6 +67,6 @@ export default async function AuditPage({
         export={{ resource: "audit" }}
         getRowId={(row) => row.id}
       />
-    </div>
+    </Page>
   );
 }

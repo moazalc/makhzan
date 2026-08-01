@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getLocale } from "@/lib/i18n/locale";
+import { Page, PageHeader } from "@/components/layout/page";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { viewerChecker } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
@@ -32,13 +33,8 @@ export default async function SettingsPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {dict.settings.title}
-        </h1>
-        <p className="text-sm text-muted-foreground">{dict.settings.subtitle}</p>
-      </div>
+    <Page width="full">
+      <PageHeader title={dict.settings.title} subtitle={dict.settings.subtitle} />
 
       {sections.length === 0 && (
         <p className="text-sm text-muted-foreground">{dict.settings.empty}</p>
@@ -85,6 +81,6 @@ export default async function SettingsPage() {
           </div>
         </section>
       ))}
-    </div>
+    </Page>
   );
 }

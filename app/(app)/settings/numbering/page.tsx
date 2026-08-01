@@ -2,6 +2,7 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { listSequences } from "@/modules/settings/service";
 import { updateSequenceAction } from "@/modules/settings/actions";
@@ -19,11 +20,8 @@ export default async function NumberingPage() {
   const t = dict.settings.numbering;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page width="narrow">
+      <PageHeader title={t.title} subtitle={t.subtitle} />
 
       <NumberingTable
         action={updateSequenceAction}
@@ -32,6 +30,6 @@ export default async function NumberingPage() {
       />
 
       <p className="text-xs text-muted-foreground">{t.formatHint}</p>
-    </div>
+    </Page>
   );
 }

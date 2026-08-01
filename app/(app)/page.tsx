@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { Page, PageHeader } from "@/components/layout/page";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { can } from "@/lib/rbac/access";
 import {
@@ -181,11 +182,9 @@ export default async function DashboardPage() {
     quickActions.length > 0;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{d.title}</h1>
-        <p className="text-sm text-muted-foreground">{d.subtitle}</p>
-      </div>
+    <Page>
+      {/* The dashboard is the breadcrumb root, so it shows none of its own. */}
+      <PageHeader title={d.title} subtitle={d.subtitle} hideBreadcrumbs />
 
       {moneyCards.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -512,6 +511,6 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       )}
-    </div>
+    </Page>
   );
 }

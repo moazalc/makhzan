@@ -4,6 +4,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getUserById, getAssignableRoles } from "@/modules/rbac/queries";
 import { updateUserAction } from "@/modules/rbac/users-actions";
 import { UserForm } from "@/modules/rbac/components/user-form";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditUserPage({
@@ -24,10 +25,9 @@ export default async function EditUserPage({
   const dict = await getDictionary(locale);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {dict.users.editTitle}
-      </h1>
+    <Page width="narrow">
+      <PageHeader title={dict.users.editTitle}
+        breadcrumbs={[{ label: target.name }]} />
       <UserForm
         action={updateUserAction.bind(null, id)}
         roles={roles}
@@ -40,6 +40,6 @@ export default async function EditUserPage({
           isSuperAdmin: target.isSuperAdmin,
         }}
       />
-    </div>
+    </Page>
   );
 }
