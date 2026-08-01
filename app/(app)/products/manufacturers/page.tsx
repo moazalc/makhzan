@@ -6,11 +6,13 @@ import { MANUFACTURER_SORTABLE } from "@/modules/products/service";
 import { manufacturerColumns } from "@/modules/products/manufacturer-columns";
 import { createManufacturerAction } from "@/modules/products/actions";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
+import { SectionCard } from "@/components/layout/detail";
+import { FormGrid, FormSpan } from "@/components/layout/form";
+import { Field } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { CountrySelect } from "@/components/ui/country-select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ManufacturersPage({
@@ -30,40 +32,30 @@ export default async function ManufacturersPage({
   const { rows, total } = await getManufacturers(params);
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page width="narrow">
+      <PageHeader title={t.title} subtitle={t.subtitle} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.newHeading}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form action={createManufacturerAction} className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="name">{t.name}</Label>
+      <SectionCard title={t.newHeading}>
+        <form action={createManufacturerAction}>
+          <FormGrid>
+            <Field id="name" label={t.name}>
               <Input id="name" name="name" required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="nameEn">{t.nameEn}</Label>
+            </Field>
+            <Field id="nameEn" label={t.nameEn}>
               <Input id="nameEn" name="nameEn" dir="ltr" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="country">{t.country}</Label>
+            </Field>
+            <Field id="country" label={t.country}>
               <CountrySelect id="country" name="country" />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="note">{t.note}</Label>
+            </Field>
+            <Field id="note" label={t.note}>
               <Input id="note" name="note" />
-            </div>
-            <div className="sm:col-span-2">
+            </Field>
+            <FormSpan>
               <Button type="submit">{t.add}</Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+            </FormSpan>
+          </FormGrid>
+        </form>
+      </SectionCard>
 
       <DataTable
         columns={manufacturerColumns}
@@ -75,6 +67,6 @@ export default async function ManufacturersPage({
         searchValue={params.q}
         getRowId={(row) => row.id}
       />
-    </div>
+    </Page>
   );
 }

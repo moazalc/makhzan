@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Breadcrumbs, type Crumb } from "@/components/layout/breadcrumbs";
 import { cn } from "@/lib/utils";
 
@@ -100,6 +101,50 @@ export function PageActions({
       {primary}
       {more}
     </>
+  );
+}
+
+/**
+ * URL-driven tabs for a detail page that carries more than one table
+ * (a warehouse's stock vs its movements, an account's transactions vs its
+ * الآجل ledger). Links rather than state, so a tab is shareable and survives a
+ * reload — which is how these were already written, just re-implemented per
+ * page with a different active style each time.
+ */
+export function PageTabs({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      role="tablist"
+      className="flex gap-1 overflow-x-auto border-b border-foreground/10"
+    >
+      {children}
+    </div>
+  );
+}
+
+export function PageTab({
+  href,
+  active,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      role="tab"
+      aria-selected={active}
+      className={cn(
+        "-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors",
+        active
+          ? "border-primary text-foreground"
+          : "border-transparent text-muted-foreground hover:border-foreground/20 hover:text-foreground",
+      )}
+    >
+      {children}
+    </Link>
   );
 }
 

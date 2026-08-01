@@ -4,6 +4,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getThirdPartyById } from "@/modules/third-parties/queries";
 import { updateThirdPartyAction } from "@/modules/third-parties/actions";
 import { ThirdPartyForm } from "@/modules/third-parties/components/third-party-form";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditThirdPartyPage({
@@ -20,14 +21,21 @@ export default async function EditThirdPartyPage({
   const dict = await getDictionary(locale);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {dict.thirdParties.editTitle}
-      </h1>
+    <Page width="narrow">
+      <PageHeader
+        title={dict.thirdParties.editTitle}
+        breadcrumbs={[
+          {
+            label: record.displayName ?? record.name,
+            href: `/third-parties/${id}`,
+          },
+          { label: dict.thirdParties.editTitle },
+        ]}
+      />
       <ThirdPartyForm
         action={updateThirdPartyAction.bind(null, id)}
         initial={record}
       />
-    </div>
+    </Page>
   );
 }

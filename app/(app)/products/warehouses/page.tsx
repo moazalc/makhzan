@@ -5,6 +5,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import { parseFilters } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { buttonVariants } from "@/components/ui/button";
 import { getWarehouses } from "@/modules/warehouses/queries";
 import { WAREHOUSE_SORTABLE } from "@/modules/warehouses/service";
@@ -41,11 +42,22 @@ export default async function WarehousesPage({
   const heading = status === "archived" ? t.archived : t.all;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={heading}
+        subtitle={t.subtitle}
+        actions={
+          canCreate ? (
+            <Link
+              href="/products/warehouses/new"
+              className={cn(buttonVariants({ size: "sm" }))}
+            >
+              <Plus />
+              {t.new}
+            </Link>
+          ) : undefined
+        }
+      />
 
       <DataTable
         columns={warehouseColumns}
@@ -58,18 +70,7 @@ export default async function WarehousesPage({
         getRowId={(row) => row.id}
         getRowHref={(row) => `/products/warehouses/${row.id}`}
         filters={warehouseFilters}
-        toolbar={
-          canCreate ? (
-            <Link
-              href="/products/warehouses/new"
-              className={cn(buttonVariants({ size: "sm" }))}
-            >
-              <Plus />
-              {t.new}
-            </Link>
-          ) : undefined
-        }
       />
-    </div>
+    </Page>
   );
 }

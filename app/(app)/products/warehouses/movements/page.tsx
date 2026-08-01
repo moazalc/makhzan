@@ -7,6 +7,7 @@ import {
   dateBounds,
 } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { getMovements, getWarehouseOptions } from "@/modules/warehouses/queries";
 import { MOVEMENT_SORTABLE } from "@/modules/warehouses/service";
 import { movementColumns } from "@/modules/warehouses/movement-columns";
@@ -43,11 +44,8 @@ export default async function MovementsPage({
   const t = (await getDictionary(locale)).warehouses;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.movements.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.movements.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader title={t.movements.title} subtitle={t.movements.subtitle} />
 
       <DataTable
         columns={movementColumns({ showWarehouse: true })}
@@ -61,6 +59,6 @@ export default async function MovementsPage({
         filters={filterDefs}
         export={{ resource: "stock-movements" }}
       />
-    </div>
+    </Page>
   );
 }

@@ -5,6 +5,7 @@ import { WarehouseForm } from "@/modules/warehouses/components/warehouse-form";
 import { updateWarehouseAction } from "@/modules/warehouses/actions";
 import { getWarehouseById } from "@/modules/warehouses/queries";
 import { serializeWarehouseForForm } from "@/modules/warehouses/serialize";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditWarehousePage({
@@ -22,12 +23,18 @@ export default async function EditWarehousePage({
   const initial = serializeWarehouseForForm(record);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{t.editTitle}</h1>
+    <Page width="narrow">
+      <PageHeader
+        title={t.editTitle}
+        breadcrumbs={[
+          { label: initial.name, href: `/products/warehouses/${id}` },
+          { label: t.editTitle },
+        ]}
+      />
       <WarehouseForm
         action={updateWarehouseAction.bind(null, id)}
         initial={initial}
       />
-    </div>
+    </Page>
   );
 }
