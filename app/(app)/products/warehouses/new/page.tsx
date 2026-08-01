@@ -3,6 +3,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { WarehouseForm } from "@/modules/warehouses/components/warehouse-form";
 import { createWarehouseAction } from "@/modules/warehouses/actions";
 import { peekNextWarehouseRef } from "@/modules/warehouses/service";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function NewWarehousePage() {
@@ -12,9 +13,9 @@ export default async function NewWarehousePage() {
   const nextRef = await peekNextWarehouseRef();
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{t.newTitle}</h1>
+    <Page>
+      <PageHeader title={t.newTitle} />
       <WarehouseForm action={createWarehouseAction} nextRef={nextRef} />
-    </div>
+    </Page>
   );
 }

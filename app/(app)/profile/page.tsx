@@ -1,5 +1,6 @@
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { Page, PageHeader } from "@/components/layout/page";
 import {
   getMyPreferences,
   getMyProfile,
@@ -53,21 +54,21 @@ export default async function ProfilePage() {
   }).format(profile.createdAt);
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <div className="flex items-center gap-4">
-        <span
-          aria-hidden
-          className="grid size-14 shrink-0 place-items-center rounded-full bg-primary/10 text-lg font-semibold text-primary"
-        >
-          {initials(profile.name)}
-        </span>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
+    <Page>
+      <PageHeader
+        title={
+          <span className="inline-flex items-center gap-3">
+            <span
+              aria-hidden
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 text-base font-semibold text-primary"
+            >
+              {initials(profile.name)}
+            </span>
             {profile.name}
-          </h1>
-          <p className="text-sm text-muted-foreground">{profile.email}</p>
-        </div>
-      </div>
+          </span>
+        }
+        subtitle={profile.email}
+      />
 
       <Card>
         <CardHeader>
@@ -150,6 +151,6 @@ export default async function ProfilePage() {
           </div>
         </CardContent>
       </Card>
-    </div>
+    </Page>
   );
 }

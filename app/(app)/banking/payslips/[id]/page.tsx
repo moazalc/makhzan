@@ -1,6 +1,4 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
@@ -12,6 +10,14 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { payableTone } from "@/modules/invoices/status-tone";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import {
+  DetailGrid,
+  DetailRow,
+  SectionCard,
+  SummaryItem,
+  SummaryStrip,
+} from "@/components/layout/detail";
 import { guardPage } from "@/lib/rbac/guard";
 
 
@@ -47,57 +53,58 @@ export default async function PayslipDetailPage({
   const money = (v: typeof paid) => formatMoney(v, currency, locale);
 
   return (
-    <div className="space-y-6">
-      <Link
-        href="/banking/payslips"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4 rtl:rotate-180" />
-        {t.back}
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              <Link href={`/banking/employees/${payslip.employeeId}`} className="hover:underline">
-                {payslip.employee.name}
-              </Link>
-            </h1>
-            <StatusBadge {...payableTone(payslip.status)} label={t.status[payslip.status]} />
-          </div>
-          <p className="font-mono text-xs text-muted-foreground">
+    <Page>
+      <PageHeader
+        title={payslip.employee.name}
+        breadcrumbs={[{ label: payslip.ref }]}
+        badge={
+          <StatusBadge {...payableTone(payslip.status)} label={t.status[payslip.status]} />
+        }
+        meta={
+          <PageRef>
             {payslip.ref} · {payslip.period}
-          </p>
-        </div>
+          </PageRef>
+        }
+        actions={
+          canManage && payslip.status !== "PAID" ? (
+            <PaySalaryDialog
+              payslipId={payslip.id}
+              remaining={remaining.toString()}
+              advanceOutstanding={outstanding.toString()}
+              accounts={accounts}
+            />
+          ) : undefined
+        }
+      />
 
-        {canManage && payslip.status !== "PAID" && (
-          <PaySalaryDialog
-            payslipId={payslip.id}
-            remaining={remaining.toString()}
-            advanceOutstanding={outstanding.toString()}
-            accounts={accounts}
-          />
-        )}
-      </div>
+      {/* The salary side is the headline: what is owed and what is left. The
+          سلفة side below is context for the deduction, not a second total. */}
+      <SummaryStrip>
+        <SummaryItem label={b.gross} value={money(payslip.grossSalary)} />
+        <SummaryItem label={b.totalPaid} value={money(paid)} tone="success" />
+        <SummaryItem label={b.advanceDeducted} value={money(deducted)} tone="muted" />
+        <SummaryItem
+          label={b.remaining}
+          value={money(remaining)}
+          tone={remaining.isZero() ? "muted" : "warning"}
+        />
+      </SummaryStrip>
 
-      {/* Salary side */}
-      <div className="grid gap-3 rounded-lg ring-1 ring-foreground/10 p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label={b.gross} value={money(payslip.grossSalary)} strong />
-        <Stat label={b.totalPaid} value={money(paid)} />
-        <Stat label={b.advanceDeducted} value={money(deducted)} />
-        <Stat label={b.remaining} value={money(remaining)} strong />
-      </div>
+      <SectionCard title={b.advanceOutstanding}>
+        <DetailGrid columns={3}>
+          <DetailRow label={b.totalAdvances}>
+            <span className="tabular-nums">{money(totalAdvances)}</span>
+          </DetailRow>
+          <DetailRow label={b.advanceRepaid}>
+            <span className="tabular-nums">{money(advanceRepaid)}</span>
+          </DetailRow>
+          <DetailRow label={b.advanceOutstanding}>
+            <span className="font-semibold tabular-nums">{money(outstanding)}</span>
+          </DetailRow>
+        </DetailGrid>
+      </SectionCard>
 
-      {/* Advance side */}
-      <div className="grid gap-3 rounded-lg ring-1 ring-foreground/10 p-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Stat label={b.totalAdvances} value={money(totalAdvances)} />
-        <Stat label={b.advanceRepaid} value={money(advanceRepaid)} />
-        <Stat label={b.advanceOutstanding} value={money(outstanding)} strong />
-      </div>
-
-      <div>
-        <h2 className="mb-3 text-sm font-semibold">{t.payments.title}</h2>
+      <SectionCard title={t.payments.title} contentClassName="px-0">
         <DataTable
           columns={salaryPaymentColumns}
           rows={payslip.payments}
@@ -108,16 +115,7 @@ export default async function PayslipDetailPage({
           searchValue=""
           getRowId={(row) => row.id}
         />
-      </div>
-    </div>
-  );
-}
-
-function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={strong ? "text-lg font-semibold tabular-nums" : "text-lg tabular-nums"}>{value}</p>
-    </div>
+      </SectionCard>
+    </Page>
   );
 }

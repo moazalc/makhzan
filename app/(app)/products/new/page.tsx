@@ -4,6 +4,7 @@ import { ProductForm } from "@/modules/products/components/product-form";
 import { createProductAction } from "@/modules/products/actions";
 import { getCategoryTree, getManufacturerOptions } from "@/modules/products/queries";
 import { peekNextProductRef } from "@/modules/products/service";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function NewProductPage() {
@@ -18,14 +19,14 @@ export default async function NewProductPage() {
   ]);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{dict.products.newTitle}</h1>
+    <Page>
+      <PageHeader title={dict.products.newTitle} />
       <ProductForm
         action={createProductAction}
         nextRef={nextRef}
         categories={categories}
         manufacturers={manufacturers}
       />
-    </div>
+    </Page>
   );
 }

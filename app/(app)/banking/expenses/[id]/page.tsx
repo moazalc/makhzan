@@ -1,6 +1,4 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
@@ -18,6 +16,9 @@ import { LedgerHistory } from "@/modules/banking/components/ledger-history";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { payableTone } from "@/modules/invoices/status-tone";
 import { guardPage } from "@/lib/rbac/guard";
 
@@ -41,6 +42,12 @@ export default async function ExpenseDetailPage({
   const dict = await getDictionary(locale);
   const t = dict.banking.expense;
 
+  // Categories carry both names; the Arabic one is the record's primary label.
+  const categoryName =
+    locale === "ar"
+      ? expense.category.name
+      : (expense.category.nameEn ?? expense.category.name);
+
   const remaining = expense.amount.minus(expense.paidAmount);
   const isUnpaid = expense.status === "UNPAID";
   const isSettled = expense.status === "PAID";
@@ -58,34 +65,19 @@ export default async function ExpenseDetailPage({
     : undefined;
 
   return (
-    <div className="space-y-6">
-      <Link
-        href="/banking/expenses"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4 rtl:rotate-180" />
-        {dict.banking.actions.back}
-      </Link>
+    <Page>
+      <ErrorBanner>{errorMsg}</ErrorBanner>
 
-      {errorMsg && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {errorMsg}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {locale === "ar" ? expense.category.name : expense.category.nameEn ?? expense.category.name}
-            </h1>
-            <StatusBadge {...payableTone(expense.status)} label={t.status[expense.status]} />
-          </div>
-          <p className="font-mono text-xs text-muted-foreground">{expense.ref}</p>
-        </div>
-
-        {canManage && (
-          <div className="flex items-center gap-2">
+      <PageHeader
+        title={categoryName}
+        breadcrumbs={[{ label: categoryName }]}
+        badge={
+          <StatusBadge {...payableTone(expense.status)} label={t.status[expense.status]} />
+        }
+        meta={<PageRef>{expense.ref}</PageRef>}
+        actions={
+          canManage ? (
+            <>
             {isUnpaid && (
               <ExpenseDialog
                 categories={categories}
@@ -111,29 +103,35 @@ export default async function ExpenseDetailPage({
               />
             )}
             {isUnpaid && <ExpenseDeleteButton expenseId={expense.id} />}
-          </div>
-        )}
-      </div>
+            </>
+          ) : undefined
+        }
+      />
 
-      <div className="flex flex-wrap gap-x-10 gap-y-3 rounded-lg ring-1 ring-foreground/10 p-4">
-        <Stat label={t.amount} value={formatMoney(expense.amount, expense.currency, locale)} />
-        <Stat label={t.paidLabel} value={formatMoney(expense.paidAmount, expense.currency, locale)} />
-        <Stat label={t.remainingLabel} value={formatMoney(remaining, expense.currency, locale)} />
-        {expense.account && <Stat label={t.account} value={expense.account.name} />}
-      </div>
+      {/* One expense, one currency — amount/paid/remaining are commensurable. */}
+      <SummaryStrip>
+        <SummaryItem
+          label={t.amount}
+          value={formatMoney(expense.amount, expense.currency, locale)}
+        />
+        <SummaryItem
+          label={t.paidLabel}
+          value={formatMoney(expense.paidAmount, expense.currency, locale)}
+          tone="success"
+        />
+        <SummaryItem
+          label={t.remainingLabel}
+          value={formatMoney(remaining, expense.currency, locale)}
+          tone={isSettled ? "muted" : "warning"}
+        />
+        {expense.account && (
+          <SummaryItem label={t.account} value={expense.account.name} tone="muted" />
+        )}
+      </SummaryStrip>
 
       {expense.note && <p className="text-sm text-muted-foreground">{expense.note}</p>}
 
       <LedgerHistory rows={ledger} locale={locale} />
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
-    </div>
+    </Page>
   );
 }

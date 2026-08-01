@@ -3,6 +3,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { createAccountAction } from "@/modules/banking/actions";
 import { peekNextAccountRef } from "@/modules/banking/service";
 import { AccountForm } from "@/modules/banking/components/account-form";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function NewAccountPage() {
@@ -12,9 +13,9 @@ export default async function NewAccountPage() {
   const t = (await getDictionary(locale)).banking;
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{t.newTitle}</h1>
+    <Page>
+      <PageHeader title={t.newTitle} />
       <AccountForm action={createAccountAction} nextRef={nextRef} />
-    </div>
+    </Page>
   );
 }

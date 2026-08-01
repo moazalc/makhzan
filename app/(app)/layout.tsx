@@ -2,8 +2,10 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { getTheme } from "@/lib/theme/theme";
+import { getSidebarState } from "@/lib/nav/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { Sidebar } from "@/components/layout/sidebar";
+import { NavProvider } from "@/components/layout/nav-state";
 
 // The authenticated shell. proxy.ts does the cheap optimistic redirect; this is
 // the authoritative session check. Renders the persistent topbar + contextual
@@ -19,7 +21,10 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  const theme = await getTheme();
+  const [theme, sidebarState] = await Promise.all([
+    getTheme(),
+    getSidebarState(),
+  ]);
   const account = { name: user.name, email: user.email };
   // Serializable access snapshot for the client nav (Sets don't cross the RSC
   // boundary). Security is enforced server-side; this only shapes the UI.
@@ -29,15 +34,19 @@ export default async function AppLayout({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <Topbar user={account} access={access} theme={theme} />
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* useSearchParams (filtered nav links) needs a Suspense boundary. */}
-        <Suspense>
-          <Sidebar access={access} />
-        </Suspense>
-        <main className="flex-1 overflow-auto p-6">{children}</main>
-      </div>
-    </div>
+    // useSearchParams (filtered nav links, drawer auto-close) needs a Suspense
+    // boundary, and NavProvider shares the sidebar's open/collapsed state
+    // between the topbar controls and the sidebar itself.
+    <Suspense>
+      <NavProvider initialState={sidebarState}>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <Topbar user={account} access={access} theme={theme} />
+          <div className="flex min-h-0 flex-1 overflow-hidden">
+            <Sidebar access={access} />
+            <main className="flex-1 overflow-auto p-4 sm:p-6">{children}</main>
+          </div>
+        </div>
+      </NavProvider>
+    </Suspense>
   );
 }

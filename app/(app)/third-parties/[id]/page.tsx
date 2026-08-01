@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import type { Dictionary } from "@/lib/i18n/dictionaries";
 import { countryName } from "@/lib/countries";
 import { getThirdPartyById } from "@/modules/third-parties/queries";
 import {
@@ -14,12 +13,16 @@ import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { ConfirmAction } from "@/components/ui/confirm-action";
+import { Page, PageHeader, PageRef } from "@/components/layout/page";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  DetailColumns,
+  DetailGrid,
+  DetailRow,
+  DetailValue,
+  SectionCard,
+} from "@/components/layout/detail";
 import { cn } from "@/lib/utils";
 import { EntityActivity } from "@/modules/audit/components/entity-activity";
 import { guardPage } from "@/lib/rbac/guard";
@@ -42,143 +45,132 @@ export default async function ThirdPartyDetailPage({
   const dict = await getDictionary(locale);
   const t = dict.thirdParties;
   const displayName = record.displayName ?? record.name;
+  const archived = record.status === "ARCHIVED";
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <Link
-        href="/third-parties"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4 rtl:rotate-180" />
-        {t.actions.back}
-      </Link>
+    // No summary strip: a third party carries no figures worth a KPI band, and
+    // a strip of kind/currency would be decoration. Balances live in banking.
+    <Page>
+      <PageHeader
+        title={displayName}
+        breadcrumbs={[{ label: displayName }]}
+        badge={
+          <StatusBadge
+            tone={archived ? "neutral" : "success"}
+            label={archived ? t.status.archived : t.status.active}
+            strike={archived}
+          />
+        }
+        meta={<PageRef>{record.code}</PageRef>}
+        actions={
+          <>
+            {canEdit && (
+              <Link
+                href={`/third-parties/${record.id}/edit`}
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+              >
+                <Pencil />
+                {t.actions.edit}
+              </Link>
+            )}
+            {canArchive && !archived && (
+              <ConfirmAction
+                action={archiveThirdPartyAction.bind(null, record.id)}
+                tone="destructive"
+                title={dict.common.archiveTitle}
+                body={dict.common.archiveBody}
+                confirmLabel={t.actions.archive}
+              >
+                <Button variant="outline" size="sm">
+                  {t.actions.archive}
+                </Button>
+              </ConfirmAction>
+            )}
+            {canArchive && archived && (
+              <form action={restoreThirdPartyAction.bind(null, record.id)}>
+                <Button type="submit" size="sm">
+                  {t.actions.restore}
+                </Button>
+              </form>
+            )}
+          </>
+        }
+      />
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">{displayName}</h1>
-            <Badge variant={record.status === "ACTIVE" ? "secondary" : "outline"}>
-              {record.status === "ACTIVE" ? t.status.active : t.status.archived}
-            </Badge>
-          </div>
-          <p className="font-mono text-xs text-muted-foreground">{record.code}</p>
-        </div>
+      <DetailColumns
+        main={
+          <>
+            <SectionCard title={t.sections.identity}>
+              <DetailGrid>
+                <DetailRow label={t.fields.kind}>
+                  {record.kind === "COMPANY" ? t.kind.company : t.kind.individual}
+                </DetailRow>
+                <DetailRow label={t.fields.roles}>
+                  <span className="flex gap-1">
+                    {record.isCustomer && <Badge>{t.role.customer}</Badge>}
+                    {record.isVendor && (
+                      <Badge variant="outline">{t.role.vendor}</Badge>
+                    )}
+                  </span>
+                </DetailRow>
+                <DetailValue label={t.fields.name} value={record.name} />
+                <DetailValue label={t.fields.currency} value={record.currency} />
+              </DetailGrid>
+            </SectionCard>
 
-        <div className="flex items-center gap-2">
-          {canEdit && (
-            <Link
-              href={`/third-parties/${record.id}/edit`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              <Pencil />
-              {t.actions.edit}
-            </Link>
-          )}
-          {canArchive && record.status === "ACTIVE" && (
-            <form action={archiveThirdPartyAction.bind(null, record.id)}>
-              <Button type="submit" variant="destructive" size="sm">
-                {t.actions.archive}
-              </Button>
-            </form>
-          )}
-          {canArchive && record.status === "ARCHIVED" && (
-            <form action={restoreThirdPartyAction.bind(null, record.id)}>
-              <Button type="submit" variant="outline" size="sm">
-                {t.actions.restore}
-              </Button>
-            </form>
-          )}
-        </div>
-      </div>
+            <SectionCard title={t.sections.contact}>
+              <DetailGrid>
+                <DetailValue label={t.fields.email} value={record.email} />
+                <DetailValue label={t.fields.phone} value={record.phone} />
+                <DetailValue label={t.fields.mobile} value={record.mobile} />
+                <DetailValue label={t.fields.website} value={record.website} />
+              </DetailGrid>
+            </SectionCard>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.sections.identity}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-            <Row label={t.fields.kind}>
-              {record.kind === "COMPANY" ? t.kind.company : t.kind.individual}
-            </Row>
-            <Row label={t.fields.roles}>
-              <span className="flex gap-1">
-                {record.isCustomer && <Badge>{t.role.customer}</Badge>}
-                {record.isVendor && <Badge variant="outline">{t.role.vendor}</Badge>}
-              </span>
-            </Row>
-            <Value label={t.fields.name} value={record.name} dict={dict} />
-            <Value label={t.fields.currency} value={record.currency} dict={dict} />
-          </dl>
-        </CardContent>
-      </Card>
+            <SectionCard title={t.sections.address}>
+              <DetailGrid>
+                <DetailValue
+                  label={t.fields.addressLine1}
+                  value={record.addressLine1}
+                />
+                <DetailValue
+                  label={t.fields.addressLine2}
+                  value={record.addressLine2}
+                />
+                <DetailValue label={t.fields.city} value={record.city} />
+                <DetailValue label={t.fields.state} value={record.state} />
+                <DetailValue
+                  label={t.fields.postalCode}
+                  value={record.postalCode}
+                />
+                <DetailValue
+                  label={t.fields.country}
+                  value={countryName(record.country, locale) || null}
+                />
+              </DetailGrid>
+            </SectionCard>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.sections.contact}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-            <Value label={t.fields.email} value={record.email} dict={dict} />
-            <Value label={t.fields.phone} value={record.phone} dict={dict} />
-            <Value label={t.fields.mobile} value={record.mobile} dict={dict} />
-            <Value label={t.fields.website} value={record.website} dict={dict} />
-          </dl>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.sections.address}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-            <Value label={t.fields.addressLine1} value={record.addressLine1} dict={dict} />
-            <Value label={t.fields.addressLine2} value={record.addressLine2} dict={dict} />
-            <Value label={t.fields.city} value={record.city} dict={dict} />
-            <Value label={t.fields.state} value={record.state} dict={dict} />
-            <Value label={t.fields.postalCode} value={record.postalCode} dict={dict} />
-            <Value label={t.fields.country} value={countryName(record.country, locale) || null} dict={dict} />
-          </dl>
-        </CardContent>
-      </Card>
-
-      {(record.notePublic || record.notePrivate) && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t.sections.notes}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-              <Value label={t.fields.notePublic} value={record.notePublic} dict={dict} />
-              <Value label={t.fields.notePrivate} value={record.notePrivate} dict={dict} />
-            </dl>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Renders itself away for a viewer without `audit:read`. */}
-      <EntityActivity entityType="ThirdParty" entityId={record.id} />
-    </div>
+            {(record.notePublic || record.notePrivate) && (
+              <SectionCard title={t.sections.notes}>
+                <DetailGrid columns={1}>
+                  <DetailValue
+                    label={t.fields.notePublic}
+                    value={record.notePublic}
+                  />
+                  <DetailValue
+                    label={t.fields.notePrivate}
+                    value={record.notePrivate}
+                  />
+                </DetailGrid>
+              </SectionCard>
+            )}
+          </>
+        }
+        aside={
+          // Renders itself away for a viewer without `audit:read`.
+          <EntityActivity entityType="ThirdParty" entityId={record.id} />
+        }
+      />
+    </Page>
   );
-}
-
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm">{children}</dd>
-    </div>
-  );
-}
-
-function Value({
-  label,
-  value,
-  dict,
-}: {
-  label: string;
-  value: string | null;
-  dict: Dictionary;
-}) {
-  return <Row label={label}>{value || dict.thirdParties.noValue}</Row>;
 }

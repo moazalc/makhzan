@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Plus, Trash2, Search } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -124,9 +125,7 @@ export function TransferBuilder({
       <input type="hidden" name="payload" value={payload} />
 
       {formError && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
+        <ErrorBanner>{formError}</ErrorBanner>
       )}
 
       {/* Route: from → to */}

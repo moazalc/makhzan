@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { toast } from "@/components/ui/toast";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import {
   Dialog,
   DialogTrigger,
@@ -57,9 +58,7 @@ export function VendorInvoiceValidateDialog({ invoiceId }: { invoiceId: string }
 
         <form action={formAction} className="space-y-4">
           {formError && (
-            <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {formError}
-            </p>
+            <ErrorBanner>{formError}</ErrorBanner>
           )}
 
           <p className="text-sm text-muted-foreground">{t.hint}</p>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, FileText, MoreHorizontal, Pencil, Printer, Truck, Undo2 } from "lucide-react";
+import { FileText, MoreHorizontal, Pencil, Printer, Truck, Undo2 } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
@@ -29,6 +29,8 @@ import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { paymentDocTone } from "@/modules/invoices/status-tone";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -170,22 +172,17 @@ export default async function InvoiceDetailPage({
     new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
 
   return (
-    <div className="space-y-6">
-      <Link
-        href={isCreditNote ? "/invoices/credit-notes" : "/invoices"}
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4 rtl:rotate-180" />
-        {dict.invoices.actions.back}
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {invoice.number ?? (isCreditNote ? dict.invoices.creditNote.title : t.title)} ·{" "}
-              {invoice.customer.name}
-            </h1>
+    <Page>
+      <PageHeader
+        title={
+          <>
+            {invoice.number ?? (isCreditNote ? dict.invoices.creditNote.title : t.title)} ·{" "}
+            {invoice.customer.name}
+          </>
+        }
+        breadcrumbs={[{ label: invoice.number ?? invoice.ref }]}
+        badge={
+          <>
             <StatusBadge
               {...paymentDocTone(displayStatus)}
               label={dict.invoices.list.status[displayStatus]}
@@ -208,9 +205,11 @@ export default async function InvoiceDetailPage({
             ) : (
               !isDraft && <Badge variant="outline">{t.notDelivered}</Badge>
             )}
-          </div>
-          <p className="font-mono text-xs text-muted-foreground">
-            {invoice.ref}
+          </>
+        }
+        meta={
+          <PageRef>
+            {invoice.ref} · {dateFmt(invoice.date)}
             {/* On a credit note, the document it reverses is the thing you
                 actually want to click through to. */}
             {invoice.credits && (
@@ -222,10 +221,10 @@ export default async function InvoiceDetailPage({
                 </Link>
               </>
             )}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
+          </PageRef>
+        }
+        actions={
+          <>
           {/* Not an action — a view switch. Only on a document that isn't
               already in base, since otherwise there is nothing to switch to. */}
           {view.crossCurrency && (
@@ -343,39 +342,58 @@ export default async function InvoiceDetailPage({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      <div className="flex flex-wrap gap-x-10 gap-y-3 rounded-lg ring-1 ring-foreground/10 p-4">
-        <Stat label={t.customer} value={invoice.customer.name} />
-        <Stat label={t.date} value={dateFmt(invoice.date)} />
+      {/* Customer and date moved into the header — the customer was being
+          stated twice, once in the title and again as a stat. What is left is
+          the money, in the order it is read: subtotal → tax → total → settled. */}
+      <SummaryStrip>
         {/* Only when there IS a header discount — the row is derived, so it
             states the money the percentage actually took off the lines. */}
         {docDiscount.greaterThan(0) && (
-          <Stat
+          <SummaryItem
             label={`${t.discount} (${invoice.discountPct.toString()}%)`}
             value={`−${money(docDiscount)}`}
+            tone="muted"
           />
         )}
-        <Stat label={t.subtotal} value={stated(headline.subtotal)} />
-        <Stat label={t.tax} value={stated(headline.tax)} />
-        <Stat label={t.total} value={stated(headline.total)} />
+        <SummaryItem label={t.subtotal} value={stated(headline.subtotal)} tone="muted" />
+        <SummaryItem label={t.tax} value={stated(headline.tax)} tone="muted" />
+        <SummaryItem label={t.total} value={stated(headline.total)} />
         {!isCreditNote && (
           <>
-            <Stat label={t.paid} value={stated(headline.paid)} />
+            <SummaryItem label={t.paid} value={stated(headline.paid)} tone="success" />
             {credited > 0 && (
-              <Stat label={dict.invoices.creditNote.credited} value={stated(headline.credited)} />
+              <SummaryItem
+                label={dict.invoices.creditNote.credited}
+                value={stated(headline.credited)}
+                tone="muted"
+              />
             )}
-            <Stat label={t.remaining} value={stated(headline.remaining)} />
+            <SummaryItem
+              label={t.remaining}
+              value={stated(headline.remaining)}
+              tone={remaining.isZero() ? "muted" : "warning"}
+            />
           </>
         )}
         {isCreditNote && invoice.direction === "SALE" && (
           <>
             {n(invoice.refundedAmount) > 0 && (
-              <Stat label={dict.invoices.creditNote.refunded} value={stated(headline.refunded)} />
+              <SummaryItem
+                label={dict.invoices.creditNote.refunded}
+                value={stated(headline.refunded)}
+                tone="muted"
+              />
             )}
             {Number(refundable) > 0 && (
-              <Stat label={dict.invoices.creditNote.owedToCustomer} value={money(refundable)} />
+              <SummaryItem
+                label={dict.invoices.creditNote.owedToCustomer}
+                value={money(refundable)}
+                tone="warning"
+              />
             )}
           </>
         )}
@@ -383,12 +401,13 @@ export default async function InvoiceDetailPage({
             same courtesy the goods receipt pays, so the figures can be walked
             back to the document's own currency by hand. */}
         {view.showBase && (
-          <Stat
+          <SummaryItem
             label={`${dict.common.rate} (${invoice.currency} → ${view.base})`}
             value={`×${formatNumber(view.rate, locale, { maximumFractionDigits: 6 })}`}
+            tone="muted"
           />
         )}
-      </div>
+      </SummaryStrip>
 
       {view.showBase && (
         <p className="text-xs text-muted-foreground">{dict.common.baseViewNote}</p>
@@ -455,15 +474,6 @@ export default async function InvoiceDetailPage({
       )}
 
       {invoice.note && <p className="text-sm text-muted-foreground">{invoice.note}</p>}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
-    </div>
+    </Page>
   );
 }

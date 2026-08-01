@@ -9,6 +9,7 @@ import {
   dateBounds,
 } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { buttonVariants } from "@/components/ui/button";
 import { getLoans } from "@/modules/banking/queries";
 import { LOAN_SORTABLE } from "@/modules/banking/service";
@@ -46,11 +47,19 @@ export default async function LoansPage({
   const t = (await getDictionary(locale)).banking.loan;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={t.title}
+        subtitle={t.subtitle}
+        actions={
+          canManage ? (
+            <Link href="/banking/loans/new" className={cn(buttonVariants({ size: "sm" }))}>
+              <Plus />
+              {t.new}
+            </Link>
+          ) : undefined
+        }
+      />
 
       <DataTable
         columns={loanColumns}
@@ -64,15 +73,7 @@ export default async function LoansPage({
         getRowHref={(row) => `/banking/loans/${row.id}`}
         filters={loanFilters}
         export={{ resource: "loans" }}
-        toolbar={
-          canManage ? (
-            <Link href="/banking/loans/new" className={cn(buttonVariants({ size: "sm" }))}>
-              <Plus />
-              {t.new}
-            </Link>
-          ) : undefined
-        }
       />
-    </div>
+    </Page>
   );
 }

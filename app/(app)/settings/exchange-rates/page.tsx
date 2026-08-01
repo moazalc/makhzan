@@ -2,6 +2,7 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { getBaseCurrency } from "@/lib/fx";
 import { formatNumber } from "@/lib/format";
@@ -28,13 +29,8 @@ export default async function ExchangeRatesPage() {
   const t = dict.money.rates;
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t.subtitle.replace("{base}", base)}
-        </p>
-      </div>
+    <Page>
+      <PageHeader title={t.title} subtitle={t.subtitle.replace("{base}", base)} />
 
       {/* Today's rate per currency. A currency with no rate is shown, not
           hidden — the gap is what makes a purchase order in it fail. */}
@@ -82,6 +78,6 @@ export default async function ExchangeRatesPage() {
           emptyLabel={t.empty}
         />
       </section>
-    </div>
+    </Page>
   );
 }

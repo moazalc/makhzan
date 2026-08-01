@@ -1,6 +1,4 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import {
@@ -9,6 +7,7 @@ import {
   getWarehouseStockForProducts,
 } from "@/modules/invoices/queries";
 import { CreditNoteBuilder } from "@/modules/invoices/components/credit-note-builder";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 // Record a credit note the VENDOR issued us — goods sent back, or an overcharge
@@ -38,21 +37,11 @@ export default async function CreditVendorInvoicePage({
   const t = dict.invoices.creditNote;
 
   return (
-    <div className="space-y-6">
-      <Link
-        href={`/invoices/purchases/${id}`}
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4 rtl:rotate-180" />
-        {dict.purchases.actions.back}
-      </Link>
-
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.titlePurchase}</h1>
-        <p className="text-sm text-muted-foreground">
-          {t.subtitlePurchase} · {invoice.vendorRef ?? invoice.ref} · {invoice.customer.name}
-        </p>
-      </div>
+    <Page width="full">
+      <PageHeader
+        title={t.titlePurchase}
+        subtitle={`{t.subtitlePurchase} · {invoice.vendorRef ?? invoice.ref} · {invoice.customer.name}`}
+      />
 
       <CreditNoteBuilder
         invoiceId={invoice.id}
@@ -61,6 +50,6 @@ export default async function CreditVendorInvoicePage({
         lines={lines}
         warehouses={warehouses}
       />
-    </div>
+    </Page>
   );
 }

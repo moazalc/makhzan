@@ -12,6 +12,7 @@ import {
   ReceiptBuilder,
   type ReceiptProduct,
 } from "@/modules/invoices/components/receipt-builder";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ReceivePurchaseOrderPage({
@@ -72,13 +73,15 @@ export default async function ReceivePurchaseOrderPage({
   const warnLanded = !!landed && landed.rows.length === 0 && !landed.locked;
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t.title} · {order.ref}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title=
+          <>
+            {t.title} · {order.ref}
+          </>
+        
+        subtitle={t.subtitle}
+      />
 
       <ReceiptBuilder
         orderId={order.id}
@@ -88,6 +91,6 @@ export default async function ReceivePurchaseOrderPage({
         warnLanded={warnLanded}
         landedCostsHref={`/invoices/purchases/${invoiceId}/landed-costs/new`}
       />
-    </div>
+    </Page>
   );
 }

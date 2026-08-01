@@ -38,12 +38,14 @@ export function SortableHeader({
       type="button"
       onClick={toggle}
       className={cn(
-        "-mx-1 inline-flex items-center gap-1 rounded-sm px-1 py-0.5 font-medium hover:text-foreground",
+        // Inherits the header cell's weight and size rather than setting its
+        // own — a sortable column must not read as a lighter one.
+        "-mx-1 inline-flex items-center gap-1.5 rounded-sm px-1 py-0.5 hover:text-primary",
         align === "end" && "flex-row-reverse",
       )}
     >
       <span>{label}</span>
-      <Icon className={cn("size-3.5", !active && "opacity-40")} />
+      <Icon className={cn("size-4 shrink-0", !active && "opacity-45")} />
     </button>
   );
 }

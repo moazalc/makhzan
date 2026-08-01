@@ -7,6 +7,7 @@ import {
   dateBounds,
 } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { getGoodsReceipts } from "@/modules/invoices/queries";
 import { receiptFilters } from "@/modules/invoices/filters";
 import type { ReceiptStatus } from "@/lib/generated/prisma/client";
@@ -41,11 +42,11 @@ export default async function GoodsReceiptsPage({
   const t = (await getDictionary(locale)).purchases.receipts;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={t.title}
+        subtitle={t.subtitle}
+      />
 
       <DataTable
         columns={receiptColumns}
@@ -59,6 +60,6 @@ export default async function GoodsReceiptsPage({
         getRowHref={(row) => `/invoices/purchases/receipts/${row.id}`}
         filters={receiptFilters}
       />
-    </div>
+    </Page>
   );
 }

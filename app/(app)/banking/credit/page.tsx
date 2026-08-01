@@ -2,6 +2,7 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { getCreditBalances } from "@/modules/banking/queries";
 import { creditColumns } from "@/modules/banking/credit-columns";
 import { guardPage } from "@/lib/rbac/guard";
@@ -21,11 +22,11 @@ export default async function CreditPage({
   const t = (await getDictionary(locale)).banking.credit;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={t.title}
+        subtitle={t.subtitle}
+      />
 
       <DataTable
         columns={creditColumns}
@@ -39,6 +40,6 @@ export default async function CreditPage({
         getRowHref={(row) => `/third-parties/${row.counterparty.id}`}
         export={{ resource: "credit-balances" }}
       />
-    </div>
+    </Page>
   );
 }

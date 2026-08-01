@@ -2,6 +2,7 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { LanguageToggle } from "@/components/language-toggle";
 import { EntityActivity } from "@/modules/audit/components/entity-activity";
@@ -28,11 +29,8 @@ export default async function PreferencesPage() {
   const t = dict.settings.preferences;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader title={t.title} subtitle={t.subtitle} />
 
       {/* The language toggle moved here from the old /settings card. It switches
           THIS session only (a cookie); the form below sets the default for
@@ -55,6 +53,6 @@ export default async function PreferencesPage() {
 
       {/* Renders itself away for a viewer without `audit:read`. */}
       <EntityActivity entityType="AppSettings" entityId="app" />
-    </div>
+    </Page>
   );
 }

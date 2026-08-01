@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import {
+  FormActions,
+  FormError,
+} from "@/components/layout/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -51,12 +55,8 @@ export function UserForm({
   const formError = err("_form");
 
   return (
-    <form action={formAction} className="max-w-lg space-y-6">
-      {formError && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
-      )}
+    <form action={formAction} className="space-y-6">
+      <FormError>{formError}</FormError>
 
       <Field id="name" label={t.fields.name} error={err("name")}>
         <Input id="name" name="name" defaultValue={initial?.name ?? ""} required />
@@ -115,17 +115,17 @@ export function UserForm({
         </Label>
       )}
 
-      <div className="flex gap-3">
-        <Button type="submit" disabled={pending}>
-          {dict.common.save}
-        </Button>
+      <FormActions>
         <Link
           href="/settings/users"
           className={cn(buttonVariants({ variant: "outline" }))}
         >
           {dict.common.cancel}
         </Link>
-      </div>
+        <Button type="submit" disabled={pending}>
+          {dict.common.save}
+        </Button>
+      </FormActions>
     </form>
   );
 }

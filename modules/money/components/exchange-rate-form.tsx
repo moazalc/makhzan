@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -46,9 +47,7 @@ export function ExchangeRateForm({
   return (
     <form action={formAction} className="space-y-4" key={state.ok ? "saved" : "editing"}>
       {formError && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
+        <ErrorBanner>{formError}</ErrorBanner>
       )}
       {state.ok && (
         <p className="rounded-md border bg-muted px-3 py-2 text-sm text-success">{t.saved}</p>

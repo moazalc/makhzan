@@ -4,6 +4,11 @@ import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  FormActions,
+  FormError,
+  FormGrid,
+} from "@/components/layout/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RateField } from "@/components/ui/rate-field";
@@ -64,14 +69,10 @@ export function TransferForm({
   const formError = err("_form");
 
   return (
-    <form action={formAction} className="max-w-2xl space-y-6">
-      {formError && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
-      )}
+    <form action={formAction} className="space-y-6">
+      <FormError>{formError}</FormError>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <FormGrid>
         <div className="space-y-2">
           <Label htmlFor="fromAccountId">{t.transfer.from}</Label>
           <Select
@@ -105,9 +106,9 @@ export function TransferForm({
             <p className="text-sm text-destructive">{err("toAccountId")}</p>
           )}
         </div>
-      </div>
+      </FormGrid>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <FormGrid>
         <div className="space-y-2">
           <Label htmlFor="fromAmount">
             {t.transfer.amount}
@@ -140,28 +141,28 @@ export function TransferForm({
           onValueChange={setRate}
           error={err("rate")}
         />
-      </div>
+      </FormGrid>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <FormGrid>
         <div className="space-y-2">
           <Label htmlFor="date">{t.transfer.date}</Label>
           <Input id="date" name="date" type="date" />
         </div>
-      </div>
+      </FormGrid>
 
       <div className="space-y-2">
         <Label htmlFor="note">{t.transfer.note}</Label>
         <Textarea id="note" name="note" rows={2} />
       </div>
 
-      <div className="flex gap-3">
+      <FormActions>
         <Button type="submit" disabled={pending}>
           {t.transfer.submit}
         </Button>
         <Link href="/banking/transfers" className={cn(buttonVariants({ variant: "outline" }))}>
           {dict.common.cancel}
         </Link>
-      </div>
+      </FormActions>
     </form>
   );
 }

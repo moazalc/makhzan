@@ -4,6 +4,11 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  FormActions,
+  FormError,
+  FormGrid,
+} from "@/components/layout/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -41,14 +46,10 @@ export function LoanForm({
   const formError = err("_form");
 
   return (
-    <form action={formAction} className="max-w-2xl space-y-6">
-      {formError && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
-      )}
+    <form action={formAction} className="space-y-6">
+      <FormError>{formError}</FormError>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <FormGrid>
         <div className="space-y-2">
           <Label htmlFor="counterpartyId">{t.loan.counterparty}</Label>
           <Select id="counterpartyId" name="counterpartyId" defaultValue="">
@@ -95,7 +96,7 @@ export function LoanForm({
             <p className="text-sm text-destructive">{err("principal")}</p>
           )}
         </div>
-      </div>
+      </FormGrid>
 
       <div className="space-y-2">
         <Label htmlFor="accountId">{t.loan.account}</Label>
@@ -110,26 +111,26 @@ export function LoanForm({
         <p className="text-xs text-muted-foreground">{t.loan.accountHint}</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <FormGrid>
         <div className="space-y-2">
           <Label htmlFor="date">{t.loan.date}</Label>
           <Input id="date" name="date" type="date" />
         </div>
-      </div>
+      </FormGrid>
 
       <div className="space-y-2">
         <Label htmlFor="note">{t.loan.note}</Label>
         <Textarea id="note" name="note" rows={2} />
       </div>
 
-      <div className="flex gap-3">
+      <FormActions>
         <Button type="submit" disabled={pending}>
           {t.loan.submit}
         </Button>
         <Link href="/banking/loans" className={cn(buttonVariants({ variant: "outline" }))}>
           {dict.common.cancel}
         </Link>
-      </div>
+      </FormActions>
     </form>
   );
 }

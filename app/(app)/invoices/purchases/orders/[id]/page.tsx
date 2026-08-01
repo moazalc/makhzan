@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
@@ -9,6 +8,8 @@ import { PurchaseOrderActions } from "@/modules/invoices/components/purchase-ord
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { orderTone } from "@/modules/invoices/status-tone";
 import { guardPage } from "@/lib/rbac/guard";
 
@@ -54,29 +55,25 @@ export default async function PurchaseOrderDetailPage({
   const progress = !anyReceived ? "none" : outstanding ? "partial" : "full";
 
   return (
-    <div className="space-y-6">
-      <Link
-        href="/invoices/purchases/orders"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4 rtl:rotate-180" />
-        {dict.purchases.actions.back}
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {t.title} · {order.customer.name}
-            </h1>
+    <Page width="full">
+      <PageHeader
+        title=
+          <>
+            {t.title} · {order.customer.name}
+          </>
+        
+        breadcrumbs={[{ label: order.ref }]}
+        badge={
+          <>
             <StatusBadge
               {...orderTone(order.status)}
               label={dict.purchases.orders.status[order.status]}
             />
-          </div>
-          <p className="font-mono text-xs text-muted-foreground">{order.ref}</p>
-        </div>
-
+          </>
+        }
+        meta={<PageRef>{order.ref}</PageRef>}
+        actions={
+          <>
         {canUpdate && (
           <PurchaseOrderActions
             orderId={order.id}
@@ -84,26 +81,28 @@ export default async function PurchaseOrderDetailPage({
             invoiceId={order.invoice?.id ?? null}
           />
         )}
-      </div>
+          </>
+        }
+      />
 
-      <div className="flex flex-wrap gap-x-10 gap-y-3 rounded-lg ring-1 ring-foreground/10 p-4">
-        <Stat label={t.vendor} value={order.customer.name} />
-        <Stat
+      <SummaryStrip>
+        <SummaryItem label={t.vendor} value={order.customer.name} />
+        <SummaryItem
           label={t.date}
           value={new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(order.date)}
         />
         {docDiscountPct > 0 && (
           <>
-            <Stat label={t.linesTotal} value={formatMoney(gross, order.currency, locale)} />
-            <Stat
+            <SummaryItem label={t.linesTotal} value={formatMoney(gross, order.currency, locale)} />
+            <SummaryItem
               label={`${t.discount} (${docDiscountPct}%)`}
               value={`−${formatMoney(gross - grand, order.currency, locale)}`}
             />
           </>
         )}
-        <Stat label={t.total} value={formatMoney(grand, order.currency, locale)} />
-        <Stat label={t.received} value={t.progress[progress]} />
-      </div>
+        <SummaryItem label={t.total} value={formatMoney(grand, order.currency, locale)} />
+        <SummaryItem label={t.received} value={t.progress[progress]} />
+      </SummaryStrip>
 
       {/* Instalments so far — a short-shipped PO accumulates several. */}
       {order.receipts.length > 0 && (
@@ -133,23 +132,23 @@ export default async function PurchaseOrderDetailPage({
 
       {/* Per-product outstanding, so a partly-received PO shows what's still owed. */}
       {anyReceived && (
-        <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/60 text-muted-foreground">
+        <div className="overflow-x-auto rounded-lg bg-card ring-1 ring-border">
+          <table className="data-grid w-full text-base">
+            <thead className="bg-muted text-foreground">
               <tr>
-                <th className="px-3 py-2 text-start font-medium">{t.cols.product}</th>
-                <th className="px-3 py-2 text-end font-medium">{t.cols.ordered}</th>
-                <th className="px-3 py-2 text-end font-medium">{t.cols.receivedQty}</th>
-                <th className="px-3 py-2 text-end font-medium">{t.cols.outstanding}</th>
+                <th className="px-4 py-3 text-start text-base font-semibold">{t.cols.product}</th>
+                <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.ordered}</th>
+                <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.receivedQty}</th>
+                <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.outstanding}</th>
               </tr>
             </thead>
             <tbody>
               {receivables.map((r) => (
-                <tr key={r.productId} className="border-t border-foreground/5">
-                  <td className="px-3 py-2">{r.label}</td>
-                  <td className="px-3 py-2 text-end tabular-nums">{Number(r.ordered)}</td>
-                  <td className="px-3 py-2 text-end tabular-nums">{Number(r.received)}</td>
-                  <td className="px-3 py-2 text-end tabular-nums">{Number(r.remaining)}</td>
+                <tr key={r.productId} className="border-t border-border">
+                  <td className="px-4 py-3.5">{r.label}</td>
+                  <td className="px-4 py-3.5 text-end tabular-nums">{Number(r.ordered)}</td>
+                  <td className="px-4 py-3.5 text-end tabular-nums">{Number(r.received)}</td>
+                  <td className="px-4 py-3.5 text-end tabular-nums">{Number(r.remaining)}</td>
                 </tr>
               ))}
             </tbody>
@@ -157,29 +156,29 @@ export default async function PurchaseOrderDetailPage({
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/60 text-muted-foreground">
+      <div className="overflow-x-auto rounded-lg bg-card ring-1 ring-border">
+        <table className="data-grid w-full text-base">
+          <thead className="bg-muted text-foreground">
             <tr>
-              <th className="px-3 py-2 text-start font-medium">{t.cols.product}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.qty}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.price}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.discount}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.tax}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.total}</th>
+              <th className="px-4 py-3 text-start text-base font-semibold">{t.cols.product}</th>
+              <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.qty}</th>
+              <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.price}</th>
+              <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.discount}</th>
+              <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.tax}</th>
+              <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.total}</th>
             </tr>
           </thead>
           <tbody>
             {order.lines.map((l) => (
-              <tr key={l.id} className="border-t border-foreground/5">
-                <td className="px-3 py-2">{l.description}</td>
-                <td className="px-3 py-2 text-end tabular-nums">{n(l.quantity)}</td>
-                <td className="px-3 py-2 text-end tabular-nums">
+              <tr key={l.id} className="border-t border-border">
+                <td className="px-4 py-3.5">{l.description}</td>
+                <td className="px-4 py-3.5 text-end tabular-nums">{n(l.quantity)}</td>
+                <td className="px-4 py-3.5 text-end tabular-nums">
                   {formatMoney(l.unitPrice, order.currency, locale)}
                 </td>
-                <td className="px-3 py-2 text-end tabular-nums">{n(l.discountPct)}%</td>
-                <td className="px-3 py-2 text-end tabular-nums">{n(l.taxRate)}%</td>
-                <td className="px-3 py-2 text-end tabular-nums">
+                <td className="px-4 py-3.5 text-end tabular-nums">{n(l.discountPct)}%</td>
+                <td className="px-4 py-3.5 text-end tabular-nums">{n(l.taxRate)}%</td>
+                <td className="px-4 py-3.5 text-end tabular-nums">
                   {formatMoney(
                     lineTotal(n(l.quantity), n(l.unitPrice), n(l.discountPct), n(l.taxRate), docDiscountPct),
                     order.currency,
@@ -193,15 +192,7 @@ export default async function PurchaseOrderDetailPage({
       </div>
 
       {order.note && <p className="text-sm text-muted-foreground">{order.note}</p>}
-    </div>
+    </Page>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
-    </div>
-  );
-}

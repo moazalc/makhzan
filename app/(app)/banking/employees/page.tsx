@@ -5,6 +5,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import { parseFilters } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { buttonVariants } from "@/components/ui/button";
 import { getEmployees } from "@/modules/banking/queries";
 import { EMPLOYEE_SORTABLE, type EmployeeStatusFilter } from "@/modules/banking/service";
@@ -39,19 +40,22 @@ export default async function EmployeesPage({
   const t = (await getDictionary(locale)).banking.employee;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-          <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-        </div>
-        {canManage && (
-          <Link href="/banking/employees/new" className={cn(buttonVariants({ size: "sm" }))}>
-            <Plus />
-            {t.new}
-          </Link>
-        )}
-      </div>
+    <Page>
+      <PageHeader
+        title={t.title}
+        subtitle={t.subtitle}
+        actions={
+          canManage ? (
+            <Link
+              href="/banking/employees/new"
+              className={cn(buttonVariants({ size: "sm" }))}
+            >
+              <Plus />
+              {t.new}
+            </Link>
+          ) : undefined
+        }
+      />
 
       <DataTable
         columns={employeeColumns}
@@ -65,6 +69,6 @@ export default async function EmployeesPage({
         getRowHref={(row) => `/banking/employees/${row.id}`}
         filters={employeeFilters}
       />
-    </div>
+    </Page>
   );
 }

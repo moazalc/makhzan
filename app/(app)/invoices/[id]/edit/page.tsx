@@ -10,6 +10,7 @@ import {
 } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { OrderBuilder } from "@/modules/invoices/components/order-builder";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { getBaseCurrency } from "@/lib/fx";
 
@@ -47,11 +48,11 @@ export default async function EditInvoicePage({
   const t = (await getDictionary(locale)).invoices.form;
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.editInvoiceTitle}</h1>
-        <p className="text-sm text-muted-foreground">{t.editInvoiceSubtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={t.editInvoiceTitle}
+        subtitle={t.editInvoiceSubtitle}
+      />
       <OrderBuilder
         customers={customers.map((c) => ({
           id: c.id,
@@ -85,6 +86,6 @@ export default async function EditInvoicePage({
           })),
         }}
       />
-    </div>
+    </Page>
   );
 }

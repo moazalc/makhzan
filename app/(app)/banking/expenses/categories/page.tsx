@@ -1,6 +1,7 @@
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { getExpenseCategories } from "@/modules/banking/queries";
 import { categoryColumns } from "@/modules/banking/category-columns";
 import { CategoryDialog } from "@/modules/banking/components/category-dialog";
@@ -18,11 +19,14 @@ export default async function ExpenseCategoriesPage() {
   const t = (await getDictionary(locale)).banking.expense.categories;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={t.title}
+        subtitle={t.subtitle}
+        actions={
+          canManage ? <CategoryDialog /> : undefined
+        }
+      />
 
       <DataTable
         columns={categoryColumns}
@@ -33,8 +37,7 @@ export default async function ExpenseCategoriesPage() {
         sort={null}
         searchValue=""
         getRowId={(row) => row.id}
-        toolbar={canManage ? <CategoryDialog /> : undefined}
       />
-    </div>
+    </Page>
   );
 }

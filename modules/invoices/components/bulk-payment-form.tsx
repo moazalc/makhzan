@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState, useTransition } from "react";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -115,9 +116,7 @@ export function BulkPaymentForm({
       <input type="hidden" name="payload" value={payload} />
 
       {formError && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
+        <ErrorBanner>{formError}</ErrorBanner>
       )}
 
       <div className="max-w-sm space-y-2">

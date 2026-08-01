@@ -5,6 +5,12 @@ import Link from "next/link";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import {
+  FormActions,
+  FormError,
+  FormGrid,
+  FormSection,
+} from "@/components/layout/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,14 +46,10 @@ export function WarehouseForm({
   const formError = err("_form");
 
   return (
-    <form action={formAction} className="max-w-3xl space-y-8">
-      {formError && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
-      )}
+    <form action={formAction} className="space-y-6">
+      <FormError>{formError}</FormError>
 
-      <Section title={t.sections.identity}>
+      <FormSection title={t.sections.identity}>
         <Field id="ref" label={t.fields.ref} hint={t.refHint}>
           <Input
             id="ref"
@@ -57,22 +59,22 @@ export function WarehouseForm({
           />
           {!initial && <input type="hidden" name="refSuggested" value={nextRef ?? ""} />}
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <FormGrid>
           <Field id="name" label={t.fields.name} error={err("name")}>
             <Input id="name" name="name" dir="rtl" defaultValue={initial?.name ?? ""} />
           </Field>
           <Field id="nameEn" label={t.fields.nameEn}>
             <Input id="nameEn" name="nameEn" dir="ltr" defaultValue={initial?.nameEn ?? ""} />
           </Field>
-        </div>
+        </FormGrid>
         <Label className="flex items-center gap-2 font-normal">
           <Checkbox name="isDefault" value="on" defaultChecked={initial?.isDefault ?? false} />
           {t.fields.isDefault}
         </Label>
-      </Section>
+      </FormSection>
 
-      <Section title={t.sections.address}>
-        <div className="grid gap-4 sm:grid-cols-2">
+      <FormSection title={t.sections.address}>
+        <FormGrid>
           <Field id="addressLine1" label={t.fields.addressLine1}>
             <Input id="addressLine1" name="addressLine1" defaultValue={initial?.addressLine1 ?? ""} />
           </Field>
@@ -88,36 +90,28 @@ export function WarehouseForm({
           <Field id="country" label={t.fields.country}>
             <CountrySelect id="country" name="country" defaultValue={initial?.country ?? ""} />
           </Field>
-        </div>
-      </Section>
+        </FormGrid>
+      </FormSection>
 
-      <Section title={t.sections.notes}>
+      <FormSection title={t.sections.notes}>
         <Field id="note" label={t.fields.note}>
           <Textarea id="note" name="note" defaultValue={initial?.note ?? ""} />
         </Field>
-      </Section>
+      </FormSection>
 
-      <div className="flex gap-3">
-        <Button type="submit" disabled={pending}>
-          {dict.common.save}
-        </Button>
+      <FormActions>
         <Link
           href={initial ? `/products/warehouses/${initial.id}` : "/products/warehouses"}
           className={cn(buttonVariants({ variant: "outline" }))}
         >
           {dict.common.cancel}
         </Link>
-      </div>
+        <Button type="submit" disabled={pending}>
+          {dict.common.save}
+        </Button>
+      </FormActions>
     </form>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <fieldset className="space-y-4">
-      <legend className="mb-3 text-sm font-semibold text-foreground">{title}</legend>
-      {children}
-    </fieldset>
-  );
-}
 

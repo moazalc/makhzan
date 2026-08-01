@@ -4,6 +4,7 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { buttonVariants } from "@/components/ui/button";
 import { getRoles } from "@/modules/rbac/queries";
 import { ROLE_SORTABLE } from "@/modules/rbac/service";
@@ -35,23 +36,11 @@ export default async function RolesPage({
   const t = dict.roles;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
-
-      <DataTable
-        columns={roleColumns(canManage)}
-        rows={rows}
-        total={total}
-        page={params.page}
-        pageSize={params.pageSize}
-        sort={params.sort}
-        searchValue={params.q}
-        getRowId={(row) => row.id}
-        getRowHref={(row) => `/settings/roles/${row.id}`}
-        toolbar={
+    <Page>
+      <PageHeader
+        title={t.title}
+        subtitle={t.subtitle}
+        actions={
           canManage ? (
             <Link
               href="/settings/roles/new"
@@ -63,6 +52,18 @@ export default async function RolesPage({
           ) : undefined
         }
       />
-    </div>
+
+      <DataTable
+        columns={roleColumns(canManage)}
+        rows={rows}
+        total={total}
+        page={params.page}
+        pageSize={params.pageSize}
+        sort={params.sort}
+        searchValue={params.q}
+        getRowId={(row) => row.id}
+        getRowHref={(row) => `/settings/roles/${row.id}`}
+      />
+    </Page>
   );
 }

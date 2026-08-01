@@ -5,11 +5,13 @@ import { getCategories, getCategoryTree } from "@/modules/products/queries";
 import { categoryColumns } from "@/modules/products/category-columns";
 import { createCategoryAction } from "@/modules/products/actions";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
+import { SectionCard } from "@/components/layout/detail";
+import { FormGrid, FormSpan } from "@/components/layout/form";
+import { Field } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { CategoryParentSelect } from "@/modules/products/components/category-parent-select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ProductCategoriesPage({
@@ -30,41 +32,34 @@ export default async function ProductCategoriesPage({
   ]);
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader title={t.title} subtitle={t.subtitle} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t.newHeading}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form action={createCategoryAction} className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="name">{t.name}</Label>
+      <SectionCard title={t.newHeading}>
+        <form action={createCategoryAction}>
+          <FormGrid>
+            <Field id="name" label={t.name}>
               <Input id="name" name="name" dir="rtl" required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="nameEn">{t.nameEn}</Label>
+            </Field>
+            <Field id="nameEn" label={t.nameEn}>
               <Input id="nameEn" name="nameEn" dir="ltr" />
-            </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="parentId">{t.parent}</Label>
-              <CategoryParentSelect
-                id="parentId"
-                name="parentId"
-                options={tree}
-                defaultValue=""
-              />
-            </div>
-            <div className="sm:col-span-2">
+            </Field>
+            <FormSpan>
+              <Field id="parentId" label={t.parent}>
+                <CategoryParentSelect
+                  id="parentId"
+                  name="parentId"
+                  options={tree}
+                  defaultValue=""
+                />
+              </Field>
+            </FormSpan>
+            <FormSpan>
               <Button type="submit">{t.add}</Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+            </FormSpan>
+          </FormGrid>
+        </form>
+      </SectionCard>
 
       <DataTable
         columns={categoryColumns}
@@ -76,6 +71,6 @@ export default async function ProductCategoriesPage({
         searchValue={params.q}
         getRowId={(row) => row.id}
       />
-    </div>
+    </Page>
   );
 }

@@ -5,6 +5,7 @@ import { updateOrganizationAction } from "@/modules/organization/actions";
 import { OrganizationForm } from "@/modules/organization/components/organization-form";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { EntityActivity } from "@/modules/audit/components/entity-activity";
 
@@ -20,11 +21,8 @@ export default async function CompanySettingsPage() {
   const t = dict.organization;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader title={t.title} subtitle={t.subtitle} />
 
       <OrganizationForm
         action={updateOrganizationAction}
@@ -34,6 +32,6 @@ export default async function CompanySettingsPage() {
 
       {/* Renders itself away for a viewer without `audit:read`. */}
       <EntityActivity entityType="Organization" entityId="org" />
-    </div>
+    </Page>
   );
 }
