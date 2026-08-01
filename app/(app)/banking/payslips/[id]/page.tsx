@@ -53,7 +53,7 @@ export default async function PayslipDetailPage({
   const money = (v: typeof paid) => formatMoney(v, currency, locale);
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader
         title={payslip.employee.name}
         breadcrumbs={[{ label: payslip.ref }]}

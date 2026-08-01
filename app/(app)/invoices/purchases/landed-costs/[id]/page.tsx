@@ -55,7 +55,7 @@ export default async function LandedCostDetailPage({
     doc.status === "PAID" ? "secondary" : doc.status === "PARTIAL" ? "outline" : "destructive";
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader
         title={t.detailTitle}
         breadcrumbs={[{ label: doc.ref }]}
@@ -144,37 +144,37 @@ export default async function LandedCostDetailPage({
           booked number are different facts and either can be the one queried. */}
       <section className="space-y-3">
         <h2 className="text-lg font-medium">{t.lines}</h2>
-        <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-muted-foreground">
+        <div className="overflow-x-auto rounded-lg bg-card ring-1 ring-border">
+          <table className="data-grid w-full text-base">
+            <thead className="bg-muted text-foreground">
               <tr>
-                <th className="px-3 py-2 text-start font-medium">{t.cols.label}</th>
-                <th className="px-3 py-2 text-start font-medium">{t.cols.category}</th>
-                <th className="px-3 py-2 text-end font-medium">{t.cols.amount}</th>
-                <th className="px-3 py-2 text-end font-medium">{t.cols.rate}</th>
-                <th className="px-3 py-2 text-end font-medium">
+                <th className="px-4 py-3 text-start text-base font-semibold">{t.cols.label}</th>
+                <th className="px-4 py-3 text-start text-base font-semibold">{t.cols.category}</th>
+                <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.amount}</th>
+                <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.rate}</th>
+                <th className="px-4 py-3 text-end text-base font-semibold">
                   {t.cols.converted} ({base})
                 </th>
                 {/* Each cost is settled on its own, so "how much is left" is a
                     per-cost question now, not just a document one. */}
-                <th className="px-3 py-2 text-end font-medium">{t.remaining}</th>
+                <th className="px-4 py-3 text-end text-base font-semibold">{t.remaining}</th>
               </tr>
             </thead>
             <tbody>
               {doc.lines.map((l) => (
-                <tr key={l.id} className="border-t border-foreground/5">
-                  <td className="px-3 py-2">{l.label}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{l.categoryName}</td>
-                  <td className="px-3 py-2 text-end tabular-nums">
+                <tr key={l.id} className="border-t border-border">
+                  <td className="px-4 py-3.5">{l.label}</td>
+                  <td className="px-4 py-3.5 text-muted-foreground">{l.categoryName}</td>
+                  <td className="px-4 py-3.5 text-end tabular-nums">
                     {formatMoney(l.amount, l.currency, locale)}
                   </td>
-                  <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
+                  <td className="px-4 py-3.5 text-end tabular-nums text-muted-foreground">
                     {formatNumber(l.exchangeRate, locale, { maximumFractionDigits: 6 })}
                   </td>
-                  <td className="px-3 py-2 text-end tabular-nums font-medium">
+                  <td className="px-4 py-3.5 text-end tabular-nums font-medium">
                     {formatMoney(l.amountBase, base, locale)}
                   </td>
-                  <td className="px-3 py-2 text-end tabular-nums">
+                  <td className="px-4 py-3.5 text-end tabular-nums">
                     {Number(l.remaining) <= 0 ? (
                       <Badge variant="secondary">{t.status.PAID}</Badge>
                     ) : (

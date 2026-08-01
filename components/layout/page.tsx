@@ -153,5 +153,5 @@ export function PageTab({
 
 /** Monospaced reference line under a title (document number, SKU). */
 export function PageRef({ children }: { children: React.ReactNode }) {
-  return <p className="font-mono text-xs text-muted-foreground">{children}</p>;
+  return <p className="font-mono text-sm text-muted-foreground">{children}</p>;
 }

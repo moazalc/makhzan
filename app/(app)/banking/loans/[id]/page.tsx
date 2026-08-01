@@ -55,7 +55,7 @@ export default async function LoanDetailPage({
     : undefined;
 
   return (
-    <Page width="narrow">
+    <Page>
       <ErrorBanner>{errorMsg}</ErrorBanner>
 
       <PageHeader

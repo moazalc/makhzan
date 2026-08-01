@@ -84,7 +84,7 @@ export default async function ProductDetailPage({
   const belowMin = onHand !== null && minStock !== null && onHand < minStock;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader
         title={record.label}
         breadcrumbs={[{ label: record.label }]}

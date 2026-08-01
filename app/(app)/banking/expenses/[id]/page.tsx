@@ -65,7 +65,7 @@ export default async function ExpenseDetailPage({
     : undefined;
 
   return (
-    <Page width="narrow">
+    <Page>
       <ErrorBanner>{errorMsg}</ErrorBanner>
 
       <PageHeader

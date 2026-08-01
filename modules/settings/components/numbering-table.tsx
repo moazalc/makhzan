@@ -33,29 +33,29 @@ export function NumberingTable({
   const t = dict.settings.numbering;
 
   return (
-    <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-      <table className="w-full text-sm">
-        <thead className="bg-muted/50 text-muted-foreground">
+    <div className="overflow-x-auto rounded-lg bg-card ring-1 ring-border">
+      <table className="data-grid w-full text-base">
+        <thead className="bg-muted text-foreground">
           <tr>
-            <th className="whitespace-nowrap px-3 py-2 text-start font-medium">
+            <th className="whitespace-nowrap px-4 py-3 text-start text-base font-semibold">
               {t.columns.series}
             </th>
-            <th className="whitespace-nowrap px-3 py-2 text-start font-medium">
+            <th className="whitespace-nowrap px-4 py-3 text-start text-base font-semibold">
               {t.columns.prefix}
             </th>
-            <th className="whitespace-nowrap px-3 py-2 text-start font-medium">
+            <th className="whitespace-nowrap px-4 py-3 text-start text-base font-semibold">
               {t.columns.padding}
             </th>
-            <th className="whitespace-nowrap px-3 py-2 text-start font-medium">
+            <th className="whitespace-nowrap px-4 py-3 text-start text-base font-semibold">
               {t.columns.format}
             </th>
-            <th className="whitespace-nowrap px-3 py-2 text-start font-medium">
+            <th className="whitespace-nowrap px-4 py-3 text-start text-base font-semibold">
               {t.columns.reset}
             </th>
-            <th className="whitespace-nowrap px-3 py-2 text-start font-medium">
+            <th className="whitespace-nowrap px-4 py-3 text-start text-base font-semibold">
               {t.columns.next}
             </th>
-            {canManage && <th className="px-3 py-2" />}
+            {canManage && <th className="px-4 py-3.5" />}
           </tr>
         </thead>
         <tbody>
@@ -116,14 +116,14 @@ function SequenceRowForm({
   const rowError = err("_form") ?? err("format") ?? err("padding") ?? err("prefix");
 
   return (
-    <tr className="border-t border-foreground/5 align-middle">
-      <td className="px-3 py-2">
+    <tr className="border-t border-border align-middle">
+      <td className="px-4 py-3.5">
         <div className="font-medium">{locale === "ar" ? row.labelAr : row.labelEn}</div>
         <div className="text-xs text-muted-foreground">{row.key}</div>
         {rowError && <div className="text-xs text-destructive">{rowError}</div>}
         {state.ok && <div className="text-xs text-success">{t.saved}</div>}
       </td>
-      <td className="px-3 py-2">
+      <td className="px-4 py-3.5">
         <Input
           form={row.key}
           name="prefix"
@@ -133,7 +133,7 @@ function SequenceRowForm({
           className="w-20"
         />
       </td>
-      <td className="px-3 py-2">
+      <td className="px-4 py-3.5">
         <Input
           form={row.key}
           name="padding"
@@ -144,7 +144,7 @@ function SequenceRowForm({
           className="w-16"
         />
       </td>
-      <td className="px-3 py-2">
+      <td className="px-4 py-3.5">
         <Input
           form={row.key}
           name="format"
@@ -154,7 +154,7 @@ function SequenceRowForm({
           className="w-48 font-mono"
         />
       </td>
-      <td className="px-3 py-2">
+      <td className="px-4 py-3.5">
         <Select
           form={row.key}
           name="resetPeriod"
@@ -172,14 +172,14 @@ function SequenceRowForm({
           ))}
         </Select>
       </td>
-      <td className="px-3 py-2">
+      <td className="px-4 py-3.5">
         {/* nextValue is shown, never edited: rewinding a counter reissues
             invoice numbers. */}
         <div className="font-mono">{preview}</div>
         <div className="text-xs text-muted-foreground">#{row.nextValue}</div>
       </td>
       {canManage && (
-        <td className="px-3 py-2 text-end">
+        <td className="px-4 py-3.5 text-end">
           {/* The form lives outside the row so the cells' inputs can associate
               with it by id without nesting a <form> inside <tr>, which is not
               valid table markup. */}

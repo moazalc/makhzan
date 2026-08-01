@@ -51,7 +51,7 @@ export default async function TransferDetailPage({
     : undefined;
 
   return (
-    <Page width="narrow">
+    <Page>
       <ErrorBanner>{errorMsg}</ErrorBanner>
 
       <PageHeader

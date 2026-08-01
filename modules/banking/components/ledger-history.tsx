@@ -24,38 +24,38 @@ export function LedgerHistory({
     <section className="space-y-3">
       <h2 className="text-sm font-medium text-muted-foreground">{t.txn.history}</h2>
       {rows.length === 0 ? (
-        <p className="rounded-lg ring-1 ring-foreground/10 p-4 text-sm text-muted-foreground">
+        <p className="rounded-lg bg-card p-4 ring-1 ring-border text-sm text-muted-foreground">
           {t.txn.empty}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-foreground/10 text-start text-xs text-muted-foreground">
-                <th className="p-3 text-start font-medium">{t.txn.columns.date}</th>
-                <th className="p-3 text-start font-medium">{t.txn.columns.type}</th>
-                <th className="p-3 text-start font-medium">{t.txn.columns.account}</th>
-                <th className="p-3 text-end font-medium">{t.txn.columns.amount}</th>
-                <th className="p-3 text-end font-medium">{t.txn.columns.balance}</th>
+        <div className="overflow-x-auto rounded-lg bg-card ring-1 ring-border">
+          <table className="data-grid w-full text-base">
+            <thead className="bg-muted text-foreground">
+              <tr>
+                <th className="px-4 py-3 text-start text-base font-semibold">{t.txn.columns.date}</th>
+                <th className="px-4 py-3 text-start text-base font-semibold">{t.txn.columns.type}</th>
+                <th className="px-4 py-3 text-start text-base font-semibold">{t.txn.columns.account}</th>
+                <th className="px-4 py-3 text-end text-base font-semibold">{t.txn.columns.amount}</th>
+                <th className="px-4 py-3 text-end text-base font-semibold">{t.txn.columns.balance}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => {
                 const positive = row.amountDelta.greaterThanOrEqualTo(0);
                 return (
-                  <tr key={row.id} className="border-b border-foreground/5 last:border-0">
-                    <td className="whitespace-nowrap p-3 text-muted-foreground">
+                  <tr key={row.id} className="border-t border-border">
+                    <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground">
                       {fmtDate(row.valueDate)}
                     </td>
-                    <td className="p-3">{t.txnType[row.type]}</td>
-                    <td className="p-3">
+                    <td className="px-4 py-3.5">{t.txnType[row.type]}</td>
+                    <td className="px-4 py-3.5">
                       <Link href={`/banking/${row.account.id}`} className="hover:underline">
                         {row.account.name}
                       </Link>
                     </td>
                     <td
                       className={cn(
-                        "p-3 text-end tabular-nums font-medium",
+                        "px-4 py-3.5 text-end tabular-nums font-medium",
                         positive
                           ? "text-success"
                           : "text-destructive",
@@ -64,7 +64,7 @@ export function LedgerHistory({
                       {positive ? "+" : "−"}
                       {formatMoney(row.amountDelta.abs(), row.account.currency, locale)}
                     </td>
-                    <td className="p-3 text-end tabular-nums text-muted-foreground">
+                    <td className="px-4 py-3.5 text-end tabular-nums text-muted-foreground">
                       {formatMoney(row.balanceAfter, row.account.currency, locale)}
                     </td>
                   </tr>

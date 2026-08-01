@@ -99,39 +99,39 @@ export default async function GoodsReceiptDetailPage({
         )}
       </SummaryStrip>
 
-      <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/60 text-muted-foreground">
+      <div className="overflow-x-auto rounded-lg bg-card ring-1 ring-border">
+        <table className="data-grid w-full text-base">
+          <thead className="bg-muted text-foreground">
             <tr>
-              <th className="px-3 py-2 text-start font-medium">{t.cols.code}</th>
-              <th className="px-3 py-2 text-start font-medium">{t.cols.product}</th>
-              <th className="px-3 py-2 text-start font-medium">{t.cols.warehouse}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.qty}</th>
-              <th className="px-3 py-2 text-end font-medium">
+              <th className="px-4 py-3 text-start text-base font-semibold">{t.cols.code}</th>
+              <th className="px-4 py-3 text-start text-base font-semibold">{t.cols.product}</th>
+              <th className="px-4 py-3 text-start text-base font-semibold">{t.cols.warehouse}</th>
+              <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.qty}</th>
+              <th className="px-4 py-3 text-end text-base font-semibold">
                 {t.cols.unitCost} ({base})
               </th>
-              <th className="px-3 py-2 text-end font-medium">
+              <th className="px-4 py-3 text-end text-base font-semibold">
                 {t.cols.lineValue} ({base})
               </th>
             </tr>
           </thead>
           <tbody>
             {receipt.lines.map((l) => (
-              <tr key={l.id} className="border-t border-foreground/5">
-                <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+              <tr key={l.id} className="border-t border-border">
+                <td className="px-4 py-3.5 font-mono text-sm text-muted-foreground">
                   {l.productRef}
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-4 py-3.5">
                   <Link href={`/products/${l.productId}`} className="hover:underline">
                     {l.description}
                   </Link>
                 </td>
-                <td className="px-3 py-2 text-muted-foreground">{l.warehouse}</td>
-                <td className="px-3 py-2 text-end tabular-nums">{Number(l.quantity)}</td>
-                <td className="px-3 py-2 text-end tabular-nums">
+                <td className="px-4 py-3.5 text-muted-foreground">{l.warehouse}</td>
+                <td className="px-4 py-3.5 text-end tabular-nums">{Number(l.quantity)}</td>
+                <td className="px-4 py-3.5 text-end tabular-nums">
                   {formatMoney(l.unitCost ?? "0", base, locale)}
                 </td>
-                <td className="px-3 py-2 text-end tabular-nums">
+                <td className="px-4 py-3.5 text-end tabular-nums">
                   {formatMoney(Number(l.quantity) * Number(l.unitCost ?? 0), base, locale)}
                 </td>
               </tr>

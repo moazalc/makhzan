@@ -1,6 +1,15 @@
 import { getLocale } from "@/lib/i18n/locale";
 import { cn } from "@/lib/utils";
 import type { Column } from "./types";
+import {
+  TABLE,
+  TABLE_FRAME,
+  TABLE_HEAD,
+  TD,
+  TD_EMPTY,
+  TH,
+  TR,
+} from "./table-chrome";
 
 type StaticTableProps<Row> = {
   columns: Column<Row>[];
@@ -24,17 +33,14 @@ export async function StaticTable<Row>({
   const locale = await getLocale();
 
   return (
-    <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-      <table className="w-full text-sm">
-        <thead className="bg-muted/50 text-muted-foreground">
+    <div className={TABLE_FRAME}>
+      <table className={TABLE}>
+        <thead className={TABLE_HEAD}>
           <tr>
             {columns.map((col) => (
               <th
                 key={col.id}
-                className={cn(
-                  "whitespace-nowrap px-3 py-2 text-start font-medium",
-                  col.align === "end" && "text-end",
-                )}
+                className={cn(TH, col.align === "end" && "text-end")}
               >
                 {col.header[locale]}
               </th>
@@ -44,24 +50,18 @@ export async function StaticTable<Row>({
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td
-                colSpan={columns.length}
-                className="px-3 py-12 text-center text-muted-foreground"
-              >
+              <td colSpan={columns.length} className={TD_EMPTY}>
                 {emptyLabel}
               </td>
             </tr>
           ) : (
             rows.map((row) => (
-              <tr
-                key={getRowId(row)}
-                className="border-t border-foreground/5 transition-colors hover:bg-muted/40"
-              >
+              <tr key={getRowId(row)} className={TR}>
                 {columns.map((col) => (
                   <td
                     key={col.id}
                     className={cn(
-                      "px-3 py-2 align-middle",
+                      TD,
                       col.align === "end" && "text-end tabular-nums",
                     )}
                   >

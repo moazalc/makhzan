@@ -72,7 +72,10 @@
   --secondary: oklch(0.96 0.006 106);
   --secondary-foreground: oklch(0.28 0.02 168);
   --muted: oklch(0.965 0.005 106);
-  --muted-foreground: oklch(0.52 0.015 140);
+  /* Darkened from 0.52: at 0.52 a label on --card sat around 5.4:1, which is a
+     pass on paper and a squint in practice. This clears 7:1 (AAA for body text)
+     without turning every secondary label into another black line. */
+  --muted-foreground: oklch(0.45 0.016 140);
   --accent: oklch(0.95 0.02 168);
   --accent-foreground: oklch(0.32 0.04 168);
   --destructive: oklch(0.577 0.245 27.325);
@@ -82,8 +85,11 @@
   --success: oklch(0.55 0.13 160);
   --warning: oklch(0.68 0.15 70);
   --info: oklch(0.55 0.13 245);
-  --border: oklch(0.905 0.006 106);
-  --input: oklch(0.905 0.006 106);
+  /* Dividers were nearly invisible on the near-white canvas — a table read as
+     one block of text rather than as rows. Inputs get the same darker edge so a
+     field looks like something you can type in. */
+  --border: oklch(0.87 0.007 106);
+  --input: oklch(0.855 0.008 106);
   --ring: oklch(0.52 0.09 168);
   --chart-1: oklch(0.58 0.11 172);
   --chart-2: oklch(0.75 0.14 78);
@@ -148,6 +154,14 @@
   }
   html {
     @apply font-sans;
+    /* 17px instead of the browser's 16px. This is the single lever behind "the
+       app feels small": Tailwind's spacing scale is rem-based too, so padding,
+       gaps and control heights grow with the text rather than staying tight
+       around bigger type. A user who has already zoomed the browser still gets
+       their multiplier on top of this. */
+    font-size: 106.25%;
+    /* Plex's default leading is tight for long Arabic list pages. */
+    line-height: 1.55;
     /* Latin UI font by default; swap to the Arabic sibling when the document is
        in Arabic. `--font-sans` is consumed by the @theme font-sans token. Both
        are IBM Plex, so the switch keeps one consistent design voice. */
@@ -159,5 +173,25 @@
   /* Sharper heading hierarchy: Plex headings read best slightly tightened. */
   :is(h1, h2, h3) {
     letter-spacing: -0.015em;
+  }
+}
+
+@layer components {
+  /* Row banding and hover for the two table primitives (DataTable and its
+     presentational sibling StaticTable).
+
+     This lives in CSS rather than in `even:`/`hover:` utilities on purpose:
+     both would land in the same cascade layer with equal specificity, so which
+     one wins on a hovered even row would depend on Tailwind's internal variant
+     ordering. Written as two rules in this order, hover wins because it comes
+     second — no ordering to remember.
+
+     Banding is the main legibility aid on a wide table: it's what keeps the eye
+     on one record while crossing eight columns. */
+  .data-grid tbody tr:nth-child(2n) {
+    background-color: color-mix(in oklab, var(--muted) 60%, transparent);
+  }
+  .data-grid tbody tr:hover {
+    background-color: color-mix(in oklab, var(--accent) 75%, transparent);
   }
 }

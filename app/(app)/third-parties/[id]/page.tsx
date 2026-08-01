@@ -50,7 +50,7 @@ export default async function ThirdPartyDetailPage({
   return (
     // No summary strip: a third party carries no figures worth a KPI band, and
     // a strip of kind/currency would be decoration. Balances live in banking.
-    <Page width="narrow">
+    <Page>
       <PageHeader
         title={displayName}
         breadcrumbs={[{ label: displayName }]}

@@ -25,9 +25,9 @@ export function SummaryStrip({
 }) {
   return (
     // py-0/p-0 override Card's own --card-spacing padding: the cells carry it
-    // instead, so the 1px gap-border rules run edge to edge.
+    // instead, so their rules run edge to edge.
     <Card className={cn("py-0", className)}>
-      <CardContent className="grid grid-cols-2 gap-px bg-border p-0 sm:grid-cols-3 lg:grid-cols-4">
+      <CardContent className="grid grid-cols-2 p-0 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
         {children}
       </CardContent>
     </Card>
@@ -56,20 +56,25 @@ export function SummaryItem({
   tone?: keyof typeof TONES;
 }) {
   return (
-    <div className="bg-card p-4">
-      <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </dt>
+    // Each cell rules its own top and start edge and pulls that rule outside
+    // the card, where Card's overflow-hidden clips it. The strip used to get
+    // its lines from a `gap-px` over a `bg-border` container, which drew the
+    // grid's *unfilled* trailing cells as solid grey blocks whenever the item
+    // count wasn't a multiple of the column count — five items, four columns.
+    <div className="-ms-px -mt-px border-s border-t border-border bg-card p-4">
+      {/* No uppercase: it costs word shape, which is the thing a tired reader
+          matches on, and it does nothing at all for the Arabic labels. */}
+      <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
       <dd
         className={cn(
-          "mt-1 text-lg font-semibold tabular-nums",
+          "mt-1 text-xl font-semibold tabular-nums",
           TONES[tone],
         )}
       >
         {value}
       </dd>
       {hint && (
-        <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
+        <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p>
       )}
     </div>
   );
@@ -101,11 +106,11 @@ export function SectionCard({
           header only needs its inline padding and the rule under it. */}
       <div className="flex items-start justify-between gap-4 border-b px-(--card-spacing) pb-(--card-spacing)">
         <div className="min-w-0 space-y-0.5">
-          <h2 className="font-heading text-sm font-semibold tracking-tight">
+          <h2 className="font-heading text-lg font-semibold tracking-tight">
             {title}
           </h2>
           {description && (
-            <p className="text-xs text-muted-foreground">{description}</p>
+            <p className="text-sm text-muted-foreground">{description}</p>
           )}
         </div>
         {actions && (
@@ -144,9 +149,12 @@ export function DetailGrid({
   return (
     <dl
       className={cn(
-        "grid gap-x-6 gap-y-4",
-        columns === 2 && "sm:grid-cols-2",
-        columns === 3 && "sm:grid-cols-2 lg:grid-cols-3",
+        // Detail pages run full-bleed now, so a two-column grid on a wide
+        // monitor left ~700px of empty run between a label and the next
+        // column. One more step at 2xl keeps the pairs near each other.
+        "grid gap-x-8 gap-y-5",
+        columns === 2 && "sm:grid-cols-2 2xl:grid-cols-3",
+        columns === 3 && "sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4",
       )}
     >
       {children}
@@ -163,9 +171,11 @@ export function DetailRow({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-w-0 space-y-1">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm">{children}</dd>
+    <div className="min-w-0 space-y-0.5">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      {/* The value is the content; it outranks its own label in both size and
+          weight, which is the opposite of how these read before. */}
+      <dd className="text-base font-medium">{children}</dd>
     </div>
   );
 }
@@ -189,9 +199,11 @@ export function DetailValue({
   return (
     <DetailRow label={label}>
       {value ? (
-        <span className={mono ? "font-mono text-xs" : undefined}>{value}</span>
+        <span className={mono ? "font-mono text-sm" : undefined}>{value}</span>
       ) : (
-        <span className="text-muted-foreground">{empty}</span>
+        // An empty value should recede — it is the one case where the label is
+        // the more informative half of the pair.
+        <span className="font-normal text-muted-foreground">{empty}</span>
       )}
     </DetailRow>
   );

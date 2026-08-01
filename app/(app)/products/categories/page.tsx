@@ -32,7 +32,7 @@ export default async function ProductCategoriesPage({
   ]);
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={t.title} subtitle={t.subtitle} />
 
       <SectionCard title={t.newHeading}>

@@ -65,23 +65,23 @@ export function AuditDetail(props: Props) {
           )}
 
           {fields.length > 0 ? (
-            <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 text-muted-foreground">
+            <div className="overflow-x-auto rounded-lg bg-card ring-1 ring-border">
+              <table className="data-grid w-full text-base">
+                <thead className="bg-muted text-foreground">
                   <tr>
-                    <th className="px-3 py-2 text-start font-medium">{t.detail.field}</th>
-                    <th className="px-3 py-2 text-start font-medium">{t.detail.before}</th>
-                    <th className="px-3 py-2 text-start font-medium">{t.detail.after}</th>
+                    <th className="px-4 py-3 text-start text-base font-semibold">{t.detail.field}</th>
+                    <th className="px-4 py-3 text-start text-base font-semibold">{t.detail.before}</th>
+                    <th className="px-4 py-3 text-start text-base font-semibold">{t.detail.after}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {fields.map((field) => (
-                    <tr key={field.key} className="border-t border-foreground/5">
-                      <td className="px-3 py-2 font-mono text-xs">{field.key}</td>
-                      <td className="px-3 py-2 text-muted-foreground">
+                    <tr key={field.key} className="border-t border-border">
+                      <td className="px-4 py-3.5 font-mono text-sm">{field.key}</td>
+                      <td className="px-4 py-3.5 text-muted-foreground">
                         {render(field.before, t.detail.empty)}
                       </td>
-                      <td className="px-3 py-2">{render(field.after, t.detail.empty)}</td>
+                      <td className="px-4 py-3.5">{render(field.after, t.detail.empty)}</td>
                     </tr>
                   ))}
                 </tbody>

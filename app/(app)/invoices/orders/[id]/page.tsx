@@ -92,29 +92,29 @@ export default async function OrderDetailPage({
         <SummaryItem label={t.total} value={formatMoney(grand, order.currency, locale)} />
       </SummaryStrip>
 
-      <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/60 text-muted-foreground">
+      <div className="overflow-x-auto rounded-lg bg-card ring-1 ring-border">
+        <table className="data-grid w-full text-base">
+          <thead className="bg-muted text-foreground">
             <tr>
-              <th className="px-3 py-2 text-start font-medium">{t.cols.product}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.qty}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.price}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.discount}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.tax}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.total}</th>
+              <th className="px-4 py-3 text-start text-base font-semibold">{t.cols.product}</th>
+              <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.qty}</th>
+              <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.price}</th>
+              <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.discount}</th>
+              <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.tax}</th>
+              <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.total}</th>
             </tr>
           </thead>
           <tbody>
             {order.lines.map((l) => (
-              <tr key={l.id} className="border-t border-foreground/5">
-                <td className="px-3 py-2">{l.description}</td>
-                <td className="px-3 py-2 text-end tabular-nums">{n(l.quantity)}</td>
-                <td className="px-3 py-2 text-end tabular-nums">
+              <tr key={l.id} className="border-t border-border">
+                <td className="px-4 py-3.5">{l.description}</td>
+                <td className="px-4 py-3.5 text-end tabular-nums">{n(l.quantity)}</td>
+                <td className="px-4 py-3.5 text-end tabular-nums">
                   {formatMoney(l.unitPrice, order.currency, locale)}
                 </td>
-                <td className="px-3 py-2 text-end tabular-nums">{n(l.discountPct)}%</td>
-                <td className="px-3 py-2 text-end tabular-nums">{n(l.taxRate)}%</td>
-                <td className="px-3 py-2 text-end tabular-nums">
+                <td className="px-4 py-3.5 text-end tabular-nums">{n(l.discountPct)}%</td>
+                <td className="px-4 py-3.5 text-end tabular-nums">{n(l.taxRate)}%</td>
+                <td className="px-4 py-3.5 text-end tabular-nums">
                   {formatMoney(
                     lineTotal(n(l.quantity), n(l.unitPrice), n(l.discountPct), n(l.taxRate), docDiscountPct),
                     order.currency,
