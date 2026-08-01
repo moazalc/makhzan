@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Package } from "lucide-react";
+import { Menu, Package, PanelLeft } from "lucide-react";
 import { activeModuleId, visibleModules } from "@/lib/navigation";
 import { accessChecker, type AccessSnapshot } from "@/lib/rbac/access";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { LanguageToggle } from "@/components/language-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
+import { useNav } from "@/components/layout/nav-state";
+import { Button } from "@/components/ui/button";
 import type { Theme } from "@/lib/theme/config";
 import { cn } from "@/lib/utils";
 
@@ -25,9 +27,43 @@ export function Topbar({
   const { locale, dict } = useI18n();
   const activeId = activeModuleId(pathname);
   const items = visibleModules(accessChecker(access));
+  const { collapsed, toggleCollapsed, setMobileOpen } = useNav();
+
+  // Nothing to open or collapse when the active module has no sub-pages.
+  const hasSidebar = (items.find((m) => m.id === activeId)?.pages.length ?? 0) > 0;
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-1 border-b bg-background px-3">
+      {/* Two controls rather than one that branches on viewport width: CSS knows
+          which screen we're on during SSR, a JS media query does not. */}
+      {hasSidebar && (
+        <>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="me-1 md:hidden"
+            onClick={() => setMobileOpen(true)}
+            aria-label={dict.common.menu}
+          >
+            <Menu className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="me-1 hidden md:inline-flex"
+            onClick={toggleCollapsed}
+            aria-label={
+              collapsed ? dict.common.expandSidebar : dict.common.collapseSidebar
+            }
+            title={
+              collapsed ? dict.common.expandSidebar : dict.common.collapseSidebar
+            }
+          >
+            <PanelLeft className="size-4 rtl:rotate-180" />
+          </Button>
+        </>
+      )}
+
       <Link
         href="/"
         className="me-3 flex items-center gap-2 text-lg font-semibold tracking-tight"

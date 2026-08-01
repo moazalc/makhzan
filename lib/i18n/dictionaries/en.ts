@@ -19,6 +19,16 @@ const en = {
     account: "Account",
     profile: "Profile",
     more: "More",
+    home: "Dashboard",
+    breadcrumb: "Breadcrumb",
+    // Archiving is offered by products, warehouses, third parties, accounts and
+    // employees — one piece of copy so the consequence is described the same way.
+    archiveTitle: "Archive this record?",
+    archiveBody:
+      "It stays on past documents and in reports, but is hidden from lists and can no longer be picked for new ones. You can restore it later.",
+    menu: "Menu",
+    collapseSidebar: "Collapse sidebar",
+    expandSidebar: "Expand sidebar",
     // Shortcut under a payment dialog's amount input — puts the whole
     // outstanding figure back in the field.
     fullAmount: "Full amount",

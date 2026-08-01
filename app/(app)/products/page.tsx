@@ -8,6 +8,7 @@ import {
   selectedValues,
 } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { buttonVariants } from "@/components/ui/button";
 import { getProducts, getCategoryOptions } from "@/modules/products/queries";
 import { PRODUCT_SORTABLE } from "@/modules/products/service";
@@ -50,13 +51,22 @@ export default async function ProductsPage({
   const heading = status === "archived" ? dict.products.archived : dict.products.all;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
-          <p className="text-sm text-muted-foreground">{dict.products.subtitle}</p>
-        </div>
-      </div>
+    <Page>
+      <PageHeader
+        title={heading}
+        subtitle={dict.products.subtitle}
+        actions={
+          canCreate ? (
+            <Link
+              href="/products/new"
+              className={cn(buttonVariants({ size: "sm" }))}
+            >
+              <Plus />
+              {dict.products.new}
+            </Link>
+          ) : undefined
+        }
+      />
 
       <DataTable
         columns={productColumns}
@@ -70,15 +80,7 @@ export default async function ProductsPage({
         getRowHref={(row) => `/products/${row.id}`}
         filters={filterDefs}
         export={{ resource: "products" }}
-        toolbar={
-          canCreate ? (
-            <Link href="/products/new" className={cn(buttonVariants({ size: "sm" }))}>
-              <Plus />
-              {dict.products.new}
-            </Link>
-          ) : undefined
-        }
       />
-    </div>
+    </Page>
   );
 }

@@ -137,6 +137,38 @@ export function activePageHref(
   return best;
 }
 
+/**
+ * The nav-derived prefix of a page's breadcrumb trail: the owning module, then
+ * the active sidebar page when it isn't the module landing page itself. Pages
+ * append their own dynamic tail (a record's name) — see <PageHeader>.
+ *
+ * Derived from the same descriptors that build the topbar and sidebar, so a
+ * trail can never drift from the nav the way hand-written crumbs would.
+ */
+export function navTrail(
+  pathname: string,
+  search: URLSearchParams,
+  can: (key: string) => boolean = () => true,
+): { label: LocalizedLabel; href: string }[] {
+  const items = visibleModules(can);
+  const activeId = activeModuleId(pathname);
+  const activeModule = items.find((m) => m.id === activeId);
+  if (!activeModule) return [];
+
+  // The dashboard is the root, not a crumb of its own.
+  const trail: { label: LocalizedLabel; href: string }[] =
+    activeModule.href === "/"
+      ? []
+      : [{ label: activeModule.label, href: activeModule.href }];
+
+  const href = activePageHref(pathname, search, activeModule.pages);
+  const page = activeModule.pages.find((p) => p.href === href);
+  if (page && page.href !== activeModule.href) {
+    trail.push({ label: page.label, href: page.href });
+  }
+  return trail;
+}
+
 function scorePage(
   pathname: string,
   search: URLSearchParams,

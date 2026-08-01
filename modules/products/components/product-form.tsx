@@ -5,6 +5,12 @@ import Link from "next/link";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import {
+  FormActions,
+  FormError,
+  FormGrid,
+  FormSection,
+} from "@/components/layout/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -69,15 +75,11 @@ export function ProductForm({
   const units = t.units as Record<string, string>;
 
   return (
-    <form action={formAction} className="max-w-3xl space-y-8">
-      {formError && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
-      )}
+    <form action={formAction} className="space-y-6">
+      <FormError>{formError}</FormError>
 
       {/* Identification */}
-      <Section title={t.sections.identity}>
+      <FormSection title={t.sections.identity}>
         <Field id="ref" label={t.fields.ref} hint={t.refHint}>
           <Input
             id="ref"
@@ -87,7 +89,7 @@ export function ProductForm({
           />
           {!initial && <input type="hidden" name="refSuggested" value={nextRef ?? ""} />}
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <FormGrid>
           <Field id="label" label={t.fields.label} error={err("label")}>
             <Input id="label" name="label" dir="rtl" defaultValue={initial?.label ?? ""} />
           </Field>
@@ -108,7 +110,7 @@ export function ProductForm({
           <Field id="barcode" label={t.fields.barcode}>
             <Input id="barcode" name="barcode" className="font-mono" defaultValue={initial?.barcode ?? ""} />
           </Field>
-        </div>
+        </FormGrid>
         <Field id="description" label={t.fields.description}>
           <Textarea id="description" name="description" defaultValue={initial?.description ?? ""} />
         </Field>
@@ -122,11 +124,11 @@ export function ProductForm({
             {t.fields.forPurchase}
           </Label>
         </div>
-      </Section>
+      </FormSection>
 
       {/* Classification */}
-      <Section title={t.sections.classification}>
-        <div className="grid gap-4 sm:grid-cols-2">
+      <FormSection title={t.sections.classification}>
+        <FormGrid>
           <Field id="nature" label={t.fields.nature}>
             <Select id="nature" name="nature" defaultValue={initial?.nature ?? ""}>
               <option value="">{t.none}</option>
@@ -146,7 +148,7 @@ export function ProductForm({
           <Field id="country" label={t.fields.country}>
             <CountrySelect id="country" name="country" defaultValue={initial?.country ?? ""} />
           </Field>
-        </div>
+        </FormGrid>
 
         <div className="space-y-2">
           <Label>{t.fields.categories}</Label>
@@ -160,11 +162,11 @@ export function ProductForm({
             />
           )}
         </div>
-      </Section>
+      </FormSection>
 
       {/* Pricing */}
-      <Section title={t.sections.pricing}>
-        <div className="grid gap-4 sm:grid-cols-3">
+      <FormSection title={t.sections.pricing}>
+        <FormGrid columns={3}>
           <Field id="currency" label={t.fields.currency} hint={t.currencyHint}>
             <CurrencySelect id="currency" name="currency" defaultValue={initial?.currency ?? DEFAULT_CURRENCY} />
           </Field>
@@ -187,20 +189,20 @@ export function ProductForm({
             </Select>
           </Field>
           <NumberField id="taxRate" label={t.fields.taxRate} error={err("taxRate")} value={initial?.taxRate} />
-        </div>
-      </Section>
+        </FormGrid>
+      </FormSection>
 
       {/* Stock thresholds */}
-      <Section title={t.sections.stock}>
-        <div className="grid gap-4 sm:grid-cols-2">
+      <FormSection title={t.sections.stock}>
+        <FormGrid>
           <NumberField id="minStock" label={t.fields.minStock} error={err("minStock")} value={initial?.minStock} />
           <NumberField id="maxStock" label={t.fields.maxStock} error={err("maxStock")} value={initial?.maxStock} />
-        </div>
-      </Section>
+        </FormGrid>
+      </FormSection>
 
       {/* Measurements */}
-      <Section title={t.sections.measurements}>
-        <div className="grid gap-4 sm:grid-cols-2">
+      <FormSection title={t.sections.measurements}>
+        <FormGrid>
           <MeasureField
             label={t.fields.size} valueName="size" unitName="sizeUnit" units={LENGTH_UNITS}
             unitLabels={units} value={initial?.size} unitValue={initial?.sizeUnit} error={err("size")}
@@ -217,15 +219,15 @@ export function ProductForm({
             label={t.fields.area} valueName="area" unitName="areaUnit" units={AREA_UNITS}
             unitLabels={units} value={initial?.area} unitValue={initial?.areaUnit} error={err("area")}
           />
-        </div>
-      </Section>
+        </FormGrid>
+      </FormSection>
 
       {/* Vehicle */}
-      <Section title={t.sections.vehicle}>
+      <FormSection title={t.sections.vehicle}>
         <Field id="carName" label={t.fields.carName}>
           <Input id="carName" name="carName" defaultValue={initial?.carName ?? ""} />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <FormGrid columns={3}>
           <Field id="position" label={t.fields.position}>
             <Select id="position" name="position" defaultValue={initial?.position ?? ""}>
               <option value="">{t.none}</option>
@@ -250,45 +252,35 @@ export function ProductForm({
               ))}
             </Select>
           </Field>
-        </div>
-      </Section>
+        </FormGrid>
+      </FormSection>
 
       {/* Notes */}
-      <Section title={t.sections.notes}>
-        <div className="grid gap-4 sm:grid-cols-2">
+      <FormSection title={t.sections.notes}>
+        <FormGrid>
           <Field id="notePublic" label={t.fields.notePublic}>
             <Textarea id="notePublic" name="notePublic" defaultValue={initial?.notePublic ?? ""} />
           </Field>
           <Field id="notePrivate" label={t.fields.notePrivate}>
             <Textarea id="notePrivate" name="notePrivate" defaultValue={initial?.notePrivate ?? ""} />
           </Field>
-        </div>
-      </Section>
+        </FormGrid>
+      </FormSection>
 
-      <div className="flex gap-3">
-        <Button type="submit" disabled={pending}>
-          {dict.common.save}
-        </Button>
+      <FormActions>
         <Link
           href={initial ? `/products/${initial.id}` : "/products"}
           className={cn(buttonVariants({ variant: "outline" }))}
         >
           {dict.common.cancel}
         </Link>
-      </div>
+        <Button type="submit" disabled={pending}>
+          {dict.common.save}
+        </Button>
+      </FormActions>
     </form>
   );
 }
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <fieldset className="space-y-4">
-      <legend className="mb-3 text-sm font-semibold text-foreground">{title}</legend>
-      {children}
-    </fieldset>
-  );
-}
-
 
 function NumberField({
   id,

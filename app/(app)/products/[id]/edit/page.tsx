@@ -5,6 +5,7 @@ import { ProductForm } from "@/modules/products/components/product-form";
 import { updateProductAction } from "@/modules/products/actions";
 import { getProductById, getCategoryTree, getManufacturerOptions } from "@/modules/products/queries";
 import { serializeProductForForm } from "@/modules/products/serialize";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditProductPage({
@@ -25,14 +26,20 @@ export default async function EditProductPage({
   const dict = await getDictionary(locale);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{dict.products.editTitle}</h1>
+    <Page width="narrow">
+      <PageHeader
+        title={dict.products.editTitle}
+        breadcrumbs={[
+          { label: record.label, href: `/products/${id}` },
+          { label: dict.products.editTitle },
+        ]}
+      />
       <ProductForm
         action={updateProductAction.bind(null, id)}
         initial={serializeProductForForm(record)}
         categories={categories}
         manufacturers={manufacturers}
       />
-    </div>
+    </Page>
   );
 }
