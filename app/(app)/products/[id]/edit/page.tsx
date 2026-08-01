@@ -26,7 +26,7 @@ export default async function EditProductPage({
   const dict = await getDictionary(locale);
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader
         title={dict.products.editTitle}
         breadcrumbs={[

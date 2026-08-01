@@ -12,7 +12,7 @@ export default async function NewTransferPage() {
   const t = (await getDictionary(locale)).banking.transfer;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={t.newTitle} subtitle={t.subtitle} />
       <TransferForm accounts={accounts} dailyRates={dailyRates} />
     </Page>

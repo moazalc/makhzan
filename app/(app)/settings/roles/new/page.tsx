@@ -14,7 +14,7 @@ export default async function NewRolePage() {
   const dict = await getDictionary(locale);
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={dict.roles.newTitle} />
       <RoleForm action={createRoleAction} canManage />
     </Page>

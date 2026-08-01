@@ -16,7 +16,7 @@ export default async function NewUserPage() {
   const dict = await getDictionary(locale);
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={dict.users.newTitle} />
       <UserForm action={createUserAction} roles={roles} />
     </Page>

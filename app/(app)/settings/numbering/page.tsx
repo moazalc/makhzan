@@ -20,7 +20,7 @@ export default async function NumberingPage() {
   const t = dict.settings.numbering;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={t.title} subtitle={t.subtitle} />
 
       <NumberingTable

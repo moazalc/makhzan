@@ -13,7 +13,7 @@ export default async function NewWarehousePage() {
   const nextRef = await peekNextWarehouseRef();
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={t.newTitle} />
       <WarehouseForm action={createWarehouseAction} nextRef={nextRef} />
     </Page>

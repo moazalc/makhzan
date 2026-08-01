@@ -19,7 +19,7 @@ export default async function NewProductPage() {
   ]);
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={dict.products.newTitle} />
       <ProductForm
         action={createProductAction}

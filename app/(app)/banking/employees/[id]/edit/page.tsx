@@ -24,7 +24,7 @@ export default async function EditEmployeePage({
   const update = updateEmployeeAction.bind(null, id);
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={t.editTitle}
         breadcrumbs={[{ label: record.name, href: `/banking/employees/${id}` }, { label: t.editTitle }]} />
       <EmployeeForm action={update} initial={serializeEmployeeForForm(record)} users={users} />

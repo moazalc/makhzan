@@ -25,7 +25,7 @@ export default async function EditUserPage({
   const dict = await getDictionary(locale);
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={dict.users.editTitle}
         breadcrumbs={[{ label: target.name }]} />
       <UserForm

@@ -24,8 +24,9 @@ export function Field({
     <div className={cn("space-y-2", className)}>
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {/* A hint you can't read is a hint that isn't there. */}
+      {hint && !error && <p className="text-sm text-muted-foreground">{hint}</p>}
+      {error && <p className="text-sm font-medium text-destructive">{error}</p>}
     </div>
   );
 }

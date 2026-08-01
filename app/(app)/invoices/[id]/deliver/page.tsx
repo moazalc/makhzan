@@ -54,7 +54,7 @@ export default async function DeliverInvoicePage({
   const t = (await getDictionary(locale)).invoices.delivery;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader
         title=
           <>

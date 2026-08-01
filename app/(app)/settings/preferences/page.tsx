@@ -29,7 +29,7 @@ export default async function PreferencesPage() {
   const t = dict.settings.preferences;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={t.title} subtitle={t.subtitle} />
 
       {/* The language toggle moved here from the old /settings card. It switches

@@ -15,7 +15,7 @@ export default async function NewLoanPage() {
   const t = (await getDictionary(locale)).banking.loan;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={t.newTitle} subtitle={t.newSubtitle} />
       <LoanForm counterparties={counterparties} accounts={accounts} />
     </Page>

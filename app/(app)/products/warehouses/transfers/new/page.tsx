@@ -41,7 +41,7 @@ export default async function NewTransferPage() {
   const t = (await getDictionary(locale)).warehouses.transfer;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={t.title} subtitle={t.subtitle} />
       <TransferBuilder warehouses={warehouses} products={productData} locale={locale} />
     </Page>

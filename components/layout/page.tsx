@@ -12,12 +12,17 @@ import { cn } from "@/lib/utils";
  * own flex row, which is why titles, subtitles and action placement drifted.
  */
 
+/**
+ * Every page under (app) is `full`. The capped widths are kept as an escape
+ * hatch, but nothing uses them: the caps read as a bug on a wide monitor —
+ * two thirds of the screen empty next to a squeezed panel — rather than as the
+ * comfortable measure they're meant to be. Content is kept readable by the
+ * grids inside the page (FormGrid, DetailGrid) gaining columns as the viewport
+ * grows, not by walling off the page.
+ */
 const WIDTHS = {
-  /** List pages and dashboards — the table wants the room. */
   full: "",
-  /** Detail and form pages — long measure hurts scanning of label/value pairs. */
   narrow: "max-w-4xl",
-  /** Single-column forms and settings panels. */
   prose: "max-w-2xl",
 } as const;
 

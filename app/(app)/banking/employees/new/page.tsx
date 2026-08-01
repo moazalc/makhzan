@@ -14,7 +14,7 @@ export default async function NewEmployeePage() {
   const t = (await getDictionary(locale)).banking.employee;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={t.newTitle} />
       <EmployeeForm action={createEmployeeAction} nextRef={nextRef} users={users} />
     </Page>

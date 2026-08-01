@@ -45,7 +45,7 @@ export default async function EditOrderPage({
   const t = (await getDictionary(locale)).invoices.form;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader
         title={t.editOrderTitle}
         subtitle={t.editOrderSubtitle}

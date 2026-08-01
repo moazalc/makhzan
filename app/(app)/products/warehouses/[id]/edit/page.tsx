@@ -23,7 +23,7 @@ export default async function EditWarehousePage({
   const initial = serializeWarehouseForForm(record);
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader
         title={t.editTitle}
         breadcrumbs={[

@@ -31,7 +31,7 @@ export default async function NewOrderPage() {
   const t = (await getDictionary(locale)).invoices.form;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader
         title={t.title}
         subtitle={t.subtitle}

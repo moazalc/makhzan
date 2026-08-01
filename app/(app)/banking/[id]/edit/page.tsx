@@ -23,7 +23,7 @@ export default async function EditAccountPage({
   const update = updateAccountAction.bind(null, id);
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={t.editTitle}
         breadcrumbs={[{ label: record.name, href: `/banking/${id}` }, { label: t.editTitle }]} />
       <AccountForm action={update} initial={serializeAccountForForm(record)} />

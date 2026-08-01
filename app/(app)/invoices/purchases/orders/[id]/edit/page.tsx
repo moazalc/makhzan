@@ -39,7 +39,7 @@ export default async function EditPurchaseOrderPage({
   const t = (await getDictionary(locale)).purchases.form;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader
         title={t.editOrderTitle}
         subtitle={t.editOrderSubtitle}

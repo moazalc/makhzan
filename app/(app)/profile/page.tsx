@@ -54,7 +54,7 @@ export default async function ProfilePage() {
   }).format(profile.createdAt);
 
   return (
-    <Page width="prose">
+    <Page>
       <PageHeader
         title={
           <span className="inline-flex items-center gap-3">

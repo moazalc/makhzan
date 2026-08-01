@@ -28,7 +28,7 @@ export default async function EditRolePage({
   const readOnly = role.isSystem || !canManage;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={readOnly ? dict.roles.viewTitle : dict.roles.editTitle}
         breadcrumbs={[{ label: role.name }]} />
       <RoleForm

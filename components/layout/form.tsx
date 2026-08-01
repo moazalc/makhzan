@@ -42,11 +42,14 @@ export function FormSection({
         <div className="border-b px-(--card-spacing) pb-(--card-spacing)">
           {/* Not a <legend>: it would be lifted out of flow and break the card's
               border, so the group heading is a plain element inside the card. */}
-          <h2 className="font-heading text-sm font-semibold tracking-tight">
+          {/* Same size as SectionCard's heading on the detail page this saves
+              into — a form section and the section it becomes should not read
+              as two different levels of thing. */}
+          <h2 className="font-heading text-lg font-semibold tracking-tight">
             {title}
           </h2>
           {description && (
-            <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
           )}
         </div>
         {/* Sections mix loose <Field>s with <FormGrid>s; this is the gap
@@ -73,9 +76,15 @@ export function FormGrid({
   return (
     <div
       className={cn(
-        "grid gap-x-6 gap-y-5",
-        columns === 2 && "sm:grid-cols-2",
-        columns === 3 && "sm:grid-cols-2 lg:grid-cols-3",
+        // Forms run full-bleed like every other page now, which on a wide
+        // monitor turned a two-up grid into two ~1200px inputs — a text box
+        // wider than the sentence going into it is harder to use, not easier.
+        // The extra steps let the fields flow into more columns instead of
+        // each one stretching, so the row fills the screen and a control keeps
+        // a sane measure.
+        "grid gap-x-8 gap-y-5",
+        columns === 2 && "sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4",
+        columns === 3 && "sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4",
         className,
       )}
     >
@@ -111,7 +120,7 @@ export function FormActions({
   return (
     <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 rounded-xl border bg-background/85 px-4 py-3 shadow-sm backdrop-blur">
       {hint && (
-        <p className="me-auto text-xs text-muted-foreground">{hint}</p>
+        <p className="me-auto text-sm text-muted-foreground">{hint}</p>
       )}
       {children}
     </div>

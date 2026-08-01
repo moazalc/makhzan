@@ -13,7 +13,7 @@ export default async function NewAccountPage() {
   const t = (await getDictionary(locale)).banking;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={t.newTitle} />
       <AccountForm action={createAccountAction} nextRef={nextRef} />
     </Page>

@@ -29,7 +29,7 @@ export default async function NewPurchaseOrderPage() {
   const t = (await getDictionary(locale)).purchases.form;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader
         title={t.title}
         subtitle={t.subtitle}

@@ -11,7 +11,7 @@ export default async function NewThirdPartyPage() {
   const dict = await getDictionary(locale);
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={dict.thirdParties.newTitle} />
       <ThirdPartyForm action={createThirdPartyAction} />
     </Page>

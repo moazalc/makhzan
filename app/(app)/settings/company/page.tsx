@@ -21,7 +21,7 @@ export default async function CompanySettingsPage() {
   const t = dict.organization;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader title={t.title} subtitle={t.subtitle} />
 
       <OrganizationForm

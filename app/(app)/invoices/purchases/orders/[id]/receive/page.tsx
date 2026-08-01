@@ -73,7 +73,7 @@ export default async function ReceivePurchaseOrderPage({
   const warnLanded = !!landed && landed.rows.length === 0 && !landed.locked;
 
   return (
-    <Page width="narrow">
+    <Page>
       <PageHeader
         title=
           <>
