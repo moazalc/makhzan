@@ -7,6 +7,7 @@ import {
   dateBounds,
 } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import {
   getExpenses,
   getExpenseCategories,
@@ -57,11 +58,16 @@ export default async function ExpensesPage({
   const t = (await getDictionary(locale)).banking.expense;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={t.title}
+        subtitle={t.subtitle}
+        actions={
+          canManage ? (
+            <ExpenseDialog categories={categories} accounts={accounts} />
+          ) : undefined
+        }
+      />
 
       <DataTable
         columns={expenseColumns}
@@ -75,12 +81,7 @@ export default async function ExpensesPage({
         getRowHref={(row) => `/banking/expenses/${row.id}`}
         filters={filterDefs}
         export={{ resource: "expenses" }}
-        toolbar={
-          canManage ? (
-            <ExpenseDialog categories={categories} accounts={accounts} />
-          ) : undefined
-        }
       />
-    </div>
+    </Page>
   );
 }

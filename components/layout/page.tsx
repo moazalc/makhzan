@@ -48,7 +48,7 @@ export function PageHeader({
   breadcrumbs,
   hideBreadcrumbs,
 }: {
-  title: string;
+  title: React.ReactNode;
   subtitle?: string;
   badge?: React.ReactNode;
   meta?: React.ReactNode;
@@ -56,6 +56,9 @@ export function PageHeader({
   breadcrumbs?: Crumb[];
   hideBreadcrumbs?: boolean;
 }) {
+  // `title` is a node, not a string: a few headings carry inline marks that
+  // must respond to direction — the transfer page's from→to arrow has to flip
+  // under RTL, which a literal "→" in a string would not do.
   return (
     <header className="space-y-3 border-b pb-4">
       {!hideBreadcrumbs && <Breadcrumbs tail={breadcrumbs} />}

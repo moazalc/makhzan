@@ -5,6 +5,7 @@ import { getAccountById } from "@/modules/banking/queries";
 import { updateAccountAction } from "@/modules/banking/actions";
 import { serializeAccountForForm } from "@/modules/banking/serialize";
 import { AccountForm } from "@/modules/banking/components/account-form";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditAccountPage({
@@ -22,9 +23,10 @@ export default async function EditAccountPage({
   const update = updateAccountAction.bind(null, id);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{t.editTitle}</h1>
+    <Page width="narrow">
+      <PageHeader title={t.editTitle}
+        breadcrumbs={[{ label: record.name, href: `/banking/${id}` }, { label: t.editTitle }]} />
       <AccountForm action={update} initial={serializeAccountForForm(record)} />
-    </div>
+    </Page>
   );
 }

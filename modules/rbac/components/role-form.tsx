@@ -6,6 +6,10 @@ import { useDict } from "@/components/providers/i18n-provider";
 import { PERMISSIONS, type PermissionKey } from "@/lib/rbac/permissions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import {
+  FormActions,
+  FormError,
+} from "@/components/layout/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -88,12 +92,8 @@ export function RoleForm({
   };
 
   return (
-    <form action={formAction} className="max-w-2xl space-y-8">
-      {formError && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
-      )}
+    <form action={formAction} className="space-y-6">
+      <FormError>{formError}</FormError>
       {initial?.isSystem && (
         <p className="rounded-md border bg-muted px-3 py-2 text-sm text-muted-foreground">
           {t.readOnlyNote}
@@ -173,7 +173,7 @@ export function RoleForm({
         </div>
       </section>
 
-      <div className="flex gap-3">
+      <FormActions>
         {!readOnly && (
           <Button type="submit" disabled={pending}>
             {dict.common.save}
@@ -185,7 +185,7 @@ export function RoleForm({
         >
           {readOnly ? t.actions.back : dict.common.cancel}
         </Link>
-      </div>
+      </FormActions>
     </form>
   );
 }

@@ -5,6 +5,12 @@ import Link from "next/link";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import {
+  FormActions,
+  FormError,
+  FormGrid,
+  FormSection,
+} from "@/components/layout/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -43,14 +49,10 @@ export function AccountForm({
   const showBank = type !== "CASH";
 
   return (
-    <form action={formAction} className="max-w-3xl space-y-8">
-      {formError && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
-      )}
+    <form action={formAction} className="space-y-6">
+      <FormError>{formError}</FormError>
 
-      <Section title={t.sections.identity}>
+      <FormSection title={t.sections.identity}>
         <Field id="ref" label={t.fields.ref} hint={t.refHint}>
           <Input
             id="ref"
@@ -60,7 +62,7 @@ export function AccountForm({
           />
           {!initial && <input type="hidden" name="refSuggested" value={nextRef ?? ""} />}
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <FormGrid>
           <Field id="name" label={t.fields.name} error={err("name")}>
             <Input id="name" name="name" dir="rtl" defaultValue={initial?.name ?? ""} />
           </Field>
@@ -88,16 +90,16 @@ export function AccountForm({
               defaultValue={initial?.currency ?? "LYD"}
             />
           </Field>
-        </div>
+        </FormGrid>
         <Label className="flex items-center gap-2 font-normal">
           <Checkbox name="isDefault" value="on" defaultChecked={initial?.isDefault ?? false} />
           {t.fields.isDefault}
         </Label>
-      </Section>
+      </FormSection>
 
       {showBank && (
-        <Section title={t.sections.bank}>
-          <div className="grid gap-4 sm:grid-cols-2">
+        <FormSection title={t.sections.bank}>
+          <FormGrid>
             <Field id="bankName" label={t.fields.bankName}>
               <Input id="bankName" name="bankName" defaultValue={initial?.bankName ?? ""} />
             </Field>
@@ -111,13 +113,13 @@ export function AccountForm({
             <Field id="iban" label={t.fields.iban}>
               <Input id="iban" name="iban" defaultValue={initial?.iban ?? ""} />
             </Field>
-          </div>
-        </Section>
+          </FormGrid>
+        </FormSection>
       )}
 
       {/* Opening balance (رصيد اول المدة) is a create-time concept only. */}
       {!initial && (
-        <Section title={t.sections.opening}>
+        <FormSection title={t.sections.opening}>
           <Field id="openingBalance" label={t.fields.openingBalance} error={err("openingBalance")}>
             <Input
               id="openingBalance"
@@ -129,11 +131,11 @@ export function AccountForm({
               placeholder="0.00"
             />
           </Field>
-        </Section>
+        </FormSection>
       )}
 
-      <Section title={t.sections.limits}>
-        <div className="grid gap-4 sm:grid-cols-2">
+      <FormSection title={t.sections.limits}>
+        <FormGrid>
           <Field
             id="minAllowed"
             label={t.fields.minAllowed}
@@ -168,36 +170,28 @@ export function AccountForm({
               defaultValue={initial?.minThreshold ?? ""}
             />
           </Field>
-        </div>
-      </Section>
+        </FormGrid>
+      </FormSection>
 
-      <Section title={t.sections.notes}>
+      <FormSection title={t.sections.notes}>
         <Field id="note" label={t.fields.note}>
           <Textarea id="note" name="note" defaultValue={initial?.note ?? ""} />
         </Field>
-      </Section>
+      </FormSection>
 
-      <div className="flex gap-3">
-        <Button type="submit" disabled={pending}>
-          {dict.common.save}
-        </Button>
+      <FormActions>
         <Link
           href={initial ? `/banking/${initial.id}` : "/banking"}
           className={cn(buttonVariants({ variant: "outline" }))}
         >
           {dict.common.cancel}
         </Link>
-      </div>
+        <Button type="submit" disabled={pending}>
+          {dict.common.save}
+        </Button>
+      </FormActions>
     </form>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <fieldset className="space-y-4">
-      <legend className="mb-3 text-sm font-semibold text-foreground">{title}</legend>
-      {children}
-    </fieldset>
-  );
-}
 

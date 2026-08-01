@@ -5,6 +5,7 @@ import type { Organization } from "@/lib/generated/prisma/client";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
+import { FormError } from "@/components/layout/form";
 import { Input } from "@/components/ui/input";
 import { CountrySelect } from "@/components/ui/country-select";
 import type { OrganizationFormState } from "../actions";
@@ -38,12 +39,8 @@ export function OrganizationForm({
   const formError = err("_form");
 
   return (
-    <form action={formAction} className="max-w-2xl space-y-8">
-      {formError && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
-      )}
+    <form action={formAction} className="space-y-6">
+      <FormError>{formError}</FormError>
       {state.ok && (
         <p className="rounded-md border bg-muted px-3 py-2 text-sm text-success">
           {t.saved}

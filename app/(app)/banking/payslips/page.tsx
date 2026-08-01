@@ -2,6 +2,7 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { getPayslips, getEmployeeOptions } from "@/modules/banking/queries";
 import { PAYSLIP_SORTABLE } from "@/modules/banking/service";
 import { payslipColumns } from "@/modules/banking/payslip-columns";
@@ -34,11 +35,14 @@ export default async function PayslipsPage({
   const t = (await getDictionary(locale)).banking.payslip;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={t.title}
+        subtitle={t.subtitle}
+        actions={
+          canManage ? <PayslipDialog employees={employees} /> : undefined
+        }
+      />
 
       <DataTable
         columns={payslipColumns()}
@@ -51,8 +55,7 @@ export default async function PayslipsPage({
         getRowId={(row) => row.id}
         getRowHref={(row) => `/banking/payslips/${row.id}`}
         export={{ resource: "payslips" }}
-        toolbar={canManage ? <PayslipDialog employees={employees} /> : undefined}
       />
-    </div>
+    </Page>
   );
 }

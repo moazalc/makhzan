@@ -1,6 +1,4 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
@@ -15,6 +13,9 @@ import { LedgerHistory } from "@/modules/banking/components/ledger-history";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ErrorBanner } from "@/components/ui/error-banner";
+import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { loanTone } from "@/modules/invoices/status-tone";
 import { guardPage } from "@/lib/rbac/guard";
 
@@ -54,63 +55,48 @@ export default async function LoanDetailPage({
     : undefined;
 
   return (
-    <div className="space-y-6">
-      <Link
-        href="/banking/loans"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4 rtl:rotate-180" />
-        {t.back}
-      </Link>
+    <Page width="narrow">
+      <ErrorBanner>{errorMsg}</ErrorBanner>
 
-      {errorMsg && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {errorMsg}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {loan.counterparty.name}
-            </h1>
-            <StatusBadge {...loanTone(loan.status)} label={t.loanStatus[loan.status]} />
-          </div>
-          <p className="font-mono text-xs text-muted-foreground">
+      <PageHeader
+        title={loan.counterparty.name}
+        breadcrumbs={[{ label: loan.counterparty.name }]}
+        badge={<StatusBadge {...loanTone(loan.status)} label={t.loanStatus[loan.status]} />}
+        meta={
+          <PageRef>
             {loan.ref} · {t.directions[loan.direction]}
-          </p>
-        </div>
+          </PageRef>
+        }
+        actions={
+          canManage && loan.status === "OPEN" ? (
+            <>
+              <LoanRepayDialog loanId={loan.id} accounts={accounts} />
+              {canReverse && <LoanReverseButton loanId={loan.id} />}
+            </>
+          ) : undefined
+        }
+      />
 
-        {canManage && loan.status === "OPEN" && (
-          <div className="flex items-center gap-2">
-            <LoanRepayDialog loanId={loan.id} accounts={accounts} />
-            {canReverse && <LoanReverseButton loanId={loan.id} />}
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-wrap gap-x-10 gap-y-3 rounded-lg ring-1 ring-foreground/10 p-4">
-        <Stat label={t.principal} value={formatMoney(loan.principal, loan.currency, locale)} />
-        <Stat
+      {/* A loan is single-currency; outstanding is a running balance, not a sum
+          across denominations. */}
+      <SummaryStrip>
+        <SummaryItem
+          label={t.principal}
+          value={formatMoney(loan.principal, loan.currency, locale)}
+        />
+        <SummaryItem
           label={t.outstanding}
           value={formatMoney(loan.outstanding, loan.currency, locale)}
+          tone={loan.status === "OPEN" ? "warning" : "muted"}
         />
-        {loan.account && <Stat label={t.account} value={loan.account.name} />}
-      </div>
+        {loan.account && (
+          <SummaryItem label={t.account} value={loan.account.name} tone="muted" />
+        )}
+      </SummaryStrip>
 
       {loan.note && <p className="text-sm text-muted-foreground">{loan.note}</p>}
 
       <LedgerHistory rows={ledger} locale={locale} />
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
-    </div>
+    </Page>
   );
 }

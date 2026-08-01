@@ -14,18 +14,12 @@ import { cn } from "@/lib/utils";
  * only place a label/control/hint/error stack is defined.
  */
 
-/** The `_form`-level error banner every module form was re-declaring inline. */
-export function FormError({ children }: { children?: React.ReactNode }) {
-  if (!children) return null;
-  return (
-    <p
-      role="alert"
-      className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-    >
-      {children}
-    </p>
-  );
-}
+/**
+ * The `_form`-level error banner. Named for its position in a form, but it is
+ * the same banner detail pages use for `?error=` redirects — one component in
+ * components/ui/error-banner.tsx owns the look.
+ */
+export { ErrorBanner as FormError } from "@/components/ui/error-banner";
 
 /**
  * A titled group of fields. Renders as a fieldset so the grouping is real for

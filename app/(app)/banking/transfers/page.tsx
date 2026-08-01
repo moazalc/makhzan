@@ -8,6 +8,7 @@ import {
   dateBounds,
 } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { buttonVariants } from "@/components/ui/button";
 import { getTransfers } from "@/modules/banking/queries";
 import { TRANSFER_SORTABLE } from "@/modules/banking/service";
@@ -40,11 +41,22 @@ export default async function TransfersPage({
   const t = (await getDictionary(locale)).banking.transfer;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={t.title}
+        subtitle={t.subtitle}
+        actions={
+          canCreate ? (
+            <Link
+              href="/banking/transfers/new"
+              className={cn(buttonVariants({ size: "sm" }))}
+            >
+              <Plus />
+              {t.new}
+            </Link>
+          ) : undefined
+        }
+      />
 
       <DataTable
         columns={transferColumns}
@@ -57,18 +69,7 @@ export default async function TransfersPage({
         getRowId={(row) => row.id}
         getRowHref={(row) => `/banking/transfers/${row.id}`}
         filters={transferFilters}
-        toolbar={
-          canCreate ? (
-            <Link
-              href="/banking/transfers/new"
-              className={cn(buttonVariants({ size: "sm" }))}
-            >
-              <Plus />
-              {t.new}
-            </Link>
-          ) : undefined
-        }
       />
-    </div>
+    </Page>
   );
 }

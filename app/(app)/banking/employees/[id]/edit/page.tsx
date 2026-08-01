@@ -5,6 +5,7 @@ import { getEmployeeById, getUnlinkedUserOptions } from "@/modules/banking/queri
 import { updateEmployeeAction } from "@/modules/banking/actions";
 import { serializeEmployeeForForm } from "@/modules/banking/serialize";
 import { EmployeeForm } from "@/modules/banking/components/employee-form";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditEmployeePage({
@@ -23,9 +24,10 @@ export default async function EditEmployeePage({
   const update = updateEmployeeAction.bind(null, id);
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{t.editTitle}</h1>
+    <Page width="narrow">
+      <PageHeader title={t.editTitle}
+        breadcrumbs={[{ label: record.name, href: `/banking/employees/${id}` }, { label: t.editTitle }]} />
       <EmployeeForm action={update} initial={serializeEmployeeForForm(record)} users={users} />
-    </div>
+    </Page>
   );
 }

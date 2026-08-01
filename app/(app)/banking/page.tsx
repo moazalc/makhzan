@@ -8,6 +8,7 @@ import {
   selectedValues,
 } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { buttonVariants } from "@/components/ui/button";
 import { getAccounts } from "@/modules/banking/queries";
 import { ACCOUNT_SORTABLE } from "@/modules/banking/service";
@@ -48,11 +49,19 @@ export default async function BankingPage({
   const heading = status === "archived" ? t.archived : t.all;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={heading}
+        subtitle={t.subtitle}
+        actions={
+          canCreate ? (
+            <Link href="/banking/new" className={cn(buttonVariants({ size: "sm" }))}>
+              <Plus />
+              {t.new}
+            </Link>
+          ) : undefined
+        }
+      />
 
       <DataTable
         columns={accountColumns}
@@ -65,15 +74,7 @@ export default async function BankingPage({
         getRowId={(row) => row.id}
         getRowHref={(row) => `/banking/${row.id}`}
         filters={accountFilters}
-        toolbar={
-          canCreate ? (
-            <Link href="/banking/new" className={cn(buttonVariants({ size: "sm" }))}>
-              <Plus />
-              {t.new}
-            </Link>
-          ) : undefined
-        }
       />
-    </div>
+    </Page>
   );
 }
