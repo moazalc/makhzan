@@ -7,6 +7,7 @@ import { useI18n } from "@/components/providers/i18n-provider";
 import { CURRENCIES } from "@/lib/currencies";
 import { formatMoney } from "@/lib/format";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -137,9 +138,7 @@ export function LandedCostBuilder({
       {edit && <input type="hidden" name="landedCostId" value={edit.id} />}
 
       {formError && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
+        <ErrorBanner>{formError}</ErrorBanner>
       )}
 
       <div className="grid gap-4 sm:grid-cols-3">

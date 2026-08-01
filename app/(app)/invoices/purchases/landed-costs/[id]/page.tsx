@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney, formatNumber } from "@/lib/format";
@@ -12,6 +12,8 @@ import { PayLandedCostDialog } from "@/modules/invoices/components/pay-landed-co
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
+import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
@@ -53,52 +55,50 @@ export default async function LandedCostDetailPage({
     doc.status === "PAID" ? "secondary" : doc.status === "PARTIAL" ? "outline" : "destructive";
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <Link
-        href="/invoices/purchases/landed-costs"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4 rtl:rotate-180" />
-        {t.listTitle}
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">{t.detailTitle}</h1>
+    <Page width="narrow">
+      <PageHeader
+        title={t.detailTitle}
+        breadcrumbs={[{ label: doc.ref }]}
+        badge={
+          <>
             <Badge variant={tone}>{t.status[doc.status]}</Badge>
             {doc.locked && <Badge variant="outline">{t.lockedShort}</Badge>}
-          </div>
-          <p className="font-mono text-xs text-muted-foreground">{doc.ref}</p>
-          {doc.containerNo && (
-            <p className="text-sm text-muted-foreground">
-              {t.containerNo}: <span className="font-mono">{doc.containerNo}</span>
-            </p>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          {canPay && payAccounts.length > 0 && (
-            <PayLandedCostDialog
-              landedCostId={doc.id}
-              invoiceId={doc.invoiceId}
-              baseCurrency={base}
-              lines={doc.lines}
-              accounts={payAccounts}
-              vendorName={doc.vendorId ? doc.vendorName : null}
-            />
-          )}
-          {canUpdate && !doc.locked && (
-            <Link
-              href={`/invoices/purchases/${doc.invoiceId}/landed-costs/${doc.id}/edit`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              <Pencil />
-              {t.editTitle}
-            </Link>
-          )}
-        </div>
-      </div>
+          </>
+        }
+        meta={
+          <>
+            <PageRef>{doc.ref}</PageRef>
+            {doc.containerNo && (
+              <p className="text-sm text-muted-foreground">
+                {t.containerNo}: <span className="font-mono">{doc.containerNo}</span>
+              </p>
+            )}
+          </>
+        }
+        actions={
+          <>
+            {canPay && payAccounts.length > 0 && (
+              <PayLandedCostDialog
+                landedCostId={doc.id}
+                invoiceId={doc.invoiceId}
+                baseCurrency={base}
+                lines={doc.lines}
+                accounts={payAccounts}
+                vendorName={doc.vendorId ? doc.vendorName : null}
+              />
+            )}
+            {canUpdate && !doc.locked && (
+              <Link
+                href={`/invoices/purchases/${doc.invoiceId}/landed-costs/${doc.id}/edit`}
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+              >
+                <Pencil />
+                {t.editTitle}
+              </Link>
+            )}
+          </>
+        }
+      />
 
       {/* The links BACK — the direction that did not exist before Phase 3.5. */}
       <section className="grid gap-4 sm:grid-cols-2">
@@ -117,12 +117,26 @@ export default async function LandedCostDetailPage({
         </Field>
       </section>
 
-      <section className="flex flex-wrap gap-x-8 gap-y-3 rounded-lg border p-4">
-        <Stat label={t.total} value={formatMoney(doc.total, base, locale)} />
-        <Stat label={t.paid} value={formatMoney(doc.paidAmount, base, locale)} />
-        <Stat label={t.remaining} value={formatMoney(doc.remaining, base, locale)} />
-        <Stat label={t.invoiceNet} value={formatMoney(doc.invoiceNetBase, base, locale)} />
-      </section>
+      {/* All four are base-denominated (see t.totalIsBase below), so they are
+          commensurable with each other and with the invoice net. */}
+      <SummaryStrip>
+        <SummaryItem label={t.total} value={formatMoney(doc.total, base, locale)} />
+        <SummaryItem
+          label={t.paid}
+          value={formatMoney(doc.paidAmount, base, locale)}
+          tone="success"
+        />
+        <SummaryItem
+          label={t.remaining}
+          value={formatMoney(doc.remaining, base, locale)}
+          tone={Number(doc.remaining) === 0 ? "muted" : "warning"}
+        />
+        <SummaryItem
+          label={t.invoiceNet}
+          value={formatMoney(doc.invoiceNetBase, base, locale)}
+          tone="muted"
+        />
+      </SummaryStrip>
       <p className="text-xs text-muted-foreground">{t.totalIsBase}</p>
 
       {/* The cost lines broken out: freight $200 @ 9.4 = 1,880 LYD, customs
@@ -215,18 +229,10 @@ export default async function LandedCostDetailPage({
       </section>
 
       {doc.note && <p className="text-sm text-muted-foreground">{doc.note}</p>}
-    </div>
+    </Page>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-sm font-medium tabular-nums">{value}</p>
-    </div>
-  );
-}
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

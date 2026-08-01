@@ -8,6 +8,7 @@ import {
   type DeliveryProduct,
 } from "@/modules/invoices/components/delivery-builder";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function DeliverInvoicePage({
@@ -53,19 +54,21 @@ export default async function DeliverInvoicePage({
   const t = (await getDictionary(locale)).invoices.delivery;
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t.title} · {invoice.number ?? invoice.ref}
-        </h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page width="narrow">
+      <PageHeader
+        title=
+          <>
+            {t.title} · {invoice.number ?? invoice.ref}
+          </>
+        
+        subtitle={t.subtitle}
+      />
       <DeliveryBuilder
         invoiceId={invoice.id}
         products={products}
         warehouses={warehouses}
         stock={stock}
       />
-    </div>
+    </Page>
   );
 }

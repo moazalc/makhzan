@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { formatMoney } from "@/lib/format";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -92,9 +93,7 @@ export function CreditNoteBuilder({
       <input type="hidden" name="payload" value={payload} />
 
       {formError && (
-        <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {formError}
-        </p>
+        <ErrorBanner>{formError}</ErrorBanner>
       )}
 
       <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">

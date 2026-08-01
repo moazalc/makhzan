@@ -7,6 +7,7 @@ import {
 } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { PurchaseOrderBuilder } from "@/modules/invoices/components/purchase-order-builder";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { getBaseCurrency } from "@/lib/fx";
 
@@ -28,11 +29,11 @@ export default async function NewPurchaseOrderPage() {
   const t = (await getDictionary(locale)).purchases.form;
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page width="narrow">
+      <PageHeader
+        title={t.title}
+        subtitle={t.subtitle}
+      />
       <PurchaseOrderBuilder
         vendors={vendorData}
         initialProducts={firstPage.rows}
@@ -42,6 +43,6 @@ export default async function NewPurchaseOrderPage() {
         baseCurrency={await getBaseCurrency()}
         dailyRates={await getDailyRates()}
       />
-    </div>
+    </Page>
   );
 }

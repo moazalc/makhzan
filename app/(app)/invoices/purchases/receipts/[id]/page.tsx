@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Printer } from "lucide-react";
+import { Printer } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { getGoodsReceiptById } from "@/modules/invoices/queries";
 import { Badge } from "@/components/ui/badge";
+import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
@@ -38,68 +40,64 @@ export default async function GoodsReceiptDetailPage({
   const crossCurrency = receipt.orderCurrency !== base;
 
   return (
-    <div className="space-y-6">
-      <Link
-        href="/invoices/purchases/receipts"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4 rtl:rotate-180" />
-        {dict.purchases.actions.back}
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {t.title} · {receipt.vendor.name}
-            </h1>
+    <Page width="full">
+      <PageHeader
+        title=
+          <>
+            {t.title} · {receipt.vendor.name}
+          </>
+        
+        breadcrumbs={[{ label: receipt.ref }]}
+        badge={
+          <>
             <Badge variant={receipt.status === "VALIDATED" ? "secondary" : "outline"}>
               {dict.purchases.receipts.status[receipt.status]}
             </Badge>
-          </div>
-          <p className="font-mono text-xs text-muted-foreground">{receipt.ref}</p>
-        </div>
+          </>
+        }
+        meta={<PageRef>{receipt.ref}</PageRef>}
+        actions={
+          <>
+            <Link
+              href={`/invoices/purchases/receipts/${receipt.id}/print`}
+              target="_blank"
+              className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+            >
+              <Printer />
+              {t.print}
+            </Link>
+            <Link
+              href={`/invoices/purchases/orders/${receipt.order.id}`}
+              className={cn(buttonVariants({ size: "sm", variant: "ghost" }))}
+            >
+              {t.viewOrder}
+            </Link>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <Link
-            href={`/invoices/purchases/receipts/${receipt.id}/print`}
-            target="_blank"
-            className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
-          >
-            <Printer />
-            {t.print}
-          </Link>
-          <Link
-            href={`/invoices/purchases/orders/${receipt.order.id}`}
-            className={cn(buttonVariants({ size: "sm", variant: "ghost" }))}
-          >
-            {t.viewOrder}
-          </Link>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-x-10 gap-y-3 rounded-lg ring-1 ring-foreground/10 p-4">
-        <Stat label={t.vendor} value={receipt.vendor.name} />
-        <Stat label={t.order} value={receipt.order.ref} />
-        <Stat label={t.date} value={dateFmt(receipt.receivedAt)} />
-        <Stat label={t.items} value={String(totalQty)} />
-        <Stat label={t.value} value={formatMoney(receipt.totalValue, base, locale)} />
+      <SummaryStrip>
+        <SummaryItem label={t.vendor} value={receipt.vendor.name} />
+        <SummaryItem label={t.order} value={receipt.order.ref} />
+        <SummaryItem label={t.date} value={dateFmt(receipt.receivedAt)} />
+        <SummaryItem label={t.items} value={String(totalQty)} />
+        <SummaryItem label={t.value} value={formatMoney(receipt.totalValue, base, locale)} />
         {/* The two multipliers that separate this total from the invoice's, each
             shown only when it isn't 1. Every unit cost below already carries
             both, so without them the figures wouldn't reconcile to the PO. */}
         {crossCurrency && (
-          <Stat
+          <SummaryItem
             label={`${t.rate} (${receipt.orderCurrency} → ${base})`}
             value={`×${formatNumber(receipt.exchangeRate, locale, { maximumFractionDigits: 6 })}`}
           />
         )}
         {Number(receipt.landedRate) !== 1 && (
-          <Stat
+          <SummaryItem
             label={dict.purchases.landedCosts.rate}
             value={`×${Number(receipt.landedRate).toFixed(4)}`}
           />
         )}
-      </div>
+      </SummaryStrip>
 
       <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
         <table className="w-full text-sm">
@@ -144,15 +142,7 @@ export default async function GoodsReceiptDetailPage({
 
       <p className="text-xs text-muted-foreground">{t.valueHint}</p>
       {receipt.note && <p className="text-sm text-muted-foreground">{receipt.note}</p>}
-    </div>
+    </Page>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
-    </div>
-  );
-}

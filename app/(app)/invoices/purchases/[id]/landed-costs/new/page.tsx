@@ -7,6 +7,7 @@ import {
   getCostCategories,
 } from "@/modules/invoices/queries";
 import { LandedCostBuilder } from "@/modules/invoices/components/landed-cost-builder";
+import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { getBaseCurrency } from "@/lib/fx";
 import { can } from "@/lib/rbac/access";
@@ -47,11 +48,11 @@ export default async function NewLandedCostPage({
   const t = (await getDictionary(locale)).purchases.landedCosts;
 
   return (
-    <div className="max-w-5xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.newTitle}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page width="full">
+      <PageHeader
+        title={t.newTitle}
+        subtitle={t.subtitle}
+      />
       <LandedCostBuilder
         invoiceId={invoice.id}
         invoiceRef={invoice.vendorRef ?? invoice.ref}
@@ -61,6 +62,6 @@ export default async function NewLandedCostPage({
         canCreateCategory={canCreateCategory}
         backHref={`/invoices/purchases/${invoice.id}`}
       />
-    </div>
+    </Page>
   );
 }

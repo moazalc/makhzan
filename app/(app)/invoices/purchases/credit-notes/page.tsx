@@ -7,6 +7,7 @@ import {
   dateBounds,
 } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { getVendorCreditNotes } from "@/modules/invoices/queries";
 import { creditNoteFilters } from "@/modules/invoices/filters";
 import type { InvoiceStatus } from "@/lib/generated/prisma/client";
@@ -39,11 +40,11 @@ export default async function VendorCreditNotesPage({
   const t = (await getDictionary(locale)).invoices.creditNote;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.listTitle}</h1>
-        <p className="text-sm text-muted-foreground">{t.listSubtitlePurchase}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={t.listTitle}
+        subtitle={t.listSubtitlePurchase}
+      />
 
       <DataTable
         columns={vendorCreditNoteColumns}
@@ -57,6 +58,6 @@ export default async function VendorCreditNotesPage({
         getRowHref={(row) => `/invoices/purchases/${row.id}`}
         filters={creditNoteFilters}
       />
-    </div>
+    </Page>
   );
 }

@@ -7,6 +7,7 @@ import {
   dateBounds,
 } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { getLandedCostList, getLandedCostVendors } from "@/modules/invoices/queries";
 import { landedCostFilters } from "@/modules/invoices/filters";
 import { LANDED_COST_SORTABLE } from "@/modules/invoices/service";
@@ -53,11 +54,11 @@ export default async function LandedCostsPage({
   const t = (await getDictionary(locale)).purchases.landedCosts;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.listTitle}</h1>
-        <p className="text-sm text-muted-foreground">{t.listSubtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={t.listTitle}
+        subtitle={t.listSubtitle}
+      />
 
       <DataTable
         columns={landedCostColumns(baseCurrency)}
@@ -72,6 +73,6 @@ export default async function LandedCostsPage({
         filters={defs}
         export={{ resource: "landed-costs" }}
       />
-    </div>
+    </Page>
   );
 }

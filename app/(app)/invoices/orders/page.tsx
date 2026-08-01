@@ -9,6 +9,7 @@ import {
   dateBounds,
 } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
+import { Page, PageHeader } from "@/components/layout/page";
 import { buttonVariants } from "@/components/ui/button";
 import { getOrders } from "@/modules/invoices/queries";
 import { orderFilters } from "@/modules/invoices/filters";
@@ -47,11 +48,22 @@ export default async function OrdersPage({
   const t = (await getDictionary(locale)).invoices.orders;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t.title}</h1>
-        <p className="text-sm text-muted-foreground">{t.subtitle}</p>
-      </div>
+    <Page>
+      <PageHeader
+        title={t.title}
+        subtitle={t.subtitle}
+        actions={
+          canCreate ? (
+            <Link
+              href="/invoices/orders/new"
+              className={cn(buttonVariants({ size: "sm" }))}
+            >
+              <Plus />
+              {t.new}
+            </Link>
+          ) : undefined
+        }
+      />
 
       <DataTable
         columns={orderColumns}
@@ -64,18 +76,7 @@ export default async function OrdersPage({
         getRowId={(row) => row.id}
         getRowHref={(row) => `/invoices/orders/${row.id}`}
         filters={orderFilters}
-        toolbar={
-          canCreate ? (
-            <Link
-              href="/invoices/orders/new"
-              className={cn(buttonVariants({ size: "sm" }))}
-            >
-              <Plus />
-              {t.new}
-            </Link>
-          ) : undefined
-        }
       />
-    </div>
+    </Page>
   );
 }

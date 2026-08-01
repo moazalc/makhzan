@@ -1,6 +1,4 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
@@ -9,6 +7,8 @@ import { OrderActions } from "@/modules/invoices/components/order-actions";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { orderTone } from "@/modules/invoices/status-tone";
 import { guardPage } from "@/lib/rbac/guard";
 
@@ -48,51 +48,49 @@ export default async function OrderDetailPage({
   );
 
   return (
-    <div className="space-y-6">
-      <Link
-        href="/invoices/orders"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4 rtl:rotate-180" />
-        {dict.invoices.actions.back}
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {t.title} · {order.customer.name}
-            </h1>
+    <Page width="full">
+      <PageHeader
+        title=
+          <>
+            {t.title} · {order.customer.name}
+          </>
+        
+        breadcrumbs={[{ label: order.ref }]}
+        badge={
+          <>
             <StatusBadge
               {...orderTone(order.status)}
               label={dict.invoices.orders.status[order.status]}
             />
-          </div>
-          <p className="font-mono text-xs text-muted-foreground">{order.ref}</p>
-        </div>
-
+          </>
+        }
+        meta={<PageRef>{order.ref}</PageRef>}
+        actions={
+          <>
         {canUpdate && (
           <OrderActions orderId={order.id} status={order.status} invoiceId={order.invoice?.id ?? null} />
         )}
-      </div>
+          </>
+        }
+      />
 
-      <div className="flex flex-wrap gap-x-10 gap-y-3 rounded-lg ring-1 ring-foreground/10 p-4">
-        <Stat label={t.customer} value={order.customer.name} />
-        <Stat
+      <SummaryStrip>
+        <SummaryItem label={t.customer} value={order.customer.name} />
+        <SummaryItem
           label={t.date}
           value={new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(order.date)}
         />
         {docDiscountPct > 0 && (
           <>
-            <Stat label={t.linesTotal} value={formatMoney(gross, order.currency, locale)} />
-            <Stat
+            <SummaryItem label={t.linesTotal} value={formatMoney(gross, order.currency, locale)} />
+            <SummaryItem
               label={`${t.discount} (${docDiscountPct}%)`}
               value={`−${formatMoney(gross - grand, order.currency, locale)}`}
             />
           </>
         )}
-        <Stat label={t.total} value={formatMoney(grand, order.currency, locale)} />
-      </div>
+        <SummaryItem label={t.total} value={formatMoney(grand, order.currency, locale)} />
+      </SummaryStrip>
 
       <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
         <table className="w-full text-sm">
@@ -130,15 +128,7 @@ export default async function OrderDetailPage({
       </div>
 
       {order.note && <p className="text-sm text-muted-foreground">{order.note}</p>}
-    </div>
+    </Page>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
-    </div>
-  );
-}

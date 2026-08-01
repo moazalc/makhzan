@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  ArrowLeft,
   FileText,
   MoreHorizontal,
   PackageCheck,
@@ -41,6 +40,8 @@ import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { paymentDocTone } from "@/modules/invoices/status-tone";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -204,21 +205,16 @@ export default async function VendorInvoiceDetailPage({
     new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
 
   return (
-    <div className="space-y-6">
-      <Link
-        href={isCreditNote ? "/invoices/purchases/credit-notes" : "/invoices/purchases"}
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4 rtl:rotate-180" />
-        {dict.purchases.actions.back}
-      </Link>
-
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              {t.title} · {invoice.customer.name}
-            </h1>
+    <Page>
+      <PageHeader
+        title={
+          <>
+            {t.title} · {invoice.customer.name}
+          </>
+        }
+        breadcrumbs={[{ label: invoice.vendorRef ?? invoice.ref }]}
+        badge={
+          <>
             <StatusBadge
               {...paymentDocTone(displayStatus)}
               label={dict.purchases.list.status[displayStatus]}
@@ -236,8 +232,10 @@ export default async function VendorInvoiceDetailPage({
                 )}
               </>
             )}
-          </div>
-          <p className="font-mono text-xs text-muted-foreground">
+          </>
+        }
+        meta={
+          <PageRef>
             {invoice.ref}
             {invoice.vendorRef && (
               <>
@@ -257,10 +255,10 @@ export default async function VendorInvoiceDetailPage({
                 </Link>
               </>
             )}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
+          </PageRef>
+        }
+        actions={
+          <>
           {/* Not an action — a view switch. In base the cost table below reads
               exactly as the goods receipt does. Hidden on a base-currency
               invoice, where there is nothing to switch to. */}
@@ -375,38 +373,49 @@ export default async function VendorInvoiceDetailPage({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      <div className="flex flex-wrap gap-x-10 gap-y-3 rounded-lg ring-1 ring-foreground/10 p-4">
-        <Stat label={t.vendor} value={invoice.customer.name} />
-        <Stat label={t.date} value={dateFmt(invoice.date)} />
+      {/* Vendor and date live in the header now — the vendor was stated twice.
+          What remains is money, read subtotal → tax → total → settled. */}
+      <SummaryStrip>
         {/* Derived, and only when there is a header discount — on a purchase it
             also states why the parts were costed lower than the list price. */}
         {docDiscount.greaterThan(0) && (
-          <Stat
+          <SummaryItem
             label={`${t.discount} (${invoice.discountPct.toString()}%)`}
             value={`−${money(docDiscount)}`}
+            tone="muted"
           />
         )}
-        <Stat label={t.subtotal} value={stated(headline.subtotal)} />
-        <Stat label={t.tax} value={stated(headline.tax)} />
-        <Stat label={t.total} value={stated(headline.total)} />
+        <SummaryItem label={t.subtotal} value={stated(headline.subtotal)} tone="muted" />
+        <SummaryItem label={t.tax} value={stated(headline.tax)} tone="muted" />
+        <SummaryItem label={t.total} value={stated(headline.total)} />
         {!isCreditNote && (
           <>
-            <Stat label={t.paid} value={stated(headline.paid)} />
+            <SummaryItem label={t.paid} value={stated(headline.paid)} tone="success" />
             {credited > 0 && (
-              <Stat label={dict.invoices.creditNote.credited} value={stated(headline.credited)} />
+              <SummaryItem
+                label={dict.invoices.creditNote.credited}
+                value={stated(headline.credited)}
+                tone="muted"
+              />
             )}
-            <Stat label={t.remaining} value={stated(headline.remaining)} />
+            <SummaryItem
+              label={t.remaining}
+              value={stated(headline.remaining)}
+              tone={remaining.isZero() ? "muted" : "warning"}
+            />
           </>
         )}
         {/* The rate that restated everything above, stated alongside it exactly
             as the goods receipt does, so the figures walk back by hand. */}
         {view.showBase && (
-          <Stat
+          <SummaryItem
             label={`${dict.common.rate} (${invoice.currency} → ${view.base})`}
             value={`×${formatNumber(view.rate, locale, { maximumFractionDigits: 6 })}`}
+            tone="muted"
           />
         )}
         {/* The multiplier earns a place next to the money because it, not the
@@ -415,14 +424,19 @@ export default async function VendorInvoiceDetailPage({
             invoice's — hence the explicit code on every figure. */}
         {landed && landed.rows.length > 0 && (
           <>
-            <Stat
+            <SummaryItem
               label={lc.total}
               value={formatMoney(landed.total, landed.baseCurrency, locale)}
+              tone="muted"
             />
-            <Stat label={lc.rate} value={`×${Number(landed.rate).toFixed(4)}`} />
+            <SummaryItem
+              label={lc.rate}
+              value={`×${Number(landed.rate).toFixed(4)}`}
+              tone="muted"
+            />
           </>
         )}
-      </div>
+      </SummaryStrip>
 
       {view.showBase && (
         <p className="text-xs text-muted-foreground">{dict.common.baseViewNote}</p>
@@ -584,15 +598,7 @@ export default async function VendorInvoiceDetailPage({
       )}
 
       {invoice.note && <p className="text-sm text-muted-foreground">{invoice.note}</p>}
-    </div>
+    </Page>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-lg font-semibold tabular-nums">{value}</p>
-    </div>
-  );
-}

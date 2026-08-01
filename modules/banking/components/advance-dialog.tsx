@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { HandCoins, Undo2 } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { toast } from "@/components/ui/toast";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import {
   Dialog,
   DialogTrigger,
@@ -69,9 +70,7 @@ export function AdvanceDialog({
         <form action={formAction} className="space-y-4">
           <input type="hidden" name="employeeId" value={employeeId} />
           {formError && (
-            <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {formError}
-            </p>
+            <ErrorBanner>{formError}</ErrorBanner>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
