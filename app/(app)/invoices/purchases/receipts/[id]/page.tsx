@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Printer } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import { getGoodsReceiptById } from "@/modules/invoices/queries";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -29,6 +29,13 @@ export default async function GoodsReceiptDetailPage({
       ? new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d)
       : "—";
   const totalQty = receipt.lines.reduce((s, l) => s + Number(l.quantity), 0);
+
+  // Every cost on this page is in BASE currency: the receipt is what booked the
+  // goods into stock, and stock is valued in base. The order's own currency is
+  // shown alongside the rate so the figures reconcile back to the invoice
+  // instead of silently disagreeing with it.
+  const base = receipt.baseCurrency;
+  const crossCurrency = receipt.orderCurrency !== base;
 
   return (
     <div className="space-y-6">
@@ -76,12 +83,16 @@ export default async function GoodsReceiptDetailPage({
         <Stat label={t.order} value={receipt.order.ref} />
         <Stat label={t.date} value={dateFmt(receipt.receivedAt)} />
         <Stat label={t.items} value={String(totalQty)} />
-        <Stat
-          label={t.value}
-          value={formatMoney(receipt.totalValue, receipt.currency, locale)}
-        />
-        {/* Only worth showing when it isn't 1 — every unit cost below already
-            carries it, and without it the figures wouldn't reconcile to the PO. */}
+        <Stat label={t.value} value={formatMoney(receipt.totalValue, base, locale)} />
+        {/* The two multipliers that separate this total from the invoice's, each
+            shown only when it isn't 1. Every unit cost below already carries
+            both, so without them the figures wouldn't reconcile to the PO. */}
+        {crossCurrency && (
+          <Stat
+            label={`${t.rate} (${receipt.orderCurrency} → ${base})`}
+            value={`×${formatNumber(receipt.exchangeRate, locale, { maximumFractionDigits: 6 })}`}
+          />
+        )}
         {Number(receipt.landedRate) !== 1 && (
           <Stat
             label={dict.purchases.landedCosts.rate}
@@ -98,8 +109,12 @@ export default async function GoodsReceiptDetailPage({
               <th className="px-3 py-2 text-start font-medium">{t.cols.product}</th>
               <th className="px-3 py-2 text-start font-medium">{t.cols.warehouse}</th>
               <th className="px-3 py-2 text-end font-medium">{t.cols.qty}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.unitCost}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.lineValue}</th>
+              <th className="px-3 py-2 text-end font-medium">
+                {t.cols.unitCost} ({base})
+              </th>
+              <th className="px-3 py-2 text-end font-medium">
+                {t.cols.lineValue} ({base})
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -116,14 +131,10 @@ export default async function GoodsReceiptDetailPage({
                 <td className="px-3 py-2 text-muted-foreground">{l.warehouse}</td>
                 <td className="px-3 py-2 text-end tabular-nums">{Number(l.quantity)}</td>
                 <td className="px-3 py-2 text-end tabular-nums">
-                  {formatMoney(l.unitCost ?? "0", receipt.currency, locale)}
+                  {formatMoney(l.unitCost ?? "0", base, locale)}
                 </td>
                 <td className="px-3 py-2 text-end tabular-nums">
-                  {formatMoney(
-                    Number(l.quantity) * Number(l.unitCost ?? 0),
-                    receipt.currency,
-                    locale,
-                  )}
+                  {formatMoney(Number(l.quantity) * Number(l.unitCost ?? 0), base, locale)}
                 </td>
               </tr>
             ))}

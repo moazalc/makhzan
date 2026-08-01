@@ -171,15 +171,30 @@ export const landedCostInputSchema = z.object({
 });
 export type LandedCostInput = z.infer<typeof landedCostInputSchema>;
 
-// A payment against a landed-cost document. `amount` is always in the document's
-// currency; `rate` (document currency → account currency) is demanded by the
-// service only when paying from an account in another currency.
+// A payment against a landed-cost document: one settlement per COST on the
+// shipment, because that is how they are actually paid — the sea freight in
+// dollars from the dollar account, the customs in dinars from the dinar account,
+// the agent's fee onto the vendor's آجل because they fronted it.
+//
+// `amount` is in that LINE's own currency. There is deliberately NO rate: the
+// line's frozen rate is the only one that may be used, so a payer cannot restate
+// a cost that has already gone into stock.
+export const landedCostSettlementSchema = z.object({
+  landedCostLineId: z.string().min(1, { message: "REQUIRED" }),
+  amount: positive,
+  // CASH needs an account; VENDOR posts to the invoice vendor's آجل instead.
+  method: z.enum(["CASH", "VENDOR"]),
+  accountId: text.optional(),
+});
+export type LandedCostSettlementInput = z.infer<typeof landedCostSettlementSchema>;
+
 export const landedCostPaymentSchema = z.object({
   landedCostId: z.string().min(1, { message: "REQUIRED" }),
-  accountId: z.string().min(1, { message: "REQUIRED" }),
-  amount: positive,
-  rate: text.optional(),
   date: text.optional(),
+  note: text.optional(),
+  settlements: z
+    .array(landedCostSettlementSchema)
+    .min(1, { message: "REQUIRED" }),
 });
 export type LandedCostPaymentInput = z.infer<typeof landedCostPaymentSchema>;
 

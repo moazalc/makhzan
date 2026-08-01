@@ -14,6 +14,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { AmountField } from "@/components/ui/amount-field";
+import { NoteField } from "@/components/ui/note-field";
 import { RateField } from "@/components/ui/rate-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -162,6 +163,8 @@ export function PaymentDialog({
             <Label htmlFor="pay-date">{t.date}</Label>
             <Input id="pay-date" name="date" type="date" />
           </div>
+
+          <NoteField id="pay-note" />
 
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>

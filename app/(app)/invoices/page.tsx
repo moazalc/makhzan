@@ -54,6 +54,7 @@ export default async function InvoicesPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/invoices/${row.id}`}
         filters={invoiceFilters}
         export={{ resource: "invoices" }}
       />

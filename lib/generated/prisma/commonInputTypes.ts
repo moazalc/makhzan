@@ -559,6 +559,23 @@ export type EnumLandedCostStatusWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumLandedCostStatusFilter<$PrismaModel>
 }
 
+export type EnumCurrencyNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.Currency | Prisma.EnumCurrencyFieldRefInput<$PrismaModel> | null
+  in?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel> | $Enums.Currency | null
+}
+
+export type EnumCurrencyNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.Currency | Prisma.EnumCurrencyFieldRefInput<$PrismaModel> | null
+  in?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumCurrencyNullableWithAggregatesFilter<$PrismaModel> | $Enums.Currency | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel>
+}
+
 export type EnumProductStatusFilter<$PrismaModel = never> = {
   equals?: $Enums.ProductStatus | Prisma.EnumProductStatusFieldRefInput<$PrismaModel>
   in?: $Enums.ProductStatus[] | Prisma.ListEnumProductStatusFieldRefInput<$PrismaModel>
@@ -814,13 +831,6 @@ export type EnumThirdPartyStatusFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumThirdPartyStatusFilter<$PrismaModel> | $Enums.ThirdPartyStatus
 }
 
-export type EnumCurrencyNullableFilter<$PrismaModel = never> = {
-  equals?: $Enums.Currency | Prisma.EnumCurrencyFieldRefInput<$PrismaModel> | null
-  in?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
-  notIn?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
-  not?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel> | $Enums.Currency | null
-}
-
 export type EnumThirdPartyKindWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.ThirdPartyKind | Prisma.EnumThirdPartyKindFieldRefInput<$PrismaModel>
   in?: $Enums.ThirdPartyKind[] | Prisma.ListEnumThirdPartyKindFieldRefInput<$PrismaModel>
@@ -839,16 +849,6 @@ export type EnumThirdPartyStatusWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumThirdPartyStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumThirdPartyStatusFilter<$PrismaModel>
-}
-
-export type EnumCurrencyNullableWithAggregatesFilter<$PrismaModel = never> = {
-  equals?: $Enums.Currency | Prisma.EnumCurrencyFieldRefInput<$PrismaModel> | null
-  in?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
-  notIn?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
-  not?: Prisma.NestedEnumCurrencyNullableWithAggregatesFilter<$PrismaModel> | $Enums.Currency | null
-  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
-  _min?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel>
-  _max?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel>
 }
 
 export type EnumWarehouseStatusFilter<$PrismaModel = never> = {
@@ -1416,6 +1416,23 @@ export type NestedEnumLandedCostStatusWithAggregatesFilter<$PrismaModel = never>
   _max?: Prisma.NestedEnumLandedCostStatusFilter<$PrismaModel>
 }
 
+export type NestedEnumCurrencyNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.Currency | Prisma.EnumCurrencyFieldRefInput<$PrismaModel> | null
+  in?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel> | $Enums.Currency | null
+}
+
+export type NestedEnumCurrencyNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.Currency | Prisma.EnumCurrencyFieldRefInput<$PrismaModel> | null
+  in?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumCurrencyNullableWithAggregatesFilter<$PrismaModel> | $Enums.Currency | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel>
+}
+
 export type NestedEnumProductStatusFilter<$PrismaModel = never> = {
   equals?: $Enums.ProductStatus | Prisma.EnumProductStatusFieldRefInput<$PrismaModel>
   in?: $Enums.ProductStatus[] | Prisma.ListEnumProductStatusFieldRefInput<$PrismaModel>
@@ -1671,13 +1688,6 @@ export type NestedEnumThirdPartyStatusFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumThirdPartyStatusFilter<$PrismaModel> | $Enums.ThirdPartyStatus
 }
 
-export type NestedEnumCurrencyNullableFilter<$PrismaModel = never> = {
-  equals?: $Enums.Currency | Prisma.EnumCurrencyFieldRefInput<$PrismaModel> | null
-  in?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
-  notIn?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
-  not?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel> | $Enums.Currency | null
-}
-
 export type NestedEnumThirdPartyKindWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.ThirdPartyKind | Prisma.EnumThirdPartyKindFieldRefInput<$PrismaModel>
   in?: $Enums.ThirdPartyKind[] | Prisma.ListEnumThirdPartyKindFieldRefInput<$PrismaModel>
@@ -1696,16 +1706,6 @@ export type NestedEnumThirdPartyStatusWithAggregatesFilter<$PrismaModel = never>
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumThirdPartyStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumThirdPartyStatusFilter<$PrismaModel>
-}
-
-export type NestedEnumCurrencyNullableWithAggregatesFilter<$PrismaModel = never> = {
-  equals?: $Enums.Currency | Prisma.EnumCurrencyFieldRefInput<$PrismaModel> | null
-  in?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
-  notIn?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
-  not?: Prisma.NestedEnumCurrencyNullableWithAggregatesFilter<$PrismaModel> | $Enums.Currency | null
-  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
-  _min?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel>
-  _max?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel>
 }
 
 export type NestedEnumWarehouseStatusFilter<$PrismaModel = never> = {

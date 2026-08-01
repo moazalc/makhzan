@@ -91,8 +91,9 @@ export async function createOrderAction(
   const parsed = orderInputSchema.safeParse(raw);
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let created: Awaited<ReturnType<typeof createOrder>>;
   try {
-    await createOrder(parsed.data);
+    created = await createOrder(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
@@ -101,7 +102,9 @@ export async function createOrderAction(
   }
 
   revalidatePath("/invoices/orders");
-  redirect("/invoices/orders");
+  // Land on the document just created, not the list — the next thing anyone
+  // does with a new order is look at it (confirm it, add a receipt, print it).
+  redirect(`/invoices/orders/${created.id}`);
 }
 
 // The four draft-edit screens (order/invoice × sale/purchase) all post the same
@@ -338,9 +341,28 @@ export async function validateCreditNoteAction(
   // The restock decision is re-confirmed in the dialog, so it comes over the
   // wire on every validation rather than being read back off the draft.
   const returnToStock = formData.get("returnToStock") === "on";
-  const warehouseId = String(formData.get("warehouseId") ?? "").trim() || null;
+  // Per-line warehouses as answered in the dialog — sent on every validation,
+  // whether the draft already named them or the user changed them here. A
+  // malformed blob degrades to "the lines answer for themselves".
+  let lineWarehouses: Record<string, string> = {};
   try {
-    await validateCreditNote(id, { returnToStock, warehouseId });
+    const raw = String(formData.get("lineWarehouses") ?? "");
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+          if (typeof v === "string" && v) lineWarehouses[k] = v;
+        }
+      }
+    }
+  } catch {
+    lineWarehouses = {};
+  }
+  // Empty = leave it on the الآجل ledger as a running credit. Set = the money
+  // changed hands there and then, into/out of this account.
+  const refundAccountId = String(formData.get("refundAccountId") ?? "").trim() || null;
+  try {
+    await validateCreditNote(id, { returnToStock, lineWarehouses, refundAccountId });
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
@@ -382,7 +404,12 @@ export async function refundCreditNoteAction(
   }
 
   revalidatePath(`/invoices/${creditNoteId}`);
+  // A purchase credit note is read on the purchases side, so both detail routes
+  // have to drop their cache — the note only lives under one of them, but which
+  // one isn't known here.
+  revalidatePath(`/invoices/purchases/${creditNoteId}`);
   revalidatePath("/invoices");
+  revalidatePath("/invoices/purchases");
   revalidatePath("/banking");
   return { ok: true };
 }
@@ -455,8 +482,9 @@ export async function createPurchaseOrderAction(
   const parsed = orderInputSchema.safeParse(raw);
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let created: Awaited<ReturnType<typeof createPurchaseOrder>>;
   try {
-    await createPurchaseOrder(parsed.data);
+    created = await createPurchaseOrder(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
@@ -465,7 +493,8 @@ export async function createPurchaseOrderAction(
   }
 
   revalidatePath("/invoices/purchases/orders");
-  redirect("/invoices/purchases/orders");
+  // See createOrderAction — land on the PO itself.
+  redirect(`/invoices/purchases/orders/${created.id}`);
 }
 
 export async function confirmPurchaseOrderAction(id: string): Promise<void> {
@@ -665,12 +694,21 @@ export async function payLandedCostAction(
   _prev: DialogFormState,
   formData: FormData,
 ): Promise<DialogFormState> {
+  // One row per cost being settled, built client-side (each carries its own
+  // method and account) and posted as one blob — same shape as the payment
+  // dialog's allocations.
+  let settlements: unknown = [];
+  try {
+    settlements = JSON.parse(String(formData.get("settlements") ?? "[]"));
+  } catch {
+    return { errors: { _form: ["REQUIRED"] } };
+  }
+
   const parsed = landedCostPaymentSchema.safeParse({
     landedCostId,
-    accountId: formData.get("accountId") ?? "",
-    amount: formData.get("amount") ?? "",
-    rate: formData.get("rate") ?? "",
     date: formData.get("date") ?? "",
+    note: formData.get("note") ?? "",
+    settlements,
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
@@ -684,6 +722,10 @@ export async function payLandedCostAction(
   }
 
   revalidatePath(`/invoices/purchases/${invoiceId}`);
+  // The cost's own detail page can pay too, so it has to refresh its
+  // Paid/Remaining stats and payment list — not just the invoice it hangs off.
+  revalidatePath(`/invoices/purchases/landed-costs/${landedCostId}`);
+  revalidatePath("/invoices/purchases/landed-costs");
   revalidatePath("/banking");
   return { ok: true };
 }

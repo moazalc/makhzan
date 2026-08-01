@@ -70,6 +70,7 @@ export default async function ThirdPartiesPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/third-parties/${row.id}`}
         filters={thirdPartyFilters}
         export={{ resource: "third-parties" }}
         toolbar={

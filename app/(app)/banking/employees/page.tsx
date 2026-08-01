@@ -62,6 +62,7 @@ export default async function EmployeesPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/banking/employees/${row.id}`}
         filters={employeeFilters}
       />
     </div>

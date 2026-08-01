@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NoteField } from "@/components/ui/note-field";
 import { Select } from "@/components/ui/select";
 import { paySalaryAction, type DialogFormState } from "../actions";
 import type { AccountOption } from "./transfer-form";
@@ -124,6 +125,8 @@ export function PaySalaryDialog({
             <Label htmlFor="pay-date">{t.date}</Label>
             <Input id="pay-date" name="date" type="date" />
           </div>
+
+          <NoteField id="ps-note" />
 
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>

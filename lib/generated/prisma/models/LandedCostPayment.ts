@@ -28,12 +28,14 @@ export type AggregateLandedCostPayment = {
 
 export type LandedCostPaymentAvgAggregateOutputType = {
   amount: runtime.Decimal | null
+  lineAmount: runtime.Decimal | null
   exchangeRate: runtime.Decimal | null
   amountBase: runtime.Decimal | null
 }
 
 export type LandedCostPaymentSumAggregateOutputType = {
   amount: runtime.Decimal | null
+  lineAmount: runtime.Decimal | null
   exchangeRate: runtime.Decimal | null
   amountBase: runtime.Decimal | null
 }
@@ -41,8 +43,12 @@ export type LandedCostPaymentSumAggregateOutputType = {
 export type LandedCostPaymentMinAggregateOutputType = {
   id: string | null
   landedCostId: string | null
+  landedCostLineId: string | null
   cashTxnId: string | null
+  creditEntryId: string | null
   amount: runtime.Decimal | null
+  lineAmount: runtime.Decimal | null
+  lineCurrency: $Enums.Currency | null
   exchangeRate: runtime.Decimal | null
   amountBase: runtime.Decimal | null
   createdAt: Date | null
@@ -51,8 +57,12 @@ export type LandedCostPaymentMinAggregateOutputType = {
 export type LandedCostPaymentMaxAggregateOutputType = {
   id: string | null
   landedCostId: string | null
+  landedCostLineId: string | null
   cashTxnId: string | null
+  creditEntryId: string | null
   amount: runtime.Decimal | null
+  lineAmount: runtime.Decimal | null
+  lineCurrency: $Enums.Currency | null
   exchangeRate: runtime.Decimal | null
   amountBase: runtime.Decimal | null
   createdAt: Date | null
@@ -61,8 +71,12 @@ export type LandedCostPaymentMaxAggregateOutputType = {
 export type LandedCostPaymentCountAggregateOutputType = {
   id: number
   landedCostId: number
+  landedCostLineId: number
   cashTxnId: number
+  creditEntryId: number
   amount: number
+  lineAmount: number
+  lineCurrency: number
   exchangeRate: number
   amountBase: number
   createdAt: number
@@ -72,12 +86,14 @@ export type LandedCostPaymentCountAggregateOutputType = {
 
 export type LandedCostPaymentAvgAggregateInputType = {
   amount?: true
+  lineAmount?: true
   exchangeRate?: true
   amountBase?: true
 }
 
 export type LandedCostPaymentSumAggregateInputType = {
   amount?: true
+  lineAmount?: true
   exchangeRate?: true
   amountBase?: true
 }
@@ -85,8 +101,12 @@ export type LandedCostPaymentSumAggregateInputType = {
 export type LandedCostPaymentMinAggregateInputType = {
   id?: true
   landedCostId?: true
+  landedCostLineId?: true
   cashTxnId?: true
+  creditEntryId?: true
   amount?: true
+  lineAmount?: true
+  lineCurrency?: true
   exchangeRate?: true
   amountBase?: true
   createdAt?: true
@@ -95,8 +115,12 @@ export type LandedCostPaymentMinAggregateInputType = {
 export type LandedCostPaymentMaxAggregateInputType = {
   id?: true
   landedCostId?: true
+  landedCostLineId?: true
   cashTxnId?: true
+  creditEntryId?: true
   amount?: true
+  lineAmount?: true
+  lineCurrency?: true
   exchangeRate?: true
   amountBase?: true
   createdAt?: true
@@ -105,8 +129,12 @@ export type LandedCostPaymentMaxAggregateInputType = {
 export type LandedCostPaymentCountAggregateInputType = {
   id?: true
   landedCostId?: true
+  landedCostLineId?: true
   cashTxnId?: true
+  creditEntryId?: true
   amount?: true
+  lineAmount?: true
+  lineCurrency?: true
   exchangeRate?: true
   amountBase?: true
   createdAt?: true
@@ -202,8 +230,12 @@ export type LandedCostPaymentGroupByArgs<ExtArgs extends runtime.Types.Extension
 export type LandedCostPaymentGroupByOutputType = {
   id: string
   landedCostId: string
-  cashTxnId: string
+  landedCostLineId: string | null
+  cashTxnId: string | null
+  creditEntryId: string | null
   amount: runtime.Decimal
+  lineAmount: runtime.Decimal
+  lineCurrency: $Enums.Currency | null
   exchangeRate: runtime.Decimal
   amountBase: runtime.Decimal
   createdAt: Date
@@ -235,25 +267,37 @@ export type LandedCostPaymentWhereInput = {
   NOT?: Prisma.LandedCostPaymentWhereInput | Prisma.LandedCostPaymentWhereInput[]
   id?: Prisma.StringFilter<"LandedCostPayment"> | string
   landedCostId?: Prisma.StringFilter<"LandedCostPayment"> | string
-  cashTxnId?: Prisma.StringFilter<"LandedCostPayment"> | string
+  landedCostLineId?: Prisma.StringNullableFilter<"LandedCostPayment"> | string | null
+  cashTxnId?: Prisma.StringNullableFilter<"LandedCostPayment"> | string | null
+  creditEntryId?: Prisma.StringNullableFilter<"LandedCostPayment"> | string | null
   amount?: Prisma.DecimalFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.EnumCurrencyNullableFilter<"LandedCostPayment"> | $Enums.Currency | null
   exchangeRate?: Prisma.DecimalFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFilter<"LandedCostPayment"> | Date | string
   landedCost?: Prisma.XOR<Prisma.LandedCostScalarRelationFilter, Prisma.LandedCostWhereInput>
-  cashTxn?: Prisma.XOR<Prisma.AccountTransactionScalarRelationFilter, Prisma.AccountTransactionWhereInput>
+  landedCostLine?: Prisma.XOR<Prisma.LandedCostLineNullableScalarRelationFilter, Prisma.LandedCostLineWhereInput> | null
+  cashTxn?: Prisma.XOR<Prisma.AccountTransactionNullableScalarRelationFilter, Prisma.AccountTransactionWhereInput> | null
+  creditEntry?: Prisma.XOR<Prisma.CreditEntryNullableScalarRelationFilter, Prisma.CreditEntryWhereInput> | null
 }
 
 export type LandedCostPaymentOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   landedCostId?: Prisma.SortOrder
-  cashTxnId?: Prisma.SortOrder
+  landedCostLineId?: Prisma.SortOrderInput | Prisma.SortOrder
+  cashTxnId?: Prisma.SortOrderInput | Prisma.SortOrder
+  creditEntryId?: Prisma.SortOrderInput | Prisma.SortOrder
   amount?: Prisma.SortOrder
+  lineAmount?: Prisma.SortOrder
+  lineCurrency?: Prisma.SortOrderInput | Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   landedCost?: Prisma.LandedCostOrderByWithRelationInput
+  landedCostLine?: Prisma.LandedCostLineOrderByWithRelationInput
   cashTxn?: Prisma.AccountTransactionOrderByWithRelationInput
+  creditEntry?: Prisma.CreditEntryOrderByWithRelationInput
 }
 
 export type LandedCostPaymentWhereUniqueInput = Prisma.AtLeast<{
@@ -262,20 +306,30 @@ export type LandedCostPaymentWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.LandedCostPaymentWhereInput[]
   NOT?: Prisma.LandedCostPaymentWhereInput | Prisma.LandedCostPaymentWhereInput[]
   landedCostId?: Prisma.StringFilter<"LandedCostPayment"> | string
-  cashTxnId?: Prisma.StringFilter<"LandedCostPayment"> | string
+  landedCostLineId?: Prisma.StringNullableFilter<"LandedCostPayment"> | string | null
+  cashTxnId?: Prisma.StringNullableFilter<"LandedCostPayment"> | string | null
+  creditEntryId?: Prisma.StringNullableFilter<"LandedCostPayment"> | string | null
   amount?: Prisma.DecimalFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.EnumCurrencyNullableFilter<"LandedCostPayment"> | $Enums.Currency | null
   exchangeRate?: Prisma.DecimalFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFilter<"LandedCostPayment"> | Date | string
   landedCost?: Prisma.XOR<Prisma.LandedCostScalarRelationFilter, Prisma.LandedCostWhereInput>
-  cashTxn?: Prisma.XOR<Prisma.AccountTransactionScalarRelationFilter, Prisma.AccountTransactionWhereInput>
+  landedCostLine?: Prisma.XOR<Prisma.LandedCostLineNullableScalarRelationFilter, Prisma.LandedCostLineWhereInput> | null
+  cashTxn?: Prisma.XOR<Prisma.AccountTransactionNullableScalarRelationFilter, Prisma.AccountTransactionWhereInput> | null
+  creditEntry?: Prisma.XOR<Prisma.CreditEntryNullableScalarRelationFilter, Prisma.CreditEntryWhereInput> | null
 }, "id">
 
 export type LandedCostPaymentOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   landedCostId?: Prisma.SortOrder
-  cashTxnId?: Prisma.SortOrder
+  landedCostLineId?: Prisma.SortOrderInput | Prisma.SortOrder
+  cashTxnId?: Prisma.SortOrderInput | Prisma.SortOrder
+  creditEntryId?: Prisma.SortOrderInput | Prisma.SortOrder
   amount?: Prisma.SortOrder
+  lineAmount?: Prisma.SortOrder
+  lineCurrency?: Prisma.SortOrderInput | Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -292,8 +346,12 @@ export type LandedCostPaymentScalarWhereWithAggregatesInput = {
   NOT?: Prisma.LandedCostPaymentScalarWhereWithAggregatesInput | Prisma.LandedCostPaymentScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"LandedCostPayment"> | string
   landedCostId?: Prisma.StringWithAggregatesFilter<"LandedCostPayment"> | string
-  cashTxnId?: Prisma.StringWithAggregatesFilter<"LandedCostPayment"> | string
+  landedCostLineId?: Prisma.StringNullableWithAggregatesFilter<"LandedCostPayment"> | string | null
+  cashTxnId?: Prisma.StringNullableWithAggregatesFilter<"LandedCostPayment"> | string | null
+  creditEntryId?: Prisma.StringNullableWithAggregatesFilter<"LandedCostPayment"> | string | null
   amount?: Prisma.DecimalWithAggregatesFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalWithAggregatesFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.EnumCurrencyNullableWithAggregatesFilter<"LandedCostPayment"> | $Enums.Currency | null
   exchangeRate?: Prisma.DecimalWithAggregatesFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalWithAggregatesFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"LandedCostPayment"> | Date | string
@@ -302,18 +360,26 @@ export type LandedCostPaymentScalarWhereWithAggregatesInput = {
 export type LandedCostPaymentCreateInput = {
   id?: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Date | string
   landedCost: Prisma.LandedCostCreateNestedOneWithoutPaymentsInput
-  cashTxn: Prisma.AccountTransactionCreateNestedOneWithoutLandedCostPaymentsInput
+  landedCostLine?: Prisma.LandedCostLineCreateNestedOneWithoutPaymentsInput
+  cashTxn?: Prisma.AccountTransactionCreateNestedOneWithoutLandedCostPaymentsInput
+  creditEntry?: Prisma.CreditEntryCreateNestedOneWithoutLandedCostPaymentsInput
 }
 
 export type LandedCostPaymentUncheckedCreateInput = {
   id?: string
   landedCostId: string
-  cashTxnId: string
+  landedCostLineId?: string | null
+  cashTxnId?: string | null
+  creditEntryId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Date | string
@@ -322,18 +388,26 @@ export type LandedCostPaymentUncheckedCreateInput = {
 export type LandedCostPaymentUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   landedCost?: Prisma.LandedCostUpdateOneRequiredWithoutPaymentsNestedInput
-  cashTxn?: Prisma.AccountTransactionUpdateOneRequiredWithoutLandedCostPaymentsNestedInput
+  landedCostLine?: Prisma.LandedCostLineUpdateOneWithoutPaymentsNestedInput
+  cashTxn?: Prisma.AccountTransactionUpdateOneWithoutLandedCostPaymentsNestedInput
+  creditEntry?: Prisma.CreditEntryUpdateOneWithoutLandedCostPaymentsNestedInput
 }
 
 export type LandedCostPaymentUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   landedCostId?: Prisma.StringFieldUpdateOperationsInput | string
-  cashTxnId?: Prisma.StringFieldUpdateOperationsInput | string
+  landedCostLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditEntryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -342,8 +416,12 @@ export type LandedCostPaymentUncheckedUpdateInput = {
 export type LandedCostPaymentCreateManyInput = {
   id?: string
   landedCostId: string
-  cashTxnId: string
+  landedCostLineId?: string | null
+  cashTxnId?: string | null
+  creditEntryId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Date | string
@@ -352,6 +430,8 @@ export type LandedCostPaymentCreateManyInput = {
 export type LandedCostPaymentUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -360,8 +440,12 @@ export type LandedCostPaymentUpdateManyMutationInput = {
 export type LandedCostPaymentUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   landedCostId?: Prisma.StringFieldUpdateOperationsInput | string
-  cashTxnId?: Prisma.StringFieldUpdateOperationsInput | string
+  landedCostLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditEntryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -380,8 +464,12 @@ export type LandedCostPaymentOrderByRelationAggregateInput = {
 export type LandedCostPaymentCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   landedCostId?: Prisma.SortOrder
+  landedCostLineId?: Prisma.SortOrder
   cashTxnId?: Prisma.SortOrder
+  creditEntryId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
+  lineAmount?: Prisma.SortOrder
+  lineCurrency?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -389,6 +477,7 @@ export type LandedCostPaymentCountOrderByAggregateInput = {
 
 export type LandedCostPaymentAvgOrderByAggregateInput = {
   amount?: Prisma.SortOrder
+  lineAmount?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
 }
@@ -396,8 +485,12 @@ export type LandedCostPaymentAvgOrderByAggregateInput = {
 export type LandedCostPaymentMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   landedCostId?: Prisma.SortOrder
+  landedCostLineId?: Prisma.SortOrder
   cashTxnId?: Prisma.SortOrder
+  creditEntryId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
+  lineAmount?: Prisma.SortOrder
+  lineCurrency?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -406,8 +499,12 @@ export type LandedCostPaymentMaxOrderByAggregateInput = {
 export type LandedCostPaymentMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   landedCostId?: Prisma.SortOrder
+  landedCostLineId?: Prisma.SortOrder
   cashTxnId?: Prisma.SortOrder
+  creditEntryId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
+  lineAmount?: Prisma.SortOrder
+  lineCurrency?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -415,6 +512,7 @@ export type LandedCostPaymentMinOrderByAggregateInput = {
 
 export type LandedCostPaymentSumOrderByAggregateInput = {
   amount?: Prisma.SortOrder
+  lineAmount?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
 }
@@ -461,6 +559,48 @@ export type LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput = {
   deleteMany?: Prisma.LandedCostPaymentScalarWhereInput | Prisma.LandedCostPaymentScalarWhereInput[]
 }
 
+export type LandedCostPaymentCreateNestedManyWithoutCreditEntryInput = {
+  create?: Prisma.XOR<Prisma.LandedCostPaymentCreateWithoutCreditEntryInput, Prisma.LandedCostPaymentUncheckedCreateWithoutCreditEntryInput> | Prisma.LandedCostPaymentCreateWithoutCreditEntryInput[] | Prisma.LandedCostPaymentUncheckedCreateWithoutCreditEntryInput[]
+  connectOrCreate?: Prisma.LandedCostPaymentCreateOrConnectWithoutCreditEntryInput | Prisma.LandedCostPaymentCreateOrConnectWithoutCreditEntryInput[]
+  createMany?: Prisma.LandedCostPaymentCreateManyCreditEntryInputEnvelope
+  connect?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+}
+
+export type LandedCostPaymentUncheckedCreateNestedManyWithoutCreditEntryInput = {
+  create?: Prisma.XOR<Prisma.LandedCostPaymentCreateWithoutCreditEntryInput, Prisma.LandedCostPaymentUncheckedCreateWithoutCreditEntryInput> | Prisma.LandedCostPaymentCreateWithoutCreditEntryInput[] | Prisma.LandedCostPaymentUncheckedCreateWithoutCreditEntryInput[]
+  connectOrCreate?: Prisma.LandedCostPaymentCreateOrConnectWithoutCreditEntryInput | Prisma.LandedCostPaymentCreateOrConnectWithoutCreditEntryInput[]
+  createMany?: Prisma.LandedCostPaymentCreateManyCreditEntryInputEnvelope
+  connect?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+}
+
+export type LandedCostPaymentUpdateManyWithoutCreditEntryNestedInput = {
+  create?: Prisma.XOR<Prisma.LandedCostPaymentCreateWithoutCreditEntryInput, Prisma.LandedCostPaymentUncheckedCreateWithoutCreditEntryInput> | Prisma.LandedCostPaymentCreateWithoutCreditEntryInput[] | Prisma.LandedCostPaymentUncheckedCreateWithoutCreditEntryInput[]
+  connectOrCreate?: Prisma.LandedCostPaymentCreateOrConnectWithoutCreditEntryInput | Prisma.LandedCostPaymentCreateOrConnectWithoutCreditEntryInput[]
+  upsert?: Prisma.LandedCostPaymentUpsertWithWhereUniqueWithoutCreditEntryInput | Prisma.LandedCostPaymentUpsertWithWhereUniqueWithoutCreditEntryInput[]
+  createMany?: Prisma.LandedCostPaymentCreateManyCreditEntryInputEnvelope
+  set?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  disconnect?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  delete?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  connect?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  update?: Prisma.LandedCostPaymentUpdateWithWhereUniqueWithoutCreditEntryInput | Prisma.LandedCostPaymentUpdateWithWhereUniqueWithoutCreditEntryInput[]
+  updateMany?: Prisma.LandedCostPaymentUpdateManyWithWhereWithoutCreditEntryInput | Prisma.LandedCostPaymentUpdateManyWithWhereWithoutCreditEntryInput[]
+  deleteMany?: Prisma.LandedCostPaymentScalarWhereInput | Prisma.LandedCostPaymentScalarWhereInput[]
+}
+
+export type LandedCostPaymentUncheckedUpdateManyWithoutCreditEntryNestedInput = {
+  create?: Prisma.XOR<Prisma.LandedCostPaymentCreateWithoutCreditEntryInput, Prisma.LandedCostPaymentUncheckedCreateWithoutCreditEntryInput> | Prisma.LandedCostPaymentCreateWithoutCreditEntryInput[] | Prisma.LandedCostPaymentUncheckedCreateWithoutCreditEntryInput[]
+  connectOrCreate?: Prisma.LandedCostPaymentCreateOrConnectWithoutCreditEntryInput | Prisma.LandedCostPaymentCreateOrConnectWithoutCreditEntryInput[]
+  upsert?: Prisma.LandedCostPaymentUpsertWithWhereUniqueWithoutCreditEntryInput | Prisma.LandedCostPaymentUpsertWithWhereUniqueWithoutCreditEntryInput[]
+  createMany?: Prisma.LandedCostPaymentCreateManyCreditEntryInputEnvelope
+  set?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  disconnect?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  delete?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  connect?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  update?: Prisma.LandedCostPaymentUpdateWithWhereUniqueWithoutCreditEntryInput | Prisma.LandedCostPaymentUpdateWithWhereUniqueWithoutCreditEntryInput[]
+  updateMany?: Prisma.LandedCostPaymentUpdateManyWithWhereWithoutCreditEntryInput | Prisma.LandedCostPaymentUpdateManyWithWhereWithoutCreditEntryInput[]
+  deleteMany?: Prisma.LandedCostPaymentScalarWhereInput | Prisma.LandedCostPaymentScalarWhereInput[]
+}
+
 export type LandedCostPaymentCreateNestedManyWithoutLandedCostInput = {
   create?: Prisma.XOR<Prisma.LandedCostPaymentCreateWithoutLandedCostInput, Prisma.LandedCostPaymentUncheckedCreateWithoutLandedCostInput> | Prisma.LandedCostPaymentCreateWithoutLandedCostInput[] | Prisma.LandedCostPaymentUncheckedCreateWithoutLandedCostInput[]
   connectOrCreate?: Prisma.LandedCostPaymentCreateOrConnectWithoutLandedCostInput | Prisma.LandedCostPaymentCreateOrConnectWithoutLandedCostInput[]
@@ -503,19 +643,73 @@ export type LandedCostPaymentUncheckedUpdateManyWithoutLandedCostNestedInput = {
   deleteMany?: Prisma.LandedCostPaymentScalarWhereInput | Prisma.LandedCostPaymentScalarWhereInput[]
 }
 
+export type LandedCostPaymentCreateNestedManyWithoutLandedCostLineInput = {
+  create?: Prisma.XOR<Prisma.LandedCostPaymentCreateWithoutLandedCostLineInput, Prisma.LandedCostPaymentUncheckedCreateWithoutLandedCostLineInput> | Prisma.LandedCostPaymentCreateWithoutLandedCostLineInput[] | Prisma.LandedCostPaymentUncheckedCreateWithoutLandedCostLineInput[]
+  connectOrCreate?: Prisma.LandedCostPaymentCreateOrConnectWithoutLandedCostLineInput | Prisma.LandedCostPaymentCreateOrConnectWithoutLandedCostLineInput[]
+  createMany?: Prisma.LandedCostPaymentCreateManyLandedCostLineInputEnvelope
+  connect?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+}
+
+export type LandedCostPaymentUncheckedCreateNestedManyWithoutLandedCostLineInput = {
+  create?: Prisma.XOR<Prisma.LandedCostPaymentCreateWithoutLandedCostLineInput, Prisma.LandedCostPaymentUncheckedCreateWithoutLandedCostLineInput> | Prisma.LandedCostPaymentCreateWithoutLandedCostLineInput[] | Prisma.LandedCostPaymentUncheckedCreateWithoutLandedCostLineInput[]
+  connectOrCreate?: Prisma.LandedCostPaymentCreateOrConnectWithoutLandedCostLineInput | Prisma.LandedCostPaymentCreateOrConnectWithoutLandedCostLineInput[]
+  createMany?: Prisma.LandedCostPaymentCreateManyLandedCostLineInputEnvelope
+  connect?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+}
+
+export type LandedCostPaymentUpdateManyWithoutLandedCostLineNestedInput = {
+  create?: Prisma.XOR<Prisma.LandedCostPaymentCreateWithoutLandedCostLineInput, Prisma.LandedCostPaymentUncheckedCreateWithoutLandedCostLineInput> | Prisma.LandedCostPaymentCreateWithoutLandedCostLineInput[] | Prisma.LandedCostPaymentUncheckedCreateWithoutLandedCostLineInput[]
+  connectOrCreate?: Prisma.LandedCostPaymentCreateOrConnectWithoutLandedCostLineInput | Prisma.LandedCostPaymentCreateOrConnectWithoutLandedCostLineInput[]
+  upsert?: Prisma.LandedCostPaymentUpsertWithWhereUniqueWithoutLandedCostLineInput | Prisma.LandedCostPaymentUpsertWithWhereUniqueWithoutLandedCostLineInput[]
+  createMany?: Prisma.LandedCostPaymentCreateManyLandedCostLineInputEnvelope
+  set?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  disconnect?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  delete?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  connect?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  update?: Prisma.LandedCostPaymentUpdateWithWhereUniqueWithoutLandedCostLineInput | Prisma.LandedCostPaymentUpdateWithWhereUniqueWithoutLandedCostLineInput[]
+  updateMany?: Prisma.LandedCostPaymentUpdateManyWithWhereWithoutLandedCostLineInput | Prisma.LandedCostPaymentUpdateManyWithWhereWithoutLandedCostLineInput[]
+  deleteMany?: Prisma.LandedCostPaymentScalarWhereInput | Prisma.LandedCostPaymentScalarWhereInput[]
+}
+
+export type LandedCostPaymentUncheckedUpdateManyWithoutLandedCostLineNestedInput = {
+  create?: Prisma.XOR<Prisma.LandedCostPaymentCreateWithoutLandedCostLineInput, Prisma.LandedCostPaymentUncheckedCreateWithoutLandedCostLineInput> | Prisma.LandedCostPaymentCreateWithoutLandedCostLineInput[] | Prisma.LandedCostPaymentUncheckedCreateWithoutLandedCostLineInput[]
+  connectOrCreate?: Prisma.LandedCostPaymentCreateOrConnectWithoutLandedCostLineInput | Prisma.LandedCostPaymentCreateOrConnectWithoutLandedCostLineInput[]
+  upsert?: Prisma.LandedCostPaymentUpsertWithWhereUniqueWithoutLandedCostLineInput | Prisma.LandedCostPaymentUpsertWithWhereUniqueWithoutLandedCostLineInput[]
+  createMany?: Prisma.LandedCostPaymentCreateManyLandedCostLineInputEnvelope
+  set?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  disconnect?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  delete?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  connect?: Prisma.LandedCostPaymentWhereUniqueInput | Prisma.LandedCostPaymentWhereUniqueInput[]
+  update?: Prisma.LandedCostPaymentUpdateWithWhereUniqueWithoutLandedCostLineInput | Prisma.LandedCostPaymentUpdateWithWhereUniqueWithoutLandedCostLineInput[]
+  updateMany?: Prisma.LandedCostPaymentUpdateManyWithWhereWithoutLandedCostLineInput | Prisma.LandedCostPaymentUpdateManyWithWhereWithoutLandedCostLineInput[]
+  deleteMany?: Prisma.LandedCostPaymentScalarWhereInput | Prisma.LandedCostPaymentScalarWhereInput[]
+}
+
+export type NullableEnumCurrencyFieldUpdateOperationsInput = {
+  set?: $Enums.Currency | null
+}
+
 export type LandedCostPaymentCreateWithoutCashTxnInput = {
   id?: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Date | string
   landedCost: Prisma.LandedCostCreateNestedOneWithoutPaymentsInput
+  landedCostLine?: Prisma.LandedCostLineCreateNestedOneWithoutPaymentsInput
+  creditEntry?: Prisma.CreditEntryCreateNestedOneWithoutLandedCostPaymentsInput
 }
 
 export type LandedCostPaymentUncheckedCreateWithoutCashTxnInput = {
   id?: string
   landedCostId: string
+  landedCostLineId?: string | null
+  creditEntryId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Date | string
@@ -553,26 +747,90 @@ export type LandedCostPaymentScalarWhereInput = {
   NOT?: Prisma.LandedCostPaymentScalarWhereInput | Prisma.LandedCostPaymentScalarWhereInput[]
   id?: Prisma.StringFilter<"LandedCostPayment"> | string
   landedCostId?: Prisma.StringFilter<"LandedCostPayment"> | string
-  cashTxnId?: Prisma.StringFilter<"LandedCostPayment"> | string
+  landedCostLineId?: Prisma.StringNullableFilter<"LandedCostPayment"> | string | null
+  cashTxnId?: Prisma.StringNullableFilter<"LandedCostPayment"> | string | null
+  creditEntryId?: Prisma.StringNullableFilter<"LandedCostPayment"> | string | null
   amount?: Prisma.DecimalFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.EnumCurrencyNullableFilter<"LandedCostPayment"> | $Enums.Currency | null
   exchangeRate?: Prisma.DecimalFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFilter<"LandedCostPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFilter<"LandedCostPayment"> | Date | string
 }
 
-export type LandedCostPaymentCreateWithoutLandedCostInput = {
+export type LandedCostPaymentCreateWithoutCreditEntryInput = {
   id?: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Date | string
-  cashTxn: Prisma.AccountTransactionCreateNestedOneWithoutLandedCostPaymentsInput
+  landedCost: Prisma.LandedCostCreateNestedOneWithoutPaymentsInput
+  landedCostLine?: Prisma.LandedCostLineCreateNestedOneWithoutPaymentsInput
+  cashTxn?: Prisma.AccountTransactionCreateNestedOneWithoutLandedCostPaymentsInput
+}
+
+export type LandedCostPaymentUncheckedCreateWithoutCreditEntryInput = {
+  id?: string
+  landedCostId: string
+  landedCostLineId?: string | null
+  cashTxnId?: string | null
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+}
+
+export type LandedCostPaymentCreateOrConnectWithoutCreditEntryInput = {
+  where: Prisma.LandedCostPaymentWhereUniqueInput
+  create: Prisma.XOR<Prisma.LandedCostPaymentCreateWithoutCreditEntryInput, Prisma.LandedCostPaymentUncheckedCreateWithoutCreditEntryInput>
+}
+
+export type LandedCostPaymentCreateManyCreditEntryInputEnvelope = {
+  data: Prisma.LandedCostPaymentCreateManyCreditEntryInput | Prisma.LandedCostPaymentCreateManyCreditEntryInput[]
+  skipDuplicates?: boolean
+}
+
+export type LandedCostPaymentUpsertWithWhereUniqueWithoutCreditEntryInput = {
+  where: Prisma.LandedCostPaymentWhereUniqueInput
+  update: Prisma.XOR<Prisma.LandedCostPaymentUpdateWithoutCreditEntryInput, Prisma.LandedCostPaymentUncheckedUpdateWithoutCreditEntryInput>
+  create: Prisma.XOR<Prisma.LandedCostPaymentCreateWithoutCreditEntryInput, Prisma.LandedCostPaymentUncheckedCreateWithoutCreditEntryInput>
+}
+
+export type LandedCostPaymentUpdateWithWhereUniqueWithoutCreditEntryInput = {
+  where: Prisma.LandedCostPaymentWhereUniqueInput
+  data: Prisma.XOR<Prisma.LandedCostPaymentUpdateWithoutCreditEntryInput, Prisma.LandedCostPaymentUncheckedUpdateWithoutCreditEntryInput>
+}
+
+export type LandedCostPaymentUpdateManyWithWhereWithoutCreditEntryInput = {
+  where: Prisma.LandedCostPaymentScalarWhereInput
+  data: Prisma.XOR<Prisma.LandedCostPaymentUpdateManyMutationInput, Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCreditEntryInput>
+}
+
+export type LandedCostPaymentCreateWithoutLandedCostInput = {
+  id?: string
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+  landedCostLine?: Prisma.LandedCostLineCreateNestedOneWithoutPaymentsInput
+  cashTxn?: Prisma.AccountTransactionCreateNestedOneWithoutLandedCostPaymentsInput
+  creditEntry?: Prisma.CreditEntryCreateNestedOneWithoutLandedCostPaymentsInput
 }
 
 export type LandedCostPaymentUncheckedCreateWithoutLandedCostInput = {
   id?: string
-  cashTxnId: string
+  landedCostLineId?: string | null
+  cashTxnId?: string | null
+  creditEntryId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Date | string
@@ -604,10 +862,66 @@ export type LandedCostPaymentUpdateManyWithWhereWithoutLandedCostInput = {
   data: Prisma.XOR<Prisma.LandedCostPaymentUpdateManyMutationInput, Prisma.LandedCostPaymentUncheckedUpdateManyWithoutLandedCostInput>
 }
 
+export type LandedCostPaymentCreateWithoutLandedCostLineInput = {
+  id?: string
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+  landedCost: Prisma.LandedCostCreateNestedOneWithoutPaymentsInput
+  cashTxn?: Prisma.AccountTransactionCreateNestedOneWithoutLandedCostPaymentsInput
+  creditEntry?: Prisma.CreditEntryCreateNestedOneWithoutLandedCostPaymentsInput
+}
+
+export type LandedCostPaymentUncheckedCreateWithoutLandedCostLineInput = {
+  id?: string
+  landedCostId: string
+  cashTxnId?: string | null
+  creditEntryId?: string | null
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+}
+
+export type LandedCostPaymentCreateOrConnectWithoutLandedCostLineInput = {
+  where: Prisma.LandedCostPaymentWhereUniqueInput
+  create: Prisma.XOR<Prisma.LandedCostPaymentCreateWithoutLandedCostLineInput, Prisma.LandedCostPaymentUncheckedCreateWithoutLandedCostLineInput>
+}
+
+export type LandedCostPaymentCreateManyLandedCostLineInputEnvelope = {
+  data: Prisma.LandedCostPaymentCreateManyLandedCostLineInput | Prisma.LandedCostPaymentCreateManyLandedCostLineInput[]
+  skipDuplicates?: boolean
+}
+
+export type LandedCostPaymentUpsertWithWhereUniqueWithoutLandedCostLineInput = {
+  where: Prisma.LandedCostPaymentWhereUniqueInput
+  update: Prisma.XOR<Prisma.LandedCostPaymentUpdateWithoutLandedCostLineInput, Prisma.LandedCostPaymentUncheckedUpdateWithoutLandedCostLineInput>
+  create: Prisma.XOR<Prisma.LandedCostPaymentCreateWithoutLandedCostLineInput, Prisma.LandedCostPaymentUncheckedCreateWithoutLandedCostLineInput>
+}
+
+export type LandedCostPaymentUpdateWithWhereUniqueWithoutLandedCostLineInput = {
+  where: Prisma.LandedCostPaymentWhereUniqueInput
+  data: Prisma.XOR<Prisma.LandedCostPaymentUpdateWithoutLandedCostLineInput, Prisma.LandedCostPaymentUncheckedUpdateWithoutLandedCostLineInput>
+}
+
+export type LandedCostPaymentUpdateManyWithWhereWithoutLandedCostLineInput = {
+  where: Prisma.LandedCostPaymentScalarWhereInput
+  data: Prisma.XOR<Prisma.LandedCostPaymentUpdateManyMutationInput, Prisma.LandedCostPaymentUncheckedUpdateManyWithoutLandedCostLineInput>
+}
+
 export type LandedCostPaymentCreateManyCashTxnInput = {
   id?: string
   landedCostId: string
+  landedCostLineId?: string | null
+  creditEntryId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Date | string
@@ -616,16 +930,24 @@ export type LandedCostPaymentCreateManyCashTxnInput = {
 export type LandedCostPaymentUpdateWithoutCashTxnInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   landedCost?: Prisma.LandedCostUpdateOneRequiredWithoutPaymentsNestedInput
+  landedCostLine?: Prisma.LandedCostLineUpdateOneWithoutPaymentsNestedInput
+  creditEntry?: Prisma.CreditEntryUpdateOneWithoutLandedCostPaymentsNestedInput
 }
 
 export type LandedCostPaymentUncheckedUpdateWithoutCashTxnInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   landedCostId?: Prisma.StringFieldUpdateOperationsInput | string
+  landedCostLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditEntryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -634,7 +956,63 @@ export type LandedCostPaymentUncheckedUpdateWithoutCashTxnInput = {
 export type LandedCostPaymentUncheckedUpdateManyWithoutCashTxnInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   landedCostId?: Prisma.StringFieldUpdateOperationsInput | string
+  landedCostLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditEntryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type LandedCostPaymentCreateManyCreditEntryInput = {
+  id?: string
+  landedCostId: string
+  landedCostLineId?: string | null
+  cashTxnId?: string | null
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+}
+
+export type LandedCostPaymentUpdateWithoutCreditEntryInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  landedCost?: Prisma.LandedCostUpdateOneRequiredWithoutPaymentsNestedInput
+  landedCostLine?: Prisma.LandedCostLineUpdateOneWithoutPaymentsNestedInput
+  cashTxn?: Prisma.AccountTransactionUpdateOneWithoutLandedCostPaymentsNestedInput
+}
+
+export type LandedCostPaymentUncheckedUpdateWithoutCreditEntryInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  landedCostId?: Prisma.StringFieldUpdateOperationsInput | string
+  landedCostLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type LandedCostPaymentUncheckedUpdateManyWithoutCreditEntryInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  landedCostId?: Prisma.StringFieldUpdateOperationsInput | string
+  landedCostLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -642,8 +1020,12 @@ export type LandedCostPaymentUncheckedUpdateManyWithoutCashTxnInput = {
 
 export type LandedCostPaymentCreateManyLandedCostInput = {
   id?: string
-  cashTxnId: string
+  landedCostLineId?: string | null
+  cashTxnId?: string | null
+  creditEntryId?: string | null
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Date | string
@@ -652,16 +1034,24 @@ export type LandedCostPaymentCreateManyLandedCostInput = {
 export type LandedCostPaymentUpdateWithoutLandedCostInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  cashTxn?: Prisma.AccountTransactionUpdateOneRequiredWithoutLandedCostPaymentsNestedInput
+  landedCostLine?: Prisma.LandedCostLineUpdateOneWithoutPaymentsNestedInput
+  cashTxn?: Prisma.AccountTransactionUpdateOneWithoutLandedCostPaymentsNestedInput
+  creditEntry?: Prisma.CreditEntryUpdateOneWithoutLandedCostPaymentsNestedInput
 }
 
 export type LandedCostPaymentUncheckedUpdateWithoutLandedCostInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  cashTxnId?: Prisma.StringFieldUpdateOperationsInput | string
+  landedCostLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditEntryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -669,8 +1059,64 @@ export type LandedCostPaymentUncheckedUpdateWithoutLandedCostInput = {
 
 export type LandedCostPaymentUncheckedUpdateManyWithoutLandedCostInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  cashTxnId?: Prisma.StringFieldUpdateOperationsInput | string
+  landedCostLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditEntryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type LandedCostPaymentCreateManyLandedCostLineInput = {
+  id?: string
+  landedCostId: string
+  cashTxnId?: string | null
+  creditEntryId?: string | null
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: $Enums.Currency | null
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+}
+
+export type LandedCostPaymentUpdateWithoutLandedCostLineInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  landedCost?: Prisma.LandedCostUpdateOneRequiredWithoutPaymentsNestedInput
+  cashTxn?: Prisma.AccountTransactionUpdateOneWithoutLandedCostPaymentsNestedInput
+  creditEntry?: Prisma.CreditEntryUpdateOneWithoutLandedCostPaymentsNestedInput
+}
+
+export type LandedCostPaymentUncheckedUpdateWithoutLandedCostLineInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  landedCostId?: Prisma.StringFieldUpdateOperationsInput | string
+  cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditEntryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type LandedCostPaymentUncheckedUpdateManyWithoutLandedCostLineInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  landedCostId?: Prisma.StringFieldUpdateOperationsInput | string
+  cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  creditEntryId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  lineCurrency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -681,74 +1127,108 @@ export type LandedCostPaymentUncheckedUpdateManyWithoutLandedCostInput = {
 export type LandedCostPaymentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   landedCostId?: boolean
+  landedCostLineId?: boolean
   cashTxnId?: boolean
+  creditEntryId?: boolean
   amount?: boolean
+  lineAmount?: boolean
+  lineCurrency?: boolean
   exchangeRate?: boolean
   amountBase?: boolean
   createdAt?: boolean
   landedCost?: boolean | Prisma.LandedCostDefaultArgs<ExtArgs>
-  cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
+  landedCostLine?: boolean | Prisma.LandedCostPayment$landedCostLineArgs<ExtArgs>
+  cashTxn?: boolean | Prisma.LandedCostPayment$cashTxnArgs<ExtArgs>
+  creditEntry?: boolean | Prisma.LandedCostPayment$creditEntryArgs<ExtArgs>
 }, ExtArgs["result"]["landedCostPayment"]>
 
 export type LandedCostPaymentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   landedCostId?: boolean
+  landedCostLineId?: boolean
   cashTxnId?: boolean
+  creditEntryId?: boolean
   amount?: boolean
+  lineAmount?: boolean
+  lineCurrency?: boolean
   exchangeRate?: boolean
   amountBase?: boolean
   createdAt?: boolean
   landedCost?: boolean | Prisma.LandedCostDefaultArgs<ExtArgs>
-  cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
+  landedCostLine?: boolean | Prisma.LandedCostPayment$landedCostLineArgs<ExtArgs>
+  cashTxn?: boolean | Prisma.LandedCostPayment$cashTxnArgs<ExtArgs>
+  creditEntry?: boolean | Prisma.LandedCostPayment$creditEntryArgs<ExtArgs>
 }, ExtArgs["result"]["landedCostPayment"]>
 
 export type LandedCostPaymentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   landedCostId?: boolean
+  landedCostLineId?: boolean
   cashTxnId?: boolean
+  creditEntryId?: boolean
   amount?: boolean
+  lineAmount?: boolean
+  lineCurrency?: boolean
   exchangeRate?: boolean
   amountBase?: boolean
   createdAt?: boolean
   landedCost?: boolean | Prisma.LandedCostDefaultArgs<ExtArgs>
-  cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
+  landedCostLine?: boolean | Prisma.LandedCostPayment$landedCostLineArgs<ExtArgs>
+  cashTxn?: boolean | Prisma.LandedCostPayment$cashTxnArgs<ExtArgs>
+  creditEntry?: boolean | Prisma.LandedCostPayment$creditEntryArgs<ExtArgs>
 }, ExtArgs["result"]["landedCostPayment"]>
 
 export type LandedCostPaymentSelectScalar = {
   id?: boolean
   landedCostId?: boolean
+  landedCostLineId?: boolean
   cashTxnId?: boolean
+  creditEntryId?: boolean
   amount?: boolean
+  lineAmount?: boolean
+  lineCurrency?: boolean
   exchangeRate?: boolean
   amountBase?: boolean
   createdAt?: boolean
 }
 
-export type LandedCostPaymentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "landedCostId" | "cashTxnId" | "amount" | "exchangeRate" | "amountBase" | "createdAt", ExtArgs["result"]["landedCostPayment"]>
+export type LandedCostPaymentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "landedCostId" | "landedCostLineId" | "cashTxnId" | "creditEntryId" | "amount" | "lineAmount" | "lineCurrency" | "exchangeRate" | "amountBase" | "createdAt", ExtArgs["result"]["landedCostPayment"]>
 export type LandedCostPaymentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   landedCost?: boolean | Prisma.LandedCostDefaultArgs<ExtArgs>
-  cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
+  landedCostLine?: boolean | Prisma.LandedCostPayment$landedCostLineArgs<ExtArgs>
+  cashTxn?: boolean | Prisma.LandedCostPayment$cashTxnArgs<ExtArgs>
+  creditEntry?: boolean | Prisma.LandedCostPayment$creditEntryArgs<ExtArgs>
 }
 export type LandedCostPaymentIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   landedCost?: boolean | Prisma.LandedCostDefaultArgs<ExtArgs>
-  cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
+  landedCostLine?: boolean | Prisma.LandedCostPayment$landedCostLineArgs<ExtArgs>
+  cashTxn?: boolean | Prisma.LandedCostPayment$cashTxnArgs<ExtArgs>
+  creditEntry?: boolean | Prisma.LandedCostPayment$creditEntryArgs<ExtArgs>
 }
 export type LandedCostPaymentIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   landedCost?: boolean | Prisma.LandedCostDefaultArgs<ExtArgs>
-  cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
+  landedCostLine?: boolean | Prisma.LandedCostPayment$landedCostLineArgs<ExtArgs>
+  cashTxn?: boolean | Prisma.LandedCostPayment$cashTxnArgs<ExtArgs>
+  creditEntry?: boolean | Prisma.LandedCostPayment$creditEntryArgs<ExtArgs>
 }
 
 export type $LandedCostPaymentPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "LandedCostPayment"
   objects: {
     landedCost: Prisma.$LandedCostPayload<ExtArgs>
-    cashTxn: Prisma.$AccountTransactionPayload<ExtArgs>
+    landedCostLine: Prisma.$LandedCostLinePayload<ExtArgs> | null
+    cashTxn: Prisma.$AccountTransactionPayload<ExtArgs> | null
+    creditEntry: Prisma.$CreditEntryPayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     landedCostId: string
-    cashTxnId: string
+    landedCostLineId: string | null
+    cashTxnId: string | null
+    creditEntryId: string | null
     amount: runtime.Decimal
+    lineAmount: runtime.Decimal
+    lineCurrency: $Enums.Currency | null
     exchangeRate: runtime.Decimal
     amountBase: runtime.Decimal
     createdAt: Date
@@ -1147,7 +1627,9 @@ readonly fields: LandedCostPaymentFieldRefs;
 export interface Prisma__LandedCostPaymentClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   landedCost<T extends Prisma.LandedCostDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LandedCostDefaultArgs<ExtArgs>>): Prisma.Prisma__LandedCostClient<runtime.Types.Result.GetResult<Prisma.$LandedCostPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
-  cashTxn<T extends Prisma.AccountTransactionDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransactionDefaultArgs<ExtArgs>>): Prisma.Prisma__AccountTransactionClient<runtime.Types.Result.GetResult<Prisma.$AccountTransactionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  landedCostLine<T extends Prisma.LandedCostPayment$landedCostLineArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LandedCostPayment$landedCostLineArgs<ExtArgs>>): Prisma.Prisma__LandedCostLineClient<runtime.Types.Result.GetResult<Prisma.$LandedCostLinePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  cashTxn<T extends Prisma.LandedCostPayment$cashTxnArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LandedCostPayment$cashTxnArgs<ExtArgs>>): Prisma.Prisma__AccountTransactionClient<runtime.Types.Result.GetResult<Prisma.$AccountTransactionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  creditEntry<T extends Prisma.LandedCostPayment$creditEntryArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LandedCostPayment$creditEntryArgs<ExtArgs>>): Prisma.Prisma__CreditEntryClient<runtime.Types.Result.GetResult<Prisma.$CreditEntryPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1179,8 +1661,12 @@ export interface Prisma__LandedCostPaymentClient<T, Null = never, ExtArgs extend
 export interface LandedCostPaymentFieldRefs {
   readonly id: Prisma.FieldRef<"LandedCostPayment", 'String'>
   readonly landedCostId: Prisma.FieldRef<"LandedCostPayment", 'String'>
+  readonly landedCostLineId: Prisma.FieldRef<"LandedCostPayment", 'String'>
   readonly cashTxnId: Prisma.FieldRef<"LandedCostPayment", 'String'>
+  readonly creditEntryId: Prisma.FieldRef<"LandedCostPayment", 'String'>
   readonly amount: Prisma.FieldRef<"LandedCostPayment", 'Decimal'>
+  readonly lineAmount: Prisma.FieldRef<"LandedCostPayment", 'Decimal'>
+  readonly lineCurrency: Prisma.FieldRef<"LandedCostPayment", 'Currency'>
   readonly exchangeRate: Prisma.FieldRef<"LandedCostPayment", 'Decimal'>
   readonly amountBase: Prisma.FieldRef<"LandedCostPayment", 'Decimal'>
   readonly createdAt: Prisma.FieldRef<"LandedCostPayment", 'DateTime'>
@@ -1582,6 +2068,63 @@ export type LandedCostPaymentDeleteManyArgs<ExtArgs extends runtime.Types.Extens
    * Limit how many LandedCostPayments to delete.
    */
   limit?: number
+}
+
+/**
+ * LandedCostPayment.landedCostLine
+ */
+export type LandedCostPayment$landedCostLineArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the LandedCostLine
+   */
+  select?: Prisma.LandedCostLineSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the LandedCostLine
+   */
+  omit?: Prisma.LandedCostLineOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.LandedCostLineInclude<ExtArgs> | null
+  where?: Prisma.LandedCostLineWhereInput
+}
+
+/**
+ * LandedCostPayment.cashTxn
+ */
+export type LandedCostPayment$cashTxnArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AccountTransaction
+   */
+  select?: Prisma.AccountTransactionSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AccountTransaction
+   */
+  omit?: Prisma.AccountTransactionOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AccountTransactionInclude<ExtArgs> | null
+  where?: Prisma.AccountTransactionWhereInput
+}
+
+/**
+ * LandedCostPayment.creditEntry
+ */
+export type LandedCostPayment$creditEntryArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CreditEntry
+   */
+  select?: Prisma.CreditEntrySelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CreditEntry
+   */
+  omit?: Prisma.CreditEntryOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CreditEntryInclude<ExtArgs> | null
+  where?: Prisma.CreditEntryWhereInput
 }
 
 /**

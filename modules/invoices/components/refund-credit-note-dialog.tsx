@@ -17,25 +17,32 @@ import { AmountField } from "@/components/ui/amount-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NoteField } from "@/components/ui/note-field";
 import { Select } from "@/components/ui/select";
 import { refundCreditNoteAction, type DialogFormState } from "../actions";
 
 export type RefundAccount = { id: string; name: string; currency: string };
 
-// Hand cash back to a customer against a validated credit note. Accounts are
-// pre-filtered to the note's currency (the refund pays out in that currency), so
+// Settle cash against a validated credit note, either direction. Accounts are
+// pre-filtered to the note's currency (a refund settles in that currency), so
 // there's no rate field — unlike a landed-cost payment. `refundable` is the
-// customer credit still owed, and it prefills and bounds the amount.
+// credit still outstanding, and it prefills and bounds the amount.
+//
+// On a SALE note the cash goes OUT to the customer; on a PURCHASE note it comes
+// IN from the vendor. Only the wording changes here — the service reads the
+// note's own direction and picks the signs.
 export function RefundCreditNoteDialog({
   creditNoteId,
   currency,
   refundable,
   accounts,
+  isPurchase = false,
 }: {
   creditNoteId: string;
   currency: string;
   refundable: string;
   accounts: RefundAccount[];
+  isPurchase?: boolean;
 }) {
   const dict = useDict();
   const t = dict.invoices.creditNote;
@@ -77,11 +84,13 @@ export function RefundCreditNoteDialog({
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t.refundTitle}</DialogTitle>
+          <DialogTitle>{isPurchase ? t.refundTitlePurchase : t.refundTitle}</DialogTitle>
         </DialogHeader>
 
         <form action={formAction} className="space-y-4">
-          <p className="text-sm text-muted-foreground">{t.refundHint}</p>
+          <p className="text-sm text-muted-foreground">
+            {isPurchase ? t.refundHintPurchase : t.refundHint}
+          </p>
 
           {formError && (
             <p className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -100,7 +109,9 @@ export function RefundCreditNoteDialog({
           />
 
           <div className="space-y-2">
-            <Label htmlFor="rf-account">{t.refundAccount}</Label>
+            <Label htmlFor="rf-account">
+              {isPurchase ? t.refundAccountIn : t.refundAccount}
+            </Label>
             <Select
               id="rf-account"
               name="accountId"
@@ -123,6 +134,8 @@ export function RefundCreditNoteDialog({
             <Label htmlFor="rf-date">{t.refundDate}</Label>
             <Input id="rf-date" name="date" type="date" />
           </div>
+
+          <NoteField id="rf-note" />
 
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>

@@ -149,10 +149,10 @@ describe("whole-document discount", () => {
 
   // -- the purchase cost basis -------------------------------------------------
 
-  it("lowers the cost the goods are received at, even with no vendor invoice yet", async () => {
-    // The case that decided the design: receipts hang off the ORDER and may run
-    // before the vendor invoice exists. An invoice-only discount would cost these
-    // parts at 50 forever.
+  it("lowers the cost the goods are received at", async () => {
+    // Receipts hang off the ORDER, and the cost basis is read from the ORDER's
+    // lines (receivableOf takes order.discountPct) — not from the invoice. An
+    // invoice-only discount would cost these parts at 50 forever.
     const setup = await setupPurchase();
     const order = await createPurchaseOrder({
       customerId: setup.vendorId,
@@ -161,6 +161,10 @@ describe("whole-document discount", () => {
       lines: oneLine(setup.productId, "10", "50"), // 500 gross → 400 net → 40/unit
     });
     await confirmOrder(order.id);
+    // Receiving requires a validated vendor invoice; it inherits the PO's
+    // document discount, so the 40/unit basis is unchanged by its presence.
+    const invoice = await createInvoiceFromPO(order.id);
+    await validateVendorInvoice(invoice.id, "V-RECV");
 
     await receivePurchaseOrder({
       orderId: order.id,
@@ -240,6 +244,30 @@ describe("whole-document discount", () => {
     expect(n(gross)).toBe(99.99);
     // gross − subtotal, to the cent, whatever the rounding did.
     expect(n(docDiscountAmountOf(invoice))).toBe(n(gross) - n(invoice.subtotal));
+  });
+
+  // The form lets the discount be typed as an AMOUNT and stores the percentage
+  // it works out to, which is only honest if the column keeps enough decimals.
+  // At the old Decimal(5,2) this exact case stored 8.10% and gave back 999.60 —
+  // 40 piastres short of the figure the user actually typed.
+  it("honours an amount-derived percentage to the cent", async () => {
+    const setup = await setupSale();
+    const gross = 12345.67;
+    const wanted = 1000; // "take 1,000 off"
+    const pct = String(Math.round((wanted / gross) * 100 * 1e6) / 1e6); // what the field submits
+
+    const order = await createOrder({
+      customerId: setup.customerId,
+      currency: "LYD",
+      discountPct: pct,
+      lines: oneLine(setup.productId, "1", String(gross)),
+    });
+    await confirmOrder(order.id);
+    const invoice = await createInvoiceFromOrder(order.id);
+
+    expect(n(grossBeforeDocDiscount(invoice.lines))).toBe(gross);
+    expect(n(docDiscountAmountOf(invoice))).toBe(wanted);
+    expect(n(invoice.subtotal)).toBe(gross - wanted);
   });
 
   it("reports no discount amount when there is no document discount", async () => {

@@ -56,7 +56,10 @@
       "Bash(awk '/model AccountTransfer /,/^}/' prisma/schema/banking.prisma)",
       "Bash(awk '/model Expense /,/^}/' prisma/schema/banking.prisma)",
       "Bash(awk '/model Loan /,/^}/' prisma/schema/banking.prisma)",
-      "Bash(PGPASSWORD=admin psql -h localhost -U makhzan_db_user -d makhzan_db -c \"\\\\d \\\\\"Product\\\\\"\")"
+      "Bash(PGPASSWORD=admin psql -h localhost -U makhzan_db_user -d makhzan_db -c \"\\\\d \\\\\"Product\\\\\"\")",
+      "Bash(pnpm test *)",
+      "Bash(PGPASSWORD=admin psql -h localhost -U makhzan_db_user -d makhzan_db -c ' *)",
+      "Bash(pnpm build *)"
     ]
   }
 }

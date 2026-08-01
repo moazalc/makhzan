@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Pencil } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { cn } from "@/lib/utils";
 import {
   confirmPurchaseOrderAction,
@@ -17,14 +18,10 @@ export function PurchaseOrderActions({
   orderId,
   status,
   invoiceId,
-  canReceive,
 }: {
   orderId: string;
   status: "DRAFT" | "CONFIRMED" | "DELIVERED" | "CANCELLED";
   invoiceId: string | null;
-  // true while any product still has an outstanding qty (receipts are partial,
-  // so this stays true across instalments until the PO is fully received)
-  canReceive: boolean;
 }) {
   const dict = useDict();
   const t = dict.purchases.orderDetail;
@@ -49,19 +46,11 @@ export function PurchaseOrderActions({
         </form>
       )}
 
-      {/* Receiving normally happens from the vendor invoice — that's the document
-          in hand when the shipment lands. It stays here only while no invoice
-          exists yet, because receiving before the vendor's invoice arrives is
-          allowed by design and would otherwise have nowhere to happen from. */}
-      {status === "CONFIRMED" && canReceive && !invoiceId && (
-        <Link
-          href={`/invoices/purchases/orders/${orderId}/receive`}
-          className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
-        >
-          {t.receive}
-        </Link>
-      )}
-
+      {/* No Receive button here by design. Receiving requires a validated vendor
+          invoice — it's what fixes the cost the goods land at, and it's the only
+          thing that keeps the landed-cost window open (see receivePurchaseOrder).
+          So the route in is always the invoice; from a PO you create the invoice
+          first, which is the button below. */}
       {status === "CONFIRMED" && !invoiceId && (
         <form action={createInvoiceFromPOAction.bind(null, orderId)}>
           <Button type="submit" size="sm">
@@ -80,16 +69,17 @@ export function PurchaseOrderActions({
       )}
 
       {(status === "DRAFT" || status === "CONFIRMED") && (
-        <form
+        <ConfirmAction
+          title={t.cancel}
+          body={t.cancelConfirm}
+          tone="destructive"
+          confirmLabel={t.cancel}
           action={cancelPurchaseOrderAction.bind(null, orderId)}
-          onSubmit={(e) => {
-            if (!window.confirm(t.cancelConfirm)) e.preventDefault();
-          }}
         >
-          <Button type="submit" size="sm" variant="destructive">
+          <Button type="button" size="sm" variant="destructive">
             {t.cancel}
           </Button>
-        </form>
+        </ConfirmAction>
       )}
     </div>
   );

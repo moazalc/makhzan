@@ -63,6 +63,7 @@ export default async function BankingPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/banking/${row.id}`}
         filters={accountFilters}
         toolbar={
           canCreate ? (

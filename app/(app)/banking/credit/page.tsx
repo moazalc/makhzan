@@ -36,6 +36,7 @@ export default async function CreditPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/third-parties/${row.counterparty.id}`}
         export={{ resource: "credit-balances" }}
       />
     </div>

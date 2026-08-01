@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Pencil } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { cn } from "@/lib/utils";
 import {
   confirmOrderAction,
@@ -63,16 +64,17 @@ export function OrderActions({
       )}
 
       {(status === "DRAFT" || status === "CONFIRMED") && (
-        <form
+        <ConfirmAction
+          title={t.cancel}
+          body={t.cancelConfirm}
+          tone="destructive"
+          confirmLabel={t.cancel}
           action={cancelOrderAction.bind(null, orderId)}
-          onSubmit={(e) => {
-            if (!window.confirm(t.cancelConfirm)) e.preventDefault();
-          }}
         >
-          <Button type="submit" size="sm" variant="destructive">
+          <Button type="button" size="sm" variant="destructive">
             {t.cancel}
           </Button>
-        </form>
+        </ConfirmAction>
       )}
     </div>
   );

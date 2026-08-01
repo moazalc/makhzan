@@ -891,10 +891,6 @@ export type EnumThirdPartyStatusFieldUpdateOperationsInput = {
   set?: $Enums.ThirdPartyStatus
 }
 
-export type NullableEnumCurrencyFieldUpdateOperationsInput = {
-  set?: $Enums.Currency | null
-}
-
 export type ThirdPartyCreateWithoutBankTransactionsInput = {
   id?: string
   code: string

@@ -5,8 +5,7 @@ import { offset, type ListParams } from "@/lib/list-params";
 import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
-import { currentRateOrNull, getBaseCurrency, rateOn, resolveRate, toBase } from "@/lib/fx";
-import { CURRENCY_CODES } from "@/lib/currencies";
+import { dailyRates, getBaseCurrency, rateOn, resolveRate, toBase } from "@/lib/fx";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
 import { applyMovement } from "@/modules/warehouses/service";
@@ -44,6 +43,7 @@ export class InvoiceError extends Error {
       | "ALREADY_RECEIVED" // nothing outstanding — the PO is fully received
       | "RECEIPT_MISMATCH" // received qty exceeds the outstanding qty for some product
       | "NO_RECEIVABLE_LINES" // the PO has no product lines to receive
+      | "RECEIPT_NEEDS_INVOICE" // goods can't land before the vendor invoice is validated
       | "NOT_CREDITABLE" // the document can't be credited (draft, cancelled, or itself a credit note)
       | "NOTHING_TO_CREDIT" // every line is already fully credited
       | "NOT_REFUNDABLE" // not a validated SALE credit note, or no customer credit is owed
@@ -52,8 +52,11 @@ export class InvoiceError extends Error {
       | "CREDIT_MISMATCH" // credited qty exceeds what's still creditable on some line
       | "WAREHOUSE_REQUIRED" // a returned-to-stock line must name a warehouse
       | "LANDED_COST_NOT_FOUND"
+      | "LANDED_COST_LINE_NOT_FOUND" // a settlement named a cost that isn't on this document
       | "LANDED_COST_LOCKED" // goods already received — the multiplier is baked into stock
-      | "LANDED_COST_PAID" // cash has moved against it; it can no longer be deleted
+      | "LANDED_COST_PAID" // cash has moved against it; it can no longer be edited or deleted
+      | "DUPLICATE_LINE" // one submission settled the same cost twice
+      | "VENDOR_REQUIRED" // "the vendor paid it" needs a vendor on the invoice
       | "RATE_REQUIRED" // a cross-currency amount arrived without an exchange rate
       | "MIXED_CURRENCIES", // one payment tried to settle invoices in different currencies
   ) {
@@ -595,14 +598,7 @@ export async function listPaymentAccounts(currency: Currency) {
  */
 export async function listDailyRates(): Promise<Record<string, string | null>> {
   await enforce("invoices:read");
-  const base = await getBaseCurrency();
-  const entries = await Promise.all(
-    CURRENCY_CODES.map(async (code) => {
-      if (code === base) return [code, "1"] as const;
-      return [code, decimalToString(await currentRateOrNull(code))] as const;
-    }),
-  );
-  return Object.fromEntries(entries.map(([code, rate]) => [code, rate || null]));
+  return dailyRates();
 }
 
 // Every active account, for the multi-invoice payment screen. The currency isn't
@@ -774,6 +770,9 @@ const invoiceInclude = {
       number: true,
       status: true,
       total: true,
+      // The credit note's own frozen base figure — what the base-currency view
+      // of the parent invoice subtracts, rather than re-converting `total`.
+      totalBase: true,
       refundedAmount: true,
       date: true,
     },
@@ -1767,6 +1766,12 @@ export async function getOrderReceivables(orderId: string): Promise<ReceivableRo
 // average on the first pass. Nothing is ever re-costed afterwards, and the
 // "only the unsold units can absorb it" problem never arises.
 //
+// Both ends of that window are enforced. This file's guards close it — writable
+// only until the first receipt — and `receivePurchaseOrder` opens it, by
+// refusing to receive against a PO with no validated invoice. Without that
+// second half the window could be skipped entirely: receive first, and the
+// costs were locked out before they could ever be entered.
+//
 // Allocation is ONE invoice-wide multiplier, applied to every product alike:
 //
 //               invoice net + landed total
@@ -1888,10 +1893,17 @@ export async function createLandedCost(input: LandedCostInput) {
 }
 
 // Wholesale line replacement, same reasoning as the draft-edit screens: nothing
-// downstream points at a LandedCostLine while the goods are still in transit, so
-// identity buys nothing and a replace can't drift from what was submitted.
-// `paidAmount` and the payment history are untouched — money that has already
-// moved is not part of what's being corrected here.
+// downstream points at a LandedCostLine while the goods are still in transit and
+// nothing has been paid, so identity buys nothing and a replace can't drift from
+// what was submitted.
+//
+// Once ANY payment exists the replacement is refused outright, because payments
+// now name the line they settled. Dropping and recreating the lines would either
+// orphan that link or silently move a dollar freight payment onto whatever cost
+// happened to take its place. This is stricter than before — the old code let
+// you edit a partially-paid document, back when payments only knew the document.
+// The correction for a paid document is the same as it always was for deletion:
+// there isn't one here, because reversing bank movements is banking's job.
 export async function updateLandedCost(id: string, input: LandedCostInput) {
   await enforce("invoices:update");
   const base = await getBaseCurrency();
@@ -1902,6 +1914,7 @@ export async function updateLandedCost(id: string, input: LandedCostInput) {
     });
     if (!existing) throw new InvoiceError("LANDED_COST_NOT_FOUND");
     await assertLandedCostWritable(tx, existing.invoiceId);
+    if (existing.paidAmount.greaterThan(0)) throw new InvoiceError("LANDED_COST_PAID");
 
     const lines = convertLandedLines(input, base);
     const total = money(lines.reduce((s, l) => s.plus(l.amountBase), ZERO));
@@ -1947,71 +1960,173 @@ export async function deleteLandedCost(id: string) {
   });
 }
 
-// Pay a landed-cost document. Mirrors payExpense: one cash leg out of a bank
-// account per payment, several payments allowed. `amount` is in the DOCUMENT's
-// currency, which since Phase 3.5 is always BASE; paying from a foreign-currency
-// account needs a rate and the cash leg is converted. Unlike a vendor invoice
-// this posts NO آجل entry — the
-// obligation is to a shipper or the customs authority, not to a counterparty
-// whose running balance we track.
+// Which accounts may settle a given cost line. The line carries exactly ONE
+// rate — its own currency into base — so those are the only two currencies whose
+// conversion is knowable without inventing a number. A dollar freight bill is
+// therefore payable from a dollar account (1:1) or from the dinar account (at
+// the line's frozen rate), and from nothing else. If it genuinely has to come
+// out of the dirham account, the cost belonged in dirhams on the document.
+export function accountCurrenciesForLine(lineCurrency: Currency, base: Currency): Currency[] {
+  return lineCurrency === base ? [base] : [lineCurrency, base];
+}
+
+// Pay a landed-cost document, ONE COST AT A TIME. A shipment's costs are not a
+// single bill: the sea freight is invoiced in dollars by the shipping line, the
+// customs duty in dinars by the authority, and the clearing agent is as often as
+// not paid by the vendor on our behalf. Settling the document as one lump — what
+// this used to do — could express none of that, and forced every payment through
+// the base currency even when the money left a dollar account as dollars.
+//
+// So each settlement names its line, its amount IN THAT LINE'S CURRENCY, and how
+// it was paid:
+//
+//   CASH    money leaves a bank account. The account must hold the line's
+//           currency or the base currency (see accountCurrenciesForLine).
+//   VENDOR  no cash moves. The vendor fronted it, so the amount goes onto their
+//           آجل balance as an ACCRUED payable — a real debt we now owe them,
+//           settled later through the ordinary vendor-payment route.
+//
+// There is NO rate parameter anywhere. The line's frozen rate is the only rate
+// used, in both legs. That is not a simplification: the rate is already baked
+// into `Product.costPriceBase` and into the reported margin of every sale made
+// from this stock, so letting a payer pick a different one would silently
+// restate closed months. Editing the rate means editing the landed cost, which
+// `assertLandedCostWritable` already forbids once the goods have landed.
 export async function payLandedCost(input: LandedCostPaymentInput) {
   await enforce("invoices:update");
   const user = await getCurrentUser();
-  const amount = money(dec(input.amount));
   const base = await getBaseCurrency();
+  const valueDate = input.date ? new Date(input.date) : null;
 
   return prisma.$transaction(async (tx) => {
     const doc = await tx.landedCost.findUnique({
       where: { id: input.landedCostId },
-      select: { id: true, ref: true, total: true, paidAmount: true },
+      select: {
+        id: true,
+        ref: true,
+        total: true,
+        paidAmount: true,
+        invoice: { select: { customerId: true } },
+        lines: {
+          select: {
+            id: true,
+            label: true,
+            amount: true,
+            currency: true,
+            exchangeRate: true,
+            paidAmount: true,
+          },
+        },
+      },
     });
     if (!doc) throw new InvoiceError("LANDED_COST_NOT_FOUND");
 
-    const remaining = doc.total.minus(doc.paidAmount);
-    if (amount.greaterThan(remaining)) throw new InvoiceError("OVER_PAYMENT");
+    const lineById = new Map(doc.lines.map((l) => [l.id, l]));
+    // Two settlements against one line in a single submission would each be
+    // checked against the same stale `paidAmount` and could jointly overshoot.
+    const seen = new Set<string>();
+    let docPaidDelta = ZERO;
 
-    const account = await tx.bankAccount.findUnique({
-      where: { id: input.accountId },
-      select: { currency: true },
-    });
-    if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
+    for (const s of input.settlements) {
+      const line = lineById.get(s.landedCostLineId);
+      if (!line) throw new InvoiceError("LANDED_COST_LINE_NOT_FOUND");
+      if (seen.has(line.id)) throw new InvoiceError("DUPLICATE_LINE");
+      seen.add(line.id);
 
-    // The rate here runs BASE → account currency: the obligation is in base and
-    // the cash leaves in whatever the account holds.
-    const same = account.currency === base;
-    const rate = resolveRate(base, account.currency, input.rate);
-    const cash = money(amount.times(rate));
+      // In the LINE's currency throughout — what the user typed is what the
+      // shipping line invoiced.
+      const amount = money(dec(s.amount));
+      const lineRemaining = line.amount.minus(line.paidAmount);
+      if (amount.greaterThan(lineRemaining)) throw new InvoiceError("OVER_PAYMENT");
 
-    const txn = await postTransaction(tx, {
-      accountId: input.accountId,
-      type: "LANDED_COST",
-      amountDelta: cash.negated(),
-      sourceType: "LANDED_COST",
-      sourceId: doc.id,
-      valueDate: input.date ? new Date(input.date) : null,
-      description: same
-        ? doc.ref
-        : `${doc.ref} · ${amount.toString()} ${base} @ ${rate.toString()}`,
-      userId: user?.id ?? null,
-    });
+      // The frozen rate, and only it. `amountBase` is what moves the document's
+      // paidAmount, which is denominated in base like the total it's compared to.
+      const rate = line.exchangeRate;
+      const amountBase = toBase(amount, rate);
+      const label = `${doc.ref} · ${line.label}`;
 
-    await tx.landedCostPayment.create({
-      // `amount` is already base (the document is base-denominated), so its base
-      // sibling is itself; `exchangeRate` is the base→account leg that produced
-      // the cash row. Stored so reporting reads one column name everywhere.
-      data: {
-        landedCostId: doc.id,
-        cashTxnId: txn.id,
-        amount,
-        exchangeRate: rate,
-        amountBase: amount,
-      },
-    });
+      let cashTxnId: string | null = null;
+      let creditEntryId: string | null = null;
 
-    const paidAmount = doc.paidAmount.plus(amount);
+      if (s.method === "CASH") {
+        if (!s.accountId) throw new InvoiceError("ACCOUNT_NOT_FOUND");
+        const account = await tx.bankAccount.findUnique({
+          where: { id: s.accountId },
+          select: { currency: true },
+        });
+        if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
+        if (!accountCurrenciesForLine(line.currency, base).includes(account.currency))
+          throw new InvoiceError("CURRENCY_MISMATCH");
+
+        // Same currency as the line → the cash IS the amount. Base account →
+        // the amount at the frozen rate, which is `amountBase` exactly.
+        const cash = account.currency === line.currency ? amount : amountBase;
+        const txn = await postTransaction(tx, {
+          accountId: s.accountId,
+          type: "LANDED_COST",
+          amountDelta: cash.negated(),
+          sourceType: "LANDED_COST",
+          sourceId: doc.id,
+          valueDate,
+          description:
+            input.note ??
+            (account.currency === line.currency
+              ? label
+              : `${label} · ${amount.toString()} ${line.currency} @ ${rate.toString()}`),
+          userId: user?.id ?? null,
+        });
+        cashTxnId = txn.id;
+      } else {
+        // VENDOR: the obligation moves rather than being discharged. It lands on
+        // the vendor of the invoice these costs belong to, in the LINE's
+        // currency — they paid the shipper in dollars, so we owe them dollars.
+        if (!doc.invoice.customerId) throw new InvoiceError("VENDOR_REQUIRED");
+        const entry = await postCreditEntry(tx, {
+          counterpartyId: doc.invoice.customerId,
+          currency: line.currency,
+          direction: "PAYABLE",
+          type: "ACCRUED",
+          amountDelta: amount,
+          exchangeRate: rate,
+          sourceType: "LANDED_COST",
+          sourceId: doc.id,
+          valueDate,
+          description: input.note ?? label,
+          userId: user?.id ?? null,
+        });
+        creditEntryId = entry.id;
+      }
+
+      await tx.landedCostPayment.create({
+        data: {
+          landedCostId: doc.id,
+          landedCostLineId: line.id,
+          cashTxnId,
+          creditEntryId,
+          amount: amountBase, // document currency = base
+          lineAmount: amount,
+          lineCurrency: line.currency,
+          exchangeRate: rate,
+          amountBase,
+        },
+      });
+
+      await tx.landedCostLine.update({
+        where: { id: line.id },
+        data: { paidAmount: line.paidAmount.plus(amount) },
+      });
+
+      docPaidDelta = docPaidDelta.plus(amountBase);
+    }
+
+    // The document's own figure is the base-currency roll-up. It can drift a
+    // rounding unit or two from Σ(lines) since each line rounds to 2dp on its
+    // way into base, so it's clamped rather than allowed to exceed the total and
+    // trip OVER_PAYMENT on the last instalment.
+    const paidAmount = Prisma.Decimal.min(doc.paidAmount.plus(docPaidDelta), doc.total);
     return tx.landedCost.update({
       where: { id: doc.id },
-      data: { paidAmount, status: statusFor(doc.total, paidAmount) },
+      data: { paidAmount: money(paidAmount), status: statusFor(doc.total, money(paidAmount)) },
     });
   });
 }
@@ -2029,6 +2144,10 @@ export type LandedCostLineRow = {
   exchangeRate: string;
   /** amount × exchangeRate, in base currency. */
   amountBase: string;
+  /** Settled so far, in THIS line's currency. */
+  paidAmount: string;
+  /** Still owed on this cost, in THIS line's currency. */
+  remaining: string;
 };
 
 export type LandedCostRow = {
@@ -2082,6 +2201,8 @@ function toLandedCostRow(
       currency: l.currency,
       exchangeRate: decimalToString(l.exchangeRate),
       amountBase: decimalToString(l.amountBase),
+      paidAmount: decimalToString(l.paidAmount),
+      remaining: decimalToString(l.amount.minus(l.paidAmount)),
     })),
   };
 }
@@ -2246,12 +2367,24 @@ export async function getLandedCost(id: string) {
         payments: {
           orderBy: { createdAt: "asc" },
           include: {
+            landedCostLine: { select: { label: true } },
             cashTxn: {
               select: {
                 id: true,
                 valueDate: true,
                 amountDelta: true,
                 account: { select: { id: true, name: true, currency: true } },
+              },
+            },
+            // The other half: a cost the vendor fronted moved onto their آجل
+            // instead of out of an account, so there is no cash row to read.
+            creditEntry: {
+              select: {
+                id: true,
+                valueDate: true,
+                amountDelta: true,
+                currency: true,
+                counterparty: { select: { id: true, name: true } },
               },
             },
           },
@@ -2285,15 +2418,27 @@ export async function getLandedCost(id: string) {
     vendorName: doc.invoice.customer?.name ?? "—",
     baseCurrency: base,
     locked,
+    // A payment settles ONE cost, either out of an account or onto the vendor's
+    // آجل. The shape carries both so the history table can say which — `paidBy`
+    // is the discriminator, and the account fields are null on a vendor row.
     payments: doc.payments.map((p) => ({
       id: p.id,
+      paidBy: (p.creditEntryId ? "VENDOR" : "CASH") as "CASH" | "VENDOR",
+      /** The cost this settled. Null on rows written before payments were line-scoped. */
+      lineLabel: p.landedCostLine?.label ?? null,
+      /** In base — what moved the document's paid figure. */
       amount: decimalToString(p.amount),
+      /** In the cost's own currency — what the user actually settled. */
+      lineAmount: decimalToString(p.lineAmount),
+      lineCurrency: p.lineCurrency,
       exchangeRate: decimalToString(p.exchangeRate),
-      date: p.cashTxn.valueDate,
-      accountId: p.cashTxn.account.id,
-      accountName: p.cashTxn.account.name,
-      accountCurrency: p.cashTxn.account.currency,
-      cashAmount: decimalToString(p.cashTxn.amountDelta.negated()),
+      date: p.cashTxn?.valueDate ?? p.creditEntry?.valueDate ?? p.createdAt,
+      accountId: p.cashTxn?.account.id ?? null,
+      accountName: p.cashTxn?.account.name ?? null,
+      accountCurrency: p.cashTxn?.account.currency ?? null,
+      /** What left the account, in the account's currency. Null on a vendor row. */
+      cashAmount: p.cashTxn ? decimalToString(p.cashTxn.amountDelta.negated()) : null,
+      vendorName: p.creditEntry?.counterparty.name ?? null,
     })),
   };
 }
@@ -2342,6 +2487,25 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     if (!order || order.direction !== "PURCHASE") throw new InvoiceError("ORDER_NOT_FOUND");
     if (order.status !== "CONFIRMED") throw new InvoiceError("ORDER_NOT_CONFIRMED");
 
+    // A validated vendor invoice is a PRECONDITION for receiving, not an
+    // optional extra. Receiving is what bakes the landed-cost multiplier into
+    // Product.costPriceBase and every StockMovement, and landed costs can only
+    // be raised against a validated purchase invoice (assertLandedCostWritable)
+    // and only until the first receipt (landedCostsLocked). Allowing a receipt
+    // with no invoice therefore closed the landed-cost window before it ever
+    // opened: the costs became unenterable the moment the goods landed, with no
+    // way back. Requiring the invoice first is what keeps that window non-empty.
+    //
+    // It also removes an FX fork — the goods are always costed at the invoice's
+    // frozen rate now, never at the PO's, so the same shipment can't produce two
+    // different base costs depending on which document happened to exist.
+    const invoice = await tx.invoice.findUnique({
+      where: { orderId: order.id },
+      select: { id: true, exchangeRate: true, status: true, type: true },
+    });
+    if (!invoice || invoice.type !== "INVOICE" || invoice.status === "DRAFT" || invoice.status === "CANCELLED")
+      throw new InvoiceError("RECEIPT_NEEDS_INVOICE");
+
     // Ordered / already-received / outstanding per product. Free-text lines
     // (productId null) aren't received. The per-unit cost basis = net / qty.
     const outstanding = receivableOf(order.lines, order.receipts, order.discountPct);
@@ -2362,19 +2526,15 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
       if (!o || got.greaterThan(o.remaining)) throw new InvoiceError("RECEIPT_MISMATCH");
     }
 
-    // The shipment's landed-cost multiplier, if a vendor invoice exists and
-    // carries any. Read once for the whole receipt — every product on a shipment
-    // takes the same proportional share.
-    const invoice = await tx.invoice.findUnique({
-      where: { orderId: order.id },
-      select: { id: true, exchangeRate: true },
-    });
-    const landedRate = invoice ? await landedRateOf(tx, invoice.id) : ONE;
+    // The shipment's landed-cost multiplier — 1 when none were entered. Read
+    // once for the whole receipt: every product on a shipment takes the same
+    // proportional share.
+    const landedRate = await landedRateOf(tx, invoice.id);
 
-    // The rate the goods are costed at — the vendor invoice's if it has arrived,
-    // otherwise the PO's. Both are already frozen, so nothing is looked up here
-    // and nothing moves if the daily rate changes tomorrow.
-    const exchangeRate = invoice?.exchangeRate ?? order.exchangeRate;
+    // The rate the goods are costed at: always the vendor invoice's, which is
+    // already frozen. Nothing is looked up here, so nothing moves if the daily
+    // rate changes tomorrow.
+    const exchangeRate = invoice.exchangeRate;
 
     // Net purchase cost per unit, per product: converted to BASE first, then
     // given the shipment's share of freight/customs. Rounding once at the end
@@ -2458,8 +2618,8 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     }
 
     // `invoiceId` rides along so the caller can send the user back to the vendor
-    // invoice they started from, when there is one.
-    return { ...receipt, invoiceId: invoice?.id ?? null };
+    // invoice they started from. Always present now that it's a precondition.
+    return { ...receipt, invoiceId: invoice.id };
   });
 }
 
@@ -2839,8 +2999,19 @@ export type CreditNoteValidateOptions = {
   // The restock decision, re-confirmed at validation. Undefined keeps whatever
   // the draft was created with.
   returnToStock?: boolean;
-  // Where returned goods land, for lines that don't already name a warehouse.
+  // Where returned goods land, per line. Keyed by InvoiceLine id. This is the
+  // validate dialog's answer, so it OVERRIDES the line's stored warehouse: the
+  // builder's pick is a default carried on the draft, and validation is the last
+  // moment anyone can correct it before the stock actually moves.
+  lineWarehouses?: Record<string, string>;
+  // Whole-note fallback, for callers that have nothing per-line to say.
   warehouseId?: string | null;
+  // Settle the resulting credit in CASH straight away, out of / into this
+  // account. Null or absent leaves it on the الآجل ledger as a running credit
+  // against the party's next document — which is the right answer often enough
+  // that it stays the default, but not so often that it can be assumed. See the
+  // Refunds section for what "cash" means on each side.
+  refundAccountId?: string | null;
 };
 
 // DRAFT → VALIDATED for a credit note. The side-effect hinge: reverses the
@@ -2861,11 +3032,14 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
     if (note.status !== "DRAFT") throw new InvoiceError("INVOICE_NOT_DRAFT");
 
     const returnToStock = opts.returnToStock ?? note.returnToStock;
-    // Lines built money-only carry no warehouse, so turning the stock leg on now
-    // has to supply one. ONE warehouse for the whole note — splitting a return
-    // across warehouses isn't worth the machinery (see InvoiceLine.warehouseId).
-    const warehouseOf = (line: { warehouseId: string | null }) =>
-      line.warehouseId ?? opts.warehouseId ?? null;
+    // Each line answers for itself: a return can perfectly well have two parts
+    // going back to one warehouse and three to another, which is how they left.
+    // `lineWarehouses` wins: it's the answer given at validation, which is later
+    // than the builder's and is the one the user is looking at when the stock
+    // moves. The line's stored warehouse is the fallback for callers that say
+    // nothing; `warehouseId` is the last-resort whole-note fallback.
+    const warehouseOf = (line: { id: string; warehouseId: string | null }) =>
+      opts.lineWarehouses?.[line.id] ?? line.warehouseId ?? opts.warehouseId ?? null;
     if (returnToStock && note.lines.some((l) => l.productId && !warehouseOf(l))) {
       throw new InvoiceError("WAREHOUSE_REQUIRED");
     }
@@ -2912,9 +3086,10 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
     // آجل leg: the balance comes DOWN by the credited amount. ADJUSTMENT, not
     // SETTLEMENT — no cash was involved, which is what SETTLEMENT records.
     // `allowNegative`: if the invoice is already settled the balance goes
-    // negative, which is exactly right — the customer is now in credit (we owe
-    // them). That credit is discharged later by `refundCreditNote` (cash back)
-    // or simply carried against their next invoice.
+    // negative, which is exactly right — the party is now in credit. That credit
+    // is discharged by a refund (cash), either immediately below when the user
+    // said so, or later via `refundCreditNote` — or simply carried against their
+    // next document.
     if (total.greaterThan(0)) {
       await postCreditEntry(tx, {
         counterpartyId: note.customerId,
@@ -2947,47 +3122,86 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
         });
       }
     }
+
+    // Cash leg, when the user said the money actually moved. It runs LAST and in
+    // this same transaction, because it can only see the credit the ADJUSTMENT
+    // above just created — and because a refund must not outlive a validation
+    // that later fails on INSUFFICIENT_STOCK.
+    //
+    // The amount isn't asked for: it's whatever the note has genuinely put the
+    // party in credit by, capped by the note's own total. A partial refund is
+    // still possible afterwards through the Refund dialog; this is the "they
+    // settled it there and then" path, which is all-or-nothing by nature.
+    if (opts.refundAccountId) {
+      const refundable = Prisma.Decimal.min(
+        await openCreditOf(tx, note.customerId, note.currency, refundDirection(note.direction)),
+        updated.total.minus(updated.refundedAmount),
+      );
+      if (refundable.greaterThan(0)) {
+        await postRefund(
+          tx,
+          note.id,
+          updated,
+          { accountId: opts.refundAccountId, amount: refundable.toString() },
+          user?.id ?? null,
+        );
+      }
+    }
+
     return updated;
   });
 }
 
 // ===========================================================================
-// Refunds (استرداد نقدي) — cash handed back to a customer against a credit note.
+// Refunds (استرداد نقدي) — cash moving against a credit note, BOTH directions.
 //
-// A validated SALE credit note reduces the customer's receivable; when the
-// invoice was already paid, that pushes the balance NEGATIVE — the customer is
-// in credit (we owe them). A refund discharges that credit with real cash:
-//   • cash leg — money OUT of an account (REFUND_OUT), floor-guarded like any
-//     other withdrawal.
-//   • آجل leg — a SETTLEMENT that lifts the negative receivable back toward zero.
-// Capped by BOTH the credit still owed to the customer AND this note's own
-// unrefunded total, so neither an overpaid party nor a double refund is possible.
-// PURCHASE credit notes are the mirror (a vendor refunding us) and aren't built
-// here yet.
+// A validated credit note reverses part of an invoice on the آجل ledger. When
+// that invoice was already PAID, the reversal pushes the balance NEGATIVE, and
+// that negative is a real debt somebody owes in cash:
+//
+//   SALE      the customer's RECEIVABLE goes negative → WE owe THEM.
+//             Refunding pays cash OUT (REFUND_OUT), floor-guarded.
+//   PURCHASE  the vendor's PAYABLE goes negative → THEY owe US.
+//             Refunding takes cash IN (REFUND_IN) — we return goods we already
+//             paid for, and the vendor sends the money back.
+//
+// Both then post a SETTLEMENT that lifts the negative balance back toward zero.
+// The only things that differ are the sign of the cash leg and which ledger
+// direction is read, so the two share every line below rather than being
+// written twice — the purchase half used to simply not exist, which is why
+// returning goods on a paid vendor invoice left the money nowhere.
+//
+// Capped by BOTH the credit still outstanding on the ledger AND this note's own
+// unrefunded total, so neither an over-refund nor a double refund is possible.
 // ===========================================================================
 
-// The store credit a customer is currently owed in a currency: the NEGATIVE part
-// of their RECEIVABLE balance, as a positive number (0 when they still owe us or
-// are square).
-async function customerCreditOf(
+// Which ledger a note's credit lives on. A sale credits the customer's
+// receivable; a purchase credits the vendor's payable.
+function refundDirection(noteDirection: "SALE" | "PURCHASE") {
+  return noteDirection === "SALE" ? ("RECEIVABLE" as const) : ("PAYABLE" as const);
+}
+
+// The credit currently outstanding in a currency: the NEGATIVE part of the
+// balance, as a positive number (0 when the party is square or still owes).
+// Whose credit it is depends on `direction` — see the header.
+async function openCreditOf(
   tx: Prisma.TransactionClient,
   counterpartyId: string,
   currency: Currency,
+  direction: "RECEIVABLE" | "PAYABLE",
 ): Promise<Prisma.Decimal> {
   const bal = await tx.creditBalance.findUnique({
-    where: {
-      counterpartyId_currency_direction: { counterpartyId, currency, direction: "RECEIVABLE" },
-    },
+    where: { counterpartyId_currency_direction: { counterpartyId, currency, direction } },
     select: { balance: true },
   });
   const balance = bal?.balance ?? ZERO;
   return balance.lessThan(0) ? balance.negated() : ZERO;
 }
 
-// How much cash can still be handed back on this credit note right now — the
-// lesser of the customer's outstanding credit and the note's unrefunded total.
-// Drives the Refund button's visibility and the dialog's prefilled amount; "0"
-// for anything that can't be refunded (wrong type/direction/status, or square).
+// How much cash can still move on this credit note right now — the lesser of the
+// outstanding credit on the ledger and the note's unrefunded total. Drives the
+// Refund button's visibility and the dialog's prefilled amount; "0" for anything
+// that can't be refunded (wrong type/status, or the party is square).
 export async function getCreditNoteRefundable(id: string): Promise<string> {
   await enforce("invoices:read");
   const note = await prisma.invoice.findUnique({
@@ -3002,107 +3216,153 @@ export async function getCreditNoteRefundable(id: string): Promise<string> {
       refundedAmount: true,
     },
   });
-  if (
-    !note ||
-    note.type !== "CREDIT_NOTE" ||
-    note.direction !== "SALE" ||
-    note.status !== "VALIDATED"
-  ) {
+  if (!note || note.type !== "CREDIT_NOTE" || note.status !== "VALIDATED") {
     return decimalToString(ZERO);
   }
-  const credit = await customerCreditOf(prisma, note.customerId, note.currency);
+  const credit = await openCreditOf(
+    prisma,
+    note.customerId,
+    note.currency,
+    refundDirection(note.direction),
+  );
   const noteRoom = note.total.minus(note.refundedAmount);
   return decimalToString(Prisma.Decimal.min(credit, noteRoom));
 }
 
-// Hand cash back against a validated SALE credit note. Mirrors registerPayment
-// with the signs flipped: cash leaves, the receivable is settled UP toward zero.
+// The fields a refund needs off the note. Selected once and shared, so the
+// standalone entry point and the validate-time one can't drift apart.
+const refundNoteSelect = {
+  type: true,
+  direction: true,
+  status: true,
+  customerId: true,
+  currency: true,
+  ref: true,
+  number: true,
+  total: true,
+  refundedAmount: true,
+  refundedAmountBase: true,
+  exchangeRate: true,
+} satisfies Prisma.InvoiceSelect;
+
+type RefundNote = Prisma.InvoiceGetPayload<{ select: typeof refundNoteSelect }>;
+
+/**
+ * Post one refund inside an EXISTING transaction. Both legs plus the note's
+ * running refunded totals — the whole money movement, and the only place it
+ * happens.
+ *
+ * It takes an open `tx` rather than opening its own because validating a credit
+ * note can refund in the same breath (the user is asked at that moment whether
+ * the vendor actually sent the money back). A refund posted in a second
+ * transaction could survive a validation that then rolled back, leaving cash
+ * against a draft note.
+ *
+ * `status` is NOT checked here: at validate time the note is being moved to
+ * VALIDATED in this very transaction, so the row on disk still reads DRAFT.
+ * Callers gate on status themselves.
+ */
+async function postRefund(
+  tx: Prisma.TransactionClient,
+  noteId: string,
+  note: RefundNote,
+  input: { accountId: string; amount: string; date?: string; note?: string },
+  userId: string | null,
+) {
+  const isSale = note.direction === "SALE";
+  const direction = refundDirection(note.direction);
+
+  const account = await tx.bankAccount.findUnique({
+    where: { id: input.accountId },
+    select: { currency: true },
+  });
+  if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
+  // Settled in the credit's own currency, so the account must match it — no
+  // cross-currency guessing on a refund. (A landed-cost payment does allow it,
+  // because there the rate is typed in and visible; here nobody is asked.)
+  if (account.currency !== note.currency) throw new InvoiceError("CURRENCY_MISMATCH");
+
+  const amount = money(dec(input.amount));
+  const credit = await openCreditOf(tx, note.customerId, note.currency, direction);
+  const maxRefund = Prisma.Decimal.min(credit, note.total.minus(note.refundedAmount));
+  if (amount.greaterThan(maxRefund)) throw new InvoiceError("OVER_REFUND");
+
+  const valueDate = input.date ? new Date(input.date) : null;
+  const label = `Refund ${note.number ?? note.ref}`;
+  // Measured at the NOTE's frozen rate: a refund reverses a credit that was
+  // itself booked against the invoice's rate, so measuring it at today's rate
+  // would leave a residue in base on a document that fully reverses in its own
+  // currency.
+  const refundBase = toBase(amount, note.exchangeRate);
+
+  // Cash leg. OUT on a sale (we hand money back, floor-guarded like any
+  // withdrawal); IN on a purchase (the vendor returns what we paid).
+  const cashTxn = await postTransaction(tx, {
+    accountId: input.accountId,
+    type: isSale ? "REFUND_OUT" : "REFUND_IN",
+    amountDelta: isSale ? amount.negated() : amount,
+    counterpartyId: note.customerId,
+    sourceType: "CREDIT_NOTE_REFUND",
+    sourceId: noteId,
+    valueDate,
+    description: input.note ?? label,
+    userId,
+    exchangeRate: note.exchangeRate,
+  });
+
+  // آجل leg: lift the negative balance back UP toward zero.
+  //
+  // `allowNegative` is required and is NOT a loosening. postCreditEntry's guard
+  // rejects any entry that leaves the balance below zero, which is the right
+  // rule when settling a POSITIVE debt (you cannot pay off more than is owed).
+  // Here the balance starts negative — the party is in credit — and every
+  // partial refund necessarily lands on a still-negative balance: -100 refunded
+  // by 40 leaves -60, which the guard read as an over-settlement and refused.
+  // The result was that a partial refund was impossible, and a full one only
+  // worked by landing exactly on zero.
+  //
+  // What actually bounds this is `maxRefund` above: `amount` can never exceed
+  // the open credit, so balanceAfter is always in [-credit, 0] — it moves toward
+  // zero and cannot overshoot it.
+  await postCreditEntry(tx, {
+    counterpartyId: note.customerId,
+    currency: note.currency,
+    direction,
+    type: "SETTLEMENT",
+    amountDelta: amount,
+    allowNegative: true,
+    cashTxnId: cashTxn.id,
+    sourceType: "CREDIT_NOTE_REFUND",
+    sourceId: noteId,
+    description: label,
+    userId,
+    exchangeRate: note.exchangeRate,
+  });
+
+  return tx.invoice.update({
+    where: { id: noteId },
+    data: {
+      refundedAmount: money(note.refundedAmount.plus(amount)),
+      refundedAmountBase: note.refundedAmountBase.plus(refundBase),
+    },
+  });
+}
+
+// Settle cash against a validated credit note, either direction. See the section
+// header for what "either direction" means to the signs.
 export async function refundCreditNote(input: RefundInput) {
   await enforce("invoices:update");
   const user = await getCurrentUser();
   return prisma.$transaction(async (tx) => {
     const note = await tx.invoice.findUnique({
       where: { id: input.creditNoteId },
-      select: {
-        type: true,
-        direction: true,
-        status: true,
-        customerId: true,
-        currency: true,
-        ref: true,
-        number: true,
-        total: true,
-        refundedAmount: true,
-        refundedAmountBase: true,
-        exchangeRate: true,
-      },
+      select: refundNoteSelect,
     });
     if (!note) throw new InvoiceError("INVOICE_NOT_FOUND");
-    // Only a validated SALE credit note can be refunded — a PURCHASE one is the
-    // vendor's document, a separate mirrored flow.
-    if (note.type !== "CREDIT_NOTE" || note.direction !== "SALE" || note.status !== "VALIDATED") {
+    if (note.type !== "CREDIT_NOTE" || note.status !== "VALIDATED") {
       throw new InvoiceError("NOT_REFUNDABLE");
     }
-
-    const account = await tx.bankAccount.findUnique({
-      where: { id: input.accountId },
-      select: { currency: true },
-    });
-    if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
-    // Paid out in the credit's own currency, so the account must match it — no
-    // cross-currency guessing on money going back to a customer.
-    if (account.currency !== note.currency) throw new InvoiceError("CURRENCY_MISMATCH");
-
-    const amount = money(dec(input.amount));
-    const credit = await customerCreditOf(tx, note.customerId, note.currency);
-    const maxRefund = Prisma.Decimal.min(credit, note.total.minus(note.refundedAmount));
-    if (amount.greaterThan(maxRefund)) throw new InvoiceError("OVER_REFUND");
-
-    const valueDate = input.date ? new Date(input.date) : null;
-    const label = `Refund ${note.number ?? note.ref}`;
-    // Refunded at the NOTE's frozen rate: a refund reverses a credit that was
-    // itself booked against the invoice's rate, so measuring it at today's rate
-    // would leave a residue in base on a document that fully reverses in its
-    // own currency.
-    const refundBase = toBase(amount, note.exchangeRate);
-
-    // Cash leg: money genuinely leaves the account (floor-guarded).
-    const cashTxn = await postTransaction(tx, {
-      accountId: input.accountId,
-      type: "REFUND_OUT",
-      amountDelta: amount.negated(),
-      counterpartyId: note.customerId,
-      sourceType: "CREDIT_NOTE_REFUND",
-      sourceId: input.creditNoteId,
-      valueDate,
-      description: input.note ?? label,
-      userId: user?.id ?? null,
-      exchangeRate: note.exchangeRate,
-    });
-
-    // آجل leg: lift the negative receivable back UP toward zero. A plain
-    // SETTLEMENT — it never crosses zero, since `amount` is capped by the credit.
-    await postCreditEntry(tx, {
-      counterpartyId: note.customerId,
-      currency: note.currency,
-      direction: "RECEIVABLE",
-      type: "SETTLEMENT",
-      amountDelta: amount,
-      cashTxnId: cashTxn.id,
-      sourceType: "CREDIT_NOTE_REFUND",
-      sourceId: input.creditNoteId,
-      description: label,
-      userId: user?.id ?? null,
-      exchangeRate: note.exchangeRate,
-    });
-
-    return tx.invoice.update({
-      where: { id: input.creditNoteId },
-      data: {
-        refundedAmount: money(note.refundedAmount.plus(amount)),
-        refundedAmountBase: note.refundedAmountBase.plus(refundBase),
-      },
-    });
+    return postRefund(tx, input.creditNoteId, note, input, user?.id ?? null);
   });
 }
 
@@ -3137,7 +3397,10 @@ export type ReceiptRow = Prisma.ReceiptGetPayload<{ include: typeof receiptInclu
 export type ReceiptListRow = ReceiptRow & {
   itemCount: number;
   totalQty: string;
+  // In BASE currency, not `order.currency` — the lines it sums were converted
+  // and landed-uplifted at receipt time. See ReceiptDetail for the long version.
   totalValue: string;
+  baseCurrency: Currency;
 };
 
 function receiptValue(lines: ReceiptRow["lines"]): Prisma.Decimal {
@@ -3181,11 +3444,13 @@ export async function listReceipts(
     }),
     prisma.receipt.count({ where }),
   ]);
+  const baseCurrency = await getBaseCurrency();
   const rows: ReceiptListRow[] = raw.map((r) => ({
     ...r,
     itemCount: r.lines.length,
     totalQty: r.lines.reduce((s, l) => s.plus(l.quantity), ZERO).toString(),
     totalValue: money(receiptValue(r.lines)).toString(),
+    baseCurrency,
   }));
   return { rows, total };
 }
@@ -3227,14 +3492,30 @@ export type ReceiptDetail = {
   receivedAt: Date | null;
   createdAt: Date;
   note: string | null;
-  currency: Currency;
+  // ---------------------------------------------------------------------------
+  // TWO currencies, and they are not interchangeable.
+  //
+  // `orderCurrency` is what the PO and vendor invoice are denominated in — the
+  // 760 USD that was agreed. `baseCurrency` is what `unitCost` and `totalValue`
+  // below are actually IN, because `receivePurchaseOrder` converts to base and
+  // applies the landed uplift before storing (see the comment on that function).
+  //
+  // Conflating them is the bug this field pair exists to prevent: the detail
+  // page used to format base-currency figures with the order's currency label,
+  // so a 760 USD purchase read as "$8,073" — which is 760 × 9.0 × 1.180409, a
+  // perfectly correct LYD figure wearing a dollar sign.
+  // ---------------------------------------------------------------------------
+  orderCurrency: Currency;
+  baseCurrency: Currency;
+  // Both frozen at receipt time. Together they explain the whole distance
+  // between the invoice figure and the cost booked to stock:
+  //   unitCost = orderNetUnit × exchangeRate × landedRate
+  exchangeRate: string;
+  landedRate: string;
   order: { id: string; ref: string };
   vendor: { id: string; code: string; name: string };
   lines: StockDocLine[];
   totalValue: string;
-  // The landed-cost multiplier applied when this receipt ran ("1" = none). Each
-  // line's `unitCost` already includes it, so this is how you read the two apart.
-  landedRate: string;
 };
 
 export async function getReceipt(id: string): Promise<ReceiptDetail | null> {
@@ -3266,7 +3547,10 @@ export async function getReceipt(id: string): Promise<ReceiptDetail | null> {
     receivedAt: receipt.receivedAt,
     createdAt: receipt.createdAt,
     note: receipt.note,
-    currency: receipt.order.currency,
+    orderCurrency: receipt.order.currency,
+    baseCurrency: await getBaseCurrency(),
+    exchangeRate: receipt.exchangeRate.toString(),
+    landedRate: receipt.landedRate.toString(),
     order: { id: receipt.order.id, ref: receipt.order.ref },
     vendor: receipt.order.customer,
     lines: receipt.lines.map((l) => ({
@@ -3284,7 +3568,6 @@ export async function getReceipt(id: string): Promise<ReceiptDetail | null> {
       unitCost: l.unitCost.toString(),
     })),
     totalValue: money(receiptValue(receipt.lines)).toString(),
-    landedRate: receipt.landedRate.toString(),
   };
 }
 

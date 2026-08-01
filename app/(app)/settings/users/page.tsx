@@ -53,6 +53,7 @@ export default async function UsersPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/settings/users/${row.id}`}
         toolbar={
           canManage ? (
             <Link

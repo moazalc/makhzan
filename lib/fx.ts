@@ -3,6 +3,8 @@ import { cache } from "react";
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { Currency } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
+import { CURRENCY_CODES } from "@/lib/currencies";
+import { decimalToString } from "@/lib/format";
 import { getSettings } from "@/modules/settings/service";
 
 // ---------------------------------------------------------------------------
@@ -118,6 +120,27 @@ export async function currentRateOrNull(
     if (error instanceof FxError && error.code === "NO_RATE") return null;
     throw error;
   }
+}
+
+/**
+ * Today's rate for every currency, keyed by code — what a form needs to prefill
+ * a rate field and to derive a cross rate between two non-base currencies.
+ * Null where no rate is on file, which the field surfaces rather than hides.
+ *
+ * Ungated, like `getBaseCurrency`: it is the same FX fact for everyone, and the
+ * module query that calls it does the permission check. That is what lets the
+ * banking transfer screen and the invoice payment dialog share one answer
+ * instead of each growing its own.
+ */
+export async function dailyRates(db: Db = prisma): Promise<Record<string, string | null>> {
+  const base = await getBaseCurrency();
+  const entries = await Promise.all(
+    CURRENCY_CODES.map(async (code) => {
+      if (code === base) return [code, "1"] as const;
+      return [code, decimalToString(await currentRateOrNull(code, db))] as const;
+    }),
+  );
+  return Object.fromEntries(entries.map(([code, rate]) => [code, rate || null]));
 }
 
 /** Pure. amount × rate, rounded to money precision. */

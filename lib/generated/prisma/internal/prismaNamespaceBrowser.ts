@@ -632,6 +632,7 @@ export const LandedCostLineScalarFieldEnum = {
   currency: 'currency',
   exchangeRate: 'exchangeRate',
   amountBase: 'amountBase',
+  paidAmount: 'paidAmount',
   createdAt: 'createdAt'
 } as const
 
@@ -641,8 +642,12 @@ export type LandedCostLineScalarFieldEnum = (typeof LandedCostLineScalarFieldEnu
 export const LandedCostPaymentScalarFieldEnum = {
   id: 'id',
   landedCostId: 'landedCostId',
+  landedCostLineId: 'landedCostLineId',
   cashTxnId: 'cashTxnId',
+  creditEntryId: 'creditEntryId',
   amount: 'amount',
+  lineAmount: 'lineAmount',
+  lineCurrency: 'lineCurrency',
   exchangeRate: 'exchangeRate',
   amountBase: 'amountBase',
   createdAt: 'createdAt'

@@ -3,6 +3,7 @@
 import { Undo2 } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { reverseLoanAction } from "../actions";
 
 // Only rendered for an OPEN loan with no repayments (the server enforces the
@@ -11,16 +12,17 @@ export function LoanReverseButton({ loanId }: { loanId: string }) {
   const t = useDict().banking.loan.reverse;
 
   return (
-    <form
+    <ConfirmAction
+      title={t.trigger}
+      body={t.confirm}
+      tone="destructive"
+      confirmLabel={t.trigger}
       action={reverseLoanAction.bind(null, loanId)}
-      onSubmit={(e) => {
-        if (!window.confirm(t.confirm)) e.preventDefault();
-      }}
     >
-      <Button type="submit" variant="destructive" size="sm">
+      <Button type="button" variant="destructive" size="sm">
         <Undo2 className="rtl:-scale-x-100" />
         {t.trigger}
       </Button>
-    </form>
+    </ConfirmAction>
   );
 }

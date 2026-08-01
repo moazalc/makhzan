@@ -94,9 +94,15 @@ export function LandedCostBuilder({
   const [rows, setRows] = useState<CostRow[]>(edit?.lines ?? [blankRow(baseCurrency)]);
   // Categories created from the shortcut below. They're merged in locally rather
   // than waited for from the server, because re-fetching this page would throw
-  // away the cost rows already typed into it.
+  // away the cost rows already typed into it. A Server Action still triggers a
+  // refresh of this page's own data underneath us, so `categories` can end up
+  // containing the same row `added` already has — de-duped by id below.
   const [added, setAdded] = useState<CostCategoryOption[]>([]);
-  const options = useMemo(() => [...categories, ...added], [categories, added]);
+  const options = useMemo(() => {
+    const byId = new Map(categories.map((c) => [c.id, c]));
+    for (const c of added) byId.set(c.id, c);
+    return [...byId.values()];
+  }, [categories, added]);
 
   const patch = (i: number, next: Partial<CostRow>) =>
     setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...next } : r)));

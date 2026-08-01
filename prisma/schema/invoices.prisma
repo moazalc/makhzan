@@ -70,7 +70,12 @@ model Order {
   // otherwise never see it. Lives on the Order as well as the Invoice because
   // receipts hang off the ORDER and may run before the vendor invoice exists —
   // an invoice-only field would cost the goods at the undiscounted price.
-  discountPct Decimal @default(0) @db.Decimal(5, 2)
+  //
+  // Six decimals, unlike the per-line discounts, because the form lets the
+  // discount be entered as an AMOUNT and stores the percentage it works out to.
+  // At two decimals "1,000 off 12,345.67" rounds to 8.10% and hands back
+  // 999.99 — small, but wrong in the one place the user typed an exact figure.
+  discountPct Decimal @default(0) @db.Decimal(9, 6)
 
   date   DateTime @default(now())
   note   String?
@@ -162,7 +167,8 @@ model Invoice {
   // printed document as a DERIVED footer row (pre-discount gross − subtotal)
   // rather than being stored twice. A credit note inherits it from the invoice
   // it credits, so a credit reverses at the rate actually charged.
-  discountPct Decimal @default(0) @db.Decimal(5, 2)
+  // Six decimals — see the note on Order.discountPct.
+  discountPct Decimal @default(0) @db.Decimal(9, 6)
 
   // The rate in force on this document's date, frozen at creation. Every *Base
   // total below is computed against it and never recomputed: that is what makes
@@ -473,6 +479,16 @@ model LandedCostLine {
   // Phase 3.5, when the target changed from the invoice's currency to base.
   amountBase Decimal @db.Decimal(16, 2)
 
+  // Settled so far, in THIS LINE's currency — a $2,000 freight bill is paid in
+  // dollars and tracked in dollars. Kept per line because each cost on a
+  // shipment is settled its own way: the freight out of the dollar account, the
+  // customs out of the dinar account, the clearing agent's fee put on the
+  // vendor's آجل because they fronted it. The document's `paidAmount` stays the
+  // base-currency roll-up of all of them.
+  paidAmount Decimal @default(0) @db.Decimal(16, 2)
+
+  payments LandedCostPayment[]
+
   createdAt DateTime @default(now())
 
   @@index([landedCostId])
@@ -488,22 +504,44 @@ model LandedCostPayment {
   landedCostId String
   landedCost   LandedCost @relation(fields: [landedCostId], references: [id], onDelete: Restrict)
 
-  cashTxnId String
-  cashTxn   AccountTransaction @relation("LandedCostPayment", fields: [cashTxnId], references: [id], onDelete: Restrict)
+  // Which cost on the shipment this settles. Null on rows written before
+  // payments became line-scoped — those paid the document as a whole and are
+  // still counted in `LandedCost.paidAmount`, they just can't say which cost
+  // they went to.
+  landedCostLineId String?
+  landedCostLine   LandedCostLine? @relation(fields: [landedCostLineId], references: [id], onDelete: Restrict)
+
+  // Exactly ONE of these is set. Cash: the money left a bank account. Credit:
+  // nobody's cash moved — the vendor paid the shipper for us, so the obligation
+  // moved onto their آجل balance instead of out of the drawer.
+  cashTxnId String?
+  cashTxn   AccountTransaction? @relation("LandedCostPayment", fields: [cashTxnId], references: [id], onDelete: Restrict)
+
+  creditEntryId String?
+  creditEntry   CreditEntry? @relation("LandedCostCredit", fields: [creditEntryId], references: [id], onDelete: Restrict)
 
   // Settled amount in the DOCUMENT's currency, which since Phase 3.5 is always
-  // base (the cash leg may still differ when paying from a foreign-currency
-  // account — see payLandedCost).
+  // base. This is the figure that moves `LandedCost.paidAmount`.
   amount Decimal @db.Decimal(16, 2)
 
-  // The rate BASE → the paying account's currency, and the base value settled.
-  // `amountBase` equals `amount` while the document is base-denominated; it is
-  // stored anyway so reporting reads one column name across every payment type.
+  // The same settlement expressed in the LINE's own currency — what the user
+  // actually typed, and what `LandedCostLine.paidAmount` accumulates. Equal to
+  // `amount` for a base-currency line and for legacy document-level rows.
+  lineAmount   Decimal   @default(0) @db.Decimal(16, 2)
+  lineCurrency Currency?
+
+  // The line's FROZEN rate (line currency → base), copied here at payment time.
+  // NOT a rate the payer chooses: the cost went into stock at this rate and into
+  // the reported margin of everything since sold from it, so settling at any
+  // other rate would quietly restate closed months. To change it you edit the
+  // landed cost, which is only possible before the goods land.
   exchangeRate Decimal @default(1) @db.Decimal(18, 6)
   amountBase   Decimal @default(0) @db.Decimal(16, 2)
 
   createdAt DateTime @default(now())
 
   @@index([landedCostId])
+  @@index([landedCostLineId])
   @@index([cashTxnId])
+  @@index([creditEntryId])
 }

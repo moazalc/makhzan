@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { DataTableSearch } from "./data-table-search";
 import { DataTableFilters } from "./data-table-filters";
 import { DataTablePagination } from "./data-table-pagination";
+import { DataTableRow } from "./data-table-row";
 import { DataTableExport, type DataTableExportProps } from "./data-table-export";
 import { SortableHeader } from "./sortable-header";
 import type { Column } from "./types";
@@ -23,6 +24,12 @@ type DataTableProps<Row> = {
   sort: Sort | null;
   searchValue: string;
   getRowId: (row: Row) => string;
+  /**
+   * Makes the whole row open this href — the global way into a detail page.
+   * Return null for a row that has nowhere to go (and omit the prop entirely on
+   * a list whose records have no detail page, like the audit log).
+   */
+  getRowHref?: (row: Row) => string | null;
   pageSizeOptions?: number[];
   /** Declarative filter chips (select/multi/boolean/date-range), URL-synced. */
   filters?: FilterDef[];
@@ -48,6 +55,7 @@ export async function DataTable<Row>({
   sort,
   searchValue,
   getRowId,
+  getRowHref,
   pageSizeOptions = [...DEFAULT_PAGE_SIZES],
   filters,
   toolbar,
@@ -114,24 +122,30 @@ export async function DataTable<Row>({
                 </td>
               </tr>
             ) : (
-              rows.map((row) => (
-                <tr
-                  key={getRowId(row)}
-                  className="border-t border-foreground/5 transition-colors hover:bg-muted/40"
-                >
-                  {columns.map((col) => (
-                    <td
-                      key={col.id}
-                      className={cn(
-                        "px-3 py-2 align-middle",
-                        col.align === "end" && "text-end tabular-nums",
-                      )}
-                    >
-                      {col.cell(row, { locale })}
-                    </td>
-                  ))}
-                </tr>
-              ))
+              rows.map((row) => {
+                const href = getRowHref?.(row) ?? null;
+                const cells = columns.map((col) => (
+                  <td
+                    key={col.id}
+                    className={cn(
+                      "px-3 py-2 align-middle",
+                      col.align === "end" && "text-end tabular-nums",
+                    )}
+                  >
+                    {col.cell(row, { locale })}
+                  </td>
+                ));
+                const rowClass = "border-t border-foreground/5 transition-colors hover:bg-muted/40";
+                return href ? (
+                  <DataTableRow key={getRowId(row)} href={href} className={rowClass}>
+                    {cells}
+                  </DataTableRow>
+                ) : (
+                  <tr key={getRowId(row)} className={rowClass}>
+                    {cells}
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

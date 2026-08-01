@@ -82,7 +82,6 @@ export default async function PurchaseOrderDetailPage({
             orderId={order.id}
             status={order.status}
             invoiceId={order.invoice?.id ?? null}
-            canReceive={outstanding && receivables.length > 0}
           />
         )}
       </div>

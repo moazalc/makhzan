@@ -8,6 +8,7 @@ import {
   getExpenseById,
   getExpenseCategories,
   getAccountOptions,
+  getDailyRates,
   getSourceTransactions,
 } from "@/modules/banking/queries";
 import { ExpenseDialog } from "@/modules/banking/components/expense-dialog";
@@ -46,9 +47,9 @@ export default async function ExpenseDetailPage({
 
   // Edit and pay both offer every active account — a payment may settle the
   // expense from a different-currency account via a manual rate (see payExpense).
-  const [categories, allAccounts] = canManage
-    ? await Promise.all([getExpenseCategories(), getAccountOptions()])
-    : [[], []];
+  const [categories, allAccounts, dailyRates] = canManage
+    ? await Promise.all([getExpenseCategories(), getAccountOptions(), getDailyRates()])
+    : [[], [], {}];
 
   const ledger = await getSourceTransactions("EXPENSE", expense.id);
 
@@ -106,6 +107,7 @@ export default async function ExpenseDetailPage({
                 expenseCurrency={expense.currency}
                 remaining={remaining.toString()}
                 accounts={allAccounts}
+                dailyRates={dailyRates}
               />
             )}
             {isUnpaid && <ExpenseDeleteButton expenseId={expense.id} />}

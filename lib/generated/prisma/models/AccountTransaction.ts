@@ -758,10 +758,12 @@ export type AccountTransactionCreateNestedOneWithoutLandedCostPaymentsInput = {
   connect?: Prisma.AccountTransactionWhereUniqueInput
 }
 
-export type AccountTransactionUpdateOneRequiredWithoutLandedCostPaymentsNestedInput = {
+export type AccountTransactionUpdateOneWithoutLandedCostPaymentsNestedInput = {
   create?: Prisma.XOR<Prisma.AccountTransactionCreateWithoutLandedCostPaymentsInput, Prisma.AccountTransactionUncheckedCreateWithoutLandedCostPaymentsInput>
   connectOrCreate?: Prisma.AccountTransactionCreateOrConnectWithoutLandedCostPaymentsInput
   upsert?: Prisma.AccountTransactionUpsertWithoutLandedCostPaymentsInput
+  disconnect?: Prisma.AccountTransactionWhereInput | boolean
+  delete?: Prisma.AccountTransactionWhereInput | boolean
   connect?: Prisma.AccountTransactionWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.AccountTransactionUpdateToOneWithWhereWithoutLandedCostPaymentsInput, Prisma.AccountTransactionUpdateWithoutLandedCostPaymentsInput>, Prisma.AccountTransactionUncheckedUpdateWithoutLandedCostPaymentsInput>
 }

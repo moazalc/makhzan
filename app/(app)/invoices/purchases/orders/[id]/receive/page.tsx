@@ -1,6 +1,4 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { Ship } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { decimalToString } from "@/lib/format";
@@ -26,6 +24,15 @@ export default async function ReceivePurchaseOrderPage({
   const order = await getOrderById(id);
   if (!order || order.direction !== "PURCHASE") notFound();
   if (order.status !== "CONFIRMED") redirect(`/invoices/purchases/orders/${id}`);
+
+  // A validated vendor invoice is required to receive — it fixes the FX rate the
+  // goods are costed at, and it's the only document landed costs can be raised
+  // against, so receiving without one would shut the landed-cost window before
+  // it opened. `receivePurchaseOrder` enforces this too; bouncing here just means
+  // the user meets the rule as a missing button rather than a failed submit.
+  const invoice = order.invoice;
+  if (!invoice || invoice.status === "DRAFT" || invoice.status === "CANCELLED")
+    redirect(`/invoices/purchases/orders/${id}`);
 
   // Only products with something still outstanding are receivable; once every
   // line is settled there's nothing to show, so bounce back to the PO.
@@ -56,9 +63,13 @@ export default async function ReceivePurchaseOrderPage({
   // until the goods land, because after that the uplift is already baked into
   // Product.costPrice and every movement written. Warn while it still matters,
   // and only when there's genuinely nothing recorded yet.
-  const invoiceId = order.invoice?.id ?? null;
-  const landed = invoiceId ? await getInvoiceLandedCosts(invoiceId) : null;
-  const warnLanded = !!invoiceId && !!landed && landed.rows.length === 0 && !landed.locked;
+  //
+  // The warning is raised at the moment of the click rather than as a banner on
+  // arrival: a banner at the top of a long allocation form is read once, before
+  // any of the work, and forgotten by the time it would have changed anything.
+  const invoiceId = invoice.id;
+  const landed = await getInvoiceLandedCosts(invoiceId);
+  const warnLanded = !!landed && landed.rows.length === 0 && !landed.locked;
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -69,23 +80,13 @@ export default async function ReceivePurchaseOrderPage({
         <p className="text-sm text-muted-foreground">{t.subtitle}</p>
       </div>
 
-      {warnLanded && (
-        <div className="space-y-2 rounded-lg border border-warning/50 bg-warning/10 p-3">
-          <p className="text-sm">{t.landedWarning}</p>
-          <Link
-            href={`/invoices/purchases/${invoiceId}/landed-costs/new`}
-            className="inline-flex items-center gap-1 text-sm font-medium underline-offset-2 hover:underline"
-          >
-            <Ship className="size-4" />
-            {t.landedWarningAction}
-          </Link>
-        </div>
-      )}
       <ReceiptBuilder
         orderId={order.id}
         products={products}
         warehouses={warehouses}
         onHand={onHand}
+        warnLanded={warnLanded}
+        landedCostsHref={`/invoices/purchases/${invoiceId}/landed-costs/new`}
       />
     </div>
   );

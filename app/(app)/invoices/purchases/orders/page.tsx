@@ -62,6 +62,7 @@ export default async function PurchaseOrdersPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/invoices/purchases/orders/${row.id}`}
         filters={orderFilters}
         toolbar={
           canCreate ? (

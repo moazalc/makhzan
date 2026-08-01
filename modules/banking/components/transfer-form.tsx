@@ -6,6 +6,7 @@ import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RateField } from "@/components/ui/rate-field";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -19,7 +20,14 @@ export type AccountOption = {
   isDefault: boolean;
 };
 
-export function TransferForm({ accounts }: { accounts: AccountOption[] }) {
+export function TransferForm({
+  accounts,
+  dailyRates,
+}: {
+  accounts: AccountOption[];
+  /** Today's rate per currency code, for prefilling. Null where none is on file. */
+  dailyRates: Record<string, string | null>;
+}) {
   const dict = useDict();
   const t = dict.banking;
   const [state, formAction, pending] = useActionState<FormState, FormData>(
@@ -29,11 +37,24 @@ export function TransferForm({ accounts }: { accounts: AccountOption[] }) {
 
   const [fromId, setFromId] = useState(accounts[0]?.id ?? "");
   const [toId, setToId] = useState(accounts[1]?.id ?? accounts[0]?.id ?? "");
+  // Controlled so RateField can show what the transfer actually converts to.
+  const [fromAmount, setFromAmount] = useState("");
+  const [rate, setRate] = useState("");
 
   const byId = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
   const fromCur = byId.get(fromId)?.currency;
   const toCur = byId.get(toId)?.currency;
-  const crossCurrency = !!fromCur && !!toCur && fromCur !== toCur;
+
+  // The day's cross rate between two arbitrary currencies, via base: both legs
+  // are quoted against base, so from/to gives "1 from = ? to". Same derivation
+  // the invoice payment dialogs use.
+  const crossRate = useMemo(() => {
+    if (!fromCur || !toCur || fromCur === toCur) return null;
+    const a = dailyRates[fromCur];
+    const b = dailyRates[toCur];
+    if (!a || !b || Number(b) === 0) return null;
+    return String(Number(a) / Number(b));
+  }, [fromCur, toCur, dailyRates]);
 
   const err = (field: string) => {
     const code = state.errors?.[field]?.[0];
@@ -99,28 +120,26 @@ export function TransferForm({ accounts }: { accounts: AccountOption[] }) {
             inputMode="decimal"
             className="text-end tabular-nums"
             autoComplete="off"
+            value={fromAmount}
+            onChange={(e) => setFromAmount(e.target.value)}
           />
           {err("fromAmount") && (
             <p className="text-sm text-destructive">{err("fromAmount")}</p>
           )}
         </div>
-        {crossCurrency && (
-          <div className="space-y-2">
-            <Label htmlFor="rate">
-              {t.transfer.rate} ({fromCur}→{toCur})
-            </Label>
-            <Input
-              id="rate"
-              name="rate"
-              type="text"
-              inputMode="decimal"
-              className="text-end tabular-nums"
-              autoComplete="off"
-            />
-            <p className="text-xs text-muted-foreground">{t.transfer.rateHint}</p>
-            {err("rate") && <p className="text-sm text-destructive">{err("rate")}</p>}
-          </div>
-        )}
+        {/* Renders nothing when both accounts share a currency, and flips
+            direction so a dinar→dollar move is still quoted "1 USD = 9 LYD". */}
+        <RateField
+          id="rate"
+          name="rate"
+          from={fromCur ?? ""}
+          to={toCur ?? ""}
+          amount={fromAmount}
+          dailyRate={crossRate}
+          value={rate || crossRate || ""}
+          onValueChange={setRate}
+          error={err("rate")}
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

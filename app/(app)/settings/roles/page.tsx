@@ -50,6 +50,7 @@ export default async function RolesPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/settings/roles/${row.id}`}
         toolbar={
           canManage ? (
             <Link

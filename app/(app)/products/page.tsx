@@ -67,6 +67,7 @@ export default async function ProductsPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/products/${row.id}`}
         filters={filterDefs}
         export={{ resource: "products" }}
         toolbar={

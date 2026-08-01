@@ -54,6 +54,7 @@ export default async function CreditNotesPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/invoices/${row.id}`}
         filters={creditNoteFilters}
       />
     </div>

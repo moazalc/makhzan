@@ -56,6 +56,7 @@ export default async function GoodsReceiptsPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/invoices/purchases/receipts/${row.id}`}
         filters={receiptFilters}
       />
     </div>

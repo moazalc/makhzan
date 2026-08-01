@@ -14,7 +14,7 @@ import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { getSettings } from "@/modules/settings/service";
 import { nextRef, peekRef } from "@/lib/sequence";
-import { rateOn, toBase } from "@/lib/fx";
+import { dailyRates, rateOn, toBase } from "@/lib/fx";
 import type {
   BankAccountInput,
   TransferInput,
@@ -289,6 +289,12 @@ export async function listAccountOptions() {
     orderBy: [{ isDefault: "desc" }, { name: "asc" }],
     select: { id: true, ref: true, name: true, nameEn: true, currency: true, isDefault: true },
   });
+}
+
+/** Today's rate per currency, for prefilling the transfer screen's rate field. */
+export async function listDailyRates() {
+  await enforce("banking:read");
+  return dailyRates();
 }
 
 // Third parties as counterparty options (loans/expenses). The banking module is
@@ -852,11 +858,14 @@ export async function payExpense(id: string, input: ExpensePaymentInput) {
       sourceType: "EXPENSE",
       sourceId: expense.id,
       valueDate: input.date ? new Date(input.date) : null,
-      // Cross-currency: capture the settled amount + rate (no structured store
-      // for expense payments); same-currency keeps the expense note.
-      description: sameCurrency
-        ? expense.note ?? null
-        : `${amount.toString()} ${expense.currency} @ ${rate.toString()}`,
+      // What the user typed wins. Failing that, cross-currency captures the
+      // settled amount + rate (no structured store for expense payments) and
+      // same-currency falls back to the expense's own note.
+      description:
+        input.note ??
+        (sameCurrency
+          ? expense.note ?? null
+          : `${amount.toString()} ${expense.currency} @ ${rate.toString()}`),
       userId: user?.id ?? null,
     });
 
@@ -1105,7 +1114,7 @@ export async function createAdvance(input: AdvanceInput) {
       sourceType: "ADVANCE",
       sourceId: advance.id,
       valueDate: input.date ? new Date(input.date) : null,
-      description: employee.name,
+      description: input.note ?? employee.name,
       userId: user?.id ?? null,
     });
     await moveAdvance(tx, input.employeeId, amount);
@@ -1159,7 +1168,7 @@ export async function createAdvanceRepayment(input: AdvanceRepaymentInput) {
       sourceType: "ADVANCE_REPAYMENT",
       sourceId: repayment.id,
       valueDate: input.date ? new Date(input.date) : null,
-      description: employee.name,
+      description: input.note ?? employee.name,
       userId: user?.id ?? null,
     });
     await moveAdvance(tx, input.employeeId, amount.negated());
@@ -1335,7 +1344,7 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
         sourceType: "SALARY",
         sourceId: payment.id,
         valueDate: input.date ? new Date(input.date) : null,
-        description: payslip.employee.name,
+        description: input.note ?? payslip.employee.name,
         userId: user?.id ?? null,
       });
     }

@@ -56,6 +56,7 @@ export default async function WarehousesPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/products/warehouses/${row.id}`}
         filters={warehouseFilters}
         toolbar={
           canCreate ? (

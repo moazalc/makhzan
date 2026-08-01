@@ -72,6 +72,7 @@ export default async function ExpensesPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/banking/expenses/${row.id}`}
         filters={filterDefs}
         export={{ resource: "expenses" }}
         toolbar={

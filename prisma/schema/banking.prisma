@@ -96,6 +96,7 @@ enum AccountTxnType {
   INVOICE_PAYMENT_OUT // paid a vendor invoice (money out) — vendor pass
   LANDED_COST // paid freight/customs/clearing on a shipment (money out)
   REFUND_OUT // cash handed back to a customer against a credit note (money out)
+  REFUND_IN // cash refunded BY a vendor against a purchase credit note (money in)
 }
 
 // Immutable cash-ledger row. Never updated or deleted — a correction is a NEW
@@ -245,6 +246,10 @@ model CreditEntry {
   valueDate   DateTime @default(now())
   description String?
   userId      String?
+
+  // Set when this entry is a shipment cost the vendor fronted for us (Invoices
+  // module) — the link back, so the آجل row can say which freight bill it was.
+  landedCostPayments LandedCostPayment[] @relation("LandedCostCredit")
 
   createdAt DateTime @default(now())
 

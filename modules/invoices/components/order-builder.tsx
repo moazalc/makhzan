@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CurrencySelect } from "@/components/ui/currency-select";
+import { DocumentDiscountField } from "@/components/ui/document-discount-field";
 import { RateField } from "@/components/ui/rate-field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -452,27 +453,17 @@ export function OrderBuilder({
                   <dt className="text-muted-foreground">{t.linesTotal}</dt>
                   <dd className="tabular-nums">{formatMoney(grossTotal, currency, locale)}</dd>
                 </div>
-                <div className="flex items-start justify-between gap-4">
-                  <dt className="pt-1.5">
-                    <Label htmlFor="doc-discount" className="font-normal text-muted-foreground">
-                      {t.docDiscount}
-                    </Label>
-                    <p className="mt-0.5 text-xs text-muted-foreground/80">{t.docDiscountHint}</p>
-                  </dt>
-                  <dd>
-                    <Input
-                      id="doc-discount"
-                      inputMode="decimal"
-                      value={discountPct}
-                      onChange={(e) => setDiscountPct(e.target.value)}
-                      className="w-20 text-end tabular-nums"
-                      aria-invalid={err("discountPct") ? true : undefined}
-                    />
-                  </dd>
-                </div>
-                {err("discountPct") && (
-                  <p className="text-end text-xs text-destructive">{err("discountPct")}</p>
-                )}
+                <DocumentDiscountField
+                  id="doc-discount"
+                  value={discountPct}
+                  onValueChange={setDiscountPct}
+                  gross={grossTotal}
+                  currency={currency}
+                  label={t.docDiscount}
+                  hint={t.docDiscountHint}
+                  tooLargeLabel={t.docDiscountTooLarge}
+                  error={err("discountPct")}
+                />
                 {docDiscount > 0 && (
                   <div className="flex items-baseline justify-between gap-4">
                     <dt className="text-muted-foreground">{t.docDiscountAmount}</dt>

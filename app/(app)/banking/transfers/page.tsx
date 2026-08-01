@@ -55,6 +55,7 @@ export default async function TransfersPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/banking/transfers/${row.id}`}
         filters={transferFilters}
         toolbar={
           canCreate ? (

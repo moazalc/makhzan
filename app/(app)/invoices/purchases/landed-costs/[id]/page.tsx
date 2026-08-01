@@ -4,7 +4,11 @@ import { ArrowLeft, Pencil } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney, formatNumber } from "@/lib/format";
-import { getLandedCostById } from "@/modules/invoices/queries";
+import {
+  getAllPaymentAccounts,
+  getLandedCostById,
+} from "@/modules/invoices/queries";
+import { PayLandedCostDialog } from "@/modules/invoices/components/pay-landed-cost-dialog";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +34,15 @@ export default async function LandedCostDetailPage({
   if (!doc) notFound();
 
   const canUpdate = can(await getCurrentUser(), "invoices:update");
+
+  // Paying belongs here as much as on the invoice: this page already answers
+  // "has it been paid", and being told "no" with no way to act on it is what
+  // sent people back to the invoice to find the button. Every account is handed
+  // over and the dialog narrows them per cost — a dollar freight bill can come
+  // out of the dollar account or the dinar one, and nothing else, because those
+  // are the only two currencies the line's frozen rate can reach.
+  const canPay = canUpdate && Number(doc.remaining) > 0;
+  const payAccounts = canPay ? await getAllPaymentAccounts() : [];
 
   const locale = await getLocale();
   const dict = await getDictionary(locale);
@@ -64,15 +77,27 @@ export default async function LandedCostDetailPage({
           )}
         </div>
 
-        {canUpdate && !doc.locked && (
-          <Link
-            href={`/invoices/purchases/${doc.invoiceId}/landed-costs/${doc.id}/edit`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-          >
-            <Pencil />
-            {t.editTitle}
-          </Link>
-        )}
+        <div className="flex items-center gap-2">
+          {canPay && payAccounts.length > 0 && (
+            <PayLandedCostDialog
+              landedCostId={doc.id}
+              invoiceId={doc.invoiceId}
+              baseCurrency={base}
+              lines={doc.lines}
+              accounts={payAccounts}
+              vendorName={doc.vendorId ? doc.vendorName : null}
+            />
+          )}
+          {canUpdate && !doc.locked && (
+            <Link
+              href={`/invoices/purchases/${doc.invoiceId}/landed-costs/${doc.id}/edit`}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              <Pencil />
+              {t.editTitle}
+            </Link>
+          )}
+        </div>
       </div>
 
       {/* The links BACK — the direction that did not exist before Phase 3.5. */}
@@ -116,6 +141,9 @@ export default async function LandedCostDetailPage({
                 <th className="px-3 py-2 text-end font-medium">
                   {t.cols.converted} ({base})
                 </th>
+                {/* Each cost is settled on its own, so "how much is left" is a
+                    per-cost question now, not just a document one. */}
+                <th className="px-3 py-2 text-end font-medium">{t.remaining}</th>
               </tr>
             </thead>
             <tbody>
@@ -131,6 +159,13 @@ export default async function LandedCostDetailPage({
                   </td>
                   <td className="px-3 py-2 text-end tabular-nums font-medium">
                     {formatMoney(l.amountBase, base, locale)}
+                  </td>
+                  <td className="px-3 py-2 text-end tabular-nums">
+                    {Number(l.remaining) <= 0 ? (
+                      <Badge variant="secondary">{t.status.PAID}</Badge>
+                    ) : (
+                      formatMoney(l.remaining, l.currency, locale)
+                    )}
                   </td>
                 </tr>
               ))}
@@ -151,18 +186,27 @@ export default async function LandedCostDetailPage({
                   {new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
                     dateStyle: "medium",
                   }).format(p.date)}
+                  {/* Which cost this settled — the whole point of line-scoped
+                      payments, and useless if the history doesn't say. */}
+                  {p.lineLabel && <span className="ms-2 font-medium">{p.lineLabel}</span>}
                   {" · "}
-                  {t.paidFrom} {p.accountName}
+                  {p.paidBy === "VENDOR"
+                    ? `${t.payMethodVendor} (${p.vendorName})`
+                    : `${t.paidFrom} ${p.accountName}`}
                 </span>
                 <span className="tabular-nums">
-                  {formatMoney(p.amount, base, locale)}
-                  {/* Paid out of a foreign-currency account: show the cash that
-                      actually left it, or the row explains only half of itself. */}
-                  {p.accountCurrency !== base && (
-                    <span className="ms-2 text-xs text-muted-foreground">
-                      ({t.cashLeg}: {formatMoney(p.cashAmount, p.accountCurrency, locale)})
-                    </span>
-                  )}
+                  {formatMoney(p.lineAmount, p.lineCurrency ?? base, locale)}
+                  {/* Settled out of an account in a different currency: show the
+                      cash that actually left it, or the row explains only half of
+                      itself. */}
+                  {p.paidBy === "CASH" &&
+                    p.cashAmount !== null &&
+                    p.accountCurrency !== null &&
+                    p.accountCurrency !== p.lineCurrency && (
+                      <span className="ms-2 text-xs text-muted-foreground">
+                        ({t.cashLeg}: {formatMoney(p.cashAmount, p.accountCurrency, locale)})
+                      </span>
+                    )}
                 </span>
               </li>
             ))}

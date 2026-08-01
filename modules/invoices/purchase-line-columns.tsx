@@ -4,6 +4,7 @@ import { formatMoney } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { InvoiceDetailLine } from "./service";
+import type { MoneyView } from "./money-view";
 
 const header = (key: keyof typeof en.purchases.invoiceDetail.cols) => ({
   en: en.purchases.invoiceDetail.cols[key],
@@ -18,13 +19,18 @@ const num = (d: { toString(): string }) => Number(d.toString());
 // and, beside it, that same cost carrying the landed-cost multiplier (`rate`),
 // which is exactly what lands in Product.costPrice at receipt. When there are no
 // landed costs `rate` is 1 and the two pairs read the same.
+//
+// `view` decides the currency these costs are stated in — the vendor's or base.
+// In base view the multiplied pair becomes exactly the unit cost the goods
+// receipt shows (`unitCost × exchangeRate × landedRate`), which is the whole
+// point of the toggle: the two pages finally reconcile by eye.
 export function purchaseLineColumns(
-  currency: string,
+  view: MoneyView,
   rate: number,
 ): Column<InvoiceDetailLine>[] {
   const money = (v: number, locale: "en" | "ar", strong = false) => (
     <span className={strong ? "font-medium tabular-nums" : "tabular-nums"}>
-      {formatMoney(v, currency, locale)}
+      {formatMoney(view.m(v), view.currency, locale)}
     </span>
   );
 

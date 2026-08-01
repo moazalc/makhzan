@@ -61,6 +61,7 @@ export default async function LoansPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/banking/loans/${row.id}`}
         filters={loanFilters}
         export={{ resource: "loans" }}
         toolbar={

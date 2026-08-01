@@ -126,22 +126,45 @@ describe("purchase pipeline ordering", () => {
     expect((await payableState(invoice.id)).status).toBe("PAID");
   });
 
-  it("a receipt taken BEFORE the invoice exists still allows raising and paying one", async () => {
+  // Receiving requires a validated vendor invoice. This used to be allowed, and
+  // it was the hole that made landed costs unenterable: they can only be raised
+  // against a validated purchase invoice, and only until the first receipt, so
+  // receiving first closed that window before it ever opened.
+  it("refuses to receive against a PO with no invoice", async () => {
     const setup = await setupPurchase();
     const order = await confirmedPO(setup);
+
+    await expect(receiveAll(order.id, setup)).rejects.toMatchObject({
+      code: "RECEIPT_NEEDS_INVOICE",
+    });
+  });
+
+  it("refuses to receive while the vendor invoice is still a draft", async () => {
+    const setup = await setupPurchase();
+    const order = await confirmedPO(setup);
+    await createInvoiceFromPO(order.id); // DRAFT
+
+    await expect(receiveAll(order.id, setup)).rejects.toMatchObject({
+      code: "RECEIPT_NEEDS_INVOICE",
+    });
+  });
+
+  it("receives once the vendor invoice is validated, and the invoice stays payable", async () => {
+    const setup = await setupPurchase();
+    const order = await confirmedPO(setup);
+    const invoice = await createInvoiceFromPO(order.id);
+    await validateVendorInvoice(invoice.id, "V-2");
 
     await receiveAll(order.id, setup);
 
     // The PO stays CONFIRMED after a full receipt — completion is derived from
-    // the receipts, not stamped on the order — which is what keeps this legal.
+    // the receipts, not stamped on the order.
     const afterReceipt = await prisma.order.findUniqueOrThrow({
       where: { id: order.id },
       select: { status: true },
     });
     expect(afterReceipt.status).toBe("CONFIRMED");
 
-    const invoice = await createInvoiceFromPO(order.id);
-    await validateVendorInvoice(invoice.id, "V-2");
     await payVendor({
       customerId: setup.vendorId,
       accountId: setup.accountId,
@@ -173,6 +196,7 @@ describe("purchase pipeline ordering", () => {
     const setup = await setupPurchase();
     const order = await confirmedPO(setup);
     const invoice = await createInvoiceFromPO(order.id);
+    await validateVendorInvoice(invoice.id, "V-4");
 
     const receipt = await receiveAll(order.id, setup);
     expect(receipt.invoiceId).toBe(invoice.id);

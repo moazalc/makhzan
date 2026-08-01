@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
-import { dec } from "../helpers/fixtures";
+import { dec, makeWarehouse } from "../helpers/fixtures";
 import { makeValidatedInvoice, reload, setupSale } from "../helpers/invoice-flow";
 import { creditNoteDisplayStatus } from "@/modules/invoices/credit-note-status";
 import {
@@ -120,6 +120,118 @@ describe("credit note restock decision", () => {
     // Nothing partially applied: still a draft, still no movements.
     expect((await reload(note.id)).status).toBe("DRAFT");
     expect(await movementCount(note.id)).toBe(0);
+  });
+
+  it("returns each line to the warehouse it names, not to one warehouse for the note", async () => {
+    const setup = await setupSale();
+    const other = await makeWarehouse();
+    const { invoice } = await makeValidatedInvoice(setup, [
+      { quantity: 3, unitPrice: 25 },
+      { quantity: 2, unitPrice: 25 },
+    ]);
+    const [a, b] = await getInvoiceCreditables(invoice.id);
+
+    // Two parts of one return going back to two different places, because that
+    // is where they left from. The old validate dialog asked for a single
+    // warehouse and could not express this at all.
+    const note = await createCreditNote({
+      invoiceId: invoice.id,
+      returnToStock: true,
+      lines: [
+        { invoiceLineId: a!.lineId, quantity: "3", warehouseId: setup.warehouseId },
+        { invoiceLineId: b!.lineId, quantity: "2", warehouseId: other.id },
+      ],
+    });
+
+    // The lines already answer per line, so the whole-note fallback has nothing
+    // to say — pass one and watch it be ignored.
+    await validateCreditNote(note.id, {
+      returnToStock: true,
+      warehouseId: setup.warehouseId,
+    });
+
+    const levels = await prisma.stockLevel.findMany({
+      where: { productId: setup.productId },
+      select: { warehouseId: true, quantity: true },
+    });
+    const at = (id: string) => levels.find((l) => l.warehouseId === id)?.quantity ?? dec(0);
+    expect(at(setup.warehouseId).equals(dec(3))).toBe(true);
+    expect(at(other.id).equals(dec(2))).toBe(true);
+  });
+
+  it("fills only the gaps when a money-only draft becomes a multi-warehouse return", async () => {
+    const setup = await setupSale();
+    const other = await makeWarehouse();
+    const { invoice } = await makeValidatedInvoice(setup, [
+      { quantity: 3, unitPrice: 25 },
+      { quantity: 2, unitPrice: 25 },
+    ]);
+    const [a, b] = await getInvoiceCreditables(invoice.id);
+
+    const note = await createCreditNote({
+      invoiceId: invoice.id,
+      returnToStock: false,
+      lines: [
+        { invoiceLineId: a!.lineId, quantity: "3" },
+        { invoiceLineId: b!.lineId, quantity: "2" },
+      ],
+    });
+
+    // Nothing was decided at creation, so the dialog asks per line — and the
+    // answer is still allowed to differ line by line.
+    const lines = await prisma.invoiceLine.findMany({
+      where: { invoiceId: note.id },
+      orderBy: { description: "asc" },
+    });
+    await validateCreditNote(note.id, {
+      returnToStock: true,
+      lineWarehouses: {
+        [lines[0]!.id]: setup.warehouseId,
+        [lines[1]!.id]: other.id,
+      },
+    });
+
+    const levels = await prisma.stockLevel.findMany({
+      where: { productId: setup.productId },
+      select: { warehouseId: true, quantity: true },
+    });
+    const at = (id: string) => levels.find((l) => l.warehouseId === id)?.quantity ?? dec(0);
+    expect(at(setup.warehouseId).equals(dec(3))).toBe(true);
+    expect(at(other.id).equals(dec(2))).toBe(true);
+  });
+
+  it("the warehouse answered at validation overrides the one the draft named", async () => {
+    const setup = await setupSale();
+    const other = await makeWarehouse();
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 3, unitPrice: 25 }]);
+    const line = await firstCreditableLine(invoice.id);
+
+    // Built as a return to the main store…
+    const note = await createCreditNote({
+      invoiceId: invoice.id,
+      returnToStock: true,
+      lines: [
+        { invoiceLineId: line.lineId, quantity: "3", warehouseId: setup.warehouseId },
+      ],
+    });
+
+    // …but the goods actually came back to the branch, and validation is the
+    // last moment anyone can say so before the stock moves.
+    const [noteLine] = await prisma.invoiceLine.findMany({ where: { invoiceId: note.id } });
+    await validateCreditNote(note.id, {
+      returnToStock: true,
+      lineWarehouses: { [noteLine!.id]: other.id },
+    });
+
+    const levels = await prisma.stockLevel.findMany({
+      where: { productId: setup.productId },
+      select: { warehouseId: true, quantity: true },
+    });
+    const at = (id: string) => levels.find((l) => l.warehouseId === id)?.quantity ?? dec(0);
+    expect(at(other.id).equals(dec(3))).toBe(true);
+    expect(at(setup.warehouseId).equals(dec(0))).toBe(true);
+    // And the line is corrected too, so the document agrees with the ledger.
+    expect((await noteLines(note.id)).map((l) => l.warehouseId)).toEqual([other.id]);
   });
 
   it("omitting the option keeps whatever the draft was built with", async () => {

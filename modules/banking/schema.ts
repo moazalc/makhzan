@@ -118,6 +118,7 @@ export const expensePaymentInputSchema = z.object({
   accountId: text.optional(),
   rate: rateOptional,
   date: text.optional(),
+  note: text.optional(),
 });
 export type ExpensePaymentInput = z.infer<typeof expensePaymentInputSchema>;
 
@@ -269,6 +270,7 @@ export function expensePaymentFormToRaw(fd: FormData) {
     accountId: str(fd, "accountId"),
     rate: str(fd, "rate"),
     date: str(fd, "date"),
+    note: str(fd, "note"),
   };
 }
 

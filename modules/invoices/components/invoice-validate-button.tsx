@@ -3,47 +3,26 @@
 import { CheckCircle2 } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
-import {
-  AlertDialog,
-  AlertDialogTrigger,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogClose,
-} from "@/components/ui/alert-dialog";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { validateInvoiceAction } from "../actions";
 
 // Only rendered for DRAFT invoices; the server re-checks the state. Validating
 // posts the amount owed and locks the invoice, so it goes behind a confirm.
 export function InvoiceValidateButton({ invoiceId }: { invoiceId: string }) {
-  const dict = useDict();
-  const t = dict.invoices.invoiceDetail;
+  const t = useDict().invoices.invoiceDetail;
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger render={<Button size="sm" />}>
+    <ConfirmAction
+      title={t.validateTitle}
+      body={t.validateHint}
+      tone="warning"
+      confirmLabel={t.validate}
+      action={validateInvoiceAction.bind(null, invoiceId)}
+    >
+      <Button type="button" size="sm">
         <CheckCircle2 />
         {t.validate}
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t.validateTitle}</AlertDialogTitle>
-          <AlertDialogDescription>{t.validateHint}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <form action={validateInvoiceAction.bind(null, invoiceId)}>
-          <AlertDialogFooter>
-            <AlertDialogClose render={<Button type="button" variant="outline" />}>
-              {dict.common.cancel}
-            </AlertDialogClose>
-            <Button type="submit">
-              <CheckCircle2 />
-              {t.validate}
-            </Button>
-          </AlertDialogFooter>
-        </form>
-      </AlertDialogContent>
-    </AlertDialog>
+      </Button>
+    </ConfirmAction>
   );
 }

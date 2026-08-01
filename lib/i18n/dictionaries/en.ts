@@ -22,6 +22,15 @@ const en = {
     // Shortcut under a payment dialog's amount input — puts the whole
     // outstanding figure back in the field.
     fullAmount: "Full amount",
+    // Every money movement carries one of these — see components/ui/note-field.
+    note: "Note",
+    notePlaceholder: "Cheque number, who handed it over, what it settles…",
+    // The document-currency ↔ base-currency switch on a detail page — see
+    // components/ui/currency-toggle.
+    displayCurrency: "Shown in",
+    rate: "Rate",
+    baseViewNote:
+      "Restated at this document's own frozen rate. Paid, remaining and each payment use the rate frozen when that payment was made, so they may not equal the total × rate — that difference is the exchange gain or loss.",
     somethingWrong: "Something went wrong",
     somethingWrongBody: "This page couldn't be loaded. You may not have access, or an error occurred.",
     retry: "Try again",
@@ -881,6 +890,7 @@ const en = {
       noForeignCurrencies: "Every supported currency is the base currency.",
       deviationWarning:
         "This is far from the day's rate ({daily}). Check for a misplaced decimal point.",
+      switchDirection: "Flip the rate direction",
       baseEquivalent: "= {amount}",
       fields: {
         currency: "Currency",
@@ -988,6 +998,7 @@ const en = {
       INVOICE_PAYMENT_OUT: "Invoice payment out",
       LANDED_COST: "Landed cost",
       REFUND_OUT: "Customer refund",
+      REFUND_IN: "Vendor refund",
     },
     transfer: {
       title: "Transfers",
@@ -1397,15 +1408,35 @@ const en = {
       validateSuccess: "Credit note validated.",
       refunded: "Refunded",
       owedToCustomer: "Owed to customer",
+      owedByVendor: "Owed back by vendor",
       refund: "Refund",
       refundTitle: "Refund customer",
+      refundTitlePurchase: "Record vendor refund",
       refundHint:
         "The invoice was already paid, so this credit is owed back to the customer. Hand the cash back from an account — it leaves the drawer and clears the credit.",
+      refundHintPurchase:
+        "This invoice was already paid, so the vendor owes the money back. Record it into the account that received it — the cash comes in and the credit clears.",
       refundAmount: "Amount",
       refundAccount: "From account",
+      refundAccountIn: "Into account",
       refundDate: "Date",
       refundSubmit: "Refund",
       refundSuccess: "Refund recorded.",
+      // Asked at validation, because that is the moment the credit is created
+      // and the only moment anyone knows whether the money actually moved.
+      settleTitle: "How is this settled?",
+      settleCredit: "Leave as credit",
+      settleCreditHintSale:
+        "The customer keeps the credit against their next invoice. No cash moves now.",
+      settleCreditHintPurchase:
+        "The credit stays with the vendor and comes off the next purchase. No cash moves now.",
+      settleCashSale: "Refunded in cash",
+      settleCashPurchase: "Vendor refunded the cash",
+      settleCashHintSale: "Money leaves the account now and the credit clears.",
+      settleCashHintPurchase: "Money comes back into the account now and the credit clears.",
+      settleAccount: "Account",
+      settleAmountHint:
+        "The full credit this note creates is settled. To settle part of it, leave it as credit and use Refund afterwards.",
     },
     // One real cash movement spread across several open invoices.
     bulkPayment: {
@@ -1482,9 +1513,10 @@ const en = {
       lineTotal: "Line total",
       total: "Total",
       linesTotal: "Lines total",
-      docDiscount: "Whole-invoice discount %",
+      docDiscount: "Whole-invoice discount",
       docDiscountHint: "Applied to every line on top of its own discount.",
       docDiscountAmount: "Discount",
+      docDiscountTooLarge: "More than the order total.",
       add: "Add",
       remove: "Remove",
       submit: "Create order",
@@ -1638,11 +1670,16 @@ const en = {
       ALREADY_RECEIVED: "This purchase order has already been fully received.",
       RECEIPT_MISMATCH: "Received quantities cannot exceed what is still outstanding.",
       NO_RECEIVABLE_LINES: "This order has no products to receive.",
+      RECEIPT_NEEDS_INVOICE:
+        "Create and validate the vendor invoice before receiving. Landed costs can only be added up to that point.",
       NOT_CREDITABLE: "This document can't be credited.",
       NOTHING_TO_CREDIT: "Every line on this invoice has already been credited in full.",
       CREDIT_MISMATCH: "Credited quantities cannot exceed what is still creditable.",
       WAREHOUSE_REQUIRED: "Pick a warehouse for every line being returned to stock.",
       LANDED_COST_NOT_FOUND: "That landed-cost document no longer exists.",
+      LANDED_COST_LINE_NOT_FOUND: "That cost is no longer on this shipment.",
+      DUPLICATE_LINE: "The same cost was paid twice in one go.",
+      VENDOR_REQUIRED: "This shipment has no vendor to owe.",
       LANDED_COST_LOCKED:
         "The goods have already been received — landed costs are baked into stock and can no longer be changed.",
       LANDED_COST_PAID: "This document has been paid; correct it by editing rather than deleting.",
@@ -1703,6 +1740,21 @@ const en = {
       payAccount: "From account",
       payRate: "Exchange rate",
       payRateHint: "The account is in another currency — how much of it buys one unit above.",
+      payHint:
+        "Each cost is settled on its own. Pay them all as they stand, change one, or untick what isn't being paid yet.",
+      payRemaining: "Still owed:",
+      payOver: "More than what's still owed on this cost.",
+      payMethod: "Paid by",
+      payMethodCash: "Bank account",
+      payMethodVendor: "The vendor paid it",
+      payVendorHint: "Goes onto {vendor}'s credit balance — you now owe them this.",
+      payAccountLabel: "From account",
+      payNoAccount: "No account holds this currency or the base currency.",
+      payNothingOwed: "Every cost on this shipment is settled.",
+      payLeavingAccounts: "Leaving the account",
+      payOntoVendor: "Onto the vendor's balance",
+      frozenRateHint:
+        "This is the rate the cost was entered at, and it can't be changed here — it's already in the product cost and in the profit on everything sold from this shipment. To change it, edit the landed cost.",
       paySubmit: "Record payment",
       paySuccess: "Payment recorded.",
       delete: "Delete",
@@ -1773,9 +1825,10 @@ const en = {
       lineTotal: "Line total",
       total: "Total",
       linesTotal: "Lines total",
-      docDiscount: "Whole-invoice discount %",
+      docDiscount: "Whole-invoice discount",
       docDiscountHint: "Applied to every line on top of its own discount. Lowers the recorded cost of the parts.",
       docDiscountAmount: "Discount",
+      docDiscountTooLarge: "More than the order total.",
       add: "Add",
       remove: "Remove",
       submit: "Create purchase order",
@@ -1836,6 +1889,15 @@ const en = {
       allocated: "Allocated",
       warehouse: "Warehouse",
       selectWarehouse: "Select a warehouse",
+      product: "Product",
+      viewMode: "View",
+      compact: "Compact",
+      detailed: "Detailed",
+      split: "Split across warehouses",
+      allWarehouse: "Send everything to one warehouse",
+      allWarehouseHint:
+        "Puts every outstanding quantity into the warehouse you pick. You can still change any product afterwards.",
+      applyAll: "Apply to all",
       quantity: "Qty",
       onHand: "On hand",
       add: "Add",
@@ -1847,9 +1909,11 @@ const en = {
       overReceipt: "More than the outstanding quantity.",
       // Receiving is the point of no return for landed costs, and the only warning
       // that matters is the one BEFORE it — afterwards the option is just gone.
+      landedWarningTitle: "No landed costs recorded",
       landedWarning:
         "Receiving fixes this shipment's landed costs for good, and none have been recorded yet. If there is freight, customs or clearing to add, add it first.",
       landedWarningAction: "Add landed costs",
+      receiveAnyway: "Receive anyway",
     },
     receipts: {
       title: "Goods receipts",
@@ -1876,7 +1940,9 @@ const en = {
       value: "Value",
       note: "Note",
       print: "Print",
-      valueHint: "The cost basis this receipt fed into each product's weighted-average cost.",
+      rate: "Exchange rate",
+      valueHint:
+        "The cost basis this receipt fed into each product's weighted-average cost. Costs are shown in the base currency, converted at the vendor invoice's rate and uplifted by landed costs — so they will not match the order total directly.",
       cols: {
         product: "Product",
         code: "Code",

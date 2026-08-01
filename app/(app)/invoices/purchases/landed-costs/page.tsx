@@ -68,6 +68,7 @@ export default async function LandedCostsPage({
         sort={params.sort}
         searchValue={params.q}
         getRowId={(row) => row.id}
+        getRowHref={(row) => `/invoices/purchases/landed-costs/${row.id}`}
         filters={defs}
         export={{ resource: "landed-costs" }}
       />

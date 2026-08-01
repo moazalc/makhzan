@@ -2,8 +2,7 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { HandCoins } from "lucide-react";
-import { useDict, useI18n } from "@/components/providers/i18n-provider";
-import { formatMoney } from "@/lib/format";
+import { useDict } from "@/components/providers/i18n-provider";
 import { toast } from "@/components/ui/toast";
 import {
   Dialog,
@@ -18,6 +17,8 @@ import { AmountField } from "@/components/ui/amount-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NoteField } from "@/components/ui/note-field";
+import { RateField } from "@/components/ui/rate-field";
 import { Select } from "@/components/ui/select";
 import { payExpenseAction, type DialogFormState } from "../actions";
 import type { AccountOption } from "./transfer-form";
@@ -31,15 +32,16 @@ export function PayExpenseDialog({
   expenseCurrency,
   remaining,
   accounts,
+  dailyRates,
 }: {
   expenseId: string;
   accountId: string | null;
   expenseCurrency: string;
   remaining: string;
   accounts: AccountOption[];
+  dailyRates: Record<string, string | null>;
 }) {
   const dict = useDict();
-  const { locale } = useI18n();
   const t = dict.banking.expense.pay;
   const action = payExpenseAction.bind(null, expenseId);
   const [open, setOpen] = useState(false);
@@ -51,17 +53,18 @@ export function PayExpenseDialog({
   const [rate, setRate] = useState("");
 
   const byId = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
-  const selCurrency = byId.get(selectedId)?.currency;
-  const crossCurrency = !!selCurrency && selCurrency !== expenseCurrency;
+  // Fall back to the expense's own currency so RateField renders nothing until a
+  // genuinely different account is picked.
+  const selCurrency = byId.get(selectedId)?.currency ?? expenseCurrency;
 
-  // Preview the cash that leaves the account for a valid cross-currency pair.
-  const cashPreview = useMemo(() => {
-    if (!crossCurrency || !selCurrency) return null;
-    const amt = Number(amount);
-    const r = Number(rate);
-    if (!Number.isFinite(amt) || amt <= 0 || !Number.isFinite(r) || r <= 0) return null;
-    return formatMoney(amt * r, selCurrency, locale);
-  }, [crossCurrency, selCurrency, amount, rate, locale]);
+  // Expense currency → account currency, via each one's rate against base.
+  const crossRate = (() => {
+    if (selCurrency === expenseCurrency) return null;
+    const from = dailyRates[expenseCurrency];
+    const to = dailyRates[selCurrency];
+    if (!from || !to || Number(to) === 0) return null;
+    return String(Number(from) / Number(to));
+  })();
 
   useEffect(() => {
     if (state.ok && !handled.current) {
@@ -124,7 +127,10 @@ export function PayExpenseDialog({
               id="pay-account"
               name="accountId"
               value={selectedId}
-              onChange={(e) => setSelectedId(e.target.value)}
+              onChange={(e) => {
+                setSelectedId(e.target.value);
+                setRate("");
+              }}
             >
               <option value="">—</option>
               {accounts.map((a) => (
@@ -136,33 +142,24 @@ export function PayExpenseDialog({
             <p className="text-xs text-muted-foreground">{t.accountHint}</p>
           </div>
 
-          {crossCurrency && (
-            <div className="space-y-2">
-              <Label htmlFor="pay-rate">
-                {t.rate} ({expenseCurrency}→{selCurrency})
-              </Label>
-              <Input
-                id="pay-rate"
-                name="rate"
-                type="text"
-                inputMode="decimal"
-                className="text-end tabular-nums"
-                autoComplete="off"
-                value={rate}
-                onChange={(e) => setRate(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t.rateHint}
-                {cashPreview ? ` · ${t.cashOut}: ${cashPreview}` : ""}
-              </p>
-              {err("rate") && <p className="text-sm text-destructive">{err("rate")}</p>}
-            </div>
-          )}
+          <RateField
+            id="pay-rate"
+            name="rate"
+            from={expenseCurrency}
+            to={selCurrency}
+            amount={amount}
+            dailyRate={crossRate}
+            value={rate || crossRate || ""}
+            onValueChange={setRate}
+            error={err("rate")}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="pay-date">{t.date}</Label>
             <Input id="pay-date" name="date" type="date" />
           </div>
+
+          <NoteField id="pe-note" />
 
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>

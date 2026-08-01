@@ -21,6 +21,10 @@ import { parseListParams } from "@/lib/list-params";
 import { searchInvoiceLines } from "@/modules/invoices/line-search";
 import { invoiceLineColumns } from "@/modules/invoices/invoice-line-columns";
 import { creditNoteDisplayStatus } from "@/modules/invoices/credit-note-status";
+import { invoiceMoneyView, wantsBaseView } from "@/modules/invoices/money-view";
+import { getBaseCurrency } from "@/lib/fx";
+import { CurrencyToggle } from "@/components/ui/currency-toggle";
+import { formatNumber } from "@/lib/format";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
@@ -50,9 +54,10 @@ export default async function InvoiceDetailPage({
   const invoice = await getInvoiceDetailById(id);
   if (!invoice) notFound();
 
+  const sp = await searchParams;
   // The line table gets the catalog's own search + pagination, filtered and
   // paged in memory over the already-loaded lines (no allowlist → never sorts).
-  const listParams = parseListParams(await searchParams, { sortable: [] });
+  const listParams = parseListParams(sp, { sortable: [] });
   const filteredLines = searchInvoiceLines(invoice.lines, listParams.q);
   const lineStart = (listParams.page - 1) * listParams.pageSize;
   const pageLines = filteredLines.slice(lineStart, lineStart + listParams.pageSize);
@@ -64,6 +69,17 @@ export default async function InvoiceDetailPage({
   const locale = await getLocale();
   const dict = await getDictionary(locale);
   const t = dict.invoices.invoiceDetail;
+
+  // Which currency this page states its money in. A USD invoice can be read in
+  // base without anything stored changing — the document's own frozen rate does
+  // the restating (see modules/invoices/money-view). `money` is for figures that
+  // only exist in document currency; `stated` is for a stored `*Base` twin,
+  // which must never be run through the converter a second time.
+  const view = invoiceMoneyView(invoice, await getBaseCurrency(), wantsBaseView(sp));
+  const money = (v: Parameters<typeof view.m>[0]) =>
+    formatMoney(view.m(v), view.currency, locale);
+  const stated = (v: Parameters<typeof formatMoney>[0]) =>
+    formatMoney(v, view.currency, locale);
 
   // A credit note is an Invoice row too, so this page renders both — the type
   // decides which chrome and which actions apply.
@@ -81,6 +97,32 @@ export default async function InvoiceDetailPage({
     (s, c) => s.minus(c.total),
     invoice.total.minus(invoice.paidAmount),
   );
+
+  // The header figures, picked per view. In base these are the STORED totals —
+  // paid and credited especially: a payment carries the rate of the day it was
+  // made, so `paidAmountBase` is not `paidAmount × this document's rate`, and
+  // that gap is exactly the exchange gain or loss. Restating it would erase it.
+  const creditedBase = validCredits.reduce((s, c) => s + Number(c.totalBase), 0);
+  const headline = view.showBase
+    ? {
+        subtotal: invoice.subtotalBase,
+        tax: invoice.taxTotalBase,
+        total: invoice.totalBase,
+        paid: invoice.paidAmountBase,
+        credited: creditedBase,
+        remaining: Number(invoice.totalBase) - Number(invoice.paidAmountBase) - creditedBase,
+        refunded: invoice.refundedAmountBase,
+      }
+    : {
+        subtotal: invoice.subtotal,
+        tax: invoice.taxTotal,
+        total: invoice.total,
+        paid: invoice.paidAmount,
+        credited,
+        remaining,
+        refunded: invoice.refundedAmount,
+      };
+
   const isDraft = invoice.status === "DRAFT";
   const payable =
     !isCreditNote &&
@@ -99,20 +141,30 @@ export default async function InvoiceDetailPage({
   // Prefills the rate field when the chosen account is in another currency.
   const dailyRates = canUpdate && payable ? await getDailyRates() : {};
 
-  // Refund: a validated SALE credit note against a paid invoice leaves the
-  // customer in credit; `refundable` is how much cash can be handed back now.
-  const canRefund =
-    isCreditNote && invoice.direction === "SALE" && invoice.status === "VALIDATED";
+  // Refund: a validated credit note against a paid invoice leaves the customer
+  // in credit; `refundable` is how much cash can be handed back now.
+  const canRefund = isCreditNote && invoice.status === "VALIDATED";
   const refundable = canRefund ? await getRefundableForCreditNote(invoice.id) : "0";
   const showRefund = canUpdate && Number(refundable) > 0;
   const refundAccounts = showRefund ? await getPaymentAccounts(invoice.currency) : [];
 
   // A DRAFT credit note can still change its mind about whether the goods came
   // back, so the validate dialog gets the warehouse list. No product ids: only
-  // the warehouse names are wanted, not per-product stock.
+  // the warehouse names are wanted, not per-product stock. It also offers to
+  // settle the credit in cash on the spot, which needs same-currency accounts.
   const restockLines = isCreditNote ? invoice.lines.filter((l) => l.productId) : [];
+  // The dialog shows where each line goes back to rather than asking again, so
+  // it needs the lines themselves, not just a count.
+  const creditStockLines = restockLines.map((l) => ({
+    id: l.id,
+    description: l.description,
+    quantity: l.quantity.toString(),
+    warehouseId: l.warehouseId,
+  }));
   const creditWarehouses =
     isCreditNote && isDraft ? (await getWarehouseStockForProducts([])).warehouses : [];
+  const creditAccounts =
+    isCreditNote && isDraft && canUpdate ? await getPaymentAccounts(invoice.currency) : [];
 
   const dateFmt = (d: Date) =>
     new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
@@ -174,6 +226,17 @@ export default async function InvoiceDetailPage({
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Not an action — a view switch. Only on a document that isn't
+              already in base, since otherwise there is nothing to switch to. */}
+          {view.crossCurrency && (
+            <CurrencyToggle
+              label={dict.common.displayCurrency}
+              docCurrency={invoice.currency}
+              baseCurrency={view.base}
+              showBase={view.showBase}
+            />
+          )}
+
           {/* Secondary actions — real but not the expected next step. */}
           {canUpdate && isDraft && !isCreditNote && (
             <Link
@@ -213,9 +276,10 @@ export default async function InvoiceDetailPage({
                 creditNoteId={invoice.id}
                 returnToStock={invoice.returnToStock}
                 isPurchase={false}
-                warehouseId={restockLines.find((l) => l.warehouseId)?.warehouseId ?? null}
+                stockLines={creditStockLines}
                 warehouses={creditWarehouses}
-                hasStockLines={restockLines.length > 0}
+                accounts={creditAccounts}
+                currency={invoice.currency}
               />
             ) : (
               <InvoiceValidateButton invoiceId={invoice.id} />
@@ -290,41 +354,45 @@ export default async function InvoiceDetailPage({
         {docDiscount.greaterThan(0) && (
           <Stat
             label={`${t.discount} (${invoice.discountPct.toString()}%)`}
-            value={`−${formatMoney(docDiscount, invoice.currency, locale)}`}
+            value={`−${money(docDiscount)}`}
           />
         )}
-        <Stat label={t.subtotal} value={formatMoney(invoice.subtotal, invoice.currency, locale)} />
-        <Stat label={t.tax} value={formatMoney(invoice.taxTotal, invoice.currency, locale)} />
-        <Stat label={t.total} value={formatMoney(invoice.total, invoice.currency, locale)} />
+        <Stat label={t.subtotal} value={stated(headline.subtotal)} />
+        <Stat label={t.tax} value={stated(headline.tax)} />
+        <Stat label={t.total} value={stated(headline.total)} />
         {!isCreditNote && (
           <>
-            <Stat label={t.paid} value={formatMoney(invoice.paidAmount, invoice.currency, locale)} />
+            <Stat label={t.paid} value={stated(headline.paid)} />
             {credited > 0 && (
-              <Stat
-                label={dict.invoices.creditNote.credited}
-                value={formatMoney(credited, invoice.currency, locale)}
-              />
+              <Stat label={dict.invoices.creditNote.credited} value={stated(headline.credited)} />
             )}
-            <Stat label={t.remaining} value={formatMoney(remaining, invoice.currency, locale)} />
+            <Stat label={t.remaining} value={stated(headline.remaining)} />
           </>
         )}
         {isCreditNote && invoice.direction === "SALE" && (
           <>
             {n(invoice.refundedAmount) > 0 && (
-              <Stat
-                label={dict.invoices.creditNote.refunded}
-                value={formatMoney(invoice.refundedAmount, invoice.currency, locale)}
-              />
+              <Stat label={dict.invoices.creditNote.refunded} value={stated(headline.refunded)} />
             )}
             {Number(refundable) > 0 && (
-              <Stat
-                label={dict.invoices.creditNote.owedToCustomer}
-                value={formatMoney(refundable, invoice.currency, locale)}
-              />
+              <Stat label={dict.invoices.creditNote.owedToCustomer} value={money(refundable)} />
             )}
           </>
         )}
+        {/* The rate that restated everything above, stated alongside it — the
+            same courtesy the goods receipt pays, so the figures can be walked
+            back to the document's own currency by hand. */}
+        {view.showBase && (
+          <Stat
+            label={`${dict.common.rate} (${invoice.currency} → ${view.base})`}
+            value={`×${formatNumber(view.rate, locale, { maximumFractionDigits: 6 })}`}
+          />
+        )}
       </div>
+
+      {view.showBase && (
+        <p className="text-xs text-muted-foreground">{dict.common.baseViewNote}</p>
+      )}
 
       {/* Credit notes raised against this invoice — several is normal when a
           return arrives in stages. */}
@@ -346,7 +414,9 @@ export default async function InvoiceDetailPage({
                     label={dict.invoices.list.status[creditNoteDisplayStatus(c)]}
                   />
                   <span className="tabular-nums text-destructive">
-                    −{formatMoney(c.total, invoice.currency, locale)}
+                    {/* The note's OWN frozen base figure in base view — it was
+                        raised on its own day, at its own rate. */}
+                    −{stated(view.showBase ? c.totalBase : c.total)}
                   </span>
                 </span>
               </li>
@@ -356,7 +426,7 @@ export default async function InvoiceDetailPage({
       )}
 
       <DataTable
-        columns={invoiceLineColumns(invoice.currency)}
+        columns={invoiceLineColumns(view)}
         rows={pageLines}
         total={filteredLines.length}
         page={listParams.page}
@@ -374,7 +444,9 @@ export default async function InvoiceDetailPage({
               <li key={a.id} className="flex items-center justify-between px-3 py-2 text-sm">
                 <span className="text-muted-foreground">{dateFmt(a.createdAt)}</span>
                 <span className="tabular-nums text-success">
-                  +{formatMoney(a.amount, invoice.currency, locale)}
+                  {/* Each allocation's own `amountBase`, frozen at the rate of
+                      the day it was received — never re-converted here. */}
+                  +{stated(view.showBase ? a.amountBase : a.amount)}
                 </span>
               </li>
             ))}

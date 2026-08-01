@@ -64,7 +64,7 @@ export const receiptColumns: Column<ReceiptListRow>[] = [
     align: "end",
     cell: (row, { locale }) => (
       <span className="tabular-nums">
-        {formatMoney(row.totalValue, row.order.currency, locale)}
+        {formatMoney(row.totalValue, row.baseCurrency, locale)}
       </span>
     ),
   },
