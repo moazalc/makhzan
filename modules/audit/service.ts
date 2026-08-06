@@ -4,6 +4,7 @@ import type { AuditResult } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
+import { contains, searchWhere } from "@/lib/search";
 
 // ---------------------------------------------------------------------------
 // Reads over the audit trail. Reads only — nothing in the application writes
@@ -58,13 +59,12 @@ function buildWhere(params: ListAuditParams): Prisma.AuditLogWhereInput {
 
   // Search covers the two things a human actually knows: the document they are
   // looking for and who they think did it.
-  if (params.q) {
-    where.OR = [
-      { entityRef: { contains: params.q, mode: "insensitive" } },
-      { userEmail: { contains: params.q, mode: "insensitive" } },
-      { userName: { contains: params.q, mode: "insensitive" } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { entityRef: contains(t) },
+    { userEmail: contains(t) },
+    { userName: contains(t) },
+  ]);
+  if (search) where.AND = search.AND;
 
   return where;
 }

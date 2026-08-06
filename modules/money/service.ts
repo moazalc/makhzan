@@ -8,6 +8,7 @@ import { getBaseCurrency } from "@/lib/fx";
 import { decimalToString } from "@/lib/format";
 import { CURRENCIES } from "@/lib/currencies";
 import type { ExchangeRateInput } from "./schema";
+import { contains, searchWhere } from "@/lib/search";
 
 // ---------------------------------------------------------------------------
 // Exchange rates (prisma/schema/money.prisma).

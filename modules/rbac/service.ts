@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import type { RoleInput } from "./schema";
+import { contains, searchWhere } from "@/lib/search";
 
 // Sortable columns for the roles list (sort allowlist — see architecture §8).
 export const ROLE_SORTABLE = ["name", "createdAt"] as const;
@@ -20,12 +21,11 @@ export async function listRoles(params: ListParams) {
   await enforce("roles:read");
 
   const where: Prisma.RoleWhereInput = {};
-  if (params.q) {
-    where.OR = [
-      { name: { contains: params.q, mode: "insensitive" } },
-      { description: { contains: params.q, mode: "insensitive" } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { name: contains(t) },
+    { description: contains(t) },
+  ]);
+  if (search) where.AND = search.AND;
 
   const orderBy: Prisma.RoleOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }

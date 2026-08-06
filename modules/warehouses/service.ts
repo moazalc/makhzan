@@ -12,6 +12,7 @@ import type {
   AdjustStockInput,
   TransferInput,
 } from "./schema";
+import { contains, searchWhere } from "@/lib/search";
 
 // Domain error with a short CODE the action layer maps to a localized message.
 // Distinct from Prisma/validation errors so callers can branch on `code`.
@@ -51,14 +52,13 @@ export async function listWarehouses(params: ListWarehousesParams) {
     status: params.status === "archived" ? "ARCHIVED" : "ACTIVE",
   };
 
-  if (params.q) {
-    where.OR = [
-      { name: { contains: params.q, mode: "insensitive" } },
-      { nameEn: { contains: params.q, mode: "insensitive" } },
-      { ref: { contains: params.q, mode: "insensitive" } },
-      { city: { contains: params.q, mode: "insensitive" } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { name: contains(t) },
+    { nameEn: contains(t) },
+    { ref: contains(t) },
+    { city: contains(t) },
+  ]);
+  if (search) where.AND = search.AND;
 
   const orderBy: Prisma.WarehouseOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
@@ -190,22 +190,19 @@ export async function listStockLevels(
   const where: Prisma.StockLevelWhereInput = {};
   if (params.warehouseId) where.warehouseId = params.warehouseId;
   if (params.productId) where.productId = params.productId;
-  if (params.q) {
-    where.product = {
-      OR: [
-        { label: { contains: params.q, mode: "insensitive" } },
-        { ref: { contains: params.q, mode: "insensitive" } },
-        { oemNumber: { contains: params.q, mode: "insensitive" } },
-        { alternativeNumber: { contains: params.q, mode: "insensitive" } },
-        { manufacturer: { name: { contains: params.q, mode: "insensitive" } } },
-        {
-          categories: {
-            some: { category: { name: { contains: params.q, mode: "insensitive" } } },
-          },
-        },
-      ],
-    };
-  }
+  const search = searchWhere(params.q, (t) => [
+    { label: contains(t) },
+    { labelEn: contains(t) },
+    { ref: contains(t) },
+    { oemNumber: contains(t) },
+    { alternativeNumber: contains(t) },
+    { barcode: contains(t) },
+    { carName: contains(t) },
+    { manufacturer: { name: contains(t) } },
+    { manufacturer: { nameEn: contains(t) } },
+    { categories: { some: { category: { name: contains(t) } } } },
+  ]);
+  if (search) where.product = search;
 
   const [rows, total] = await Promise.all([
     prisma.stockLevel.findMany({
@@ -370,14 +367,14 @@ export async function listMovements(
       ...(params.dateTo && { lte: params.dateTo }),
     };
   }
-  if (params.q) {
-    where.product = {
-      OR: [
-        { label: { contains: params.q, mode: "insensitive" } },
-        { ref: { contains: params.q, mode: "insensitive" } },
-      ],
-    };
-  }
+  const search = searchWhere(params.q, (t) => [
+    { label: contains(t) },
+    { ref: contains(t) },
+    { oemNumber: contains(t) },
+    { alternativeNumber: contains(t) },
+    { manufacturer: { name: contains(t) } },
+  ]);
+  if (search) where.product = search;
 
   const [rows, total] = await Promise.all([
     prisma.stockMovement.findMany({

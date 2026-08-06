@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma, type ProductNature, type BoxType } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
+import { contains, matchesSearch, searchWhere } from "@/lib/search";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef, peekRef } from "@/lib/sequence";
 import type { ProductInput, CategoryInput, ManufacturerInput } from "./schema";
@@ -49,17 +50,19 @@ export async function listProducts(params: ListProductsParams) {
   if (params.category) where.categories = { some: { categoryId: params.category } };
   if (params.nature?.length) where.nature = { in: params.nature as ProductNature[] };
 
-  if (params.q) {
-    where.OR = [
-      { label: { contains: params.q, mode: "insensitive" } },
-      { labelEn: { contains: params.q, mode: "insensitive" } },
-      { ref: { contains: params.q, mode: "insensitive" } },
-      { alternativeNumber: { contains: params.q, mode: "insensitive" } },
-      { oemNumber: { contains: params.q, mode: "insensitive" } },
-      { barcode: { contains: params.q, mode: "insensitive" } },
-      { carName: { contains: params.q, mode: "insensitive" } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { label: contains(t) },
+    { labelEn: contains(t) },
+    { ref: contains(t) },
+    { alternativeNumber: contains(t) },
+    { oemNumber: contains(t) },
+    { barcode: contains(t) },
+    { carName: contains(t) },
+    { manufacturer: { name: contains(t) } },
+    { manufacturer: { nameEn: contains(t) } },
+    { categories: { some: { category: { name: contains(t) } } } },
+  ]);
+  if (search) where.AND = search.AND;
 
   const orderBy: Prisma.ProductOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
@@ -241,12 +244,7 @@ export async function listCategories(
   }));
 
   if (params.q) {
-    const q = params.q.toLowerCase();
-    rows = rows.filter(
-      (r) =>
-        r.name.toLowerCase().includes(q) ||
-        (r.nameEn?.toLowerCase().includes(q) ?? false),
-    );
+    rows = rows.filter((r) => matchesSearch(params.q, r.name, r.nameEn, r.parentName));
   }
 
   const total = rows.length;
@@ -334,13 +332,12 @@ export type ManufacturerListRow = Prisma.ManufacturerGetPayload<{
 export async function listManufacturers(params: ListParams) {
   await enforce("products:read");
   const where: Prisma.ManufacturerWhereInput = {};
-  if (params.q) {
-    where.OR = [
-      { name: { contains: params.q, mode: "insensitive" } },
-      { nameEn: { contains: params.q, mode: "insensitive" } },
-      { country: { contains: params.q, mode: "insensitive" } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { name: contains(t) },
+    { nameEn: contains(t) },
+    { country: contains(t) },
+  ]);
+  if (search) where.AND = search.AND;
 
   const orderBy: Prisma.ManufacturerOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }

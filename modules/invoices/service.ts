@@ -19,6 +19,7 @@ import type {
   LandedCostInput,
   LandedCostPaymentInput,
 } from "./schema";
+import { contains, searchWhere } from "@/lib/search";
 
 // Domain error with a short CODE the action layer maps to a localized message,
 // mirroring warehouses' StockError and banking's BankError.
@@ -383,16 +384,20 @@ export async function searchSellableProducts(params: {
   const where: Prisma.ProductWhereInput = byIds
     ? { id: { in: params.ids } }
     : { status: "ACTIVE", forSale: true };
-  if (q && !byIds) {
-    where.OR = [
-      { label: { contains: q, mode: "insensitive" } },
-      { ref: { contains: q, mode: "insensitive" } },
-      { oemNumber: { contains: q, mode: "insensitive" } },
-      { alternativeNumber: { contains: q, mode: "insensitive" } },
-      { carName: { contains: q, mode: "insensitive" } },
-      { manufacturer: { name: { contains: q, mode: "insensitive" } } },
-    ];
-  }
+  const search = byIds
+    ? null
+    : searchWhere(q, (t) => [
+        { label: contains(t) },
+        { labelEn: contains(t) },
+        { ref: contains(t) },
+        { oemNumber: contains(t) },
+        { alternativeNumber: contains(t) },
+        { barcode: contains(t) },
+        { carName: contains(t) },
+        { manufacturer: { name: contains(t) } },
+        { manufacturer: { nameEn: contains(t) } },
+      ]);
+  if (search) where.AND = search.AND;
 
   const [products, total] = await Promise.all([
     prisma.product.findMany({
@@ -715,12 +720,11 @@ export async function listOrders(
       ...(params.dateTo && { lte: params.dateTo }),
     };
   }
-  if (params.q) {
-    where.OR = [
-      { ref: { contains: params.q, mode: "insensitive" } },
-      { customer: { name: { contains: params.q, mode: "insensitive" } } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { ref: contains(t) },
+    { customer: { name: contains(t) } },
+  ]);
+  if (search) where.AND = search.AND;
   const orderBy: Prisma.OrderOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
@@ -821,14 +825,13 @@ export async function listInvoices(
       ...(params.dateTo && { lte: params.dateTo }),
     };
   }
-  if (params.q) {
-    where.OR = [
-      { ref: { contains: params.q, mode: "insensitive" } },
-      { number: { contains: params.q, mode: "insensitive" } },
-      { vendorRef: { contains: params.q, mode: "insensitive" } },
-      { customer: { name: { contains: params.q, mode: "insensitive" } } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { ref: contains(t) },
+    { number: contains(t) },
+    { vendorRef: contains(t) },
+    { customer: { name: contains(t) } },
+  ]);
+  if (search) where.AND = search.AND;
   const orderBy: Prisma.InvoiceOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
@@ -1481,16 +1484,20 @@ export async function searchPurchasableProducts(params: {
   const where: Prisma.ProductWhereInput = byIds
     ? { id: { in: params.ids } }
     : { status: "ACTIVE" };
-  if (q && !byIds) {
-    where.OR = [
-      { label: { contains: q, mode: "insensitive" } },
-      { ref: { contains: q, mode: "insensitive" } },
-      { oemNumber: { contains: q, mode: "insensitive" } },
-      { alternativeNumber: { contains: q, mode: "insensitive" } },
-      { carName: { contains: q, mode: "insensitive" } },
-      { manufacturer: { name: { contains: q, mode: "insensitive" } } },
-    ];
-  }
+  const search = byIds
+    ? null
+    : searchWhere(q, (t) => [
+        { label: contains(t) },
+        { labelEn: contains(t) },
+        { ref: contains(t) },
+        { oemNumber: contains(t) },
+        { alternativeNumber: contains(t) },
+        { barcode: contains(t) },
+        { carName: contains(t) },
+        { manufacturer: { name: contains(t) } },
+        { manufacturer: { nameEn: contains(t) } },
+      ]);
+  if (search) where.AND = search.AND;
 
   const [products, total] = await Promise.all([
     prisma.product.findMany({
@@ -2290,16 +2297,15 @@ export async function listLandedCosts(
       ...(params.dateTo && { lte: params.dateTo }),
     };
   }
-  if (params.q) {
-    where.OR = [
-      { ref: { contains: params.q, mode: "insensitive" } },
-      // Container number is how a shipment is actually found months later —
-      // nobody remembers the LC ref, everybody has the حاوية number on the bill.
-      { containerNo: { contains: params.q, mode: "insensitive" } },
-      { invoice: { vendorRef: { contains: params.q, mode: "insensitive" } } },
-      { invoice: { customer: { name: { contains: params.q, mode: "insensitive" } } } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { ref: contains(t) },
+    // Container number is how a shipment is actually found months later —
+    // nobody remembers the LC ref, everybody has the حاوية number on the bill.
+    { containerNo: contains(t) },
+    { invoice: { vendorRef: contains(t) } },
+    { invoice: { customer: { name: contains(t) } } },
+  ]);
+  if (search) where.AND = search.AND;
   const orderBy: Prisma.LandedCostOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
     : { date: "desc" };
@@ -3423,13 +3429,12 @@ export async function listReceipts(
       ...(params.dateTo && { lte: params.dateTo }),
     };
   }
-  if (params.q) {
-    where.OR = [
-      { ref: { contains: params.q, mode: "insensitive" } },
-      { order: { ref: { contains: params.q, mode: "insensitive" } } },
-      { order: { customer: { name: { contains: params.q, mode: "insensitive" } } } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { ref: contains(t) },
+    { order: { ref: contains(t) } },
+    { order: { customer: { name: contains(t) } } },
+  ]);
+  if (search) where.AND = search.AND;
   const orderBy: Prisma.ReceiptOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };

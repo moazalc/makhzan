@@ -6,6 +6,7 @@ import { enforce } from "@/lib/rbac/enforce";
 import { command, type CommandCtx } from "@/lib/command";
 import { diff } from "@/lib/audit";
 import type { ThirdPartyInput } from "./schema";
+import { contains, searchWhere } from "@/lib/search";
 
 // Columns the list may be sorted by (see the sort allowlist contract in §8).
 export const THIRD_PARTY_SORTABLE = ["code", "name", "city", "createdAt"] as const;
@@ -31,13 +32,18 @@ export async function listThirdParties(params: ListThirdPartiesParams) {
   if (params.type === "customer") where.isCustomer = true;
   if (params.type === "vendor") where.isVendor = true;
 
-  if (params.q) {
-    where.OR = [
-      { name: { contains: params.q, mode: "insensitive" } },
-      { code: { contains: params.q, mode: "insensitive" } },
-      { email: { contains: params.q, mode: "insensitive" } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { name: contains(t) },
+    { displayName: contains(t) },
+    { firstName: contains(t) },
+    { lastName: contains(t) },
+    { code: contains(t) },
+    { email: contains(t) },
+    { phone: contains(t) },
+    { mobile: contains(t) },
+    { city: contains(t) },
+  ]);
+  if (search) where.AND = search.AND;
 
   const orderBy: Prisma.ThirdPartyOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
