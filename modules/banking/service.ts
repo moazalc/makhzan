@@ -30,6 +30,7 @@ import type {
   LoanInput,
   LoanRepaymentInput,
 } from "./schema";
+import { contains, searchWhere } from "@/lib/search";
 
 // Domain error with a short CODE the action layer maps to a localized message,
 // mirroring warehouses' StockError.
@@ -255,14 +256,13 @@ export async function listAccounts(params: ListAccountsParams) {
   };
   if (params.currency?.length) where.currency = { in: params.currency };
   if (params.color?.length) where.color = { in: params.color };
-  if (params.q) {
-    where.OR = [
-      { name: { contains: params.q, mode: "insensitive" } },
-      { nameEn: { contains: params.q, mode: "insensitive" } },
-      { ref: { contains: params.q, mode: "insensitive" } },
-      { bankName: { contains: params.q, mode: "insensitive" } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { name: contains(t) },
+    { nameEn: contains(t) },
+    { ref: contains(t) },
+    { bankName: contains(t) },
+  ]);
+  if (search) where.AND = search.AND;
   const orderBy: Prisma.BankAccountOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
@@ -427,12 +427,11 @@ export async function listTransactions(
   const where: Prisma.AccountTransactionWhereInput = {};
   if (params.accountId) where.accountId = params.accountId;
   if (params.type) where.type = params.type;
-  if (params.q) {
-    where.OR = [
-      { description: { contains: params.q, mode: "insensitive" } },
-      { counterparty: { name: { contains: params.q, mode: "insensitive" } } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { description: contains(t) },
+    { counterparty: { name: contains(t) } },
+  ]);
+  if (search) where.AND = search.AND;
   const [rows, total] = await Promise.all([
     prisma.accountTransaction.findMany({
       where,
@@ -482,14 +481,13 @@ export async function listTransfers(
       ...(params.dateTo && { lte: params.dateTo }),
     };
   }
-  if (params.q) {
-    where.OR = [
-      { ref: { contains: params.q, mode: "insensitive" } },
-      { note: { contains: params.q, mode: "insensitive" } },
-      { fromAccount: { name: { contains: params.q, mode: "insensitive" } } },
-      { toAccount: { name: { contains: params.q, mode: "insensitive" } } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { ref: contains(t) },
+    { note: contains(t) },
+    { fromAccount: { name: contains(t) } },
+    { toAccount: { name: contains(t) } },
+  ]);
+  if (search) where.AND = search.AND;
   const orderBy: Prisma.AccountTransferOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
@@ -725,13 +723,12 @@ export async function listExpenses(
       ...(params.dateTo && { lte: params.dateTo }),
     };
   }
-  if (params.q) {
-    where.OR = [
-      { ref: { contains: params.q, mode: "insensitive" } },
-      { note: { contains: params.q, mode: "insensitive" } },
-      { category: { name: { contains: params.q, mode: "insensitive" } } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { ref: contains(t) },
+    { note: contains(t) },
+    { category: { name: contains(t) } },
+  ]);
+  if (search) where.AND = search.AND;
   const orderBy: Prisma.ExpenseOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
     : { date: "desc" };
@@ -952,13 +949,12 @@ export async function listEmployees(params: ListEmployeesParams) {
   const where: Prisma.EmployeeWhereInput = {
     status: params.status === "archived" ? "ARCHIVED" : "ACTIVE",
   };
-  if (params.q) {
-    where.OR = [
-      { name: { contains: params.q, mode: "insensitive" } },
-      { nameEn: { contains: params.q, mode: "insensitive" } },
-      { ref: { contains: params.q, mode: "insensitive" } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { name: contains(t) },
+    { nameEn: contains(t) },
+    { ref: contains(t) },
+  ]);
+  if (search) where.AND = search.AND;
   const orderBy: Prisma.EmployeeOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
     : { name: "asc" };
@@ -1063,7 +1059,12 @@ export async function listAdvances(params: ListParams & { employeeId?: string })
   await enforce("banking:read");
   const where: Prisma.SalaryAdvanceWhereInput = {};
   if (params.employeeId) where.employeeId = params.employeeId;
-  if (params.q) where.ref = { contains: params.q, mode: "insensitive" };
+  const search = searchWhere(params.q, (t) => [
+    { ref: contains(t) },
+    { note: contains(t) },
+    { employee: { name: contains(t) } },
+  ]);
+  if (search) where.AND = search.AND;
   const orderBy: Prisma.SalaryAdvanceOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
     : { date: "desc" };
@@ -1203,13 +1204,12 @@ export async function listPayslips(
   const where: Prisma.PayslipWhereInput = {};
   if (params.employeeId) where.employeeId = params.employeeId;
   if (params.status) where.status = params.status;
-  if (params.q) {
-    where.OR = [
-      { ref: { contains: params.q, mode: "insensitive" } },
-      { period: { contains: params.q, mode: "insensitive" } },
-      { employee: { name: { contains: params.q, mode: "insensitive" } } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { ref: contains(t) },
+    { period: contains(t) },
+    { employee: { name: contains(t) } },
+  ]);
+  if (search) where.AND = search.AND;
   const orderBy: Prisma.PayslipOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
@@ -1404,12 +1404,11 @@ export async function listLoans(
       ...(params.dateTo && { lte: params.dateTo }),
     };
   }
-  if (params.q) {
-    where.OR = [
-      { ref: { contains: params.q, mode: "insensitive" } },
-      { counterparty: { name: { contains: params.q, mode: "insensitive" } } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { ref: contains(t) },
+    { counterparty: { name: contains(t) } },
+  ]);
+  if (search) where.AND = search.AND;
   const orderBy: Prisma.LoanOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
@@ -1653,9 +1652,11 @@ export async function listCreditBalances(
   const where: Prisma.CreditBalanceWhereInput = {};
   if (params.counterpartyId) where.counterpartyId = params.counterpartyId;
   if (params.direction) where.direction = params.direction;
-  if (params.q) {
-    where.counterparty = { name: { contains: params.q, mode: "insensitive" } };
-  }
+  const search = searchWhere(params.q, (t) => [
+    { name: contains(t) },
+    { code: contains(t) },
+  ]);
+  if (search) where.counterparty = search;
   const [rows, total] = await Promise.all([
     prisma.creditBalance.findMany({
       where,

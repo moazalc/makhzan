@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { writeAudit } from "@/lib/audit";
 import { getClientInfo, getRequestId } from "@/lib/request-context";
 import type { CreateUserInput, UpdateUserInput } from "./users-schema";
+import { contains, searchWhere } from "@/lib/search";
 
 // Sortable columns for the users list (sort allowlist — see architecture §8).
 export const USER_SORTABLE = ["name", "email", "createdAt"] as const;
@@ -37,12 +38,11 @@ export async function listUsers(
   await enforce("users:read");
 
   const where: Prisma.UserWhereInput = {};
-  if (params.q) {
-    where.OR = [
-      { name: { contains: params.q, mode: "insensitive" } },
-      { email: { contains: params.q, mode: "insensitive" } },
-    ];
-  }
+  const search = searchWhere(params.q, (t) => [
+    { name: contains(t) },
+    { email: contains(t) },
+  ]);
+  if (search) where.AND = search.AND;
 
   const orderBy: Prisma.UserOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
