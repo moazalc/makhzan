@@ -31,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { payLandedCostAction, type DialogFormState } from "../actions";
 import type { LandedCostLineRow } from "../service";
 import type { PaymentAccount } from "./pay-vendor-dialog";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
 // Each cost on a shipment is settled its own way. The sea freight is invoiced in
 // dollars by the shipping line and paid out of the dollar account; the customs
@@ -264,7 +265,7 @@ export function PayLandedCostDialog({
                               <option value="">—</option>
                               {usable.map((a) => (
                                 <option key={a.id} value={a.id}>
-                                  {a.name} ({a.currency})
+                                  {accountOptionLabel(a)}
                                 </option>
                               ))}
                             </Select>

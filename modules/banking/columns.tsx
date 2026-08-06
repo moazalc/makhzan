@@ -6,6 +6,7 @@ import { formatMoney } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import { AccountRowActions } from "./components/account-row-actions";
+import { AccountSwatch } from "./components/account-swatch";
 
 const header = (key: keyof typeof en.banking.columns) => ({
   en: en.banking.columns[key],
@@ -30,6 +31,7 @@ export const accountColumns: Column<BankAccount>[] = [
     sortable: true,
     cell: (row, { locale }) => (
       <span className="inline-flex items-center gap-2">
+        <AccountSwatch color={row.color} locale={locale} />
         <Link href={`/banking/${row.id}`} className="font-medium hover:underline">
           {row.name}
         </Link>

@@ -211,6 +211,7 @@ export const BankAccountScalarFieldEnum = {
   balance: 'balance',
   status: 'status',
   isDefault: 'isDefault',
+  color: 'color',
   openingBalance: 'openingBalance',
   minAllowed: 'minAllowed',
   minThreshold: 'minThreshold',

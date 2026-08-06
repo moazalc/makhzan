@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CURRENCY_CODES } from "@/lib/currencies";
+import { ACCOUNT_COLORS } from "./colors";
 
 // Validation for the banking module, imported by Server Actions (authoritative)
 // and available to client forms. Error messages are short CODES the UI maps to
@@ -38,6 +39,8 @@ const rateOptional = text.optional().pipe(
 
 const currency = z.enum(CURRENCY_CODES, { message: "REQUIRED" });
 const accountType = z.enum(["CASH", "CURRENT", "SAVINGS"]).default("CASH");
+// Optional recognition colour — "" (the "no colour" radio) means clear it.
+const accountColor = text.optional().pipe(z.enum(ACCOUNT_COLORS).optional());
 const direction = z.enum(["RECEIVABLE", "PAYABLE"], { message: "REQUIRED" });
 
 // --- Bank account CRUD ------------------------------------------------------
@@ -49,6 +52,7 @@ export const bankAccountInputSchema = z
     nameEn: text.optional(),
     type: accountType,
     currency,
+    color: accountColor,
     isDefault: z.boolean().default(false),
     openingBalance: moneyOptional,
     minAllowed: moneyOptional, // الحد الادنى المسموح — hard floor
@@ -224,6 +228,7 @@ export function accountFormToRaw(fd: FormData) {
     nameEn: str(fd, "nameEn"),
     type: str(fd, "type") || "CASH",
     currency: str(fd, "currency"),
+    color: str(fd, "color"),
     isDefault: fd.get("isDefault") === "on",
     openingBalance: str(fd, "openingBalance"),
     minAllowed: str(fd, "minAllowed"),

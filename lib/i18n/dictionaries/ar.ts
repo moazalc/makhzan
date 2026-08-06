@@ -407,7 +407,8 @@ const ar: Dictionary = {
     editTitle: "تعديل المنتج",
     noValue: "—",
     refHint: "يُنشأ تلقائيًا — عدّله للتجاوز.",
-    currencyHint: "سعر البيع وسعر القطعة بهذه العملة. التكلفة دائماً بالعملة الأساسية.",
+    currencyHint:
+      "سعر البيع وسعر القطعة بهذه العملة. التكلفة دائماً بالعملة الأساسية.",
     costPriceHint: "بالعملة الأساسية — يُعاد احتسابها مع كل استلام بضاعة.",
     columns: {
       ref: "المرجع",
@@ -450,7 +451,7 @@ const ar: Dictionary = {
       currency: "العملة",
       sellPrice: "سعر الجملة",
       retailPrice: "سعر القطاعي",
-      costPriceBase: "سعر التكلفة (بالعملة الأساسية)",
+      costPriceBase: "سعر الشراء (بالعملة الأساسية)",
       taxRate: "نسبة الضريبة %",
       unit: "الوحدة",
       minStock: "الحد الأدنى بالمخزن",
@@ -892,7 +893,8 @@ const ar: Dictionary = {
       rateHint: "الوحدة الواحدة = كم {base}",
       notePlaceholder: "الصرافة، الاتفاق…",
       noForeignCurrencies: "كل العملات المدعومة هي العملة الأساسية.",
-      deviationWarning: "هذا السعر بعيد عن سعر اليوم ({daily}). تأكد من موضع الفاصلة العشرية.",
+      deviationWarning:
+        "هذا السعر بعيد عن سعر اليوم ({daily}). تأكد من موضع الفاصلة العشرية.",
       switchDirection: "عكس اتجاه السعر",
       baseEquivalent: "= {amount}",
       fields: {
@@ -951,6 +953,9 @@ const ar: Dictionary = {
       nameEn: "الاسم (إنجليزي)",
       type: "نوع الحساب",
       currency: "العملة",
+      color: "اللون",
+      colorHint: "اختياري — يسهّل تمييز الحساب في القوائم الطويلة.",
+      colorNone: "بدون لون",
       isDefault: "الحساب الأساسي",
       openingBalance: "رصيد اول المدة",
       minAllowed: "الحد الادنى المسموح",
@@ -1301,7 +1306,8 @@ const ar: Dictionary = {
       ACCOUNT_NOT_FOUND: "الحساب غير موجود.",
       LOAN_NOT_FOUND: "القرض غير موجود.",
       LOAN_SETTLED: "هذا القرض مسدد أو معكوس بالفعل.",
-      LOAN_HAS_REPAYMENTS: "هذا القرض له سدادات ولا يمكن عكسه — قم بتسويته بدلاً من ذلك.",
+      LOAN_HAS_REPAYMENTS:
+        "هذا القرض له سدادات ولا يمكن عكسه — قم بتسويته بدلاً من ذلك.",
       EXPENSE_NOT_FOUND: "المصروف غير موجود.",
       EXPENSE_HAS_PAYMENTS: "هذا المصروف عليه دفعات ولا يمكن تعديله أو حذفه.",
       OVER_PAYMENT: "المبلغ يتجاوز المتبقي.",
@@ -1378,7 +1384,8 @@ const ar: Dictionary = {
       credited: "المخصوم",
       listTitle: "المرتجعات",
       listSubtitle: "مرتجعات العملاء والإشعارات الدائنة، مع حالة الاسترداد.",
-      listSubtitlePurchase: "المرتجعات والإشعارات الدائنة المسجّلة على المشتريات.",
+      listSubtitlePurchase:
+        "المرتجعات والإشعارات الدائنة المسجّلة على المشتريات.",
       create: "مرتجع",
       cols: {
         product: "الصنف",
@@ -1407,7 +1414,8 @@ const ar: Dictionary = {
       pickSomething: "أدخل كمية في بند واحد على الأقل.",
       validate: "اعتماد",
       validateTitle: "اعتماد الإشعار الدائن",
-      validateHint: "سيؤدي هذا إلى خفض الرصيد بقيمة الخصم. لا يمكن التراجع عنه.",
+      validateHint:
+        "سيؤدي هذا إلى خفض الرصيد بقيمة الخصم. لا يمكن التراجع عنه.",
       validateHintStock: "كما ستُسجَّل الكميات المذكورة في دفتر المخزون.",
       validateSuccess: "تم اعتماد الإشعار الدائن.",
       refunded: "المُسترد",
@@ -1430,8 +1438,10 @@ const ar: Dictionary = {
       // التي يُعرف فيها ما إذا كان المال قد تحرّك فعلًا.
       settleTitle: "كيف تمت التسوية؟",
       settleCredit: "إبقاؤه رصيدًا",
-      settleCreditHintSale: "يحتفظ العميل بالرصيد لفاتورته القادمة. لا يتحرك أي نقد الآن.",
-      settleCreditHintPurchase: "يبقى الرصيد لدى المورّد ويُخصم من الشراء القادم. لا يتحرك أي نقد الآن.",
+      settleCreditHintSale:
+        "يحتفظ العميل بالرصيد لفاتورته القادمة. لا يتحرك أي نقد الآن.",
+      settleCreditHintPurchase:
+        "يبقى الرصيد لدى المورّد ويُخصم من الشراء القادم. لا يتحرك أي نقد الآن.",
       settleCashSale: "تم الاسترداد نقدًا",
       settleCashPurchase: "المورّد أعاد المبلغ نقدًا",
       settleCashHintSale: "يخرج المبلغ من الحساب الآن ويُصفّى الرصيد.",
@@ -1533,9 +1543,11 @@ const ar: Dictionary = {
       next: "التالي",
       saveChanges: "حفظ التعديلات",
       editOrderTitle: "تعديل الطلب",
-      editOrderSubtitle: "غيّر العميل أو القطع أو الأسعار. المسودّات فقط قابلة للتعديل.",
+      editOrderSubtitle:
+        "غيّر العميل أو القطع أو الأسعار. المسودّات فقط قابلة للتعديل.",
       editInvoiceTitle: "تعديل الفاتورة",
-      editInvoiceSubtitle: "صحّح البنود قبل الاعتماد. بعد الاعتماد تُقفل الفاتورة.",
+      editInvoiceSubtitle:
+        "صحّح البنود قبل الاعتماد. بعد الاعتماد تُقفل الفاتورة.",
       edit: "تعديل",
     },
     actions: { back: "رجوع" },
@@ -1675,7 +1687,8 @@ const ar: Dictionary = {
         "أنشئ فاتورة المورّد واعتمدها قبل الاستلام. لا يمكن إضافة تكاليف الاستيراد بعد ذلك.",
       NOT_CREDITABLE: "لا يمكن إصدار إشعار دائن على هذا المستند.",
       NOTHING_TO_CREDIT: "تم خصم جميع بنود هذه الفاتورة بالكامل.",
-      CREDIT_MISMATCH: "لا يمكن أن تتجاوز الكميات المخصومة الكمية المتبقية القابلة للخصم.",
+      CREDIT_MISMATCH:
+        "لا يمكن أن تتجاوز الكميات المخصومة الكمية المتبقية القابلة للخصم.",
       WAREHOUSE_REQUIRED: "اختر مخزنًا لكل بند يعود إلى المخزون.",
       LANDED_COST_NOT_FOUND: "مستند تكاليف الاستيراد لم يعد موجودًا.",
       LANDED_COST_LINE_NOT_FOUND: "هذه التكلفة لم تعد ضمن الشحنة.",
@@ -1686,7 +1699,8 @@ const ar: Dictionary = {
       LANDED_COST_PAID: "تم دفع هذا المستند؛ صححه بالتعديل بدل الحذف.",
       RATE_REQUIRED: "أدخل سعر الصرف للمبلغ المحرر بعملة أخرى.",
       MIXED_CURRENCIES: "لا يمكن لدفعة واحدة تسوية فواتير بعملات مختلفة.",
-      OVER_SETTLEMENT: "لا يوجد رصيد مستحق للخصم منه — تمت تسوية الرصيد بالكامل.",
+      OVER_SETTLEMENT:
+        "لا يوجد رصيد مستحق للخصم منه — تمت تسوية الرصيد بالكامل.",
       NOT_REFUNDABLE: "لا يمكن استرداد إلا إشعار دائن معتمد ومستحق للعميل.",
       OVER_REFUND: "قيمة الاسترداد أكبر من الرصيد المستحق للعميل.",
     },
@@ -1700,7 +1714,8 @@ const ar: Dictionary = {
       newTitle: "تكاليف استيراد جديدة",
       editTitle: "تعديل تكاليف الاستيراد",
       add: "إضافة تكاليف استيراد",
-      empty: "لا توجد تكاليف استيراد مسجلة — ستُحتسب تكلفة المنتجات بسعر الفاتورة وحده.",
+      empty:
+        "لا توجد تكاليف استيراد مسجلة — ستُحتسب تكلفة المنتجات بسعر الفاتورة وحده.",
       containerNo: "رقم الحاوية",
       containerNoHint: "مثال: MSCU1234567",
       date: "التاريخ",
@@ -1817,14 +1832,15 @@ const ar: Dictionary = {
       searchPlaceholder: "ابحث بالاسم أو المرجع أو OEM…",
       onHand: "المتوفر",
       quantity: "الكمية",
-      price: "سعر التكلفة",
+      price: "سعر الشراء",
       discount: "خصم %",
       tax: "ضريبة %",
       lineTotal: "إجمالي البند",
       total: "الإجمالي",
       linesTotal: "إجمالي البنود",
       docDiscount: "خصم على الفاتورة كاملة",
-      docDiscountHint: "يُطبَّق على كل بند إضافةً إلى خصمه الخاص، ويخفّض تكلفة القطع المسجّلة.",
+      docDiscountHint:
+        "يُطبَّق على كل بند إضافةً إلى خصمه الخاص، ويخفّض تكلفة القطع المسجّلة.",
       docDiscountAmount: "الخصم",
       docDiscountTooLarge: "أكبر من إجمالي الطلب.",
       add: "إضافة",
@@ -1838,9 +1854,11 @@ const ar: Dictionary = {
       next: "التالي",
       saveChanges: "حفظ التعديلات",
       editOrderTitle: "تعديل أمر الشراء",
-      editOrderSubtitle: "غيّر المورّد أو القطع أو التكاليف. المسودّات فقط قابلة للتعديل.",
+      editOrderSubtitle:
+        "غيّر المورّد أو القطع أو التكاليف. المسودّات فقط قابلة للتعديل.",
       editInvoiceTitle: "تعديل فاتورة المورّد",
-      editInvoiceSubtitle: "صحّح البنود قبل الاعتماد. بعد الاعتماد تُقفل الفاتورة.",
+      editInvoiceSubtitle:
+        "صحّح البنود قبل الاعتماد. بعد الاعتماد تُقفل الفاتورة.",
       edit: "تعديل",
     },
     actions: { back: "رجوع" },
@@ -1868,7 +1886,7 @@ const ar: Dictionary = {
       cols: {
         product: "الصنف",
         qty: "الكمية",
-        price: "سعر التكلفة",
+        price: "سعر الشراء",
         discount: "خصم %",
         tax: "ضريبة %",
         total: "إجمالي البند",
@@ -1973,7 +1991,7 @@ const ar: Dictionary = {
         manufacturer: "الصانع",
         car: "السيارة",
         qty: "الكمية",
-        cost: "سعر التكلفة",
+        cost: "سعر الشراء",
         totalCost: "إجمالي التكلفة",
         costMult: "تكلفة الوحدة محمّلة",
         totalCostMult: "إجمالي التكلفة محمّلة",

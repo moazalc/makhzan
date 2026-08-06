@@ -15,6 +15,11 @@ const nextConfig: NextConfig = {
     // generic "something went wrong" boundary. Still flagged experimental by
     // Next (introduced in 15.1); the blast radius is limited to those two APIs.
     authInterrupts: true,
+    // Ship source maps for the server bundle. Without this a production crash
+    // logs `at ignore-listed frames` and a minified React error code, which is
+    // unusable when the only place a bug reproduces is the VPS. With it, the
+    // container log names the actual component and line.
+    serverSourceMaps: true,
   },
 };
 

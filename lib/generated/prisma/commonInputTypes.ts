@@ -248,6 +248,13 @@ export type EnumBankAccountStatusFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumBankAccountStatusFilter<$PrismaModel> | $Enums.BankAccountStatus
 }
 
+export type EnumBankAccountColorNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.BankAccountColor | Prisma.EnumBankAccountColorFieldRefInput<$PrismaModel> | null
+  in?: $Enums.BankAccountColor[] | Prisma.ListEnumBankAccountColorFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.BankAccountColor[] | Prisma.ListEnumBankAccountColorFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumBankAccountColorNullableFilter<$PrismaModel> | $Enums.BankAccountColor | null
+}
+
 export type DecimalNullableFilter<$PrismaModel = never> = {
   equals?: runtime.Decimal | runtime.DecimalJsLike | number | string | Prisma.DecimalFieldRefInput<$PrismaModel> | null
   in?: runtime.Decimal[] | runtime.DecimalJsLike[] | number[] | string[] | Prisma.ListDecimalFieldRefInput<$PrismaModel> | null
@@ -303,6 +310,16 @@ export type EnumBankAccountStatusWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumBankAccountStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumBankAccountStatusFilter<$PrismaModel>
+}
+
+export type EnumBankAccountColorNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.BankAccountColor | Prisma.EnumBankAccountColorFieldRefInput<$PrismaModel> | null
+  in?: $Enums.BankAccountColor[] | Prisma.ListEnumBankAccountColorFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.BankAccountColor[] | Prisma.ListEnumBankAccountColorFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumBankAccountColorNullableWithAggregatesFilter<$PrismaModel> | $Enums.BankAccountColor | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumBankAccountColorNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumBankAccountColorNullableFilter<$PrismaModel>
 }
 
 export type DecimalNullableWithAggregatesFilter<$PrismaModel = never> = {
@@ -1105,6 +1122,13 @@ export type NestedEnumBankAccountStatusFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumBankAccountStatusFilter<$PrismaModel> | $Enums.BankAccountStatus
 }
 
+export type NestedEnumBankAccountColorNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.BankAccountColor | Prisma.EnumBankAccountColorFieldRefInput<$PrismaModel> | null
+  in?: $Enums.BankAccountColor[] | Prisma.ListEnumBankAccountColorFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.BankAccountColor[] | Prisma.ListEnumBankAccountColorFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumBankAccountColorNullableFilter<$PrismaModel> | $Enums.BankAccountColor | null
+}
+
 export type NestedDecimalNullableFilter<$PrismaModel = never> = {
   equals?: runtime.Decimal | runtime.DecimalJsLike | number | string | Prisma.DecimalFieldRefInput<$PrismaModel> | null
   in?: runtime.Decimal[] | runtime.DecimalJsLike[] | number[] | string[] | Prisma.ListDecimalFieldRefInput<$PrismaModel> | null
@@ -1160,6 +1184,16 @@ export type NestedEnumBankAccountStatusWithAggregatesFilter<$PrismaModel = never
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumBankAccountStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumBankAccountStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumBankAccountColorNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.BankAccountColor | Prisma.EnumBankAccountColorFieldRefInput<$PrismaModel> | null
+  in?: $Enums.BankAccountColor[] | Prisma.ListEnumBankAccountColorFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.BankAccountColor[] | Prisma.ListEnumBankAccountColorFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumBankAccountColorNullableWithAggregatesFilter<$PrismaModel> | $Enums.BankAccountColor | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumBankAccountColorNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumBankAccountColorNullableFilter<$PrismaModel>
 }
 
 export type NestedDecimalNullableWithAggregatesFilter<$PrismaModel = never> = {

@@ -21,6 +21,7 @@ import { NoteField } from "@/components/ui/note-field";
 import { Select } from "@/components/ui/select";
 import { paySalaryAction, type DialogFormState } from "../actions";
 import type { AccountOption } from "./transfer-form";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
 // `remaining` and `advanceOutstanding` are decimal strings; the deduction
 // defaults to whatever can be recovered now, and the cash amount to the rest.
@@ -114,7 +115,7 @@ export function PaySalaryDialog({
               <option value="">—</option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name} ({a.currency})
+                  {accountOptionLabel(a)}
                 </option>
               ))}
             </Select>

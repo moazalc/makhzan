@@ -23,6 +23,7 @@ import { RateField } from "@/components/ui/rate-field";
 import { Select } from "@/components/ui/select";
 import { payExpenseAction, type DialogFormState } from "../actions";
 import type { AccountOption } from "./transfer-form";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
 // `accounts` are ALL active accounts (any currency). `amount` is entered in the
 // expense's currency; paying from a different-currency account reveals a manual
@@ -134,7 +135,7 @@ export function PayExpenseDialog({
               <option value="">—</option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name} ({a.currency})
+                  {accountOptionLabel(a)}
                 </option>
               ))}
             </Select>

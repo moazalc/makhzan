@@ -16,12 +16,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { createTransferAction, type FormState } from "../actions";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
 export type AccountOption = {
   id: string;
   ref: string;
   name: string;
   currency: string;
+  color: string | null;
   isDefault: boolean;
 };
 
@@ -83,7 +85,7 @@ export function TransferForm({
           >
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.name} ({a.currency})
+                {accountOptionLabel(a)}
               </option>
             ))}
           </Select>
@@ -98,7 +100,7 @@ export function TransferForm({
           >
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.name} ({a.currency})
+                {accountOptionLabel(a)}
               </option>
             ))}
           </Select>

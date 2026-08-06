@@ -38,6 +38,23 @@ enum BankAccountStatus {
   ARCHIVED
 }
 
+// A fixed 8-colour palette for recognising an account at a glance in a long
+// list. Deliberately an enum and not a free hex string: a closed set is a real
+// facet (it filters, exports and translates), and every value is a token that's
+// been checked in light + dark. The colour is always rendered NEXT TO the name,
+// never instead of it — ~8% of men can't read it. Optional: an account with no
+// colour is normal, not broken.
+enum BankAccountColor {
+  RED
+  ORANGE
+  YELLOW
+  GREEN
+  BLUE
+  PURPLE
+  BROWN
+  GRAY
+}
+
 // A place money sits. Balance is denormalized and kept in step with the ledger
 // inside the same DB transaction (the StockLevel analogue, folded onto the row).
 model BankAccount {
@@ -50,6 +67,7 @@ model BankAccount {
   balance   Decimal           @default(0) @db.Decimal(16, 2) // denormalized running balance
   status    BankAccountStatus @default(ACTIVE)
   isDefault Boolean           @default(false)
+  color     BankAccountColor? // optional recognition colour, see the enum
 
   // رصيد اول المدة — the starting balance, surfaced as the OPENING ledger row.
   openingBalance Decimal  @default(0) @db.Decimal(16, 2)

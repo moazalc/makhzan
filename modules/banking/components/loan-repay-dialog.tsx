@@ -21,6 +21,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { repayLoanAction, type DialogFormState } from "../actions";
 import type { AccountOption } from "./transfer-form";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
 // Accounts are pre-filtered to the loan's currency by the caller.
 export function LoanRepayDialog({
@@ -91,7 +92,7 @@ export function LoanRepayDialog({
               <option value="">—</option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name} ({a.currency})
+                  {accountOptionLabel(a)}
                 </option>
               ))}
             </Select>

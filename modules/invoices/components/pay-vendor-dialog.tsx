@@ -22,8 +22,15 @@ import { Label } from "@/components/ui/label";
 import { NoteField } from "@/components/ui/note-field";
 import { Select } from "@/components/ui/select";
 import { payVendorAction, type DialogFormState } from "../actions";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
-export type PaymentAccount = { id: string; ref: string; name: string; currency: string };
+export type PaymentAccount = {
+  id: string;
+  ref: string;
+  name: string;
+  currency: string;
+  color: string | null;
+};
 
 // Mirror of PaymentDialog for the buy side — money leaves the account. Since
 // Phase 3.5 accounts are NOT pre-filtered to the invoice currency: a USD vendor
@@ -133,7 +140,7 @@ export function PayVendorDialog({
               </option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name} ({a.currency})
+                  {accountOptionLabel(a)}
                 </option>
               ))}
             </Select>

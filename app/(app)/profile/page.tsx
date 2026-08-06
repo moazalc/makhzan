@@ -23,6 +23,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
 // Derives up-to-two-letter initials from a display name for the avatar chip.
 function initials(name: string): string {
@@ -95,7 +96,7 @@ export default async function ProfilePage() {
             accounts={
               accounts?.map((a) => ({
                 id: a.id,
-                label: `${a.ref} — ${a.name} (${a.currency})`,
+                label: `${a.ref} — ${accountOptionLabel(a)}`,
               })) ?? null
             }
           />

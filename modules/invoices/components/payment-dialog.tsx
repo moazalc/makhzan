@@ -22,8 +22,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { registerPaymentAction, type DialogFormState } from "../actions";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
-export type PaymentAccount = { id: string; ref: string; name: string; currency: string };
+export type PaymentAccount = {
+  id: string;
+  ref: string;
+  name: string;
+  currency: string;
+  color: string | null;
+};
 
 // `remaining` pre-fills the amount so a single click settles the invoice in full.
 //
@@ -138,7 +145,7 @@ export function PaymentDialog({
               </option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name} ({a.currency})
+                  {accountOptionLabel(a)}
                 </option>
               ))}
             </Select>

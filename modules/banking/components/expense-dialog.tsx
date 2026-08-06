@@ -21,6 +21,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { createExpenseAction, updateExpenseAction, type DialogFormState } from "../actions";
 import type { AccountOption } from "./transfer-form";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
 type Category = { id: string; name: string; nameEn: string | null };
 
@@ -119,7 +120,7 @@ export function ExpenseDialog({
               </option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name} ({a.currency})
+                  {accountOptionLabel(a)}
                 </option>
               ))}
             </Select>

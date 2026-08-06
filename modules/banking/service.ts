@@ -3,6 +3,7 @@ import {
   Prisma,
   type AccountTxnType,
   type BankAccountType,
+  type BankAccountColor,
   type CreditDirection,
   type CreditEntryType,
   type Currency,
@@ -244,6 +245,7 @@ export type AccountStatusFilter = "active" | "archived";
 export type ListAccountsParams = ListParams & {
   status?: AccountStatusFilter;
   currency?: Currency[];
+  color?: BankAccountColor[];
 };
 
 export async function listAccounts(params: ListAccountsParams) {
@@ -252,6 +254,7 @@ export async function listAccounts(params: ListAccountsParams) {
     status: params.status === "archived" ? "ARCHIVED" : "ACTIVE",
   };
   if (params.currency?.length) where.currency = { in: params.currency };
+  if (params.color?.length) where.color = { in: params.color };
   if (params.q) {
     where.OR = [
       { name: { contains: params.q, mode: "insensitive" } },
@@ -287,7 +290,15 @@ export async function listAccountOptions() {
   return prisma.bankAccount.findMany({
     where: { status: "ACTIVE" },
     orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-    select: { id: true, ref: true, name: true, nameEn: true, currency: true, isDefault: true },
+    select: {
+      id: true,
+      ref: true,
+      name: true,
+      nameEn: true,
+      currency: true,
+      isDefault: true,
+      color: true,
+    },
   });
 }
 
@@ -385,6 +396,7 @@ function toAccountData(input: BankAccountInput) {
     nameEn: input.nameEn ?? null,
     type: (input.type ?? "CASH") as BankAccountType,
     currency: input.currency,
+    color: input.color ?? null, // "" from the picker clears it
     isDefault: input.isDefault,
     minAllowed: input.minAllowed ? dec(input.minAllowed) : null,
     minThreshold: input.minThreshold ? dec(input.minThreshold) : null,

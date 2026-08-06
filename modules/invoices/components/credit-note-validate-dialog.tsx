@@ -20,9 +20,10 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select } from "@/components/ui/select";
 import { validateCreditNoteAction, type DialogFormState } from "../actions";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
 export type CreditNoteWarehouse = { id: string; name: string };
-export type CreditNoteAccount = { id: string; name: string; currency: string };
+export type CreditNoteAccount = { id: string; name: string; currency: string; color: string | null };
 
 // Start from what the draft already says. Lines that name nothing start blank
 // rather than defaulting to the first warehouse — where returned goods go is not
@@ -282,7 +283,7 @@ export function CreditNoteValidateDialog({
                     <option value="">—</option>
                     {accounts.map((a) => (
                       <option key={a.id} value={a.id}>
-                        {a.name} ({a.currency})
+                        {accountOptionLabel(a)}
                       </option>
                     ))}
                   </Select>

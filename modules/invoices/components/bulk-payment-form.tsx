@@ -15,9 +15,16 @@ import {
   type FormState,
 } from "../actions";
 import type { OpenInvoiceRow } from "../service";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
 export type PartyOption = { id: string; code: string; name: string };
-export type AccountOption = { id: string; ref: string; name: string; currency: string };
+export type AccountOption = {
+  id: string;
+  ref: string;
+  name: string;
+  currency: string;
+  color: string | null;
+};
 
 // ONE cash movement spread over several open invoices. The service has always
 // modelled this (PaymentAllocation) — this screen is the first UI to use more
@@ -228,7 +235,7 @@ export function BulkPaymentForm({
                 <option value="">—</option>
                 {eligible.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.name} ({a.currency})
+                    {accountOptionLabel(a)}
                   </option>
                 ))}
               </Select>

@@ -31,11 +31,19 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+# Resolve stack traces through the source maps below, so a crash in the
+# container log names a real file and line instead of a minified chunk offset.
+ENV NODE_OPTIONS=--enable-source-maps
 RUN addgroup -g 1001 -S nodejs && adduser -u 1001 -S nextjs -G nodejs
 
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# The standalone tracer copies the server chunks but not their `.map` siblings,
+# which makes `serverSourceMaps` useless inside the image. Re-copy the builder's
+# full `.next/server` (a superset of the traced one) so the maps come with it.
+# ~50 MB of maps, only ever read when an error is being formatted.
+COPY --from=builder --chown=nextjs:nodejs /app/.next/server ./.next/server
 
 USER nextjs
 EXPOSE 3000

@@ -583,7 +583,7 @@ export async function listPaymentAccounts(currency: Currency) {
   const accounts = await prisma.bankAccount.findMany({
     where: { status: "ACTIVE" },
     orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-    select: { id: true, ref: true, name: true, currency: true },
+    select: { id: true, ref: true, name: true, currency: true, color: true },
   });
   return [
     ...accounts.filter((a) => a.currency === currency),
@@ -610,7 +610,7 @@ export async function listAllPaymentAccounts() {
   return prisma.bankAccount.findMany({
     where: { status: "ACTIVE" },
     orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-    select: { id: true, ref: true, name: true, currency: true },
+    select: { id: true, ref: true, name: true, currency: true, color: true },
   });
 }
 

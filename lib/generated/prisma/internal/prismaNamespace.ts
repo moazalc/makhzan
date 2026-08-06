@@ -4210,6 +4210,7 @@ export const BankAccountScalarFieldEnum = {
   balance: 'balance',
   status: 'status',
   isDefault: 'isDefault',
+  color: 'color',
   openingBalance: 'openingBalance',
   minAllowed: 'minAllowed',
   minThreshold: 'minThreshold',
@@ -5130,6 +5131,20 @@ export type EnumBankAccountStatusFieldRefInput<$PrismaModel> = FieldRefInputType
  * Reference to a field of type 'BankAccountStatus[]'
  */
 export type ListEnumBankAccountStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BankAccountStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'BankAccountColor'
+ */
+export type EnumBankAccountColorFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BankAccountColor'>
+    
+
+
+/**
+ * Reference to a field of type 'BankAccountColor[]'
+ */
+export type ListEnumBankAccountColorFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BankAccountColor[]'>
     
 
 
