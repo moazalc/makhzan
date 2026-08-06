@@ -50,6 +50,7 @@ export type BankAccountMinAggregateOutputType = {
   balance: runtime.Decimal | null
   status: $Enums.BankAccountStatus | null
   isDefault: boolean | null
+  color: $Enums.BankAccountColor | null
   openingBalance: runtime.Decimal | null
   minAllowed: runtime.Decimal | null
   minThreshold: runtime.Decimal | null
@@ -71,6 +72,7 @@ export type BankAccountMaxAggregateOutputType = {
   balance: runtime.Decimal | null
   status: $Enums.BankAccountStatus | null
   isDefault: boolean | null
+  color: $Enums.BankAccountColor | null
   openingBalance: runtime.Decimal | null
   minAllowed: runtime.Decimal | null
   minThreshold: runtime.Decimal | null
@@ -92,6 +94,7 @@ export type BankAccountCountAggregateOutputType = {
   balance: number
   status: number
   isDefault: number
+  color: number
   openingBalance: number
   minAllowed: number
   minThreshold: number
@@ -129,6 +132,7 @@ export type BankAccountMinAggregateInputType = {
   balance?: true
   status?: true
   isDefault?: true
+  color?: true
   openingBalance?: true
   minAllowed?: true
   minThreshold?: true
@@ -150,6 +154,7 @@ export type BankAccountMaxAggregateInputType = {
   balance?: true
   status?: true
   isDefault?: true
+  color?: true
   openingBalance?: true
   minAllowed?: true
   minThreshold?: true
@@ -171,6 +176,7 @@ export type BankAccountCountAggregateInputType = {
   balance?: true
   status?: true
   isDefault?: true
+  color?: true
   openingBalance?: true
   minAllowed?: true
   minThreshold?: true
@@ -279,6 +285,7 @@ export type BankAccountGroupByOutputType = {
   balance: runtime.Decimal
   status: $Enums.BankAccountStatus
   isDefault: boolean
+  color: $Enums.BankAccountColor | null
   openingBalance: runtime.Decimal
   minAllowed: runtime.Decimal | null
   minThreshold: runtime.Decimal | null
@@ -323,6 +330,7 @@ export type BankAccountWhereInput = {
   balance?: Prisma.DecimalFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFilter<"BankAccount"> | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFilter<"BankAccount"> | boolean
+  color?: Prisma.EnumBankAccountColorNullableFilter<"BankAccount"> | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.DecimalNullableFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.DecimalNullableFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -352,6 +360,7 @@ export type BankAccountOrderByWithRelationInput = {
   balance?: Prisma.SortOrder
   status?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
+  color?: Prisma.SortOrderInput | Prisma.SortOrder
   openingBalance?: Prisma.SortOrder
   minAllowed?: Prisma.SortOrderInput | Prisma.SortOrder
   minThreshold?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -384,6 +393,7 @@ export type BankAccountWhereUniqueInput = Prisma.AtLeast<{
   balance?: Prisma.DecimalFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFilter<"BankAccount"> | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFilter<"BankAccount"> | boolean
+  color?: Prisma.EnumBankAccountColorNullableFilter<"BankAccount"> | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.DecimalNullableFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.DecimalNullableFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -413,6 +423,7 @@ export type BankAccountOrderByWithAggregationInput = {
   balance?: Prisma.SortOrder
   status?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
+  color?: Prisma.SortOrderInput | Prisma.SortOrder
   openingBalance?: Prisma.SortOrder
   minAllowed?: Prisma.SortOrderInput | Prisma.SortOrder
   minThreshold?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -442,6 +453,7 @@ export type BankAccountScalarWhereWithAggregatesInput = {
   balance?: Prisma.DecimalWithAggregatesFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusWithAggregatesFilter<"BankAccount"> | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolWithAggregatesFilter<"BankAccount"> | boolean
+  color?: Prisma.EnumBankAccountColorNullableWithAggregatesFilter<"BankAccount"> | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalWithAggregatesFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.DecimalNullableWithAggregatesFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.DecimalNullableWithAggregatesFilter<"BankAccount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -463,6 +475,7 @@ export type BankAccountCreateInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -492,6 +505,7 @@ export type BankAccountUncheckedCreateInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -521,6 +535,7 @@ export type BankAccountUpdateInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -550,6 +565,7 @@ export type BankAccountUncheckedUpdateInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -579,6 +595,7 @@ export type BankAccountCreateManyInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -600,6 +617,7 @@ export type BankAccountUpdateManyMutationInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -621,6 +639,7 @@ export type BankAccountUncheckedUpdateManyInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -642,6 +661,7 @@ export type BankAccountCountOrderByAggregateInput = {
   balance?: Prisma.SortOrder
   status?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
+  color?: Prisma.SortOrder
   openingBalance?: Prisma.SortOrder
   minAllowed?: Prisma.SortOrder
   minThreshold?: Prisma.SortOrder
@@ -670,6 +690,7 @@ export type BankAccountMaxOrderByAggregateInput = {
   balance?: Prisma.SortOrder
   status?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
+  color?: Prisma.SortOrder
   openingBalance?: Prisma.SortOrder
   minAllowed?: Prisma.SortOrder
   minThreshold?: Prisma.SortOrder
@@ -691,6 +712,7 @@ export type BankAccountMinOrderByAggregateInput = {
   balance?: Prisma.SortOrder
   status?: Prisma.SortOrder
   isDefault?: Prisma.SortOrder
+  color?: Prisma.SortOrder
   openingBalance?: Prisma.SortOrder
   minAllowed?: Prisma.SortOrder
   minThreshold?: Prisma.SortOrder
@@ -737,6 +759,10 @@ export type DecimalFieldUpdateOperationsInput = {
 
 export type EnumBankAccountStatusFieldUpdateOperationsInput = {
   set?: $Enums.BankAccountStatus
+}
+
+export type NullableEnumBankAccountColorFieldUpdateOperationsInput = {
+  set?: $Enums.BankAccountColor | null
 }
 
 export type NullableDecimalFieldUpdateOperationsInput = {
@@ -875,6 +901,7 @@ export type BankAccountCreateWithoutTransactionsInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -903,6 +930,7 @@ export type BankAccountUncheckedCreateWithoutTransactionsInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -947,6 +975,7 @@ export type BankAccountUpdateWithoutTransactionsInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -975,6 +1004,7 @@ export type BankAccountUncheckedUpdateWithoutTransactionsInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1003,6 +1033,7 @@ export type BankAccountCreateWithoutTransfersFromInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1031,6 +1062,7 @@ export type BankAccountUncheckedCreateWithoutTransfersFromInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1064,6 +1096,7 @@ export type BankAccountCreateWithoutTransfersToInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1092,6 +1125,7 @@ export type BankAccountUncheckedCreateWithoutTransfersToInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1136,6 +1170,7 @@ export type BankAccountUpdateWithoutTransfersFromInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1164,6 +1199,7 @@ export type BankAccountUncheckedUpdateWithoutTransfersFromInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1203,6 +1239,7 @@ export type BankAccountUpdateWithoutTransfersToInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1231,6 +1268,7 @@ export type BankAccountUncheckedUpdateWithoutTransfersToInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1259,6 +1297,7 @@ export type BankAccountCreateWithoutExpensesInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1287,6 +1326,7 @@ export type BankAccountUncheckedCreateWithoutExpensesInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1331,6 +1371,7 @@ export type BankAccountUpdateWithoutExpensesInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1359,6 +1400,7 @@ export type BankAccountUncheckedUpdateWithoutExpensesInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1387,6 +1429,7 @@ export type BankAccountCreateWithoutAdvancesInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1415,6 +1458,7 @@ export type BankAccountUncheckedCreateWithoutAdvancesInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1459,6 +1503,7 @@ export type BankAccountUpdateWithoutAdvancesInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1487,6 +1532,7 @@ export type BankAccountUncheckedUpdateWithoutAdvancesInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1515,6 +1561,7 @@ export type BankAccountCreateWithoutAdvanceRepaymentsInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1543,6 +1590,7 @@ export type BankAccountUncheckedCreateWithoutAdvanceRepaymentsInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1587,6 +1635,7 @@ export type BankAccountUpdateWithoutAdvanceRepaymentsInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1615,6 +1664,7 @@ export type BankAccountUncheckedUpdateWithoutAdvanceRepaymentsInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1643,6 +1693,7 @@ export type BankAccountCreateWithoutSalaryPaymentsInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1671,6 +1722,7 @@ export type BankAccountUncheckedCreateWithoutSalaryPaymentsInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1715,6 +1767,7 @@ export type BankAccountUpdateWithoutSalaryPaymentsInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1743,6 +1796,7 @@ export type BankAccountUncheckedUpdateWithoutSalaryPaymentsInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1771,6 +1825,7 @@ export type BankAccountCreateWithoutLoansInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1799,6 +1854,7 @@ export type BankAccountUncheckedCreateWithoutLoansInput = {
   balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.BankAccountStatus
   isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
   openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1843,6 +1899,7 @@ export type BankAccountUpdateWithoutLoansInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1871,6 +1928,7 @@ export type BankAccountUncheckedUpdateWithoutLoansInput = {
   balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
   isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
   openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
@@ -1993,6 +2051,7 @@ export type BankAccountSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   balance?: boolean
   status?: boolean
   isDefault?: boolean
+  color?: boolean
   openingBalance?: boolean
   minAllowed?: boolean
   minThreshold?: boolean
@@ -2023,6 +2082,7 @@ export type BankAccountSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   balance?: boolean
   status?: boolean
   isDefault?: boolean
+  color?: boolean
   openingBalance?: boolean
   minAllowed?: boolean
   minThreshold?: boolean
@@ -2044,6 +2104,7 @@ export type BankAccountSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   balance?: boolean
   status?: boolean
   isDefault?: boolean
+  color?: boolean
   openingBalance?: boolean
   minAllowed?: boolean
   minThreshold?: boolean
@@ -2065,6 +2126,7 @@ export type BankAccountSelectScalar = {
   balance?: boolean
   status?: boolean
   isDefault?: boolean
+  color?: boolean
   openingBalance?: boolean
   minAllowed?: boolean
   minThreshold?: boolean
@@ -2076,7 +2138,7 @@ export type BankAccountSelectScalar = {
   updatedAt?: boolean
 }
 
-export type BankAccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "name" | "nameEn" | "type" | "currency" | "balance" | "status" | "isDefault" | "openingBalance" | "minAllowed" | "minThreshold" | "bankName" | "accountNumber" | "iban" | "note" | "createdAt" | "updatedAt", ExtArgs["result"]["bankAccount"]>
+export type BankAccountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "name" | "nameEn" | "type" | "currency" | "balance" | "status" | "isDefault" | "color" | "openingBalance" | "minAllowed" | "minThreshold" | "bankName" | "accountNumber" | "iban" | "note" | "createdAt" | "updatedAt", ExtArgs["result"]["bankAccount"]>
 export type BankAccountInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   transactions?: boolean | Prisma.BankAccount$transactionsArgs<ExtArgs>
   transfersFrom?: boolean | Prisma.BankAccount$transfersFromArgs<ExtArgs>
@@ -2113,6 +2175,7 @@ export type $BankAccountPayload<ExtArgs extends runtime.Types.Extensions.Interna
     balance: runtime.Decimal
     status: $Enums.BankAccountStatus
     isDefault: boolean
+    color: $Enums.BankAccountColor | null
     openingBalance: runtime.Decimal
     minAllowed: runtime.Decimal | null
     minThreshold: runtime.Decimal | null
@@ -2562,6 +2625,7 @@ export interface BankAccountFieldRefs {
   readonly balance: Prisma.FieldRef<"BankAccount", 'Decimal'>
   readonly status: Prisma.FieldRef<"BankAccount", 'BankAccountStatus'>
   readonly isDefault: Prisma.FieldRef<"BankAccount", 'Boolean'>
+  readonly color: Prisma.FieldRef<"BankAccount", 'BankAccountColor'>
   readonly openingBalance: Prisma.FieldRef<"BankAccount", 'Decimal'>
   readonly minAllowed: Prisma.FieldRef<"BankAccount", 'Decimal'>
   readonly minThreshold: Prisma.FieldRef<"BankAccount", 'Decimal'>

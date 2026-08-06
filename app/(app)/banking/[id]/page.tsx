@@ -16,6 +16,7 @@ import {
   type TransactionRow,
   type CreditEntryRow,
 } from "@/modules/banking/service";
+import { AccountSwatch } from "@/modules/banking/components/account-swatch";
 import { transactionColumns } from "@/modules/banking/transaction-columns";
 import { accountCreditColumns } from "@/modules/banking/account-credit-columns";
 import { can } from "@/lib/rbac/access";
@@ -77,7 +78,12 @@ export default async function AccountDetailPage({
   return (
     <Page>
       <PageHeader
-        title={record.name}
+        title={
+          <span className="inline-flex items-center gap-2">
+            <AccountSwatch color={record.color} locale={locale} className="size-3" />
+            {record.name}
+          </span>
+        }
         breadcrumbs={[{ label: record.name }]}
         badge={
           <>

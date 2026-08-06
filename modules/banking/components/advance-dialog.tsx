@@ -21,6 +21,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { createAdvanceAction, createAdvanceRepaymentAction, type DialogFormState } from "../actions";
 import type { AccountOption } from "./transfer-form";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
 // mode "give" = new advance (cash out); "repay" = direct cash repayment (cash in).
 export function AdvanceDialog({
@@ -100,7 +101,7 @@ export function AdvanceDialog({
               </option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name} ({a.currency})
+                  {accountOptionLabel(a)}
                 </option>
               ))}
             </Select>

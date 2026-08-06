@@ -18,6 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select } from "@/components/ui/select";
 import { CurrencySelect } from "@/components/ui/currency-select";
 import { cn } from "@/lib/utils";
+import { AccountColorPicker } from "./account-color-picker";
 import type { FormState } from "../actions";
 import type { AccountFormValues } from "../serialize";
 
@@ -91,6 +92,9 @@ export function AccountForm({
             />
           </Field>
         </FormGrid>
+        <Field id="color" label={t.fields.color} hint={t.fields.colorHint}>
+          <AccountColorPicker defaultValue={initial?.color} />
+        </Field>
         <Label className="flex items-center gap-2 font-normal">
           <Checkbox name="isDefault" value="on" defaultChecked={initial?.isDefault ?? false} />
           {t.fields.isDefault}

@@ -14,7 +14,7 @@ import { getAccounts } from "@/modules/banking/queries";
 import { ACCOUNT_SORTABLE } from "@/modules/banking/service";
 import { accountColumns } from "@/modules/banking/columns";
 import { accountFilters } from "@/modules/banking/filters";
-import type { Currency } from "@/lib/generated/prisma/client";
+import type { BankAccountColor, Currency } from "@/lib/generated/prisma/client";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
@@ -39,6 +39,7 @@ export default async function BankingPage({
     ...params,
     status,
     currency: selectedValues<Currency>(filters.currency),
+    color: selectedValues<BankAccountColor>(filters.color),
   });
 
   const user = await getCurrentUser();

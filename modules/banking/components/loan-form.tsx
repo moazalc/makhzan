@@ -17,6 +17,7 @@ import { CurrencySelect } from "@/components/ui/currency-select";
 import { cn } from "@/lib/utils";
 import { createLoanAction, type FormState } from "../actions";
 import type { AccountOption } from "./transfer-form";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
 export type CounterpartyOption = { id: string; code: string; name: string };
 
@@ -104,7 +105,7 @@ export function LoanForm({
           <option value="">—</option>
           {cashAccounts.map((a) => (
             <option key={a.id} value={a.id}>
-              {a.name} ({a.currency})
+              {accountOptionLabel(a)}
             </option>
           ))}
         </Select>

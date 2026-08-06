@@ -21,8 +21,9 @@ import { Label } from "@/components/ui/label";
 import { NoteField } from "@/components/ui/note-field";
 import { Select } from "@/components/ui/select";
 import { refundCreditNoteAction, type DialogFormState } from "../actions";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
-export type RefundAccount = { id: string; name: string; currency: string };
+export type RefundAccount = { id: string; name: string; currency: string; color: string | null };
 
 // Settle cash against a validated credit note, either direction. Accounts are
 // pre-filtered to the note's currency (a refund settles in that currency), so
@@ -122,7 +123,7 @@ export function RefundCreditNoteDialog({
               </option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name} ({a.currency})
+                  {accountOptionLabel(a)}
                 </option>
               ))}
             </Select>

@@ -3,6 +3,7 @@ import type {
   FilterOption,
 } from "@/components/data-table/filter-types";
 import { CURRENCIES } from "@/lib/currencies";
+import { ACCOUNT_COLORS, ACCOUNT_COLOR_SPEC } from "./colors";
 
 // Filter chips for the banking-module lists. Static option labels mirror the
 // status/currency dictionaries; dynamic option sets (expense categories) are
@@ -40,9 +41,23 @@ const loanStatusOptions: FilterOption[] = [
   { value: "REVERSED", label: { en: "Reversed", ar: "معكوس" } },
 ];
 
+// Derived from the palette, same rule as currencies: a colour added to
+// colors.ts must chip itself, or it becomes a colour you can set but not find.
+const colorOptions: FilterOption[] = ACCOUNT_COLORS.map((value) => {
+  const spec = ACCOUNT_COLOR_SPEC[value];
+  return {
+    value,
+    label: {
+      en: `${spec.emoji} ${spec.label.en}`,
+      ar: `${spec.emoji} ${spec.label.ar}`,
+    },
+  };
+});
+
 export const accountFilters: FilterDef[] = [
   { id: "status", type: "select", label: statusLabel, options: accountStatusOptions },
   { id: "currency", type: "multi-select", label: { en: "Currency", ar: "العملة" }, options: currencyOptions },
+  { id: "color", type: "multi-select", label: { en: "Color", ar: "اللون" }, options: colorOptions },
 ];
 
 export const transferFilters: FilterDef[] = [dateFilter];

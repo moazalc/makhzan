@@ -35,6 +35,20 @@ export const BankAccountStatus = {
 export type BankAccountStatus = (typeof BankAccountStatus)[keyof typeof BankAccountStatus]
 
 
+export const BankAccountColor = {
+  RED: 'RED',
+  ORANGE: 'ORANGE',
+  YELLOW: 'YELLOW',
+  GREEN: 'GREEN',
+  BLUE: 'BLUE',
+  PURPLE: 'PURPLE',
+  BROWN: 'BROWN',
+  GRAY: 'GRAY'
+} as const
+
+export type BankAccountColor = (typeof BankAccountColor)[keyof typeof BankAccountColor]
+
+
 export const AccountTxnType = {
   OPENING: 'OPENING',
   TRANSFER_IN: 'TRANSFER_IN',

@@ -11,6 +11,7 @@ export type AccountFormValues = {
   nameEn: string;
   type: string;
   currency: string;
+  color: string;
   isDefault: boolean;
   minAllowed: string;
   minThreshold: string;
@@ -28,6 +29,7 @@ export function serializeAccountForForm(a: BankAccount): AccountFormValues {
     nameEn: a.nameEn ?? "",
     type: a.type,
     currency: a.currency,
+    color: a.color ?? "",
     isDefault: a.isDefault,
     minAllowed: a.minAllowed?.toString() ?? "",
     minThreshold: a.minThreshold?.toString() ?? "",
