@@ -68,6 +68,11 @@ export type CreditBalance = Prisma.CreditBalanceModel
  */
 export type CreditEntry = Prisma.CreditEntryModel
 /**
+ * Model PartySettlement
+ * 
+ */
+export type PartySettlement = Prisma.PartySettlementModel
+/**
  * Model ExpenseCategory
  * 
  */

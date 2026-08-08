@@ -74,5 +74,13 @@ export const bankingNav: ModuleNav = {
       permission: "banking:read",
       section: CREDIT,
     },
+    {
+      // Reading is banking:read like the rest of the الآجل ledger; only
+      // recording one needs banking:settle, which the page gates itself.
+      label: { en: "Party settlements", ar: "التسويات بين الأطراف" },
+      href: "/banking/settlements",
+      permission: "banking:read",
+      section: CREDIT,
+    },
   ],
 };

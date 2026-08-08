@@ -14,7 +14,13 @@ import { PRODUCT_SORTABLE, type ProductListRow } from "@/modules/products/servic
 import { productColumns } from "@/modules/products/columns";
 import { productFilters } from "@/modules/products/filters";
 
-import { getThirdParties } from "@/modules/third-parties/queries";
+import { getThirdParties, getStatement } from "@/modules/third-parties/queries";
+import { flattenStatement } from "@/modules/third-parties/statement";
+import { statementExportColumns } from "@/modules/third-parties/statement-columns";
+import {
+  parseStatementUrl,
+  statementQuery,
+} from "@/modules/third-parties/statement-params";
 import {
   THIRD_PARTY_SORTABLE,
   type ThirdPartyTypeFilter,
@@ -56,6 +62,7 @@ import {
   getExpenseCategories,
   getLoans,
   getPayslips,
+  getPartySettlements,
 } from "@/modules/banking/queries";
 import {
   TXN_SORTABLE,
@@ -74,7 +81,12 @@ import { accountCreditColumns } from "@/modules/banking/account-credit-columns";
 import { expenseColumns } from "@/modules/banking/expense-columns";
 import { loanColumns } from "@/modules/banking/loan-columns";
 import { payslipColumns } from "@/modules/banking/payslip-columns";
-import { expenseFilters, loanFilters } from "@/modules/banking/filters";
+import { settlementColumns } from "@/modules/banking/settlement-columns";
+import {
+  SETTLEMENT_SORTABLE,
+  type SettlementRow,
+} from "@/modules/banking/settlements";
+import { expenseFilters, loanFilters, transferFilters } from "@/modules/banking/filters";
 
 import { getAuditLogs, getAuditFilterOptions } from "@/modules/audit/queries";
 import { AUDIT_SORTABLE, type AuditRow } from "@/modules/audit/service";
@@ -290,6 +302,38 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       getTransactions({ ...params, accountId: requireParam(raw, "accountId") }),
   }),
 
+  /**
+   * The statement of account. Unlike every other resource here it is not a
+   * paged list service: `getPartyStatement` computes a whole statement — blocks,
+   * opening balances, a running balance — and slicing THAT is what pagination
+   * means. So the loader builds it and slices the flattened rows.
+   *
+   * Rebuilding per chunk would be wasteful, but a party's statement is hundreds
+   * of rows, not thousands: one chunk covers it in practice, and `maxRows`
+   * bounds the pathological case.
+   *
+   * The URL params are read the same way the page reads them, so the export is
+   * the statement on screen — same date range, same currency/direction filter.
+   */
+  "party-statement": defineExport({
+    key: "party-statement",
+    permission: "banking:read",
+    title: { en: "Statement of account", ar: "كشف حساب" },
+    sortable: [],
+    columns: async () => statementExportColumns(await getBaseCurrency()),
+    load: async ({ raw, params }) => {
+      const statement = await getStatement(
+        // The same reader the statement tab and the print route use, so all
+        // three agree on what a given query string means.
+        statementQuery(requireParam(raw, "partyId"), parseStatementUrl(raw)),
+      );
+      const rows = flattenStatement(statement);
+      const start = (params.page - 1) * params.pageSize;
+      return { rows: rows.slice(start, start + params.pageSize), total: rows.length };
+    },
+    maxRows: 20_000,
+  }),
+
   "credit-balances": defineExport({
     key: "credit-balances",
     permission: "banking:read",
@@ -338,6 +382,39 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         dateFrom: from,
         dateTo: to,
       });
+    },
+  }),
+
+  "party-settlements": defineExport({
+    key: "party-settlements",
+    permission: "banking:read",
+    title: { en: "Party settlements", ar: "التسويات بين الأطراف" },
+    sortable: SETTLEMENT_SORTABLE,
+    defaultSort: { field: "createdAt", dir: "desc" },
+    columns: () => [
+      ...settlementColumns,
+      // Both legs' currencies, which the screen carries inside its money cells.
+      exportOnlyColumn<SettlementRow>({
+        id: "fromCurrency",
+        header: CURRENCY,
+        exportValue: (row) => row.fromCurrency,
+      }),
+      exportOnlyColumn<SettlementRow>({
+        id: "toCurrency",
+        header: { en: "Received currency", ar: "عملة المستلم" },
+        exportValue: (row) => row.toCurrency,
+      }),
+      exportOnlyColumn<SettlementRow>({
+        id: "rate",
+        header: { en: "Agreed rate", ar: "السعر المتّفق عليه" },
+        exportValue: (row) => Number(row.rate),
+        exportFormat: "number",
+      }),
+    ],
+    load: ({ raw, params }) => {
+      const filters = parseFilters(raw, transferFilters);
+      const { from, to } = dateBounds(filters.date);
+      return getPartySettlements({ ...params, dateFrom: from, dateTo: to });
     },
   }),
 

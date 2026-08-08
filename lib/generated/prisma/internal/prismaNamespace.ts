@@ -394,6 +394,7 @@ export const ModelName = {
   AccountTransfer: 'AccountTransfer',
   CreditBalance: 'CreditBalance',
   CreditEntry: 'CreditEntry',
+  PartySettlement: 'PartySettlement',
   ExpenseCategory: 'ExpenseCategory',
   Expense: 'Expense',
   Employee: 'Employee',
@@ -448,7 +449,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "auditLog" | "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "paymentAllocation" | "landedCost" | "landedCostLine" | "landedCostPayment" | "exchangeRate" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "role" | "permission" | "rolePermission" | "userRole" | "appSettings" | "documentSequence" | "userPreference" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
+    modelProps: "auditLog" | "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "partySettlement" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "paymentAllocation" | "landedCost" | "landedCostLine" | "landedCostPayment" | "exchangeRate" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "role" | "permission" | "rolePermission" | "userRole" | "appSettings" | "documentSequence" | "userPreference" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1189,6 +1190,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.CreditEntryCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.CreditEntryCountAggregateOutputType> | number
+        }
+      }
+    }
+    PartySettlement: {
+      payload: Prisma.$PartySettlementPayload<ExtArgs>
+      fields: Prisma.PartySettlementFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PartySettlementFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PartySettlementPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PartySettlementFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PartySettlementPayload>
+        }
+        findFirst: {
+          args: Prisma.PartySettlementFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PartySettlementPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PartySettlementFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PartySettlementPayload>
+        }
+        findMany: {
+          args: Prisma.PartySettlementFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PartySettlementPayload>[]
+        }
+        create: {
+          args: Prisma.PartySettlementCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PartySettlementPayload>
+        }
+        createMany: {
+          args: Prisma.PartySettlementCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PartySettlementCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PartySettlementPayload>[]
+        }
+        delete: {
+          args: Prisma.PartySettlementDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PartySettlementPayload>
+        }
+        update: {
+          args: Prisma.PartySettlementUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PartySettlementPayload>
+        }
+        deleteMany: {
+          args: Prisma.PartySettlementDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PartySettlementUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PartySettlementUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PartySettlementPayload>[]
+        }
+        upsert: {
+          args: Prisma.PartySettlementUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PartySettlementPayload>
+        }
+        aggregate: {
+          args: Prisma.PartySettlementAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePartySettlement>
+        }
+        groupBy: {
+          args: Prisma.PartySettlementGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PartySettlementGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PartySettlementCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PartySettlementCountAggregateOutputType> | number
         }
       }
     }
@@ -4298,6 +4373,28 @@ export const CreditEntryScalarFieldEnum = {
 export type CreditEntryScalarFieldEnum = (typeof CreditEntryScalarFieldEnum)[keyof typeof CreditEntryScalarFieldEnum]
 
 
+export const PartySettlementScalarFieldEnum = {
+  id: 'id',
+  ref: 'ref',
+  fromPartyId: 'fromPartyId',
+  fromCurrency: 'fromCurrency',
+  fromDirection: 'fromDirection',
+  fromAmount: 'fromAmount',
+  toPartyId: 'toPartyId',
+  toCurrency: 'toCurrency',
+  toDirection: 'toDirection',
+  toAmount: 'toAmount',
+  rate: 'rate',
+  fxDifferenceBase: 'fxDifferenceBase',
+  valueDate: 'valueDate',
+  note: 'note',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type PartySettlementScalarFieldEnum = (typeof PartySettlementScalarFieldEnum)[keyof typeof PartySettlementScalarFieldEnum]
+
+
 export const ExpenseCategoryScalarFieldEnum = {
   id: 'id',
   name: 'name',
@@ -5701,6 +5798,7 @@ export type GlobalOmitConfig = {
   accountTransfer?: Prisma.AccountTransferOmit
   creditBalance?: Prisma.CreditBalanceOmit
   creditEntry?: Prisma.CreditEntryOmit
+  partySettlement?: Prisma.PartySettlementOmit
   expenseCategory?: Prisma.ExpenseCategoryOmit
   expense?: Prisma.ExpenseOmit
   employee?: Prisma.EmployeeOmit

@@ -57,6 +57,10 @@ model ThirdParty {
   creditEntries    CreditEntry[]
   loans            Loan[]
 
+  // settlements between parties (حوالة / مقاصة) — this party on either leg
+  settlementsFrom PartySettlement[] @relation("SettlementFrom")
+  settlementsTo   PartySettlement[] @relation("SettlementTo")
+
   // invoices relations (this party as the customer — vendor side reuses later)
   orders   Order[]   @relation("CustomerOrders")
   invoices Invoice[] @relation("CustomerInvoices")

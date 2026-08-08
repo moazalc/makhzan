@@ -87,6 +87,42 @@ export const transferInputSchema = z
   });
 export type TransferInput = z.infer<typeof transferInputSchema>;
 
+// --- Settlement between two third parties (حوالة / مقاصة) -------------------
+//
+// No "kind" field: نقل a debt to another party and مقاصة against the same
+// party's own opposite balance are the same two legs. The only structural rule
+// the form can check is the no-op — the same party, currency AND direction on
+// both legs — because everything else needs the ledger. See settlements.ts.
+
+export const partySettlementInputSchema = z
+  .object({
+    fromPartyId: z.string().min(1, { message: "REQUIRED" }),
+    fromCurrency: currency,
+    fromDirection: direction,
+    fromAmount: money,
+    toPartyId: z.string().min(1, { message: "REQUIRED" }),
+    toCurrency: currency,
+    toDirection: direction,
+    rate: rateOptional, // required by the service when currencies differ
+    date: text.optional(),
+    note: text.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.fromPartyId &&
+      data.fromPartyId === data.toPartyId &&
+      data.fromCurrency === data.toCurrency &&
+      data.fromDirection === data.toDirection
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["toDirection"],
+        message: "SETTLEMENT_NO_OP",
+      });
+    }
+  });
+export type PartySettlementInput = z.infer<typeof partySettlementInputSchema>;
+
 // --- Expense category -------------------------------------------------------
 
 export const expenseCategoryInputSchema = z
@@ -245,6 +281,21 @@ export function transferFormToRaw(fd: FormData) {
     fromAccountId: str(fd, "fromAccountId"),
     toAccountId: str(fd, "toAccountId"),
     fromAmount: str(fd, "fromAmount"),
+    rate: str(fd, "rate"),
+    date: str(fd, "date"),
+    note: str(fd, "note"),
+  };
+}
+
+export function partySettlementFormToRaw(fd: FormData) {
+  return {
+    fromPartyId: str(fd, "fromPartyId"),
+    fromCurrency: str(fd, "fromCurrency"),
+    fromDirection: str(fd, "fromDirection"),
+    fromAmount: str(fd, "fromAmount"),
+    toPartyId: str(fd, "toPartyId"),
+    toCurrency: str(fd, "toCurrency"),
+    toDirection: str(fd, "toDirection"),
     rate: str(fd, "rate"),
     date: str(fd, "date"),
     note: str(fd, "note"),

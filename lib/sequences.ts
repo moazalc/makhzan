@@ -45,6 +45,7 @@ type Source = {
     | "Payslip"
     | "SalaryPayment"
     | "Loan"
+    | "PartySettlement"
     | "Order"
     | "Invoice"
     | "Delivery"
@@ -106,6 +107,11 @@ export const SEQUENCES = {
     labelEn: "Loan", labelAr: "قرض",
     prefix: "L", padding: 4, format: "{PREFIX}{SEQ}", resetPeriod: "NEVER",
     source: { table: "Loan", field: "ref" },
+  },
+  "party-settlement": {
+    labelEn: "Party settlement", labelAr: "تسوية بين الأطراف",
+    prefix: "S", padding: 4, format: "{PREFIX}{SEQ}", resetPeriod: "NEVER",
+    source: { table: "PartySettlement", field: "ref" },
   },
 
   // --- payroll ---

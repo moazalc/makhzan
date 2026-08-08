@@ -232,6 +232,7 @@ enum CreditEntryType {
   ACCRUED // obligation incurred with no cash yet (e.g. expense on credit)
   SETTLEMENT // an آجل item settled in cash → balance down
   ADJUSTMENT // manual correction
+  PARTY_SETTLEMENT // moved between two party positions, no cash — see PartySettlement
 }
 
 // Immutable credit-ledger row — the StockMovement analogue for obligations.
@@ -274,6 +275,59 @@ model CreditEntry {
   @@index([counterpartyId, currency, direction])
   @@index([createdAt])
   @@index([cashTxnId])
+}
+
+// A settlement between two third-party positions, with NO cash leg — حوالة
+// (moving an obligation from one party to another) and مقاصة (netting one
+// party's receivable against its own payable) are the same operation with
+// different parties, so there is no kind enum: the two legs say what happened.
+//
+// The invariant that makes it a settlement rather than a way to conjure money:
+// one leg costs us exactly what the other leg gains, measured as the effect on
+// our net position (see `positionEffect` in modules/banking/settlements.ts).
+// The `from` leg always costs us; the `to` leg always gains.
+model PartySettlement {
+  id  String @id @default(cuid())
+  ref String @unique
+
+  // The leg that costs us: a RECEIVABLE going down (a customer stops owing us)
+  // or a PAYABLE going up (we take on more debt).
+  fromPartyId   String
+  fromParty     ThirdParty      @relation("SettlementFrom", fields: [fromPartyId], references: [id], onDelete: Restrict)
+  fromCurrency  Currency
+  fromDirection CreditDirection
+  fromAmount    Decimal         @db.Decimal(16, 2) // magnitude; the sign follows from fromDirection
+
+  // The leg that gains: a RECEIVABLE going up or a PAYABLE going down.
+  toPartyId   String
+  toParty     ThirdParty      @relation("SettlementTo", fields: [toPartyId], references: [id], onDelete: Restrict)
+  toCurrency  Currency
+  toDirection CreditDirection
+  toAmount    Decimal         @db.Decimal(16, 2)
+
+  // The rate the two parties AGREED, converting fromAmount → toAmount. 1 when
+  // both legs are in the same currency.
+  rate Decimal @default(1) @db.Decimal(18, 6)
+
+  // The gap between the two legs' base values, in base. NOT a realized gain
+  // like PaymentAllocation.fxGainLossBase — no cash moved and nothing was
+  // realized. Each leg books its base value at the day's BOOK rate for its own
+  // currency (the Phase 3.5 contract for amountDeltaBase), while the amounts
+  // themselves come from the rate the parties negotiated. When those two rates
+  // disagree the legs don't balance in base, and this is that difference.
+  // Always 0 for a same-currency settlement. Surfaced in reporting; never
+  // posted as a journal entry.
+  fxDifferenceBase Decimal @default(0) @db.Decimal(16, 2)
+
+  valueDate DateTime @default(now())
+  note      String?
+  userId    String?
+
+  createdAt DateTime @default(now())
+
+  @@index([fromPartyId])
+  @@index([toPartyId])
+  @@index([valueDate])
 }
 
 // --- Sub-domain records (each posts ledger rows, holds the business context) --

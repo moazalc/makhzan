@@ -106,6 +106,30 @@ export async function currentRate(currency: Currency, db: Db = prisma): Promise<
 }
 
 /**
+ * The rate on `date`, or null when there is none on or before it.
+ *
+ * For DISPLAY-ONLY conversions that must not take the page down with them — the
+ * statement of account's indicative total, above all. A statement is a legal
+ * document about per-currency balances; the base figure at the bottom is a
+ * convenience, so a party holding a currency with no rate on file must render
+ * the statement and omit that line, not 500. Anything that WRITES a base amount
+ * uses `rateOn` and lets `NO_RATE` propagate — refusing to guess stays the rule
+ * for stored money.
+ */
+export async function rateOnOrNull(
+  currency: Currency,
+  date: Date,
+  db: Db = prisma,
+): Promise<Prisma.Decimal | null> {
+  try {
+    return await rateOn(currency, date, db);
+  } catch (error) {
+    if (error instanceof FxError && error.code === "NO_RATE") return null;
+    throw error;
+  }
+}
+
+/**
  * Today's rate, or null when there isn't one — for a form that wants to prefill
  * if it can and leave the field empty (for the user to type) if it can't.
  * Service code should use `rateOn`/`currentRate` and let the error propagate.

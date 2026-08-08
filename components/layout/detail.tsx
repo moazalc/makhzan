@@ -93,7 +93,11 @@ export function SectionCard({
   contentClassName,
   children,
 }: {
-  title: string;
+  // A node, not a string, for the same reason PageHeader's title is: a few
+  // headings carry an inline mark that has to sit WITH the title rather than in
+  // the actions slot — a statement block's currency and its RECEIVABLE/PAYABLE
+  // badge name the block together.
+  title: React.ReactNode;
   description?: string;
   actions?: React.ReactNode;
   className?: string;
