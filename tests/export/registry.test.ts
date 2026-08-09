@@ -25,6 +25,12 @@ describe("EXPORTABLES", () => {
         // Phase 3.5 §3.5.8 — landed costs became a list page of their own.
         "landed-costs",
         "loans",
+        // Not a list page: the statement of account is a detail TAB, and the
+        // first resource here whose loader slices a computed document rather
+        // than calling a paged list service.
+        "party-statement",
+        // Settlements between third parties (حوالة / مقاصة).
+        "party-settlements",
         "payslips",
         "products",
         "purchase-invoices",

@@ -29,6 +29,12 @@ import {
   sumCashByCurrency,
   sumCreditByCurrency,
 } from "./service";
+import {
+  listPartySettlements,
+  getPartySettlement,
+  getSettlementEntries,
+  type ListSettlementsParams,
+} from "./settlements";
 import type { ListParams } from "@/lib/list-params";
 import type {
   AccountTxnType,
@@ -166,4 +172,18 @@ export function getCashPositionByCurrency() {
 
 export function getCreditPositionByCurrency() {
   return sumCreditByCurrency();
+}
+
+// Settlements between third parties (حوالة / مقاصة).
+export function getPartySettlements(params: ListSettlementsParams) {
+  return listPartySettlements(params);
+}
+
+export function getPartySettlementById(id: string) {
+  return getPartySettlement(id);
+}
+
+/** The two آجل rows a settlement wrote, for its detail page. */
+export function getPartySettlementEntries(settlementId: string) {
+  return getSettlementEntries(settlementId);
 }

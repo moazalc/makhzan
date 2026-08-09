@@ -61,6 +61,7 @@ export const ModelName = {
   AccountTransfer: 'AccountTransfer',
   CreditBalance: 'CreditBalance',
   CreditEntry: 'CreditEntry',
+  PartySettlement: 'PartySettlement',
   ExpenseCategory: 'ExpenseCategory',
   Expense: 'Expense',
   Employee: 'Employee',
@@ -297,6 +298,28 @@ export const CreditEntryScalarFieldEnum = {
 } as const
 
 export type CreditEntryScalarFieldEnum = (typeof CreditEntryScalarFieldEnum)[keyof typeof CreditEntryScalarFieldEnum]
+
+
+export const PartySettlementScalarFieldEnum = {
+  id: 'id',
+  ref: 'ref',
+  fromPartyId: 'fromPartyId',
+  fromCurrency: 'fromCurrency',
+  fromDirection: 'fromDirection',
+  fromAmount: 'fromAmount',
+  toPartyId: 'toPartyId',
+  toCurrency: 'toCurrency',
+  toDirection: 'toDirection',
+  toAmount: 'toAmount',
+  rate: 'rate',
+  fxDifferenceBase: 'fxDifferenceBase',
+  valueDate: 'valueDate',
+  note: 'note',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type PartySettlementScalarFieldEnum = (typeof PartySettlementScalarFieldEnum)[keyof typeof PartySettlementScalarFieldEnum]
 
 
 export const ExpenseCategoryScalarFieldEnum = {

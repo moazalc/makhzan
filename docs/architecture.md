@@ -505,6 +505,204 @@ numbers; a rate recorded afterwards leaves every frozen total untouched.
 blended `costPrice` values were unrecoverable by any formula, because the
 information needed to reverse the blend was never stored.
 
+## 21. Statement of account (implemented)
+
+Spec §6.4 lists the statement of account (كشف حساب) as document 1 and §11 names
+it the highest value per hour left in the plan. It shipped **on screen first**,
+as a tab on the third-party detail page, ahead of the Phase 4 document
+primitives: the hard part is the assembly query, which the print layer does not
+touch. `modules/third-parties/statement.ts` is that assembly.
+
+**Shape follows Phase 3.5's holdings rule.** An obligation is a position, so the
+statement is one block per `(currency, direction)`, each with its own opening
+balance, running balance, debit/credit totals and closing balance. Those
+balances are **never totalled across currencies**, and RECEIVABLE never nets
+against PAYABLE for a party that is both customer and vendor — netting is مقاصة,
+a deliberate act, and it arrives later as its own settlement document.
+
+**Debit/credit, not a signed amount.** The classic كشف حساب layout, because it
+is what a customer disputing a balance expects. Which column a row lands in
+**flips with direction** (a RECEIVABLE is an asset, a PAYABLE a liability), so
+that flip is an exported pure function, `splitDebitCredit`, with its own test
+rather than a ternary inside a cell renderer.
+
+**The running balance is accumulated, not read.** `CreditEntry.balanceAfter` is
+computed by `postCreditEntry` in *insertion* order against the live
+`CreditBalance`. A statement orders by **`valueDate`**, which callers genuinely
+set themselves (`modules/banking/service.ts:1500`, an invoice's issue date), so
+printing the stored `balanceAfter` in date order would produce a balance column
+that jumps around. The balance is accumulated from the opening figure instead,
+and `opening + debits − credits = closing` holds by construction. Opening
+balances for every block come from one `groupBy`, not one query per block.
+
+**One place currencies meet, and it says so.** The summary block converts each
+closing balance at the rate on file for the statement's `to` date and totals
+receivable and payable *separately*. It is display-only: computed at read time,
+printed with its rate and date, never persisted, never fed back into a stored
+base column. `lib/fx.ts` gained `rateOnOrNull` for exactly this — a party
+holding a currency with no rate on file must render the statement and omit that
+figure, not 500. `rateOn` still throws for anything that *writes* a base amount.
+
+**Blocks with an opening balance but no movement in range still render** (a
+customer who owed 3,000 and did nothing this month still owes 3,000); blocks
+that are zero *and* had no activity are suppressed as noise.
+
+- **Permission:** the credit ledger is banking data wherever it renders, so
+  `getPartyStatement` enforces `banking:read`. The page gates the *fetch* on it
+  too — `?tab=statement` is user-typable, and hiding the tab alone would let a
+  third-parties-only viewer trip the service's throw.
+- **Rate column toggle** (`?rates=1`) adds each row's frozen rate and base value.
+  Off by default: useful internally, noise on the copy handed to a customer.
+- **Filters** — date range, currency, direction, and "hide settled" (`?settled=1`),
+  all URL-driven through the tables' own `useTableUrl`, so a statement for a
+  period is a shareable, reproducible link. Currency and direction narrow the
+  Prisma `where` rather than the result; `hideSettled` is applied after closing
+  balances are known, and is deliberately opt-in — a bucket that reached zero
+  *during* the period is exactly what someone auditing it wants to see. The
+  currency dropdown is fed by an unfiltered `groupBy` so it cannot collapse to
+  the option you just picked, and is hidden entirely for a single-currency party.
+- **Export** (`party-statement`) — the first registry resource that is not a
+  paged list service. `getPartyStatement` computes a whole document, so the
+  loader builds it and slices `flattenStatement`, which turns the blocks into one
+  flat row stream: currency and direction become columns (a sheet has no
+  per-block headings) and each block's opening balance becomes a synthetic row,
+  so the sheet reconciles on its own after a filter or a pivot. Rate and base are
+  always included — the screen toggle exists to keep a customer's copy clean, and
+  a spreadsheet has room.
+- **Source refs** resolve in one batch per `sourceType`, and an *unknown*
+  `sourceType` degrades to a row with no link — deliberate, so the coming
+  settlement type is a label change rather than a statement rewrite.
+- Shared primitives gained a `footer` slot on `StaticTable` (totals must live
+  inside the table to align with its columns) and a `ReactNode` title on
+  `SectionCard`.
+- **One URL contract, three readers.** `modules/third-parties/statement-params.ts`
+  is the only place the statement's query string is parsed. The screen tab, the
+  export loader and the print route all call `parseStatementUrl` +
+  `statementQuery`, and `statementSearchParams` is its inverse (used by the Print
+  button to carry the view over, and by the print page to link back). Three
+  hand-rolled parsers is how the paper a customer is holding comes to disagree
+  with the screen that produced it. `tests/third-parties/statement-params.test.ts`
+  covers the enum rejection, repeated params, and the round trip.
+- **Printable statement** — `/(print)/third-parties/[id]/statement`, built on the
+  first `components/document/` primitives (`DocumentSheet`, `DocumentHeader`,
+  `DocumentFooter`, `DocumentToolbar`) with `getStatementForPrint` in the owning
+  module returning statement + party + org in one round trip. It is a *separate*
+  component from `PartyStatementView`, not a wrapper: the screen version is built
+  from `SectionCard`/`StaticTable`, which carry theme tokens that follow the
+  viewer's dark mode and render as grey slabs on white paper. The two share their
+  meaning, not their CSS. The rate columns are off on paper regardless of
+  `?rates=1` — showing a customer the rate we booked each line at invites an
+  argument about a rate already agreed. Opening balances are suppressed when the
+  statement is unbounded (they are zero by definition), matching the screen.
+- **Page breaks.** A statement is the one document here that routinely runs past
+  one sheet, so `app/(print)/layout.tsx` gained `.doc-table` print rules —
+  `thead { display: table-header-group }` (repeat the header on every page),
+  `tfoot { display: table-row-group }` (totals follow the rows rather than being
+  pinned — likely a no-op, since that is already the default) and
+  `tr { break-inside: avoid }`. Scoped to `.doc-table` so the one-page invoice is
+  untouched. **Unverified:** no statement in the database is long enough to span
+  a page (the largest is 7 rows), and an HTTP render check cannot see print
+  pagination. It needs a real print preview or a headless `page.pdf` on a
+  long statement.
+- **`guardPage` now covers `app/(print)` too.** The four invoice print pages
+  relied on the service's throw, which renders "something went wrong — try
+  again" on a page where trying again cannot help; a print URL is exactly the
+  kind of link that gets forwarded to someone who cannot open it. All five print
+  pages gate themselves, and `tests/rbac/guard-pages.test.ts` sweeps both route
+  groups.
+- **Deferred, deliberately:** the full spec §6.2 extraction. `party-block`,
+  `line-items-table`, `totals-block` and `signature-block` wait until documents
+  2–4 show what they actually need, and the `@page` rules stay in the print
+  layout until A5 receipts give size a reason to vary. `invoice-document.tsx` is
+  *not* refactored onto the new primitives in this pass — that carries a
+  four-page visual-identity check that buys the statement nothing. **Two address
+  renderers now exist**: `AddressLines` in `components/document/` resolves the
+  ISO code to a country name (`CN` → `China`) given a locale; the invoice's own
+  local `AddressBlock` still prints the bare code. The refactor must keep the
+  resolving one, and will change what the invoice prints — intentionally.
+- **Verification:** `tests/third-parties/statement.test.ts` — 12 tests, including
+  entries posted out of date order, the opening-balance identity, the
+  missing-rate path and both filter behaviours. Rendered against the real
+  database on the standalone server in **both locales**: `dir="rtl"` with
+  مدين/دائن/الرصيد and `dir="ltr"`, `<tfoot>` spans matching the header count in
+  both 6- and 8-column modes, and `Totals 172,960 − 166,160 = Closing 6,800`
+  reconciling on screen. The printed sheet was verified the same way against
+  three real parties in both locales — arithmetic reconciling
+  (`26,600 − 16,266 = 10,334`, and with an opening of `−50`,
+  `12,352 − 1,852 − 50 = 10,450`), the filter round trip landing back on the
+  statement tab it came from, `?rates=1` correctly *not* reaching the paper,
+  signed-out → `/login`, unknown party → 404, and the invoice print pages still
+  200 after their new guard.
+
+**One thing real data corrected.** The running balance *can* go negative:
+`postCreditEntry`'s non-negative guard is bypassable via `allowNegative` and
+credit notes use it, so a live statement runs 5,600 → 0 → −560 → 0 across an
+invoice, its payment, a credit note and the refund. That is faithful to the
+ledger and is rendered as it stands — the balance is an obligation magnitude and
+is never negated for display, but it is not clamped either.
+
+## 22. Settlements between third parties (implemented)
+
+`PartySettlement` + `modules/banking/settlements.ts`. Moving an obligation from
+one party to another (**حوالة**) and netting one party's receivable against its
+own payable (**مقاصة**) are the same operation, so there is **no kind enum**:
+the two legs say what happened, and same-party netting is simply the case where
+both name the same party.
+
+**The invariant.** Measure each leg by its effect on our net position —
+
+```
+effect = direction === RECEIVABLE ? amountDelta : −amountDelta
+```
+
+A settlement requires `effect(from) + effect(to) === 0` in base: the `from` leg
+costs us, the `to` leg gains. Without it this screen is a way to write off a
+debt and call it a transfer. `positionEffect` and `legDelta` are exported pure
+functions with their own tests, for the same reason `splitDebitCredit` is: an
+inverted sign balances arithmetically while meaning the opposite.
+
+Because `legDelta` *derives* each delta from its side, the invariant holds by
+construction and no user input can violate it. The runtime check in
+`createPartySettlement` is therefore an **assertion against a future refactor**,
+not a validation of the form — the code says so, and
+`tests/banking/settlements.test.ts` is what actually proves the property.
+
+- **No cash.** Both legs post with `cashTxnId: null`. No `AccountTransaction` is
+  written and no bank account is touched — the money, if it moved at all, moved
+  between two other people.
+- **`allowNegative` stays off on both legs**, so a settlement can never take a
+  position past zero: you cannot hand over more than a party owes you. The
+  costing leg posts first, so an over-settlement aborts before anything is
+  credited, and the whole thing is one transaction.
+- **Cross-currency** takes the rate the *parties agreed*; each leg still freezes
+  its own base value at the day's **book** rate, per the Phase 3.5 contract for
+  `amountDeltaBase`. When those disagree the legs don't balance in base, and
+  that gap is stored as `fxDifferenceBase`. It is **not** a realized gain like
+  `PaymentAllocation.fxGainLossBase` — no cash moved and nothing was realized —
+  which is why it has its own name and its own copy on the detail page. Always
+  exactly 0 for a same-currency settlement, and the service refuses to post if
+  it isn't.
+- **Guarded no-op:** same party *and* same currency *and* same direction. Note
+  that same party alone is fine — that is the netting case, supported on purpose,
+  which is the opposite of `createTransfer`'s `SAME_ACCOUNT` rule.
+- **Permission:** `banking:settle`, new. Distinct from `banking:transfer`, which
+  moves our own cash. Reading the list is `banking:read` like the rest of the
+  الآجل ledger.
+- **On the statement**, a settlement is one row per party with a link to the
+  document. This cost exactly one arm in `resolveRefs` — which is what the
+  "unknown `sourceType` degrades to a linkless row" note in §21 was written for.
+- **Verification:** 14 tests covering the three business cases (customer pays our
+  vendor, debt moved to a third party, same-party netting), the refusals, and
+  the cross-currency arithmetic — a hand-computed `fxDifferenceBase` of −104 on
+  1,000 USD → 3,600 AED at book rates 5 and 1.36. Rendered against the real
+  database by writing one settlement in, checking the list, detail and statement
+  pages, then rolling it back and confirming both balances returned to their
+  exact prior values.
+
+**Deferred: reversal.** `AccountTransfer` has `reversalOf`/`reversedBy`; a
+settlement has neither, so a mistake currently needs a compensating settlement in
+the opposite direction. See `docs/gaps.md`.
+
 ## 19. Open / upcoming decisions
 
 - **Reporting / analytics module** — not built. Now **unblocked** (all operational modules exist); the dashboard uses on-the-fly grouped queries, and the open question is when hot reports justify materialized views. This is the next major build.

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { guardPage } from "@/lib/rbac/guard";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getPrintableInvoice } from "@/modules/invoices/queries";
@@ -12,6 +13,7 @@ export default async function InvoicePrintPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await guardPage("invoices:read");
   const { id } = await params;
   const data = await getPrintableInvoice(id);
   if (!data || data.invoice.direction !== "SALE") notFound();

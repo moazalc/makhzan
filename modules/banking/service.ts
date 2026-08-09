@@ -57,7 +57,12 @@ export class BankError extends Error {
       | "PAYSLIP_EXISTS"
       | "PAYSLIP_HAS_PAYMENTS"
       | "OVER_DEDUCTION"
-      | "NOTHING_TO_PAY",
+      | "NOTHING_TO_PAY"
+      // --- settlements between third parties (settlements.ts) ---
+      | "PARTY_NOT_FOUND"
+      | "INVALID_AMOUNT"
+      | "SETTLEMENT_NO_OP"
+      | "SETTLEMENT_UNBALANCED",
   ) {
     super(code);
     this.name = "BankError";

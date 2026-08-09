@@ -15,6 +15,11 @@ import { describe, expect, it } from "vitest";
 // ---------------------------------------------------------------------------
 
 const APP_DIR = path.resolve(import.meta.dirname, "../../app/(app)");
+// Printable documents are held to the same contract. They sit outside (app) —
+// no chrome, no sidebar — but a permission denial there renders the same
+// unhelpful "try again" page, and a print URL is exactly the kind of link that
+// gets forwarded to someone who cannot open it.
+const PRINT_DIR = path.resolve(import.meta.dirname, "../../app/(print)");
 
 // Pages every signed-in user may see, so there is nothing to gate.
 const EXEMPT = new Set([
@@ -34,15 +39,28 @@ function pagesUnder(dir: string, prefix = ""): string[] {
 }
 
 describe("guardPage coverage", () => {
-  const pages = pagesUnder(APP_DIR);
+  const appPages = pagesUnder(APP_DIR);
+  // Keyed by the route group so a failure names which sweep found it.
+  const pages: [label: string, dir: string, page: string][] = [
+    ...appPages.map((page): [string, string, string] => ["(app)", APP_DIR, page]),
+    ...pagesUnder(PRINT_DIR).map((page): [string, string, string] => [
+      "(print)",
+      PRINT_DIR,
+      page,
+    ]),
+  ];
 
   it("finds the app's pages at all (guards against a silently empty sweep)", () => {
-    expect(pages.length).toBeGreaterThan(50);
+    expect(appPages.length).toBeGreaterThan(50);
   });
 
-  it.each(pages)("%s gates itself with guardPage", (page) => {
-    if (EXEMPT.has(page)) return;
-    const source = fs.readFileSync(path.join(APP_DIR, page), "utf8");
+  it("finds the printable documents too", () => {
+    expect(pages.filter(([group]) => group === "(print)").length).toBeGreaterThan(0);
+  });
+
+  it.each(pages)("%s/%s gates itself with guardPage", (_group, dir, page) => {
+    if (dir === APP_DIR && EXEMPT.has(page)) return;
+    const source = fs.readFileSync(path.join(dir, page), "utf8");
     expect(source).toContain("await guardPage(");
   });
 
@@ -50,8 +68,8 @@ describe("guardPage coverage", () => {
     const { PERMISSION_KEYS } = await import("@/lib/rbac/permissions");
     const known = new Set<string>(PERMISSION_KEYS);
 
-    for (const page of pages) {
-      const source = fs.readFileSync(path.join(APP_DIR, page), "utf8");
+    for (const [, dir, page] of pages) {
+      const source = fs.readFileSync(path.join(dir, page), "utf8");
       for (const call of source.matchAll(/await guardPage\(([^)]*)\)/g)) {
         for (const literal of call[1].matchAll(/"([^"]+)"/g)) {
           expect(known, `${page} → ${literal[1]}`).toContain(literal[1]);
@@ -61,6 +79,6 @@ describe("guardPage coverage", () => {
   });
 
   it("keeps the exempt list honest — every exempt page still exists", () => {
-    for (const page of EXEMPT) expect(pages).toContain(page);
+    for (const page of EXEMPT) expect(appPages).toContain(page);
   });
 });

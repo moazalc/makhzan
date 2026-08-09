@@ -35,6 +35,9 @@ export const PERMISSIONS = {
   "banking:update": "Edit bank accounts",
   "banking:archive": "Archive bank accounts",
   "banking:transfer": "Transfer money between accounts",
+  // Separate from banking:transfer — that moves cash between our own accounts;
+  // this moves an obligation between two counterparties and touches no cash.
+  "banking:settle": "Settle obligations between third parties (حوالة / مقاصة)",
   "expenses:manage": "Record expenses and manage expense categories",
   "salaries:manage": "Record salary payments",
   "loans:manage": "Record and repay loans",

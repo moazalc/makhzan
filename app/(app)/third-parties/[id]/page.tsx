@@ -4,7 +4,13 @@ import { Pencil } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { countryName } from "@/lib/countries";
-import { getThirdPartyById } from "@/modules/third-parties/queries";
+import { getThirdPartyById, getStatement } from "@/modules/third-parties/queries";
+import {
+  parseStatementUrl,
+  statementQuery,
+} from "@/modules/third-parties/statement-params";
+import { PartyStatementView } from "@/modules/third-parties/components/party-statement";
+import { StatementToolbar } from "@/modules/third-parties/components/statement-toolbar";
 import {
   archiveThirdPartyAction,
   restoreThirdPartyAction,
@@ -15,7 +21,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmAction } from "@/components/ui/confirm-action";
-import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import {
+  Page,
+  PageHeader,
+  PageRef,
+  PageTab,
+  PageTabs,
+} from "@/components/layout/page";
 import {
   DetailColumns,
   DetailGrid,
@@ -29,23 +41,39 @@ import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ThirdPartyDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await guardPage("third-parties:read");
   const { id } = await params;
+  const raw = await searchParams;
   const record = await getThirdPartyById(id);
   if (!record) notFound();
 
   const user = await getCurrentUser();
   const canEdit = can(user, "third-parties:update");
   const canArchive = can(user, "third-parties:archive");
+  // The statement is credit-ledger data, so it needs banking:read. The service
+  // enforces it too; this decides whether the tab is offered and, crucially,
+  // whether the fetch runs at all — `?tab=statement` is user-typable, and
+  // without this a third-parties-only viewer would trip the service's throw
+  // instead of just seeing the details tab.
+  const canReadCredit = can(user, "banking:read");
+  const tab = raw.tab === "statement" && canReadCredit ? "statement" : "details";
 
   const locale = await getLocale();
   const dict = await getDictionary(locale);
   const t = dict.thirdParties;
   const displayName = record.displayName ?? record.name;
   const archived = record.status === "ARCHIVED";
+
+  // Parsed by the shared reader, which the export loader and the print route
+  // also use — the three must agree on what a given URL means.
+  const url = parseStatementUrl(raw);
+  const statement =
+    tab === "statement" ? await getStatement(statementQuery(record.id, url)) : null;
 
   return (
     // No summary strip: a third party carries no figures worth a KPI band, and
@@ -97,6 +125,38 @@ export default async function ThirdPartyDetailPage({
         }
       />
 
+      {/* Only offered when there is a second thing to look at. A viewer without
+          banking:read sees the details page exactly as it was. */}
+      {canReadCredit && (
+        <PageTabs>
+          <PageTab href={`/third-parties/${record.id}`} active={tab === "details"}>
+            {t.tabs.details}
+          </PageTab>
+          <PageTab
+            href={`/third-parties/${record.id}?tab=statement`}
+            active={tab === "statement"}
+          >
+            {t.tabs.statement}
+          </PageTab>
+        </PageTabs>
+      )}
+
+      {statement ? (
+        <div className="space-y-6">
+          <StatementToolbar
+            partyId={record.id}
+            url={url}
+            currencies={statement.currencies}
+            labels={t.statement.toolbar}
+          />
+          <PartyStatementView
+            statement={statement}
+            showRates={url.showRates}
+            locale={locale}
+            dict={dict}
+          />
+        </div>
+      ) : (
       <DetailColumns
         main={
           <>
@@ -171,6 +231,7 @@ export default async function ThirdPartyDetailPage({
           <EntityActivity entityType="ThirdParty" entityId={record.id} />
         }
       />
+      )}
     </Page>
   );
 }

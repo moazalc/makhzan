@@ -10,6 +10,8 @@ import {
   accountFormToRaw,
   transferInputSchema,
   transferFormToRaw,
+  partySettlementInputSchema,
+  partySettlementFormToRaw,
   expenseInputSchema,
   expenseFormToRaw,
   expensePaymentInputSchema,
@@ -55,6 +57,7 @@ import {
   reverseLoan,
   BankError,
 } from "./service";
+import { createPartySettlement } from "./settlements";
 
 export type FormState = { errors?: Record<string, string[]> };
 // Dialog ops return `ok` so the client can close + toast. `created` carries the
@@ -160,6 +163,36 @@ export async function createTransferAction(
   revalidatePath("/banking");
   revalidatePath("/banking/transfers");
   redirect("/banking/transfers");
+}
+
+// --- Settlement between third parties (حوالة / مقاصة) ------------------------
+
+export async function createPartySettlementAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const parsed = partySettlementInputSchema.safeParse(
+    partySettlementFormToRaw(formData),
+  );
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  let id: string;
+  try {
+    const settlement = await createPartySettlement(parsed.data);
+    id = settlement.id;
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
+    throw error;
+  }
+
+  // Both parties' statements change, and neither id is known to the router, so
+  // the third-party detail segment is revalidated wholesale.
+  revalidatePath("/banking/settlements");
+  revalidatePath("/banking/credit");
+  revalidatePath("/third-parties/[id]", "page");
+  redirect(`/banking/settlements/${id}`);
 }
 
 // Reverse a transfer by posting its mirror. On a domain error (already reversed,
