@@ -1,4 +1,4 @@
-import { AddressLines, DocumentSheet } from "@/components/document/document-sheet";
+import { DocumentSheet, PartyBlock } from "@/components/document/document-sheet";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
 import { formatMoney, formatNumber } from "@/lib/format";
@@ -47,7 +47,8 @@ export function StatementDocument({
   const bounded = statement.from !== null;
 
   return (
-    <DocumentSheet>
+    // A statement is the one document here that routinely runs past one sheet.
+    <DocumentSheet flow>
       <DocumentHeader
         org={org}
         title={t.title}
@@ -64,12 +65,13 @@ export function StatementDocument({
           only metadata is the period, and that is already the subtitle beside
           the title. Printing it twice on the same sheet reads as an error. */}
       <section className="py-5">
-        <p className="mb-1 text-[8pt] font-semibold uppercase tracking-wider text-neutral-500">
-          {t.print.statementFor}
-        </p>
-        <p className="font-semibold">{party.displayName ?? party.name}</p>
-        <p className="font-mono text-[9pt] text-neutral-600">{party.code}</p>
-        <AddressLines party={party} locale={locale} />
+        <PartyBlock
+          label={t.print.statementFor}
+          name={party.displayName ?? party.name}
+          code={party.code}
+          party={party}
+          locale={locale}
+        />
       </section>
 
       {statement.blocks.length === 0 ? (
@@ -174,10 +176,13 @@ function BlockTable({
               </tr>
             ))
           )}
-        </tbody>
-        <tfoot>
-          {/* Reconciles with the closing balance by construction:
-              closing = opening + every delta above. */}
+          {/* The totals are the LAST ROWS OF THE BODY, not a <tfoot>.
+              A browser repeats a <tfoot> on every page, and a "Closing balance"
+              printed at the foot of page 1 — where the rows above it are only
+              part of the period — states something untrue. Here they appear
+              once, at the end, still inside the table and still aligned to its
+              columns. They reconcile by construction: closing = opening + every
+              delta above. */}
           <tr className="border-t border-neutral-400">
             <td colSpan={3} className="py-1 text-neutral-600">
               {t.totals}
@@ -196,7 +201,7 @@ function BlockTable({
             </td>
             <td className="py-1 text-end tabular-nums">{money(block.closing)}</td>
           </tr>
-        </tfoot>
+        </tbody>
       </table>
     </section>
   );

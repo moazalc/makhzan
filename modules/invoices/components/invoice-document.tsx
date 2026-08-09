@@ -1,3 +1,10 @@
+import {
+  DocumentMeta as Meta,
+  DocumentSheet,
+  PartyBlock,
+} from "@/components/document/document-sheet";
+import { DocumentFooter } from "@/components/document/document-footer";
+import { DocumentHeader } from "@/components/document/document-header";
 import { formatMoney } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
@@ -112,49 +119,40 @@ export function InvoiceDocument({
   );
 
   return (
-    <article className="doc-sheet mx-auto flex min-h-[297mm] w-[210mm] flex-col bg-white p-[14mm] text-[10pt] leading-relaxed text-black">
-      {/* ── Letterhead ─────────────────────────────────────────────── */}
-      <header className="flex items-start justify-between gap-8 border-b-2 border-black pb-4">
-        <div>
-          <h1 className="text-[16pt] font-bold leading-tight">{org?.name ?? "—"}</h1>
-          {org?.legalName && <p className="text-[9pt]">{org.legalName}</p>}
-          <AddressBlock party={org} />
-          {org?.taxId && (
-            <p className="text-[9pt]">
-              {t.taxId}: {org.taxId}
-            </p>
-          )}
-        </div>
-        <div className="shrink-0 text-end">
-          <h2 className="text-[18pt] font-bold uppercase tracking-wide">
-            {isCreditNote
-              ? isPurchase
-                ? dict.invoices.creditNote.titlePurchase
-                : dict.invoices.creditNote.title
-              : isPurchase
-                ? t.titleVendor
-                : t.titleSale}
-          </h2>
-          <p className="font-mono text-[11pt]">{docNumber}</p>
-          {/* An unvalidated document must never read as a real one. */}
-          {invoice.status === "DRAFT" && (
+    <DocumentSheet>
+      <DocumentHeader
+        org={org}
+        title={
+          isCreditNote
+            ? isPurchase
+              ? dict.invoices.creditNote.titlePurchase
+              : dict.invoices.creditNote.title
+            : isPurchase
+              ? t.titleVendor
+              : t.titleSale
+        }
+        reference={docNumber}
+        // An unvalidated document must never read as a real one.
+        badge={
+          invoice.status === "DRAFT" ? (
             <p className="mt-1 inline-block border border-black px-2 py-0.5 text-[9pt] font-semibold uppercase">
               {t.draft}
             </p>
-          )}
-        </div>
-      </header>
+          ) : undefined
+        }
+        taxIdLabel={t.taxId}
+        locale={locale}
+      />
 
       {/* ── Parties + meta ─────────────────────────────────────────── */}
       <section className="flex justify-between gap-8 py-5">
-        <div>
-          <p className="mb-1 text-[8pt] font-semibold uppercase tracking-wider text-neutral-500">
-            {isPurchase ? t.from : t.billTo}
-          </p>
-          <p className="font-semibold">{customer.name}</p>
-          <p className="font-mono text-[9pt] text-neutral-600">{customer.code}</p>
-          <AddressBlock party={customer} />
-        </div>
+        <PartyBlock
+          label={isPurchase ? t.from : t.billTo}
+          name={customer.name}
+          code={customer.code}
+          party={customer}
+          locale={locale}
+        />
 
         <table className="h-fit shrink-0 text-[9pt]">
           <tbody>
@@ -243,33 +241,8 @@ export function InvoiceDocument({
         </section>
       )}
 
-      {/* mt-auto pins the footer to the bottom of the sheet, not the content. */}
-      <footer className="mt-auto pt-8 text-center text-[8pt] text-neutral-500">
-        <p>{[org?.email, org?.phone, org?.website].filter(Boolean).join("  ·  ")}</p>
-      </footer>
-    </article>
-  );
-}
-
-function AddressBlock({ party }: { party: Org | Party | null }) {
-  if (!party) return null;
-  const cityLine = [party.city, party.state, party.postalCode].filter(Boolean).join(", ");
-  const lines = [party.addressLine1, party.addressLine2, cityLine, party.country].filter(Boolean);
-  return (
-    <div className="text-[9pt] text-neutral-700">
-      {lines.map((l, i) => (
-        <p key={i}>{l}</p>
-      ))}
-    </div>
-  );
-}
-
-function Meta({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <tr>
-      <td className="pe-4 py-0.5 text-neutral-500">{label}</td>
-      <td className={`py-0.5 text-end${mono ? " font-mono" : ""}`}>{value}</td>
-    </tr>
+      <DocumentFooter org={org} />
+    </DocumentSheet>
   );
 }
 

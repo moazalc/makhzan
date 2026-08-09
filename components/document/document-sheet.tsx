@@ -6,10 +6,17 @@
  * `Decimal` ever crossing to the client; logical CSS properties (`text-start`,
  * `pe-*`) so one stylesheet serves both ar and en.
  *
+ * What lives here is what has more than one caller. `line-items-table` and
+ * `totals-block` from spec §6.2 do not: the invoice's line table and the stock
+ * document's disagree on their columns, and one of them carries no money at
+ * all, so a "generic" line table extracted from those two would be an interface
+ * invented rather than observed. Same for the signature block, which the stock
+ * document alone uses. See docs/gaps.md.
+ *
  * Scope note: the `@page` rules still live in `app/(print)/layout.tsx` and are
  * A4 for every document. Moving them in here so size can vary per document is
- * what A5 receipts will need — it buys the statement nothing, so it waits for
- * the document that actually has a different size.
+ * what A5 receipts will need — with one size in use it would be a prop nothing
+ * ever passes.
  */
 
 import { countryName } from "@/lib/countries";
@@ -34,10 +41,25 @@ export type DocumentParty = {
  * One A4 sheet. `min-h` holds the page open on screen so a short document still
  * looks like paper; the print rules in the layout release it so a long one
  * flows onto as many pages as it needs.
+ *
+ * `flow` marks a document that can legitimately run past one page. It drops the
+ * flex column when printing, because Gecko fragments a multi-page flex container
+ * badly and leaves a trailing blank sheet — measured, not guessed. The cost is
+ * that the footer no longer pins to the bottom, which only matters on a
+ * document short enough to have empty space, which by definition is not one
+ * that needed `flow`.
  */
-export function DocumentSheet({ children }: { children: React.ReactNode }) {
+export function DocumentSheet({
+  flow,
+  children,
+}: {
+  flow?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <article className="doc-sheet mx-auto flex min-h-[297mm] w-[210mm] flex-col bg-white p-[14mm] text-[10pt] leading-relaxed text-black">
+    <article
+      className={`doc-sheet${flow ? " doc-sheet-flow" : ""} mx-auto flex min-h-[297mm] w-[210mm] flex-col bg-white p-[14mm] text-[10pt] leading-relaxed text-black`}
+    >
       {children}
     </article>
   );
@@ -67,5 +89,57 @@ export function AddressLines({
         <p key={index}>{line}</p>
       ))}
     </div>
+  );
+}
+
+/**
+ * The party a document is addressed to or from, under its own label — "Bill to"
+ * on an invoice, "Received from" on a goods receipt, "Statement for" on a
+ * statement. The label is what makes an address block mean something.
+ */
+export function PartyBlock({
+  label,
+  name,
+  code,
+  party,
+  locale,
+}: {
+  label: string;
+  name: string;
+  code?: string | null;
+  party: Partial<DocumentParty> | null;
+  locale?: Locale;
+}) {
+  return (
+    <div>
+      <p className="mb-1 text-[8pt] font-semibold uppercase tracking-wider text-neutral-500">
+        {label}
+      </p>
+      <p className="font-semibold">{name}</p>
+      {code && <p className="font-mono text-[9pt] text-neutral-600">{code}</p>}
+      <AddressLines party={party} locale={locale} />
+    </div>
+  );
+}
+
+/**
+ * A label/value pair in a document's meta table — the small right-hand block of
+ * dates and references beside the party. Renders a `<tr>`, so it belongs inside
+ * a `<tbody>`.
+ */
+export function DocumentMeta({
+  label,
+  value,
+  mono,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+}) {
+  return (
+    <tr>
+      <td className="pe-4 py-0.5 text-neutral-500">{label}</td>
+      <td className={`py-0.5 text-end${mono ? " font-mono" : ""}`}>{value}</td>
+    </tr>
   );
 }

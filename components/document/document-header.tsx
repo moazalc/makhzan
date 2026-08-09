@@ -15,6 +15,7 @@ import { AddressLines, type DocumentParty } from "./document-sheet";
 export function DocumentHeader({
   org,
   title,
+  reference,
   subtitle,
   badge,
   taxIdLabel,
@@ -22,6 +23,9 @@ export function DocumentHeader({
 }: {
   org: Partial<DocumentParty> | null;
   title: string;
+  /** The document's number, set in mono — an invoice ref, a delivery ref. */
+  reference?: string | null;
+  /** Prose under the title instead of a number — a statement's period. */
   subtitle?: string | null;
   badge?: React.ReactNode;
   taxIdLabel: string;
@@ -41,6 +45,7 @@ export function DocumentHeader({
       </div>
       <div className="shrink-0 text-end">
         <h2 className="text-[18pt] font-bold uppercase tracking-wide">{title}</h2>
+        {reference && <p className="font-mono text-[11pt]">{reference}</p>}
         {subtitle && <p className="text-[10pt]">{subtitle}</p>}
         {badge}
       </div>

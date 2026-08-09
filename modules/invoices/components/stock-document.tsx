@@ -1,3 +1,10 @@
+import {
+  DocumentMeta as Meta,
+  DocumentSheet,
+  PartyBlock,
+} from "@/components/document/document-sheet";
+import { DocumentFooter } from "@/components/document/document-footer";
+import { DocumentHeader } from "@/components/document/document-header";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { PrintableStockDoc } from "../service";
@@ -47,37 +54,24 @@ export function StockDocument({
   const totalQty = doc.lines.reduce((s, l) => s + Number(l.quantity), 0);
 
   return (
-    <article className="doc-sheet mx-auto flex min-h-[297mm] w-[210mm] flex-col bg-white p-[14mm] text-[10pt] leading-relaxed text-black">
-      {/* ── Letterhead ─────────────────────────────────────────────── */}
-      <header className="flex items-start justify-between gap-8 border-b-2 border-black pb-4">
-        <div>
-          <h1 className="text-[16pt] font-bold leading-tight">{org?.name ?? "—"}</h1>
-          {org?.legalName && <p className="text-[9pt]">{org.legalName}</p>}
-          <AddressBlock party={org} />
-          {org?.taxId && (
-            <p className="text-[9pt]">
-              {t.taxId}: {org.taxId}
-            </p>
-          )}
-        </div>
-        <div className="shrink-0 text-end">
-          <h2 className="text-[18pt] font-bold uppercase tracking-wide">
-            {isReceipt ? t.titleReceipt : t.titleDelivery}
-          </h2>
-          <p className="font-mono text-[11pt]">{doc.ref}</p>
-        </div>
-      </header>
+    <DocumentSheet>
+      <DocumentHeader
+        org={org}
+        title={isReceipt ? t.titleReceipt : t.titleDelivery}
+        reference={doc.ref}
+        taxIdLabel={t.taxId}
+        locale={locale}
+      />
 
       {/* ── Party + meta ───────────────────────────────────────────── */}
       <section className="flex justify-between gap-8 py-5">
-        <div>
-          <p className="mb-1 text-[8pt] font-semibold uppercase tracking-wider text-neutral-500">
-            {isReceipt ? t.receivedFrom : t.deliverTo}
-          </p>
-          <p className="font-semibold">{doc.party.name}</p>
-          <p className="font-mono text-[9pt] text-neutral-600">{doc.party.code}</p>
-          <AddressBlock party={doc.party} />
-        </div>
+        <PartyBlock
+          label={isReceipt ? t.receivedFrom : t.deliverTo}
+          name={doc.party.name}
+          code={doc.party.code}
+          party={doc.party}
+          locale={locale}
+        />
 
         <table className="h-fit shrink-0 text-[9pt]">
           <tbody>
@@ -135,10 +129,8 @@ export function StockDocument({
         <SignatureLine label={t.date} />
       </section>
 
-      <footer className="mt-auto pt-8 text-center text-[8pt] text-neutral-500">
-        <p>{[org?.email, org?.phone, org?.website].filter(Boolean).join("  ·  ")}</p>
-      </footer>
-    </article>
+      <DocumentFooter org={org} />
+    </DocumentSheet>
   );
 }
 
@@ -151,28 +143,3 @@ function SignatureLine({ label }: { label: string }) {
   );
 }
 
-function AddressBlock({
-  party,
-}: {
-  party: Org | PrintableStockDoc["party"] | null;
-}) {
-  if (!party) return null;
-  const cityLine = [party.city, party.state, party.postalCode].filter(Boolean).join(", ");
-  const lines = [party.addressLine1, party.addressLine2, cityLine, party.country].filter(Boolean);
-  return (
-    <div className="text-[9pt] text-neutral-700">
-      {lines.map((l, i) => (
-        <p key={i}>{l}</p>
-      ))}
-    </div>
-  );
-}
-
-function Meta({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <tr>
-      <td className="pe-4 py-0.5 text-neutral-500">{label}</td>
-      <td className={`py-0.5 text-end${mono ? " font-mono" : ""}`}>{value}</td>
-    </tr>
-  );
-}
