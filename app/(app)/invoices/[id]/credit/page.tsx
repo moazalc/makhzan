@@ -7,7 +7,7 @@ import {
   getWarehouseStockForProducts,
 } from "@/modules/invoices/queries";
 import { CreditNoteBuilder } from "@/modules/invoices/components/credit-note-builder";
-import { Page, PageHeader } from "@/components/layout/page";
+import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 // Raise a credit note against a customer invoice.
@@ -38,12 +38,9 @@ export default async function CreditCustomerInvoicePage({
 
   return (
     <Page width="full">
-      <PageHeader
-        title={t.title}
-        subtitle={`{t.subtitle} · {invoice.number ?? invoice.ref} · {invoice.customer.name}`}
-      />
 
       <CreditNoteBuilder
+        heading={{ title: t.title, subtitle: `{t.subtitle} · {invoice.number ?? invoice.ref} · {invoice.customer.name}` }}
         invoiceId={invoice.id}
         direction="SALE"
         currency={invoice.currency}

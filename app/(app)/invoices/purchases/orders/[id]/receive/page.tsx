@@ -12,7 +12,7 @@ import {
   ReceiptBuilder,
   type ReceiptProduct,
 } from "@/modules/invoices/components/receipt-builder";
-import { Page, PageHeader } from "@/components/layout/page";
+import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ReceivePurchaseOrderPage({
@@ -74,16 +74,15 @@ export default async function ReceivePurchaseOrderPage({
 
   return (
     <Page>
-      <PageHeader
-        title=
-          <>
-            {t.title} · {order.ref}
-          </>
-        
-        subtitle={t.subtitle}
-      />
-
       <ReceiptBuilder
+        heading={{
+          title: (
+            <>
+              {t.title} · {order.ref}
+            </>
+          ),
+          subtitle: t.subtitle,
+        }}
         orderId={order.id}
         products={products}
         warehouses={warehouses}

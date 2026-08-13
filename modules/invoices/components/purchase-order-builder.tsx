@@ -4,6 +4,7 @@ import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2, Search, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
+import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
@@ -21,9 +22,11 @@ import {
   updatePurchaseOrderAction,
   updateVendorInvoiceAction,
   searchPurchasableProductsAction,
+  getPriceHistoryAction,
   type FormState,
 } from "../actions";
 import type { EditTarget } from "./order-builder";
+import { PriceHistoryTooltip, type PriceHistoryEntry } from "./price-history-tooltip";
 
 export type VendorOption = { id: string; code: string; name: string; currency: string };
 
@@ -61,6 +64,7 @@ function lineTotal(l: Line, docDiscountPct: number): number {
 // "last order" banner and no availability math; the line prefills from cost, not
 // sell price. Shared logic (search/line math) lives in the service layer.
 export function PurchaseOrderBuilder({
+  heading,
   vendors,
   initialProducts,
   initialTotal,
@@ -71,6 +75,8 @@ export function PurchaseOrderBuilder({
   edit,
   extraProducts = [],
 }: {
+  /** Page title + crumbs. The builder renders the header itself — see PageHeading. */
+  heading: PageHeading;
   vendors: VendorOption[];
   initialProducts: PurchaseProduct[];
   initialTotal: number;
@@ -152,6 +158,43 @@ export function PurchaseOrderBuilder({
       });
   }, [query, page]);
 
+  // --- What this vendor last charged, per product on screen ------------------
+  // Scoped to the vendor, mirroring the sales side: what a different supplier
+  // wanted for the same part is a different question. One request per (vendor,
+  // picker page). See OrderBuilder for the full note.
+  const [priceHistory, setPriceHistory] = useState<
+    Record<string, PriceHistoryEntry[]> | undefined
+  >(undefined);
+  const pageIds = useMemo(() => products.map((p) => p.id).join(","), [products]);
+  useEffect(() => {
+    if (!vendorId || !pageIds) {
+      setPriceHistory(undefined);
+      return;
+    }
+    let active = true;
+    getPriceHistoryAction({
+      partyId: vendorId,
+      productIds: pageIds.split(","),
+      direction: "PURCHASE",
+    })
+      .then((h) => {
+        if (active) setPriceHistory(h);
+      })
+      .catch(() => {
+        if (active) setPriceHistory(undefined);
+      });
+    return () => {
+      active = false;
+    };
+  }, [vendorId, pageIds]);
+
+  const historyLabels = {
+    trigger: t.priceHistoryInfo,
+    title: t.priceHistoryTitle,
+    empty: t.noPriceHistory,
+    was: t.priceWas,
+  };
+
   // The vendor's currency is a SUGGESTION, not a lock — see OrderBuilder.
   const suggested = vendors.find((v) => v.id === vendorId)?.currency ?? baseCurrency;
   const currency = currencyOverride ?? suggested;
@@ -231,6 +274,41 @@ export function PurchaseOrderBuilder({
   return (
     <form action={formAction} className="space-y-8">
       <input type="hidden" name="payload" value={payload} />
+
+      {/* Header rendered here, not by the page — its buttons read this
+          component's `canSubmit`/`pending`. See OrderBuilder. */}
+      <PageHeader
+        {...heading}
+        meta={
+          lines.length > 0 ? (
+            <p className="text-sm tabular-nums text-muted-foreground">
+              {t.total}:{" "}
+              <span className="font-medium text-foreground">
+                {formatMoney(grandTotal, currency, locale)}
+              </span>
+            </p>
+          ) : (
+            heading.meta
+          )
+        }
+        actions={
+          <PageActions
+            secondary={
+              <Link
+                href={edit?.backHref ?? "/invoices/purchases/orders"}
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
+                {dict.common.cancel}
+              </Link>
+            }
+            primary={
+              <Button type="submit" disabled={!canSubmit || pending}>
+                {edit ? t.saveChanges : t.submit}
+              </Button>
+            }
+          />
+        }
+      />
       {edit && <input type="hidden" name="documentId" value={edit.id} />}
 
       {formError && (
@@ -276,6 +354,13 @@ export function PurchaseOrderBuilder({
           onValueChange={setExchangeRate}
           error={err("exchangeRate")}
         />
+      </div>
+
+      {/* Note sits with the other document-level fields, above the lines and the
+          picker — at the bottom nobody scrolled far enough to see it. */}
+      <div className="max-w-xl space-y-2">
+        <Label htmlFor="po-note">{t.note}</Label>
+        <Textarea id="po-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
       </div>
 
       {/* Selected lines */}
@@ -424,9 +509,10 @@ export function PurchaseOrderBuilder({
           )}
         </div>
 
-        <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
+        {/* Capped and scrolled internally, sticky header — see OrderBuilder. */}
+        <div className="max-h-96 overflow-auto rounded-lg ring-1 ring-foreground/10">
           <table className="w-full text-sm">
-            <thead className="bg-muted/80 text-muted-foreground">
+            <thead className="sticky top-0 z-10 bg-muted/80 text-muted-foreground backdrop-blur">
               <tr>
                 <th className="px-3 py-2 text-start font-medium">{pc.ref}</th>
                 <th className="px-3 py-2 text-start font-medium">{pc.label}</th>
@@ -460,8 +546,18 @@ export function PurchaseOrderBuilder({
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">{p.manufacturer ?? "—"}</td>
                     <td className="px-3 py-2 text-muted-foreground">{p.carName ?? "—"}</td>
+                    {/* Moving-average cost, with the ⓘ showing what this vendor
+                        actually charged on the last few invoices. */}
                     <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
-                      {formatMoney(p.costPriceBase, baseCurrency, locale)}
+                      <span className="inline-flex items-center justify-end gap-1.5">
+                        {formatMoney(p.costPriceBase, baseCurrency, locale)}
+                        <PriceHistoryTooltip
+                          entries={priceHistory?.[p.id] ?? (priceHistory ? [] : undefined)}
+                          locale={locale}
+                          labels={historyLabels}
+                          hrefFor={(id) => `/invoices/purchases/${id}`}
+                        />
+                      </span>
                     </td>
                     <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
                       {p.onHand} <span className="text-xs">{unitLabel(p.unit)}</span>
@@ -539,23 +635,6 @@ export function PurchaseOrderBuilder({
         </div>
       </section>
 
-      <div className="flex gap-3">
-        <Button type="submit" disabled={!canSubmit || pending}>
-          {edit ? t.saveChanges : t.submit}
-        </Button>
-        <Link
-          href={edit?.backHref ?? "/invoices/purchases/orders"}
-          className={cn(buttonVariants({ variant: "outline" }))}
-        >
-          {dict.common.cancel}
-        </Link>
-      </div>
-
-      {/* Note lives at the end — optional context for the whole order. */}
-      <div className="max-w-xl space-y-2">
-        <Label htmlFor="po-note">{t.note}</Label>
-        <Textarea id="po-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
-      </div>
     </form>
   );
 }

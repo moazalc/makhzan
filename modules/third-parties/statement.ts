@@ -425,6 +425,40 @@ export async function getPartyStatement(
 }
 
 /**
+ * Where this party stands RIGHT NOW — the summary shown on the details tab.
+ *
+ * Reads the live `CreditBalance` rows rather than building a statement: the
+ * details tab wants one question answered ("what is outstanding?"), and running
+ * the full ledger scan, ref resolution and running-balance accumulation to get
+ * it would be paying for a document nobody asked for. The two agree by
+ * construction — `CreditBalance` is the denormalized sum of the same entries a
+ * statement with `from = null, to = today` accumulates.
+ *
+ * Settled buckets are dropped: a zero position is not something to report on a
+ * summary panel. The statement tab still shows them, because there the period's
+ * movements are the point.
+ *
+ * Same `banking:read` gate as the statement — this IS credit-ledger data, and
+ * callers must gate the CALL too, not just the rendering, or a third-parties-only
+ * viewer trips the throw on a page they are entitled to see.
+ */
+export async function getPartyPositions(partyId: string): Promise<StatementSummary> {
+  await enforce("banking:read");
+  const rows = await prisma.creditBalance.findMany({
+    where: { counterpartyId: partyId, balance: { not: 0 } },
+    select: { currency: true, direction: true, balance: true },
+  });
+  const positions = rows
+    .map((row) => ({ currency: row.currency, direction: row.direction, closing: row.balance }))
+    .sort(
+      (a, b) =>
+        (a.direction === b.direction ? 0 : a.direction === "RECEIVABLE" ? -1 : 1) ||
+        a.currency.localeCompare(b.currency),
+    );
+  return buildSummary(positions, new Date());
+}
+
+/**
  * Everything the printed statement needs, in one round trip: the statement
  * itself, the party it is addressed to, and the letterhead.
  *
@@ -466,15 +500,26 @@ export async function getStatementForPrint(params: PartyStatementParams) {
  * read time, labelled with its rate and date by the UI, and never written
  * anywhere. Receivable and payable are summed separately — netting them would
  * assert an offset the business has not agreed to.
+ *
+ * It takes the three fields it actually reads rather than a whole
+ * `StatementBlock`, so `getPartyPositions` can feed it live `CreditBalance`
+ * rows — which have no lines, opening balance or totals — without having to
+ * invent an empty block around each one.
  */
+type SummaryInput = {
+  currency: Currency;
+  direction: CreditDirection;
+  closing: Prisma.Decimal;
+};
+
 async function buildSummary(
-  blocks: StatementBlock[],
+  blocks: SummaryInput[],
   asOf: Date,
 ): Promise<StatementSummary> {
   const baseCurrency = await getBaseCurrency();
   const missing = new Set<Currency>();
 
-  const position = async (block: StatementBlock): Promise<StatementPosition> => {
+  const position = async (block: SummaryInput): Promise<StatementPosition> => {
     const rate = await rateOnOrNull(block.currency, asOf);
     if (!rate) missing.add(block.currency);
     return {

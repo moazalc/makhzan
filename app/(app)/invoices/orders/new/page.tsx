@@ -7,7 +7,7 @@ import {
 } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { OrderBuilder } from "@/modules/invoices/components/order-builder";
-import { Page, PageHeader } from "@/components/layout/page";
+import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { getBaseCurrency } from "@/lib/fx";
 
@@ -32,11 +32,8 @@ export default async function NewOrderPage() {
 
   return (
     <Page>
-      <PageHeader
-        title={t.title}
-        subtitle={t.subtitle}
-      />
       <OrderBuilder
+        heading={{ title: t.title, subtitle: t.subtitle }}
         customers={customerData}
         initialProducts={firstPage.rows}
         initialTotal={firstPage.total}

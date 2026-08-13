@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2, Check } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
+import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { ConfirmAction } from "@/components/ui/confirm-action";
@@ -64,13 +65,16 @@ function ModeButton({
 }
 
 export function ReceiptBuilder({
+  heading,
   orderId,
   products,
   warehouses,
   onHand,
   warnLanded,
   landedCostsHref,
-}: {
+}: {  /** Page title + crumbs. The builder renders the header itself — see PageHeading. */
+  heading: PageHeading;
+
   orderId: string;
   products: ReceiptProduct[];
   warehouses: ReceiptWarehouse[];
@@ -178,6 +182,49 @@ export function ReceiptBuilder({
   return (
     <form id="receipt-form" action={formAction} className="space-y-8">
       <input type="hidden" name="payload" value={payload} />
+
+      {/* Header rendered here — its buttons read this component's state. */}
+      <PageHeader
+        {...heading}
+        meta={
+          <p className="text-sm text-muted-foreground">
+            {anyPicked ? t.partialHint : t.pickSomething}
+          </p>
+        }
+        actions={
+          <PageActions
+            secondary={
+              <Link
+                href={`/invoices/purchases/orders/${orderId}`}
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
+                {dict.common.cancel}
+              </Link>
+            }
+            primary={
+              <ConfirmAction
+                enabled={warnLanded}
+                title={t.landedWarningTitle}
+                body={t.landedWarning}
+                tone="warning"
+                confirmLabel={t.receiveAnyway}
+                secondary={{ label: t.landedWarningAction, href: landedCostsHref }}
+                formId="receipt-form"
+              >
+                <Button type="submit" disabled={!canSubmit || pending}>
+                  {t.submit}
+                </Button>
+              </ConfirmAction>
+            }
+          />
+        }
+      />
+
+      {/* Note above the product sections — see OrderBuilder. */}
+      <div className="max-w-xl space-y-2">
+        <Label htmlFor="receipt-note">{t.note}</Label>
+        <Textarea id="receipt-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+      </div>
 
       {formError && (
         <ErrorBanner>{formError}</ErrorBanner>
@@ -434,31 +481,7 @@ export function ReceiptBuilder({
         })
       )}
 
-      <p className="text-sm text-muted-foreground">{anyPicked ? t.partialHint : t.pickSomething}</p>
 
-      <div className="max-w-xl space-y-2">
-        <Label htmlFor="receipt-note">{t.note}</Label>
-        <Textarea id="receipt-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
-      </div>
-
-      <div className="flex gap-3">
-        <ConfirmAction
-          enabled={warnLanded}
-          title={t.landedWarningTitle}
-          body={t.landedWarning}
-          tone="warning"
-          confirmLabel={t.receiveAnyway}
-          secondary={{ label: t.landedWarningAction, href: landedCostsHref }}
-          formId="receipt-form"
-        >
-          <Button type="submit" disabled={!canSubmit || pending}>
-            {t.submit}
-          </Button>
-        </ConfirmAction>
-        <Link href={`/invoices/purchases/orders/${orderId}`} className={cn(buttonVariants({ variant: "outline" }))}>
-          {dict.common.cancel}
-        </Link>
-      </div>
     </form>
   );
 }

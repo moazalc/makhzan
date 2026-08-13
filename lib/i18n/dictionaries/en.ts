@@ -408,6 +408,23 @@ const en = {
       empty: "No credit activity for this third party.",
       noMovement: "No movement in this period.",
       summary: "Summary",
+      // The same card on the details tab, where "Summary" alone would not say
+      // what it summarises.
+      currentBalance: "Current balance",
+      nothingOutstanding: "Nothing outstanding.",
+      discounts: {
+        title: "Discounts",
+        given: "Given to them",
+        received: "Received from them",
+        gross: "Before discount",
+        discount: "Discount",
+        // Says out loud where the figures come from, so nobody reads the panel
+        // as part of the ledger above it — the balances are already net of all
+        // of this.
+        note: "From validated invoices in this period. Discounts are already deducted from the balances above — credit notes and returns are not counted here.",
+        invoices: "{count} invoice(s)",
+        empty: "No discounts in this period.",
+      },
       totals: "Totals",
       openingBalance: "Opening balance",
       closingBalance: "Closing balance",
@@ -1652,6 +1669,12 @@ const en = {
       inStock: "In stock",
       noStock: "Out of stock",
       reservedTitle: "Reserved",
+      priceHistoryInfo: "Recent prices for this customer",
+      priceHistoryTitle: "Last sold to this customer",
+      noPriceHistory: "Never sold to this customer.",
+      priceWas: "was",
+      addAtRetail: "Add at the retail price",
+      addAtBulk: "Add at the bulk price",
       lastOrderTitle: "Last order",
       prev: "Previous",
       next: "Next",
@@ -1961,6 +1984,10 @@ const en = {
       availabilityInfo: "Stock details",
       inStock: "In stock",
       noStock: "Out of stock",
+      priceHistoryInfo: "Recent costs from this vendor",
+      priceHistoryTitle: "Last bought from this vendor",
+      noPriceHistory: "Never bought from this vendor.",
+      priceWas: "was",
       prev: "Previous",
       next: "Next",
       saveChanges: "Save changes",

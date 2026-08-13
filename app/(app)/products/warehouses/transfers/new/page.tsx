@@ -9,7 +9,7 @@ import {
   TransferBuilder,
   type TransferProduct,
 } from "@/modules/warehouses/components/transfer-builder";
-import { Page, PageHeader } from "@/components/layout/page";
+import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function NewTransferPage() {
@@ -42,8 +42,12 @@ export default async function NewTransferPage() {
 
   return (
     <Page>
-      <PageHeader title={t.title} subtitle={t.subtitle} />
-      <TransferBuilder warehouses={warehouses} products={productData} locale={locale} />
+      <TransferBuilder
+        heading={{ title: t.title, subtitle: t.subtitle }}
+        warehouses={warehouses}
+        products={productData}
+        locale={locale}
+      />
     </Page>
   );
 }

@@ -10,7 +10,7 @@ import {
 } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { PurchaseOrderBuilder } from "@/modules/invoices/components/purchase-order-builder";
-import { Page, PageHeader } from "@/components/layout/page";
+import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { getBaseCurrency } from "@/lib/fx";
 
@@ -47,11 +47,8 @@ export default async function EditVendorInvoicePage({
 
   return (
     <Page>
-      <PageHeader
-        title={t.editInvoiceTitle}
-        subtitle={t.editInvoiceSubtitle}
-      />
       <PurchaseOrderBuilder
+        heading={{ title: t.editInvoiceTitle, subtitle: t.editInvoiceSubtitle }}
         vendors={vendors.map((v) => ({
           id: v.id,
           code: v.code,

@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2, Search } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
+import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
@@ -34,10 +35,13 @@ export type TransferProduct = {
 const MAX_ROWS = 100; // cap the rendered picker; search narrows beyond this
 
 export function TransferBuilder({
+  heading,
   warehouses,
   products,
   locale,
 }: {
+  /** Page title + crumbs. The builder renders the header itself — see PageHeading. */
+  heading: PageHeading;
   warehouses: WarehouseOption[];
   products: TransferProduct[];
   locale: Locale;
@@ -124,6 +128,28 @@ export function TransferBuilder({
     <form action={formAction} className="space-y-8">
       <input type="hidden" name="payload" value={payload} />
 
+      {/* Header rendered here — its buttons read this component's state. */}
+      <PageHeader
+        {...heading}
+        actions={
+          <PageActions
+            secondary={
+              <Link
+                href="/products/warehouses"
+                className={cn(buttonVariants({ variant: "outline" }))}
+              >
+                {dict.common.cancel}
+              </Link>
+            }
+            primary={
+              <Button type="submit" disabled={!canSubmit || pending}>
+                {t.submit}
+              </Button>
+            }
+          />
+        }
+      />
+
       {formError && (
         <ErrorBanner>{formError}</ErrorBanner>
       )}
@@ -167,6 +193,17 @@ export function TransferBuilder({
             <p className="text-sm text-destructive">{errors.SAME_WAREHOUSE}</p>
           )}
         </div>
+      </div>
+
+      {/* Note sits with the document-level fields, above the picker. */}
+      <div className="max-w-xl space-y-2">
+        <Label htmlFor="transfer-note">{t.note}</Label>
+        <Textarea
+          id="transfer-note"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          rows={2}
+        />
       </div>
 
       {/* Selected lines */}
@@ -347,28 +384,6 @@ export function TransferBuilder({
         </div>
       </section>
 
-      <div className="flex gap-3">
-        <Button type="submit" disabled={!canSubmit || pending}>
-          {t.submit}
-        </Button>
-        <Link
-          href="/products/warehouses"
-          className={cn(buttonVariants({ variant: "outline" }))}
-        >
-          {dict.common.cancel}
-        </Link>
-      </div>
-
-      {/* Note lives at the end — optional context for the whole transfer. */}
-      <div className="max-w-xl space-y-2">
-        <Label htmlFor="transfer-note">{t.note}</Label>
-        <Textarea
-          id="transfer-note"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          rows={2}
-        />
-      </div>
     </form>
   );
 }

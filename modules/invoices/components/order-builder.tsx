@@ -4,6 +4,7 @@ import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2, Search, Info, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
+import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
@@ -22,12 +23,14 @@ import {
 import { formatMoney } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
+import { PriceHistoryTooltip, type PriceHistoryEntry } from "./price-history-tooltip";
 import {
   createOrderAction,
   updateOrderAction,
   updateInvoiceAction,
   searchProductsAction,
   getLastOrderAction,
+  getPriceHistoryAction,
   type FormState,
 } from "../actions";
 
@@ -84,6 +87,7 @@ function lineTotal(l: Line, docDiscountPct: number): number {
 }
 
 export function OrderBuilder({
+  heading,
   customers,
   initialProducts,
   initialTotal,
@@ -94,6 +98,8 @@ export function OrderBuilder({
   edit,
   extraProducts = [],
 }: {
+  /** Page title + crumbs. The builder renders the header itself — see PageHeading. */
+  heading: PageHeading;
   customers: CustomerOption[];
   initialProducts: OrderProduct[];
   initialTotal: number;
@@ -182,6 +188,45 @@ export function OrderBuilder({
       });
   }, [query, page]);
 
+  // --- What this customer last paid, per product on screen -------------------
+  // One request per (customer, picker page), not one per row. Keyed by product
+  // id; a product absent from the map has never been sold to them. `undefined`
+  // for the whole map means "no customer yet", which renders no icon at all.
+  const [priceHistory, setPriceHistory] = useState<
+    Record<string, PriceHistoryEntry[]> | undefined
+  >(undefined);
+  const pageIds = useMemo(() => products.map((p) => p.id).join(","), [products]);
+  useEffect(() => {
+    if (!customerId || !pageIds) {
+      setPriceHistory(undefined);
+      return;
+    }
+    let active = true;
+    getPriceHistoryAction({
+      partyId: customerId,
+      productIds: pageIds.split(","),
+      direction: "SALE",
+    })
+      .then((h) => {
+        if (active) setPriceHistory(h);
+      })
+      .catch(() => {
+        // Informational only — a failed lookup hides the icon, it never blocks
+        // the order.
+        if (active) setPriceHistory(undefined);
+      });
+    return () => {
+      active = false;
+    };
+  }, [customerId, pageIds]);
+
+  const historyLabels = {
+    trigger: t.priceHistoryInfo,
+    title: t.priceHistoryTitle,
+    empty: t.noPriceHistory,
+    was: t.priceWas,
+  };
+
   // --- Last order for the selected customer --------------------------------
   // Only when composing something new: while correcting an existing draft, what
   // the customer bought last time is noise, and the draft itself may be the
@@ -209,7 +254,14 @@ export function OrderBuilder({
 
   const inLine = (productId: string) => lines.some((l) => l.productId === productId);
 
-  const addLine = (productId: string) => {
+  // Which price tier the line prefills from. Both figures are shown in the
+  // picker and both are clickable, so selling at bulk is a click rather than
+  // retyping the number into the line — which was the only way before.
+  type Tier = "retail" | "bulk";
+  const priceOf = (p: OrderProduct, tier: Tier) =>
+    (tier === "bulk" ? p.sellPrice : p.retailPrice) || "0";
+
+  const addLine = (productId: string, tier: Tier = "retail") => {
     const p = known.get(productId);
     const qty = draft[productId];
     if (!p || !qty || Number(qty) <= 0) return;
@@ -219,13 +271,17 @@ export function OrderBuilder({
         productId,
         description: p.label,
         quantity: qty,
-        unitPrice: p.retailPrice || "0",
+        unitPrice: priceOf(p, tier),
         discountPct: "0",
         taxRate: p.taxRate || "0",
       };
       if (i >= 0) {
+        // Re-adding tops up the quantity; the tier comes along because picking
+        // "bulk" on a row already on the order is a re-price, not a no-op. A
+        // price typed by hand into the line is still overwritten — the click
+        // was explicit.
         const copy = [...prev];
-        copy[i] = { ...copy[i], quantity: qty };
+        copy[i] = { ...copy[i], quantity: qty, unitPrice: priceOf(p, tier) };
         return copy;
       }
       return [...prev, line];
@@ -282,6 +338,42 @@ export function OrderBuilder({
         <input type="hidden" name="payload" value={payload} />
         {edit && <input type="hidden" name="documentId" value={edit.id} />}
 
+        {/* The header is rendered HERE, not by the page, because its buttons
+            read `canSubmit`/`pending` — state that lives in this component. The
+            page supplies the title and crumbs via `heading`. */}
+        <PageHeader
+          {...heading}
+          meta={
+            lines.length > 0 ? (
+              <p className="text-sm tabular-nums text-muted-foreground">
+                {t.total}:{" "}
+                <span className="font-medium text-foreground">
+                  {formatMoney(grandTotal, currency, locale)}
+                </span>
+              </p>
+            ) : (
+              heading.meta
+            )
+          }
+          actions={
+            <PageActions
+              secondary={
+                <Link
+                  href={edit?.backHref ?? "/invoices/orders"}
+                  className={cn(buttonVariants({ variant: "outline" }))}
+                >
+                  {dict.common.cancel}
+                </Link>
+              }
+              primary={
+                <Button type="submit" disabled={!canSubmit || pending}>
+                  {edit ? t.saveChanges : t.submit}
+                </Button>
+              }
+            />
+          }
+        />
+
         {formError && (
           <ErrorBanner>{formError}</ErrorBanner>
         )}
@@ -326,6 +418,14 @@ export function OrderBuilder({
             onValueChange={setExchangeRate}
             error={err("exchangeRate")}
           />
+        </div>
+
+        {/* Note sits up here with the other document-level fields, ABOVE the
+            lines and the picker. At the bottom it was past a screenful of
+            catalogue and nobody ever saw it. */}
+        <div className="max-w-xl space-y-2">
+          <Label htmlFor="order-note">{t.note}</Label>
+          <Textarea id="order-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
         </div>
 
         {/* Last order banner — what this customer bought last time. */}
@@ -502,9 +602,13 @@ export function OrderBuilder({
             )}
           </div>
 
-          <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
+          {/* Capped and scrolled internally: a full catalogue page otherwise
+              pushes the totals and the note off the bottom of the screen. The
+              header row sticks so the columns stay named while you scroll —
+              which needs an OPAQUE background, not the translucent muted/80. */}
+          <div className="max-h-96 overflow-auto rounded-lg ring-1 ring-foreground/10">
             <table className="w-full text-sm">
-              <thead className="bg-muted/80 text-muted-foreground">
+              <thead className="sticky top-0 z-10 bg-muted/80 text-muted-foreground backdrop-blur">
                 <tr>
                   <th className="px-3 py-2 text-start font-medium">{pc.ref}</th>
                   <th className="px-3 py-2 text-start font-medium">{pc.label}</th>
@@ -541,11 +645,38 @@ export function OrderBuilder({
                       </td>
                       <td className="px-3 py-2 text-muted-foreground">{p.manufacturer ?? "—"}</td>
                       <td className="px-3 py-2 text-muted-foreground">{p.carName ?? "—"}</td>
+                      {/* Both tiers are add-buttons: clicking a figure adds the
+                          line at THAT price. The ⓘ beside each shows what this
+                          customer actually paid last time. */}
                       <td className="px-3 py-2 text-end tabular-nums">
-                        {formatMoney(p.retailPrice, p.currency, locale)}
+                        <span className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            disabled={disabled}
+                            title={t.addAtRetail}
+                            onClick={() => addLine(p.id, "retail")}
+                            className="rounded px-1 underline decoration-dotted underline-offset-4 hover:bg-muted disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
+                          >
+                            {formatMoney(p.retailPrice, p.currency, locale)}
+                          </button>
+                          <PriceHistoryTooltip
+                            entries={priceHistory?.[p.id] ?? (priceHistory ? [] : undefined)}
+                            locale={locale}
+                            labels={historyLabels}
+                            hrefFor={(id) => `/invoices/${id}`}
+                          />
+                        </span>
                       </td>
                       <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
-                        {formatMoney(p.sellPrice, p.currency, locale)}
+                        <button
+                          type="button"
+                          disabled={disabled}
+                          title={t.addAtBulk}
+                          onClick={() => addLine(p.id, "bulk")}
+                          className="rounded px-1 underline decoration-dotted underline-offset-4 hover:bg-muted disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
+                        >
+                          {formatMoney(p.sellPrice, p.currency, locale)}
+                        </button>
                       </td>
                       <td className="px-3 py-2 text-end tabular-nums">
                         <span className="inline-flex items-center justify-end gap-1.5">
@@ -678,23 +809,6 @@ export function OrderBuilder({
           </div>
         </section>
 
-        <div className="flex gap-3">
-          <Button type="submit" disabled={!canSubmit || pending}>
-            {edit ? t.saveChanges : t.submit}
-          </Button>
-          <Link
-            href={edit?.backHref ?? "/invoices/orders"}
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            {dict.common.cancel}
-          </Link>
-        </div>
-
-        {/* Note lives at the end — optional context for the whole order. */}
-        <div className="max-w-xl space-y-2">
-          <Label htmlFor="order-note">{t.note}</Label>
-          <Textarea id="order-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
-        </div>
       </form>
     </TooltipProvider>
   );

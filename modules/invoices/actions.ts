@@ -32,6 +32,7 @@ import {
   registerPayment,
   searchSellableProducts,
   getLastOrderForCustomer,
+  getPartyPriceHistory,
   createPurchaseOrder,
   receivePurchaseOrder,
   createInvoiceFromPO,
@@ -49,6 +50,7 @@ import {
   InvoiceError,
   type SellableProductPage,
   type LastOrderSummary,
+  type PriceHistoryEntry,
   type OpenInvoiceRow,
 } from "./service";
 
@@ -202,6 +204,19 @@ export async function searchProductsAction(params: {
   page: number;
 }): Promise<SellableProductPage> {
   return searchSellableProducts(params);
+}
+
+// What this party was last charged for the products currently on screen, for
+// the price cells' tooltip. One round trip per (party, picker page) — never one
+// per row — and nothing at all until a party is picked, since the history is
+// meaningless without one.
+export async function getPriceHistoryAction(params: {
+  partyId: string;
+  productIds: string[];
+  direction: "SALE" | "PURCHASE";
+}): Promise<Record<string, PriceHistoryEntry[]>> {
+  if (!params.partyId || params.productIds.length === 0) return {};
+  return getPartyPriceHistory(params);
 }
 
 // The customer's most recent order, fetched when a customer is picked (there is

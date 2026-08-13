@@ -7,7 +7,7 @@ import {
 } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { PurchaseOrderBuilder } from "@/modules/invoices/components/purchase-order-builder";
-import { Page, PageHeader } from "@/components/layout/page";
+import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { getBaseCurrency } from "@/lib/fx";
 
@@ -30,11 +30,8 @@ export default async function NewPurchaseOrderPage() {
 
   return (
     <Page>
-      <PageHeader
-        title={t.title}
-        subtitle={t.subtitle}
-      />
       <PurchaseOrderBuilder
+        heading={{ title: t.title, subtitle: t.subtitle }}
         vendors={vendorData}
         initialProducts={firstPage.rows}
         initialTotal={firstPage.total}

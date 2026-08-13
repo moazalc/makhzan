@@ -4,6 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2 } from "lucide-react";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { CURRENCIES } from "@/lib/currencies";
 import { formatMoney } from "@/lib/format";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -61,6 +62,7 @@ const num = (v: string) => {
 // the invoice's dollars and back again. The running multiplier is shown live
 // because it, not the total, is what actually reaches the products.
 export function LandedCostBuilder({
+  heading,
   invoiceId,
   invoiceRef,
   baseCurrency,
@@ -70,6 +72,8 @@ export function LandedCostBuilder({
   backHref,
   edit,
 }: {
+  /** Page title + crumbs. The builder renders the header itself — see PageHeading. */
+  heading: PageHeading;
   invoiceId: string;
   invoiceRef: string;
   /** The conversion target for every row, and the document's own denomination. */
@@ -135,6 +139,26 @@ export function LandedCostBuilder({
   return (
     <form action={formAction} className="space-y-6">
       <input type="hidden" name="payload" value={payload} />
+
+      {/* Header rendered here — its buttons read this component's state. */}
+      <PageHeader
+        {...heading}
+        meta={<p className="text-sm text-muted-foreground">{invoiceRef}</p>}
+        actions={
+          <PageActions
+            secondary={
+              <Link href={backHref} className={cn(buttonVariants({ variant: "outline" }))}>
+                {dict.common.cancel}
+              </Link>
+            }
+            primary={
+              <Button type="submit" disabled={pending || rows.length === 0}>
+                {edit ? t.saveChanges : t.submit}
+              </Button>
+            }
+          />
+        }
+      />
       {edit && <input type="hidden" name="landedCostId" value={edit.id} />}
 
       {formError && (
@@ -309,15 +333,6 @@ export function LandedCostBuilder({
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
-        <Button type="submit" disabled={pending || rows.length === 0}>
-          {edit ? t.saveChanges : t.submit}
-        </Button>
-        <Link href={backHref} className={cn(buttonVariants({ variant: "outline" }))}>
-          {dict.common.cancel}
-        </Link>
-        <span className="text-sm text-muted-foreground">{invoiceRef}</span>
-      </div>
     </form>
   );
 }

@@ -500,6 +500,111 @@ export async function searchSellableProducts(params: {
   return { rows, total };
 }
 
+// ---------------------------------------------------------------------------
+// Price history — what this party was last charged (or last charged us) for a
+// given product. Purely informational: it feeds a tooltip on the order
+// builders' price cells so nobody has to remember, or go digging, mid-quote.
+// ---------------------------------------------------------------------------
+
+export type PriceHistoryEntry = {
+  invoiceId: string;
+  /** What to print: the permanent number, the vendor's own ref, else our ref. */
+  label: string;
+  date: string; // ISO
+  /** The DOCUMENT's currency. Never converted — see the note on `unitPrice`. */
+  currency: string;
+  quantity: string;
+  /**
+   * The price actually paid per unit: `lineSubtotal / quantity`, so both the
+   * line's own discount and the document-wide one are already in it (the doc
+   * discount is folded into line nets — see the Order.discountPct note).
+   * Quoted in `currency` as sold. Converting into today's document currency
+   * would re-rate a frozen historical price and misreport what was charged.
+   */
+  unitPrice: string;
+  /** The pre-discount figure, so the tooltip can show "72 (was 100)". */
+  listPrice: string;
+  discounted: boolean;
+};
+
+/**
+ * The last `limit` (default 3) trades of each product with one party, newest
+ * first, keyed by product id. Products with no history are simply absent.
+ *
+ * `type: "INVOICE"` is load-bearing: a credit note carries lines at the same
+ * prices as a reversal, and counting one would read as a second sale that never
+ * happened. Drafts are out for the same reason — a price nobody validated was
+ * never agreed.
+ */
+export async function getPartyPriceHistory(params: {
+  partyId: string;
+  productIds: string[];
+  direction: "SALE" | "PURCHASE";
+  limit?: number;
+}): Promise<Record<string, PriceHistoryEntry[]>> {
+  await enforce("invoices:read");
+  const limit = params.limit ?? 3;
+  const productIds = [...new Set(params.productIds)];
+  if (!params.partyId || productIds.length === 0) return {};
+
+  const lines = await prisma.invoiceLine.findMany({
+    where: {
+      productId: { in: productIds },
+      creditsLineId: null, // belt-and-braces: credit-note lines, already excluded by type
+      invoice: {
+        customerId: params.partyId,
+        direction: params.direction,
+        type: "INVOICE",
+        status: { in: ["VALIDATED", "PARTIALLY_PAID", "PAID"] },
+      },
+    },
+    orderBy: [{ invoice: { date: "desc" } }, { invoice: { createdAt: "desc" } }],
+    select: {
+      productId: true,
+      quantity: true,
+      unitPrice: true,
+      lineSubtotal: true,
+      discountPct: true,
+      invoice: {
+        select: {
+          id: true,
+          ref: true,
+          number: true,
+          vendorRef: true,
+          currency: true,
+          date: true,
+          discountPct: true,
+        },
+      },
+    },
+  });
+
+  const out: Record<string, PriceHistoryEntry[]> = {};
+  for (const l of lines) {
+    if (!l.productId) continue;
+    const rows = (out[l.productId] ??= []);
+    if (rows.length >= limit) continue; // already have this product's newest few
+    // A zero-quantity line can't state a per-unit price; fall back to the typed
+    // one rather than dividing by zero.
+    const effective = l.quantity.isZero() ? money(l.unitPrice) : money(l.lineSubtotal.dividedBy(l.quantity));
+    rows.push({
+      invoiceId: l.invoice.id,
+      label: l.invoice.number ?? l.invoice.vendorRef ?? l.invoice.ref,
+      date: l.invoice.date.toISOString(),
+      currency: l.invoice.currency,
+      quantity: decimalToString(l.quantity),
+      unitPrice: decimalToString(effective),
+      listPrice: decimalToString(l.unitPrice),
+      // Read off the STORED percentages, not by comparing the two money figures:
+      // `lineSubtotal` is already rounded to the cent, so on a fractional
+      // quantity the derived per-unit price can differ from the list price by a
+      // rounding crumb and flag an undiscounted line as discounted.
+      discounted: !l.discountPct.isZero() || !l.invoice.discountPct.isZero(),
+    });
+  }
+  return out;
+}
+
 // The customer's most recent real order (CONFIRMED or DELIVERED — drafts and
 // cancellations don't count), for the "last time they ordered…" banner on the
 // order form. Line labels come from the frozen `description` snapshot.

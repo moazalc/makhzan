@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2, Check } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
+import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
@@ -18,11 +19,14 @@ export type DeliveryWarehouse = { id: string; ref: string; name: string };
 type Row = { warehouseId: string; quantity: string };
 
 export function DeliveryBuilder({
+  heading,
   invoiceId,
   products,
   warehouses,
   stock,
 }: {
+  /** Page title + crumbs. The builder renders the header itself — see PageHeading. */
+  heading: PageHeading;
   invoiceId: string;
   products: DeliveryProduct[];
   warehouses: DeliveryWarehouse[];
@@ -96,6 +100,32 @@ export function DeliveryBuilder({
     <form action={formAction} className="space-y-8">
       <input type="hidden" name="payload" value={payload} />
 
+      {/* Header rendered here — its buttons read this component's state. */}
+      <PageHeader
+        {...heading}
+        meta={!allMatch ? <p className="text-sm text-muted-foreground">{t.mustMatch}</p> : heading.meta}
+        actions={
+          <PageActions
+            secondary={
+              <Link href={`/invoices/${invoiceId}`} className={cn(buttonVariants({ variant: "outline" }))}>
+                {dict.common.cancel}
+              </Link>
+            }
+            primary={
+              <Button type="submit" disabled={!canSubmit || pending}>
+                {t.submit}
+              </Button>
+            }
+          />
+        }
+      />
+
+      {/* Note above the product sections — see OrderBuilder. */}
+      <div className="max-w-xl space-y-2">
+        <Label htmlFor="delivery-note">{t.note}</Label>
+        <Textarea id="delivery-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+      </div>
+
       {formError && (
         <ErrorBanner>{formError}</ErrorBanner>
       )}
@@ -163,21 +193,9 @@ export function DeliveryBuilder({
         );
       })}
 
-      {!allMatch && <p className="text-sm text-muted-foreground">{t.mustMatch}</p>}
+      {/* The "quantities must match" warning moved into the pinned action bar,
+          where it sits beside the button it blocks. */}
 
-      <div className="max-w-xl space-y-2">
-        <Label htmlFor="delivery-note">{t.note}</Label>
-        <Textarea id="delivery-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
-      </div>
-
-      <div className="flex gap-3">
-        <Button type="submit" disabled={!canSubmit || pending}>
-          {t.submit}
-        </Button>
-        <Link href={`/invoices/${invoiceId}`} className={cn(buttonVariants({ variant: "outline" }))}>
-          {dict.common.cancel}
-        </Link>
-      </div>
     </form>
   );
 }
