@@ -141,3 +141,72 @@ owner hasn't picked. Both readings are internally consistent.
 **To close.** A two-line edit in `lib/i18n/dictionaries/ar.ts` (or `en.ts`) under
 `thirdParties.statement` — `direction`, `toolbar.receivable/payable`, and
 `print.statementFor`.
+
+---
+
+## Statement colour and the discounts card stop at the screen
+
+**What.** Three surfaces were deliberately left out of the 2026-08-14 statement
+work (closing balance surfaced to the top, red/green by direction, per-party
+discounts card):
+
+1. **The printed statement is still mono.** `statement-document.tsx` renders its
+   closing balance in black, without the `directionTone` colouring the screen now
+   uses.
+2. **The discounts card is screen-only.** Neither `/third-parties/[id]/statement`
+   (print) nor the export registry knows about `getPartyDiscounts`.
+3. **The discounts card is not exportable.** Someone who wants the figure in a
+   spreadsheet has to read it off the screen.
+
+**Why they're still open.** (1) is not just an omission: the print layout sets no
+`print-color-adjust: exact`, so browsers drop background and text colour on paper
+by default — adding the class would look done in the diff and change nothing in
+the printed copy. The printed statement is also the customer-facing artefact,
+where mono is arguably right. (2) and (3) are scope: the ask was for a place
+"related to the statement" to see discounts, and the screen answers it. Whether a
+customer's printed statement should carry a discount summary at all is a business
+question nobody has been asked.
+
+**To close.** (1) `print-color-adjust: exact` in the `@media print` block of
+`app/(print)/layout.tsx`, then lift `directionTone` out of `party-statement.tsx`
+so both components share it — do NOT duplicate the ternary. (2) add the fetch to
+`getStatementForPrint` behind the same `invoices:read` check the page uses, and a
+section to `statement-document.tsx`. (3) a resource in `lib/export/registry.ts`
+reusing `getPartyDiscounts` with the page's own params, per the export layer's
+existing pattern.
+
+## No stored default price tier per customer
+
+**What.** The sales picker now lets you add a line at retail OR bulk by clicking
+either figure (`order-builder.tsx`, `addLine(id, tier)`). What it does not do is
+*remember*: there is no field on `ThirdParty` saying "this one is a wholesale
+account", so every line is an explicit choice and a keyboard Add (Enter, or the
+＋ button) still defaults to retail.
+
+**Why it's still open.** It was scoped out deliberately. A default tier is a
+schema column, a migration, a field on the third-party form and a decision about
+what happens when the default disagrees with the click — and the client's ask was
+about *seeing* prices, not about automating them. The click-either-figure model
+answers the actual complaint (bulk was unreachable without retyping) at zero
+migration cost, and running it for a while is the cheapest way to find out whether
+a stored default is even wanted.
+
+**To close.** A nullable `priceTier` enum (`RETAIL`/`BULK`) on `ThirdParty`,
+surfaced on the third-party form; `addLine`'s default tier reads it via the
+selected customer instead of the hardcoded `"retail"`. The clickable cells stay —
+a default is a starting point, not a lock, exactly like `ThirdParty.currency`.
+
+## Price-history tooltip is per-party only
+
+**What.** `getPartyPriceHistory` answers "what did THIS customer pay" and "what
+did THIS vendor charge". It cannot answer "what is the best price anyone has
+quoted me for this part", which is the other question a buyer asks.
+
+**Why it's still open.** Chosen deliberately for symmetry with the sales side
+(2026-08-14): a per-vendor figure is the one you quote back while negotiating
+with that vendor. Cross-vendor comparison is a genuinely different feature with a
+different UI — a column or a page, not three lines in a tooltip.
+
+**To close.** A separate query (drop the `customerId` filter, group by vendor,
+carry the vendor name), surfaced somewhere with room for it. Do NOT bolt it onto
+the tooltip; the per-party list is already at the limit of what a hover can hold.

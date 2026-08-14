@@ -7,7 +7,7 @@ import {
   getWarehouseStockForProducts,
 } from "@/modules/invoices/queries";
 import { CreditNoteBuilder } from "@/modules/invoices/components/credit-note-builder";
-import { Page, PageHeader } from "@/components/layout/page";
+import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 // Record a credit note the VENDOR issued us — goods sent back, or an overcharge
@@ -38,12 +38,9 @@ export default async function CreditVendorInvoicePage({
 
   return (
     <Page width="full">
-      <PageHeader
-        title={t.titlePurchase}
-        subtitle={`{t.subtitlePurchase} · {invoice.vendorRef ?? invoice.ref} · {invoice.customer.name}`}
-      />
 
       <CreditNoteBuilder
+        heading={{ title: t.titlePurchase, subtitle: `{t.subtitlePurchase} · {invoice.vendorRef ?? invoice.ref} · {invoice.customer.name}` }}
         invoiceId={invoice.id}
         direction="PURCHASE"
         currency={invoice.currency}

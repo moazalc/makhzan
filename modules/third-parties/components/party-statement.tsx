@@ -1,11 +1,31 @@
+import type { CreditDirection } from "@/lib/generated/prisma/client";
 import { StaticTable, StaticTableFootCell } from "@/components/data-table/static-table";
 import { SectionCard } from "@/components/layout/detail";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { formatMoney, formatNumber } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/config";
 import { statementColumns } from "../statement-columns";
 import type { PartyStatement, StatementBlock, StatementSummary } from "../statement";
+
+/**
+ * Red for what we owe, green for what is owed to us — the same pairing the
+ * credit-balances list uses (`modules/banking/credit-columns.tsx`), so a figure
+ * does not change meaning between the two screens.
+ *
+ * Keyed on DIRECTION, never on the sign of the figure. A PAYABLE block can run
+ * negative through a credit note (see `splitDebitCredit`'s note) and that is
+ * still money we owe, sitting at less than zero — colouring by sign would flip
+ * it green and say the opposite of what happened.
+ *
+ * Colour only ever reinforces the direction LABEL next to it. On its own it
+ * would be a coin flip for a red/green-colourblind reader, and this UI is
+ * bilingual besides.
+ */
+function directionTone(direction: CreditDirection) {
+  return direction === "RECEIVABLE" ? "text-success" : "text-destructive";
+}
 
 /**
  * The statement of account, on screen.
@@ -94,6 +114,27 @@ function StatementBlockCard({
           />
         </span>
       }
+      // The closing balance, in the heading, before the table.
+      //
+      // It is the one figure most readers open a statement for, and it used to
+      // be reachable only by scrolling past every movement to the <tfoot>. It
+      // stays in the footer as well — deliberately duplicated: opening →
+      // movements → closing is the reconciliation the block exists to show, and
+      // the footer figure is the end of that argument. This one is the answer
+      // up front for someone who did not come to audit the period.
+      actions={
+        <div className="text-end">
+          <p className="text-sm text-muted-foreground">{t.closingBalance}</p>
+          <p
+            className={cn(
+              "text-xl font-semibold tabular-nums",
+              directionTone(block.direction),
+            )}
+          >
+            {formatMoney(block.closing, block.currency, locale)}
+          </p>
+        </div>
+      }
     >
       {/* Above the table, not faked as a row inside it: it is a starting
           position rather than a movement, and a synthetic row would read as
@@ -134,7 +175,9 @@ function StatementBlockCard({
                 {t.closingBalance}
               </StatementFootLabel>
               <StaticTableFootCell align="end" emphasis>
-                {formatMoney(block.closing, block.currency, locale)}
+                <span className={directionTone(block.direction)}>
+                  {formatMoney(block.closing, block.currency, locale)}
+                </span>
               </StaticTableFootCell>
             </tr>
           </>
@@ -169,12 +212,23 @@ function StatementFootLabel({
  * balances above are the real numbers. Receivable and payable are totalled
  * separately: netting them would assert an offset nobody has agreed to.
  */
-function StatementSummaryCard({
+export function StatementSummaryCard({
   summary,
+  title,
+  emptyLabel,
   locale,
   t,
 }: {
   summary: StatementSummary;
+  /** Overridden on the details tab, where "Summary" alone says too little. */
+  title?: string;
+  /**
+   * Shown instead of the sides when there is nothing outstanding. Only the
+   * details tab passes it: there, an absent card would be indistinguishable
+   * from a missing feature, whereas on the statement tab the blocks above have
+   * already told the story.
+   */
+  emptyLabel?: string;
   locale: Locale;
   t: Dictionary["thirdParties"]["statement"];
 }) {
@@ -189,15 +243,34 @@ function StatementSummaryCard({
     year: "numeric",
   });
 
+  if (sides.length === 0 && emptyLabel) {
+    return (
+      <SectionCard title={title ?? t.summary}>
+        <p className="py-2 text-muted-foreground">{emptyLabel}</p>
+      </SectionCard>
+    );
+  }
+
   return (
-    <SectionCard title={t.summary}>
+    <SectionCard title={title ?? t.summary}>
       <div className="space-y-5">
         {sides.map((side) => (
           <div key={side.key} className="space-y-2">
-            <p className="font-medium">{t.direction[side.key]}</p>
+            {/* The label is the primary signal and the colour agrees with it —
+                "Owes you" green, "You owe" red — so the figure means the same
+                thing here as it does on the credit-balances list. */}
+            <p className={cn("font-medium", directionTone(side.key))}>
+              {t.direction[side.key]}
+            </p>
             <div className="flex flex-wrap gap-x-6 gap-y-1">
               {side.positions.map((position) => (
-                <span key={position.currency} className="tabular-nums">
+                <span
+                  key={position.currency}
+                  className={cn(
+                    "text-lg font-semibold tabular-nums",
+                    directionTone(side.key),
+                  )}
+                >
                   {formatMoney(position.balance, position.currency, locale)}
                 </span>
               ))}

@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { formatMoney } from "@/lib/format";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -25,12 +26,15 @@ export type CreditWarehouse = { id: string; ref: string; name: string };
 // from earlier credit notes, so a return arriving in stages works the same way a
 // short shipment does on the receive screen.
 export function CreditNoteBuilder({
+  heading,
   invoiceId,
   direction,
   currency,
   lines,
   warehouses,
 }: {
+  /** Page title + crumbs. The builder renders the header itself — see PageHeading. */
+  heading: PageHeading;
   invoiceId: string;
   direction: "SALE" | "PURCHASE";
   currency: string;
@@ -92,9 +96,43 @@ export function CreditNoteBuilder({
     <form action={formAction} className="space-y-6">
       <input type="hidden" name="payload" value={payload} />
 
+      {/* Header rendered here — its buttons read this component's state. */}
+      <PageHeader
+        {...heading}
+        meta={
+          picked.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t.pickSomething}</p>
+          ) : (
+            <p className="text-sm tabular-nums text-muted-foreground">
+              {formatMoney(total, currency, locale)}
+            </p>
+          )
+        }
+        actions={
+          <PageActions
+            secondary={
+              <Link href={backHref} className={cn(buttonVariants({ variant: "outline" }))}>
+                {dict.common.cancel}
+              </Link>
+            }
+            primary={
+              <Button type="submit" disabled={!canSubmit}>
+                {t.submit}
+              </Button>
+            }
+          />
+        }
+      />
+
       {formError && (
         <ErrorBanner>{formError}</ErrorBanner>
       )}
+
+      {/* Note above the lines — see OrderBuilder. */}
+      <div className="max-w-xl space-y-2">
+        <Label htmlFor="cn-note">{t.note}</Label>
+        <Textarea id="cn-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+      </div>
 
       <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
         <table className="w-full text-sm">
@@ -200,20 +238,6 @@ export function CreditNoteBuilder({
         {missingWarehouse && <p className="text-sm text-destructive">{t.warehouseRequired}</p>}
       </div>
 
-      <div className="max-w-xl space-y-2">
-        <Label htmlFor="cn-note">{t.note}</Label>
-        <Textarea id="cn-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
-      </div>
-
-      <div className="flex items-center gap-3">
-        <Button type="submit" disabled={!canSubmit}>
-          {t.submit}
-        </Button>
-        <Link href={backHref} className={cn(buttonVariants({ variant: "outline" }))}>
-          {dict.common.cancel}
-        </Link>
-        {picked.length === 0 && <p className="text-sm text-muted-foreground">{t.pickSomething}</p>}
-      </div>
     </form>
   );
 }

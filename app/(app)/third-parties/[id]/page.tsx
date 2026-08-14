@@ -4,12 +4,22 @@ import { Pencil } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { countryName } from "@/lib/countries";
-import { getThirdPartyById, getStatement } from "@/modules/third-parties/queries";
+import {
+  getThirdPartyById,
+  getStatement,
+  getPartyBalanceSummary,
+  getDiscounts,
+} from "@/modules/third-parties/queries";
 import {
   parseStatementUrl,
+  parseStatementDate,
   statementQuery,
 } from "@/modules/third-parties/statement-params";
-import { PartyStatementView } from "@/modules/third-parties/components/party-statement";
+import { PartyDiscountsCard } from "@/modules/third-parties/components/party-discounts";
+import {
+  PartyStatementView,
+  StatementSummaryCard,
+} from "@/modules/third-parties/components/party-statement";
 import { StatementToolbar } from "@/modules/third-parties/components/statement-toolbar";
 import {
   archiveThirdPartyAction,
@@ -75,9 +85,39 @@ export default async function ThirdPartyDetailPage({
   const statement =
     tab === "statement" ? await getStatement(statementQuery(record.id, url)) : null;
 
+  // Discounts given/received, beside the statement and over the same period.
+  // Invoice data, so it needs `invoices:read` — a separate permission from the
+  // statement's `banking:read`, and separately gated for the same reason: the
+  // query enforces and throws. Someone with banking but not invoices sees the
+  // statement without this card.
+  const discounts =
+    tab === "statement" && can(user, "invoices:read")
+      ? await getDiscounts({
+          partyId: record.id,
+          // Mirrors `statementQuery` — the card reads the same toolbar as the
+          // blocks above it, so it must narrow with them or the screen
+          // contradicts itself.
+          from: parseStatementDate(url.from),
+          to: parseStatementDate(url.to),
+          currency: url.currency ? [url.currency] : undefined,
+          direction: url.direction || null,
+        })
+      : null;
+
+  // The outstanding position, on the details tab: "do they owe us anything" is
+  // the first thing anyone opening a party wants, and it used to cost a trip to
+  // the statement tab. Gated on `canReadCredit` for the same reason the fetch
+  // above is — `getPartyPositions` enforces `banking:read` and THROWS, so a
+  // third-parties-only viewer would 500 on the details page rather than simply
+  // not see this card.
+  const positions =
+    tab === "details" && canReadCredit ? await getPartyBalanceSummary(record.id) : null;
+
   return (
-    // No summary strip: a third party carries no figures worth a KPI band, and
-    // a strip of kind/currency would be decoration. Balances live in banking.
+    // No summary strip: the figures worth showing are the outstanding balances,
+    // and they are per (currency, direction) — a shape a fixed KPI band cannot
+    // hold without either totalling currencies together or leaving empty cells.
+    // They get their own card at the top of the details column instead.
     <Page>
       <PageHeader
         title={displayName}
@@ -155,11 +195,28 @@ export default async function ThirdPartyDetailPage({
             locale={locale}
             dict={dict}
           />
+          {discounts && (
+            <PartyDiscountsCard
+              discounts={discounts}
+              locale={locale}
+              t={t.statement.discounts}
+            />
+          )}
         </div>
       ) : (
       <DetailColumns
         main={
           <>
+            {positions && (
+              <StatementSummaryCard
+                summary={positions}
+                title={t.statement.currentBalance}
+                emptyLabel={t.statement.nothingOutstanding}
+                locale={locale}
+                t={t.statement}
+              />
+            )}
+
             <SectionCard title={t.sections.identity}>
               <DetailGrid>
                 <DetailRow label={t.fields.kind}>

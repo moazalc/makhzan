@@ -8,7 +8,7 @@ import {
   type DeliveryProduct,
 } from "@/modules/invoices/components/delivery-builder";
 import { Prisma } from "@/lib/generated/prisma/client";
-import { Page, PageHeader } from "@/components/layout/page";
+import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function DeliverInvoicePage({
@@ -55,15 +55,15 @@ export default async function DeliverInvoicePage({
 
   return (
     <Page>
-      <PageHeader
-        title=
-          <>
-            {t.title} · {invoice.number ?? invoice.ref}
-          </>
-        
-        subtitle={t.subtitle}
-      />
       <DeliveryBuilder
+        heading={{
+          title: (
+            <>
+              {t.title} · {invoice.number ?? invoice.ref}
+            </>
+          ),
+          subtitle: t.subtitle,
+        }}
         invoiceId={invoice.id}
         products={products}
         warehouses={warehouses}

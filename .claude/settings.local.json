@@ -68,7 +68,9 @@
       "Bash(psql -U makhzan_db_user -h localhost -d makhzan_prod_scratch -v ON_ERROR_STOP=1 -q)",
       "Bash(cp -r .next/static .next/standalone/.next/)",
       "Bash(cp -r public .next/standalone/)",
-      "Bash(node -e ' *)"
+      "Bash(node -e ' *)",
+      "Bash(awk '/^model Invoice /,/^}/' prisma/schema/invoices.prisma)",
+      "Bash(awk '/^model InvoiceLine /,/^}/' prisma/schema/invoices.prisma)"
     ]
   }
 }

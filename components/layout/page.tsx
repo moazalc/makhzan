@@ -40,27 +40,39 @@ export function Page({
   );
 }
 
+export type PageHeaderProps = {
+  title: React.ReactNode;
+  subtitle?: string;
+  /** Status pill or similar, sits inline after the title. */
+  badge?: React.ReactNode;
+  /** Secondary identity under the title — a reference number, a date. */
+  meta?: React.ReactNode;
+  /** Action cluster. Use <PageActions> to get the hierarchy right. */
+  actions?: React.ReactNode;
+  /** Dynamic crumbs appended after the nav-derived module/page trail. */
+  breadcrumbs?: Crumb[];
+  hideBreadcrumbs?: boolean;
+};
+
+/**
+ * The identity half of a page header, without the actions. This is what a
+ * form-owning CLIENT component takes as a prop so it can render its OWN header:
+ * a builder's save button has to know `canSubmit`/`pending`, which live in the
+ * builder's state, so the header has to be rendered from inside it rather than
+ * by the server page above. The page passes the title and crumbs; the builder
+ * supplies the actions and the live `meta`.
+ */
+export type PageHeading = Omit<PageHeaderProps, "actions">;
+
 export function PageHeader({
   title,
   subtitle,
-  /** Status pill or similar, sits inline after the title. */
   badge,
-  /** Secondary identity under the title — a reference number, a date. */
   meta,
-  /** Action cluster. Use <PageActions> to get the hierarchy right. */
   actions,
-  /** Dynamic crumbs appended after the nav-derived module/page trail. */
   breadcrumbs,
   hideBreadcrumbs,
-}: {
-  title: React.ReactNode;
-  subtitle?: string;
-  badge?: React.ReactNode;
-  meta?: React.ReactNode;
-  actions?: React.ReactNode;
-  breadcrumbs?: Crumb[];
-  hideBreadcrumbs?: boolean;
-}) {
+}: PageHeaderProps) {
   // `title` is a node, not a string: a few headings carry inline marks that
   // must respond to direction — the transfer page's from→to arrow has to flip
   // under RTL, which a literal "→" in a string would not do.

@@ -10,7 +10,7 @@ import {
 } from "@/modules/invoices/queries";
 import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { OrderBuilder } from "@/modules/invoices/components/order-builder";
-import { Page, PageHeader } from "@/components/layout/page";
+import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { getBaseCurrency } from "@/lib/fx";
 
@@ -46,11 +46,8 @@ export default async function EditOrderPage({
 
   return (
     <Page>
-      <PageHeader
-        title={t.editOrderTitle}
-        subtitle={t.editOrderSubtitle}
-      />
       <OrderBuilder
+        heading={{ title: t.editOrderTitle, subtitle: t.editOrderSubtitle }}
         customers={customers.map((c) => ({
           id: c.id,
           code: c.code,

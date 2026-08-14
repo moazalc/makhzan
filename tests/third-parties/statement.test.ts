@@ -3,7 +3,11 @@ import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
 import { dec, makeThirdParty } from "../helpers/fixtures";
 import { postCreditEntry } from "@/modules/banking/service";
-import { getPartyStatement, splitDebitCredit } from "@/modules/third-parties/statement";
+import {
+  getPartyStatement,
+  getPartyPositions,
+  splitDebitCredit,
+} from "@/modules/third-parties/statement";
 
 // ---------------------------------------------------------------------------
 // Statement of account.
@@ -236,5 +240,79 @@ describe("getPartyStatement", () => {
     expect(statement.blocks).toHaveLength(2);
     expect(statement.summary.missingRates).toContain("AED");
     expect(statement.summary.receivableBase.equals(dec(400))).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The details-tab summary.
+//
+// It reads the denormalized `CreditBalance` rows rather than accumulating the
+// ledger, which buys a cheap query and one obligation: the two must never
+// disagree. That is what the first test pins — if `postCreditEntry` ever
+// updates the balance differently from how the statement accumulates it, the
+// details tab and the statement tab would quote different figures for the same
+// party, and the person holding both printouts would be right to distrust us.
+// ---------------------------------------------------------------------------
+
+describe("getPartyPositions", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("agrees with the closing balance of an unfiltered statement", async () => {
+    const party = await makeThirdParty();
+    await post(party.id, "RECEIVABLE", dec(3000), day("2026-01-05"));
+    await post(party.id, "RECEIVABLE", dec(-1200), day("2026-01-20"));
+    await post(party.id, "PAYABLE", dec(800), day("2026-01-25"), { currency: "USD" });
+
+    const statement = await getPartyStatement({ partyId: party.id, to: day("2026-03-01") });
+    const summary = await getPartyPositions(party.id);
+
+    const closing = (direction: "RECEIVABLE" | "PAYABLE", currency: string) =>
+      statement.blocks.find((b) => b.direction === direction && b.currency === currency)!.closing;
+
+    expect(summary.receivable).toHaveLength(1);
+    expect(summary.receivable[0].balance.equals(closing("RECEIVABLE", "LYD"))).toBe(true);
+    expect(summary.receivable[0].balance.equals(dec(1800))).toBe(true);
+    expect(summary.payable).toHaveLength(1);
+    expect(summary.payable[0].balance.equals(closing("PAYABLE", "USD"))).toBe(true);
+  });
+
+  it("drops a settled position — a zero is not something to report", async () => {
+    const party = await makeThirdParty();
+    await post(party.id, "RECEIVABLE", dec(500), day("2026-01-05"));
+    await post(party.id, "RECEIVABLE", dec(-500), day("2026-01-06"));
+    await post(party.id, "PAYABLE", dec(900), day("2026-01-07"));
+
+    const summary = await getPartyPositions(party.id);
+
+    expect(summary.receivable).toHaveLength(0);
+    expect(summary.receivableBase.isZero()).toBe(true);
+    expect(summary.payable.map((p) => p.balance.toString())).toEqual(["900"]);
+  });
+
+  it("returns empty sides for a party with no credit activity at all", async () => {
+    // The details tab renders this for every party that has never been sold to
+    // on credit, so it must be a quiet empty rather than a throw.
+    const party = await makeThirdParty();
+    const summary = await getPartyPositions(party.id);
+
+    expect(summary.receivable).toHaveLength(0);
+    expect(summary.payable).toHaveLength(0);
+    expect(summary.missingRates).toEqual([]);
+  });
+
+  it("withholds only the base figure when a currency has no rate on file", async () => {
+    await prisma.exchangeRate.deleteMany({ where: { currency: "AED" } });
+    const party = await makeThirdParty();
+    await post(party.id, "RECEIVABLE", dec(400), day("2026-01-05"));
+    await post(party.id, "RECEIVABLE", dec(100), day("2026-01-06"), { currency: "AED" });
+
+    const summary = await getPartyPositions(party.id);
+
+    expect(summary.receivable).toHaveLength(2);
+    expect(summary.missingRates).toContain("AED");
+    expect(summary.receivableBase.equals(dec(400))).toBe(true);
   });
 });
