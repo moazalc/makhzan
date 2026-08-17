@@ -240,7 +240,10 @@ export function DocPopover({
         )}
       >
         <span className="shrink-0 text-muted-foreground">{label}</span>
-        {summary && <span className="truncate tabular-nums">{summary}</span>}
+        {/* `bdi` isolates the summary from the label beside it: a rate reads
+            "1 USD = 9 LYD" left-to-right even when the chip sits in an Arabic
+            bar, while an Arabic note still reads right-to-left. */}
+        {summary && <bdi className="truncate tabular-nums">{summary}</bdi>}
         {filled && !summary && <span className="size-1.5 shrink-0 rounded-full bg-primary" />}
         <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
       </PopoverTrigger>

@@ -445,7 +445,9 @@ export function OrderBuilder({
               label={dict.money.rates.fields.rateToBase}
               summary={
                 effectiveRate
-                  ? `1 ${currency} = ${formatNumber(effectiveRate, locale, { maximumFractionDigits: 6 })} ${baseCurrency}`
+                  ? // The leading 1 goes through formatNumber too, so the chip
+                    // isn't half Arabic-Indic and half Latin digits.
+                    `${formatNumber(1, locale)} ${currency} = ${formatNumber(effectiveRate, locale, { maximumFractionDigits: 6 })} ${baseCurrency}`
                   : undefined
               }
               filled={Boolean(effectiveRate)}

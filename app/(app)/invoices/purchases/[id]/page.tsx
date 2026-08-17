@@ -40,7 +40,7 @@ import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import { Page, PageHeader, PageRef, PageTab, PageTabs } from "@/components/layout/page";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { paymentDocTone } from "@/modules/invoices/status-tone";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -52,6 +52,16 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
+
+const LINE_PAGE_SIZES = [10, 20, 50] as const;
+
+/**
+ * The page's three bodies. Everything that isn't the line list used to stack
+ * underneath it, so an invoice with import costs and payments ran to three
+ * screens and the figures scrolled out of sight. They're one screen each now,
+ * addressed by `?tab=`, so a tab is shareable and survives a reload.
+ */
+type Tab = "lines" | "landed" | "payments";
 
 export default async function VendorInvoiceDetailPage({
   params,
@@ -68,7 +78,12 @@ export default async function VendorInvoiceDetailPage({
   const sp = await searchParams;
   // The line table gets the catalog's own search + pagination. Lines are already
   // loaded, so it filters and pages them in memory (no allowlist → never sorts).
-  const listParams = parseListParams(sp, { sortable: [] });
+  //
+  // Ten rows rather than the usual twenty: this page has to be READ, not
+  // scrolled — the whole document (figures, import costs, payments) should sit
+  // in one screen, and twenty 52px rows on their own overflow it. A pager
+  // button is also a far better instrument here than a scrollbar.
+  const listParams = parseListParams(sp, { sortable: [], pageSizeOptions: LINE_PAGE_SIZES });
   const filteredLines = searchInvoiceLines(invoice.lines, listParams.q);
   const lineStart = (listParams.page - 1) * listParams.pageSize;
   const pageLines = filteredLines.slice(lineStart, lineStart + listParams.pageSize);
@@ -203,6 +218,72 @@ export default async function VendorInvoiceDetailPage({
 
   const dateFmt = (d: Date) =>
     new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
+
+  // A tab only exists when it has something in it, and the bar itself only when
+  // there is more than one — an invoice with no import costs and no payments is
+  // just its line list, and a lone tab would be a control that does nothing.
+  const hasLanded = !!landed && landed.rows.length > 0;
+  const hasSettlements = invoice.allocations.length > 0 || invoice.creditNotes.length > 0;
+  const rawTab = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
+  const tab: Tab =
+    rawTab === "landed" && hasLanded
+      ? "landed"
+      : rawTab === "payments" && hasSettlements
+        ? "payments"
+        : "lines";
+  const tabHref = (next: Tab) => `/invoices/purchases/${invoice.id}?tab=${next}`;
+
+  // Settled-ness is read off the document-currency figure in both views: it is
+  // the same fact either way, and `Decimal.isZero()` beats comparing a float.
+  const settled = !isCreditNote && remaining.isZero();
+
+  // One status for the whole shipment's costs, so the headline can say whether
+  // the freight is still owed without the containers being on screen. Anything
+  // short of every container paid is worth seeing from here.
+  const landedStatus = !hasLanded
+    ? null
+    : landed!.rows.every((r) => r.status === "PAID")
+      ? "PAID"
+      : landed!.rows.every((r) => r.status === "UNPAID")
+        ? "UNPAID"
+        : "PARTIAL";
+
+  // The arithmetic behind the headline total. It used to occupy four of the
+  // strip's big cells, which gave "Tax USD 0.00" the same weight as the amount
+  // still owed. It reads as one small line instead, in the order it happens.
+  const breakdown = (
+    <>
+      <span>
+        {t.subtotal}{" "}
+        <span className="tabular-nums text-foreground">{stated(headline.subtotal)}</span>
+      </span>
+      {docDiscount.greaterThan(0) && (
+        <span>
+          {t.discount} ({invoice.discountPct.toString()}%){" "}
+          <span className="tabular-nums text-foreground">−{money(docDiscount)}</span>
+        </span>
+      )}
+      <span>
+        {t.tax} <span className="tabular-nums text-foreground">{stated(headline.tax)}</span>
+      </span>
+      {credited > 0 && (
+        <span>
+          {dict.invoices.creditNote.credited}{" "}
+          <span className="tabular-nums text-foreground">{stated(headline.credited)}</span>
+        </span>
+      )}
+      {/* The rate that restated everything above, stated alongside it exactly
+          as the goods receipt does, so the figures walk back by hand. */}
+      {view.showBase && (
+        <span>
+          {dict.common.rate} ({invoice.currency} → {view.base}){" "}
+          <span className="tabular-nums text-foreground">
+            ×{formatNumber(view.rate, locale, { maximumFractionDigits: 6 })}
+          </span>
+        </span>
+      )}
+    </>
+  );
 
   return (
     <Page>
@@ -378,71 +459,108 @@ export default async function VendorInvoiceDetailPage({
       />
 
       {/* Vendor and date live in the header now — the vendor was stated twice.
-          What remains is money, read subtotal → tax → total → settled. */}
+          What remains is money, and only the three figures anyone opens this
+          page for: what it came to, what has gone out, what is still owed. The
+          arithmetic that produced them reads underneath, small. */}
       <SummaryStrip>
-        {/* Derived, and only when there is a header discount — on a purchase it
-            also states why the parts were costed lower than the list price. */}
-        {docDiscount.greaterThan(0) && (
-          <SummaryItem
-            label={`${t.discount} (${invoice.discountPct.toString()}%)`}
-            value={`−${money(docDiscount)}`}
-            tone="muted"
-          />
-        )}
-        <SummaryItem label={t.subtotal} value={stated(headline.subtotal)} tone="muted" />
-        <SummaryItem label={t.tax} value={stated(headline.tax)} tone="muted" />
         <SummaryItem label={t.total} value={stated(headline.total)} />
         {!isCreditNote && (
           <>
             <SummaryItem label={t.paid} value={stated(headline.paid)} tone="success" />
-            {credited > 0 && (
-              <SummaryItem
-                label={dict.invoices.creditNote.credited}
-                value={stated(headline.credited)}
-                tone="muted"
-              />
-            )}
+            {/* A settled invoice used to state a grey `0.00`, which reads as a
+                missing number rather than as good news. */}
             <SummaryItem
               label={t.remaining}
               value={stated(headline.remaining)}
-              tone={remaining.isZero() ? "muted" : "warning"}
+              tone={settled ? "success" : "warning"}
+              hint={settled ? t.fullyPaid : undefined}
             />
           </>
-        )}
-        {/* The rate that restated everything above, stated alongside it exactly
-            as the goods receipt does, so the figures walk back by hand. */}
-        {view.showBase && (
-          <SummaryItem
-            label={`${dict.common.rate} (${invoice.currency} → ${view.base})`}
-            value={`×${formatNumber(view.rate, locale, { maximumFractionDigits: 6 })}`}
-            tone="muted"
-          />
         )}
         {/* The multiplier earns a place next to the money because it, not the
             landed total, is what actually reaches Product.costPriceBase. The
             total is in BASE currency while the totals above are in the
-            invoice's — hence the explicit code on every figure. */}
-        {landed && landed.rows.length > 0 && (
-          <>
-            <SummaryItem
-              label={lc.total}
-              value={formatMoney(landed.total, landed.baseCurrency, locale)}
-              tone="muted"
-            />
-            <SummaryItem
-              label={lc.rate}
-              value={`×${Number(landed.rate).toFixed(4)}`}
-              tone="muted"
-            />
-          </>
+            invoice's — hence the explicit code on the figure. */}
+        {landed && landedStatus && (
+          <SummaryItem
+            label={lc.rate}
+            value={`×${Number(landed.rate).toFixed(4)}`}
+            hint={
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="tabular-nums">
+                  {formatMoney(landed.total, landed.baseCurrency, locale)}
+                </span>
+                <Badge
+                  variant={
+                    landedStatus === "PAID"
+                      ? "secondary"
+                      : landedStatus === "PARTIAL"
+                        ? "outline"
+                        : "destructive"
+                  }
+                >
+                  {lc.status[landedStatus]}
+                </Badge>
+              </span>
+            }
+          />
         )}
       </SummaryStrip>
 
-      {view.showBase && (
-        <p className="text-xs text-muted-foreground">{dict.common.baseViewNote}</p>
+      {/* Snug under the strip: this is a footnote to the figures above, not the
+          next section of the page. */}
+      <div className="-mt-3 space-y-1">
+        <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-muted-foreground">
+          {breakdown}
+        </p>
+        {view.showBase && (
+          <p className="text-xs text-muted-foreground">{dict.common.baseViewNote}</p>
+        )}
+        {invoice.note && <p className="text-sm text-muted-foreground">{invoice.note}</p>}
+      </div>
+
+      {/* The one case the tabs below can't cover: the goods landed and nothing
+          was ever recorded, so there are no rows to hang the explanation off and
+          the "Add landed costs" button has simply disappeared. */}
+      {landed && landed.locked && landed.rows.length === 0 && (
+        <p className="rounded-lg ring-1 ring-foreground/10 p-3 text-xs text-muted-foreground">
+          {lc.lockedNone}
+        </p>
       )}
 
-      {invoice.creditNotes.length > 0 && (
+      {(hasLanded || hasSettlements) && (
+        <PageTabs>
+          <PageTab href={tabHref("lines")} active={tab === "lines"}>
+            {t.tabs.lines}
+          </PageTab>
+          {hasLanded && (
+            <PageTab href={tabHref("landed")} active={tab === "landed"}>
+              {t.tabs.landed}
+            </PageTab>
+          )}
+          {hasSettlements && (
+            <PageTab href={tabHref("payments")} active={tab === "payments"}>
+              {t.tabs.payments}
+            </PageTab>
+          )}
+        </PageTabs>
+      )}
+
+      {tab === "lines" && (
+        <DataTable
+          columns={purchaseLineColumns(view, landed ? Number(landed.rate) : 1)}
+          rows={pageLines}
+          total={filteredLines.length}
+          page={listParams.page}
+          pageSize={listParams.pageSize}
+          pageSizeOptions={[...LINE_PAGE_SIZES]}
+          sort={null}
+          searchValue={listParams.q}
+          getRowId={(l) => l.id}
+        />
+      )}
+
+      {tab === "payments" && invoice.creditNotes.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold">{dict.invoices.creditNote.listTitle}</h2>
           <ul className="divide-y divide-foreground/5 rounded-lg ring-1 ring-foreground/10">
@@ -472,16 +590,7 @@ export default async function VendorInvoiceDetailPage({
         </section>
       )}
 
-      {/* The one case the section below can't cover: the goods landed and nothing
-          was ever recorded, so there are no rows to hang the explanation off and
-          the "Add landed costs" button has simply disappeared. */}
-      {landed && landed.locked && landed.rows.length === 0 && (
-        <p className="rounded-lg ring-1 ring-foreground/10 p-3 text-xs text-muted-foreground">
-          {lc.lockedNone}
-        </p>
-      )}
-
-      {landed && landed.rows.length > 0 && (
+      {tab === "landed" && landed && (
         <section className="space-y-2">
           <div className="flex items-center gap-3">
             <h2 className="text-sm font-semibold">{lc.title}</h2>
@@ -569,18 +678,7 @@ export default async function VendorInvoiceDetailPage({
         </section>
       )}
 
-      <DataTable
-        columns={purchaseLineColumns(view, landed ? Number(landed.rate) : 1)}
-        rows={pageLines}
-        total={filteredLines.length}
-        page={listParams.page}
-        pageSize={listParams.pageSize}
-        sort={null}
-        searchValue={listParams.q}
-        getRowId={(l) => l.id}
-      />
-
-      {invoice.allocations.length > 0 && (
+      {tab === "payments" && invoice.allocations.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold">{t.payments}</h2>
           <ul className="divide-y divide-foreground/5 rounded-lg ring-1 ring-foreground/10">
@@ -596,8 +694,6 @@ export default async function VendorInvoiceDetailPage({
           </ul>
         </section>
       )}
-
-      {invoice.note && <p className="text-sm text-muted-foreground">{invoice.note}</p>}
     </Page>
   );
 }

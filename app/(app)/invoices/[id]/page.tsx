@@ -29,7 +29,7 @@ import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import { Page, PageHeader, PageRef, PageTab, PageTabs } from "@/components/layout/page";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { paymentDocTone } from "@/modules/invoices/status-tone";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -43,6 +43,16 @@ import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
 
 const n = (d: { toString(): string }) => Number(d.toString());
+
+const LINE_PAGE_SIZES = [10, 20, 50] as const;
+
+/**
+ * The page's two bodies. The payments and credit notes used to stack above and
+ * below the line list, so a settled invoice ran to two screens and the figures
+ * scrolled out of sight. They're one screen each now, addressed by `?tab=`, so
+ * a tab is shareable and survives a reload. Mirrors the vendor invoice page.
+ */
+type Tab = "lines" | "payments";
 
 export default async function InvoiceDetailPage({
   params,
@@ -59,7 +69,12 @@ export default async function InvoiceDetailPage({
   const sp = await searchParams;
   // The line table gets the catalog's own search + pagination, filtered and
   // paged in memory over the already-loaded lines (no allowlist → never sorts).
-  const listParams = parseListParams(sp, { sortable: [] });
+  //
+  // Ten rows rather than the usual twenty: this page has to be READ, not
+  // scrolled — the figures and the lines should sit in one screen together, and
+  // twenty 52px rows on their own overflow it. A pager button is also a far
+  // better instrument here than a scrollbar.
+  const listParams = parseListParams(sp, { sortable: [], pageSizeOptions: LINE_PAGE_SIZES });
   const filteredLines = searchInvoiceLines(invoice.lines, listParams.q);
   const lineStart = (listParams.page - 1) * listParams.pageSize;
   const pageLines = filteredLines.slice(lineStart, lineStart + listParams.pageSize);
@@ -170,6 +185,64 @@ export default async function InvoiceDetailPage({
 
   const dateFmt = (d: Date) =>
     new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
+
+  // The tab bar only exists when there is a second tab to go to — on a plain
+  // unpaid invoice the page is just its line list, and a lone tab would be a
+  // control that does nothing.
+  const hasSettlements = invoice.allocations.length > 0 || invoice.creditNotes.length > 0;
+  const rawTab = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
+  const tab: Tab = rawTab === "payments" && hasSettlements ? "payments" : "lines";
+  const tabHref = (next: Tab) => `/invoices/${invoice.id}?tab=${next}`;
+
+  // Settled-ness is read off the document-currency figure in both views: it is
+  // the same fact either way, and `Decimal.isZero()` beats comparing a float.
+  const settled = !isCreditNote && remaining.isZero();
+
+  // The arithmetic behind the headline total. It used to occupy four of the
+  // strip's big cells, which gave "Tax 0.00" the same weight as the amount
+  // still owed. It reads as one small line instead, in the order it happens.
+  const breakdown = (
+    <>
+      <span>
+        {t.subtotal}{" "}
+        <span className="tabular-nums text-foreground">{stated(headline.subtotal)}</span>
+      </span>
+      {docDiscount.greaterThan(0) && (
+        <span>
+          {t.discount} ({invoice.discountPct.toString()}%){" "}
+          <span className="tabular-nums text-foreground">−{money(docDiscount)}</span>
+        </span>
+      )}
+      <span>
+        {t.tax} <span className="tabular-nums text-foreground">{stated(headline.tax)}</span>
+      </span>
+      {credited > 0 && (
+        <span>
+          {dict.invoices.creditNote.credited}{" "}
+          <span className="tabular-nums text-foreground">{stated(headline.credited)}</span>
+        </span>
+      )}
+      {/* What has already been handed back is history; what is still owed to
+          the customer is a headline figure and stays up there. */}
+      {isCreditNote && invoice.direction === "SALE" && n(invoice.refundedAmount) > 0 && (
+        <span>
+          {dict.invoices.creditNote.refunded}{" "}
+          <span className="tabular-nums text-foreground">{stated(headline.refunded)}</span>
+        </span>
+      )}
+      {/* The rate that restated everything above, stated alongside it — the
+          same courtesy the goods receipt pays, so the figures can be walked
+          back to the document's own currency by hand. */}
+      {view.showBase && (
+        <span>
+          {dict.common.rate} ({invoice.currency} → {view.base}){" "}
+          <span className="tabular-nums text-foreground">
+            ×{formatNumber(view.rate, locale, { maximumFractionDigits: 6 })}
+          </span>
+        </span>
+      )}
+    </>
+  );
 
   return (
     <Page>
@@ -348,74 +421,76 @@ export default async function InvoiceDetailPage({
 
       {/* Customer and date moved into the header — the customer was being
           stated twice, once in the title and again as a stat. What is left is
-          the money, in the order it is read: subtotal → tax → total → settled. */}
+          the money, and only the three figures anyone opens this page for: what
+          it came to, what has come in, what is still owed. The arithmetic that
+          produced them reads underneath, small. */}
       <SummaryStrip>
-        {/* Only when there IS a header discount — the row is derived, so it
-            states the money the percentage actually took off the lines. */}
-        {docDiscount.greaterThan(0) && (
-          <SummaryItem
-            label={`${t.discount} (${invoice.discountPct.toString()}%)`}
-            value={`−${money(docDiscount)}`}
-            tone="muted"
-          />
-        )}
-        <SummaryItem label={t.subtotal} value={stated(headline.subtotal)} tone="muted" />
-        <SummaryItem label={t.tax} value={stated(headline.tax)} tone="muted" />
         <SummaryItem label={t.total} value={stated(headline.total)} />
         {!isCreditNote && (
           <>
             <SummaryItem label={t.paid} value={stated(headline.paid)} tone="success" />
-            {credited > 0 && (
-              <SummaryItem
-                label={dict.invoices.creditNote.credited}
-                value={stated(headline.credited)}
-                tone="muted"
-              />
-            )}
+            {/* A settled invoice used to state a grey `0.00`, which reads as a
+                missing number rather than as good news. */}
             <SummaryItem
               label={t.remaining}
               value={stated(headline.remaining)}
-              tone={remaining.isZero() ? "muted" : "warning"}
+              tone={settled ? "success" : "warning"}
+              hint={settled ? t.fullyPaid : undefined}
             />
           </>
         )}
-        {isCreditNote && invoice.direction === "SALE" && (
-          <>
-            {n(invoice.refundedAmount) > 0 && (
-              <SummaryItem
-                label={dict.invoices.creditNote.refunded}
-                value={stated(headline.refunded)}
-                tone="muted"
-              />
-            )}
-            {Number(refundable) > 0 && (
-              <SummaryItem
-                label={dict.invoices.creditNote.owedToCustomer}
-                value={money(refundable)}
-                tone="warning"
-              />
-            )}
-          </>
-        )}
-        {/* The rate that restated everything above, stated alongside it — the
-            same courtesy the goods receipt pays, so the figures can be walked
-            back to the document's own currency by hand. */}
-        {view.showBase && (
+        {/* On a credit note the one figure that demands action is what is still
+            owed back to the customer. What has already gone back reads in the
+            line underneath. */}
+        {isCreditNote && invoice.direction === "SALE" && Number(refundable) > 0 && (
           <SummaryItem
-            label={`${dict.common.rate} (${invoice.currency} → ${view.base})`}
-            value={`×${formatNumber(view.rate, locale, { maximumFractionDigits: 6 })}`}
-            tone="muted"
+            label={dict.invoices.creditNote.owedToCustomer}
+            value={money(refundable)}
+            tone="warning"
           />
         )}
       </SummaryStrip>
 
-      {view.showBase && (
-        <p className="text-xs text-muted-foreground">{dict.common.baseViewNote}</p>
+      {/* Snug under the strip: this is a footnote to the figures above, not the
+          next section of the page. */}
+      <div className="-mt-3 space-y-1">
+        <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-muted-foreground">
+          {breakdown}
+        </p>
+        {view.showBase && (
+          <p className="text-xs text-muted-foreground">{dict.common.baseViewNote}</p>
+        )}
+        {invoice.note && <p className="text-sm text-muted-foreground">{invoice.note}</p>}
+      </div>
+
+      {hasSettlements && (
+        <PageTabs>
+          <PageTab href={tabHref("lines")} active={tab === "lines"}>
+            {t.tabs.lines}
+          </PageTab>
+          <PageTab href={tabHref("payments")} active={tab === "payments"}>
+            {t.tabs.payments}
+          </PageTab>
+        </PageTabs>
+      )}
+
+      {tab === "lines" && (
+        <DataTable
+          columns={invoiceLineColumns(view)}
+          rows={pageLines}
+          total={filteredLines.length}
+          page={listParams.page}
+          pageSize={listParams.pageSize}
+          pageSizeOptions={[...LINE_PAGE_SIZES]}
+          sort={null}
+          searchValue={listParams.q}
+          getRowId={(l) => l.id}
+        />
       )}
 
       {/* Credit notes raised against this invoice — several is normal when a
           return arrives in stages. */}
-      {invoice.creditNotes.length > 0 && (
+      {tab === "payments" && invoice.creditNotes.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold">{dict.invoices.creditNote.listTitle}</h2>
           <ul className="divide-y divide-foreground/5 rounded-lg ring-1 ring-foreground/10">
@@ -444,18 +519,7 @@ export default async function InvoiceDetailPage({
         </section>
       )}
 
-      <DataTable
-        columns={invoiceLineColumns(view)}
-        rows={pageLines}
-        total={filteredLines.length}
-        page={listParams.page}
-        pageSize={listParams.pageSize}
-        sort={null}
-        searchValue={listParams.q}
-        getRowId={(l) => l.id}
-      />
-
-      {invoice.allocations.length > 0 && (
+      {tab === "payments" && invoice.allocations.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-sm font-semibold">{t.payments}</h2>
           <ul className="divide-y divide-foreground/5 rounded-lg ring-1 ring-foreground/10">
@@ -472,8 +536,6 @@ export default async function InvoiceDetailPage({
           </ul>
         </section>
       )}
-
-      {invoice.note && <p className="text-sm text-muted-foreground">{invoice.note}</p>}
     </Page>
   );
 }

@@ -981,6 +981,12 @@ const en = {
         "This is far from the day's rate ({daily}). Check for a misplaced decimal point.",
       switchDirection: "Flip the rate direction",
       baseEquivalent: "= {amount}",
+      // Asked as a question rather than shown as `1 USD = ? LYD`: the equation
+      // form is unreadable once Arabic wraps around it, and it tells a customer
+      // nothing about what to type.
+      prompt: "How many {quoted} to one {unit}?",
+      inverse: "The other way round",
+      convertsTo: "The amount converts to",
       fields: {
         currency: "Currency",
         effectiveFrom: "Effective from",
@@ -1733,6 +1739,13 @@ const en = {
       viewDelivery: "Delivery note",
       registerPayment: "Register payment",
       payments: "Payments",
+      // Said under the "Remaining" figure, because a lone `0.00` reads as a
+      // missing number rather than as "there is nothing left to collect".
+      fullyPaid: "Nothing left to collect",
+      tabs: {
+        lines: "Items",
+        payments: "Payments",
+      },
       cols: {
         ref: "Ref",
         product: "Product",
@@ -2140,6 +2153,14 @@ const en = {
       vendorRefLabel: "Vendor's invoice no.",
       payVendor: "Pay vendor",
       payments: "Payments",
+      // Said under the "Remaining" figure, because a lone `0.00` reads as a
+      // missing number rather than as "there is nothing left to pay".
+      fullyPaid: "Nothing left to pay",
+      tabs: {
+        lines: "Items",
+        landed: "Import costs",
+        payments: "Payments",
+      },
       cols: {
         product: "Product",
         ref: "Ref",

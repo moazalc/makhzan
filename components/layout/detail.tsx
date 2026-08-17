@@ -27,7 +27,11 @@ export function SummaryStrip({
     // py-0/p-0 override Card's own --card-spacing padding: the cells carry it
     // instead, so their rules run edge to edge.
     <Card className={cn("py-0", className)}>
-      <CardContent className="grid grid-cols-2 p-0 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+      {/* auto-fit, not a fixed column count per breakpoint: a strip carries
+          anywhere from three to eight figures, and fixed columns left a
+          four-item strip with a third of the card empty on a wide monitor.
+          Empty tracks collapse, so the cells always fill the width. */}
+      <CardContent className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] p-0">
         {children}
       </CardContent>
     </Card>
@@ -56,12 +60,18 @@ export function SummaryItem({
   tone?: keyof typeof TONES;
 }) {
   return (
-    // Each cell rules its own top and start edge and pulls that rule outside
-    // the card, where Card's overflow-hidden clips it. The strip used to get
+    // Each cell rules all four of its own edges and pulls each rule outside
+    // itself, so neighbouring rules land on the same pixel and the card's
+    // overflow-hidden clips the ones at the outer edge. The strip used to get
     // its lines from a `gap-px` over a `bg-border` container, which drew the
     // grid's *unfilled* trailing cells as solid grey blocks whenever the item
     // count wasn't a multiple of the column count — five items, four columns.
-    <div className="-ms-px -mt-px border-s border-t border-border bg-card p-4">
+    //
+    // The bottom rule is the cell's own, not "the rule of the cell below": on a
+    // partly-filled last row the cells above the gap had nothing underneath to
+    // draw it, so a strip of eight items over six columns lost the line under
+    // four of them.
+    <div className="-ms-px -mt-px -mb-px border-s border-t border-b border-border bg-card p-4">
       {/* No uppercase: it costs word shape, which is the thing a tired reader
           matches on, and it does nothing at all for the Arabic labels. */}
       <dt className="text-sm font-medium text-muted-foreground">{label}</dt>

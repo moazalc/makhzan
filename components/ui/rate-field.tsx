@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import { useDict, useI18n } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatMoney, formatNumber } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 // The exchange-rate input shared by every money document (spec §3.5.10).
 //
@@ -122,14 +123,18 @@ export function RateField({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <Label htmlFor={id}>
-          {t.fields.rateToBase} · 1 {unit} = ? {quoted}
+      {/* A question, not an equation. `1 USD = ? LYD` reads as an instruction to
+          nobody, and in Arabic the bidi algorithm reorders it into gibberish;
+          asking "how many LYD to one USD?" says what to type in either language. */}
+      <div className="flex items-start justify-between gap-2">
+        <Label htmlFor={id} className="pt-1 leading-snug font-normal">
+          {fill(t.prompt, { quoted: <Code>{quoted}</Code>, unit: <Code>{unit}</Code> })}
         </Label>
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
+          className="shrink-0"
           aria-label={t.switchDirection}
           title={t.switchDirection}
           onClick={toggle}
@@ -137,46 +142,110 @@ export function RateField({
           <ArrowLeftRight className="size-4" />
         </Button>
       </div>
-      <Input
-        id={id}
-        type="text"
-        inputMode="decimal"
-        className="text-end tabular-nums"
-        autoComplete="off"
-        value={shown}
-        onChange={(e) => setShown(e.target.value)}
-      />
+
+      {/* The unit sits beside the box rather than in the label alone, so the
+          number on screen is never a bare figure of unknown denomination. */}
+      <div className="flex items-center gap-2">
+        <Input
+          id={id}
+          type="text"
+          inputMode="decimal"
+          // Forced LTR: a decimal number is an LTR run whatever the page
+          // direction, and letting it inherit RTL misplaces the decimal point.
+          dir="ltr"
+          className="flex-1 text-end tabular-nums"
+          autoComplete="off"
+          value={shown}
+          onChange={(e) => setShown(e.target.value)}
+        />
+        <Code className="text-muted-foreground shrink-0 text-sm">{quoted}</Code>
+      </div>
       {/* The form posts the canonical rate regardless of which way it was typed. */}
       <input type="hidden" name={name} value={value} />
 
-      {/* Both readings, always — so the rate is unambiguous no matter which side
-          it was entered from. */}
-      {shownNum > 0 && rate > 0 && (
-        <p className="text-xs text-muted-foreground tabular-nums">
-          1 {unit} = {num(shown)} {quoted} · 1 {quoted} = {num(invert(shown))} {unit}
-        </p>
-      )}
-
-      {/* The whole point of the field: the number the document will actually
-          carry, in plain text, before it is saved. */}
-      {Number.isFinite(converted) && rate > 0 && (
-        <p className="text-xs text-muted-foreground tabular-nums">
-          {flipped
-            ? `${formatMoney(amount || "0", from, locale)} ÷ ${num(shown)}`
-            : `${formatMoney(amount || "0", from, locale)} × ${num(shown)}`}{" "}
-          = {formatMoney(converted, to, locale)}
-        </p>
+      {/* What the typed rate actually means, as labelled rows instead of a wall
+          of equations: the reading in the other direction (so the rate is
+          unambiguous whichever side it was entered from), then the figure this
+          document will actually carry. */}
+      {rate > 0 && shownNum > 0 && (
+        <dl className="bg-muted/50 space-y-1 rounded-md px-3 py-2 text-xs">
+          <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-muted-foreground">{t.inverse}</dt>
+            <dd>
+              <Expr>
+                {num(1)} {quoted} = {num(invert(shown))} {unit}
+              </Expr>
+            </dd>
+          </div>
+          {Number(amount) > 0 && Number.isFinite(converted) && (
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-muted-foreground">{t.convertsTo}</dt>
+              <dd className="text-end">
+                <Expr className="font-medium">{formatMoney(converted, to, locale)}</Expr>
+                <div className="text-muted-foreground text-[11px]">
+                  <Expr>
+                    {formatMoney(amount, from, locale)} {flipped ? "÷" : "×"} {num(shown)}
+                  </Expr>
+                </div>
+              </dd>
+            </div>
+          )}
+        </dl>
       )}
 
       {deviates && dailyShown !== null && (
-        <p className="text-xs text-warning">
-          {t.deviationWarning.replace("{daily}", num(dailyShown))}
+        <p className="text-warning text-xs">
+          {fill(t.deviationWarning, {
+            daily: (
+              <Expr>
+                {num(dailyShown)} {quoted}
+              </Expr>
+            ),
+          })}
         </p>
       )}
-      {dailyRate === null && <p className="text-xs text-muted-foreground">{t.missing}</p>}
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      {dailyRate === null && <p className="text-muted-foreground text-xs">{t.missing}</p>}
+      {error && <p className="text-destructive text-sm">{error}</p>}
     </div>
   );
+}
+
+// --- Bidirectional text -----------------------------------------------------
+//
+// Currency codes and arithmetic are Latin-script LTR runs. Dropped into an
+// Arabic paragraph without isolation, the bidi algorithm reorders them across
+// the surrounding words — "1 USD = 9 LYD" comes out as "9 LYD = USD 1" and the
+// field stops meaning anything. `<bdi>` isolates the run; `dir="ltr"` fixes its
+// internal order regardless of which character happens to come first.
+
+/** An ISO code inside prose — isolated, but keeping the paragraph's styling. */
+function Code({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <bdi dir="ltr" className={className}>
+      {children}
+    </bdi>
+  );
+}
+
+/** A whole arithmetic expression: isolated, LTR, and lined up digit-for-digit. */
+function Expr({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <bdi dir="ltr" className={cn("inline-block tabular-nums", className)}>
+      {children}
+    </bdi>
+  );
+}
+
+/**
+ * `String.replace` for placeholders whose values are elements, not strings —
+ * needed because every value substituted into these sentences is an LTR run
+ * that has to carry its own isolation with it.
+ */
+function fill(template: string, values: Record<string, React.ReactNode>): React.ReactNode[] {
+  return template.split(/(\{\w+\})/).map((part, i) => {
+    const key = /^\{(\w+)\}$/.exec(part)?.[1];
+    return <Fragment key={i}>{key && key in values ? values[key] : part}</Fragment>;
+  });
 }
 
 /**

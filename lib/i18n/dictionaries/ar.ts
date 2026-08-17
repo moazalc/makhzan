@@ -969,6 +969,9 @@ const ar: Dictionary = {
         "هذا السعر بعيد عن سعر اليوم ({daily}). تأكد من موضع الفاصلة العشرية.",
       switchDirection: "عكس اتجاه السعر",
       baseEquivalent: "= {amount}",
+      prompt: "كم {quoted} مقابل {unit} واحد؟",
+      inverse: "بالاتجاه المعاكس",
+      convertsTo: "المبلغ بعد التحويل",
       fields: {
         currency: "العملة",
         effectiveFrom: "ساري من",
@@ -1723,6 +1726,11 @@ const ar: Dictionary = {
       viewDelivery: "إذن التسليم",
       registerPayment: "تسجيل دفعة",
       payments: "المدفوعات",
+      fullyPaid: "لا يوجد مستحق",
+      tabs: {
+        lines: "الأصناف",
+        payments: "المدفوعات",
+      },
       cols: {
         ref: "المرجع",
         product: "الصنف",
@@ -2131,6 +2139,12 @@ const ar: Dictionary = {
       vendorRefLabel: "رقم فاتورة المورّد",
       payVendor: "دفع للمورّد",
       payments: "المدفوعات",
+      fullyPaid: "لا يوجد مستحق",
+      tabs: {
+        lines: "الأصناف",
+        landed: "تكاليف الاستيراد",
+        payments: "المدفوعات",
+      },
       cols: {
         product: "الصنف",
         ref: "الرقم",
