@@ -15,6 +15,7 @@ export default function globalSetup() {
     execFileSync("npx", ["prisma", "migrate", "deploy"], {
       env: { ...process.env, DATABASE_URL: url },
       stdio: ["ignore", "pipe", "pipe"],
+      shell: process.platform === "win32",
     });
   } catch (error) {
     const err = error as { stdout?: Buffer; stderr?: Buffer };

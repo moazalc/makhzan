@@ -2,15 +2,13 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Plus, Trash2, Search, Info, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { Plus, Info } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { CurrencySelect } from "@/components/ui/currency-select";
-import { DocumentDiscountField } from "@/components/ui/document-discount-field";
 import { RateField } from "@/components/ui/rate-field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,10 +18,27 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
 import { PriceHistoryTooltip, type PriceHistoryEntry } from "./price-history-tooltip";
+import {
+  BuilderWorkspace,
+  CatalogueBody,
+  CatalogueEmpty,
+  CatalogueHead,
+  CataloguePager,
+  CatalogueRow,
+  CatalogueSearch,
+  CatalogueTable,
+  DocBar,
+  DocField,
+  DocPopover,
+  Panel,
+  SecondaryLine,
+  WIDE_COL,
+} from "@/components/builder/workspace";
+import { LineList, LineTotals, type BuilderLine } from "./document-lines";
 import {
   createOrderAction,
   updateOrderAction,
@@ -59,14 +74,7 @@ export type EditTarget = {
 type OrderProduct = Awaited<ReturnType<typeof searchProductsAction>>["rows"][number];
 type LastOrder = NonNullable<Awaited<ReturnType<typeof getLastOrderAction>>>;
 
-type Line = {
-  productId: string;
-  description: string;
-  quantity: string;
-  unitPrice: string;
-  discountPct: string;
-  taxRate: string;
-};
+type Line = BuilderLine;
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -137,6 +145,10 @@ export function OrderBuilder({
     edit?.currency ?? null,
   );
   const [exchangeRate, setExchangeRate] = useState(edit?.exchangeRate ?? "");
+  // The line most recently added, so the order pane can scroll it into view and
+  // tint it — with the panes side by side the new line lands off-screen as soon
+  // as the order is longer than the pane.
+  const [lastAdded, setLastAdded] = useState<string | null>(null);
 
   // --- Server-side product search + pagination -----------------------------
   const [q, setQ] = useState(""); // live input
@@ -152,6 +164,7 @@ export function OrderBuilder({
   );
   const reqId = useRef(0);
   const firstRun = useRef(true);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   // Debounce the query; a new search always restarts at page 1.
   useEffect(() => {
@@ -255,7 +268,7 @@ export function OrderBuilder({
   const inLine = (productId: string) => lines.some((l) => l.productId === productId);
 
   // Which price tier the line prefills from. Both figures are shown in the
-  // picker and both are clickable, so selling at bulk is a click rather than
+  // catalogue and both are clickable, so selling at bulk is a click rather than
   // retyping the number into the line — which was the only way before.
   type Tier = "retail" | "bulk";
   const priceOf = (p: OrderProduct, tier: Tier) =>
@@ -287,6 +300,16 @@ export function OrderBuilder({
       return [...prev, line];
     });
     setDraft((d) => ({ ...d, [productId]: "" }));
+    setLastAdded(productId);
+  };
+
+  // Adding from the keyboard puts the caret back in the search box with its text
+  // selected, so the next part is one lookup away: type a ref, tab to quantity,
+  // Enter, type the next ref. That loop is the reason the catalogue search sits
+  // at the top of its own pane rather than at the bottom of the page.
+  const addAndResume = (productId: string) => {
+    addLine(productId);
+    searchRef.current?.select();
   };
 
   const patchLine = (productId: string, patch: Partial<Line>) =>
@@ -332,9 +355,15 @@ export function OrderBuilder({
     [customerId, currency, exchangeRate, dailyRate, note, discountPct, lines],
   );
 
+  const effectiveRate = exchangeRate || dailyRate || "";
+
   return (
     <TooltipProvider>
-      <form action={formAction} className="space-y-8">
+      {/* Picking a part and pricing it are two halves of one act, so the
+          catalogue and the order sit side by side rather than a screenful
+          apart. Each pane scrolls inside itself — see PANE_HEIGHT — so the page
+          itself never scrolls and the totals never leave the screen. */}
+      <form action={formAction} className="flex flex-col gap-3">
         <input type="hidden" name="payload" value={payload} />
         {edit && <input type="hidden" name="documentId" value={edit.id} />}
 
@@ -374,30 +403,31 @@ export function OrderBuilder({
           }
         />
 
-        {formError && (
-          <ErrorBanner>{formError}</ErrorBanner>
-        )}
+        {formError && <ErrorBanner>{formError}</ErrorBanner>}
 
-        {/* Customer */}
-        <div className="max-w-md space-y-2">
-          <Label htmlFor="customer">{t.customer}</Label>
-          <Select id="customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-            <option value="" disabled>
-              {t.selectCustomer}
-            </option>
-            {customers.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.code} · {c.name} ({c.currency})
+        {/* Document-level fields, set once each. They used to take three
+            full-width rows at the top of the page; here they are one bar, with
+            the ones that need a real editor behind a popover that shows their
+            current value on its face. */}
+        <DocBar>
+          <DocField label={t.customer} htmlFor="customer" className="w-full sm:w-72">
+            <Select
+              id="customer"
+              value={customerId}
+              onChange={(e) => setCustomerId(e.target.value)}
+            >
+              <option value="" disabled>
+                {t.selectCustomer}
               </option>
-            ))}
-          </Select>
-        </div>
+              {customers.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code} · {c.name} ({c.currency})
+                </option>
+              ))}
+            </Select>
+          </DocField>
 
-        {/* Currency + rate. The currency prefills from the customer and stays
-            editable; the rate field appears only when it isn't the base one. */}
-        <div className="grid max-w-md gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label htmlFor="currency">{dict.money.rates.fields.currency}</Label>
+          <DocField label={dict.money.rates.fields.currency} htmlFor="currency" className="w-32">
             <CurrencySelect
               id="currency"
               value={currency}
@@ -406,409 +436,346 @@ export function OrderBuilder({
                 setExchangeRate("");
               }}
             />
-          </div>
-          <RateField
-            id="exchangeRate"
-            name="exchangeRateDisplay"
-            from={currency}
-            to={baseCurrency}
-            amount={String(grandTotal)}
-            dailyRate={dailyRate}
-            value={exchangeRate || dailyRate || ""}
-            onValueChange={setExchangeRate}
-            error={err("exchangeRate")}
-          />
-        </div>
+          </DocField>
 
-        {/* Note sits up here with the other document-level fields, ABOVE the
-            lines and the picker. At the bottom it was past a screenful of
-            catalogue and nobody ever saw it. */}
-        <div className="max-w-xl space-y-2">
-          <Label htmlFor="order-note">{t.note}</Label>
-          <Textarea id="order-note" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
-        </div>
-
-        {/* Last order banner — what this customer bought last time. */}
-        {lastOrder && (
-          <div className="rounded-lg border border-foreground/10 bg-muted/40 px-4 py-3 text-sm">
-            <div className="mb-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-medium">{t.lastOrderTitle}</span>
-              <span className="font-mono text-xs text-muted-foreground">{lastOrder.ref}</span>
-              <span className="text-xs text-muted-foreground">
-                · {new Date(lastOrder.date).toLocaleDateString(locale)}
-              </span>
-            </div>
-            <ul className="flex flex-wrap gap-x-4 gap-y-0.5 text-muted-foreground">
-              {lastOrder.lines.map((l, i) => (
-                <li key={i} className="tabular-nums">
-                  <span className="font-medium text-foreground">{l.quantity}</span>
-                  <span className="mx-1">×</span>
-                  {l.label}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {/* Selected lines */}
-        <section className="space-y-3">
-          {/* The total used to sit here; it moved into the totals block below,
-              which owns the discount input and the derived discount amount. */}
-          <h2 className="text-sm font-semibold">{t.lines}</h2>
-          {lines.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-foreground/15 px-3 py-6 text-center text-sm text-muted-foreground">
-              {t.noLines}
-            </p>
-          ) : (
-            <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/60 text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2 text-start font-medium">{t.pickProducts}</th>
-                    <th className="w-24 px-3 py-2 text-end font-medium">{t.quantity}</th>
-                    <th className="w-28 px-3 py-2 text-end font-medium">{t.price}</th>
-                    <th className="w-20 px-3 py-2 text-end font-medium">{t.discount}</th>
-                    <th className="w-20 px-3 py-2 text-end font-medium">{t.tax}</th>
-                    <th className="w-32 px-3 py-2 text-end font-medium">{t.lineTotal}</th>
-                    <th className="w-12 px-3 py-2" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {lines.map((line) => {
-                    const p = known.get(line.productId);
-                    const over = Number(line.quantity) > availableOf(line.productId);
-                    return (
-                      <tr key={line.productId} className="border-t border-foreground/5">
-                        <td className="px-3 py-2">
-                          <span className="font-mono text-xs text-muted-foreground">{p?.ref}</span>{" "}
-                          {p?.label ?? line.description}
-                          {over && (
-                            <span className="ms-2 text-xs text-warning">
-                              {t.overAvailable}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-2 py-1.5">
-                          <Input
-                            inputMode="decimal"
-                            value={line.quantity}
-                            onChange={(e) => patchLine(line.productId, { quantity: e.target.value })}
-                            className={cn("text-end tabular-nums", over && "border-warning")}
-                          />
-                        </td>
-                        <td className="px-2 py-1.5">
-                          <Input
-                            inputMode="decimal"
-                            value={line.unitPrice}
-                            onChange={(e) => patchLine(line.productId, { unitPrice: e.target.value })}
-                            className="text-end tabular-nums"
-                          />
-                        </td>
-                        <td className="px-2 py-1.5">
-                          <Input
-                            inputMode="decimal"
-                            value={line.discountPct}
-                            onChange={(e) => patchLine(line.productId, { discountPct: e.target.value })}
-                            className="text-end tabular-nums"
-                          />
-                        </td>
-                        <td className="px-2 py-1.5">
-                          <Input
-                            inputMode="decimal"
-                            value={line.taxRate}
-                            onChange={(e) => patchLine(line.productId, { taxRate: e.target.value })}
-                            className="text-end tabular-nums"
-                          />
-                        </td>
-                        <td className="px-3 py-2 text-end tabular-nums">
-                          {formatMoney(lineTotal(line, docDiscount), currency, locale)}
-                        </td>
-                        <td className="px-3 py-2 text-end">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={t.remove}
-                            onClick={() => removeLine(line.productId)}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+          {/* RateField renders nothing when the document is already in base
+              currency, so the chip only appears when there is a rate to set. */}
+          {currency !== baseCurrency && (
+            <DocPopover
+              label={dict.money.rates.fields.rateToBase}
+              summary={
+                effectiveRate
+                  ? `1 ${currency} = ${formatNumber(effectiveRate, locale, { maximumFractionDigits: 6 })} ${baseCurrency}`
+                  : undefined
+              }
+              filled={Boolean(effectiveRate)}
+            >
+              <RateField
+                id="exchangeRate"
+                name="exchangeRateDisplay"
+                from={currency}
+                to={baseCurrency}
+                amount={String(grandTotal)}
+                dailyRate={dailyRate}
+                value={effectiveRate}
+                onValueChange={setExchangeRate}
+                error={err("exchangeRate")}
+              />
+            </DocPopover>
           )}
 
-          {/* Document-level discount + totals. The input sits with the totals
-              because that's the number it changes; every line above re-prices
-              live, since the discount is folded into the lines server-side too. */}
-          {lines.length > 0 && (
-            <div className="flex justify-end">
-              <dl className="w-full max-w-sm space-y-2 rounded-lg border border-foreground/10 bg-muted/30 px-4 py-3 text-sm">
-                <div className="flex items-baseline justify-between gap-4">
-                  <dt className="text-muted-foreground">{t.linesTotal}</dt>
-                  <dd className="tabular-nums">{formatMoney(grossTotal, currency, locale)}</dd>
-                </div>
-                <DocumentDiscountField
-                  id="doc-discount"
-                  value={discountPct}
-                  onValueChange={setDiscountPct}
-                  gross={grossTotal}
-                  currency={currency}
-                  label={t.docDiscount}
-                  hint={t.docDiscountHint}
-                  tooLargeLabel={t.docDiscountTooLarge}
-                  error={err("discountPct")}
-                />
-                {docDiscount > 0 && (
-                  <div className="flex items-baseline justify-between gap-4">
-                    <dt className="text-muted-foreground">{t.docDiscountAmount}</dt>
-                    <dd className="tabular-nums text-muted-foreground">
-                      −{formatMoney(grossTotal - grandTotal, currency, locale)}
-                    </dd>
-                  </div>
-                )}
-                <div className="flex items-baseline justify-between gap-4 border-t border-foreground/10 pt-2 font-medium">
-                  <dt>{t.total}</dt>
-                  <dd className="tabular-nums">{formatMoney(grandTotal, currency, locale)}</dd>
-                </div>
-              </dl>
-            </div>
-          )}
-        </section>
-
-        {/* Product picker */}
-        <section className="space-y-3">
-          <div>
-            <h2 className="text-sm font-semibold">{t.pickProducts}</h2>
-            <p className="text-xs text-muted-foreground">
-              {customerId ? t.pickHint : t.selectCustomerFirst}
-            </p>
-          </div>
-
-          <div className="relative max-w-sm">
-            <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={t.searchPlaceholder}
-              className="ps-9 pe-9"
+          <DocPopover
+            label={t.note}
+            summary={note.trim() || undefined}
+            filled={Boolean(note.trim())}
+          >
+            <Textarea
+              id="order-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={4}
+              placeholder={t.note}
             />
-            {loading && (
-              <Loader2 className="absolute end-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
-            )}
-          </div>
+          </DocPopover>
 
-          {/* Capped and scrolled internally: a full catalogue page otherwise
-              pushes the totals and the note off the bottom of the screen. The
-              header row sticks so the columns stay named while you scroll —
-              which needs an OPAQUE background, not the translucent muted/80. */}
-          <div className="max-h-96 overflow-auto rounded-lg ring-1 ring-foreground/10">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 z-10 bg-muted/80 text-muted-foreground backdrop-blur">
-                <tr>
-                  <th className="px-3 py-2 text-start font-medium">{pc.ref}</th>
-                  <th className="px-3 py-2 text-start font-medium">{pc.label}</th>
-                  <th className="px-3 py-2 text-start font-medium">{pc.alternativeNumber}</th>
-                  <th className="px-3 py-2 text-start font-medium">{pc.oemNumber}</th>
-                  <th className="px-3 py-2 text-start font-medium">{pc.manufacturer}</th>
-                  <th className="px-3 py-2 text-start font-medium">{pc.carName}</th>
-                  <th className="px-3 py-2 text-end font-medium">{pc.retailPrice}</th>
-                  <th className="px-3 py-2 text-end font-medium">{t.bulk}</th>
-                  <th className="px-3 py-2 text-end font-medium">{t.available}</th>
-                  <th className="w-40 px-3 py-2 text-end font-medium">{t.quantity}</th>
-                  <th className="w-12 px-3 py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {products.map((p) => {
-                  const avail = Number(p.available);
-                  const qty = draft[p.id] ?? "";
-                  const invalid = qty !== "" && Number(qty) <= 0;
-                  const disabled = !customerId || qty === "" || invalid;
-                  const hasReservations = p.reservations.length > 0;
-                  return (
-                    <tr
-                      key={p.id}
-                      className={cn("border-t border-foreground/5", inLine(p.id) && "bg-muted/40")}
-                    >
-                      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{p.ref}</td>
-                      <td className="px-3 py-2">{p.label}</td>
-                      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                        {p.alternativeNumber ?? "—"}
-                      </td>
-                      <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
-                        {p.oemNumber ?? "—"}
-                      </td>
-                      <td className="px-3 py-2 text-muted-foreground">{p.manufacturer ?? "—"}</td>
-                      <td className="px-3 py-2 text-muted-foreground">{p.carName ?? "—"}</td>
-                      {/* Both tiers are add-buttons: clicking a figure adds the
-                          line at THAT price. The ⓘ beside each shows what this
-                          customer actually paid last time. */}
-                      <td className="px-3 py-2 text-end tabular-nums">
-                        <span className="inline-flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            disabled={disabled}
-                            title={t.addAtRetail}
-                            onClick={() => addLine(p.id, "retail")}
-                            className="rounded px-1 underline decoration-dotted underline-offset-4 hover:bg-muted disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
-                          >
-                            {formatMoney(p.retailPrice, p.currency, locale)}
-                          </button>
-                          <PriceHistoryTooltip
-                            entries={priceHistory?.[p.id] ?? (priceHistory ? [] : undefined)}
-                            locale={locale}
-                            labels={historyLabels}
-                            hrefFor={(id) => `/invoices/${id}`}
-                          />
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
-                        <button
-                          type="button"
-                          disabled={disabled}
-                          title={t.addAtBulk}
-                          onClick={() => addLine(p.id, "bulk")}
-                          className="rounded px-1 underline decoration-dotted underline-offset-4 hover:bg-muted disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
-                        >
-                          {formatMoney(p.sellPrice, p.currency, locale)}
-                        </button>
-                      </td>
-                      <td className="px-3 py-2 text-end tabular-nums">
-                        <span className="inline-flex items-center justify-end gap-1.5">
-                          <span
-                            className={cn(
-                              "font-medium",
-                              hasReservations
-                                ? "text-blue-600 dark:text-blue-500" // some stock is reserved
-                                : avail <= 0
-                                  ? "text-destructive" // nothing available
-                                  : "text-success", // available
-                            )}
-                          >
-                            {avail} <span className="text-xs text-muted-foreground">{unitLabel(p.unit)}</span>
-                          </span>
-                          <Tooltip>
-                            <TooltipTrigger
+          {/* What this customer bought last time. A chip rather than the banner
+              it used to be: it is a prompt you consult once, not something worth
+              a permanent strip across a screen that no longer scrolls. */}
+          {lastOrder && (
+            <DocPopover label={t.lastOrderTitle} summary={lastOrder.ref}>
+              <div className="space-y-2">
+                <p className="text-xs text-muted-foreground">
+                  <span className="font-mono">{lastOrder.ref}</span> ·{" "}
+                  {new Date(lastOrder.date).toLocaleDateString(locale)}
+                </p>
+                <ul className="space-y-0.5 text-sm">
+                  {lastOrder.lines.map((l, i) => (
+                    <li key={i} className="tabular-nums">
+                      <span className="font-medium">{l.quantity}</span>
+                      <span className="mx-1 text-muted-foreground">×</span>
+                      {l.label}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </DocPopover>
+          )}
+        </DocBar>
+
+        <BuilderWorkspace
+          tabs={{ catalogue: t.catalogue, order: t.lines, count: lines.length }}
+          catalogue={
+            <Panel
+              title={t.catalogue}
+              meta={
+                !customerId ? (
+                  <span className="text-xs text-warning">{t.selectCustomerFirst}</span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">{t.pickHint}</span>
+                )
+              }
+              toolbar={
+                <CatalogueSearch
+                  inputRef={searchRef}
+                  value={q}
+                  onValueChange={setQ}
+                  placeholder={t.searchPlaceholder}
+                  loading={loading}
+                />
+              }
+              footer={
+                <CataloguePager
+                  page={page}
+                  pageCount={pageCount}
+                  total={total}
+                  loading={loading}
+                  onPage={setPage}
+                  labels={{ prev: t.prev, next: t.next }}
+                />
+              }
+            >
+              <CatalogueTable>
+                <CatalogueHead>
+                  <th className="w-20 text-start">{pc.ref}</th>
+                  <th className="text-start">{pc.label}</th>
+                  <th className={cn(WIDE_COL, "text-start")}>{pc.alternativeNumber}</th>
+                  <th className={cn(WIDE_COL, "text-start")}>{pc.oemNumber}</th>
+                  <th className={cn(WIDE_COL, "text-start")}>{pc.manufacturer}</th>
+                  <th className={cn(WIDE_COL, "text-start")}>{pc.carName}</th>
+                  <th className="w-24 text-end">{pc.retailPrice}</th>
+                  <th className="w-20 text-end">{t.bulk}</th>
+                  <th className="w-24 text-end">{t.available}</th>
+                  <th className="w-24 text-end">{t.quantity}</th>
+                  <th className="w-10" />
+                </CatalogueHead>
+                <CatalogueBody>
+                  {products.length === 0 ? (
+                    <CatalogueEmpty colSpan={11}>{dict.dataTable.empty}</CatalogueEmpty>
+                  ) : (
+                    products.map((p) => {
+                      const avail = Number(p.available);
+                      const qty = draft[p.id] ?? "";
+                      const invalid = qty !== "" && Number(qty) <= 0;
+                      const disabled = !customerId || qty === "" || invalid;
+                      const hasReservations = p.reservations.length > 0;
+                      return (
+                        <CatalogueRow key={p.id} selected={inLine(p.id)}>
+                          <td className="font-mono text-xs text-muted-foreground">{p.ref}</td>
+                          <td className="min-w-0">
+                            <span className="block truncate" title={p.label}>
+                              {p.label}
+                            </span>
+                            <SecondaryLine
+                              values={[
+                                p.alternativeNumber,
+                                p.oemNumber,
+                                p.manufacturer,
+                                p.carName,
+                              ]}
+                            />
+                          </td>
+                          <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}>
+                            {p.alternativeNumber ?? "—"}
+                          </td>
+                          <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}>
+                            {p.oemNumber ?? "—"}
+                          </td>
+                          <td className={cn(WIDE_COL, "text-muted-foreground")}>
+                            {p.manufacturer ?? "—"}
+                          </td>
+                          <td className={cn(WIDE_COL, "text-muted-foreground")}>
+                            {p.carName ?? "—"}
+                          </td>
+                          {/* Both tiers are add-buttons: clicking a figure adds
+                              the line at THAT price. The ⓘ beside retail shows
+                              what this customer actually paid last time. */}
+                          <td className="text-end tabular-nums">
+                            <span className="inline-flex items-center justify-end gap-1">
+                              <button
+                                type="button"
+                                disabled={disabled}
+                                title={t.addAtRetail}
+                                onClick={() => addLine(p.id, "retail")}
+                                className="rounded px-1 underline decoration-dotted underline-offset-4 hover:bg-muted disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
+                              >
+                                {formatMoney(p.retailPrice, p.currency, locale)}
+                              </button>
+                              <PriceHistoryTooltip
+                                entries={priceHistory?.[p.id] ?? (priceHistory ? [] : undefined)}
+                                locale={locale}
+                                labels={historyLabels}
+                                hrefFor={(id) => `/invoices/${id}`}
+                              />
+                            </span>
+                          </td>
+                          <td className="text-end tabular-nums text-muted-foreground">
+                            <button
                               type="button"
-                              aria-label={t.availabilityInfo}
-                              className="text-muted-foreground hover:text-foreground"
+                              disabled={disabled}
+                              title={t.addAtBulk}
+                              onClick={() => addLine(p.id, "bulk")}
+                              className="rounded px-1 underline decoration-dotted underline-offset-4 hover:bg-muted disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
                             >
-                              <Info className="size-3.5" />
-                            </TooltipTrigger>
-                            <TooltipContent className="max-w-72 flex-col items-start gap-2 text-start">
-                              <div className="space-y-0.5">
-                                <p className="font-medium">
-                                  {t.inStock}: {p.onHand} {unitLabel(p.unit)}
-                                </p>
-                                {p.warehouses.length > 0 ? (
-                                  <ul className="space-y-0.5 text-background/80">
-                                    {p.warehouses.map((w) => (
-                                      <li key={w.name} className="tabular-nums">
-                                        {w.name}: {w.quantity} {unitLabel(p.unit)}
-                                      </li>
-                                    ))}
-                                  </ul>
-                                ) : (
-                                  <p className="text-background/70">{t.noStock}</p>
+                              {formatMoney(p.sellPrice, p.currency, locale)}
+                            </button>
+                          </td>
+                          <td className="text-end tabular-nums">
+                            <span className="inline-flex items-center justify-end gap-1">
+                              <span
+                                className={cn(
+                                  "font-medium",
+                                  hasReservations
+                                    ? "text-blue-600 dark:text-blue-500" // some stock is reserved
+                                    : avail <= 0
+                                      ? "text-destructive" // nothing available
+                                      : "text-success", // available
                                 )}
-                              </div>
-                              {hasReservations && (
-                                <div className="space-y-0.5 border-t border-background/20 pt-1.5">
-                                  <p className="font-medium">
-                                    {t.reservedTitle}: {p.reserved} {unitLabel(p.unit)}
-                                  </p>
-                                  <ul className="space-y-0.5 text-background/80">
-                                    {p.reservations.map((r) => (
-                                      <li key={r.orderId} className="tabular-nums">
-                                        {r.quantity} — {r.customerName}{" "}
-                                        <span className="font-mono">({r.orderRef})</span>
-                                      </li>
-                                    ))}
-                                  </ul>
-                                </div>
+                              >
+                                {avail}{" "}
+                                <span className="text-xs text-muted-foreground">
+                                  {unitLabel(p.unit)}
+                                </span>
+                              </span>
+                              <Tooltip>
+                                <TooltipTrigger
+                                  type="button"
+                                  aria-label={t.availabilityInfo}
+                                  className="text-muted-foreground hover:text-foreground"
+                                >
+                                  <Info className="size-3.5" />
+                                </TooltipTrigger>
+                                <TooltipContent className="max-w-72 flex-col items-start gap-2 text-start">
+                                  <div className="space-y-0.5">
+                                    <p className="font-medium">
+                                      {t.inStock}: {p.onHand} {unitLabel(p.unit)}
+                                    </p>
+                                    {p.warehouses.length > 0 ? (
+                                      <ul className="space-y-0.5 text-background/80">
+                                        {p.warehouses.map((w) => (
+                                          <li key={w.name} className="tabular-nums">
+                                            {w.name}: {w.quantity} {unitLabel(p.unit)}
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    ) : (
+                                      <p className="text-background/70">{t.noStock}</p>
+                                    )}
+                                  </div>
+                                  {hasReservations && (
+                                    <div className="space-y-0.5 border-t border-background/20 pt-1.5">
+                                      <p className="font-medium">
+                                        {t.reservedTitle}: {p.reserved} {unitLabel(p.unit)}
+                                      </p>
+                                      <ul className="space-y-0.5 text-background/80">
+                                        {p.reservations.map((r) => (
+                                          <li key={r.orderId} className="tabular-nums">
+                                            {r.quantity} — {r.customerName}{" "}
+                                            <span className="font-mono">({r.orderRef})</span>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    </div>
+                                  )}
+                                </TooltipContent>
+                              </Tooltip>
+                            </span>
+                          </td>
+                          <td>
+                            <Input
+                              inputMode="decimal"
+                              value={qty}
+                              disabled={!customerId}
+                              aria-label={t.quantity}
+                              onChange={(e) =>
+                                setDraft((d) => ({ ...d, [p.id]: e.target.value }))
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  addAndResume(p.id);
+                                }
+                              }}
+                              className={cn(
+                                "text-end tabular-nums",
+                                invalid && "border-destructive",
                               )}
-                            </TooltipContent>
-                          </Tooltip>
-                        </span>
-                      </td>
-                      <td className="px-3 py-2">
-                        <Input
-                          inputMode="decimal"
-                          value={qty}
-                          disabled={!customerId}
-                          onChange={(e) => setDraft((d) => ({ ...d, [p.id]: e.target.value }))}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              addLine(p.id);
-                            }
-                          }}
-                          className={cn("text-end tabular-nums", invalid && "border-destructive")}
-                          aria-invalid={invalid}
-                        />
-                      </td>
-                      <td className="px-3 py-2 text-end">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={t.add}
-                          disabled={disabled}
-                          onClick={() => addLine(p.id)}
-                        >
-                          <Plus className="size-4" />
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-                {products.length === 0 && (
-                  <tr>
-                    <td colSpan={11} className="px-3 py-8 text-center text-muted-foreground">
-                      {dict.dataTable.empty}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination */}
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <span className="tabular-nums">{total}</span>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                aria-label={t.prev}
-                disabled={page <= 1 || loading}
-                onClick={() => setPage((n) => Math.max(1, n - 1))}
-              >
-                <ChevronLeft className="size-4" />
-              </Button>
-              <span className="tabular-nums">
-                {page} / {pageCount}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                aria-label={t.next}
-                disabled={page >= pageCount || loading}
-                onClick={() => setPage((n) => Math.min(pageCount, n + 1))}
-              >
-                <ChevronRight className="size-4" />
-              </Button>
-            </div>
-          </div>
-        </section>
-
+                              aria-invalid={invalid}
+                            />
+                          </td>
+                          <td className="text-end">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon-sm"
+                              aria-label={t.add}
+                              disabled={disabled}
+                              onClick={() => addLine(p.id)}
+                            >
+                              <Plus className="size-4" />
+                            </Button>
+                          </td>
+                        </CatalogueRow>
+                      );
+                    })
+                  )}
+                </CatalogueBody>
+              </CatalogueTable>
+            </Panel>
+          }
+          order={
+            <Panel
+              title={t.lines}
+              meta={
+                lines.length > 0 && (
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {lines.length}
+                  </span>
+                )
+              }
+              footer={
+                lines.length > 0 && (
+                  <LineTotals
+                    gross={grossTotal}
+                    grand={grandTotal}
+                    discountPct={discountPct}
+                    onDiscountChange={setDiscountPct}
+                    currency={currency}
+                    locale={locale}
+                    discountError={err("discountPct")}
+                    t={t}
+                  />
+                )
+              }
+            >
+              <LineList
+                lines={lines}
+                lookup={(l) => {
+                  const p = known.get(l.productId);
+                  return { ref: p?.ref, label: p?.label ?? l.description };
+                }}
+                onPatch={patchLine}
+                onRemove={removeLine}
+                totalFor={(l) => lineTotal(l, docDiscount)}
+                warningFor={(l) =>
+                  Number(l.quantity) > availableOf(l.productId) ? t.overAvailable : undefined
+                }
+                currency={currency}
+                locale={locale}
+                lastAdded={lastAdded}
+                t={{
+                  quantity: t.quantity,
+                  price: t.price,
+                  discount: t.discount,
+                  tax: t.tax,
+                  lineTotal: t.lineTotal,
+                  remove: t.remove,
+                  noLines: t.noLines,
+                  product: t.pickProducts,
+                }}
+              />
+            </Panel>
+          }
+        />
       </form>
     </TooltipProvider>
   );
