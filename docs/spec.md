@@ -6,7 +6,9 @@
 > notifications/email, and the foundational gaps found during the codebase audit.
 > **Phase 3.5 (money & currency) shipped 2026-07-31** — it supersedes the
 > per-product-currency decision in `architecture.md` §12 (see the new §20) and
-> fixed a live inventory-costing bug. **Phase 4 (the document layer) is next.**
+> fixed a live inventory-costing bug. **Phase 4 (the document layer) is in
+> progress: §6.3 (file storage, attachments, branding) shipped 2026-08-18;
+> §6.2, §6.4 and §6.5 remain.**
 >
 > `docs/architecture.md` remains the record of *what has been built and why*.
 > **This file is the record of what to build next.** When a phase here ships,
@@ -169,7 +171,8 @@ A self-hosted ERP with money and stock and **no tested restore path**.
 Create `deploy/backup.sh`:
 
 - `pg_dump --format=custom --compress=9` of the app DB.
-- Also tar `storage/` (created in Phase 4) — the DB alone won't restore logos/attachments.
+- Also tar `storage/` (**exists since §6.3, 2026-08-18**) — the DB alone won't
+  restore logos/attachments, and the two halves must come from the same run.
 - Write to `/backups/makhzan-YYYYMMDD-HHMMSS.dump` (a mounted volume, **not**
   inside the container's writable layer).
 - Retention: keep 14 daily, 8 weekly, 12 monthly (prune by filename date).
@@ -1644,7 +1647,7 @@ invoice-specific) into reusable, paper-first server components:
 | `party-block.tsx` | A `ThirdParty` address block, labelled ("Bill to" / "From"). |
 | `line-items-table.tsx` | Generic line table: column config in, paper-styled table out. Handles the `showTaxColumn` setting and per-currency formatting. |
 | `totals-block.tsx` | Subtotal / discount / tax / total / paid / balance due, per currency. |
-| `signature-block.tsx` | Signature/stamp lines (received by, delivered by) — needed on delivery notes and receipts. |
+| `signature-block.tsx` | Signature/stamp lines (received by, delivered by) — needed on delivery notes and receipts. **Renders `Organization.stampPath` when set** (§6.3): the stamp image is the whole reason this block stops being decorative. |
 | `document-footer.tsx` | Terms from `AppSettings.invoiceFooter{Ar,En}`, page numbering, "printed by X at Y". |
 | `document-toolbar.tsx` | The screen-only `no-print` bar: Print, Download PDF, Back. Generalize `modules/invoices/components/print-toolbar.tsx`. |
 
@@ -1656,34 +1659,190 @@ one stylesheet serves both directions.
 Then **refactor `invoice-document.tsx` onto these primitives** and confirm the
 four existing print pages are visually unchanged before adding new documents.
 
-### 6.3 File storage (needed for the logo)
+### 6.3 File storage, attachments & branding  ✅ DONE (2026-08-18)
 
-No storage layer exists. Self-hosted → **local disk on a mounted volume**, not S3.
+The original plan here was one paragraph about somewhere to put the logo. It
+grew into the storage layer, a general attachment system and the branding slots,
+because the survey below found that the logo is the *least* valuable file this
+app could hold.
 
-```
-lib/storage/
-  index.ts    put(namespace, file) → { path, size, mime }; get(path); remove(path)
-  config.ts   STORAGE_ROOT from env (default /app/storage), max sizes, mime allowlist
-```
+**What shipped:**
 
-- Path layout: `<STORAGE_ROOT>/<namespace>/<yyyy>/<mm>/<cuid>.<ext>` — never trust
-  or reuse the client filename (path traversal); keep the original name as metadata.
-- MIME allowlist by namespace (`logo`: png/jpeg/svg+xml/webp; `attachment`: those
-  plus pdf). **Sniff the magic bytes**, don't trust `file.type`. SVG is an XSS
-  vector when served inline — serve all files with
-  `Content-Disposition: inline` only for images, `Content-Type` from the sniff,
-  and `Content-Security-Policy: default-src 'none'` on the response; or convert
-  SVG uploads to PNG. Simplest safe answer: **don't allow SVG for the logo.**
-- Size caps (logo 2 MB, attachment 10 MB) from `lib/storage/config.ts`.
-- Serve via `app/api/files/[...path]/route.ts` — resolves the path **inside**
-  `STORAGE_ROOT` (reject `..`), checks auth (`getCurrentUser()`), streams.
-  Cache-Control `private, max-age=3600`.
-- Docker: add a named volume for `/app/storage` in `docker-compose.yml`, and
-  include it in `deploy/backup.sh` (§2.1).
+| Item | Files |
+|---|---|
+| Storage layer | `lib/storage/{index,config,sniff,downscale}.ts` |
+| Attachment schema | `prisma/schema/attachments.prisma`, `User.attachments`, migration `…_attachments_and_branding` |
+| Permission registry | `lib/attachments/entities.ts` — 14 entities, each declaring the parent permission its files inherit |
+| Attachment module | `modules/attachments/{service,schema,actions,queries}.ts`, `components/{attachments-card,attachment-uploader,attachment-row-actions}.tsx` |
+| File serving | `app/api/files/[id]/route.ts` (by row id), `app/api/files/org/[slot]/route.ts` (branding) |
+| Branding | `Organization.logoPath` + `stampPath`, `getBrandingPaths`/`updateBranding`/`clearBranding` in `modules/organization/service.ts`, `components/branding-card.tsx`, wired into `/settings/company` |
+| Audit vocabulary | `attachment.upload` / `.delete` / `.set-primary`, `organization.branding.update` |
+| Wired onto | third-party, product, sale invoice, purchase invoice, landed cost, expense detail pages |
+| i18n | `dict.attachments.*`, `dict.organization.branding.*`, `dict.common.delete` in both dictionaries |
+| Deployment | `./storage:/app/storage` bind in `docker-compose.yml`, `STORAGE_ROOT`, `DEPLOY.md` step 2, `docs/storage-setup.md` |
+| Tests | `tests/storage/storage.test.ts`, `tests/attachments/attachments.test.ts`, storage root forced in `tests/env.ts` — suite now **610 tests, ~19 s** |
 
-Then: `Organization.logoPath String?` + upload/remove in the company form
-(server action reading the `File` out of `FormData`), rendered by
-`document-header.tsx` and in the topbar.
+**Findings worth carrying forward:**
+
+1. **There are two kinds of upload and conflating them is the mistake.** A
+   *picture of a thing* (logo, stamp, product photo) is one image belonging to a
+   record — a column. *Proof of a transaction* (the vendor's PDF invoice, a
+   customs declaration, a signed delivery note) is zero-or-many papers hung off
+   a document — one generic table. Branding therefore became two columns on
+   `Organization` and everything else became `Attachment`; the alternative, a
+   column or a join table per module, means a migration every time somebody
+   wants to staple a new kind of paper to something.
+2. **An attachment has NO permission of its own, and that is the whole design.**
+   There is deliberately no `attachments:read` key. `lib/attachments/entities.ts`
+   maps each entity to the parent permission its files inherit, so a warehouse
+   clerk who cannot open `/banking/expenses` cannot open the receipt stapled to
+   one either — and that stays true for every entity added later without anyone
+   remembering to think about it. A separate key would have been a grant that
+   quietly crosses every module boundary in the app.
+3. **The download URL names a ROW, not a location.** The spec said
+   `app/api/files/[...path]`; it shipped as `app/api/files/[id]`. A path-shaped
+   URL is a URL people edit, and every defence after that is a `..` check you
+   have to keep getting right forever. Resolving by attachment id means the
+   lookup happens in *this* database, under the parent's read permission, with
+   no path to traverse and no filename to guess. `resolveInsideRoot` survives in
+   `lib/storage` as a backstop, not as the defence.
+4. **`command()` takes a static `PermissionKey`, so there is one command per
+   attachable entity**, built by mapping over the registry. This is the only
+   place in the codebase where a module's shape looks unusual, and it was the
+   right trade: hand-rolling `enforce()` + `writeAudit()` to get a dynamic
+   permission would have drifted from the envelope within a release.
+5. **Audit rows are written against the PARENT's `entityType`/`entityId`**, not
+   the attachment's own id. So "receipt attached" and "receipt deleted" appear
+   in the expense's Activity card beside the edit that changed its amount, which
+   is where somebody investigating a missing receipt actually looks.
+6. **Images are downscaled in the BROWSER, not on the server**
+   (`lib/storage/downscale.ts`). This is the single biggest lever on disk cost:
+   1600px on the long edge takes a 4 MB phone photo to ~250 KB, which across ten
+   clients is the difference between roughly 2 GB and 35 GB. Doing it client-side
+   avoids a native `sharp` build inside an Alpine image, cuts the bytes on the
+   wire 10-20x (the real constraint for someone photographing a delivery note in
+   a yard), and keeps image decoding off a 1 vCPU box running ten containers.
+   **It is a courtesy, not a control** — `lib/storage` re-checks the real bytes
+   against the hard cap, so the common case is cheap and the hostile case is
+   still safe. PNG is re-encoded as PNG so a transparent logo survives.
+7. **SVG is refused at the sniff, not handled carefully afterwards.** The spec
+   offered response-header hardening as an alternative; refusing the format is
+   the version that cannot be got wrong by a later edit. The allowlist is
+   PNG/JPEG/WebP, plus PDF for attachments.
+8. **The stored MIME is the sniffed one and it is also the served one.** That
+   pairing is the point: `File.type` is caller-controlled, and if it could reach
+   the `Content-Type` header then "product photo" could be made to mean "script
+   on our origin". `X-Content-Type-Options: nosniff` and a
+   `default-src 'none'; sandbox` CSP back it up, and only images get
+   `Content-Disposition: inline` — a PDF served inline runs in the browser's PDF
+   viewer, which is a far larger attack surface than an `<img>` decoder for a
+   file a customer emailed in.
+9. **Bytes are written INSIDE the transaction; the caller cleans up a rollback.**
+   Storing first and inserting second strands invisible orphans on disk whenever
+   the insert fails. Deletion goes the other way — row first, bytes second —
+   because a row pointing at nothing renders as a permanently broken download,
+   while a file nobody references is harmless and collectable.
+10. **`getBrandingPaths()` carries no `enforce()`, on purpose**, exactly as
+    `getSettings()` does (§4.2 finding 5). The print layer reads it, and a
+    clerk printing a delivery note has `invoices:read`, not
+    `organization:read`; gating it would mean the company's own documents come
+    out unbranded for most of the people who print them. `/api/files/org/[slot]`
+    requires a session and no specific permission for the same reason.
+11. **A bind mount, not a named volume.** `deploy/backup.sh` runs on the host and
+    tars `./storage` beside the `pg_dump`; a named volume would put the bytes
+    under `/var/lib/docker/volumes` where that script cannot reach them. A
+    database restored without its files is a broken financial record — every
+    invoice scan a 410. The two halves must come from the same run.
+12. **The runner image runs as uid 1001**, so the host directory has to be
+    chowned to it or every upload fails with a permission error. This is the
+    step that will be forgotten; it is in `DEPLOY.md` step 2 and again in
+    `docs/storage-setup.md`.
+13. **`resetDb()` empties the database but not the filesystem.** Tests that
+    assert on disk state must count files before and after rather than check for
+    absence. `tests/env.ts` forces `STORAGE_ROOT` to a throwaway directory
+    before `lib/storage` reads it at module load — same guard, and same reason,
+    as the `DATABASE_URL` name check.
+
+#### 6.3.1 Deployment shape — one container per client
+
+Recorded here because it is what the storage design assumes.
+
+The app will serve 5-10 clients, each with their own database, each on their own
+domain. Two shapes were considered: **A**, one container stack per client; **B**,
+one shared app process resolving the tenant per request. **A was chosen.**
+
+At this scale B buys lower memory and costs a real refactor — every service
+imports the single `prisma` client from `lib/prisma.ts`, which would have to
+become per-request — plus the standing risk that one mistake shows one client
+another's invoices. A's cost is ops repetition, which a script solves.
+
+The consequence for storage: **the tenant boundary is the mount, not a path
+prefix.** Each client's container binds its own host directory to `/app/storage`,
+so there is no shared tree one client's process could traverse — the other
+client's files are not in its filesystem at all. Nothing in `lib/storage` knows
+what a tenant is, and nothing needs to.
+
+Revisit at ~50 clients, or the day this has to run on more than one machine —
+at which point the disk becomes unusable (two app servers cannot share it) and
+an S3/MinIO driver goes behind `lib/storage`'s four functions with nothing above
+them changing. That is a hosting decision, not a storage one.
+
+#### 6.3.2 What can carry attachments
+
+From a pass over all 40 models. `lib/attachments/entities.ts` is the live
+version of this table; it is reproduced here as the *reasoning*, including the
+entities deliberately left out.
+
+| Entity | Registered | Wired to a page | What it holds |
+|---|---|---|---|
+| `Product` | ✅ | ✅ | Photos of the part, the box, the label with the OEM number. The one image-first entity. |
+| `ThirdParty` | ✅ | ✅ | Commercial registration (سجل تجاري), tax card, ID copy, signed price agreement. |
+| `Invoice` | ✅ | ✅ (sale + purchase) | On a purchase: the vendor's own invoice, beside the `vendorRef` transcribed off it — the most-wanted attachment in the app. On a sale: the stamped copy that came back. |
+| `LandedCost` | ✅ | ✅ | Customs declaration (بيان جمركي), bill of lading, freight and clearing bills. A shipment's document folder had nowhere else to live. |
+| `Expense` | ✅ | ✅ | The receipt. A نثريات module without one is the gap every accountant complains about. |
+| `Order` | ✅ | — | The vendor's quotation/proforma; the customer's own PO. |
+| `Receipt` | ✅ | — | Packing list, photos of short or damaged deliveries. |
+| `Delivery` | ✅ | — | The signed delivery note. **No detail page exists** — see §6.3.3. |
+| `AccountTransaction` | ✅ | — | Deposit slip, transfer confirmation, cheque photo. |
+| `PartySettlement` | ✅ | — | The signed حوالة / مقاصة. |
+| `Loan` | ✅ | — | The agreement or promissory note (سند لأمر / كمبيالة) — legally the most important paper the system touches. |
+| `Employee` | ✅ | — | ID/passport copy, contract, qualifications. |
+| `StockMovement` | ✅ | — | Photo of the damaged pallet behind a write-off. An adjustment with no evidence is how shrinkage gets buried. Image-first. |
+| `StockTransfer` | ✅ | — | The signed transfer note between branches. |
+| `Organization` | n/a | ✅ | Logo and stamp — columns, not attachments (finding 1). |
+| `Manufacturer` | ❌ | — | Brand logo. Cheap, low value. Add if asked. |
+| `SalaryAdvance`, `Payslip`, `SalaryPayment` | ❌ | — | Signed advance requests and cash-salary receipts. Real but second-order. |
+| `BankAccount`, `Warehouse` | ❌ | — | Account-opening letter, lease. Marginal. |
+| Line models (`InvoiceLine`, `OrderLine`, `DeliveryLine`, `ReceiptLine`, `PaymentAllocation`, `LandedCostLine`, `LandedCostPayment`) | ❌ | — | Attach at the document, never the line. A per-line upload control is a UI to regret. |
+| `User`, `Role`, `Permission`, `AppSettings`, `DocumentSequence`, `UserPreference`, `ExchangeRate`, `AuditLog`, `Session`, `Account`, `Verification`, `ProductCategory`, `ExpenseCategory`, `StockLevel`, `CreditBalance`, `CreditEntry` | ❌ | — | No. (`User.image` exists from Better Auth and is still unused.) |
+
+Registering an entity is one entry in `lib/attachments/entities.ts`; wiring it to
+a page is one `<AttachmentsCard entityType=… entityId=… revalidate=… />`. The
+eight registered-but-unwired rows are each a one-line change on the day someone
+asks.
+
+#### 6.3.3 Carried into the rest of Phase 4
+
+1. **`deleteAttachmentsFor` is exported and not yet called.** `(entityType,
+   entityId)` is not a foreign key, so nothing cascades: deleting a draft
+   invoice leaves its scans as rows nothing can reach. Wiring it into the
+   parent delete commands means touching invoices and banking, which is Phase 6
+   territory — it was deliberately not done in passing. Do it before this holds
+   much real data. `removeStoredFiles(paths)` is the post-commit half.
+2. **No orphan sweep.** Nothing reconciles files on disk against rows in the
+   table. A script comparing the two, run from the runbook, is the cheap
+   version; it is worth having before the first restore drill that includes
+   storage.
+3. **`Delivery` has no detail page** under `app/(app)` — only create and print —
+   so the signed delivery note currently goes on the invoice. The registry entry
+   is ready for the page.
+4. **No thumbnail in the product list.** `Attachment.isPrimary` exists and the
+   detail gallery honours it; the list column would need one extra query per
+   page of rows (`entityType`/`entityId` `IN` the page's ids). Deliberately not
+   denormalized onto `Product` — one source of truth beats one saved query.
+5. **`document-header.tsx` and `signature-block.tsx` (§6.2) must read
+   `logoPath`/`stampPath`.** The columns and the serving route exist; the
+   document primitives that consume them do not yet.
 
 ### 6.4 Documents to add
 
@@ -1724,11 +1883,28 @@ email (Phase 5). Implementation when that day comes:
   re-sending doesn't re-render.
 - Do **not** build a second layout for PDF. One document, one renderer.
 
-**Phase 4 done when:** the four existing print pages render identically on the
-new primitives; logo uploads, is served securely, and appears on documents and
-in the topbar; storage volume is mounted and backed up; documents 1–5 above ship;
-A5 receipts print on A5; both `ar` and `en` verified in an actual print preview;
-`next build` + `eslint` clean.
+**Phase 4 done when:**
+
+*Shipped 2026-08-18 (§6.3):* ~~storage volume is mounted and backed up~~;
+~~logo uploads and is served securely~~. Add: the stamp uploads too, attachments
+work on the six wired pages, a denied download returns 403 and a denied upload
+writes a `FORBIDDEN` audit row, and the suite covers both.
+
+*Still open:*
+
+- the four existing print pages render identically on the new primitives (§6.2);
+- the logo appears **on documents** and in the topbar, and the stamp appears in
+  the signature block — the columns exist, the primitives that read them do not;
+- documents 1–5 in §6.4 ship;
+- A5 receipts print on A5;
+- both `ar` and `en` verified in an actual print preview;
+- `next build` + `eslint` clean.
+
+**Note on `eslint` clean:** two pre-existing `react-hooks/set-state-in-effect`
+errors sit in `modules/invoices/components/{order-builder,purchase-order-builder}.tsx`
+and predate this phase. They are not §6.3's to fix, but they do mean the
+criterion above is currently false for reasons unrelated to the document layer —
+worth clearing before Phase 4 is called done rather than discovering them then.
 
 ---
 
