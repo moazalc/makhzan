@@ -13,6 +13,7 @@ const en = {
     password: "Password",
     save: "Save",
     cancel: "Cancel",
+    delete: "Delete",
     search: "Search",
     language: "Language",
     theme: "Toggle theme",
@@ -946,6 +947,29 @@ const en = {
       state: "State / Province",
       postalCode: "Postal code",
       country: "Country",
+    },
+    branding: {
+      title: "Logo & stamp",
+      description: "Printed on invoices, delivery notes and receipts.",
+      logo: "Logo",
+      stamp: "Stamp & signature",
+      logoHint: "PNG or JPEG, up to {max}. A transparent PNG prints best.",
+      stampHint: "PNG or JPEG, up to {max}. Printed in the signature area.",
+      none: "Not set",
+      upload: "Upload",
+      preparing: "Preparing…",
+      remove: {
+        title: "Remove this image?",
+        body: "Documents will print without it until you upload a new one.",
+      },
+      errors: {
+        FILE_REQUIRED: "Choose a file first.",
+        FILE_TOO_LARGE: "That file is too large.",
+        FILE_TYPE_NOT_ALLOWED: "Only PNG, JPEG and WebP images are accepted.",
+        FILE_UNREADABLE:
+          "That file couldn’t be read. It may be damaged, or in a format the app doesn’t accept.",
+        FORBIDDEN: "You don’t have permission to perform this action.",
+      },
     },
     errors: {
       REQUIRED: "This field is required.",
@@ -2272,6 +2296,40 @@ const en = {
         PAID: "Paid",
         CANCELLED: "Cancelled",
       },
+    },
+  },
+  attachments: {
+    empty: "No files yet.",
+    primary: "Main",
+    setPrimary: "Set as main photo",
+    upload: "Attach",
+    preparing: "Preparing…",
+    fields: {
+      file: "File",
+      caption: "Description",
+      captionPlaceholder: "Customs declaration, signed copy…",
+    },
+    hints: {
+      limit:
+        "PNG, JPEG, WebP or PDF, up to {max}. Photos are shrunk automatically before uploading.",
+    },
+    delete: {
+      title: "Delete this file?",
+      body:
+        "“{name}” will be removed permanently. This can’t be undone, and an attachment is often the only copy of the paper it came from.",
+    },
+    errors: {
+      REQUIRED: "This field is required.",
+      TOO_LONG: "This is too long.",
+      INVALID_ENTITY: "This record can’t carry attachments.",
+      NOT_FOUND: "That file no longer exists.",
+      FILE_REQUIRED: "Choose a file first.",
+      FILE_TOO_LARGE: "That file is too large.",
+      FILE_TYPE_NOT_ALLOWED: "Only PNG, JPEG, WebP and PDF files are accepted.",
+      FILE_UNREADABLE:
+        "That file couldn’t be read. It may be damaged, or in a format the app doesn’t accept.",
+      FORBIDDEN: "You don’t have permission to perform this action.",
+      UNKNOWN: "Something went wrong. Please try again.",
     },
   },
   countrySelect: {

@@ -17,6 +17,7 @@ import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
+import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
 
 // The landed-cost detail page — the missing piece, and the more important half
 // of §3.5.8. Before Phase 3.5 there was no `[costId]/page.tsx` at all: you could
@@ -229,6 +230,15 @@ export default async function LandedCostDetailPage({
       </section>
 
       {doc.note && <p className="text-sm text-muted-foreground">{doc.note}</p>}
+
+      {/* Customs declaration, bill of lading, the freight and clearing bills.
+          A shipment's document folder had nowhere else to live. Renders itself
+          away without `invoices:read`. */}
+      <AttachmentsCard
+        entityType="LandedCost"
+        entityId={doc.id}
+        revalidate={`/invoices/purchases/landed-costs/${doc.id}`}
+      />
     </Page>
   );
 }

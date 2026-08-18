@@ -20,7 +20,22 @@ cp .env.production.example .env.production
 # BETTER_AUTH_SECRET (openssl rand -base64 32), and BETTER_AUTH_URL.
 ```
 
-## 2. Build and start
+## 2. Create the storage directory
+
+Uploaded files (logo, stamp, product photos, scanned invoices) are bind-mounted
+from `./storage`. The app container runs as uid 1001, so the directory has to be
+owned by it or every upload fails with a permission error:
+
+```bash
+mkdir -p /opt/makhzan/storage
+sudo chown -R 1001:1001 /opt/makhzan/storage
+```
+
+This directory is **half of your backup**. `deploy/backup.sh` tars it alongside
+the `pg_dump`; restoring the database without it leaves every attachment in the
+app returning "file missing from storage".
+
+## 3. Build and start
 
 ```bash
 docker compose --env-file .env.production up -d --build
@@ -36,7 +51,7 @@ docker compose --env-file .env.production ps
 docker compose --env-file .env.production logs -f app
 ```
 
-## 3. Seed the first admin (once, first deploy only)
+## 4. Seed the first admin (once, first deploy only)
 
 The `migrate` build target carries the seed scripts:
 
@@ -50,7 +65,7 @@ Verify the app is up locally on the box:
 curl -I http://127.0.0.1:3300
 ```
 
-## 4. nginx vhost
+## 5. nginx vhost
 
 ```bash
 sudo cp deploy/nginx/makhzan.conf /etc/nginx/sites-available/makhzan
@@ -59,7 +74,7 @@ sudo ln -s /etc/nginx/sites-available/makhzan /etc/nginx/sites-enabled/makhzan
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-## 5. TLS with certbot
+## 6. TLS with certbot
 
 ```bash
 sudo certbot --nginx -d app.yourdomain.com

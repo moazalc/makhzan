@@ -51,6 +51,7 @@ export const AnyNull = runtime.AnyNull
 
 
 export const ModelName = {
+  Attachment: 'Attachment',
   AuditLog: 'AuditLog',
   User: 'User',
   Session: 'Session',
@@ -117,6 +118,25 @@ export const TransactionIsolationLevel = runtime.makeStrictEnum({
 } as const)
 
 export type TransactionIsolationLevel = (typeof TransactionIsolationLevel)[keyof typeof TransactionIsolationLevel]
+
+
+export const AttachmentScalarFieldEnum = {
+  id: 'id',
+  entityType: 'entityType',
+  entityId: 'entityId',
+  kind: 'kind',
+  path: 'path',
+  mime: 'mime',
+  size: 'size',
+  originalName: 'originalName',
+  caption: 'caption',
+  isPrimary: 'isPrimary',
+  uploadedById: 'uploadedById',
+  uploadedByName: 'uploadedByName',
+  createdAt: 'createdAt'
+} as const
+
+export type AttachmentScalarFieldEnum = (typeof AttachmentScalarFieldEnum)[keyof typeof AttachmentScalarFieldEnum]
 
 
 export const AuditLogScalarFieldEnum = {
@@ -707,6 +727,8 @@ export const OrganizationScalarFieldEnum = {
   state: 'state',
   postalCode: 'postalCode',
   country: 'country',
+  logoPath: 'logoPath',
+  stampPath: 'stampPath',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -1021,6 +1043,14 @@ export const QueryMode = {
 export type QueryMode = (typeof QueryMode)[keyof typeof QueryMode]
 
 
+export const NullsOrder = {
+  first: 'first',
+  last: 'last'
+} as const
+
+export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
+
+
 export const JsonNullValueFilter = {
   DbNull: DbNull,
   JsonNull: JsonNull,
@@ -1028,12 +1058,4 @@ export const JsonNullValueFilter = {
 } as const
 
 export type JsonNullValueFilter = (typeof JsonNullValueFilter)[keyof typeof JsonNullValueFilter]
-
-
-export const NullsOrder = {
-  first: 'first',
-  last: 'last'
-} as const
-
-export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
 

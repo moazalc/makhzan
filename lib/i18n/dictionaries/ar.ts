@@ -13,6 +13,7 @@ const ar: Dictionary = {
     password: "كلمة المرور",
     save: "حفظ",
     cancel: "إلغاء",
+    delete: "حذف",
     search: "بحث",
     language: "اللغة",
     theme: "تبديل المظهر",
@@ -930,6 +931,29 @@ const ar: Dictionary = {
       state: "المحافظة / الولاية",
       postalCode: "الرمز البريدي",
       country: "الدولة",
+    },
+    branding: {
+      title: "الشعار والختم",
+      description: "يُطبع على الفواتير وأذونات التسليم والسندات.",
+      logo: "الشعار",
+      stamp: "الختم والتوقيع",
+      logoHint: "PNG أو JPEG، حتى {max}. يُفضل PNG بخلفية شفافة.",
+      stampHint: "PNG أو JPEG، حتى {max}. يُطبع في خانة التوقيع.",
+      none: "غير محدد",
+      upload: "رفع",
+      preparing: "جارٍ التجهيز…",
+      remove: {
+        title: "إزالة هذه الصورة؟",
+        body: "ستُطبع المستندات بدونها حتى ترفع واحدة جديدة.",
+      },
+      errors: {
+        FILE_REQUIRED: "اختر ملفًا أولًا.",
+        FILE_TOO_LARGE: "حجم الملف كبير جدًا.",
+        FILE_TYPE_NOT_ALLOWED: "يُقبل فقط PNG وJPEG وWebP.",
+        FILE_UNREADABLE:
+          "تعذرت قراءة الملف. قد يكون تالفًا أو بصيغة غير مدعومة.",
+        FORBIDDEN: "ليس لديك صلاحية لتنفيذ هذا الإجراء.",
+      },
     },
     errors: {
       REQUIRED: "هذا الحقل مطلوب.",
@@ -2252,6 +2276,40 @@ const ar: Dictionary = {
         PAID: "مدفوعة",
         CANCELLED: "ملغاة",
       },
+    },
+  },
+  attachments: {
+    empty: "لا توجد ملفات بعد.",
+    primary: "رئيسية",
+    setPrimary: "تعيين كصورة رئيسية",
+    upload: "إرفاق",
+    preparing: "جارٍ التجهيز…",
+    fields: {
+      file: "الملف",
+      caption: "الوصف",
+      captionPlaceholder: "بيان جمركي، نسخة موقعة…",
+    },
+    hints: {
+      limit:
+        "PNG أو JPEG أو WebP أو PDF، حتى {max}. يتم تصغير الصور تلقائيًا قبل الرفع.",
+    },
+    delete: {
+      title: "حذف هذا الملف؟",
+      body:
+        "سيتم حذف «{name}» نهائيًا. لا يمكن التراجع، والمرفق غالبًا هو النسخة الوحيدة من الورقة.",
+    },
+    errors: {
+      REQUIRED: "هذا الحقل مطلوب.",
+      TOO_LONG: "النص طويل جدًا.",
+      INVALID_ENTITY: "هذا السجل لا يقبل المرفقات.",
+      NOT_FOUND: "لم يعد هذا الملف موجودًا.",
+      FILE_REQUIRED: "اختر ملفًا أولًا.",
+      FILE_TOO_LARGE: "حجم الملف كبير جدًا.",
+      FILE_TYPE_NOT_ALLOWED: "يُقبل فقط PNG وJPEG وWebP وPDF.",
+      FILE_UNREADABLE:
+        "تعذرت قراءة الملف. قد يكون تالفًا أو بصيغة غير مدعومة.",
+      FORBIDDEN: "ليس لديك صلاحية لتنفيذ هذا الإجراء.",
+      UNKNOWN: "حدث خطأ ما. حاول مرة أخرى.",
     },
   },
   countrySelect: {

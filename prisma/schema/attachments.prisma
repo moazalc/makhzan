@@ -1,0 +1,72 @@
+// ---------------------------------------------------------------------------
+// Attachments — the scanned paper behind a record.
+//
+// ONE table for every entity in the app, addressed by (entityType, entityId),
+// the same polymorphic pair AuditLog already uses. The alternative — a column
+// or a join table per module — means a migration every time someone wants to
+// staple a customs declaration to something new, and the module that gets
+// forgotten is the one that needed it. Here, giving a new entity attachments is
+// one line in lib/attachments/entities.ts and one component on its page.
+//
+// The pair is NOT a foreign key, deliberately: no Prisma relation can point at
+// eleven different models at once. The cost is that deleting a parent leaves
+// orphan rows, which is what `deleteAttachmentsFor` (called from the parent's
+// delete command) and the orphan sweep in the runbook are for.
+//
+// The BYTES live on disk under STORAGE_ROOT (see lib/storage). This row is the
+// only index of them: `path` is written once at upload and never derived from
+// anything a user typed, and app/api/files/[id] resolves a file by THIS row's
+// id — never by a path in the URL — so a file is unreachable without a database
+// row the caller is allowed to read.
+// ---------------------------------------------------------------------------
+
+enum AttachmentKind {
+  IMAGE // shown inline: product photos, a picture of the damaged pallet
+  DOCUMENT // downloaded: the vendor's PDF invoice, a customs declaration
+}
+
+model Attachment {
+  id String @id @default(cuid())
+
+  // The owning record. Not an FK — see the header. `entityType` is validated
+  // against the registry in lib/attachments/entities.ts before any write, so
+  // the column can only ever hold a declared type.
+  entityType String
+  entityId   String
+
+  kind AttachmentKind
+
+  // Location under STORAGE_ROOT, e.g. "attachment/2026/08/clx7f2….pdf".
+  // Relative, so moving or remounting the volume needs no data migration.
+  // Unique because two rows pointing at one file makes deletion unsafe.
+  path String @unique
+
+  // Sniffed from the file's magic bytes, never copied from the browser's
+  // Content-Type — that is caller-controlled and is the whole XSS vector.
+  mime String
+  size Int
+
+  /** What the user called it. Display only; it never touches the filesystem. */
+  originalName String
+  caption      String?
+
+  /**
+   * The one image that represents the record — the product's list thumbnail.
+   * At most one per (entityType, entityId); the service clears the previous
+   * holder in the same transaction. Meaningless on DOCUMENT rows.
+   */
+  isPrimary Boolean @default(false)
+
+  // Actor. Denormalized name alongside the FK for the same reason AuditLog
+  // does it: "who uploaded this" must survive the account being deleted.
+  uploadedById   String?
+  uploadedByName String?
+  uploadedBy     User?   @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  // The only read the app performs: one record's files, newest last (upload
+  // order is meaningful for photos of a shipment).
+  @@index([entityType, entityId, createdAt])
+  @@index([uploadedById])
+}

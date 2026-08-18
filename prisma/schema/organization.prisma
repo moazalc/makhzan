@@ -19,6 +19,19 @@ model Organization {
   state        String?
   postalCode   String?
   country      String?
+
+  // Branding. Plain columns rather than Attachment rows: there is exactly one
+  // of each, every printed document reads them on every render, and "the
+  // company's logo" is part of the profile in a way a stapled-on file is not.
+  // Paths are relative to STORAGE_ROOT (see lib/storage), served through
+  // /api/files/org/<slot> which is the one public-ish file route — a logo on a
+  // print page has to render for whoever is looking at the page.
+  logoPath String?
+  // الختم والتوقيع — printed into signature-block.tsx. Without this every
+  // stamped invoice is a print-stamp-rescan round trip, which is the loop this
+  // column exists to remove.
+  stampPath String?
+
   // `baseCurrency` was dropped in Phase 3.5: it was free text that no
   // calculation ever read. The books' currency is AppSettings.baseCurrency.
   createdAt    DateTime @default(now())

@@ -33,6 +33,7 @@ import {
 } from "@/components/layout/detail";
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
+import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
 
 export default async function ProductDetailPage({
   params,
@@ -305,6 +306,14 @@ export default async function ProductDetailPage({
             )}
           </>
         }
+      />
+
+      {/* Photos of the part, the box and the label. Renders itself away for a
+          viewer without `products:read`. */}
+      <AttachmentsCard
+        entityType="Product"
+        entityId={record.id}
+        revalidate={`/products/${record.id}`}
       />
     </Page>
   );

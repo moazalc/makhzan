@@ -94,7 +94,16 @@ export const AUDIT_ACTIONS = {
 
   "exchange-rate.record": { en: "Record exchange rate", ar: "تسجيل سعر صرف" },
 
+  // The file itself is never in `before`/`after` — the row records who attached
+  // what to which record, and `meta` carries the name, size and sniffed type.
+  // A deletion is the one that matters: an expense whose receipt quietly
+  // disappeared is exactly the thing an owner wants to be able to ask about.
+  "attachment.upload": { en: "Attach file", ar: "إرفاق ملف" },
+  "attachment.delete": { en: "Delete file", ar: "حذف ملف" },
+  "attachment.set-primary": { en: "Set main photo", ar: "تعيين الصورة الرئيسية" },
+
   "organization.update": { en: "Edit company profile", ar: "تعديل بيانات الشركة" },
+  "organization.branding.update": { en: "Edit logo and stamp", ar: "تعديل الشعار والختم" },
   "settings.update": { en: "Edit settings", ar: "تعديل الإعدادات" },
   "sequence.update": { en: "Edit numbering", ar: "تعديل الترقيم" },
 
@@ -143,6 +152,7 @@ export const AUDIT_MODULE_LABELS: Record<string, Label> = {
   role: { en: "Role", ar: "دور" },
   user: { en: "User", ar: "مستخدم" },
   "exchange-rate": { en: "Exchange rate", ar: "سعر الصرف" },
+  attachment: { en: "Attachment", ar: "مرفق" },
   organization: { en: "Company", ar: "الشركة" },
   settings: { en: "Settings", ar: "الإعدادات" },
   sequence: { en: "Document numbering", ar: "ترقيم المستندات" },

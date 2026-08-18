@@ -21,6 +21,7 @@ import { Page, PageHeader, PageRef } from "@/components/layout/page";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { payableTone } from "@/modules/invoices/status-tone";
 import { guardPage } from "@/lib/rbac/guard";
+import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
 
 export default async function ExpenseDetailPage({
   params,
@@ -130,6 +131,15 @@ export default async function ExpenseDetailPage({
       </SummaryStrip>
 
       {expense.note && <p className="text-sm text-muted-foreground">{expense.note}</p>}
+
+      {/* The receipt. An expenses module without one is the gap every
+          accountant complains about. Renders itself away without
+          `expenses:manage`. */}
+      <AttachmentsCard
+        entityType="Expense"
+        entityId={expense.id}
+        revalidate={`/banking/expenses/${expense.id}`}
+      />
 
       <LedgerHistory rows={ledger} locale={locale} />
     </Page>

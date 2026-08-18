@@ -57,6 +57,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
+import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
 
 const LINE_PAGE_SIZES = [10, 20, 50] as const;
 
@@ -692,6 +693,15 @@ export default async function VendorInvoiceDetailPage({
           </ul>
         </section>
       )}
+
+      {/* The vendor's OWN invoice — the scan that belongs beside the
+          `vendorRef` transcribed off it. The most-asked-for attachment in the
+          app. Renders itself away without `invoices:read`. */}
+      <AttachmentsCard
+        entityType="Invoice"
+        entityId={invoice.id}
+        revalidate={`/invoices/purchases/${invoice.id}`}
+      />
     </Page>
   );
 }

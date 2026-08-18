@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
+import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
 
 const n = (d: { toString(): string }) => Number(d.toString());
 
@@ -538,6 +539,15 @@ export default async function InvoiceDetailPage({
           </ul>
         </section>
       )}
+
+      {/* The customer's stamped copy, and the signed delivery note that came
+          back with the goods — the papers produced when a delivery is
+          disputed. Renders itself away without `invoices:read`. */}
+      <AttachmentsCard
+        entityType="Invoice"
+        entityId={invoice.id}
+        revalidate={`/invoices/${invoice.id}`}
+      />
     </Page>
   );
 }

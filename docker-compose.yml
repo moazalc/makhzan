@@ -47,6 +47,20 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL}
+      STORAGE_ROOT: /app/storage
+    volumes:
+      # Uploaded files: logos, stamps, product photos, scanned invoices.
+      #
+      # A BIND mount, not a named volume, and deliberately so: deploy/backup.sh
+      # runs on the host and tars this directory beside the pg_dump, so the two
+      # halves of a restore come from the same run. A named volume would put the
+      # bytes under /var/lib/docker/volumes where that script cannot reach them,
+      # and a database restored without its files is a broken financial record —
+      # every invoice scan and receipt a 410.
+      #
+      # The runner image runs as uid 1001 (see Dockerfile), so the host
+      # directory must be owned by it — DEPLOY.md step 2 does this.
+      - ./storage:/app/storage
     depends_on:
       db:
         condition: service_healthy

@@ -47,6 +47,7 @@ import {
 } from "@/components/layout/detail";
 import { cn } from "@/lib/utils";
 import { EntityActivity } from "@/modules/audit/components/entity-activity";
+import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ThirdPartyDetailPage({
@@ -284,8 +285,17 @@ export default async function ThirdPartyDetailPage({
           </>
         }
         aside={
-          // Renders itself away for a viewer without `audit:read`.
-          <EntityActivity entityType="ThirdParty" entityId={record.id} />
+          <>
+            {/* Commercial registration, tax card, signed price agreement.
+                Renders itself away without `third-parties:read`. */}
+            <AttachmentsCard
+              entityType="ThirdParty"
+              entityId={record.id}
+              revalidate={`/third-parties/${record.id}`}
+            />
+            {/* Renders itself away for a viewer without `audit:read`. */}
+            <EntityActivity entityType="ThirdParty" entityId={record.id} />
+          </>
         }
       />
       )}

@@ -34,6 +34,10 @@ model User {
   // worthless without the account it belongs to.
   preference UserPreference?
 
+  // attachments (see attachments.prisma) — additive. SetNull on the far side:
+  // the vendor's invoice scan outlives the clerk who uploaded it.
+  attachments Attachment[]
+
   @@map("user")
 }
 

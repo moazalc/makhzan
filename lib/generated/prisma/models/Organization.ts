@@ -38,6 +38,8 @@ export type OrganizationMinAggregateOutputType = {
   state: string | null
   postalCode: string | null
   country: string | null
+  logoPath: string | null
+  stampPath: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -56,6 +58,8 @@ export type OrganizationMaxAggregateOutputType = {
   state: string | null
   postalCode: string | null
   country: string | null
+  logoPath: string | null
+  stampPath: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -74,6 +78,8 @@ export type OrganizationCountAggregateOutputType = {
   state: number
   postalCode: number
   country: number
+  logoPath: number
+  stampPath: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -94,6 +100,8 @@ export type OrganizationMinAggregateInputType = {
   state?: true
   postalCode?: true
   country?: true
+  logoPath?: true
+  stampPath?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -112,6 +120,8 @@ export type OrganizationMaxAggregateInputType = {
   state?: true
   postalCode?: true
   country?: true
+  logoPath?: true
+  stampPath?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -130,6 +140,8 @@ export type OrganizationCountAggregateInputType = {
   state?: true
   postalCode?: true
   country?: true
+  logoPath?: true
+  stampPath?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -221,6 +233,8 @@ export type OrganizationGroupByOutputType = {
   state: string | null
   postalCode: string | null
   country: string | null
+  logoPath: string | null
+  stampPath: string | null
   createdAt: Date
   updatedAt: Date
   _count: OrganizationCountAggregateOutputType | null
@@ -260,6 +274,8 @@ export type OrganizationWhereInput = {
   state?: Prisma.StringNullableFilter<"Organization"> | string | null
   postalCode?: Prisma.StringNullableFilter<"Organization"> | string | null
   country?: Prisma.StringNullableFilter<"Organization"> | string | null
+  logoPath?: Prisma.StringNullableFilter<"Organization"> | string | null
+  stampPath?: Prisma.StringNullableFilter<"Organization"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Organization"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Organization"> | Date | string
 }
@@ -278,6 +294,8 @@ export type OrganizationOrderByWithRelationInput = {
   state?: Prisma.SortOrderInput | Prisma.SortOrder
   postalCode?: Prisma.SortOrderInput | Prisma.SortOrder
   country?: Prisma.SortOrderInput | Prisma.SortOrder
+  logoPath?: Prisma.SortOrderInput | Prisma.SortOrder
+  stampPath?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -299,6 +317,8 @@ export type OrganizationWhereUniqueInput = Prisma.AtLeast<{
   state?: Prisma.StringNullableFilter<"Organization"> | string | null
   postalCode?: Prisma.StringNullableFilter<"Organization"> | string | null
   country?: Prisma.StringNullableFilter<"Organization"> | string | null
+  logoPath?: Prisma.StringNullableFilter<"Organization"> | string | null
+  stampPath?: Prisma.StringNullableFilter<"Organization"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Organization"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Organization"> | Date | string
 }, "id">
@@ -317,6 +337,8 @@ export type OrganizationOrderByWithAggregationInput = {
   state?: Prisma.SortOrderInput | Prisma.SortOrder
   postalCode?: Prisma.SortOrderInput | Prisma.SortOrder
   country?: Prisma.SortOrderInput | Prisma.SortOrder
+  logoPath?: Prisma.SortOrderInput | Prisma.SortOrder
+  stampPath?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.OrganizationCountOrderByAggregateInput
@@ -341,6 +363,8 @@ export type OrganizationScalarWhereWithAggregatesInput = {
   state?: Prisma.StringNullableWithAggregatesFilter<"Organization"> | string | null
   postalCode?: Prisma.StringNullableWithAggregatesFilter<"Organization"> | string | null
   country?: Prisma.StringNullableWithAggregatesFilter<"Organization"> | string | null
+  logoPath?: Prisma.StringNullableWithAggregatesFilter<"Organization"> | string | null
+  stampPath?: Prisma.StringNullableWithAggregatesFilter<"Organization"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Organization"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Organization"> | Date | string
 }
@@ -359,6 +383,8 @@ export type OrganizationCreateInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
+  logoPath?: string | null
+  stampPath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -377,6 +403,8 @@ export type OrganizationUncheckedCreateInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
+  logoPath?: string | null
+  stampPath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -395,6 +423,8 @@ export type OrganizationUpdateInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  stampPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -413,6 +443,8 @@ export type OrganizationUncheckedUpdateInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  stampPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -431,6 +463,8 @@ export type OrganizationCreateManyInput = {
   state?: string | null
   postalCode?: string | null
   country?: string | null
+  logoPath?: string | null
+  stampPath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -449,6 +483,8 @@ export type OrganizationUpdateManyMutationInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  stampPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -467,6 +503,8 @@ export type OrganizationUncheckedUpdateManyInput = {
   state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  logoPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  stampPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -485,6 +523,8 @@ export type OrganizationCountOrderByAggregateInput = {
   state?: Prisma.SortOrder
   postalCode?: Prisma.SortOrder
   country?: Prisma.SortOrder
+  logoPath?: Prisma.SortOrder
+  stampPath?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -503,6 +543,8 @@ export type OrganizationMaxOrderByAggregateInput = {
   state?: Prisma.SortOrder
   postalCode?: Prisma.SortOrder
   country?: Prisma.SortOrder
+  logoPath?: Prisma.SortOrder
+  stampPath?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -521,6 +563,8 @@ export type OrganizationMinOrderByAggregateInput = {
   state?: Prisma.SortOrder
   postalCode?: Prisma.SortOrder
   country?: Prisma.SortOrder
+  logoPath?: Prisma.SortOrder
+  stampPath?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -541,6 +585,8 @@ export type OrganizationSelect<ExtArgs extends runtime.Types.Extensions.Internal
   state?: boolean
   postalCode?: boolean
   country?: boolean
+  logoPath?: boolean
+  stampPath?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["organization"]>
@@ -559,6 +605,8 @@ export type OrganizationSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   state?: boolean
   postalCode?: boolean
   country?: boolean
+  logoPath?: boolean
+  stampPath?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["organization"]>
@@ -577,6 +625,8 @@ export type OrganizationSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   state?: boolean
   postalCode?: boolean
   country?: boolean
+  logoPath?: boolean
+  stampPath?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["organization"]>
@@ -595,11 +645,13 @@ export type OrganizationSelectScalar = {
   state?: boolean
   postalCode?: boolean
   country?: boolean
+  logoPath?: boolean
+  stampPath?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type OrganizationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "legalName" | "taxId" | "email" | "phone" | "website" | "addressLine1" | "addressLine2" | "city" | "state" | "postalCode" | "country" | "createdAt" | "updatedAt", ExtArgs["result"]["organization"]>
+export type OrganizationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "legalName" | "taxId" | "email" | "phone" | "website" | "addressLine1" | "addressLine2" | "city" | "state" | "postalCode" | "country" | "logoPath" | "stampPath" | "createdAt" | "updatedAt", ExtArgs["result"]["organization"]>
 
 export type $OrganizationPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Organization"
@@ -618,6 +670,8 @@ export type $OrganizationPayload<ExtArgs extends runtime.Types.Extensions.Intern
     state: string | null
     postalCode: string | null
     country: string | null
+    logoPath: string | null
+    stampPath: string | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["organization"]>
@@ -1056,6 +1110,8 @@ export interface OrganizationFieldRefs {
   readonly state: Prisma.FieldRef<"Organization", 'String'>
   readonly postalCode: Prisma.FieldRef<"Organization", 'String'>
   readonly country: Prisma.FieldRef<"Organization", 'String'>
+  readonly logoPath: Prisma.FieldRef<"Organization", 'String'>
+  readonly stampPath: Prisma.FieldRef<"Organization", 'String'>
   readonly createdAt: Prisma.FieldRef<"Organization", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Organization", 'DateTime'>
 }

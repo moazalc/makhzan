@@ -32,5 +32,17 @@ export function loadTestEnv(): string {
     );
   }
 
+  // Same reasoning as DATABASE_URL, for the filesystem: the storage tests write
+  // and delete REAL files, and `lib/storage` reads STORAGE_ROOT at module load.
+  // Forced to a throwaway directory here so a test run can never write into —
+  // or delete out of — the working copy's own ./storage.
+  process.env.STORAGE_ROOT = TEST_STORAGE_ROOT;
+
   return url;
 }
+
+/** Throwaway upload root for the suite. Emptied at the start of each run. */
+export const TEST_STORAGE_ROOT = path.resolve(
+  import.meta.dirname,
+  ".tmp-storage",
+);

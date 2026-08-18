@@ -9,6 +9,14 @@
 * 🟢 You can import this file directly.
 */
 
+export const AttachmentKind = {
+  IMAGE: 'IMAGE',
+  DOCUMENT: 'DOCUMENT'
+} as const
+
+export type AttachmentKind = (typeof AttachmentKind)[keyof typeof AttachmentKind]
+
+
 export const AuditResult = {
   OK: 'OK',
   FORBIDDEN: 'FORBIDDEN',

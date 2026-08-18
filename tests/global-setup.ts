@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { loadTestEnv } from "./env";
+import { rmSync } from "node:fs";
+import { loadTestEnv, TEST_STORAGE_ROOT } from "./env";
 
 // Runs ONCE per `vitest` invocation, before any test file. Brings the test
 // database's schema up to date with `prisma/migrations` — the same command
@@ -8,6 +9,11 @@ import { loadTestEnv } from "./env";
 export default function globalSetup() {
   const url = loadTestEnv();
   const database = new URL(url).pathname.replace(/^\//, "");
+
+  // The filesystem half of `resetDb`. Done once per run rather than per test:
+  // the storage tests assert on files they created themselves and clean up
+  // after, so the only leftovers this clears are from a run that crashed.
+  rmSync(TEST_STORAGE_ROOT, { recursive: true, force: true });
 
   process.stdout.write(`[tests] migrating ${database}…\n`);
 

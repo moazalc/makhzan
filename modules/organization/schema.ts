@@ -44,3 +44,16 @@ export function organizationFormToRaw(formData: FormData) {
     country: str("country"),
   };
 }
+
+// --- branding ---------------------------------------------------------------
+// The logo and the stamp (الختم). Two fixed slots rather than an Attachment
+// row each: there is exactly one of each, every printed document reads them on
+// every render, and they are part of the company's identity in a way a stapled
+// -on file is not. See prisma/schema/organization.prisma.
+
+export const BRANDING_SLOTS = ["logo", "stamp"] as const;
+export type BrandingSlot = (typeof BRANDING_SLOTS)[number];
+
+export const brandingSlotSchema = z.object({
+  slot: z.enum(BRANDING_SLOTS),
+});
