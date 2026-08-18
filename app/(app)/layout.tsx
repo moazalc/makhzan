@@ -6,6 +6,7 @@ import { getSidebarState } from "@/lib/nav/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { Sidebar } from "@/components/layout/sidebar";
 import { NavProvider } from "@/components/layout/nav-state";
+import { getBrandingPaths, getOrganizationName } from "@/modules/organization/service";
 
 // The authenticated shell. proxy.ts does the cheap optimistic redirect; this is
 // the authoritative session check. Renders the persistent topbar + contextual
@@ -21,9 +22,14 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  const [theme, sidebarState] = await Promise.all([
+  const [theme, sidebarState, branding, org] = await Promise.all([
     getTheme(),
     getSidebarState(),
+    // Ungated, like every other branding read (§6.3 finding 10): the shell is
+    // rendered for everyone, and gating it on `organization:read` would leave
+    // most users looking at somebody else's brand.
+    getBrandingPaths(),
+    getOrganizationName(),
   ]);
   const account = { name: user.name, email: user.email };
   // Serializable access snapshot for the client nav (Sets don't cross the RSC
@@ -40,7 +46,12 @@ export default async function AppLayout({
     <Suspense>
       <NavProvider initialState={sidebarState}>
         <div className="flex min-h-0 flex-1 flex-col">
-          <Topbar user={account} access={access} theme={theme} />
+          <Topbar
+            user={account}
+            access={access}
+            theme={theme}
+            branding={{ logoPath: branding.logo, name: org }}
+          />
           <div className="flex min-h-0 flex-1 overflow-hidden">
             <Sidebar access={access} />
             <main className="flex-1 overflow-auto p-4 sm:p-6">{children}</main>

@@ -4,7 +4,7 @@ import { DocumentHeader } from "@/components/document/document-header";
 import { formatMoney, formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
-import type { DocumentParty } from "@/components/document/document-sheet";
+import type { DocumentOrg, DocumentParty } from "@/components/document/document-sheet";
 import type { PartyStatement, StatementBlock, StatementSummary } from "../statement";
 
 /**
@@ -33,7 +33,7 @@ export function StatementDocument({
 }: {
   statement: PartyStatement;
   party: DocumentParty & { code: string; displayName: string | null };
-  org: Partial<DocumentParty> | null;
+  org: DocumentOrg | null;
   locale: Locale;
   dict: Dictionary;
 }) {

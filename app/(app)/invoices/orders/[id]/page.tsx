@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -7,6 +8,9 @@ import { OrderActions } from "@/modules/invoices/components/order-actions";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Printer } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Page, PageHeader, PageRef } from "@/components/layout/page";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { orderTone } from "@/modules/invoices/status-tone";
@@ -67,6 +71,17 @@ export default async function OrderDetailPage({
         meta={<PageRef>{order.ref}</PageRef>}
         actions={
           <>
+        {/* New tab: printing shouldn't cost the user their place — the same
+            rule the invoice's print action follows. Not gated on `canUpdate`:
+            reading a document you can see is not an edit. */}
+        <Link
+          href={`/invoices/orders/${order.id}/print`}
+          target="_blank"
+          className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+        >
+          <Printer className="size-4" />
+          {dict.invoices.orderDoc.action}
+        </Link>
         {canUpdate && (
           <OrderActions orderId={order.id} status={order.status} invoiceId={order.invoice?.id ?? null} />
         )}

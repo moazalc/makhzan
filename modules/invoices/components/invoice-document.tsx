@@ -2,7 +2,9 @@ import {
   DocumentMeta as Meta,
   DocumentSheet,
   PartyBlock,
+  type DocumentOrg,
 } from "@/components/document/document-sheet";
+import { TotalsBlock } from "@/components/document/totals-block";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
 import { formatMoney } from "@/lib/format";
@@ -31,21 +33,6 @@ type Party = {
   postalCode: string | null;
   country: string | null;
 };
-
-type Org = {
-  name: string;
-  legalName: string | null;
-  taxId: string | null;
-  email: string | null;
-  phone: string | null;
-  website: string | null;
-  addressLine1: string | null;
-  addressLine2: string | null;
-  city: string | null;
-  state: string | null;
-  postalCode: string | null;
-  country: string | null;
-} | null;
 
 type Line = {
   id: string;
@@ -88,7 +75,7 @@ export function InvoiceDocument({
   dict,
 }: {
   invoice: Invoice;
-  org: Org;
+  org: DocumentOrg | null;
   customer: Party;
   locale: Locale;
   dict: Dictionary;
@@ -202,35 +189,29 @@ export function InvoiceDocument({
       </table>
 
       {/* ── Totals ─────────────────────────────────────────────────── */}
-      <section className="mt-4 flex justify-end break-inside-avoid">
-        <table className="w-[75mm] text-[9.5pt]">
-          <tbody>
-            {/* A whole-document discount is folded into every line net, so the
-                line amounts printed above are already discounted. The customer
-                still needs to SEE the concession, so the pre-discount gross and
-                the money taken off are derived here from the same lines rather
-                than stored — the footer can't drift from the subtotal. */}
-            {docDiscountPct > 0 && (
-              <>
-                <Total label={t.linesTotal} value={money(grossBeforeDiscount)} />
-                <Total
-                  label={`${t.discount} (${docDiscountPct}%)`}
-                  value={`−${money(grossBeforeDiscount - n(invoice.subtotal))}`}
-                />
-              </>
-            )}
-            <Total label={t.subtotal} value={money(invoice.subtotal)} />
-            {n(invoice.taxTotal) > 0 && <Total label={t.tax} value={money(invoice.taxTotal)} />}
-            <Total label={t.total} value={money(invoice.total)} strong />
-            {n(invoice.paidAmount) > 0 && (
-              <>
-                <Total label={t.paid} value={money(invoice.paidAmount)} />
-                <Total label={t.balanceDue} value={money(balance)} strong />
-              </>
-            )}
-          </tbody>
-        </table>
-      </section>
+      {/* A whole-document discount is folded into every line net, so the line
+          amounts printed above are already discounted. The customer still needs
+          to SEE the concession, so the pre-discount gross and the money taken
+          off are derived here from the same lines rather than stored — the
+          footer can't drift from the subtotal. */}
+      <TotalsBlock
+        rows={[
+          docDiscountPct > 0 && { label: t.linesTotal, value: money(grossBeforeDiscount) },
+          docDiscountPct > 0 && {
+            label: `${t.discount} (${docDiscountPct}%)`,
+            value: `−${money(grossBeforeDiscount - n(invoice.subtotal))}`,
+          },
+          { label: t.subtotal, value: money(invoice.subtotal) },
+          n(invoice.taxTotal) > 0 && { label: t.tax, value: money(invoice.taxTotal) },
+          { label: t.total, value: money(invoice.total), strong: true },
+          n(invoice.paidAmount) > 0 && { label: t.paid, value: money(invoice.paidAmount) },
+          n(invoice.paidAmount) > 0 && {
+            label: t.balanceDue,
+            value: money(balance),
+            strong: true,
+          },
+        ]}
+      />
 
       {invoice.note && (
         <section className="mt-6 break-inside-avoid">
@@ -243,14 +224,5 @@ export function InvoiceDocument({
 
       <DocumentFooter org={org} />
     </DocumentSheet>
-  );
-}
-
-function Total({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <tr className={strong ? "border-t border-black font-bold" : undefined}>
-      <td className="py-1 text-neutral-600">{label}</td>
-      <td className="py-1 text-end tabular-nums">{value}</td>
-    </tr>
   );
 }

@@ -12,10 +12,12 @@ export default async function PrintLayout({ children }: { children: React.ReactN
 
   return (
     <>
-      {/* Paper geometry + a screen-only preview backdrop. Kept here rather than
-          in globals.css so nothing in the app pays for it. */}
+      {/* Paper SIZE is not here: `DocumentSheet` emits its own `@page` rule so a
+          receipt can be A5 on the same layout that serves an A4 invoice. What
+          stays is everything that is true of any document — the screen
+          backdrop, and the pagination rules below, which were measured against
+          Gecko's fragmentation behaviour rather than guessed. */}
       <style>{`
-        @page { size: A4; margin: 0; }
         @media screen {
           .print-root { background: #71717a1a; padding: 2rem 1rem; min-height: 100%; }
           .doc-sheet { box-shadow: 0 2px 16px rgb(0 0 0 / 0.18); }

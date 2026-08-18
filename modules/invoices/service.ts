@@ -1,5 +1,5 @@
 import "server-only";
-import { Prisma, type Currency } from "@/lib/generated/prisma/client";
+import { Prisma, type Currency, type OrderStatus } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { decimalToString } from "@/lib/format";
@@ -9,6 +9,7 @@ import { dailyRates, getBaseCurrency, rateOn, resolveRate, toBase } from "@/lib/
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
 import { applyMovement } from "@/modules/warehouses/service";
+import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
 import type {
   OrderInput,
   DeliveryInput,
@@ -2084,7 +2085,7 @@ function statusFor(total: Prisma.Decimal, paid: Prisma.Decimal) {
 // notion of — so it simply can't be, and the correction is a 0-amount edit.
 export async function deleteLandedCost(id: string) {
   await enforce("invoices:update");
-  return prisma.$transaction(async (tx) => {
+  const orphaned = await prisma.$transaction(async (tx) => {
     const existing = await tx.landedCost.findUnique({
       where: { id },
       select: { invoiceId: true, paidAmount: true },
@@ -2092,8 +2093,13 @@ export async function deleteLandedCost(id: string) {
     if (!existing) throw new InvoiceError("LANDED_COST_NOT_FOUND");
     await assertLandedCostWritable(tx, existing.invoiceId);
     if (existing.paidAmount.greaterThan(0)) throw new InvoiceError("LANDED_COST_PAID");
+    // The shipment's document folder — customs declaration, bill of lading —
+    // goes with it. See the note in deleteExpense for why this is explicit.
+    const orphaned = await deleteAttachmentsFor(tx, "LandedCost", id);
     await tx.landedCost.delete({ where: { id } });
+    return orphaned;
   });
+  await removeStoredFiles(orphaned);
 }
 
 // Which accounts may settle a given cost line. The line carries exactly ONE
@@ -3907,4 +3913,94 @@ export async function listRecentInvoices(take = 6) {
       customer: { select: { id: true, name: true, displayName: true } },
     },
   });
+}
+
+// --- Printable purchase order ------------------------------------------------
+
+// The PO is the one document here whose totals are not stored anywhere: an
+// Order has lines and a document discount, and every figure below it is
+// computed. So the printable read computes them ONCE, with `lineAmounts` — the
+// same function that costs a receipt and prices an invoice — rather than
+// letting a component re-derive them and drift.
+export type PrintableOrder = {
+  ref: string;
+  status: OrderStatus;
+  currency: Currency;
+  date: Date;
+  note: string | null;
+  discountPct: string;
+  party: Prisma.ThirdPartyGetPayload<{ select: typeof partySelect }>;
+  lines: {
+    id: string;
+    productRef: string | null;
+    description: string;
+    quantity: string;
+    unitPrice: string;
+    discountPct: string;
+    taxRate: string;
+    lineTotal: string;
+  }[];
+  grossBeforeDiscount: string;
+  subtotal: string;
+  taxTotal: string;
+  total: string;
+};
+
+export async function getOrderForPrint(id: string) {
+  await enforce("invoices:read");
+  const [order, org] = await Promise.all([
+    prisma.order.findUnique({
+      where: { id },
+      include: { lines: true, customer: { select: partySelect } },
+    }),
+    prisma.organization.findUnique({ where: { id: "org" } }),
+  ]);
+  if (!order) return null;
+
+  // Product refs are a loose snapshot id, so they are resolved rather than
+  // joined — same discipline as the stock documents.
+  const labels = await resolveLabels(
+    order.lines.map((l) => l.productId).filter((v): v is string => Boolean(v)),
+    [],
+  );
+
+  let subtotal = ZERO;
+  let taxTotal = ZERO;
+  let gross = ZERO;
+  const lines = order.lines.map((l) => {
+    const amounts = lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate, order.discountPct);
+    subtotal = subtotal.plus(amounts.lineSubtotal);
+    taxTotal = taxTotal.plus(amounts.lineTax);
+    // What the lines came to BEFORE the whole-document discount, so the
+    // concession can be shown rather than silently folded into every line.
+    gross = gross.plus(
+      lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate).lineSubtotal,
+    );
+    return {
+      id: l.id,
+      productRef: l.productId ? labels.product.get(l.productId)?.ref ?? null : null,
+      description: l.description,
+      quantity: l.quantity.toString(),
+      unitPrice: l.unitPrice.toString(),
+      discountPct: l.discountPct.toString(),
+      taxRate: l.taxRate.toString(),
+      lineTotal: amounts.lineTotal.toString(),
+    };
+  });
+
+  const doc: PrintableOrder = {
+    ref: order.ref,
+    status: order.status,
+    currency: order.currency,
+    date: order.date,
+    note: order.note,
+    discountPct: order.discountPct.toString(),
+    party: order.customer,
+    lines,
+    grossBeforeDiscount: gross.toString(),
+    subtotal: subtotal.toString(),
+    taxTotal: taxTotal.toString(),
+    total: subtotal.plus(taxTotal).toString(),
+  };
+  return { doc, org, direction: order.direction };
 }

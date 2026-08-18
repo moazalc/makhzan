@@ -205,15 +205,25 @@ export function OrderBuilder({
   // One request per (customer, picker page), not one per row. Keyed by product
   // id; a product absent from the map has never been sold to them. `undefined`
   // for the whole map means "no customer yet", which renders no icon at all.
-  const [priceHistory, setPriceHistory] = useState<
-    Record<string, PriceHistoryEntry[]> | undefined
-  >(undefined);
+  // The fetched map is stored WITH the key it was fetched for, and the value
+  // the rows read is derived from that pairing. The obvious version — clearing
+  // the state in the effect when there is no party — sets state synchronously
+  // during an effect and cascades a render (react-hooks/set-state-in-effect);
+  // deriving means a stale map for a previous party is simply not the current
+  // key and is never shown, without a second render to throw it away.
+  const [fetched, setFetched] = useState<{
+    key: string;
+    map: Record<string, PriceHistoryEntry[]>;
+  } | null>(null);
   const pageIds = useMemo(() => products.map((p) => p.id).join(","), [products]);
+  const historyKey = customerId && pageIds ? `${customerId}|${pageIds}` : null;
+  // `undefined` means "no party yet", which renders no icon at all — distinct
+  // from an empty map, which means "never sold to them".
+  const priceHistory =
+    historyKey && fetched?.key === historyKey ? fetched.map : undefined;
+
   useEffect(() => {
-    if (!customerId || !pageIds) {
-      setPriceHistory(undefined);
-      return;
-    }
+    if (!historyKey) return;
     let active = true;
     getPriceHistoryAction({
       partyId: customerId,
@@ -221,17 +231,17 @@ export function OrderBuilder({
       direction: "SALE",
     })
       .then((h) => {
-        if (active) setPriceHistory(h);
+        if (active) setFetched({ key: historyKey, map: h });
       })
       .catch(() => {
         // Informational only — a failed lookup hides the icon, it never blocks
         // the order.
-        if (active) setPriceHistory(undefined);
+        if (active) setFetched(null);
       });
     return () => {
       active = false;
     };
-  }, [customerId, pageIds]);
+  }, [historyKey, customerId, pageIds]);
 
   const historyLabels = {
     trigger: t.priceHistoryInfo,

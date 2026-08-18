@@ -176,15 +176,17 @@ export function PurchaseOrderBuilder({
   // Scoped to the vendor, mirroring the sales side: what a different supplier
   // wanted for the same part is a different question. One request per (vendor,
   // picker page). See OrderBuilder for the full note.
-  const [priceHistory, setPriceHistory] = useState<
-    Record<string, PriceHistoryEntry[]> | undefined
-  >(undefined);
+  const [fetched, setFetched] = useState<{
+    key: string;
+    map: Record<string, PriceHistoryEntry[]>;
+  } | null>(null);
   const pageIds = useMemo(() => products.map((p) => p.id).join(","), [products]);
+  const historyKey = vendorId && pageIds ? `${vendorId}|${pageIds}` : null;
+  const priceHistory =
+    historyKey && fetched?.key === historyKey ? fetched.map : undefined;
+
   useEffect(() => {
-    if (!vendorId || !pageIds) {
-      setPriceHistory(undefined);
-      return;
-    }
+    if (!historyKey) return;
     let active = true;
     getPriceHistoryAction({
       partyId: vendorId,
@@ -192,15 +194,15 @@ export function PurchaseOrderBuilder({
       direction: "PURCHASE",
     })
       .then((h) => {
-        if (active) setPriceHistory(h);
+        if (active) setFetched({ key: historyKey, map: h });
       })
       .catch(() => {
-        if (active) setPriceHistory(undefined);
+        if (active) setFetched(null);
       });
     return () => {
       active = false;
     };
-  }, [vendorId, pageIds]);
+  }, [historyKey, vendorId, pageIds]);
 
   const historyLabels = {
     trigger: t.priceHistoryInfo,

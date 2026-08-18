@@ -6,17 +6,12 @@
  * `Decimal` ever crossing to the client; logical CSS properties (`text-start`,
  * `pe-*`) so one stylesheet serves both ar and en.
  *
- * What lives here is what has more than one caller. `line-items-table` and
- * `totals-block` from spec §6.2 do not: the invoice's line table and the stock
- * document's disagree on their columns, and one of them carries no money at
- * all, so a "generic" line table extracted from those two would be an interface
- * invented rather than observed. Same for the signature block, which the stock
- * document alone uses. See docs/gaps.md.
- *
- * Scope note: the `@page` rules still live in `app/(print)/layout.tsx` and are
- * A4 for every document. Moving them in here so size can vary per document is
- * what A5 receipts will need — with one size in use it would be a prop nothing
- * ever passes.
+ * What lives here is what has more than one caller. `line-items-table` from
+ * spec §6.2 still does not: the invoice's line table (money, conditional
+ * tax/discount columns), the stock document's (code + warehouse, no money at
+ * all) and the payment receipt's (allocations against documents) disagree on
+ * every column, so a "generic" table extracted from them would be an interface
+ * invented rather than observed. See docs/gaps.md.
  */
 
 import { countryName } from "@/lib/countries";
@@ -38,9 +33,34 @@ export type DocumentParty = {
 };
 
 /**
- * One A4 sheet. `min-h` holds the page open on screen so a short document still
- * looks like paper; the print rules in the layout release it so a long one
- * flows onto as many pages as it needs.
+ * The issuing organization as a document sees it: a party, plus the two
+ * branding slots (§6.3). Every printable read fetches the whole `Organization`
+ * row, so these arrive for free — a document never has to ask for them.
+ */
+export type DocumentOrg = Partial<DocumentParty> & {
+  logoPath?: string | null;
+  stampPath?: string | null;
+};
+
+/** Paper sizes we print on. A5 is for receipts; everything else is A4. */
+export const SHEET_SIZES = {
+  A4: { width: "210mm", minHeight: "297mm", pad: "14mm", css: "A4" },
+  A5: { width: "148mm", minHeight: "210mm", pad: "10mm", css: "A5" },
+} as const;
+
+export type SheetSize = keyof typeof SHEET_SIZES;
+
+/**
+ * One sheet of paper. `min-h` holds the page open on screen so a short document
+ * still looks like paper; the print rules release it so a long one flows onto as
+ * many pages as it needs.
+ *
+ * The `@page` rule is emitted HERE rather than in `app/(print)/layout.tsx`,
+ * because paper size is a property of the document and not of the route group —
+ * a payment receipt is A5 on the same layout that serves an A4 invoice. Exactly
+ * one sheet renders per print route, so exactly one `@page` rule is ever in
+ * play. The pagination rules stay in the layout: they were measured against
+ * Gecko's fragmentation behaviour and apply to any document that runs long.
  *
  * `flow` marks a document that can legitimately run past one page. It drops the
  * flex column when printing, because Gecko fragments a multi-page flex container
@@ -50,18 +70,35 @@ export type DocumentParty = {
  * that needed `flow`.
  */
 export function DocumentSheet({
+  size = "A4",
   flow,
   children,
 }: {
+  size?: SheetSize;
   flow?: boolean;
   children: React.ReactNode;
 }) {
+  const paper = SHEET_SIZES[size];
   return (
-    <article
-      className={`doc-sheet${flow ? " doc-sheet-flow" : ""} mx-auto flex min-h-[297mm] w-[210mm] flex-col bg-white p-[14mm] text-[10pt] leading-relaxed text-black`}
-    >
-      {children}
-    </article>
+    <>
+      {/* Geometry is emitted under `@media screen` ONLY. The layout's print
+          block releases `.doc-sheet` to `width: auto; min-height: auto` so a
+          long document flows, and this style tag renders after it — an
+          unqualified rule here would out-order that release and pin every
+          document to one page's worth of box. */}
+      <style>{`
+        @page { size: ${paper.css}; margin: 0; }
+        @media screen {
+          .doc-sheet { width: ${paper.width}; min-height: ${paper.minHeight}; }
+        }
+      `}</style>
+      <article
+        className={`doc-sheet${flow ? " doc-sheet-flow" : ""} mx-auto flex flex-col bg-white text-[10pt] leading-relaxed text-black`}
+        style={{ padding: paper.pad }}
+      >
+        {children}
+      </article>
+    </>
   );
 }
 

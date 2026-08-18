@@ -40,45 +40,75 @@ totals land after the last row rather than at the top of a page. Both `ar` and
 **Blast radius if wrong.** Page 3 of a customer's statement is a wall of
 unlabelled numbers. Bad, but visible the first time anyone prints a long one.
 
----
+**Widened 2026-08-18 (Phase 4 §6.2/§6.4).** Three things joined the list of
+things only a real print preview can settle:
 
-## Two address renderers with different behaviour
-
-**What.** `AddressLines` in `components/document/document-sheet.tsx` resolves a
-stored ISO country code to a name (`CN` → `China`) when given a locale.
-`modules/invoices/components/invoice-document.tsx` has its own local
-`AddressBlock` that prints the bare code.
-
-**How we found it.** The statement's first render against real data printed
-`JIANGSU / CN` in a customer's address block.
-
-**Why it's still open.** Fixing the invoice's copy means changing what the four
-existing print pages put on paper, which belongs with the refactor that puts
-them on the shared primitives — not with a statement build.
-
-**To close.** Part of the `invoice-document.tsx` refactor onto
-`components/document/` (spec §6.2). Keep the resolving version, delete the local
-one, and re-check the four print pages.
+1. **A5.** `DocumentSheet` now emits its own `@page { size: … }`, and the
+   voucher and the payslip pass `A5`. Nothing here has ever produced an A5 page.
+2. **The `@media screen` guard on sheet geometry.** The sheet's width and
+   min-height are emitted under `@media screen` only, because the layout's print
+   block releases `.doc-sheet` to `width: auto` and an unqualified rule in the
+   later-rendering style tag would out-order that release. That reasoning is
+   sound and entirely unobserved — if it is wrong, every document pins to one
+   page's worth of box and long ones are truncated.
+3. **The count sheet and the reorder report** are the first documents whose row
+   count is unbounded by anything (a real catalogue is thousands of rows), so
+   they are now the best test case the app has for the `.doc-table` rules — far
+   better than a 7-row statement.
 
 ---
 
-## `components/document/` is four primitives, not eight
+## ~~Two address renderers with different behaviour~~ — CLOSED 2026-08-18
 
-**What.** Spec §6.2 lists eight primitives. We have `DocumentSheet`,
-`DocumentHeader`, `DocumentFooter`, `DocumentToolbar`. Missing: `party-block`,
-`line-items-table`, `totals-block`, `signature-block`. The `@page` rules also
-still live in `app/(print)/layout.tsx` rather than in `DocumentSheet`, so paper
-size is global (A4) rather than per document.
+`invoice-document.tsx` had already been moved onto the shared `PartyBlock` /
+`AddressLines` before this was re-checked; the local `AddressBlock` is gone and
+every document resolves the country code. Kept as a record that the entry was
+verified rather than assumed still open.
 
-**Why it's still open.** Deliberate. Extracting a generic `line-items-table` from
-exactly one caller is guessing at an interface; documents 2–4 will show what the
-shape actually needs to be. Moving `@page` only matters once a document wants a
-different size.
+---
 
-**To close.** Comes with the A5 payment receipt (spec §6.4 item 2), which is the
-first document that needs both. `invoice-document.tsx` gets refactored onto the
-primitives in the same pass, with a visual-identity check on all four existing
-print pages.
+## `line-items-table` was never extracted, and won't be
+
+**What.** Spec §6.2 lists eight primitives. Seven exist (`DocumentSheet` +
+`AddressLines`/`PartyBlock`/`DocumentMeta`, `DocumentHeader`, `DocumentFooter`,
+`DocumentToolbar`, `SignatureBlock`, `TotalsBlock`). `line-items-table.tsx` does
+not, and this is a decision rather than a to-do.
+
+**How we found it.** Writing documents 2–8 (2026-08-18), which is exactly the
+evidence the earlier version of this entry said to wait for.
+
+**Why.** Three line tables now exist and they agree on nothing. The invoice's
+carries money with conditional tax and discount columns; the stock document's
+carries a product code and a warehouse and deliberately no money at all; the
+count sheet's carries a blank box somebody writes in with a pen. A column-config
+generic over those would be an interface invented rather than observed, and each
+caller would spend more lines configuring it than it now spends rendering its
+own `<table>`. What they genuinely share — the header rule, the row border,
+`doc-table` so the header repeats across pages — is four Tailwind classes.
+
+**To close.** Nothing, unless a fourth table turns up that is shaped like one of
+the existing three. Then extract from those two, not from all four.
+
+---
+
+## An amount in words is missing from the voucher
+
+**What.** `voucher-document.tsx` prints the figure numerically and, for a
+non-base account, its frozen base equivalent. It does not print the amount
+spelled out — which a hand-written Libyan سند قبض always carries, and which is
+the field a dispute turns on because digits can be altered and words cannot.
+
+**How we found it.** Building the voucher (2026-08-18).
+
+**Why it's still open.** Correct Arabic number-to-words is not a one-liner:
+dual forms, the 3–10 noun-agreement rule, currency subunits (دينار / درهم), and
+a second implementation for English. Getting it subtly wrong produces a document
+that looks authoritative and says the wrong number — worse than not printing it.
+
+**To close.** A tested `lib/number-to-words.ts` with an `ar` and an `en` branch,
+driven by the same `Currency` enum the rest of the money layer uses, then one
+line in `voucher-document.tsx` under the figure. The tests are the deliverable,
+not the function.
 
 ---
 

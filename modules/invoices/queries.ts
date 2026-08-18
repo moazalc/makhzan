@@ -21,6 +21,7 @@ import {
   getInvoiceForPrint,
   listReceipts,
   getReceipt,
+  getOrderForPrint,
   getDeliveryForPrint,
   getReceiptForPrint,
   listAllPaymentAccounts,
@@ -180,6 +181,12 @@ export function getGoodsReceipts(
 
 export function getGoodsReceiptById(id: string) {
   return getReceipt(id);
+}
+
+// Order + vendor address + company profile, with every total computed, for the
+// printable purchase order.
+export function getPrintableOrder(id: string) {
+  return getOrderForPrint(id);
 }
 
 export function getPrintableDelivery(id: string) {

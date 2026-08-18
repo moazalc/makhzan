@@ -17,6 +17,22 @@ export async function getOrganization() {
   return prisma.organization.findUnique({ where: { id: ORG_ID } });
 }
 
+/**
+ * The company's display name, for the app shell.
+ *
+ * Ungated on purpose, exactly like `getBrandingPaths()` and for the same reason
+ * (§4.2 finding 5): the topbar renders for every signed-in user, and a warehouse
+ * clerk has `stock:read`, not `organization:read`. Gating it would mean most of
+ * the company sees a shell branded for somebody else. One column, no secrets.
+ */
+export const getOrganizationName = cache(async (): Promise<string | null> => {
+  const row = await prisma.organization.findUnique({
+    where: { id: ORG_ID },
+    select: { name: true },
+  });
+  return row?.name?.trim() || null;
+});
+
 // On the command envelope (lib/command.ts). The company profile is exactly the
 // kind of row where "who changed the tax id, and to what" is worth a permanent
 // answer, and it is small enough to be a safe second migration after

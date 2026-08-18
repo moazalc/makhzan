@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Printer } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
@@ -38,7 +38,8 @@ export default async function WarehousesPage({
   const canCreate = can(user, "warehouses:create");
 
   const locale = await getLocale();
-  const t = (await getDictionary(locale)).warehouses;
+  const dict = await getDictionary(locale);
+  const t = dict.warehouses;
   const heading = status === "archived" ? t.archived : t.all;
 
   return (
@@ -47,15 +48,36 @@ export default async function WarehousesPage({
         title={heading}
         subtitle={t.subtitle}
         actions={
-          canCreate ? (
+          <>
+            {/* Paper versions of two things that only exist on screen today:
+                what to count, and what to reorder. New tab — a printout should
+                not cost the user the list they were looking at. */}
             <Link
-              href="/products/warehouses/new"
-              className={cn(buttonVariants({ size: "sm" }))}
+              href="/products/warehouses/reorder"
+              target="_blank"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
             >
-              <Plus />
-              {t.new}
+              <Printer />
+              {dict.warehouses.reorderReport.action}
             </Link>
-          ) : undefined
+            <Link
+              href="/products/warehouses/count-sheet"
+              target="_blank"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              <Printer />
+              {dict.warehouses.countSheet.action}
+            </Link>
+            {canCreate && (
+              <Link
+                href="/products/warehouses/new"
+                className={cn(buttonVariants({ size: "sm" }))}
+              >
+                <Plus />
+                {t.new}
+              </Link>
+            )}
+          </>
         }
       />
 

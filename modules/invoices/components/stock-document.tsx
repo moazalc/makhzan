@@ -2,7 +2,9 @@ import {
   DocumentMeta as Meta,
   DocumentSheet,
   PartyBlock,
+  type DocumentOrg,
 } from "@/components/document/document-sheet";
+import { SignatureBlock } from "@/components/document/signature-block";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
 import type { Locale } from "@/lib/i18n/config";
@@ -19,21 +21,6 @@ import type { PrintableStockDoc } from "../service";
 // The one thing it adds over the invoice is the warehouse column and a signature
 // block — the two facts the physical hand-over turns on.
 
-type Org = {
-  name: string;
-  legalName: string | null;
-  taxId: string | null;
-  email: string | null;
-  phone: string | null;
-  website: string | null;
-  addressLine1: string | null;
-  addressLine2: string | null;
-  city: string | null;
-  state: string | null;
-  postalCode: string | null;
-  country: string | null;
-} | null;
-
 export function StockDocument({
   doc,
   org,
@@ -41,7 +28,7 @@ export function StockDocument({
   dict,
 }: {
   doc: PrintableStockDoc;
-  org: Org;
+  org: DocumentOrg | null;
   locale: Locale;
   dict: Dictionary;
 }) {
@@ -123,23 +110,13 @@ export function StockDocument({
       )}
 
       {/* ── Signature ──────────────────────────────────────────────── */}
-      <section className="mt-16 flex gap-12 break-inside-avoid">
-        <SignatureLine label={t.receivedBy} />
-        <SignatureLine label={t.signature} />
-        <SignatureLine label={t.date} />
-      </section>
+      <SignatureBlock
+        org={org}
+        labels={[t.receivedBy, t.signature, t.date]}
+        stampLabel={t.stamp}
+      />
 
       <DocumentFooter org={org} />
     </DocumentSheet>
   );
 }
-
-function SignatureLine({ label }: { label: string }) {
-  return (
-    <div className="flex-1">
-      <div className="h-8 border-b border-black" />
-      <p className="pt-1 text-[8pt] uppercase tracking-wider text-neutral-500">{label}</p>
-    </div>
-  );
-}
-

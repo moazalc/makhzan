@@ -8,12 +8,14 @@ import {
   type CreditEntryType,
   type Currency,
   type EmployeeStatus,
+  type PayslipStatus,
 } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { getSettings } from "@/modules/settings/service";
+import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
 import { nextRef, peekRef } from "@/lib/sequence";
 import { dailyRates, rateOn, toBase } from "@/lib/fx";
 import type {
@@ -901,7 +903,7 @@ export async function payExpense(id: string, input: ExpensePaymentInput) {
 // transaction so a concurrent payExpense can't slip between them.
 export async function deleteExpense(id: string) {
   await enforce("expenses:manage");
-  return prisma.$transaction(async (tx) => {
+  const { deleted, orphaned } = await prisma.$transaction(async (tx) => {
     const expense = await tx.expense.findUnique({
       where: { id },
       select: { status: true, paidAmount: true },
@@ -910,8 +912,17 @@ export async function deleteExpense(id: string) {
     if (expense.status !== "UNPAID" || !expense.paidAmount.isZero()) {
       throw new BankError("EXPENSE_HAS_PAYMENTS");
     }
-    return tx.expense.delete({ where: { id } });
+    // (entityType, entityId) is not a foreign key, so nothing cascades: without
+    // this the receipt stapled to a deleted expense survives as a row nothing
+    // can reach and bytes nothing references (§6.3.3). Rows go inside the
+    // transaction, bytes after it commits — a row pointing at a missing file is
+    // a permanently broken download, while an unreferenced file is harmless.
+    const orphaned = await deleteAttachmentsFor(tx, "Expense", id);
+    const deleted = await tx.expense.delete({ where: { id } });
+    return { deleted, orphaned };
   });
+  await removeStoredFiles(orphaned);
+  return deleted;
 }
 
 // ===========================================================================
@@ -1748,4 +1759,187 @@ export async function sumCreditByCurrency() {
       }))
       .sort((a, b) => a.currency.localeCompare(b.currency));
   return { receivable: pick("RECEIVABLE"), payable: pick("PAYABLE") };
+}
+
+// ===========================================================================
+// Printable cash voucher (سند قبض / سند صرف)
+//
+// One AccountTransaction is one voucher. That is the right grain and not an
+// obvious one: the app has no "Payment" model — an invoice payment is an
+// allocation hanging off a cash movement, an expense is a cash movement with a
+// source pointer, a salary is another. What every one of them shares is the
+// row on the ledger, so the voucher is built from the ledger and works for all
+// of them, including the ones nobody has written a screen for yet.
+//
+// Direction comes from the SIGN of `amountDelta`, not from the type: money in
+// is a receipt voucher (سند قبض), money out is a payment voucher (سند صرف).
+// A new `AccountTxnType` therefore prints correctly without being enumerated
+// here, which is exactly what a type-by-type switch would have got wrong.
+//
+// What it settles is listed when we know: invoice allocations, landed-cost
+// payments, and آجل entries this cash cleared. A voucher with no such rows
+// (a manual adjustment, an opening balance) is still a valid voucher — it just
+// carries its description instead.
+// ===========================================================================
+
+export type PrintableVoucher = {
+  id: string;
+  /** IN = سند قبض (money arrived), OUT = سند صرف (money paid out). */
+  direction: "IN" | "OUT";
+  type: AccountTxnType;
+  /** Always positive — the sign is carried by `direction`, not by the figure. */
+  amount: string;
+  currency: Currency;
+  valueDate: Date;
+  description: string | null;
+  account: { ref: string; name: string };
+  counterparty: { code: string; name: string } | null;
+  /** Base-currency equivalent, frozen at the time the money moved (§3.5). */
+  base: { amount: string; rate: string; currency: Currency } | null;
+  /** What this cash settled, one line each. Empty is legitimate. */
+  settles: { id: string; kind: "INVOICE" | "LANDED_COST" | "CREDIT"; ref: string; amount: string }[];
+};
+
+export async function getVoucherForPrint(id: string) {
+  await enforce("banking:read");
+  const [txn, org, settings] = await Promise.all([
+    prisma.accountTransaction.findUnique({
+      where: { id },
+      include: {
+        account: { select: { ref: true, name: true, currency: true } },
+        counterparty: { select: { code: true, name: true } },
+        invoiceAllocations: {
+          select: {
+            id: true,
+            amount: true,
+            invoice: { select: { ref: true, number: true } },
+          },
+        },
+        landedCostPayments: {
+          select: { id: true, amount: true, landedCost: { select: { ref: true } } },
+        },
+        creditSettlements: {
+          select: { id: true, amountDelta: true, description: true, type: true },
+        },
+      },
+    }),
+    prisma.organization.findUnique({ where: { id: "org" } }),
+    getSettings(),
+  ]);
+  if (!txn) return null;
+
+  const amount = txn.amountDelta.abs();
+  const voucher: PrintableVoucher = {
+    id: txn.id,
+    direction: txn.amountDelta.isNegative() ? "OUT" : "IN",
+    type: txn.type,
+    amount: amount.toString(),
+    currency: txn.account.currency,
+    valueDate: txn.valueDate,
+    description: txn.description,
+    account: { ref: txn.account.ref, name: txn.account.name },
+    counterparty: txn.counterparty,
+    // Suppressed when the account already IS the base currency: printing
+    // "1,000 LYD ≈ 1,000 LYD @ 1.000000" on a voucher reads as a fault.
+    base:
+      txn.account.currency === settings.baseCurrency
+        ? null
+        : {
+            amount: txn.amountDeltaBase.abs().toString(),
+            rate: txn.exchangeRate.toString(),
+            currency: settings.baseCurrency,
+          },
+    settles: [
+      ...txn.invoiceAllocations.map((a) => ({
+        id: a.id,
+        kind: "INVOICE" as const,
+        ref: a.invoice.number ?? a.invoice.ref,
+        amount: a.amount.toString(),
+      })),
+      ...txn.landedCostPayments.map((p) => ({
+        id: p.id,
+        kind: "LANDED_COST" as const,
+        ref: p.landedCost.ref,
+        amount: p.amount.toString(),
+      })),
+      // A credit entry has no reference of its own — the آجل ledger is a
+      // running position, not a numbered document — so it prints its own
+      // description, falling back to the entry type.
+      ...txn.creditSettlements.map((c) => ({
+        id: c.id,
+        kind: "CREDIT" as const,
+        ref: c.description ?? c.type,
+        amount: c.amountDelta.abs().toString(),
+      })),
+    ],
+  };
+  return { voucher, org };
+}
+
+// --- Printable payslip -------------------------------------------------------
+
+// The payslip an employee actually receives (قسيمة راتب). The interesting part
+// of this document is the DEDUCTION: gross salary less advances recovered
+// (سلفة) is what the person is handed, and a payslip that shows only the gross
+// is the one people argue about at the counter.
+export type PrintablePayslip = {
+  ref: string;
+  period: string;
+  currency: Currency;
+  status: PayslipStatus;
+  employee: { ref: string; name: string; nameEn: string | null };
+  grossSalary: string;
+  advanceDeducted: string;
+  paidAmount: string;
+  /** gross − advances recovered: what the cash payment(s) should add up to. */
+  netPayable: string;
+  /** Still owed on earlier advances after this slip's deduction. */
+  advanceOutstanding: string;
+  note: string | null;
+  payments: { id: string; date: Date; amount: string; account: string }[];
+};
+
+export async function getPayslipForPrint(id: string) {
+  await enforce("banking:read");
+  const [slip, org] = await Promise.all([
+    prisma.payslip.findUnique({
+      where: { id },
+      include: {
+        employee: {
+          select: { ref: true, name: true, nameEn: true, advanceOutstanding: true },
+        },
+        payments: { orderBy: { date: "asc" }, include: salaryPaymentInclude },
+      },
+    }),
+    prisma.organization.findUnique({ where: { id: "org" } }),
+  ]);
+  if (!slip) return null;
+
+  const doc: PrintablePayslip = {
+    ref: slip.ref,
+    period: slip.period,
+    currency: slip.currency,
+    status: slip.status,
+    employee: {
+      ref: slip.employee.ref,
+      name: slip.employee.name,
+      nameEn: slip.employee.nameEn,
+    },
+    grossSalary: slip.grossSalary.toString(),
+    advanceDeducted: slip.advanceDeducted.toString(),
+    paidAmount: slip.paidAmount.toString(),
+    netPayable: slip.grossSalary.minus(slip.advanceDeducted).toString(),
+    advanceOutstanding: slip.employee.advanceOutstanding.toString(),
+    note: slip.note,
+    payments: slip.payments.map((p) => ({
+      id: p.id,
+      date: p.date,
+      amount: p.amount.toString(),
+      // Nullable: a payment made purely as an advance DEDUCTION moves no cash
+      // and so names no account. It still belongs on the slip — that is the
+      // line explaining where the missing money went.
+      account: p.account?.name ?? "—",
+    })),
+  };
+  return { doc, org };
 }

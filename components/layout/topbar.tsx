@@ -18,10 +18,13 @@ export function Topbar({
   user,
   access,
   theme,
+  branding,
 }: {
   user: { name: string; email: string };
   access: AccessSnapshot;
   theme: Theme;
+  /** The company's own mark, when one has been uploaded (§6.3). */
+  branding?: { logoPath: string | null; name: string | null };
 }) {
   const pathname = usePathname();
   const { locale, dict } = useI18n();
@@ -68,13 +71,30 @@ export function Topbar({
         href="/"
         className="me-3 flex items-center gap-2 text-lg font-semibold tracking-tight"
       >
-        <span
-          aria-hidden
-          className="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground"
-        >
-          <Package className="size-4" />
+        {/* The company's logo when it has one, the app's own mark otherwise —
+            a self-hosted ERP that still says "Makhzan" in the corner reads to
+            its users like somebody else's software. `<img>` rather than
+            next/image: the file is behind an auth-checked route the optimizer
+            cannot fetch, and the path is the cache-buster because the URL is
+            stable across replacements. */}
+        {branding?.logoPath ? (
+          // eslint-disable-next-line @next/next/no-img-element -- private file behind an auth-checked route
+          <img
+            src={`/api/files/org/logo?v=${encodeURIComponent(branding.logoPath)}`}
+            alt=""
+            className="h-7 w-auto max-w-[7rem] object-contain"
+          />
+        ) : (
+          <span
+            aria-hidden
+            className="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground"
+          >
+            <Package className="size-4" />
+          </span>
+        )}
+        <span className={cn(branding?.logoPath && "sr-only sm:not-sr-only")}>
+          {branding?.name ?? dict.common.appName}
         </span>
-        {dict.common.appName}
       </Link>
 
       <nav className="flex items-center gap-1">

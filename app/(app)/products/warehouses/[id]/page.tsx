@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil } from "lucide-react";
+import { Pencil, Printer } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
@@ -104,6 +104,14 @@ export default async function WarehouseDetailPage({
         }
         actions={
           <>
+            <Link
+              href={`/products/warehouses/count-sheet?warehouse=${record.id}`}
+              target="_blank"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              <Printer />
+              {dict.warehouses.countSheet.action}
+            </Link>
             {canEdit && (
               <Link
                 href={`/products/warehouses/${record.id}/edit`}
