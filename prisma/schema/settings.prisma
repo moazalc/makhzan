@@ -46,6 +46,14 @@ model AppSettings {
   overdueInvoiceAlertDays Int     @default(1)
   loanDueAlertDays        Int     @default(3)
 
+  // ---- branding ----
+  // Whether the app SHELL wears the company's own logo and name instead of
+  // Makhzan's. Off means the topbar shows the product's mark even when a logo
+  // has been uploaded — a way to see the app as itself without deleting the
+  // upload. Printed documents ignore this flag entirely: they have always
+  // carried the company's identity, because that is whose paper it is.
+  useCompanyBranding Boolean @default(true)
+
   // ---- localization defaults (fallback when a user has no preference) ----
   defaultLocale String @default("ar")
   defaultTheme  String @default("light")

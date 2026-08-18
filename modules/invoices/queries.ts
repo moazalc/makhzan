@@ -32,6 +32,8 @@ import {
   getLandedCost,
   listCostCategoryOptions,
   getOpenInvoiceSummary,
+  getOpenOrderSummary,
+  listOverdueInvoices,
   listRecentInvoices,
 } from "./service";
 import type { ListParams } from "@/lib/list-params";
@@ -254,4 +256,14 @@ export function getOpenInvoicesSummary() {
 
 export function getRecentInvoices(take?: number) {
   return listRecentInvoices(take);
+}
+
+/** Dashboard: whose door to knock on today, oldest debt first. */
+export function getOverdueInvoices(direction?: "SALE" | "PURCHASE", take?: number) {
+  return listOverdueInvoices(direction, take);
+}
+
+/** Dashboard: orders committed but not yet delivered or received. */
+export function getOpenOrders() {
+  return getOpenOrderSummary();
 }

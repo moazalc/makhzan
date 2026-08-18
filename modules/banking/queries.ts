@@ -26,6 +26,8 @@ import {
   listAccountCreditSettlements,
   type ListAccountsParams,
   type ListEmployeesParams,
+  getCashFlowThisMonth,
+  listAccountsBelowThreshold,
   sumCashByCurrency,
   sumCreditByCurrency,
   getVoucherForPrint,
@@ -174,6 +176,16 @@ export function getCashPositionByCurrency() {
 
 export function getCreditPositionByCurrency() {
   return sumCreditByCurrency();
+}
+
+/** Dashboard: tills that have fallen to or below their alert threshold. */
+export function getAccountsBelowThreshold(take?: number) {
+  return listAccountsBelowThreshold(take);
+}
+
+/** Dashboard: month-to-date cash in/out, in base currency (a FLOW, not a position). */
+export function getCashFlowMonthToDate() {
+  return getCashFlowThisMonth();
 }
 
 // Settlements between third parties (حوالة / مقاصة).

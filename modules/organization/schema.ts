@@ -9,6 +9,9 @@ const text = z.string().trim().transform((v) => (v === "" ? undefined : v));
 
 export const organizationInputSchema = z.object({
   name: z.string().trim().min(1, "REQUIRED"),
+  // Optional: a company with one name in both scripts leaves it empty and the
+  // Arabic reader sees `name`, which is right. See `orgName()` in lib/org-name.
+  nameAr: text.optional(),
   legalName: text.optional(),
   taxId: text.optional(),
   email: text.optional().pipe(z.email({ message: "INVALID_EMAIL" }).optional()),
@@ -31,6 +34,7 @@ export function organizationFormToRaw(formData: FormData) {
   const str = (key: string) => (formData.get(key) as string | null) ?? "";
   return {
     name: str("name"),
+    nameAr: str("nameAr"),
     legalName: str("legalName"),
     taxId: str("taxId"),
     email: str("email"),

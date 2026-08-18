@@ -36,7 +36,7 @@ export function SignatureBlock({
       {labels.map((label, index) => (
         <div key={index} className="flex-1">
           <div className={compact ? "h-6 border-b border-black" : "h-8 border-b border-black"} />
-          <p className="pt-1 text-[8pt] uppercase tracking-wider text-neutral-500">{label}</p>
+          <p className="doc-label pt-1">{label}</p>
         </div>
       ))}
       {org?.stampPath && (
@@ -48,9 +48,7 @@ export function SignatureBlock({
             className={`${compact ? "h-[22mm]" : "h-[28mm]"} w-auto object-contain opacity-80`}
           />
           {stampLabel && (
-            <p className="pt-1 text-[8pt] uppercase tracking-wider text-neutral-500">
-              {stampLabel}
-            </p>
+            <p className="doc-label pt-1">{stampLabel}</p>
           )}
         </div>
       )}

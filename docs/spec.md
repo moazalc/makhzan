@@ -1672,9 +1672,12 @@ warehouse and no money at all, the count sheet's carries a blank box somebody
 writes in. A column-config generic over those three would be an interface
 invented rather than observed, and each caller would spend more lines
 configuring it than it now spends rendering its own `<table>`. The shared part
-of a line table — the header rule, the row border, `doc-table` for pagination —
-is four Tailwind classes, and duplicating four classes is cheaper than the wrong
-abstraction. Recorded in `docs/gaps.md` rather than silently dropped.
+of a line table — the header rule, the row border, the cell padding, pagination —
+turned out to be a STYLESHEET, not a component: since §6.2.1 it is one class,
+`.doc-table` in `app/globals.css`, applied by every caller to its own `<table>`.
+That is the abstraction the three tables actually had in common; a column-config
+component would have been the one they did not. Recorded in `docs/gaps.md`
+rather than silently dropped.
 
 **`@page` moved into `DocumentSheet`** as a `size` prop (`A4` | `A5`), emitted
 per document. The pagination rules stayed in `app/(print)/layout.tsx` — they were
@@ -1683,6 +1686,51 @@ The sheet's own geometry is emitted under `@media screen` ONLY: the layout's
 print block releases `.doc-sheet` to `width: auto`, and an unqualified rule in
 the later-rendering style tag would out-order that release and pin every
 document to one page.
+
+#### 6.2.1 The paper pass  ✅ DONE (2026-08-18)
+
+The eight documents shipped and were then actually printed, which found three
+defects that no amount of reading the markup would have.
+
+| Defect | Cause | Fix |
+|---|---|---|
+| Every one-page document printed as **two sheets** | The root layout's full-viewport chrome (`html.h-full`, `body.min-h-full flex flex-col`, `.print-root.flex-1`) is inherited by print routes. Against a zero-margin `@page` it pins content to exactly one page height, and sub-pixel rounding spills a hairline onto sheet 2. | Release it in the print layout's `@media print`: `html, body { height: auto; min-height: 0 }` and `.print-root { display: block; flex: none }`. |
+| The company **name floated above the logo** | `DocumentHeader` laid the logo and identity block out `items-start`. Most companies fill in a name and nothing else, so that block is ONE LINE pinned to the top of a 16mm image. | `items-center` on the logo/identity lockup. The outer row stays `items-start` so the title keeps the top corner. |
+| Mixed Arabic/Latin text **reordered into nonsense** | `dir="auto"` appeared 0 times in the repo. A part called "بروالتي امامي رام 1500 2013-2018" laid out in the page's direction moves its numbers to the wrong end — the printed part number is simply wrong. | `<bdi>` around every user-typed string. It isolates the run without touching the cell's alignment, so columns stay flush. |
+
+And one thing that was not a defect but was making all three harder to see: the
+look lived in per-cell Tailwind, so every document picked its own font sizes and
+cell padding and the eight had drifted apart. **The paper stylesheet now lives
+in `app/globals.css`** — `.doc-title`, `.doc-org`, `.doc-lead`, `.doc-label`,
+`.doc-muted`, `.doc-code`, `.doc-table` (+ `.num`, `.doc-total-row`,
+`.doc-table-plain`), `.doc-rule`, `.doc-stamp`. Documents compose those.
+
+Three decisions inside that worth keeping:
+
+1. **Unconditional, not `@media print`.** The screen preview is the same markup
+   on a shadowed sheet, and the whole review loop depends on screen == paper. A
+   rule that only exists in the print block is one nobody sees until it is on
+   paper and wrong. Only pagination stays print-scoped.
+2. **Banded rows replace "greys and one rule line only".** That old rule was a
+   fear of mono lasers. Banding is additive — the row rules are still there, so
+   a printer with backgrounds off prints exactly what it printed before — and it
+   buys what `.data-grid` proved on screen: the eye stays on one record across
+   six columns. The count sheet opts out via `.doc-table-plain`, because its
+   blank column is written in with a pen and shading fights that.
+3. **Totals go in `<tbody>`, never `<tfoot>`.** A browser repeats a tfoot on
+   every page, and "total quantity" at the foot of page 1 of a 3-page delivery
+   note states something untrue. The statement already followed this rule; the
+   delivery note did not, and now does.
+
+Tests: `tests/documents/paper.test.tsx` renders the components and asserts both
+claims (bidi isolation, shared classes). It is the first `.tsx` test in the
+suite — `vitest.config.ts` gained the glob and `esbuild.jsx: "automatic"`,
+because these are claims about MARKUP and a service test cannot make them.
+
+**Not self-verifiable:** the printed page count and the optical balance of the
+letterhead need one look at a browser print preview. The three-line height
+release is the discriminating test — if the count does not drop to 1, it is
+fragmentation after all and none of this diagnosis applies.
 
 ### 6.3 File storage, attachments & branding  ✅ DONE (2026-08-18)
 
@@ -1706,6 +1754,23 @@ app could hold.
 | i18n | `dict.attachments.*`, `dict.organization.branding.*`, `dict.common.delete` in both dictionaries |
 | Deployment | `./storage:/app/storage` bind in `docker-compose.yml`, `STORAGE_ROOT`, `DEPLOY.md` step 2, `docs/storage-setup.md` |
 | Tests | `tests/storage/storage.test.ts`, `tests/attachments/attachments.test.ts`, storage root forced in `tests/env.ts` — suite now **610 tests, ~19 s** |
+
+**Follow-up shipped 2026-08-18 — bilingual name + the branding switch:**
+
+| Piece | Where |
+|---|---|
+| Arabic company name | `Organization.nameAr` (nullable), migration `…_org_name_ar_and_branding_toggle`, field on `/settings/company` |
+| The one resolution rule | `lib/org-name.ts` → `orgName(org, locale)` — Arabic name to an Arabic reader, `name` to everyone else and as the fallback |
+| Shell branding switch | `AppSettings.useCompanyBranding` (default on), checkbox on `/settings/preferences`, applied in `app/(app)/layout.tsx` |
+| Tests | `tests/organization/branding.test.ts` |
+
+Two decisions worth keeping: (a) only the NAME is bilingual — a second copy of
+the legal name and the address is a second thing to keep in sync for no reader;
+(b) the switch governs the **app shell only**. Printed documents ignore it
+entirely, because they have always carried the company's identity rather than
+Makhzan's — turning the switch off must never produce unbranded paper. The name
+is resolved on the CLIENT in the topbar (the locale is a cookie the toggle
+flips) and on the SERVER in `DocumentHeader` (which already has the locale).
 
 **Findings worth carrying forward:**
 
@@ -2009,6 +2074,40 @@ a denied upload writes a `FORBIDDEN` audit row~~; ~~the suite covers both~~.
   need for it is attaching a document to an email, which is Phase 5.
 
 ---
+
+### 6.6 The dashboard rework  ✅ DONE (2026-08-18)
+
+The landing page had drifted into a directory listing: four count cards ("142
+third parties, 38 vendors, 9 archived") were the biggest thing on it, and no
+decision has ever hung on any of them. Reworked around one question — **what
+does somebody opening this at 8am have to DO today** — and everything that could
+not answer it was demoted or removed.
+
+| Widget | Reads | Why it earns the space |
+|---|---|---|
+| Attention strip | all of the below | Four counts, each a link: overdue invoices, products under minimum, tills near their floor, orders awaiting movement. Rendered only when non-zero — a card full of zeroes trains people to stop looking. |
+| Cash / آجل receivable / آجل payable | `sumCashByCurrency`, `sumCreditByCurrency` | Unchanged. POSITIONS: one line per currency, never totalled. |
+| **Cash this month** | `getCashFlowThisMonth` (new) | The one FLOW figure, and the first on this page: a single base-currency in/out/net off the frozen `amountDeltaBase` column. Transfers between our own accounts are excluded — counting both legs inflates each side equally and leaves a net that looks right. |
+| Unpaid invoices | `getOpenInvoiceSummary` (extended) | Now carries `overdueAmount` as well as a count. |
+| **Aging** | same | current / 1–30 / 31–60 / 60+ per currency. "You are owed 40,000" is not actionable; "31,000 of it is 60+ days old" is who gets a phone call. |
+| **Chase list** | `listOverdueInvoices` (new) | The aging says how bad; this says whose name to dial, oldest debt first. Sale side only — a purchase we owe is a payment run, not a phone call. |
+| Low stock | `getLowStockProducts` | Kept, and now links straight at the reorder print (§6.4). |
+| **Accounts running low** | `listAccountsBelowThreshold` (new) | `BankAccount.minThreshold` has existed since the banking rework and drove a badge on one list page, which is a badge nobody sees. |
+| Recent invoices, quick actions | unchanged | |
+| Third-party counts | `getThirdPartySummary` | **Demoted** from four cards to one line. |
+
+**`overdueInvoiceAlertDays` was a setting nothing read.** "Overdue" was
+hardcoded to `dueDate < now`, so an invoice an hour past due already shouted and
+the configured grace period did nothing. Both the summary and the chase list now
+measure from the end of it, so the two can never disagree about whether one
+invoice is late. Its sibling `loanDueAlertDays` could NOT be wired: `Loan` has
+no due date or installment schedule at all — recorded in `docs/gaps.md` rather
+than faked.
+
+The §3.5.9 rule holds and is now stated on the page itself: positions
+per-currency, flows in base. Tests: `tests/dashboard/overview.test.ts` (10),
+covering the grace period, the buckets, transfer exclusion and the threshold
+comparison.
 
 ## 7. Phase 5 — Email & notifications
 

@@ -1,5 +1,7 @@
 import {
   DocumentMeta as Meta,
+  DocumentMetaTable,
+  DocumentNote,
   DocumentSheet,
   PartyBlock,
   type DocumentOrg,
@@ -122,9 +124,7 @@ export function InvoiceDocument({
         // An unvalidated document must never read as a real one.
         badge={
           invoice.status === "DRAFT" ? (
-            <p className="mt-1 inline-block border border-black px-2 py-0.5 text-[9pt] font-semibold uppercase">
-              {t.draft}
-            </p>
+            <p className="doc-stamp mt-1.5">{t.draft}</p>
           ) : undefined
         }
         taxIdLabel={t.taxId}
@@ -132,7 +132,7 @@ export function InvoiceDocument({
       />
 
       {/* ── Parties + meta ─────────────────────────────────────────── */}
-      <section className="flex justify-between gap-8 py-5">
+      <section className="flex justify-between gap-8 py-4">
         <PartyBlock
           label={isPurchase ? t.from : t.billTo}
           name={customer.name}
@@ -141,8 +141,7 @@ export function InvoiceDocument({
           locale={locale}
         />
 
-        <table className="h-fit shrink-0 text-[9pt]">
-          <tbody>
+        <DocumentMetaTable>
             <Meta label={t.date} value={date(invoice.date)} />
             {invoice.dueDate && <Meta label={t.dueDate} value={date(invoice.dueDate)} />}
             {/* Our internal handle stays visible on a purchase, where the headline
@@ -150,39 +149,34 @@ export function InvoiceDocument({
             {isPurchase && <Meta label={t.ourRef} value={invoice.ref} mono />}
             {invoice.delivery && <Meta label={t.deliveryNote} value={invoice.delivery.ref} mono />}
             <Meta label={t.currency} value={invoice.currency} />
-          </tbody>
-        </table>
+        </DocumentMetaTable>
       </section>
 
       {/* ── Lines ──────────────────────────────────────────────────── */}
-      <table className="w-full border-collapse text-[9.5pt]">
+      <table className="doc-table">
         <thead>
-          <tr className="border-y border-black text-[8pt] uppercase tracking-wider">
-            <th className="py-1.5 text-start font-semibold">{t.cols.description}</th>
-            <th className="w-[14mm] py-1.5 text-end font-semibold">{t.cols.qty}</th>
-            <th className="w-[24mm] py-1.5 text-end font-semibold">{t.cols.unitPrice}</th>
-            {anyDiscount && <th className="w-[14mm] py-1.5 text-end font-semibold">{t.cols.discount}</th>}
-            {anyTax && <th className="w-[14mm] py-1.5 text-end font-semibold">{t.cols.tax}</th>}
-            <th className="w-[26mm] py-1.5 text-end font-semibold">{t.cols.amount}</th>
+          <tr>
+            <th>{t.cols.description}</th>
+            <th className="num w-[16mm]">{t.cols.qty}</th>
+            <th className="num w-[26mm]">{t.cols.unitPrice}</th>
+            {anyDiscount && <th className="num w-[15mm]">{t.cols.discount}</th>}
+            {anyTax && <th className="num w-[15mm]">{t.cols.tax}</th>}
+            <th className="num w-[28mm]">{t.cols.amount}</th>
           </tr>
         </thead>
         <tbody>
           {invoice.lines.map((l) => (
-            <tr key={l.id} className="border-b border-neutral-300 break-inside-avoid">
-              <td className="py-1.5 pe-2 align-top">{l.description}</td>
-              <td className="py-1.5 text-end align-top tabular-nums">{n(l.quantity)}</td>
-              <td className="py-1.5 text-end align-top tabular-nums">{money(l.unitPrice)}</td>
+            <tr key={l.id}>
+              <td>
+                <bdi>{l.description}</bdi>
+              </td>
+              <td className="num">{n(l.quantity)}</td>
+              <td className="num">{money(l.unitPrice)}</td>
               {anyDiscount && (
-                <td className="py-1.5 text-end align-top tabular-nums">
-                  {n(l.discountPct) ? `${n(l.discountPct)}%` : "—"}
-                </td>
+                <td className="num">{n(l.discountPct) ? `${n(l.discountPct)}%` : "—"}</td>
               )}
-              {anyTax && (
-                <td className="py-1.5 text-end align-top tabular-nums">
-                  {n(l.taxRate) ? `${n(l.taxRate)}%` : "—"}
-                </td>
-              )}
-              <td className="py-1.5 text-end align-top tabular-nums">{money(l.lineTotal)}</td>
+              {anyTax && <td className="num">{n(l.taxRate) ? `${n(l.taxRate)}%` : "—"}</td>}
+              <td className="num">{money(l.lineTotal)}</td>
             </tr>
           ))}
         </tbody>
@@ -213,14 +207,7 @@ export function InvoiceDocument({
         ]}
       />
 
-      {invoice.note && (
-        <section className="mt-6 break-inside-avoid">
-          <p className="text-[8pt] font-semibold uppercase tracking-wider text-neutral-500">
-            {t.notes}
-          </p>
-          <p className="whitespace-pre-wrap text-[9pt]">{invoice.note}</p>
-        </section>
-      )}
+      {invoice.note && <DocumentNote label={t.notes}>{invoice.note}</DocumentNote>}
 
       <DocumentFooter org={org} />
     </DocumentSheet>

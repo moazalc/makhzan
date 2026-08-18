@@ -1,5 +1,6 @@
 import {
   DocumentMeta as Meta,
+  DocumentMetaTable,
   DocumentSheet,
   type DocumentOrg,
 } from "@/components/document/document-sheet";
@@ -54,34 +55,33 @@ export function VoucherDocument({
       />
 
       <section className="flex justify-between gap-6 py-4">
-        <div>
-          <p className="mb-1 text-[8pt] font-semibold uppercase tracking-wider text-neutral-500">
-            {isIn ? t.receivedFrom : t.paidTo}
-          </p>
+        <div className="min-w-0">
+          <p className="doc-label mb-1">{isIn ? t.receivedFrom : t.paidTo}</p>
           {/* A voucher with no counterparty is normal — a bank fee, a manual
               correction. It prints the dash rather than collapsing the block,
               so the reader can see the field was empty and not missing. */}
-          <p className="text-[11pt] font-semibold">{voucher.counterparty?.name ?? "—"}</p>
+          <p className="doc-lead">
+            <bdi>{voucher.counterparty?.name ?? "—"}</bdi>
+          </p>
           {voucher.counterparty && (
-            <p className="font-mono text-[9pt] text-neutral-600">{voucher.counterparty.code}</p>
+            <p className="doc-code text-neutral-600">{voucher.counterparty.code}</p>
           )}
         </div>
 
-        <table className="h-fit shrink-0 text-[9pt]">
-          <tbody>
-            <Meta label={t.date} value={date(voucher.valueDate)} />
-            <Meta label={t.account} value={voucher.account.name} />
-            <Meta label={t.method} value={dict.banking.txnType[voucher.type]} />
-          </tbody>
-        </table>
+        <DocumentMetaTable>
+          <Meta label={t.date} value={date(voucher.valueDate)} />
+          <Meta label={t.account} value={voucher.account.name} />
+          <Meta label={t.method} value={dict.banking.txnType[voucher.type]} />
+        </DocumentMetaTable>
       </section>
 
       {/* ── The figure ─────────────────────────────────────────────── */}
-      <section className="flex items-baseline justify-between border-y-2 border-black py-3">
-        <span className="text-[9pt] font-semibold uppercase tracking-wider text-neutral-600">
-          {t.amount}
-        </span>
-        <span className="text-[16pt] font-bold tabular-nums">{money(voucher.amount)}</span>
+      {/* The figure is the document. Everything else on a voucher is context
+          for it, so it gets the heaviest rules on the sheet and the largest
+          type — a cashier reading a stack of these should never have to hunt. */}
+      <section className="flex items-baseline justify-between border-y-2 border-black py-2.5">
+        <span className="doc-label">{t.amount}</span>
+        <span className="doc-num text-[17pt] font-bold">{money(voucher.amount)}</span>
       </section>
 
       {voucher.base && (
@@ -93,27 +93,25 @@ export function VoucherDocument({
       )}
 
       {voucher.description && (
-        <section className="pt-4">
-          <p className="text-[8pt] font-semibold uppercase tracking-wider text-neutral-500">
-            {t.forWhat}
+        <section className="pt-3.5">
+          <p className="doc-label mb-0.5">{t.forWhat}</p>
+          <p className="whitespace-pre-wrap text-[9.5pt]">
+            <bdi>{voucher.description}</bdi>
           </p>
-          <p className="whitespace-pre-wrap text-[9.5pt]">{voucher.description}</p>
         </section>
       )}
 
       {/* ── What the cash settled ──────────────────────────────────── */}
       {voucher.settles.length > 0 && (
-        <section className="pt-4">
-          <p className="mb-1 text-[8pt] font-semibold uppercase tracking-wider text-neutral-500">
-            {t.settles}
-          </p>
-          <table className="doc-table w-full border-collapse text-[9pt]">
+        <section className="pt-3.5">
+          <p className="doc-label mb-1">{t.settles}</p>
+          <table className="doc-table text-[9pt]">
             <tbody>
               {voucher.settles.map((row) => (
-                <tr key={row.id} className="border-b border-neutral-300">
-                  <td className="w-[22mm] py-1 text-neutral-600">{t.kind[row.kind]}</td>
-                  <td className="py-1 pe-2 font-mono text-[8.5pt]">{row.ref}</td>
-                  <td className="py-1 text-end tabular-nums">{money(row.amount)}</td>
+                <tr key={row.id}>
+                  <td className="w-[22mm] text-neutral-600">{t.kind[row.kind]}</td>
+                  <td className="doc-code">{row.ref}</td>
+                  <td className="num">{money(row.amount)}</td>
                 </tr>
               ))}
             </tbody>

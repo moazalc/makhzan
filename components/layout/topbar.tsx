@@ -12,6 +12,7 @@ import { UserMenu } from "@/components/layout/user-menu";
 import { useNav } from "@/components/layout/nav-state";
 import { Button } from "@/components/ui/button";
 import type { Theme } from "@/lib/theme/config";
+import { orgName, type OrgNames } from "@/lib/org-name";
 import { cn } from "@/lib/utils";
 
 export function Topbar({
@@ -23,8 +24,12 @@ export function Topbar({
   user: { name: string; email: string };
   access: AccessSnapshot;
   theme: Theme;
-  /** The company's own mark, when one has been uploaded (§6.3). */
-  branding?: { logoPath: string | null; name: string | null };
+  /**
+   * The company's own mark and name, when one has been uploaded AND
+   * `AppSettings.useCompanyBranding` is on. `null` means "wear Makhzan's own
+   * identity" — the layout has already applied the switch.
+   */
+  branding?: ({ logoPath: string | null } & OrgNames) | null;
 }) {
   const pathname = usePathname();
   const { locale, dict } = useI18n();
@@ -92,8 +97,10 @@ export function Topbar({
             <Package className="size-4" />
           </span>
         )}
+        {/* Resolved here rather than on the server: the locale is a cookie the
+            toggle above flips, and this way the name switches script with it. */}
         <span className={cn(branding?.logoPath && "sr-only sm:not-sr-only")}>
-          {branding?.name ?? dict.common.appName}
+          {orgName(branding ?? null, locale) ?? dict.common.appName}
         </span>
       </Link>
 

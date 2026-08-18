@@ -46,7 +46,9 @@ model Attachment {
   mime String
   size Int
 
-  /** What the user called it. Display only; it never touches the filesystem. */
+  /**
+   * What the user called it. Display only; it never touches the filesystem.
+   */
   originalName String
   caption      String?
 

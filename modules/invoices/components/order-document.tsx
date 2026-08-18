@@ -1,5 +1,7 @@
 import {
   DocumentMeta as Meta,
+  DocumentMetaTable,
+  DocumentNote,
   DocumentSheet,
   PartyBlock,
   type DocumentOrg,
@@ -60,17 +62,13 @@ export function OrderDocument({
         badge={
           // The same guard the invoice makes: a draft must never be mistaken
           // for a commitment somebody can ship against.
-          doc.status === "DRAFT" ? (
-            <p className="mt-1 inline-block border border-black px-2 py-0.5 text-[9pt] font-semibold uppercase">
-              {ti.draft}
-            </p>
-          ) : undefined
+          doc.status === "DRAFT" ? <p className="doc-stamp mt-1.5">{ti.draft}</p> : undefined
         }
         taxIdLabel={ti.taxId}
         locale={locale}
       />
 
-      <section className="flex justify-between gap-8 py-5">
+      <section className="flex justify-between gap-8 py-4">
         <PartyBlock
           label={isPurchase ? t.supplier : t.customer}
           name={doc.party.name}
@@ -78,46 +76,38 @@ export function OrderDocument({
           party={doc.party}
           locale={locale}
         />
-        <table className="h-fit shrink-0 text-[9pt]">
-          <tbody>
-            <Meta label={ti.date} value={date(doc.date)} />
-            <Meta label={ti.currency} value={doc.currency} />
-          </tbody>
-        </table>
+        <DocumentMetaTable>
+          <Meta label={ti.date} value={date(doc.date)} />
+          <Meta label={ti.currency} value={doc.currency} />
+        </DocumentMetaTable>
       </section>
 
-      <table className="doc-table w-full border-collapse text-[9.5pt]">
+      <table className="doc-table">
         <thead>
-          <tr className="border-y border-black text-[8pt] uppercase tracking-wider">
-            <th className="w-[24mm] py-1.5 text-start font-semibold">{t.cols.code}</th>
-            <th className="py-1.5 text-start font-semibold">{ti.cols.description}</th>
-            <th className="w-[14mm] py-1.5 text-end font-semibold">{ti.cols.qty}</th>
-            <th className="w-[24mm] py-1.5 text-end font-semibold">{ti.cols.unitPrice}</th>
-            {anyDiscount && (
-              <th className="w-[14mm] py-1.5 text-end font-semibold">{ti.cols.discount}</th>
-            )}
-            {anyTax && <th className="w-[14mm] py-1.5 text-end font-semibold">{ti.cols.tax}</th>}
-            <th className="w-[26mm] py-1.5 text-end font-semibold">{ti.cols.amount}</th>
+          <tr>
+            <th className="w-[26mm]">{t.cols.code}</th>
+            <th>{ti.cols.description}</th>
+            <th className="num w-[16mm]">{ti.cols.qty}</th>
+            <th className="num w-[26mm]">{ti.cols.unitPrice}</th>
+            {anyDiscount && <th className="num w-[15mm]">{ti.cols.discount}</th>}
+            {anyTax && <th className="num w-[15mm]">{ti.cols.tax}</th>}
+            <th className="num w-[28mm]">{ti.cols.amount}</th>
           </tr>
         </thead>
         <tbody>
           {doc.lines.map((l) => (
-            <tr key={l.id} className="border-b border-neutral-300">
-              <td className="py-1.5 pe-2 align-top font-mono text-[8.5pt]">{l.productRef ?? "—"}</td>
-              <td className="py-1.5 pe-2 align-top">{l.description}</td>
-              <td className="py-1.5 text-end align-top tabular-nums">{n(l.quantity)}</td>
-              <td className="py-1.5 text-end align-top tabular-nums">{money(l.unitPrice)}</td>
+            <tr key={l.id}>
+              <td className="doc-code">{l.productRef ?? "—"}</td>
+              <td>
+                <bdi>{l.description}</bdi>
+              </td>
+              <td className="num">{n(l.quantity)}</td>
+              <td className="num">{money(l.unitPrice)}</td>
               {anyDiscount && (
-                <td className="py-1.5 text-end align-top tabular-nums">
-                  {n(l.discountPct) ? `${n(l.discountPct)}%` : "—"}
-                </td>
+                <td className="num">{n(l.discountPct) ? `${n(l.discountPct)}%` : "—"}</td>
               )}
-              {anyTax && (
-                <td className="py-1.5 text-end align-top tabular-nums">
-                  {n(l.taxRate) ? `${n(l.taxRate)}%` : "—"}
-                </td>
-              )}
-              <td className="py-1.5 text-end align-top tabular-nums">{money(l.lineTotal)}</td>
+              {anyTax && <td className="num">{n(l.taxRate) ? `${n(l.taxRate)}%` : "—"}</td>}
+              <td className="num">{money(l.lineTotal)}</td>
             </tr>
           ))}
         </tbody>
@@ -136,14 +126,7 @@ export function OrderDocument({
         ]}
       />
 
-      {doc.note && (
-        <section className="mt-6 break-inside-avoid">
-          <p className="text-[8pt] font-semibold uppercase tracking-wider text-neutral-500">
-            {ti.notes}
-          </p>
-          <p className="whitespace-pre-wrap text-[9pt]">{doc.note}</p>
-        </section>
-      )}
+      {doc.note && <DocumentNote label={ti.notes}>{doc.note}</DocumentNote>}
 
       <SignatureBlock org={org} labels={[t.preparedBy, t.approvedBy]} stampLabel={t.stamp} />
       <DocumentFooter org={org} />

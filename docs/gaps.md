@@ -83,11 +83,16 @@ carries a product code and a warehouse and deliberately no money at all; the
 count sheet's carries a blank box somebody writes in with a pen. A column-config
 generic over those would be an interface invented rather than observed, and each
 caller would spend more lines configuring it than it now spends rendering its
-own `<table>`. What they genuinely share — the header rule, the row border,
-`doc-table` so the header repeats across pages — is four Tailwind classes.
+own `<table>`. What they genuinely share is not a component at all but a
+STYLESHEET, and since the 2026-08-18 paper pass (spec §6.2.1) it is exactly
+that: one `.doc-table` class in `app/globals.css` carrying the header rule, the
+row borders, the cell padding, the banding and the pagination hooks. Each
+document still writes its own `<table>` and its own columns, which is the part
+they disagree about.
 
-**To close.** Nothing, unless a fourth table turns up that is shaped like one of
-the existing three. Then extract from those two, not from all four.
+**To close.** Nothing. This is settled: the shared part was extracted, as CSS.
+If a fourth table turns up shaped like one of the existing three, extract a
+component from those two — not from all four.
 
 ---
 
@@ -240,3 +245,36 @@ different UI — a column or a page, not three lines in a tooltip.
 **To close.** A separate query (drop the `customerId` filter, group by vendor,
 carry the vendor name), surfaced somewhere with room for it. Do NOT bolt it onto
 the tooltip; the per-party list is already at the limit of what a hover can hold.
+
+## Only the company NAME is bilingual
+
+**What.** `Organization.nameAr` (2026-08-18) gives the company an Arabic name,
+resolved everywhere by `orgName()` in `lib/org-name.ts`. `legalName` has no
+Arabic sibling, so an Arabic invoice for a company that filled one in prints an
+Arabic trading name stacked over a Latin legal name.
+
+**Why it's still open.** Deliberate. A second copy of the legal name — and of
+the address, which has the same property — is a second thing to keep in sync,
+and unlike the trading name it is a registered string that is often only
+*issued* in one script. The name is what a customer reads; the legal name is
+what a lawyer reads.
+
+**To close.** One nullable column and one more `orgName`-style fallback, if
+somebody actually asks. Do not extend it to the address without a reason: four
+more columns to keep in sync buys nothing a transcription does not.
+
+## `loanDueAlertDays` has no data behind it
+
+**What.** `AppSettings.loanDueAlertDays` ("alert this many days before a loan
+falls due") is configurable on `/settings/preferences` and no code reads it —
+because `Loan` has no due date and no installment schedule. A loan is a
+principal and a running `outstanding`, settled whenever money arrives.
+
+**Why it's still open.** Found during the 2026-08-18 dashboard rework, which
+wired up its sibling `overdueInvoiceAlertDays` and could not wire this one. The
+missing piece is a schedule model, not a query.
+
+**To close.** Either a `LoanInstallment` model (due date + amount, repayments
+allocated against installments the way invoice payments are) — at which point
+the dashboard widget is a ten-line query — or drop the setting. Leaving a
+configurable field that governs nothing is the worst of the three.

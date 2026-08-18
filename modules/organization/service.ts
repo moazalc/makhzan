@@ -6,6 +6,7 @@ import { enforce } from "@/lib/rbac/enforce";
 import { command } from "@/lib/command";
 import { diff } from "@/lib/audit";
 import { put, remove, type StoredFile } from "@/lib/storage";
+import type { OrgNames } from "@/lib/org-name";
 import type { BrandingSlot, OrganizationInput } from "./schema";
 
 // The company profile is a singleton, addressed by a fixed id and written via
@@ -18,19 +19,22 @@ export async function getOrganization() {
 }
 
 /**
- * The company's display name, for the app shell.
+ * The company's display names, for the app shell.
  *
  * Ungated on purpose, exactly like `getBrandingPaths()` and for the same reason
  * (§4.2 finding 5): the topbar renders for every signed-in user, and a warehouse
  * clerk has `stock:read`, not `organization:read`. Gating it would mean most of
  * the company sees a shell branded for somebody else. One column, no secrets.
  */
-export const getOrganizationName = cache(async (): Promise<string | null> => {
+export const getOrganizationName = cache(async (): Promise<OrgNames> => {
   const row = await prisma.organization.findUnique({
     where: { id: ORG_ID },
-    select: { name: true },
+    select: { name: true, nameAr: true },
   });
-  return row?.name?.trim() || null;
+  // BOTH names, not one resolved server-side: the locale is a cookie the
+  // language toggle flips on the client, so the shell picks with `orgName()`
+  // and the header changes script the moment the toggle does.
+  return { name: row?.name?.trim() || null, nameAr: row?.nameAr?.trim() || null };
 });
 
 // On the command envelope (lib/command.ts). The company profile is exactly the
@@ -70,6 +74,7 @@ export function updateOrganization(input: OrganizationInput) {
 function toData(input: OrganizationInput) {
   return {
     name: input.name,
+    nameAr: input.nameAr ?? null,
     legalName: input.legalName ?? null,
     taxId: input.taxId ?? null,
     email: input.email ?? null,

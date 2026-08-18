@@ -836,7 +836,8 @@ export type $AttachmentPayload<ExtArgs extends runtime.Types.Extensions.Internal
     mime: string
     size: number
     /**
-     * * What the user called it. Display only; it never touches the filesystem.
+     * *
+     *    * What the user called it. Display only; it never touches the filesystem.
      */
     originalName: string
     caption: string | null

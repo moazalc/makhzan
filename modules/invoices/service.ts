@@ -7,6 +7,7 @@ import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { dailyRates, getBaseCurrency, rateOn, resolveRate, toBase } from "@/lib/fx";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { getSettings } from "@/modules/settings/service";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
 import { applyMovement } from "@/modules/warehouses/service";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
@@ -3847,9 +3848,52 @@ export async function getReceiptForPrint(id: string) {
  * Credit notes are excluded; money never crosses currency. This is a document
  * lens (which invoices to collect/pay), distinct from the الآجل ledger total.
  */
+/**
+ * Open receivables and payables, per currency, AGED.
+ *
+ * Two things this fixes as of the 2026-08-18 dashboard rework:
+ *
+ * 1. **`overdueInvoiceAlertDays` is now read.** It was a setting an admin could
+ *    configure that no code anywhere consumed: "overdue" was hardcoded to
+ *    `dueDate < now`, so an invoice one hour past its due date was already
+ *    shouting. The setting exists precisely because a day or two of slack is
+ *    normal in this trade.
+ * 2. **Aging buckets.** "You are owed 40,000" is not actionable; "31,000 of it
+ *    is more than 60 days old" is the number that decides who gets a phone call
+ *    this morning. Bucketed by how far past the due date each invoice is, in
+ *    the currency it was raised in — these are POSITIONS (spec §3.5.9) and are
+ *    never summed across currencies.
+ *
+ * An invoice with no due date can never be overdue and always lands in
+ * `current`: no date was agreed, so no date has passed.
+ */
+export type AgingBuckets = {
+  /** Not yet due, or inside the grace period. */
+  current: Prisma.Decimal;
+  /** Past due by 1–30 days beyond the grace period, then 31–60, then 60+. */
+  d30: Prisma.Decimal;
+  d60: Prisma.Decimal;
+  d90: Prisma.Decimal;
+};
+
+export type OpenInvoiceBucket = {
+  currency: Currency;
+  count: number;
+  outstanding: Prisma.Decimal;
+  /** How many are past due by more than `overdueInvoiceAlertDays`. */
+  overdue: number;
+  overdueAmount: Prisma.Decimal;
+  aging: AgingBuckets;
+};
+
+const DAY_MS = 86_400_000;
+
 export async function getOpenInvoiceSummary() {
   await enforce("invoices:read");
-  const now = new Date();
+  const settings = await getSettings();
+  // The single moment "late" is measured from, computed once so every invoice
+  // in this pass is judged against the same instant.
+  const cutoff = new Date(Date.now() - settings.overdueInvoiceAlertDays * DAY_MS);
   const rows = await prisma.invoice.findMany({
     where: {
       type: "INVOICE",
@@ -3864,14 +3908,9 @@ export async function getOpenInvoiceSummary() {
     },
   });
 
-  type Bucket = {
-    currency: Currency;
-    count: number;
-    outstanding: Prisma.Decimal;
-    overdue: number;
-  };
-  const sale = new Map<Currency, Bucket>();
-  const purchase = new Map<Currency, Bucket>();
+  const zero = () => new Prisma.Decimal(0);
+  const sale = new Map<Currency, OpenInvoiceBucket>();
+  const purchase = new Map<Currency, OpenInvoiceBucket>();
 
   for (const r of rows) {
     const map = r.direction === "SALE" ? sale : purchase;
@@ -3880,18 +3919,119 @@ export async function getOpenInvoiceSummary() {
       {
         currency: r.currency,
         count: 0,
-        outstanding: new Prisma.Decimal(0),
+        outstanding: zero(),
         overdue: 0,
+        overdueAmount: zero(),
+        aging: { current: zero(), d30: zero(), d60: zero(), d90: zero() },
       };
+
+    const balance = new Prisma.Decimal(r.total).minus(r.paidAmount);
     b.count += 1;
-    b.outstanding = b.outstanding.plus(r.total).minus(r.paidAmount);
-    if (r.dueDate && r.dueDate < now) b.overdue += 1;
+    b.outstanding = b.outstanding.plus(balance);
+
+    // ONE predicate, shared with `listOverdueInvoices` below: an invoice is
+    // late iff its due date is before the cutoff. Deriving the flag from a
+    // rounded day count instead would put the two out of step for most of a
+    // day — the strip would say nothing is overdue while the chase list
+    // underneath it listed a customer.
+    const daysLate = r.dueDate
+      ? Math.floor((cutoff.getTime() - r.dueDate.getTime()) / DAY_MS)
+      : -1;
+
+    if (!r.dueDate || r.dueDate >= cutoff) b.aging.current = b.aging.current.plus(balance);
+    else {
+      b.overdue += 1;
+      b.overdueAmount = b.overdueAmount.plus(balance);
+      if (daysLate < 30) b.aging.d30 = b.aging.d30.plus(balance);
+      else if (daysLate < 60) b.aging.d60 = b.aging.d60.plus(balance);
+      else b.aging.d90 = b.aging.d90.plus(balance);
+    }
+
     map.set(r.currency, b);
   }
 
-  const list = (m: Map<Currency, Bucket>) =>
+  const list = (m: Map<Currency, OpenInvoiceBucket>) =>
     [...m.values()].sort((a, b) => a.currency.localeCompare(b.currency));
-  return { sale: list(sale), purchase: list(purchase) };
+  return { sale: list(sale), purchase: list(purchase), graceDays: settings.overdueInvoiceAlertDays };
+}
+
+/**
+ * The invoices somebody has to chase TODAY, oldest debt first.
+ *
+ * The aging summary says how bad it is; this says whose name to dial. Sale side
+ * only by default — a purchase invoice we owe is a payment run, not a phone
+ * call, and mixing the two in one list makes neither actionable.
+ */
+export async function listOverdueInvoices(
+  direction: "SALE" | "PURCHASE" = "SALE",
+  take = 6,
+) {
+  await enforce("invoices:read");
+  const settings = await getSettings();
+  const cutoff = new Date(Date.now() - settings.overdueInvoiceAlertDays * DAY_MS);
+
+  const rows = await prisma.invoice.findMany({
+    where: {
+      type: "INVOICE",
+      direction,
+      status: { in: ["VALIDATED", "PARTIALLY_PAID"] },
+      dueDate: { lt: cutoff },
+    },
+    orderBy: { dueDate: "asc" },
+    take,
+    select: {
+      id: true,
+      ref: true,
+      number: true,
+      currency: true,
+      total: true,
+      paidAmount: true,
+      dueDate: true,
+      customer: { select: { id: true, name: true, displayName: true } },
+    },
+  });
+
+  return rows.map((r) => ({
+    id: r.id,
+    ref: r.number ?? r.ref,
+    currency: r.currency,
+    balance: decimalToString(new Prisma.Decimal(r.total).minus(r.paidAmount)),
+    dueDate: r.dueDate,
+    daysLate: r.dueDate
+      ? Math.floor((Date.now() - r.dueDate.getTime()) / DAY_MS)
+      : 0,
+    party: r.customer.displayName ?? r.customer.name,
+    partyId: r.customer.id,
+  }));
+}
+
+/**
+ * Orders committed but not yet moved: sale orders whose goods are promised (and
+ * whose lines are holding stock in reservation) and purchase orders whose goods
+ * are still in transit.
+ *
+ * CONFIRMED is exactly that state — DRAFT reserves nothing and DELIVERED is
+ * terminal — so this is a status count rather than a line-by-line comparison of
+ * ordered against received.
+ */
+export async function getOpenOrderSummary() {
+  await enforce("invoices:read");
+  const rows = await prisma.order.groupBy({
+    by: ["direction"],
+    where: { status: "CONFIRMED" },
+    _count: { _all: true },
+    _min: { date: true },
+  });
+
+  const side = (direction: "SALE" | "PURCHASE") => {
+    const row = rows.find((r) => r.direction === direction);
+    return {
+      count: row?._count._all ?? 0,
+      /** The oldest one still open — an order sitting for weeks is the story. */
+      oldest: row?._min.date ?? null,
+    };
+  };
+  return { sale: side("SALE"), purchase: side("PURCHASE") };
 }
 
 /** The most recently validated invoices (both directions) for the activity feed. */

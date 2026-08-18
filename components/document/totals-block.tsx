@@ -37,9 +37,21 @@ export function TotalsBlock({
       <table className="text-[9.5pt]" style={{ width }}>
         <tbody>
           {visible.map((row, index) => (
-            <tr key={index} className={row.strong ? "border-t border-black font-bold" : undefined}>
-              <td className={`py-1${row.strong ? "" : " text-neutral-600"}`}>{row.label}</td>
-              <td className="py-1 text-end tabular-nums">{row.value}</td>
+            <tr key={index} className={row.strong ? "border-t border-black" : undefined}>
+              <td
+                className={
+                  row.strong
+                    ? "py-1.5 text-[10.5pt] font-bold"
+                    : "py-1 text-neutral-600"
+                }
+              >
+                {row.label}
+              </td>
+              <td
+                className={`doc-num py-1${row.strong ? " text-[10.5pt] font-bold" : ""}`}
+              >
+                {row.value}
+              </td>
             </tr>
           ))}
         </tbody>

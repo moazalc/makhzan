@@ -15,6 +15,7 @@ import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { getSettings } from "@/modules/settings/service";
+import { decimalToString } from "@/lib/format";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
 import { nextRef, peekRef } from "@/lib/sequence";
 import { dailyRates, rateOn, toBase } from "@/lib/fx";
@@ -1737,6 +1738,104 @@ export async function sumCashByCurrency() {
       total: r._sum.balance ?? new Prisma.Decimal(0),
     }))
     .sort((a, b) => a.currency.localeCompare(b.currency));
+}
+
+/**
+ * Accounts that have fallen to or below their soft alert threshold
+ * (الحد الادنى المحدد, `minThreshold`).
+ *
+ * That column has existed since the banking rework and drove a badge on one
+ * list page, which is a badge nobody sees until they go looking. A till that is
+ * about to be unable to make change is a thing you want to be TOLD, so it
+ * belongs on the landing page.
+ *
+ * `minAllowed` — the hard floor `postTransaction` refuses to cross — is
+ * deliberately not what this reads: an account sitting exactly on its hard
+ * floor is already blocked, which is a different (and louder) problem than one
+ * drifting toward it.
+ */
+export async function listAccountsBelowThreshold(take = 6) {
+  await enforce("banking:read");
+  const rows = await prisma.bankAccount.findMany({
+    where: { status: "ACTIVE", minThreshold: { not: null } },
+    select: {
+      id: true,
+      ref: true,
+      name: true,
+      nameEn: true,
+      currency: true,
+      balance: true,
+      minThreshold: true,
+      color: true,
+    },
+  });
+  // The comparison is column-to-column, which Prisma cannot express in a
+  // `where` on this schema, so it is done here. The table is tens of rows: an
+  // account list is bounded by how many tills a company has.
+  return rows
+    .filter((r) => r.minThreshold !== null && r.balance.lte(r.minThreshold))
+    .sort((a, b) => a.balance.minus(a.minThreshold!).comparedTo(b.balance.minus(b.minThreshold!)))
+    .slice(0, take)
+    .map((r) => ({
+      id: r.id,
+      ref: r.ref,
+      name: r.name,
+      nameEn: r.nameEn,
+      currency: r.currency,
+      color: r.color,
+      balance: decimalToString(r.balance),
+      threshold: decimalToString(r.minThreshold!),
+    }));
+}
+
+/**
+ * Cash in and cash out so far this month, in BASE currency.
+ *
+ * The one FLOW figure on the dashboard, and it plays by the opposite rule to
+ * every other money card there (spec §3.5.9): a position — what is in the till
+ * — is stated per currency because that is what the bank will hand over, but a
+ * flow is a measurement over a period and is summed off the frozen
+ * `amountDeltaBase` column, which is what that column exists for. Adding up
+ * `amountDelta` across currencies would be arithmetic on incompatible units.
+ *
+ * Transfers between our own accounts are excluded: money moving from the safe
+ * to the till is not income and not expenditure, and counting both legs would
+ * inflate each side by the same amount and make the net look honest.
+ */
+export async function getCashFlowThisMonth() {
+  await enforce("banking:read");
+  const settings = await getSettings();
+  const now = new Date();
+  const from = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const rows = await prisma.accountTransaction.groupBy({
+    by: ["type"],
+    where: {
+      valueDate: { gte: from },
+      type: { notIn: ["TRANSFER_IN", "TRANSFER_OUT", "OPENING"] },
+      account: { status: "ACTIVE" },
+    },
+    _sum: { amountDeltaBase: true },
+  });
+
+  let inflow = new Prisma.Decimal(0);
+  let outflow = new Prisma.Decimal(0);
+  for (const r of rows) {
+    const sum = r._sum.amountDeltaBase ?? new Prisma.Decimal(0);
+    // The sign on the ledger row is the source of truth for direction, exactly
+    // as it is for a voucher: a new transaction type prints on the right side
+    // without this function having to learn about it.
+    if (sum.isNegative()) outflow = outflow.plus(sum.abs());
+    else inflow = inflow.plus(sum);
+  }
+
+  return {
+    from,
+    currency: settings.baseCurrency,
+    inflow: decimalToString(inflow),
+    outflow: decimalToString(outflow),
+    net: decimalToString(inflow.minus(outflow)),
+  };
 }
 
 /**

@@ -195,3 +195,150 @@
     background-color: color-mix(in oklab, var(--accent) 75%, transparent);
   }
 }
+/* ---------------------------------------------------------------------------
+   The paper stylesheet.
+
+   Everything a printable document looks like lives here, NOT in `@media print`
+   and NOT in per-cell utilities. Two reasons, both learned the hard way:
+
+   - The screen preview is the same markup on a shadowed sheet, and the whole
+     review loop depends on screen == paper. A rule that only exists inside
+     `@media print` is a rule nobody sees until it is on paper and wrong.
+   - Before this, every one of the eight documents repeated
+     `py-1.5 pe-2 align-top` on every cell and picked its own font size out of
+     the air (`text-[9.5pt]`, `text-[9pt]`, `text-[8.5pt]`). Two documents that
+     are meant to be the same company's paper drifted apart one cell at a time.
+
+   Sizes are in points because the target is a sheet of paper, and lengths in
+   millimetres for the same reason. Logical properties throughout (`start`,
+   `end`, `padding-inline`) so one stylesheet serves ar and en.
+
+   The pagination rules — repeating headers, page-break avoidance, releasing
+   the sheet's screen geometry — stay in `app/(print)/layout.tsx`, because they
+   are about paged media specifically and were measured against it.
+   --------------------------------------------------------------------------- */
+@layer components {
+  /* --- Type scale -------------------------------------------------------- */
+  /* Five sizes, and documents may not invent a sixth. `.doc-label` is the small
+     uppercase caption over a block ("BILL TO", "NOTES"); it is the one that was
+     copy-pasted most and had drifted to three different letter-spacings. */
+  .doc-title {
+    font-size: 17pt;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+  }
+  .doc-org {
+    font-size: 14pt;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .doc-lead {
+    font-size: 11pt;
+    font-weight: 600;
+  }
+  .doc-label {
+    font-size: 7.5pt;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: #52525b;
+  }
+  .doc-muted {
+    font-size: 8.5pt;
+    color: #52525b;
+  }
+  /* A reference, a product code, an account number: anything the reader will
+     compare character by character against another piece of paper. */
+  .doc-code {
+    font-family: var(--font-plex-mono), ui-monospace, monospace;
+    font-size: 8.5pt;
+    letter-spacing: 0.01em;
+  }
+
+  /* --- Tables ------------------------------------------------------------ */
+  /* One table look for all eight documents. `.doc-table` was already the hook
+     the print layout uses to repeat headers across pages, so the styling joins
+     it rather than inventing a second class the two could disagree about.
+
+     Banding replaces the old "greys and one rule line only" rule, which came
+     from a fear of mono lasers. It is additive, not load-bearing: the row rules
+     are still there, so a printer with backgrounds switched off prints exactly
+     what it printed before. What banding buys is the thing `.data-grid` proved
+     on screen — the eye stays on one record while crossing six columns, which
+     on a 40-line invoice is the difference between reading and counting. */
+  .doc-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+    line-height: 1.35;
+  }
+  .doc-table thead th {
+    padding: 1.8mm 1.5mm;
+    text-align: start;
+    font-size: 7.5pt;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    border-block: 1px solid #000;
+  }
+  .doc-table tbody td {
+    padding: 1.6mm 1.5mm;
+    vertical-align: top;
+    border-bottom: 1px solid #d4d4d8;
+  }
+  .doc-table tbody tr:nth-child(2n) td {
+    background-color: #f4f4f5;
+    /* Without this the banding is a screen-only effect: browsers drop
+       background colours from print by default. */
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  /* The count sheet's blank column exists to be written in with a pen, and the
+     sheet is carried around a warehouse. Shading its rows fights the document's
+     only purpose, so it opts out and keeps the rules alone. */
+  .doc-table-plain tbody tr:nth-child(2n) td {
+    background-color: transparent;
+  }
+  /* A numeric column: aligned to the end of the line, lined up digit over digit,
+     and never wrapped mid-figure. */
+  .doc-table .num,
+  .doc-num {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  /* The footer row of a table that carries its own total (the delivery note's
+     quantity, the statement's closing balance).
+
+     `tbody tr.doc-total-row` rather than a bare `.doc-total-row`: the banding
+     rule above is (0,2,3) and would otherwise outrank it, shading whichever
+     total row happens to land on an even index — always one of the statement's
+     two. Matching its specificity and coming later wins cleanly. */
+  .doc-table tbody tr.doc-total-row td {
+    border-top: 1px solid #000;
+    border-bottom: none;
+    font-weight: 700;
+    background-color: transparent;
+  }
+
+  /* --- Blocks ------------------------------------------------------------ */
+  /* The rule under the letterhead and above the signatures: one weight, used
+     twice, rather than `border-b-2 border-black` spelled out per document. */
+  .doc-rule {
+    border-bottom: 1.5px solid #000;
+  }
+  /* A stamp that must never be mistaken for a validated document. */
+  .doc-stamp {
+    display: inline-block;
+    border: 1.5px solid #000;
+    padding: 0.6mm 2mm;
+    font-size: 9pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+}

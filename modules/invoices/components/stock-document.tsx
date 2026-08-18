@@ -1,5 +1,7 @@
 import {
   DocumentMeta as Meta,
+  DocumentMetaTable,
+  DocumentNote,
   DocumentSheet,
   PartyBlock,
   type DocumentOrg,
@@ -13,8 +15,8 @@ import type { PrintableStockDoc } from "../service";
 
 // The printable stock document, shared by the delivery note (goods out) and the
 // goods receipt note (goods in). Same paper conventions as InvoiceDocument: a
-// server component, styled for a mono office laser, forced onto white/black so
-// the app's dark theme can never bleed onto the page.
+// server component wearing the paper stylesheet from `app/globals.css`, forced
+// onto white/black so the app's dark theme can never bleed onto the page.
 //
 // Deliberately carries NO money. This is the paper a driver or a storeman signs;
 // unit costs and totals are our commercial figures and belong on the invoice.
@@ -51,7 +53,7 @@ export function StockDocument({
       />
 
       {/* ── Party + meta ───────────────────────────────────────────── */}
-      <section className="flex justify-between gap-8 py-5">
+      <section className="flex justify-between gap-8 py-4">
         <PartyBlock
           label={isReceipt ? t.receivedFrom : t.deliverTo}
           name={doc.party.name}
@@ -60,54 +62,49 @@ export function StockDocument({
           locale={locale}
         />
 
-        <table className="h-fit shrink-0 text-[9pt]">
-          <tbody>
-            <Meta label={t.date} value={date(doc.date)} />
-            {/* The reference whoever is holding this paper will be matching it
-                against: their invoice on a delivery, our PO on a receipt. */}
-            <Meta label={isReceipt ? t.orderRef : t.invoiceRef} value={doc.sourceRef} mono />
-          </tbody>
-        </table>
+        <DocumentMetaTable>
+          <Meta label={t.date} value={date(doc.date)} />
+          {/* The reference whoever is holding this paper will be matching it
+              against: their invoice on a delivery, our PO on a receipt. */}
+          <Meta label={isReceipt ? t.orderRef : t.invoiceRef} value={doc.sourceRef} mono />
+        </DocumentMetaTable>
       </section>
 
       {/* ── Lines ──────────────────────────────────────────────────── */}
-      <table className="w-full border-collapse text-[9.5pt]">
+      <table className="doc-table">
         <thead>
-          <tr className="border-y border-black text-[8pt] uppercase tracking-wider">
-            <th className="w-[24mm] py-1.5 text-start font-semibold">{t.cols.code}</th>
-            <th className="py-1.5 text-start font-semibold">{t.cols.description}</th>
-            <th className="w-[34mm] py-1.5 text-start font-semibold">{t.cols.warehouse}</th>
-            <th className="w-[18mm] py-1.5 text-end font-semibold">{t.cols.qty}</th>
+          <tr>
+            <th className="w-[26mm]">{t.cols.code}</th>
+            <th>{t.cols.description}</th>
+            <th className="w-[34mm]">{t.cols.warehouse}</th>
+            <th className="num w-[20mm]">{t.cols.qty}</th>
           </tr>
         </thead>
         <tbody>
           {doc.lines.map((l) => (
-            <tr key={l.id} className="border-b border-neutral-300 break-inside-avoid">
-              <td className="py-1.5 pe-2 align-top font-mono text-[8.5pt]">{l.productRef}</td>
-              <td className="py-1.5 pe-2 align-top">{l.description}</td>
-              <td className="py-1.5 pe-2 align-top">{l.warehouse}</td>
-              <td className="py-1.5 text-end align-top tabular-nums">{Number(l.quantity)}</td>
+            <tr key={l.id}>
+              <td className="doc-code">{l.productRef}</td>
+              <td>
+                <bdi>{l.description}</bdi>
+              </td>
+              <td>
+                <bdi>{l.warehouse}</bdi>
+              </td>
+              <td className="num">{Number(l.quantity)}</td>
             </tr>
           ))}
-        </tbody>
-        <tfoot>
-          <tr className="border-t border-black font-bold">
-            <td className="py-1.5" colSpan={3}>
-              {t.totalQty}
-            </td>
-            <td className="py-1.5 text-end tabular-nums">{totalQty}</td>
+          {/* The total is the last row of the BODY, not a `<tfoot>`: a browser
+              repeats a tfoot on every page, and "total quantity" printed at the
+              foot of page 1 of a 3-page delivery note states something untrue.
+              Same rule the statement follows. */}
+          <tr className="doc-total-row">
+            <td colSpan={3}>{t.totalQty}</td>
+            <td className="num">{totalQty}</td>
           </tr>
-        </tfoot>
+        </tbody>
       </table>
 
-      {doc.note && (
-        <section className="mt-6 break-inside-avoid">
-          <p className="text-[8pt] font-semibold uppercase tracking-wider text-neutral-500">
-            {t.notes}
-          </p>
-          <p className="whitespace-pre-wrap text-[9pt]">{doc.note}</p>
-        </section>
-      )}
+      {doc.note && <DocumentNote label={t.notes}>{doc.note}</DocumentNote>}
 
       {/* ── Signature ──────────────────────────────────────────────── */}
       <SignatureBlock

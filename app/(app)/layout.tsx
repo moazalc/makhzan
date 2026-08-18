@@ -7,6 +7,7 @@ import { Topbar } from "@/components/layout/topbar";
 import { Sidebar } from "@/components/layout/sidebar";
 import { NavProvider } from "@/components/layout/nav-state";
 import { getBrandingPaths, getOrganizationName } from "@/modules/organization/service";
+import { getSettings } from "@/modules/settings/service";
 
 // The authenticated shell. proxy.ts does the cheap optimistic redirect; this is
 // the authoritative session check. Renders the persistent topbar + contextual
@@ -22,7 +23,7 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  const [theme, sidebarState, branding, org] = await Promise.all([
+  const [theme, sidebarState, branding, org, settings] = await Promise.all([
     getTheme(),
     getSidebarState(),
     // Ungated, like every other branding read (§6.3 finding 10): the shell is
@@ -30,7 +31,14 @@ export default async function AppLayout({
     // most users looking at somebody else's brand.
     getBrandingPaths(),
     getOrganizationName(),
+    // Ungated and cache()d, like the branding read beside it.
+    getSettings(),
   ]);
+  // The switch (§6.3): off means the shell wears Makhzan's own mark even when a
+  // logo has been uploaded. Documents are unaffected — see settings.prisma.
+  const brand = settings.useCompanyBranding
+    ? { logoPath: branding.logo, name: org.name, nameAr: org.nameAr }
+    : null;
   const account = { name: user.name, email: user.email };
   // Serializable access snapshot for the client nav (Sets don't cross the RSC
   // boundary). Security is enforced server-side; this only shapes the UI.
@@ -50,7 +58,7 @@ export default async function AppLayout({
             user={account}
             access={access}
             theme={theme}
-            branding={{ logoPath: branding.logo, name: org }}
+            branding={brand}
           />
           <div className="flex min-h-0 flex-1 overflow-hidden">
             <Sidebar access={access} />

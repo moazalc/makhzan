@@ -80,6 +80,7 @@ const en = {
       sales: "Sales",
       purchases: "Purchases",
       overdue: "overdue",
+      invoiceCount: "{n} invoices",
       empty: "No unpaid invoices.",
       viewAll: "View all",
     },
@@ -89,12 +90,44 @@ const en = {
       min: "Min",
       andMore: "and {count} more",
       empty: "All products are above their threshold.",
+      print: "Print reorder list",
       viewAll: "View stock",
     },
     activity: {
       title: "Recent invoices",
       viewAll: "View all",
       empty: "No invoices yet.",
+    },
+    attention: {
+      overdue: "Overdue invoices",
+      lowStock: "Products below minimum",
+      lowStockDetail: "Reorder before you are asked for them",
+      accountsLow: "Accounts near their floor",
+      accountsLowDetail: "At or below the alert threshold",
+      openOrders: "Orders awaiting movement",
+      openOrdersDetail: "{sale} to deliver · {purchase} to receive",
+    },
+    cashFlow: {
+      title: "Cash this month",
+    },
+    aging: {
+      title: "How old the debt is",
+      currency: "Currency",
+      current: "Not due",
+      d30: "1–30 days",
+      d60: "31–60 days",
+      d90: "60+ days",
+      graceNote: "Counted past the due date plus the {days}-day grace period set in preferences. Transfers between your own accounts are excluded from the cash figures.",
+    },
+    overdueList: {
+      title: "Chase these first",
+      viewAll: "All invoices",
+      daysLate: "{n} days late",
+    },
+    accountsLow: {
+      title: "Accounts running low",
+      viewAll: "Accounts",
+      threshold: "Threshold",
     },
     quickActions: {
       title: "Quick actions",
@@ -140,6 +173,7 @@ const en = {
         policy: "Policy",
         alerts: "Alerts",
         defaults: "Defaults & retention",
+        branding: "Branding",
       },
       fields: {
         fiscalYearStartMonth: "Fiscal year starts",
@@ -156,6 +190,7 @@ const en = {
         lowStockAlertEnabled: "Alert when stock falls below its minimum",
         overdueInvoiceAlertDays: "Overdue invoice alert after (days)",
         loanDueAlertDays: "Loan due alert before (days)",
+        useCompanyBranding: "Use the company logo and name",
         defaultLocale: "Default language",
         defaultTheme: "Default theme",
         auditRetentionMonths: "Keep audit history for (months)",
@@ -165,6 +200,8 @@ const en = {
           "Also decides when yearly document numbers reset to 1.",
         invoiceFooter: "Printed at the bottom of invoices and delivery notes.",
         sessionLanguage: "Changes the language on this device only.",
+        useCompanyBranding:
+          "On, the top bar shows your logo and company name instead of Makhzan's. Printed documents always carry the company's own identity, whichever way this is set.",
         allowNegativeStock:
           "Off: a movement that would take stock below zero is rejected. On: it is recorded, and the shortfall shows as a negative balance.",
         allowOverdraft:
@@ -967,6 +1004,7 @@ const en = {
     },
     fields: {
       name: "Company name",
+      nameAr: "Company name (Arabic)",
       legalName: "Legal name",
       taxId: "Tax ID",
       email: "Email",
@@ -978,6 +1016,9 @@ const en = {
       state: "State / Province",
       postalCode: "Postal code",
       country: "Country",
+    },
+    hints: {
+      nameAr: "Shown on Arabic pages and documents. Leave empty to use the name above.",
     },
     branding: {
       title: "Logo & stamp",

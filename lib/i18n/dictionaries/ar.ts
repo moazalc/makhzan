@@ -74,6 +74,7 @@ const ar: Dictionary = {
       sales: "مبيعات",
       purchases: "مشتريات",
       overdue: "متأخرة",
+      invoiceCount: "{n} فاتورة",
       empty: "لا توجد فواتير غير مسددة.",
       viewAll: "عرض الكل",
     },
@@ -83,12 +84,44 @@ const ar: Dictionary = {
       min: "الحد الأدنى",
       andMore: "و{count} أخرى",
       empty: "جميع المنتجات فوق حدها الأدنى.",
+      print: "طباعة قائمة الطلب",
       viewAll: "عرض المخزون",
     },
     activity: {
       title: "أحدث الفواتير",
       viewAll: "عرض الكل",
       empty: "لا توجد فواتير بعد.",
+    },
+    attention: {
+      overdue: "فواتير متأخرة",
+      lowStock: "أصناف تحت الحد الأدنى",
+      lowStockDetail: "اطلبها قبل أن يطلبها العميل",
+      accountsLow: "حسابات قاربت الحد الأدنى",
+      accountsLowDetail: "عند حد التنبيه أو دونه",
+      openOrders: "طلبات بانتظار الحركة",
+      openOrdersDetail: "{sale} للتسليم · {purchase} للاستلام",
+    },
+    cashFlow: {
+      title: "النقد هذا الشهر",
+    },
+    aging: {
+      title: "أعمار الديون",
+      currency: "العملة",
+      current: "غير مستحق",
+      d30: "١–٣٠ يوم",
+      d60: "٣١–٦٠ يوم",
+      d90: "أكثر من ٦٠ يوم",
+      graceNote: "تُحتسب بعد تاريخ الاستحقاق مضافاً إليه مهلة {days} يوم المحددة في التفضيلات. التحويلات بين حساباتك مستثناة من أرقام النقد.",
+    },
+    overdueList: {
+      title: "ابدأ بمتابعة هؤلاء",
+      viewAll: "كل الفواتير",
+      daysLate: "متأخرة {n} يوم",
+    },
+    accountsLow: {
+      title: "حسابات على وشك النفاد",
+      viewAll: "الحسابات",
+      threshold: "حد التنبيه",
     },
     quickActions: {
       title: "إجراءات سريعة",
@@ -134,6 +167,7 @@ const ar: Dictionary = {
         policy: "السياسة",
         alerts: "التنبيهات",
         defaults: "الافتراضيات ومدة الحفظ",
+        branding: "الهوية",
       },
       fields: {
         fiscalYearStartMonth: "بداية السنة المالية",
@@ -150,6 +184,7 @@ const ar: Dictionary = {
         lowStockAlertEnabled: "تنبيه عند نزول المخزون تحت الحد الأدنى",
         overdueInvoiceAlertDays: "تنبيه الفواتير المتأخرة بعد (أيام)",
         loanDueAlertDays: "تنبيه استحقاق القرض قبل (أيام)",
+        useCompanyBranding: "استخدام شعار الشركة واسمها",
         defaultLocale: "اللغة الافتراضية",
         defaultTheme: "المظهر الافتراضي",
         auditRetentionMonths: "حفظ سجل التدقيق لمدة (أشهر)",
@@ -159,6 +194,8 @@ const ar: Dictionary = {
           "تحدد أيضاً موعد إعادة ترقيم المستندات السنوية إلى ١.",
         invoiceFooter: "يُطبع أسفل الفواتير ومذكرات التسليم.",
         sessionLanguage: "تغيّر اللغة على هذا الجهاز فقط.",
+        useCompanyBranding:
+          "عند التفعيل يعرض الشريط العلوي شعار شركتك واسمها بدلاً من «مخزن». المستندات المطبوعة تحمل هوية الشركة في الحالتين.",
         allowNegativeStock:
           "عند الإيقاف: تُرفض أي حركة تنزل بالمخزون تحت الصفر. عند التفعيل: تُسجَّل الحركة ويظهر العجز كرصيد سالب.",
         allowOverdraft:
@@ -951,6 +988,7 @@ const ar: Dictionary = {
     },
     fields: {
       name: "اسم الشركة",
+      nameAr: "اسم الشركة (بالعربية)",
       legalName: "الاسم القانوني",
       taxId: "الرقم الضريبي",
       email: "البريد الإلكتروني",
@@ -962,6 +1000,9 @@ const ar: Dictionary = {
       state: "المحافظة / الولاية",
       postalCode: "الرمز البريدي",
       country: "الدولة",
+    },
+    hints: {
+      nameAr: "يظهر في الصفحات والمستندات العربية. اتركه فارغاً لاستخدام الاسم أعلاه.",
     },
     branding: {
       title: "الشعار والختم",

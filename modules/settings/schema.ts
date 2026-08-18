@@ -77,6 +77,10 @@ export const settingsInputSchema = z.object({
   overdueInvoiceAlertDays: count(365),
   loanDueAlertDays: count(365),
 
+  // branding. Governs the app SHELL only — printed documents always carry the
+  // company's identity, whatever this says.
+  useCompanyBranding: flag,
+
   // localization defaults
   defaultLocale: z.enum(LOCALES),
   defaultTheme: z.enum(THEMES),
@@ -108,6 +112,7 @@ export function settingsFormToRaw(formData: FormData) {
     lowStockAlertEnabled: box("lowStockAlertEnabled"),
     overdueInvoiceAlertDays: str("overdueInvoiceAlertDays"),
     loanDueAlertDays: str("loanDueAlertDays"),
+    useCompanyBranding: box("useCompanyBranding"),
     defaultLocale: str("defaultLocale"),
     defaultTheme: str("defaultTheme"),
     auditRetentionMonths: str("auditRetentionMonths"),

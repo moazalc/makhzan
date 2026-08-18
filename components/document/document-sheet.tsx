@@ -1,17 +1,28 @@
 /**
  * Paper primitives shared by printable documents.
  *
- * Rules, taken from the invoice document that proved them: greys and one rule
- * line only, so a mono office laser prints it faithfully; no interactivity; no
- * `Decimal` ever crossing to the client; logical CSS properties (`text-start`,
- * `pe-*`) so one stylesheet serves both ar and en.
+ * Rules, taken from the eight documents that proved them:
  *
- * What lives here is what has more than one caller. `line-items-table` from
- * spec §6.2 still does not: the invoice's line table (money, conditional
- * tax/discount columns), the stock document's (code + warehouse, no money at
- * all) and the payment receipt's (allocations against documents) disagree on
- * every column, so a "generic" table extracted from them would be an interface
- * invented rather than observed. See docs/gaps.md.
+ * - **The look lives in `app/globals.css`**, under "The paper stylesheet" —
+ *   `.doc-title`, `.doc-label`, `.doc-table`, `.doc-code`. Documents compose
+ *   those classes; they do not pick font sizes or cell padding out of the air.
+ *   Every one of them used to, and the eight drifted apart one cell at a time.
+ * - **Every string the user typed is wrapped in `<bdi>`.** A part called
+ *   "بروالتي امامي كروم دودج رام 1500 2013-2018" mixes scripts, and text that
+ *   inherits the page's direction instead of its own reorders into nonsense —
+ *   the numbers migrate to the wrong end. `<bdi>` isolates the run without
+ *   touching the cell's alignment, so columns stay flush. This is not optional
+ *   polish: it is the difference between a printed part number being right and
+ *   being wrong.
+ * - No interactivity, and no `Decimal` ever crossing to the client.
+ * - Logical CSS properties (`text-start`, `pe-*`) so one stylesheet serves ar
+ *   and en.
+ *
+ * What lives here is what has more than one caller. A single generic line-items
+ * table still does not: the invoice's (money, conditional tax/discount
+ * columns), the stock document's (code + warehouse, no money at all) and the
+ * voucher's (allocations against documents) disagree on every column. They
+ * share `.doc-table` instead, which is the part that was genuinely common.
  */
 
 import { countryName } from "@/lib/countries";
@@ -38,6 +49,8 @@ export type DocumentParty = {
  * row, so these arrive for free — a document never has to ask for them.
  */
 export type DocumentOrg = Partial<DocumentParty> & {
+  /** The Arabic form of the name, shown on Arabic documents (see `orgName`). */
+  nameAr?: string | null;
   logoPath?: string | null;
   stampPath?: string | null;
 };
@@ -120,10 +133,13 @@ export function AddressLines({
   const cityLine = [party.city, party.state, party.postalCode].filter(Boolean).join(", ");
   const country = locale ? countryName(party.country, locale) : party.country;
   const lines = [party.addressLine1, party.addressLine2, cityLine, country].filter(Boolean);
+  if (lines.length === 0) return null;
   return (
-    <div className="text-[9pt] text-neutral-700">
+    <div className="doc-muted">
       {lines.map((line, index) => (
-        <p key={index}>{line}</p>
+        <p key={index}>
+          <bdi>{line}</bdi>
+        </p>
       ))}
     </div>
   );
@@ -148,14 +164,26 @@ export function PartyBlock({
   locale?: Locale;
 }) {
   return (
-    <div>
-      <p className="mb-1 text-[8pt] font-semibold uppercase tracking-wider text-neutral-500">
-        {label}
+    <div className="min-w-0">
+      <p className="doc-label mb-1">{label}</p>
+      <p className="doc-lead">
+        <bdi>{name}</bdi>
       </p>
-      <p className="font-semibold">{name}</p>
-      {code && <p className="font-mono text-[9pt] text-neutral-600">{code}</p>}
+      {code && <p className="doc-code text-neutral-600">{code}</p>}
       <AddressLines party={party} locale={locale} />
     </div>
+  );
+}
+
+/**
+ * The small block of dates and references that sits opposite the party — the
+ * `<table>` five documents were each spelling out identically.
+ */
+export function DocumentMetaTable({ children }: { children: React.ReactNode }) {
+  return (
+    <table className="h-fit shrink-0 text-[9pt]">
+      <tbody>{children}</tbody>
+    </table>
   );
 }
 
@@ -175,8 +203,30 @@ export function DocumentMeta({
 }) {
   return (
     <tr>
-      <td className="pe-4 py-0.5 text-neutral-500">{label}</td>
-      <td className={`py-0.5 text-end${mono ? " font-mono" : ""}`}>{value}</td>
+      <td className="py-0.5 pe-4 whitespace-nowrap text-neutral-500">{label}</td>
+      <td className={`py-0.5 text-end${mono ? " doc-code" : ""}`}>
+        <bdi>{value}</bdi>
+      </td>
     </tr>
+  );
+}
+
+/**
+ * A free-text block under a document's table — "Notes", and on an invoice the
+ * terms. Five documents were each spelling out the same label + `pre-wrap`
+ * paragraph; the only thing they disagreed on was the font size, which is
+ * exactly the kind of disagreement this file exists to end.
+ *
+ * `<bdi>` because a note is the freest text on the sheet: it is where somebody
+ * writes an Arabic sentence containing a Latin chassis number.
+ */
+export function DocumentNote({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-5 break-inside-avoid">
+      <p className="doc-label mb-0.5">{label}</p>
+      <p className="whitespace-pre-wrap text-[9pt]">
+        <bdi>{children}</bdi>
+      </p>
+    </section>
   );
 }

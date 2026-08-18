@@ -64,7 +64,7 @@ export function StatementDocument({
       {/* No meta table opposite this block, unlike the invoice: a statement's
           only metadata is the period, and that is already the subtitle beside
           the title. Printing it twice on the same sheet reads as an error. */}
-      <section className="py-5">
+      <section className="py-4">
         <PartyBlock
           label={t.print.statementFor}
           name={party.displayName ?? party.name}
@@ -124,7 +124,7 @@ function BlockTable({
 
   return (
     <section className="mb-6">
-      <h3 className="mb-1 flex items-baseline justify-between border-b border-black pb-1 text-[10pt] font-bold">
+      <h3 className="mb-1 flex items-baseline justify-between border-b border-black pb-1 text-[10.5pt] font-bold">
         <span>
           {block.currency} — {t.direction[block.direction]}
         </span>
@@ -135,15 +135,15 @@ function BlockTable({
         )}
       </h3>
 
-      <table className="doc-table w-full border-collapse text-[9pt]">
+      <table className="doc-table text-[9pt]">
         <thead>
-          <tr className="border-b border-neutral-400 text-[8pt] uppercase tracking-wider">
-            <th className="w-[24mm] py-1 text-start font-semibold">{t.columns.date}</th>
-            <th className="w-[28mm] py-1 text-start font-semibold">{t.columns.ref}</th>
-            <th className="py-1 text-start font-semibold">{t.columns.description}</th>
-            <th className="w-[24mm] py-1 text-end font-semibold">{t.columns.debit}</th>
-            <th className="w-[24mm] py-1 text-end font-semibold">{t.columns.credit}</th>
-            <th className="w-[30mm] py-1 text-end font-semibold">{t.columns.balance}</th>
+          <tr>
+            <th className="w-[24mm]">{t.columns.date}</th>
+            <th className="w-[28mm]">{t.columns.ref}</th>
+            <th>{t.columns.description}</th>
+            <th className="num w-[24mm]">{t.columns.debit}</th>
+            <th className="num w-[24mm]">{t.columns.credit}</th>
+            <th className="num w-[30mm]">{t.columns.balance}</th>
           </tr>
         </thead>
         <tbody>
@@ -155,24 +155,20 @@ function BlockTable({
             </tr>
           ) : (
             block.lines.map((line) => (
-              <tr key={line.id} className="border-b border-neutral-200">
-                <td className="py-1 align-top whitespace-nowrap">
+              <tr key={line.id}>
+                <td className="whitespace-nowrap">
                   {new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
                     dateStyle: "medium",
                   }).format(line.valueDate)}
                 </td>
                 {/* No link on paper — the ref is the whole point, printed plain. */}
-                <td className="py-1 pe-2 align-top font-mono text-[8.5pt]">{line.ref ?? "—"}</td>
-                <td className="py-1 pe-2 align-top">
-                  {line.description || t.entryType[line.type]}
+                <td className="doc-code">{line.ref ?? "—"}</td>
+                <td>
+                  <bdi>{line.description || t.entryType[line.type]}</bdi>
                 </td>
-                <td className="py-1 text-end align-top tabular-nums">
-                  {line.debit ? formatNumber(line.debit, locale) : ""}
-                </td>
-                <td className="py-1 text-end align-top tabular-nums">
-                  {line.credit ? formatNumber(line.credit, locale) : ""}
-                </td>
-                <td className="py-1 text-end align-top tabular-nums">{money(line.balance)}</td>
+                <td className="num">{line.debit ? formatNumber(line.debit, locale) : ""}</td>
+                <td className="num">{line.credit ? formatNumber(line.credit, locale) : ""}</td>
+                <td className="num">{money(line.balance)}</td>
               </tr>
             ))
           )}
@@ -183,23 +179,17 @@ function BlockTable({
               once, at the end, still inside the table and still aligned to its
               columns. They reconcile by construction: closing = opening + every
               delta above. */}
-          <tr className="border-t border-neutral-400">
-            <td colSpan={3} className="py-1 text-neutral-600">
+          <tr className="doc-total-row">
+            <td colSpan={3} className="font-normal text-neutral-600">
               {t.totals}
             </td>
-            <td className="py-1 text-end tabular-nums">
-              {formatNumber(block.totalDebit, locale)}
-            </td>
-            <td className="py-1 text-end tabular-nums">
-              {formatNumber(block.totalCredit, locale)}
-            </td>
+            <td className="num font-normal">{formatNumber(block.totalDebit, locale)}</td>
+            <td className="num font-normal">{formatNumber(block.totalCredit, locale)}</td>
             <td />
           </tr>
-          <tr className="border-t border-black font-bold">
-            <td colSpan={5} className="py-1">
-              {t.closingBalance}
-            </td>
-            <td className="py-1 text-end tabular-nums">{money(block.closing)}</td>
+          <tr className="doc-total-row">
+            <td colSpan={5}>{t.closingBalance}</td>
+            <td className="num">{money(block.closing)}</td>
           </tr>
         </tbody>
       </table>
@@ -236,22 +226,20 @@ function SummarySection({
 
   return (
     <section className="mt-2 break-inside-avoid border-t-2 border-black pt-3">
-      <p className="mb-2 text-[8pt] font-semibold uppercase tracking-wider text-neutral-500">
-        {t.summary}
-      </p>
+      <p className="doc-label mb-2">{t.summary}</p>
       <table className="w-full text-[9.5pt]">
         <tbody>
           {sides.map((side) => (
             <tr key={side.key} className="align-top">
               <td className="py-1 font-semibold">{t.direction[side.key]}</td>
-              <td className="py-1 text-end tabular-nums">
+              <td className="doc-num py-1">
                 {side.positions.map((position) => (
                   <span key={position.currency} className="ms-4 inline-block">
                     {formatMoney(position.balance, position.currency, locale)}
                   </span>
                 ))}
               </td>
-              <td className="w-[38mm] py-1 text-end tabular-nums text-neutral-600">
+              <td className="doc-num w-[38mm] py-1 text-neutral-600">
                 ≈ {formatMoney(side.base, summary.baseCurrency, locale)}
               </td>
             </tr>

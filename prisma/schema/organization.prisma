@@ -6,8 +6,15 @@
 // ---------------------------------------------------------------------------
 
 model Organization {
-  id           String   @id @default("org")
+  id           String  @id @default("org")
+  // The company's name, in each locale. `name` is required and is what the
+  // audit log, the shell and every English document show; `nameAr` is optional
+  // and only takes over when the reader is in Arabic — without it an English
+  // name printed on an Arabic invoice, which is the bug this column fixes.
+  // Only the NAME is bilingual: legalName/address are transcribed once, and a
+  // second copy of each is a second thing to keep in sync for no reader.
   name         String
+  nameAr       String?
   legalName    String?
   taxId        String?
   email        String?
@@ -26,7 +33,7 @@ model Organization {
   // Paths are relative to STORAGE_ROOT (see lib/storage), served through
   // /api/files/org/<slot> which is the one public-ish file route — a logo on a
   // print page has to render for whoever is looking at the page.
-  logoPath String?
+  logoPath  String?
   // الختم والتوقيع — printed into signature-block.tsx. Without this every
   // stamped invoice is a print-stamp-rescan round trip, which is the loop this
   // column exists to remove.
@@ -34,6 +41,6 @@ model Organization {
 
   // `baseCurrency` was dropped in Phase 3.5: it was free text that no
   // calculation ever read. The books' currency is AppSettings.baseCurrency.
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

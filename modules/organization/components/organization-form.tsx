@@ -49,8 +49,19 @@ export function OrganizationForm({
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-medium">{t.sections.identity}</legend>
-        <Field id="name" label={t.fields.name} error={err("name")} className="sm:col-span-2">
+        <Field id="name" label={t.fields.name} error={err("name")}>
           <Input id="name" name="name" defaultValue={initial?.name ?? ""} disabled={!canManage} required />
+        </Field>
+        {/* The Arabic name. Optional: a company trading under one name in both
+            scripts leaves it empty and Arabic pages fall back to `name`. */}
+        <Field id="nameAr" label={t.fields.nameAr} hint={t.hints.nameAr}>
+          <Input
+            id="nameAr"
+            name="nameAr"
+            dir="rtl"
+            defaultValue={initial?.nameAr ?? ""}
+            disabled={!canManage}
+          />
         </Field>
         <Field id="legalName" label={t.fields.legalName}>
           <Input id="legalName" name="legalName" defaultValue={initial?.legalName ?? ""} disabled={!canManage} />
