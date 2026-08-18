@@ -22,6 +22,9 @@ export type ProductFormValues = {
   sellPrice: string;
   retailPrice: string;
   costPriceBase: string;
+  bulkMarginPct: string;
+  retailMarginPct: string;
+  priceLocked: boolean;
   taxRate: string;
   unit: string;
   minStock: string;
@@ -62,6 +65,9 @@ export function serializeProductForForm(p: ProductDetail): ProductFormValues {
     sellPrice: decimalToString(p.sellPrice),
     retailPrice: decimalToString(p.retailPrice),
     costPriceBase: decimalToString(p.costPriceBase),
+    bulkMarginPct: decimalToString(p.bulkMarginPct),
+    retailMarginPct: decimalToString(p.retailMarginPct),
+    priceLocked: p.priceLocked,
     taxRate: decimalToString(p.taxRate),
     unit: p.unit,
     minStock: decimalToString(p.minStock),

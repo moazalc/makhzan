@@ -21,6 +21,12 @@ export const productsNav: ModuleNav = {
     },
     { label: { en: "All", ar: "الكل" }, href: "/products", section: PRODUCTS },
     {
+      label: { en: "Pricing", ar: "التسعير" },
+      href: "/products/pricing",
+      permission: "products:read",
+      section: PRODUCTS,
+    },
+    {
       label: { en: "Categories", ar: "الفئات" },
       href: "/products/categories",
       permission: "product-categories:manage",

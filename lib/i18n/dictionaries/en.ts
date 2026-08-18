@@ -143,6 +143,8 @@ const en = {
       fields: {
         fiscalYearStartMonth: "Fiscal year starts",
         defaultTaxRate: "Default tax rate (%)",
+        defaultBulkMarginPct: "Default bulk margin (%)",
+        defaultRetailMarginPct: "Default retail margin (%)",
         defaultPaymentTermDays: "Default payment term (days)",
         documentPaperSize: "Paper size",
         showTaxColumn: "Show the tax column on documents",
@@ -535,6 +537,9 @@ const en = {
       sellPrice: "Sell price (bulk)",
       retailPrice: "Retail price (per piece)",
       costPriceBase: "Cost price (base currency)",
+      bulkMarginPct: "Bulk margin %",
+      retailMarginPct: "Retail margin %",
+      priceLocked: "Price set by hand",
       taxRate: "Tax rate %",
       unit: "Unit",
       minStock: "Min. stock",
@@ -631,6 +636,60 @@ const en = {
         sub: "Sub-category",
       },
       topLevel: "—",
+    },
+    pricing: {
+      title: "Pricing",
+      subtitle: "Set the profit you want on each part; the prices follow the cost.",
+      shipmentTitle: "Price this shipment",
+      shipmentSubtitle: "What this shipment brought in, and what it should now sell for.",
+      empty: "Nothing has been received against this invoice yet.",
+      noCandidates: "No products match.",
+      apply: "Apply prices",
+      applyAll: "Set every row",
+      applied: "{n} product(s) repriced.",
+      appliedNone: "Nothing was repriced.",
+      skippedSome: "{n} skipped.",
+      driftBanner: "{n} product(s) are priced against a margin they no longer follow.",
+      driftLink: "Review them",
+      driftedOnly: "Only out-of-step products",
+      driftedHelp: {
+        title: "What is out of step?",
+        body: "A part whose price no longer matches the margin set for it — almost always because a shipment changed its cost and the new prices were never applied.",
+        example:
+          "Example: at 30% a part cost 100 and sold for 130. A dearer container made it cost 115, so it should now sell for 150 — but it is still on the shelf at 130, earning 13% instead of 30%.",
+        excluded:
+          "Parts priced by hand, never purchased, or listed in another currency are left out.",
+      },
+      searchPlaceholder: "Search by name, ref, OEM or alternative number…",
+      allCategories: "All categories",
+      allManufacturers: "All manufacturers",
+      columns: {
+        product: "Part",
+        quantity: "Qty",
+        purchasePrice: "Purchase price",
+        landedCost: "Landed cost",
+        averageCost: "Average cost",
+        margin: "Margin %",
+        bulkPrice: "Bulk price",
+        retailPrice: "Retail price",
+        bulk: "Bulk",
+        retail: "Retail",
+      },
+      skip: {
+        LOCKED: "Priced by hand",
+        FOREIGN_CURRENCY: "Listed in {currency} — cost is in {base}",
+        NO_COST: "Never purchased — no cost yet",
+      },
+      usingDefault: "App default",
+      // Prefixes the figure under each price box, so the second number in the
+      // cell says what it is instead of being guessed at.
+      currentPrice: "Now:",
+      hints: {
+        margin:
+          "A percentage over cost: at a cost of 100, a 30% margin prices at 130. Prices round to a whole unit.",
+        apply:
+          "Nothing changes until you apply. Receiving goods updates the cost only.",
+      },
     },
     manufacturers: {
       title: "Manufacturers",
@@ -2160,6 +2219,7 @@ const en = {
         lines: "Items",
         landed: "Import costs",
         payments: "Payments",
+        pricing: "Pricing",
       },
       cols: {
         product: "Product",

@@ -18,6 +18,7 @@ import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
+import { countPriceDrift } from "@/modules/products/reprice";
 
 export default async function ProductsPage({
   searchParams,
@@ -50,6 +51,13 @@ export default async function ProductsPage({
   const dict = await getDictionary(locale);
   const heading = status === "archived" ? dict.products.archived : dict.products.all;
 
+  // The safety net for the one weakness of "prices change when he presses
+  // apply": forgetting to press it. Costs move on every receipt, and without
+  // this a part repriced in 2022 would sit at a 2022 price until someone
+  // happened to notice. Only on the active list — an archived part is not
+  // being sold, so its price being out of step is not a problem to fix.
+  const driftCount = status === "archived" ? 0 : await countPriceDrift();
+
   return (
     <Page>
       <PageHeader
@@ -67,6 +75,17 @@ export default async function ProductsPage({
           ) : undefined
         }
       />
+
+      {driftCount > 0 && (
+        <p className="flex flex-wrap items-center gap-2 rounded-lg bg-warning/10 px-3 py-2 text-sm">
+          <span>
+            {dict.products.pricing.driftBanner.replace("{n}", String(driftCount))}
+          </span>
+          <Link href="/products/pricing?drifted=1" className="font-medium underline">
+            {dict.products.pricing.driftLink}
+          </Link>
+        </p>
+      )}
 
       <DataTable
         columns={productColumns}

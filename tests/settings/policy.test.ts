@@ -27,6 +27,8 @@ import { ForbiddenError } from "@/lib/rbac/enforce";
 const input = (over: Partial<Parameters<typeof updateSettings>[0]> = {}) => ({
   fiscalYearStartMonth: 1,
   defaultTaxRate: "0",
+  defaultBulkMarginPct: "0",
+  defaultRetailMarginPct: "0",
   defaultPaymentTermDays: 30,
   invoiceFooterAr: undefined,
   invoiceFooterEn: undefined,

@@ -108,6 +108,35 @@ export function PreferencesForm({
             disabled={!canManage}
           />
         </Field>
+        {/* The fallback pricing policy. A product with margins of its own
+            overrides these; these are what a brand-new part starts from, so
+            nobody has to fill in thousands of them by hand. */}
+        <Field
+          id="defaultBulkMarginPct"
+          label={t.fields.defaultBulkMarginPct}
+          error={err("defaultBulkMarginPct")}
+        >
+          <Input
+            id="defaultBulkMarginPct"
+            name="defaultBulkMarginPct"
+            inputMode="decimal"
+            defaultValue={initial.defaultBulkMarginPct}
+            disabled={!canManage}
+          />
+        </Field>
+        <Field
+          id="defaultRetailMarginPct"
+          label={t.fields.defaultRetailMarginPct}
+          error={err("defaultRetailMarginPct")}
+        >
+          <Input
+            id="defaultRetailMarginPct"
+            name="defaultRetailMarginPct"
+            inputMode="decimal"
+            defaultValue={initial.defaultRetailMarginPct}
+            disabled={!canManage}
+          />
+        </Field>
         <Field
           id="defaultPaymentTermDays"
           label={t.fields.defaultPaymentTermDays}

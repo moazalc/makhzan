@@ -13,6 +13,8 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { getBaseCurrency } from "@/lib/fx";
+import { getShipmentPricing } from "@/modules/products/reprice";
+import { RepriceTable } from "@/modules/products/components/reprice-table";
 import { invoiceMoneyView, wantsBaseView } from "@/modules/invoices/money-view";
 import { CurrencyToggle } from "@/components/ui/currency-toggle";
 import {
@@ -41,6 +43,9 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Page, PageHeader, PageRef, PageTab, PageTabs } from "@/components/layout/page";
+import { Banner } from "@/components/ui/banner";
+import { StaticTable } from "@/components/data-table/static-table";
+import { invoiceLandedCostColumns } from "@/modules/invoices/landed-cost-columns";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { paymentDocTone } from "@/modules/invoices/status-tone";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -61,7 +66,7 @@ const LINE_PAGE_SIZES = [10, 20, 50] as const;
  * screens and the figures scrolled out of sight. They're one screen each now,
  * addressed by `?tab=`, so a tab is shareable and survives a reload.
  */
-type Tab = "lines" | "landed" | "payments";
+type Tab = "lines" | "landed" | "payments" | "pricing";
 
 export default async function VendorInvoiceDetailPage({
   params,
@@ -224,13 +229,20 @@ export default async function VendorInvoiceDetailPage({
   // just its line list, and a lone tab would be a control that does nothing.
   const hasLanded = !!landed && landed.rows.length > 0;
   const hasSettlements = invoice.allocations.length > 0 || invoice.creditNotes.length > 0;
+  // Pricing appears once goods have actually landed, because until then no cost
+  // has moved and there is nothing to reprice against. Same rule as the other
+  // tabs: a tab only exists when it has something in it.
+  const pricingRows = await getShipmentPricing(invoice.id);
+  const hasPricing = pricingRows.length > 0;
   const rawTab = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
   const tab: Tab =
     rawTab === "landed" && hasLanded
       ? "landed"
       : rawTab === "payments" && hasSettlements
         ? "payments"
-        : "lines";
+        : rawTab === "pricing" && hasPricing
+          ? "pricing"
+          : "lines";
   const tabHref = (next: Tab) => `/invoices/purchases/${invoice.id}?tab=${next}`;
 
   // Settled-ness is read off the document-currency figure in both views: it is
@@ -513,9 +525,10 @@ export default async function VendorInvoiceDetailPage({
         <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-muted-foreground">
           {breakdown}
         </p>
-        {view.showBase && (
-          <p className="text-xs text-muted-foreground">{dict.common.baseViewNote}</p>
-        )}
+        {/* Why "paid" does not equal "total x rate" is the single most asked
+            question about the base view, and the answer was set in grey 12px
+            under a wall of figures. */}
+        {view.showBase && <Banner tone="info">{dict.common.baseViewNote}</Banner>}
         {invoice.note && <p className="text-sm text-muted-foreground">{invoice.note}</p>}
       </div>
 
@@ -523,12 +536,12 @@ export default async function VendorInvoiceDetailPage({
           was ever recorded, so there are no rows to hang the explanation off and
           the "Add landed costs" button has simply disappeared. */}
       {landed && landed.locked && landed.rows.length === 0 && (
-        <p className="rounded-lg ring-1 ring-foreground/10 p-3 text-xs text-muted-foreground">
-          {lc.lockedNone}
-        </p>
+        // A closed window with nothing in it: caution, not information — the
+        // costs for this shipment can never be recorded now.
+        <Banner tone="caution">{lc.lockedNone}</Banner>
       )}
 
-      {(hasLanded || hasSettlements) && (
+      {(hasLanded || hasSettlements || hasPricing) && (
         <PageTabs>
           <PageTab href={tabHref("lines")} active={tab === "lines"}>
             {t.tabs.lines}
@@ -541,6 +554,11 @@ export default async function VendorInvoiceDetailPage({
           {hasSettlements && (
             <PageTab href={tabHref("payments")} active={tab === "payments"}>
               {t.tabs.payments}
+            </PageTab>
+          )}
+          {hasPricing && (
+            <PageTab href={tabHref("pricing")} active={tab === "pricing"}>
+              {t.tabs.pricing}
             </PageTab>
           )}
         </PageTabs>
@@ -558,6 +576,28 @@ export default async function VendorInvoiceDetailPage({
           searchValue={listParams.q}
           getRowId={(l) => l.id}
         />
+      )}
+
+      {/* His "حالة المخزن": what this shipment brought in, what it costs now,
+          and what it should sell for. The margins open pre-filled from each
+          product's own policy, so a second container is a review rather than a
+          re-entry — and nothing on the shelf moves until Apply. */}
+      {tab === "pricing" && (
+        <section className="space-y-2">
+          <div>
+            <h2 className="text-sm font-semibold">{dict.products.pricing.shipmentTitle}</h2>
+            <p className="text-xs text-muted-foreground">
+              {dict.products.pricing.shipmentSubtitle}
+            </p>
+          </div>
+          <RepriceTable
+            rows={pricingRows}
+            locale={locale}
+            baseCurrency={view.base}
+            showShipmentCosts
+            exportName={`${invoice.ref}-pricing`}
+          />
+        </section>
       )}
 
       {tab === "payments" && invoice.creditNotes.length > 0 && (
@@ -598,83 +638,41 @@ export default async function VendorInvoiceDetailPage({
           </div>
           {/* Once the goods land the costs are inside the stock valuation, so
               say so plainly rather than leaving dead edit buttons around. */}
-          {landed.locked && <p className="text-xs text-muted-foreground">{lc.locked}</p>}
+          {landed.locked && <Banner tone="info">{lc.locked}</Banner>}
 
-          <div className="divide-y divide-foreground/5 rounded-lg ring-1 ring-foreground/10">
-            {landed.rows.map((c) => (
-              <div key={c.id} className="space-y-2 px-3 py-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="flex items-center gap-3">
-                    <span className="font-mono text-xs">{c.ref}</span>
-                    {c.containerNo && (
-                      <span className="text-xs text-muted-foreground">
-                        {lc.containerNo}: {c.containerNo}
-                      </span>
-                    )}
-                    <Badge
-                      variant={
-                        c.status === "PAID"
-                          ? "secondary"
-                          : c.status === "PARTIAL"
-                            ? "outline"
-                            : "destructive"
-                      }
+          {/* A table, not a stack of divs: total / paid / remaining are three
+              figures per shipment that only mean anything COMPARED, and in the
+              old layout each sat in a different place on every row. */}
+          <StaticTable
+            columns={invoiceLandedCostColumns({
+              baseCurrency: landed.baseCurrency,
+              locale,
+              actions: (c) => (
+                <>
+                  {canUpdate && Number(c.remaining) > 0 && landedAccounts.length > 0 && (
+                    <PayLandedCostDialog
+                      landedCostId={c.id}
+                      invoiceId={invoice.id}
+                      baseCurrency={landed!.baseCurrency}
+                      lines={c.lines}
+                      accounts={landedAccounts}
+                      vendorName={invoice.customer.name}
+                    />
+                  )}
+                  {canUpdate && !landed!.locked && (
+                    <Link
+                      href={`/invoices/purchases/${invoice.id}/landed-costs/${c.id}/edit`}
+                      className={cn(buttonVariants({ size: "sm", variant: "ghost" }))}
                     >
-                      {lc.status[c.status]}
-                    </Badge>
-                  </span>
-                  <span className="flex items-center gap-3 text-sm">
-                    <span className="tabular-nums font-semibold">
-                      {formatMoney(c.total, landed.baseCurrency, locale)}
-                    </span>
-                    {Number(c.paidAmount) > 0 && (
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {lc.paid}: {formatMoney(c.paidAmount, landed.baseCurrency, locale)}
-                      </span>
-                    )}
-                    {canUpdate && Number(c.remaining) > 0 && landedAccounts.length > 0 && (
-                      <PayLandedCostDialog
-                        landedCostId={c.id}
-                        invoiceId={invoice.id}
-                        baseCurrency={landed.baseCurrency}
-                        lines={c.lines}
-                        accounts={landedAccounts}
-                        vendorName={invoice.customer.name}
-                      />
-                    )}
-                    {canUpdate && !landed.locked && (
-                      <Link
-                        href={`/invoices/purchases/${invoice.id}/landed-costs/${c.id}/edit`}
-                        className={cn(buttonVariants({ size: "sm", variant: "ghost" }))}
-                      >
-                        <Pencil />
-                      </Link>
-                    )}
-                  </span>
-                </div>
-
-                <ul className="text-xs text-muted-foreground">
-                  {c.lines.map((l) => (
-                    <li key={l.id} className="flex items-center justify-between gap-3 py-0.5">
-                      <span>
-                        {l.label} · {l.categoryName}
-                      </span>
-                      <span className="tabular-nums">
-                        {/* A converted row shows its original quote and rate —
-                            the number that was agreed, not just the result. */}
-                        {l.currency !== landed.baseCurrency && (
-                          <span className="me-2">
-                            {formatMoney(l.amount, l.currency, locale)} × {Number(l.exchangeRate)}
-                          </span>
-                        )}
-                        {formatMoney(l.amountBase, landed.baseCurrency, locale)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+                      <Pencil />
+                    </Link>
+                  )}
+                </>
+              ),
+            })}
+            rows={landed.rows}
+            getRowId={(c) => c.id}
+          />
         </section>
       )}
 

@@ -6,6 +6,7 @@ import { contains, matchesSearch, searchWhere } from "@/lib/search";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef, peekRef } from "@/lib/sequence";
 import type { ProductInput, CategoryInput, ManufacturerInput } from "./schema";
+import { reconcileMargin } from "./pricing";
 
 // Columns the list may be sorted by (see the sort allowlist contract in §8).
 export const PRODUCT_SORTABLE = [
@@ -159,7 +160,16 @@ export async function restoreProduct(id: string) {
 
 // Maps validated input to the persisted row. `ref` and `categories` are handled
 // by the callers; undefined optionals become explicit null so edits clear them.
+//
+// The one piece of logic here rather than in the caller: price and margin are
+// two views of ONE thing, so they are reconciled before either is stored (see
+// reconcileMargin). Typing a price over the calculation restates the margin to
+// match it, which is what keeps "what are we making on this part?" answerable
+// for every product, including the hand-priced ones.
 function toData(input: ProductInput) {
+  const cost = input.costPriceBase != null ? new Prisma.Decimal(input.costPriceBase) : null;
+  const price = (v: string | undefined) => (v != null ? new Prisma.Decimal(v) : null);
+  const pct = (v: string | undefined) => (v != null ? new Prisma.Decimal(v) : null);
   return {
     label: input.label ?? "",
     labelEn: input.labelEn ?? null,
@@ -175,6 +185,9 @@ function toData(input: ProductInput) {
     sellPrice: input.sellPrice ?? null,
     retailPrice: input.retailPrice ?? null,
     costPriceBase: input.costPriceBase ?? null,
+    bulkMarginPct: reconcileMargin(cost, price(input.sellPrice), pct(input.bulkMarginPct)),
+    retailMarginPct: reconcileMargin(cost, price(input.retailPrice), pct(input.retailMarginPct)),
+    priceLocked: input.priceLocked,
     taxRate: input.taxRate ?? null,
     unit: input.unit,
     minStock: input.minStock ?? null,

@@ -1393,6 +1393,29 @@ export async function deliverInvoice(input: DeliveryInput) {
     // resolved here (a caller-supplied id still wins).
     const sourceLine = soleLineByProduct(invoice.lines);
 
+    // The cost basis of the goods going OUT, frozen onto the movement. The
+    // purchase side has always carried this (receivePurchaseOrder writes the
+    // landed unit cost onto every PURCHASE_IN); the sale side did not, so the
+    // only cost available when asking "what did we make on this invoice?" was
+    // whatever `Product.costPriceBase` happened to say TODAY — a moving
+    // weighted average that every receipt since has stirred again. That is not
+    // the cost of the units that actually left, and no margin read off it is
+    // verifiable.
+    //
+    // Read INSIDE the transaction and before any movement is applied, so a
+    // receipt landing mid-delivery cannot re-average the basis halfway through
+    // one document. Already base currency (`costPriceBase` always is), so it is
+    // directly comparable to the line's base value.
+    //
+    // Null where the product has never been purchased and so has no cost yet —
+    // the column is nullable for exactly that case, and a 0 would read as
+    // "cost us nothing" rather than "not known".
+    const costed = await tx.product.findMany({
+      where: { id: { in: [...required.keys()] } },
+      select: { id: true, costPriceBase: true },
+    });
+    const unitCostOf = new Map(costed.map((p) => [p.id, p.costPriceBase]));
+
     const ref = await nextRef(tx, "delivery");
     const delivery = await tx.delivery.create({
       data: {
@@ -1420,6 +1443,7 @@ export async function deliverInvoice(input: DeliveryInput) {
         warehouseId: l.warehouseId,
         type: "SALE_OUT",
         qtyDelta: dec(l.quantity).negated(),
+        unitCost: unitCostOf.get(l.productId) ?? null,
         sourceType: "DELIVERY",
         sourceId: delivery.id,
         userId: user?.id ?? null,

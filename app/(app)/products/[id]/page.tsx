@@ -145,13 +145,27 @@ export default async function ProductDetailPage({
             }
           />
         )}
+        {/* Each price carries the margin it is standing on, because the two
+            numbers side by side were the whole gap: a price with no stated
+            policy cannot be checked, and "what are we making on this?" had no
+            answer anywhere in the app. */}
         <SummaryItem
           label={t.fields.sellPrice}
           value={formatMoney(record.sellPrice, record.currency, locale)}
+          hint={
+            record.bulkMarginPct
+              ? `${t.fields.bulkMarginPct}: ${formatNumber(Number(record.bulkMarginPct), locale)}`
+              : undefined
+          }
         />
         <SummaryItem
           label={t.fields.retailPrice}
           value={formatMoney(record.retailPrice, record.currency, locale)}
+          hint={
+            record.retailMarginPct
+              ? `${t.fields.retailMarginPct}: ${formatNumber(Number(record.retailMarginPct), locale)}`
+              : undefined
+          }
         />
         {/* Cost is base; price is policy. `record.currency` labels the sell and
             retail prices only — the cost has one denomination. */}

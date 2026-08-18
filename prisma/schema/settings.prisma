@@ -23,6 +23,11 @@ model AppSettings {
   baseCurrency           Currency @default(LYD)
   fiscalYearStartMonth   Int      @default(1) // 1–12; also drives YEARLY sequence resets
   defaultTaxRate         Decimal  @default(0) @db.Decimal(6, 3)
+  // Fallback pricing policy for products that carry none of their own. Same
+  // relationship defaultTaxRate has to Product.taxRate: a starting point, not
+  // a rule — Product.bulkMarginPct / retailMarginPct override per product.
+  defaultBulkMarginPct   Decimal  @default(0) @db.Decimal(6, 3)
+  defaultRetailMarginPct Decimal  @default(0) @db.Decimal(6, 3)
   defaultPaymentTermDays Int      @default(30)
   invoiceFooterAr        String? // terms printed on documents
   invoiceFooterEn        String?

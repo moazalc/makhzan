@@ -20,6 +20,7 @@ import { CurrencySelect } from "@/components/ui/currency-select";
 import { DEFAULT_CURRENCY } from "@/lib/currencies";
 import { CountrySelect } from "@/components/ui/country-select";
 import { CategoryMultiSelect } from "./category-multi-select";
+import { PriceMarginFields } from "./price-margin-fields";
 import { cn } from "@/lib/utils";
 import type { ProductFormState } from "../actions";
 import type { ProductFormValues } from "../serialize";
@@ -170,16 +171,20 @@ export function ProductForm({
           <Field id="currency" label={t.fields.currency} hint={t.currencyHint}>
             <CurrencySelect id="currency" name="currency" defaultValue={initial?.currency ?? DEFAULT_CURRENCY} />
           </Field>
-          <NumberField id="sellPrice" label={t.fields.sellPrice} error={err("sellPrice")} value={initial?.sellPrice} />
-          <NumberField id="retailPrice" label={t.fields.retailPrice} error={err("retailPrice")} value={initial?.retailPrice} />
-          {/* Always base currency, whatever `currency` above says — that field
-              prices the product, this one records what it cost us. */}
-          <NumberField
-            id="costPriceBase"
-            label={t.fields.costPriceBase}
-            hint={t.costPriceHint}
-            error={err("costPriceBase")}
-            value={initial?.costPriceBase}
+          {/* Cost, both prices and both margins move together — see the
+              component. Grouped rather than listed as six independent fields
+              because they are not independent: five of them are views of the
+              same decision. */}
+          <PriceMarginFields
+            errors={err}
+            initial={{
+              costPriceBase: initial?.costPriceBase ?? "",
+              sellPrice: initial?.sellPrice ?? "",
+              retailPrice: initial?.retailPrice ?? "",
+              bulkMarginPct: initial?.bulkMarginPct ?? "",
+              retailMarginPct: initial?.retailMarginPct ?? "",
+              priceLocked: initial?.priceLocked ?? false,
+            }}
           />
           <Field id="unit" label={t.fields.unit}>
             <Select id="unit" name="unit" defaultValue={initial?.unit ?? "PIECE"}>

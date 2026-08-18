@@ -43,6 +43,20 @@ export const BOX_TYPES = Array.from({ length: 26 }, (_, i) =>
   String.fromCharCode(65 + i),
 ) as unknown as readonly [string, ...string[]];
 
+/**
+ * A margin percentage from the form: optional, signed, up to three decimals.
+ *
+ * Looser than the `numeric` money fields on purpose — a margin is a markup
+ * OVER cost, so it may exceed 100 (three times cost is 200%) and may be
+ * negative (clearing dead stock below cost). Empty means "no policy of its
+ * own", which falls back to the app default rather than to zero.
+ */
+const marginPct = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" ? undefined : v))
+  .refine((v) => v === undefined || /^-?d{1,3}(.d{1,3})?$/.test(v), "INVALID_NUMBER");
+
 export const productInputSchema = z
   .object({
     // ref is optional: empty → auto-generated; a value is used as-is (unique).
@@ -62,6 +76,12 @@ export const productInputSchema = z
     sellPrice: numeric,
     retailPrice: numeric,
     costPriceBase: numeric,
+    // Margins may be negative (clearing stock under cost) and may exceed 100
+    // (a markup OVER cost, not a share of the price), so they cannot reuse the
+    // `numeric` used for money.
+    bulkMarginPct: marginPct,
+    retailMarginPct: marginPct,
+    priceLocked: z.boolean(),
     taxRate: numeric,
     unit: z.enum(PRODUCT_UNITS),
     minStock: numeric,
@@ -116,6 +136,9 @@ export function productFormToRaw(formData: FormData) {
     sellPrice: str("sellPrice"),
     retailPrice: str("retailPrice"),
     costPriceBase: str("costPriceBase"),
+    bulkMarginPct: str("bulkMarginPct"),
+    retailMarginPct: str("retailMarginPct"),
+    priceLocked: formData.get("priceLocked") === "on",
     taxRate: str("taxRate"),
     unit: str("unit") || "PIECE",
     minStock: str("minStock"),
@@ -154,3 +177,25 @@ export const manufacturerInputSchema = z.object({
   note: text.optional(),
 });
 export type ManufacturerInput = z.infer<typeof manufacturerInputSchema>;
+
+// --- Reprice payload ---------------------------------------------------------
+
+/**
+ * What a reprice screen submits: one row per product, each carrying the two
+ * margins as typed. A blank margin is not zero — it means "leave the policy in
+ * force alone", which the service resolves (it may be the product's own, or the
+ * app default).
+ */
+export const repricePayloadSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        productId: z.string().min(1),
+        bulkMarginPct: z.string().optional(),
+        retailMarginPct: z.string().optional(),
+      }),
+    )
+    .max(5000),
+});
+
+export type RepricePayload = z.infer<typeof repricePayloadSchema>;

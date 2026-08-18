@@ -135,6 +135,31 @@ model Product {
   costPriceBase Decimal? @db.Decimal(14, 2)
   taxRate       Decimal? @db.Decimal(5, 2) // VAT %
 
+  // PRICING POLICY — the margin over cost that PRODUCES the two prices above.
+  //
+  // Before this, cost and price were unrelated: the receipt recomputed
+  // costPriceBase and stopped, while sellPrice/retailPrice stayed whatever
+  // someone typed into the form, possibly before the purchase existed. There
+  // was nowhere to say "this part sells at cost + 30%", so nothing could
+  // reprice on a cost change and nothing could answer "what are we making on
+  // this?". These two columns are that missing sentence.
+  //
+  // Percentage OVER COST, not of price: price = cost x (1 + pct/100). Null
+  // means the product has no policy of its own and falls back to
+  // AppSettings.default*MarginPct (same shape as taxRate ← defaultTaxRate).
+  //
+  // The prices stay stored rather than derived on read: a shelf price is a
+  // commitment, and deriving it would silently restate every quote the moment
+  // a container landed. Cost moves on receipt; price moves when a human
+  // applies it (see repriceProducts).
+  bulkMarginPct   Decimal? @db.Decimal(6, 3)
+  retailMarginPct Decimal? @db.Decimal(6, 3)
+
+  // Priced by the market, not by cost — reprice actions skip it and the
+  // "needs review" list ignores it. The deliberate exception, off by default;
+  // a locked price can drift below cost, which is exactly why it is opt-in.
+  priceLocked Boolean @default(false)
+
   // unit & stock thresholds (config only — real stock is a later module)
   unit     ProductUnit @default(PIECE)
   minStock Decimal?    @db.Decimal(14, 2)

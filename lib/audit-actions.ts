@@ -26,6 +26,11 @@ export const AUDIT_ACTIONS = {
   "product.update": { en: "Edit", ar: "تعديل" },
   "product.archive": { en: "Archive", ar: "أرشفة" },
   "product.restore": { en: "Restore", ar: "استعادة" },
+  // One row per reprice ACTION, not per product: applying a shipment's prices
+  // is a single decision covering many parts, and a hundred audit rows would
+  // bury the fact that it was one press of one button. The products and their
+  // before/after prices ride in the row's meta.
+  "product.reprice": { en: "Reprice", ar: "تسعير" },
 
   "product-category.create": { en: "Create", ar: "إنشاء" },
   "product-category.update": { en: "Edit", ar: "تعديل" },

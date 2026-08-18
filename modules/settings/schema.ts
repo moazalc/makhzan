@@ -25,6 +25,20 @@ const count = (max: number) =>
     .transform(Number)
     .refine((n) => n <= max, "OUT_OF_RANGE");
 
+/**
+ * A margin percentage arriving as a form string.
+ *
+ * Deliberately looser than `defaultTaxRate`, which caps at 100: a margin is a
+ * markup OVER cost, so 200% (selling at three times cost) is an ordinary
+ * number, and a negative one is a real decision — clearing dead stock below
+ * cost. The cap that does exist is the column's: DECIMAL(6,3) holds up to
+ * 999.999, and a value past that is a typo, not a pricing strategy.
+ */
+const marginPct = z
+  .string()
+  .trim()
+  .regex(/^-?d{1,3}(.d{1,3})?$/, "INVALID_NUMBER");
+
 export const LOCALES = ["ar", "en"] as const;
 export const THEMES = ["light", "dark"] as const;
 export const PAPER_SIZES = ["A4", "A5"] as const;
@@ -43,6 +57,11 @@ export const settingsInputSchema = z.object({
     .trim()
     .regex(/^\d{1,3}(\.\d{1,3})?$/, "INVALID_NUMBER")
     .refine((v) => Number(v) <= 100, "OUT_OF_RANGE"),
+  // Margins are percentages OVER cost, so unlike a tax rate they may exceed
+  // 100 (a part sold at three times cost is a 200% margin, not an error) and
+  // may go negative (clearing stock under cost is a decision someone makes).
+  defaultBulkMarginPct: marginPct,
+  defaultRetailMarginPct: marginPct,
   defaultPaymentTermDays: count(3650),
   invoiceFooterAr: text.optional(),
   invoiceFooterEn: text.optional(),
@@ -77,6 +96,8 @@ export function settingsFormToRaw(formData: FormData) {
   return {
     fiscalYearStartMonth: str("fiscalYearStartMonth"),
     defaultTaxRate: str("defaultTaxRate"),
+    defaultBulkMarginPct: str("defaultBulkMarginPct"),
+    defaultRetailMarginPct: str("defaultRetailMarginPct"),
     defaultPaymentTermDays: str("defaultPaymentTermDays"),
     invoiceFooterAr: str("invoiceFooterAr"),
     invoiceFooterEn: str("invoiceFooterEn"),

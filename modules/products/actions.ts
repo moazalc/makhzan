@@ -21,6 +21,8 @@ import {
   createManufacturer,
   deleteManufacturer,
 } from "./service";
+import { repriceProducts } from "./reprice";
+import { repricePayloadSchema } from "./schema";
 
 export type ProductFormState = {
   errors?: Record<string, string[]>;
@@ -141,4 +143,53 @@ export async function deleteManufacturerAction(id: string): Promise<void> {
   await deleteManufacturer(id);
   revalidatePath("/products/manufacturers");
   redirect("/products/manufacturers");
+}
+
+// --- Repricing ---------------------------------------------------------------
+
+export type RepriceFormState = {
+  /** Rendered as a summary line: how many changed, how many were left alone. */
+  result?: { updated: number; skipped: number };
+  error?: string;
+};
+
+/**
+ * Apply the margins on a reprice screen.
+ *
+ * The rows arrive as a JSON payload rather than as one form field per product
+ * because the screen can carry a container's worth of parts, and `p_<id>_bulk`
+ * naming would put the row/product relationship in a string that nothing
+ * validates. Same call the order builders make with their line payloads.
+ */
+export async function repriceAction(
+  _state: RepriceFormState,
+  formData: FormData,
+): Promise<RepriceFormState> {
+  const parsed = repricePayloadSchema.safeParse(
+    safeJson(formData.get("payload") as string | null),
+  );
+  if (!parsed.success) return { error: "INVALID_PAYLOAD" };
+  if (parsed.data.items.length === 0) return { result: { updated: 0, skipped: 0 } };
+
+  try {
+    const result = await repriceProducts(parsed.data.items);
+    // Prices reach the catalogue picker, the product list and the detail pages,
+    // so the whole products tree is revalidated rather than guessing which of
+    // them the user will look at next.
+    revalidatePath("/products");
+    revalidatePath("/invoices");
+    return { result: { updated: result.updated, skipped: result.skipped.length } };
+  } catch (error) {
+    if (error instanceof ForbiddenError) return { error: "FORBIDDEN" };
+    throw error;
+  }
+}
+
+function safeJson(raw: string | null): unknown {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }

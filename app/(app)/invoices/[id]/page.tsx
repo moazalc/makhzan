@@ -31,6 +31,7 @@ import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Page, PageHeader, PageRef, PageTab, PageTabs } from "@/components/layout/page";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
+import { Banner } from "@/components/ui/banner";
 import { paymentDocTone } from "@/modules/invoices/status-tone";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -457,9 +458,10 @@ export default async function InvoiceDetailPage({
         <p className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-muted-foreground">
           {breakdown}
         </p>
-        {view.showBase && (
-          <p className="text-xs text-muted-foreground">{dict.common.baseViewNote}</p>
-        )}
+        {/* Why "paid" does not equal "total x rate" is the single most asked
+            question about the base view, and the answer was set in grey 12px
+            under a wall of figures. */}
+        {view.showBase && <Banner tone="info">{dict.common.baseViewNote}</Banner>}
         {invoice.note && <p className="text-sm text-muted-foreground">{invoice.note}</p>}
       </div>
 

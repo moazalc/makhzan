@@ -263,28 +263,84 @@ export function OrderBuilder({
   const suggested = customers.find((c) => c.id === customerId)?.currency ?? baseCurrency;
   const currency = currencyOverride ?? suggested;
   const dailyRate = dailyRates[currency] ?? null;
+  // The rate THIS DOCUMENT converts at: the one typed into the rate chip, else
+  // the day's. It lives up here rather than beside its field because the
+  // catalogue prices below are now quoted through it.
+  const effectiveRate = exchangeRate || dailyRate || "";
   const availableOf = (productId: string) => Number(known.get(productId)?.available ?? 0);
 
   const inLine = (productId: string) => lines.some((l) => l.productId === productId);
+
+  // A line is denominated in the DOCUMENT's currency; a catalogue price is
+  // denominated in the PRODUCT's. The figure used to be copied across
+  // untouched, so a part listed at 140 LYD clicked onto a dollar invoice became
+  // $140 — a one-click ~9x overcharge, silent, with nothing in the UI to catch
+  // it. The purchase builder already refuses the mirror-image mistake by
+  // prefilling 0 rather than putting a dinar cost on a dollar line; the selling
+  // side never got the same treatment.
+  //
+  // Both hops go through base, because that is the only currency every rate is
+  // quoted against — `rateToBase` is "1 unit of X = N base":
+  //   base = amount x rate(from)        doc = base / rate(to)
+  // and the base currency's own rate is 1 by definition.
+  const rateOf = (code: string): number | null => {
+    if (code === baseCurrency) return 1;
+    // The document's own currency takes the DOCUMENT's rate, never the day's,
+    // so a price quoted in the catalogue matches the rate the invoice freezes.
+    const raw = code === currency ? effectiveRate : dailyRates[code];
+    const n = Number(raw);
+    return raw && Number.isFinite(n) && n > 0 ? n : null;
+  };
+
+  /** `amount` (denominated in `from`) restated in the document's currency.
+   *  Null when a rate is missing: a silent 1 is exactly how a 140-dinar part
+   *  becomes $140, so the absence of a rate has to stay visible. */
+  const inDocCurrency = (amount: string, from: string): string | null => {
+    const n = Number(amount);
+    if (!amount || !Number.isFinite(n)) return null;
+    if (from === currency) return amount; // already there — don't round a typed figure
+    const fromRate = rateOf(from);
+    const toRate = rateOf(currency);
+    if (fromRate == null || toRate == null) return null;
+    return ((n * fromRate) / toRate).toFixed(2);
+  };
 
   // Which price tier the line prefills from. Both figures are shown in the
   // catalogue and both are clickable, so selling at bulk is a click rather than
   // retyping the number into the line — which was the only way before.
   type Tier = "retail" | "bulk";
-  const priceOf = (p: OrderProduct, tier: Tier) =>
+  /** The tier's list price, in the PRODUCT's own currency. */
+  const listPriceOf = (p: OrderProduct, tier: Tier) =>
     (tier === "bulk" ? p.sellPrice : p.retailPrice) || "0";
+  /** What that tier comes to on THIS document. Null when it can't be converted. */
+  const priceOf = (p: OrderProduct, tier: Tier) =>
+    inDocCurrency(listPriceOf(p, tier), p.currency);
+
+  // The catalogue quotes in the DOCUMENT's currency, because the figure on the
+  // button is the figure the click puts on the line — showing the list price in
+  // the product's currency and then adding a converted one is how you get a
+  // user who does not believe either number. An em-dash means "no rate on file",
+  // which is a prompt to fill the rate chip in, not a price of nothing.
+  const tierLabel = (p: OrderProduct, tier: Tier) => {
+    const converted = priceOf(p, tier);
+    return converted == null ? "—" : formatMoney(converted, currency, locale);
+  };
 
   const addLine = (productId: string, tier: Tier = "retail") => {
     const p = known.get(productId);
     const qty = draft[productId];
     if (!p || !qty || Number(qty) <= 0) return;
+    // No rate on file for one of the two currencies → the part still goes on
+    // the order, priced 0, for the user to fill in. Same call the purchase
+    // builder makes: an empty price is a visible gap, a wrong one is not.
+    const price = priceOf(p, tier) ?? "0";
     setLines((prev) => {
       const i = prev.findIndex((l) => l.productId === productId);
       const line: Line = {
         productId,
         description: p.label,
         quantity: qty,
-        unitPrice: priceOf(p, tier),
+        unitPrice: price,
         discountPct: "0",
         taxRate: p.taxRate || "0",
       };
@@ -294,7 +350,7 @@ export function OrderBuilder({
         // price typed by hand into the line is still overwritten — the click
         // was explicit.
         const copy = [...prev];
-        copy[i] = { ...copy[i], quantity: qty, unitPrice: priceOf(p, tier) };
+        copy[i] = { ...copy[i], quantity: qty, unitPrice: price };
         return copy;
       }
       return [...prev, line];
@@ -354,8 +410,6 @@ export function OrderBuilder({
       }),
     [customerId, currency, exchangeRate, dailyRate, note, discountPct, lines],
   );
-
-  const effectiveRate = exchangeRate || dailyRate || "";
 
   return (
     <TooltipProvider>
@@ -600,7 +654,7 @@ export function OrderBuilder({
                                 onClick={() => addLine(p.id, "retail")}
                                 className="rounded px-1 underline decoration-dotted underline-offset-4 hover:bg-muted disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
                               >
-                                {formatMoney(p.retailPrice, p.currency, locale)}
+                                {tierLabel(p, "retail")}
                               </button>
                               <PriceHistoryTooltip
                                 entries={priceHistory?.[p.id] ?? (priceHistory ? [] : undefined)}
@@ -618,7 +672,7 @@ export function OrderBuilder({
                               onClick={() => addLine(p.id, "bulk")}
                               className="rounded px-1 underline decoration-dotted underline-offset-4 hover:bg-muted disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
                             >
-                              {formatMoney(p.sellPrice, p.currency, locale)}
+                              {tierLabel(p, "bulk")}
                             </button>
                           </td>
                           <td className="text-end tabular-nums">
