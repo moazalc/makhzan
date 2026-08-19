@@ -21,6 +21,7 @@ import {
   getInvoiceForPrint,
   listReceipts,
   getReceipt,
+  getOrderForPrint,
   getDeliveryForPrint,
   getReceiptForPrint,
   listAllPaymentAccounts,
@@ -31,6 +32,8 @@ import {
   getLandedCost,
   listCostCategoryOptions,
   getOpenInvoiceSummary,
+  getOpenOrderSummary,
+  listOverdueInvoices,
   listRecentInvoices,
 } from "./service";
 import type { ListParams } from "@/lib/list-params";
@@ -182,6 +185,12 @@ export function getGoodsReceiptById(id: string) {
   return getReceipt(id);
 }
 
+// Order + vendor address + company profile, with every total computed, for the
+// printable purchase order.
+export function getPrintableOrder(id: string) {
+  return getOrderForPrint(id);
+}
+
 export function getPrintableDelivery(id: string) {
   return getDeliveryForPrint(id);
 }
@@ -247,4 +256,14 @@ export function getOpenInvoicesSummary() {
 
 export function getRecentInvoices(take?: number) {
   return listRecentInvoices(take);
+}
+
+/** Dashboard: whose door to knock on today, oldest debt first. */
+export function getOverdueInvoices(direction?: "SALE" | "PURCHASE", take?: number) {
+  return listOverdueInvoices(direction, take);
+}
+
+/** Dashboard: orders committed but not yet delivered or received. */
+export function getOpenOrders() {
+  return getOpenOrderSummary();
 }

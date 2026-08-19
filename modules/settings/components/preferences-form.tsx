@@ -264,6 +264,28 @@ export function PreferencesForm({
         </Field>
       </fieldset>
 
+      {/* --- Branding. The switch governs the app SHELL only; documents always
+          carry the company's identity (prisma/schema/settings.prisma). --- */}
+      <fieldset className="space-y-4">
+        <legend className="mb-2 text-sm font-medium">
+          {t.sections.branding}
+        </legend>
+        <div className="space-y-1">
+          <Label className="group/field flex items-center gap-2">
+            <Checkbox
+              name="useCompanyBranding"
+              value="on"
+              defaultChecked={initial.useCompanyBranding}
+              disabled={!canManage}
+            />
+            {t.fields.useCompanyBranding}
+          </Label>
+          <p className="text-xs text-muted-foreground">
+            {t.hints.useCompanyBranding}
+          </p>
+        </div>
+      </fieldset>
+
       {/* --- Defaults & retention --- */}
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-medium">

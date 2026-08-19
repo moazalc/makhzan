@@ -6,11 +6,12 @@
 > notifications/email, and the foundational gaps found during the codebase audit.
 > **Phase 3.5 (money & currency) shipped 2026-07-31** — it supersedes the
 > per-product-currency decision in `architecture.md` §12 (see the new §20) and
-> fixed a live inventory-costing bug. **Phase 4 (the document layer) is in
-> progress: §6.3 shipped 2026-08-18, then §6.3.4 (attachments as a tab) and
-> §6.3.5 (branding on paper, `@page` per document, orphan sweep) on 2026-08-19.
-> §6.2 is six primitives of eight by design; §6.4 (docs 2, 3, 5), §6.5 and
-> §6.3.3 items 1, 3 and 4 remain.**
+> fixed a live inventory-costing bug. **Phase 4 (the document layer) is
+> substantially done: §6.3 shipped 2026-08-18, and §6.2 + §6.4 shipped
+> 2026-08-18 — the primitives, branding on paper, and all eight documents.
+> §6.3.4 (attachments as a tab) and §6.3.5 (orphan sweep, `@page` per document)
+> followed on 2026-08-19. §6.5 (server-side PDF) remains, deliberately deferred
+> to Phase 5, which is the only thing that needs it.**
 >
 > `docs/architecture.md` remains the record of *what has been built and why*.
 > **This file is the record of what to build next.** When a phase here ships,
@@ -1637,7 +1638,7 @@ bidi via the browser's own text engine, the app's real fonts (IBM Plex), and
 "Save as PDF" already produces a PDF. A PDF DSL (pdfkit/jsPDF) would mean
 re-solving Arabic shaping badly. **Do not replace this.** Generalize it.
 
-### 6.2 `components/document/` primitives
+### 6.2 `components/document/` primitives  ✅ DONE (2026-08-18)
 
 Extract from `modules/invoices/components/invoice-document.tsx` (260 lines,
 invoice-specific) into reusable, paper-first server components:
@@ -1658,8 +1659,79 @@ faithfully — the existing invoice document's comment already states this);
 no interactivity; no `Decimal` crossing to the client; logical CSS properties so
 one stylesheet serves both directions.
 
-Then **refactor `invoice-document.tsx` onto these primitives** and confirm the
-four existing print pages are visually unchanged before adding new documents.
+**What shipped:** seven of the eight, in five files. `document-sheet.tsx` also
+exports `AddressLines`, `PartyBlock` and `DocumentMeta`; `signature-block.tsx`
+and `totals-block.tsx` are new; `document-header.tsx` renders the logo and
+`SignatureBlock` renders the stamp. Every document in the app composes them, and
+`invoice-document.tsx`, `stock-document.tsx` and `statement-document.tsx` were
+refactored onto them.
+
+**`line-items-table.tsx` was NOT extracted, and that is the finding.** Three
+callers now exist and they disagree on every column: the invoice's table carries
+money with conditional tax and discount columns, the stock document's carries a
+warehouse and no money at all, the count sheet's carries a blank box somebody
+writes in. A column-config generic over those three would be an interface
+invented rather than observed, and each caller would spend more lines
+configuring it than it now spends rendering its own `<table>`. The shared part
+of a line table — the header rule, the row border, the cell padding, pagination —
+turned out to be a STYLESHEET, not a component: since §6.2.1 it is one class,
+`.doc-table` in `app/globals.css`, applied by every caller to its own `<table>`.
+That is the abstraction the three tables actually had in common; a column-config
+component would have been the one they did not. Recorded in `docs/gaps.md`
+rather than silently dropped.
+
+**`@page` moved into `DocumentSheet`** as a `size` prop (`A4` | `A5`), emitted
+per document. The pagination rules stayed in `app/(print)/layout.tsx` — they were
+measured against Gecko's fragmentation behaviour and are true of any document.
+The sheet's own geometry is emitted under `@media screen` ONLY: the layout's
+print block releases `.doc-sheet` to `width: auto`, and an unqualified rule in
+the later-rendering style tag would out-order that release and pin every
+document to one page.
+
+#### 6.2.1 The paper pass  ✅ DONE (2026-08-18)
+
+The eight documents shipped and were then actually printed, which found three
+defects that no amount of reading the markup would have.
+
+| Defect | Cause | Fix |
+|---|---|---|
+| Every one-page document printed as **two sheets** | The root layout's full-viewport chrome (`html.h-full`, `body.min-h-full flex flex-col`, `.print-root.flex-1`) is inherited by print routes. Against a zero-margin `@page` it pins content to exactly one page height, and sub-pixel rounding spills a hairline onto sheet 2. | Release it in the print layout's `@media print`: `html, body { height: auto; min-height: 0 }` and `.print-root { display: block; flex: none }`. |
+| The company **name floated above the logo** | `DocumentHeader` laid the logo and identity block out `items-start`. Most companies fill in a name and nothing else, so that block is ONE LINE pinned to the top of a 16mm image. | `items-center` on the logo/identity lockup. The outer row stays `items-start` so the title keeps the top corner. |
+| Mixed Arabic/Latin text **reordered into nonsense** | `dir="auto"` appeared 0 times in the repo. A part called "بروالتي امامي رام 1500 2013-2018" laid out in the page's direction moves its numbers to the wrong end — the printed part number is simply wrong. | `<bdi>` around every user-typed string. It isolates the run without touching the cell's alignment, so columns stay flush. |
+
+And one thing that was not a defect but was making all three harder to see: the
+look lived in per-cell Tailwind, so every document picked its own font sizes and
+cell padding and the eight had drifted apart. **The paper stylesheet now lives
+in `app/globals.css`** — `.doc-title`, `.doc-org`, `.doc-lead`, `.doc-label`,
+`.doc-muted`, `.doc-code`, `.doc-table` (+ `.num`, `.doc-total-row`,
+`.doc-table-plain`), `.doc-rule`, `.doc-stamp`. Documents compose those.
+
+Three decisions inside that worth keeping:
+
+1. **Unconditional, not `@media print`.** The screen preview is the same markup
+   on a shadowed sheet, and the whole review loop depends on screen == paper. A
+   rule that only exists in the print block is one nobody sees until it is on
+   paper and wrong. Only pagination stays print-scoped.
+2. **Banded rows replace "greys and one rule line only".** That old rule was a
+   fear of mono lasers. Banding is additive — the row rules are still there, so
+   a printer with backgrounds off prints exactly what it printed before — and it
+   buys what `.data-grid` proved on screen: the eye stays on one record across
+   six columns. The count sheet opts out via `.doc-table-plain`, because its
+   blank column is written in with a pen and shading fights that.
+3. **Totals go in `<tbody>`, never `<tfoot>`.** A browser repeats a tfoot on
+   every page, and "total quantity" at the foot of page 1 of a 3-page delivery
+   note states something untrue. The statement already followed this rule; the
+   delivery note did not, and now does.
+
+Tests: `tests/documents/paper.test.tsx` renders the components and asserts both
+claims (bidi isolation, shared classes). It is the first `.tsx` test in the
+suite — `vitest.config.ts` gained the glob and `esbuild.jsx: "automatic"`,
+because these are claims about MARKUP and a service test cannot make them.
+
+**Not self-verifiable:** the printed page count and the optical balance of the
+letterhead need one look at a browser print preview. The three-line height
+release is the discriminating test — if the count does not drop to 1, it is
+fragmentation after all and none of this diagnosis applies.
 
 ### 6.3 File storage, attachments & branding  ✅ DONE (2026-08-18)
 
@@ -1683,6 +1755,23 @@ app could hold.
 | i18n | `dict.attachments.*`, `dict.organization.branding.*`, `dict.common.delete` in both dictionaries |
 | Deployment | `./storage:/app/storage` bind in `docker-compose.yml`, `STORAGE_ROOT`, `DEPLOY.md` step 2, `docs/storage-setup.md` |
 | Tests | `tests/storage/storage.test.ts`, `tests/attachments/attachments.test.ts`, storage root forced in `tests/env.ts` — suite now **610 tests, ~19 s** |
+
+**Follow-up shipped 2026-08-18 — bilingual name + the branding switch:**
+
+| Piece | Where |
+|---|---|
+| Arabic company name | `Organization.nameAr` (nullable), migration `…_org_name_ar_and_branding_toggle`, field on `/settings/company` |
+| The one resolution rule | `lib/org-name.ts` → `orgName(org, locale)` — Arabic name to an Arabic reader, `name` to everyone else and as the fallback |
+| Shell branding switch | `AppSettings.useCompanyBranding` (default on), checkbox on `/settings/preferences`, applied in `app/(app)/layout.tsx` |
+| Tests | `tests/organization/branding.test.ts` |
+
+Two decisions worth keeping: (a) only the NAME is bilingual — a second copy of
+the legal name and the address is a second thing to keep in sync for no reader;
+(b) the switch governs the **app shell only**. Printed documents ignore it
+entirely, because they have always carried the company's identity rather than
+Makhzan's — turning the switch off must never produce unbranded paper. The name
+is resolved on the CLIENT in the topbar (the locale is a cookie the toggle
+flips) and on the SERVER in `DocumentHeader` (which already has the locale).
 
 **Findings worth carrying forward:**
 
@@ -1830,12 +1919,12 @@ detail page to put a tab on (§6.3.3 item 3).
 
 #### 6.3.3 Carried into the rest of Phase 4
 
-1. **`deleteAttachmentsFor` is exported and not yet called.** `(entityType,
-   entityId)` is not a foreign key, so nothing cascades: deleting a draft
-   invoice leaves its scans as rows nothing can reach. Wiring it into the
-   parent delete commands means touching invoices and banking, which is Phase 6
-   territory — it was deliberately not done in passing. Do it before this holds
-   much real data. `removeStoredFiles(paths)` is the post-commit half.
+1. ~~**`deleteAttachmentsFor` is exported and not yet called.**~~ **Done
+   2026-08-18.** Wired into `deleteExpense` (banking) and `deleteLandedCost`
+   (invoices) — which turned out to be the app's ONLY two hard deletes of an
+   attachable parent; everything else is archived or blocked once cash has
+   moved. Rows go inside the transaction, `removeStoredFiles` runs after it
+   commits. Covered by `tests/documents/printables.test.ts`.
 2. ~~**No orphan sweep.**~~ ✅ DONE 2026-08-19 — `pnpm storage:sweep`
    (`prisma/storage-sweep.ts`), reporting both drift directions and deleting
    only files that have no row. Runbook §1.6, and step 5 of the restore drill.
@@ -1847,9 +1936,10 @@ detail page to put a tab on (§6.3.3 item 3).
    page of rows (`entityType`/`entityId` `IN` the page's ids). Deliberately not
    denormalized onto `Product` — one source of truth beats one saved query.
 5. ~~**`document-header.tsx` and `signature-block.tsx` (§6.2) must read
-   `logoPath`/`stampPath`.**~~ ✅ DONE 2026-08-19 (§6.3.5). The logo prints on
-   every document and shows in the topbar; `signature-block.tsx` was written and
-   prints the stamp over the issuer's line.
+   `logoPath`/`stampPath`.**~~ **Done 2026-08-18.** Both read them, and the
+   topbar renders the logo too (with `getOrganizationName()`, ungated for the
+   same reason `getBrandingPaths()` is): a self-hosted ERP that still says
+   "Makhzan" in the corner reads to its users like somebody else's software.
 
 #### 6.3.4 Attachments as a tab  ✅ DONE (2026-08-19)
 
@@ -1897,20 +1987,12 @@ is a scroll nobody performs to check whether the vendor's PDF is attached.
    but harmless while tabs were rarely switched. Documents makes the trip
    routine, so the toggle is now carried across.
 
-#### 6.3.5 Branding on paper, and the §6.2 loose ends  ✅ DONE (2026-08-19)
-
-Closes four of the "still open" criteria and §6.3.3 item 2. The theme is that
-the branding infrastructure had been complete since 18 Aug and *visible
-nowhere*: an org could upload a logo and a stamp, see them in the settings
-preview, and still print unbranded paper.
+#### 6.3.5 `@page` per document, and the orphan sweep  ✅ DONE (2026-08-19)
 
 | Item | Files |
 |---|---|
 | Paper size per document | `document-sheet.tsx` — `size?: "A4" \| "A5"`, emits its own `@page`; removed from `app/(print)/layout.tsx` |
 | Toolbar consolidated | four print pages moved to `DocumentToolbar`; `modules/invoices/components/print-toolbar.tsx` deleted; toolbar takes `size` so it matches its sheet |
-| Logo on documents | `document-header.tsx` reads `getBrandingPaths()` itself and renders `/api/files/org/logo` |
-| Logo in the topbar | `components/layout/topbar.tsx` takes `logo?: boolean`, fed from `app/(app)/layout.tsx` |
-| Stamp on paper | new `components/document/signature-block.tsx`; `stock-document.tsx` refactored onto it |
 | Orphan sweep | `prisma/storage-sweep.ts`, `pnpm storage:sweep [--delete]`, runbook §1.6 + drill step 5 |
 | Lint | the two `set-state-in-effect` errors cleared (see the note under "Phase 4 done when") |
 
@@ -1921,55 +2003,99 @@ preview, and still print unbranded paper.
    of the page geometry. The alternative — a `size` prop threaded from the route
    down to a global rule in the layout — is the same coupling with an extra hop.
    A route rendering two differently-sized sheets would break this, and is not a
-   document that exists.
-2. **`line-items-table` and `totals-block` were NOT extracted, again.** The
-   invoice's line table and the stock document's disagree on their columns and
-   one carries no money at all, so a "generic" table pulled from those two is an
-   interface invented rather than observed. The signature block was extracted
-   *because it gained a second reason to exist* — the stamp — not because a
-   second caller appeared. Extract the other two when the payment receipt (§6.4
-   doc 2) makes a third caller with a real vote.
-3. **The document components read branding themselves rather than taking it as
-   a prop.** `getBrandingPaths()` is `cache()`d and deliberately unenforced
-   (§6.3 finding 10), so the alternative was threading two paths through every
-   print route and document component for a decision none of them make. The
-   topbar is the exception and takes a boolean, because it is a client
-   component and the path is a value it would never read.
-4. **The stamp goes over the ISSUER's signature line, never the
-   counterparty's.** `SignatureBlock` takes `stampOn` and prints nothing without
-   it. Pre-stamping the customer's line on a delivery note would forge exactly
-   the thing the document exists to prove — the failure mode here is legal, not
-   cosmetic.
-5. **`print-color-adjust: exact` is not optional on the logo and stamp.**
-   Browsers drop background graphics in their default ink-saving print mode, and
-   a document that comes out unbranded is the whole failure this section fixes.
-6. **The sweep is read-only by default and can never delete a row.** The two
+   document that exists. The geometry is emitted under `@media screen` only, so
+   it cannot out-order the print layout's release of `.doc-sheet`.
+2. **`line-items-table` and `totals-block` were NOT extracted.** The invoice's
+   line table and the stock document's disagree on their columns and one carries
+   no money at all, so a "generic" table pulled from those two is an interface
+   invented rather than observed. They share `.doc-table`, which is the part
+   that was genuinely common.
+3. **The sweep is read-only by default and can never delete a row.** The two
    drift directions are not the same severity: a file with no row is clutter, a
    row with no file is a broken financial record whose only fix is a restore.
    Conflating them behind one `--fix` flag is how a restore-in-progress becomes
    a data-loss incident.
 
-### 6.4 Documents to add
+### 6.4 Documents to add  ✅ DONE (2026-08-18)
 
 Once the primitives exist, each is a thin composition. Ordered by how much
 users will ask for them:
 
-1. **Statement of account (كشف حساب)** per third party — opening balance, every
-   invoice/payment/credit entry in date order, running balance, closing balance,
-   per currency. You already have both ledgers (`CreditEntry` +
-   `PaymentAllocation`) to build it from. **This is the single most-requested
-   document in a business like this.** Route: `/(print)/third-parties/[id]/statement?from=&to=`.
-2. **Payment receipt** (سند قبض / سند صرف) — A5. Both directions.
-3. **Purchase order** — you can create POs but not print them.
-4. **Goods receipt note** — same for receipts.
-5. **Payslip** — payroll exists (Employee + payslips) with no printable output.
-6. **Credit note** — currently prints as an invoice; give it its own title/labels.
-7. **Stock count sheet** — blank quantity column for a physical count, per warehouse.
-8. **Low-stock / reorder report** — the dashboard widget as paper.
+1. **Statement of account (كشف حساب)** per third party — ✅ shipped 2026-08-14.
+   `app/(print)/third-parties/[id]/statement`, `getPrintableStatement`,
+   `statement-document.tsx`. Opening balance, every entry in value-date order,
+   running balance, closing balance, one block per (currency, direction). Reads
+   its filters with the SAME parser the screen tab and the export use, so the
+   printed copy reproduces exactly what was on screen.
+2. **Payment receipt** (سند قبض / سند صرف) — ✅ A5, both directions.
+   `app/(print)/banking/transactions/[id]/voucher`, `getVoucherForPrint`,
+   `voucher-document.tsx`. **Keyed on the LEDGER ROW, not on any module's idea
+   of a payment** — the app has no `Payment` model, so one route prints an
+   invoice payment, an expense, a salary and a manual adjustment alike, and
+   direction is read off the SIGN of `amountDelta` rather than off the
+   transaction type, so a new `AccountTxnType` prints correctly without being
+   enumerated. Linked from the transactions table on every account.
+3. **Purchase order** — ✅ `app/(print)/invoices/orders/[id]/print`,
+   `getOrderForPrint`, `order-document.tsx`. One route for both directions (a
+   sales order is the same paper with the parties swapped); only the back-link
+   differs. An Order stores no totals at all, so the query computes them with
+   `lineAmounts` — the same function that costs a receipt — rather than letting
+   the component re-derive and drift.
+4. **Goods receipt note** — ✅ already shipped, before this phase:
+   `app/(print)/invoices/purchases/receipts/[id]/print` renders
+   `stock-document.tsx`, which serves the delivery note and the receipt note
+   from one normalized `PrintableStockDoc`.
+5. **Payslip** — ✅ A5. `app/(print)/banking/payslips/[id]/print`,
+   `getPayslipForPrint`, `payslip-document.tsx`. Gross less advances recovered
+   (سلفة) is the figure the document exists for; the balance still owed on
+   earlier advances is printed underneath, because otherwise "why is my salary
+   short" has no answer on the page.
+6. **Credit note** — ✅ already had its own title and labels
+   (`dict.invoices.creditNote.title{,Purchase}` in `invoice-document.tsx`); the
+   spec's claim that it "prints as an invoice" was already stale.
+7. **Stock count sheet** — ✅ `app/(print)/products/warehouses/count-sheet`,
+   `getCountSheetForPrint`, `CountSheetDocument`. Query-shaped rather than
+   `[id]`-shaped, because it is legitimate for one warehouse or for all of them.
+   The system quantity is **opt-in** (`?system=1`): a sheet that prints it is a
+   sheet people tick instead of counting, and the discrepancy the count exists
+   to find never surfaces. Zero rows are included — a count that skips the empty
+   bins never discovers the stock nobody booked in.
+8. **Low-stock / reorder report** — ✅ `app/(print)/products/warehouses/reorder`,
+   `getReorderReportForPrint`, `ReorderReportDocument`. Reuses
+   `listLowStockProducts` rather than re-querying, so the definition of "low"
+   has exactly one implementation and the paper can never disagree with the
+   dashboard about which products are on the list — but calls it without the
+   widget's `take`, so the printed copy is complete rather than the top eight.
 
 Each gets a `(print)` route + a `getPrintable*` query in the owning module
 (architecture §6: reads go through `queries.ts`), following the exact shape of
 `app/(print)/invoices/[id]/print/page.tsx`.
+
+**Findings worth carrying forward:**
+
+1. **A voucher's grain is the ledger row, and finding that was the whole
+   design.** The obvious model — "print the payment" — has no referent: an
+   invoice payment is a `PaymentAllocation` hanging off an `AccountTransaction`,
+   an expense payment is a transaction with a `sourceType`, a salary is another.
+   What every one of them shares is the row on the cash ledger. Building the
+   document there made it work for the payment kinds nobody has written a screen
+   for yet, and made a type-by-type `switch` — which would have been wrong the
+   first time somebody added an enum member — unnecessary.
+2. **Two documents deliberately withhold a number.** The count sheet hides the
+   system quantity by default; the statement hides the exchange rates the screen
+   can show. Both are the same judgement: a printed document has an audience
+   outside the company, and a figure that is useful internally can be actively
+   harmful once it is in somebody else's hands or in front of somebody whose job
+   is to count independently.
+3. **No amount in words.** A hand-written Libyan voucher always carries the
+   amount spelled out. Generating correct Arabic number-to-words (dual forms,
+   the 3–10 agreement rule, currency subunits) is real work that would be wrong
+   in ways nobody notices until a dispute. Left out and recorded, not faked.
+4. **`SignatureBlock` is what made the stamp worth having.** `stampPath` had
+   been uploadable and servable since §6.3 and reached no piece of paper. The
+   stamp renders BESIDE the signature lines, never over them, so it cannot
+   obscure a handwritten name — the printed stamp is for emailed copies; a wet
+   stamp on top is still the norm.
 
 ### 6.5 Server-side PDF — only for email attachments
 
@@ -1991,9 +2117,31 @@ email (Phase 5). Implementation when that day comes:
 **Phase 4 done when:**
 
 *Shipped 2026-08-18 (§6.3):* ~~storage volume is mounted and backed up~~;
-~~logo uploads and is served securely~~. Add: the stamp uploads too, attachments
-work on the six wired pages, a denied download returns 403 and a denied upload
-writes a `FORBIDDEN` audit row, and the suite covers both.
+~~logo uploads and is served securely~~; ~~the stamp uploads too~~;
+~~attachments work on the six wired pages~~; ~~a denied download returns 403 and
+a denied upload writes a `FORBIDDEN` audit row~~; ~~the suite covers both~~.
+
+*Shipped 2026-08-18 (§6.2, §6.4):*
+
+- ~~the four existing print pages render on the new primitives~~ — all three
+  document components refactored, plus five new documents on the same set;
+- ~~the logo appears **on documents** and in the topbar, and the stamp appears
+  in the signature block~~;
+- ~~documents 1–5 in §6.4 ship~~ — all eight did;
+- ~~A5 receipts print on A5~~ — `DocumentSheet size="A5"` emits the `@page`
+  rule, and `DocumentToolbar` takes the same `size` so the screen bar lines up;
+- ~~`next build` + `eslint` clean~~ — 0 errors (4 pre-existing unused-var
+  warnings remain, all outside this phase). The two
+  `react-hooks/set-state-in-effect` errors in the order builders were fixed by
+  storing the fetched price-history map WITH the key it was fetched for and
+  deriving the visible value, instead of clearing state inside the effect;
+- 630 tests pass, including `tests/documents/printables.test.ts` (15 tests:
+  voucher direction/unsigned amount/base-line suppression, order totals
+  reconciling, payslip netting with an account-less deduction payment, reorder
+  shortfall, count-sheet completeness, attachment cascade on delete, and a
+  permission denial for each query). `tests/rbac/guard-pages.test.ts` already
+  sweeps `app/(print)` as well as `app/(app)`, so all five new routes are
+  covered by the `guardPage` contract without a change — 92 pages, 96 tests.
 
 *Closed 2026-08-19 (§6.3.5):* ~~`@page` moved into `DocumentSheet`, so paper
 size is per-document and A5 is reachable~~; ~~`DocumentToolbar` adopted by all
@@ -2004,30 +2152,69 @@ on every document and shows in the topbar, and the stamp prints in the new
 
 *Still open (re-verified against the code 2026-08-19):*
 
-- **§6.2 primitives: six of eight exist.** `line-items-table` and `totals-block`
-  are still not written, and deliberately so — see §6.3.5 finding 2. Write them
-  when the payment receipt gives them a third caller, not before;
-- **§6.4: doc 1 (statement) shipped 2026-08-09; doc 4 (goods receipt note) was
-  never Phase 4 work** — all four original print pages date to 2026-07-22.
-  Docs 2 (payment receipt), 3 (purchase order) and 5 (payslip) remain. Doc 2 is
-  the one that will exercise A5 and the two missing primitives at once;
-- A5 receipts print on A5 — `DocumentSheet size="A5"` exists and is wired, but
-  no document passes it yet, so it is untested on paper;
-- both `ar` and `en` verified in an actual print preview — still needs a human
-  at a print dialog, and now needs one with a logo and stamp uploaded;
-- §6.3.3 items 1, 3 and 4 (cascade delete, Delivery detail page, product
-  thumbnail).
+- **Both `ar` and `en` in an actual print preview.** This is the one criterion
+  that cannot be met from a build: a print preview needs a browser, and the
+  environment has none. `docs/gaps.md` already carries the related pagination
+  entry. The A5 sheets and the `@page` emission are the highest-risk part and
+  should be eyeballed first — `DocumentSheet size="A5"` is wired but no document
+  passes it yet, so it is untested on paper. Do it with a logo and stamp
+  uploaded.
+- **§6.5 server-side PDF** — unstarted, and deliberately so: the only genuine
+  need for it is attaching a document to an email, which is Phase 5.
+- **§6.3.3 items 3 and 4** (Delivery detail page, product thumbnail). Item 1
+  (cascade delete) closed 2026-08-18; item 2 (orphan sweep) closed 2026-08-19.
+- **The stamp is not yet placed per signatory.** `SignatureBlock` renders one
+  stamp beside the row. Printing it over the ISSUER's line and never the
+  counterparty's — pre-stamping a customer's line on a delivery note forges the
+  thing the document exists to prove — is a real distinction the component does
+  not yet draw. Likewise `print-color-adjust: exact` on the logo and stamp:
+  browsers drop graphics in their default ink-saving print mode, and a document
+  that comes out unbranded is the whole failure §6.3 fixes.
 
 **Note on `eslint` clean:** ✅ resolved 2026-08-19. The two long-standing
 `react-hooks/set-state-in-effect` errors in
 `modules/invoices/components/{order-builder,purchase-order-builder}.tsx` were
 both the same shape — a price-history lookup clearing its own state
 synchronously on the way into the effect. Fixed by holding the result WITH the
-key of the request that produced it (`{ key, data }`) and deriving the visible
+key of the request that produced it (`{ key, map }`) and deriving the visible
 value from a key comparison, so a stale response is ignored rather than
 prevented. Four `no-unused-vars` warnings remain and are not errors.
 
 ---
+
+### 6.6 The dashboard rework  ✅ DONE (2026-08-18)
+
+The landing page had drifted into a directory listing: four count cards ("142
+third parties, 38 vendors, 9 archived") were the biggest thing on it, and no
+decision has ever hung on any of them. Reworked around one question — **what
+does somebody opening this at 8am have to DO today** — and everything that could
+not answer it was demoted or removed.
+
+| Widget | Reads | Why it earns the space |
+|---|---|---|
+| Attention strip | all of the below | Four counts, each a link: overdue invoices, products under minimum, tills near their floor, orders awaiting movement. Rendered only when non-zero — a card full of zeroes trains people to stop looking. |
+| Cash / آجل receivable / آجل payable | `sumCashByCurrency`, `sumCreditByCurrency` | Unchanged. POSITIONS: one line per currency, never totalled. |
+| **Cash this month** | `getCashFlowThisMonth` (new) | The one FLOW figure, and the first on this page: a single base-currency in/out/net off the frozen `amountDeltaBase` column. Transfers between our own accounts are excluded — counting both legs inflates each side equally and leaves a net that looks right. |
+| Unpaid invoices | `getOpenInvoiceSummary` (extended) | Now carries `overdueAmount` as well as a count. |
+| **Aging** | same | current / 1–30 / 31–60 / 60+ per currency. "You are owed 40,000" is not actionable; "31,000 of it is 60+ days old" is who gets a phone call. |
+| **Chase list** | `listOverdueInvoices` (new) | The aging says how bad; this says whose name to dial, oldest debt first. Sale side only — a purchase we owe is a payment run, not a phone call. |
+| Low stock | `getLowStockProducts` | Kept, and now links straight at the reorder print (§6.4). |
+| **Accounts running low** | `listAccountsBelowThreshold` (new) | `BankAccount.minThreshold` has existed since the banking rework and drove a badge on one list page, which is a badge nobody sees. |
+| Recent invoices, quick actions | unchanged | |
+| Third-party counts | `getThirdPartySummary` | **Demoted** from four cards to one line. |
+
+**`overdueInvoiceAlertDays` was a setting nothing read.** "Overdue" was
+hardcoded to `dueDate < now`, so an invoice an hour past due already shouted and
+the configured grace period did nothing. Both the summary and the chase list now
+measure from the end of it, so the two can never disagree about whether one
+invoice is late. Its sibling `loanDueAlertDays` could NOT be wired: `Loan` has
+no due date or installment schedule at all — recorded in `docs/gaps.md` rather
+than faked.
+
+The §3.5.9 rule holds and is now stated on the page itself: positions
+per-currency, flows in base. Tests: `tests/dashboard/overview.test.ts` (10),
+covering the grace period, the buckets, transfer exclusion and the threshold
+comparison.
 
 ## 7. Phase 5 — Email & notifications
 

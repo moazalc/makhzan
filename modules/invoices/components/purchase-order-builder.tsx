@@ -176,22 +176,17 @@ export function PurchaseOrderBuilder({
   // Scoped to the vendor, mirroring the sales side: what a different supplier
   // wanted for the same part is a different question. One request per (vendor,
   // picker page). See OrderBuilder for the full note.
-  //
-  // Held WITH the request it answers rather than cleared on the way in.
-  // Clearing it synchronously inside the effect is a setState-in-effect, and it
-  // cascades a second render every time the picker page changes. Comparing keys
-  // instead means a stale response — the previous party's prices, or an earlier
-  // page's — simply never matches and is ignored. That is the same guarantee
-  // the `active` flag gives, without the extra render.
-  const [history, setHistory] = useState<{
+  const [fetched, setFetched] = useState<{
     key: string;
-    data: Record<string, PriceHistoryEntry[]>;
+    map: Record<string, PriceHistoryEntry[]>;
   } | null>(null);
   const pageIds = useMemo(() => products.map((p) => p.id).join(","), [products]);
-  const historyKey = `${vendorId ?? ""}|${pageIds}`;
-  const priceHistory = history?.key === historyKey ? history.data : undefined;
+  const historyKey = vendorId && pageIds ? `${vendorId}|${pageIds}` : null;
+  const priceHistory =
+    historyKey && fetched?.key === historyKey ? fetched.map : undefined;
+
   useEffect(() => {
-    if (!vendorId || !pageIds) return;
+    if (!historyKey) return;
     let active = true;
     getPriceHistoryAction({
       partyId: vendorId,
@@ -199,15 +194,15 @@ export function PurchaseOrderBuilder({
       direction: "PURCHASE",
     })
       .then((h) => {
-        if (active) setHistory({ key: historyKey, data: h });
+        if (active) setFetched({ key: historyKey, map: h });
       })
       .catch(() => {
-        if (active) setHistory(null);
+        if (active) setFetched(null);
       });
     return () => {
       active = false;
     };
-  }, [vendorId, pageIds, historyKey]);
+  }, [historyKey, vendorId, pageIds]);
 
   const historyLabels = {
     trigger: t.priceHistoryInfo,

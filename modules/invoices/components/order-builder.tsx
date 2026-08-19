@@ -205,22 +205,25 @@ export function OrderBuilder({
   // One request per (customer, picker page), not one per row. Keyed by product
   // id; a product absent from the map has never been sold to them. `undefined`
   // for the whole map means "no customer yet", which renders no icon at all.
-  //
-  // Held WITH the request it answers rather than cleared on the way in.
-  // Clearing it synchronously inside the effect is a setState-in-effect, and it
-  // cascades a second render every time the picker page changes. Comparing keys
-  // instead means a stale response — the previous party's prices, or an earlier
-  // page's — simply never matches and is ignored. That is the same guarantee
-  // the `active` flag gives, without the extra render.
-  const [history, setHistory] = useState<{
+  // The fetched map is stored WITH the key it was fetched for, and the value
+  // the rows read is derived from that pairing. The obvious version — clearing
+  // the state in the effect when there is no party — sets state synchronously
+  // during an effect and cascades a render (react-hooks/set-state-in-effect);
+  // deriving means a stale map for a previous party is simply not the current
+  // key and is never shown, without a second render to throw it away.
+  const [fetched, setFetched] = useState<{
     key: string;
-    data: Record<string, PriceHistoryEntry[]>;
+    map: Record<string, PriceHistoryEntry[]>;
   } | null>(null);
   const pageIds = useMemo(() => products.map((p) => p.id).join(","), [products]);
-  const historyKey = `${customerId ?? ""}|${pageIds}`;
-  const priceHistory = history?.key === historyKey ? history.data : undefined;
+  const historyKey = customerId && pageIds ? `${customerId}|${pageIds}` : null;
+  // `undefined` means "no party yet", which renders no icon at all — distinct
+  // from an empty map, which means "never sold to them".
+  const priceHistory =
+    historyKey && fetched?.key === historyKey ? fetched.map : undefined;
+
   useEffect(() => {
-    if (!customerId || !pageIds) return;
+    if (!historyKey) return;
     let active = true;
     getPriceHistoryAction({
       partyId: customerId,
@@ -228,17 +231,17 @@ export function OrderBuilder({
       direction: "SALE",
     })
       .then((h) => {
-        if (active) setHistory({ key: historyKey, data: h });
+        if (active) setFetched({ key: historyKey, map: h });
       })
       .catch(() => {
         // Informational only — a failed lookup hides the icon, it never blocks
         // the order.
-        if (active) setHistory(null);
+        if (active) setFetched(null);
       });
     return () => {
       active = false;
     };
-  }, [customerId, pageIds, historyKey]);
+  }, [historyKey, customerId, pageIds]);
 
   const historyLabels = {
     trigger: t.priceHistoryInfo,

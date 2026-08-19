@@ -583,3 +583,117 @@ export async function listLowStockProducts(take = 8) {
 
   return { items: low.slice(0, take), count: low.length };
 }
+
+// ---------------------------------------------------------------------------
+// Printable stock reports (spec §6.4 items 7 and 8).
+//
+// Both are LISTS, not documents about one record, which is why neither takes an
+// id. They are also the two reports people ask for on paper specifically: a
+// count sheet is carried around a warehouse with a pen, and a reorder report is
+// what somebody takes to a supplier meeting.
+// ---------------------------------------------------------------------------
+
+export type PrintableCountSheet = {
+  warehouse: { ref: string; name: string } | null;
+  generatedAt: Date;
+  rows: { id: string; ref: string; label: string; unit: string | null; onHand: string }[];
+};
+
+/**
+ * The physical count sheet (كشف جرد). Every product held in a warehouse, in
+ * catalogue-reference order, with a blank column the counter writes in.
+ *
+ * `showOnHand` is off by default and that is the whole design of this document:
+ * a sheet that prints the system quantity next to the blank box is a sheet
+ * people tick rather than count. The system figure is available for a
+ * reconciliation pass, but it is an explicit choice at print time.
+ *
+ * Ordered by product ref rather than by value or movement, because the person
+ * holding it is walking shelves.
+ */
+export async function getCountSheetForPrint(warehouseId?: string) {
+  await enforce("stock:read");
+  const [levels, warehouse, org] = await Promise.all([
+    prisma.stockLevel.findMany({
+      where: {
+        ...(warehouseId ? { warehouseId } : {}),
+        // A zero row is still a shelf that has to be looked at — a count that
+        // skips the empty bins never discovers the stock nobody booked in.
+        product: { status: "ACTIVE" },
+      },
+      select: {
+        id: true,
+        quantity: true,
+        product: { select: { ref: true, label: true, unit: true } },
+      },
+    }),
+    warehouseId
+      ? prisma.warehouse.findUnique({
+          where: { id: warehouseId },
+          select: { ref: true, name: true },
+        })
+      : null,
+    prisma.organization.findUnique({ where: { id: "org" } }),
+  ]);
+
+  const doc: PrintableCountSheet = {
+    warehouse,
+    generatedAt: new Date(),
+    rows: levels
+      .map((l) => ({
+        id: l.id,
+        ref: l.product.ref,
+        label: l.product.label,
+        unit: l.product.unit,
+        onHand: l.quantity.toString(),
+      }))
+      .sort((a, b) => a.ref.localeCompare(b.ref)),
+  };
+  return { doc, org };
+}
+
+export type PrintableReorderReport = {
+  generatedAt: Date;
+  rows: {
+    id: string;
+    ref: string;
+    label: string;
+    minStock: string;
+    onHand: string;
+    /** minStock − onHand, floored at zero: what to order to get back to the line. */
+    shortfall: string;
+  }[];
+};
+
+/**
+ * The reorder report — the dashboard's low-stock widget as paper, unpaginated
+ * and complete rather than the widget's top eight.
+ *
+ * Reuses `listLowStockProducts` rather than re-querying: the definition of
+ * "low" (total on hand across ALL warehouses, against the product's global
+ * threshold) is a business rule with exactly one implementation, and a second
+ * one here would eventually disagree with the dashboard about which products
+ * are on the list.
+ */
+export async function getReorderReportForPrint() {
+  await enforce("stock:read");
+  const [low, org] = await Promise.all([
+    // `count` is the honest total; the widget's default `take` would truncate
+    // the paper copy silently.
+    listLowStockProducts(Number.MAX_SAFE_INTEGER),
+    prisma.organization.findUnique({ where: { id: "org" } }),
+  ]);
+
+  const doc: PrintableReorderReport = {
+    generatedAt: new Date(),
+    rows: low.items.map((p) => ({
+      id: p.id,
+      ref: p.ref,
+      label: p.label,
+      minStock: p.minStock.toString(),
+      onHand: p.onHand.toString(),
+      shortfall: Prisma.Decimal.max(p.minStock.minus(p.onHand), new Prisma.Decimal(0)).toString(),
+    })),
+  };
+  return { doc, org };
+}

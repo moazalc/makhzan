@@ -108,6 +108,26 @@ export function transactionColumns({
       exportValue: (row) => decimalToNumber(row.balanceAfter),
       exportFormat: "money",
     },
+    {
+      // The voucher (سند قبض / سند صرف). Every ledger row can produce one, and
+      // this table is the only place a transaction is reachable from — there is
+      // no transaction detail page — so the link belongs here rather than on a
+      // screen that does not exist. `from` carries the account so Back returns
+      // to the tab it was clicked from.
+      id: "voucher",
+      header: { en: "", ar: "" },
+      align: "end",
+      // No `exportValue` — a link is not a spreadsheet cell, and that omission
+      // is how a pure-UI column opts out of the export (see Column.exportValue).
+      cell: (row, { locale }) => (
+        <Link
+          href={`/banking/transactions/${row.id}/voucher?from=${row.account.id}`}
+          className="text-muted-foreground hover:text-foreground hover:underline whitespace-nowrap"
+        >
+          {(locale === "ar" ? ar : en).banking.voucher.action}
+        </Link>
+      ),
+    },
   );
 
   return cols;

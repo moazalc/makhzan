@@ -1,4 +1,8 @@
+import Link from "next/link";
+import { Printer } from "lucide-react";
 import { notFound } from "next/navigation";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
@@ -66,14 +70,26 @@ export default async function PayslipDetailPage({
           </PageRef>
         }
         actions={
-          canManage && payslip.status !== "PAID" ? (
-            <PaySalaryDialog
-              payslipId={payslip.id}
-              remaining={remaining.toString()}
-              advanceOutstanding={outstanding.toString()}
-              accounts={accounts}
-            />
-          ) : undefined
+          <>
+            {/* New tab, and not gated on `canManage`: handing an employee their
+                slip is a read, not a payroll change. */}
+            <Link
+              href={`/banking/payslips/${payslip.id}/print`}
+              target="_blank"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              <Printer className="size-4" />
+              {dict.banking.payslipDoc.action}
+            </Link>
+            {canManage && payslip.status !== "PAID" && (
+              <PaySalaryDialog
+                payslipId={payslip.id}
+                remaining={remaining.toString()}
+                advanceOutstanding={outstanding.toString()}
+                accounts={accounts}
+              />
+            )}
+          </>
         }
       />
 

@@ -12,24 +12,24 @@ import { UserMenu } from "@/components/layout/user-menu";
 import { useNav } from "@/components/layout/nav-state";
 import { Button } from "@/components/ui/button";
 import type { Theme } from "@/lib/theme/config";
+import { orgName, type OrgNames } from "@/lib/org-name";
 import { cn } from "@/lib/utils";
 
 export function Topbar({
   user,
   access,
   theme,
-  logo,
+  branding,
 }: {
   user: { name: string; email: string };
   access: AccessSnapshot;
   theme: Theme;
   /**
-   * Whether `Organization.logoPath` is set. A boolean rather than the path
-   * itself: the serving route resolves the current file by slot, so the path
-   * would be a value this component never reads and one more thing to keep in
-   * step after somebody re-uploads.
+   * The company's own mark and name, when one has been uploaded AND
+   * `AppSettings.useCompanyBranding` is on. `null` means "wear Makhzan's own
+   * identity" — the layout has already applied the switch.
    */
-  logo?: boolean;
+  branding?: ({ logoPath: string | null } & OrgNames) | null;
 }) {
   const pathname = usePathname();
   const { locale, dict } = useI18n();
@@ -76,15 +76,18 @@ export function Topbar({
         href="/"
         className="me-3 flex items-center gap-2 text-lg font-semibold tracking-tight"
       >
-        {/* The company's own mark where the generic one was. Falls back to the
-            Package glyph, so an org that never uploads a logo looks deliberate
-            rather than broken. */}
-        {logo ? (
-          // eslint-disable-next-line @next/next/no-img-element
+        {/* The company's logo when it has one, the app's own mark otherwise —
+            a self-hosted ERP that still says "Makhzan" in the corner reads to
+            its users like somebody else's software. `<img>` rather than
+            next/image: the file is behind an auth-checked route the optimizer
+            cannot fetch, and the path is the cache-buster because the URL is
+            stable across replacements. */}
+        {branding?.logoPath ? (
+          // eslint-disable-next-line @next/next/no-img-element -- private file behind an auth-checked route
           <img
-            src="/api/files/org/logo"
+            src={`/api/files/org/logo?v=${encodeURIComponent(branding.logoPath)}`}
             alt=""
-            className="size-6 shrink-0 rounded-md object-contain"
+            className="h-7 w-auto max-w-[7rem] object-contain"
           />
         ) : (
           <span
@@ -94,7 +97,11 @@ export function Topbar({
             <Package className="size-4" />
           </span>
         )}
-        {dict.common.appName}
+        {/* Resolved here rather than on the server: the locale is a cookie the
+            toggle above flips, and this way the name switches script with it. */}
+        <span className={cn(branding?.logoPath && "sr-only sm:not-sr-only")}>
+          {orgName(branding ?? null, locale) ?? dict.common.appName}
+        </span>
       </Link>
 
       <nav className="flex items-center gap-1">

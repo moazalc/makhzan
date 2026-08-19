@@ -12,20 +12,26 @@ export default async function PrintLayout({ children }: { children: React.ReactN
 
   return (
     <>
-      {/* The screen-only preview backdrop and the print behaviour shared by
-          every document. Kept here rather than in globals.css so nothing in the
-          app pays for it.
-
-          `@page` is deliberately NOT here: paper size belongs to the document,
-          not to the shell around it, so `DocumentSheet` declares its own (§6.2).
-          That is what lets a receipt be A5 while an invoice stays A4. */}
+      {/* Paper SIZE is not here: `DocumentSheet` emits its own `@page` rule so a
+          receipt can be A5 on the same layout that serves an A4 invoice. What
+          stays is everything that is true of any document — the screen
+          backdrop, and the pagination rules below, which were measured against
+          Gecko's fragmentation behaviour rather than guessed. */}
       <style>{`
         @media screen {
           .print-root { background: #71717a1a; padding: 2rem 1rem; min-height: 100%; }
           .doc-sheet { box-shadow: 0 2px 16px rgb(0 0 0 / 0.18); }
         }
         @media print {
-          .print-root { background: none; padding: 0; }
+          /* THE BLANK SECOND SHEET. The root layout dresses the app in
+             full-viewport chrome — html.h-full, body.min-h-full flex flex-col —
+             and a print route inherits all of it. Against a zero-margin @page
+             that pins the content box to exactly one page height, and sub-pixel
+             rounding then spills a hairline onto a second sheet: every one-page
+             document printed as two. Released here rather than in the root
+             layout, which is right for the app and only wrong on paper. */
+          html, body { height: auto; min-height: 0; }
+          .print-root { background: none; padding: 0; display: block; flex: none; }
           .no-print { display: none !important; }
           .doc-sheet { width: auto; min-height: auto; box-shadow: none; }
           /* A statement of account is the one document here that routinely runs

@@ -1,8 +1,12 @@
 import {
   DocumentMeta as Meta,
+  DocumentMetaTable,
+  DocumentNote,
   DocumentSheet,
   PartyBlock,
+  type DocumentOrg,
 } from "@/components/document/document-sheet";
+import { TotalsBlock } from "@/components/document/totals-block";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
 import { formatMoney } from "@/lib/format";
@@ -31,21 +35,6 @@ type Party = {
   postalCode: string | null;
   country: string | null;
 };
-
-type Org = {
-  name: string;
-  legalName: string | null;
-  taxId: string | null;
-  email: string | null;
-  phone: string | null;
-  website: string | null;
-  addressLine1: string | null;
-  addressLine2: string | null;
-  city: string | null;
-  state: string | null;
-  postalCode: string | null;
-  country: string | null;
-} | null;
 
 type Line = {
   id: string;
@@ -88,7 +77,7 @@ export function InvoiceDocument({
   dict,
 }: {
   invoice: Invoice;
-  org: Org;
+  org: DocumentOrg | null;
   customer: Party;
   locale: Locale;
   dict: Dictionary;
@@ -135,9 +124,7 @@ export function InvoiceDocument({
         // An unvalidated document must never read as a real one.
         badge={
           invoice.status === "DRAFT" ? (
-            <p className="mt-1 inline-block border border-black px-2 py-0.5 text-[9pt] font-semibold uppercase">
-              {t.draft}
-            </p>
+            <p className="doc-stamp mt-1.5">{t.draft}</p>
           ) : undefined
         }
         taxIdLabel={t.taxId}
@@ -145,7 +132,7 @@ export function InvoiceDocument({
       />
 
       {/* ── Parties + meta ─────────────────────────────────────────── */}
-      <section className="flex justify-between gap-8 py-5">
+      <section className="flex justify-between gap-8 py-4">
         <PartyBlock
           label={isPurchase ? t.from : t.billTo}
           name={customer.name}
@@ -154,8 +141,7 @@ export function InvoiceDocument({
           locale={locale}
         />
 
-        <table className="h-fit shrink-0 text-[9pt]">
-          <tbody>
+        <DocumentMetaTable>
             <Meta label={t.date} value={date(invoice.date)} />
             {invoice.dueDate && <Meta label={t.dueDate} value={date(invoice.dueDate)} />}
             {/* Our internal handle stays visible on a purchase, where the headline
@@ -163,94 +149,67 @@ export function InvoiceDocument({
             {isPurchase && <Meta label={t.ourRef} value={invoice.ref} mono />}
             {invoice.delivery && <Meta label={t.deliveryNote} value={invoice.delivery.ref} mono />}
             <Meta label={t.currency} value={invoice.currency} />
-          </tbody>
-        </table>
+        </DocumentMetaTable>
       </section>
 
       {/* ── Lines ──────────────────────────────────────────────────── */}
-      <table className="w-full border-collapse text-[9.5pt]">
+      <table className="doc-table">
         <thead>
-          <tr className="border-y border-black text-[8pt] uppercase tracking-wider">
-            <th className="py-1.5 text-start font-semibold">{t.cols.description}</th>
-            <th className="w-[14mm] py-1.5 text-end font-semibold">{t.cols.qty}</th>
-            <th className="w-[24mm] py-1.5 text-end font-semibold">{t.cols.unitPrice}</th>
-            {anyDiscount && <th className="w-[14mm] py-1.5 text-end font-semibold">{t.cols.discount}</th>}
-            {anyTax && <th className="w-[14mm] py-1.5 text-end font-semibold">{t.cols.tax}</th>}
-            <th className="w-[26mm] py-1.5 text-end font-semibold">{t.cols.amount}</th>
+          <tr>
+            <th>{t.cols.description}</th>
+            <th className="num w-[16mm]">{t.cols.qty}</th>
+            <th className="num w-[26mm]">{t.cols.unitPrice}</th>
+            {anyDiscount && <th className="num w-[15mm]">{t.cols.discount}</th>}
+            {anyTax && <th className="num w-[15mm]">{t.cols.tax}</th>}
+            <th className="num w-[28mm]">{t.cols.amount}</th>
           </tr>
         </thead>
         <tbody>
           {invoice.lines.map((l) => (
-            <tr key={l.id} className="border-b border-neutral-300 break-inside-avoid">
-              <td className="py-1.5 pe-2 align-top">{l.description}</td>
-              <td className="py-1.5 text-end align-top tabular-nums">{n(l.quantity)}</td>
-              <td className="py-1.5 text-end align-top tabular-nums">{money(l.unitPrice)}</td>
+            <tr key={l.id}>
+              <td>
+                <bdi>{l.description}</bdi>
+              </td>
+              <td className="num">{n(l.quantity)}</td>
+              <td className="num">{money(l.unitPrice)}</td>
               {anyDiscount && (
-                <td className="py-1.5 text-end align-top tabular-nums">
-                  {n(l.discountPct) ? `${n(l.discountPct)}%` : "—"}
-                </td>
+                <td className="num">{n(l.discountPct) ? `${n(l.discountPct)}%` : "—"}</td>
               )}
-              {anyTax && (
-                <td className="py-1.5 text-end align-top tabular-nums">
-                  {n(l.taxRate) ? `${n(l.taxRate)}%` : "—"}
-                </td>
-              )}
-              <td className="py-1.5 text-end align-top tabular-nums">{money(l.lineTotal)}</td>
+              {anyTax && <td className="num">{n(l.taxRate) ? `${n(l.taxRate)}%` : "—"}</td>}
+              <td className="num">{money(l.lineTotal)}</td>
             </tr>
           ))}
         </tbody>
       </table>
 
       {/* ── Totals ─────────────────────────────────────────────────── */}
-      <section className="mt-4 flex justify-end break-inside-avoid">
-        <table className="w-[75mm] text-[9.5pt]">
-          <tbody>
-            {/* A whole-document discount is folded into every line net, so the
-                line amounts printed above are already discounted. The customer
-                still needs to SEE the concession, so the pre-discount gross and
-                the money taken off are derived here from the same lines rather
-                than stored — the footer can't drift from the subtotal. */}
-            {docDiscountPct > 0 && (
-              <>
-                <Total label={t.linesTotal} value={money(grossBeforeDiscount)} />
-                <Total
-                  label={`${t.discount} (${docDiscountPct}%)`}
-                  value={`−${money(grossBeforeDiscount - n(invoice.subtotal))}`}
-                />
-              </>
-            )}
-            <Total label={t.subtotal} value={money(invoice.subtotal)} />
-            {n(invoice.taxTotal) > 0 && <Total label={t.tax} value={money(invoice.taxTotal)} />}
-            <Total label={t.total} value={money(invoice.total)} strong />
-            {n(invoice.paidAmount) > 0 && (
-              <>
-                <Total label={t.paid} value={money(invoice.paidAmount)} />
-                <Total label={t.balanceDue} value={money(balance)} strong />
-              </>
-            )}
-          </tbody>
-        </table>
-      </section>
+      {/* A whole-document discount is folded into every line net, so the line
+          amounts printed above are already discounted. The customer still needs
+          to SEE the concession, so the pre-discount gross and the money taken
+          off are derived here from the same lines rather than stored — the
+          footer can't drift from the subtotal. */}
+      <TotalsBlock
+        rows={[
+          docDiscountPct > 0 && { label: t.linesTotal, value: money(grossBeforeDiscount) },
+          docDiscountPct > 0 && {
+            label: `${t.discount} (${docDiscountPct}%)`,
+            value: `−${money(grossBeforeDiscount - n(invoice.subtotal))}`,
+          },
+          { label: t.subtotal, value: money(invoice.subtotal) },
+          n(invoice.taxTotal) > 0 && { label: t.tax, value: money(invoice.taxTotal) },
+          { label: t.total, value: money(invoice.total), strong: true },
+          n(invoice.paidAmount) > 0 && { label: t.paid, value: money(invoice.paidAmount) },
+          n(invoice.paidAmount) > 0 && {
+            label: t.balanceDue,
+            value: money(balance),
+            strong: true,
+          },
+        ]}
+      />
 
-      {invoice.note && (
-        <section className="mt-6 break-inside-avoid">
-          <p className="text-[8pt] font-semibold uppercase tracking-wider text-neutral-500">
-            {t.notes}
-          </p>
-          <p className="whitespace-pre-wrap text-[9pt]">{invoice.note}</p>
-        </section>
-      )}
+      {invoice.note && <DocumentNote label={t.notes}>{invoice.note}</DocumentNote>}
 
       <DocumentFooter org={org} />
     </DocumentSheet>
-  );
-}
-
-function Total({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <tr className={strong ? "border-t border-black font-bold" : undefined}>
-      <td className="py-1 text-neutral-600">{label}</td>
-      <td className="py-1 text-end tabular-nums">{value}</td>
-    </tr>
   );
 }

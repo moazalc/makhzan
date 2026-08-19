@@ -1,9 +1,6 @@
 import Link from "next/link";
 import {
   Users,
-  UserCheck,
-  Truck,
-  Archive,
   Plus,
   Package,
   FileText,
@@ -14,6 +11,9 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   AlertTriangle,
+  Clock,
+  PiggyBank,
+  Truck,
   type LucideIcon,
 } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
@@ -21,115 +21,113 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { Page, PageHeader } from "@/components/layout/page";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { can } from "@/lib/rbac/access";
+import { getThirdPartySummary } from "@/modules/third-parties/queries";
 import {
-  getThirdPartySummary,
-  getRecentThirdPartyRecords,
-} from "@/modules/third-parties/queries";
-import {
+  getAccountsBelowThreshold,
+  getCashFlowMonthToDate,
   getCashPositionByCurrency,
   getCreditPositionByCurrency,
 } from "@/modules/banking/queries";
 import {
   getOpenInvoicesSummary,
+  getOpenOrders,
+  getOverdueInvoices,
   getRecentInvoices,
 } from "@/modules/invoices/queries";
 import { getLowStockProducts } from "@/modules/warehouses/queries";
 import type { Prisma } from "@/lib/generated/prisma/client";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+/**
+ * The landing page.
+ *
+ * Reworked 2026-08-18 around one question: what does somebody opening this at
+ * 8am have to DO today? Everything here either answers that or earns its space
+ * by being the number a decision hangs on.
+ *
+ * What that ruled OUT is as important as what it ruled in. The four third-party
+ * count cards ("142 customers, 38 vendors, 9 archived") used to be the biggest
+ * thing on the page and nobody has ever made a decision from them; they are now
+ * one compact line. What replaced them is work: money that is late, tills that
+ * are running dry, stock that has fallen through its floor, and orders that
+ * were committed and have not moved.
+ *
+ * Two rules this page must keep obeying:
+ *
+ * - **Every widget is permission-gated.** A gated service is only touched when
+ *   the viewer may read it, and the widget only renders when there is something
+ *   to show — a card full of dashes is worse than no card.
+ * - **Positions are per-currency; flows are in base** (spec §3.5.9). Cash on
+ *   hand and the آجل balances are POSITIONS: dollars in a dollar account are
+ *   not convertible by arithmetic, so they are listed one line per currency and
+ *   never totalled. Month-to-date cash in/out is a FLOW — a measurement over a
+ *   period — and is a single base figure read off the frozen `*Base` columns.
+ *   That is why it has its own card shape and is not in `moneyCards`.
+ */
 export default async function DashboardPage() {
   const locale = await getLocale();
   const dict = await getDictionary(locale);
   const d = dict.dashboard;
   const user = await getCurrentUser();
 
-  // Every widget is gated: we only touch a (permission-checked) service when the
-  // viewer may read it, and only render the widget when there's data to show.
   const showThirdParties = can(user, "third-parties:read");
   const showBanking = can(user, "banking:read");
   const showInvoices = can(user, "invoices:read");
   const showStock = can(user, "stock:read");
 
   // One round-trip: gated fetches resolve to null when the viewer can't read them.
-  const [stats, recent, cash, credit, openInvoices, recentInvoices, lowStock] =
-    await Promise.all([
-      showThirdParties ? getThirdPartySummary() : null,
-      showThirdParties ? getRecentThirdPartyRecords(5) : [],
-      showBanking ? getCashPositionByCurrency() : null,
-      showBanking ? getCreditPositionByCurrency() : null,
-      showInvoices ? getOpenInvoicesSummary() : null,
-      showInvoices ? getRecentInvoices(6) : [],
-      showStock ? getLowStockProducts(8) : null,
-    ]);
+  const [
+    stats,
+    cash,
+    credit,
+    cashFlow,
+    lowAccounts,
+    openInvoices,
+    overdue,
+    openOrders,
+    recentInvoices,
+    lowStock,
+  ] = await Promise.all([
+    showThirdParties ? getThirdPartySummary() : null,
+    showBanking ? getCashPositionByCurrency() : null,
+    showBanking ? getCreditPositionByCurrency() : null,
+    showBanking ? getCashFlowMonthToDate() : null,
+    showBanking ? getAccountsBelowThreshold(5) : null,
+    showInvoices ? getOpenInvoicesSummary() : null,
+    showInvoices ? getOverdueInvoices("SALE", 6) : [],
+    showInvoices ? getOpenOrders() : null,
+    showInvoices ? getRecentInvoices(6) : [],
+    showStock ? getLowStockProducts(6) : null,
+  ]);
 
-  const intlLocale = locale === "ar" ? "ar" : "en";
-  const df = new Intl.DateTimeFormat(intlLocale, { dateStyle: "medium" });
+  const count = (n: number) => formatNumber(n, locale, { maximumFractionDigits: 0 });
+  const money = (v: Prisma.Decimal | string | number, currency: string) =>
+    formatMoney(v, currency, locale);
 
-  const statCards: {
-    label: string;
-    value: number;
-    href: string;
-    icon: LucideIcon;
-  }[] = stats
-    ? [
-        { label: d.stats.total, value: stats.total, href: "/third-parties", icon: Users },
-        { label: d.stats.customers, value: stats.customers, href: "/third-parties?type=customer", icon: UserCheck },
-        { label: d.stats.vendors, value: stats.vendors, href: "/third-parties?type=vendor", icon: Truck },
-        { label: d.stats.archived, value: stats.archived, href: "/third-parties?status=archived", icon: Archive },
-      ]
-    : [];
-
-  // Money KPI cards: each amount is grouped by currency, so a card renders one
-  // line per currency rather than a total.
-  //
-  // These stay per-currency under the Phase 3.5 rule (spec §3.5.9) because every
-  // one of them is a POSITION, not a measurement: cash on hand is dollars in a
-  // dollar account, and a customer's آجل balance is owed in the currency it was
-  // raised in. Converting them for display would state a number the bank will
-  // not hand over.
-  //
-  // A FLOW KPI — revenue, cost, margin, expenses, stock value — is the opposite
-  // and must be a single base figure read off the `*Base` columns. There is no
-  // flow KPI on this page yet; when one lands, it does NOT belong in
-  // `moneyCards`.
+  // --- Money positions. One line per currency, never a total. ---------------
   type MoneyLine = { currency: string; total: Prisma.Decimal };
-  const moneyCards: {
-    key: string;
-    label: string;
-    icon: LucideIcon;
-    href: string;
-    lines: MoneyLine[];
-  }[] = [
-    cash && {
-      key: "cash",
-      label: d.finance.cash,
-      icon: Wallet,
-      href: "/banking",
-      lines: cash,
-    },
-    credit && {
-      key: "receivable",
-      label: d.finance.receivable,
-      icon: ArrowDownLeft,
-      href: "/banking/credit",
-      lines: credit.receivable,
-    },
-    credit && {
-      key: "payable",
-      label: d.finance.payable,
-      icon: ArrowUpRight,
-      href: "/banking/credit",
-      lines: credit.payable,
-    },
-  ].filter(Boolean) as {
+  const moneyCards = (
+    [
+      cash && { key: "cash", label: d.finance.cash, icon: Wallet, href: "/banking", lines: cash },
+      credit && {
+        key: "receivable",
+        label: d.finance.receivable,
+        icon: ArrowDownLeft,
+        href: "/banking/credit",
+        lines: credit.receivable,
+      },
+      credit && {
+        key: "payable",
+        label: d.finance.payable,
+        icon: ArrowUpRight,
+        href: "/banking/credit",
+        lines: credit.payable,
+      },
+    ] as ({ key: string; label: string; icon: LucideIcon; href: string; lines: MoneyLine[] } | null)[]
+  ).filter(Boolean) as {
     key: string;
     label: string;
     icon: LucideIcon;
@@ -137,17 +135,69 @@ export default async function DashboardPage() {
     lines: MoneyLine[];
   }[];
 
+  // --- The attention strip. Only counts that mean "somebody act". -----------
+  const overdueTotals = (openInvoices?.sale ?? []).filter((b) => b.overdue > 0);
+  const overdueCount = overdueTotals.reduce((sum, b) => sum + b.overdue, 0);
+
+  const alerts = (
+    [
+      overdueCount > 0 && {
+        key: "overdue",
+        icon: Clock,
+        label: d.attention.overdue,
+        value: count(overdueCount),
+        detail: overdueTotals
+          .map((b) => money(b.overdueAmount, b.currency))
+          .join("  ·  "),
+        href: "/invoices",
+      },
+      lowStock && lowStock.count > 0 && {
+        key: "lowStock",
+        icon: AlertTriangle,
+        label: d.attention.lowStock,
+        value: count(lowStock.count),
+        detail: d.attention.lowStockDetail,
+        href: "/products/warehouses",
+      },
+      lowAccounts && lowAccounts.length > 0 && {
+        key: "accounts",
+        icon: PiggyBank,
+        label: d.attention.accountsLow,
+        value: count(lowAccounts.length),
+        detail: d.attention.accountsLowDetail,
+        href: "/banking",
+      },
+      openOrders && openOrders.purchase.count + openOrders.sale.count > 0 && {
+        key: "orders",
+        icon: Truck,
+        label: d.attention.openOrders,
+        value: count(openOrders.sale.count + openOrders.purchase.count),
+        detail: d.attention.openOrdersDetail
+          .replace("{sale}", count(openOrders.sale.count))
+          .replace("{purchase}", count(openOrders.purchase.count)),
+        href: "/invoices/orders",
+      },
+    ] as ({ key: string; icon: LucideIcon; label: string; value: string; detail: string; href: string } | false | null)[]
+  ).filter(Boolean) as {
+    key: string;
+    icon: LucideIcon;
+    label: string;
+    value: string;
+    detail: string;
+    href: string;
+  }[];
+
   const quickActions = (
     [
-      can(user, "third-parties:create") && {
-        href: "/third-parties/new",
-        icon: Plus,
-        label: d.quickActions.newThirdParty,
-      },
       can(user, "invoices:create") && {
         href: "/invoices/orders/new",
         icon: FileText,
         label: d.quickActions.newInvoice,
+      },
+      can(user, "third-parties:create") && {
+        href: "/third-parties/new",
+        icon: Plus,
+        label: d.quickActions.newThirdParty,
       },
       can(user, "products:create") && {
         href: "/products/new",
@@ -172,13 +222,29 @@ export default async function DashboardPage() {
     ] as ({ href: string; icon: LucideIcon; label: string } | false)[]
   ).filter(Boolean) as { href: string; icon: LucideIcon; label: string }[];
 
-  // A viewer with no readable module at all just gets the welcome card.
+  // Aging is only worth a card once something is actually late; until then the
+  // "unpaid invoices" figure above says everything there is to say.
+  const agingRows = (openInvoices?.sale ?? []).filter((b) =>
+    b.aging.d30.plus(b.aging.d60).plus(b.aging.d90).greaterThan(0),
+  );
+
+  // Mirrors the render conditions below, one for one. A gated read returns an
+  // object even when it is empty (`{ sale: [], purchase: [] }`), so testing the
+  // fetch for truthiness would count a widget that renders nothing — and a user
+  // on a fresh install would get a page header over blank space with the
+  // welcome card suppressed.
   const hasAnyWidget =
-    statCards.length > 0 ||
     moneyCards.length > 0 ||
-    (openInvoices &&
-      (openInvoices.sale.length > 0 || openInvoices.purchase.length > 0)) ||
-    (lowStock && lowStock.count > 0) ||
+    alerts.length > 0 ||
+    Boolean(cashFlow) ||
+    Boolean(
+      openInvoices && (openInvoices.sale.length > 0 || openInvoices.purchase.length > 0),
+    ) ||
+    agingRows.length > 0 ||
+    overdue.length > 0 ||
+    Boolean(lowStock && lowStock.items.length > 0) ||
+    recentInvoices.length > 0 ||
+    Boolean(stats) ||
     quickActions.length > 0;
 
   return (
@@ -186,8 +252,32 @@ export default async function DashboardPage() {
       {/* The dashboard is the breadcrumb root, so it shows none of its own. */}
       <PageHeader title={d.title} subtitle={d.subtitle} hideBreadcrumbs />
 
-      {moneyCards.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* ── What needs doing today ─────────────────────────────────── */}
+      {alerts.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {alerts.map((a) => {
+            const Icon = a.icon;
+            return (
+              <Link key={a.key} href={a.href} className="group">
+                <Card className="h-full border-warning/40 transition-colors group-hover:border-warning">
+                  <CardContent className="flex items-start gap-3 p-4">
+                    <Icon className="mt-0.5 size-5 shrink-0 text-warning" />
+                    <div className="min-w-0">
+                      <div className="text-2xl font-semibold tabular-nums">{a.value}</div>
+                      <div className="text-sm font-medium">{a.label}</div>
+                      <div className="truncate text-xs text-muted-foreground">{a.detail}</div>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ── Money ──────────────────────────────────────────────────── */}
+      {(moneyCards.length > 0 || cashFlow) && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {moneyCards.map((c) => {
             const Icon = c.icon;
             return (
@@ -205,11 +295,8 @@ export default async function DashboardPage() {
                         </div>
                       ) : (
                         c.lines.map((l) => (
-                          <div
-                            key={l.currency}
-                            className="text-lg font-semibold tabular-nums"
-                          >
-                            {formatMoney(l.total, l.currency, locale)}
+                          <div key={l.currency} className="text-lg font-semibold tabular-nums">
+                            {money(l.total, l.currency)}
                           </div>
                         ))
                       )}
@@ -219,41 +306,39 @@ export default async function DashboardPage() {
               </Link>
             );
           })}
-        </div>
-      )}
 
-      {statCards.length > 0 && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {statCards.map((c) => {
-            const Icon = c.icon;
-            return (
-              <Link key={c.href} href={c.href} className="group">
-                <Card className="transition-colors group-hover:border-ring">
-                  <CardContent className="flex items-center gap-4 p-4">
-                    <div className="rounded-md bg-muted p-2">
-                      <Icon className="size-5 text-muted-foreground" />
-                    </div>
-                    <div>
-                      <div className="text-2xl font-semibold tabular-nums">
-                        {formatNumber(c.value, locale, { maximumFractionDigits: 0 })}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {c.label}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              </Link>
-            );
-          })}
+          {/* The only FLOW figure on the page, and the only one stated as a
+              single base-currency number — see the note at the top of the file. */}
+          {cashFlow && (
+            <Link href="/banking" className="group">
+              <Card className="h-full transition-colors group-hover:border-ring">
+                <CardContent className="p-4">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Wallet className="size-4" />
+                    {d.cashFlow.title}
+                  </div>
+                  <div className="mt-2 text-lg font-semibold tabular-nums">
+                    {money(cashFlow.net, cashFlow.currency)}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    <span className="text-success">↑ {money(cashFlow.inflow, cashFlow.currency)}</span>
+                    {"  ·  "}
+                    <span className="text-destructive">
+                      ↓ {money(cashFlow.outflow, cashFlow.currency)}
+                    </span>
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
+          )}
         </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          {/* ── Unpaid invoices, per currency, both directions ───────── */}
           {openInvoices &&
-            (openInvoices.sale.length > 0 ||
-              openInvoices.purchase.length > 0) && (
+            (openInvoices.sale.length > 0 || openInvoices.purchase.length > 0) && (
               <Card>
                 <CardHeader className="flex-row items-center justify-between">
                   <CardTitle>{d.openInvoices.title}</CardTitle>
@@ -268,10 +353,7 @@ export default async function DashboardPage() {
                   {(
                     [
                       { label: d.openInvoices.sales, buckets: openInvoices.sale },
-                      {
-                        label: d.openInvoices.purchases,
-                        buckets: openInvoices.purchase,
-                      },
+                      { label: d.openInvoices.purchases, buckets: openInvoices.purchase },
                     ] as const
                   ).map((group) => (
                     <div key={group.label}>
@@ -279,32 +361,20 @@ export default async function DashboardPage() {
                         {group.label}
                       </div>
                       {group.buckets.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">
-                          {d.openInvoices.empty}
-                        </p>
+                        <p className="text-sm text-muted-foreground">{d.openInvoices.empty}</p>
                       ) : (
                         <ul className="space-y-2">
                           {group.buckets.map((b) => (
                             <li key={b.currency}>
                               <div className="font-semibold tabular-nums">
-                                {formatMoney(
-                                  b.outstanding,
-                                  b.currency,
-                                  locale,
-                                )}
+                                {money(b.outstanding, b.currency)}
                               </div>
                               <div className="text-xs text-muted-foreground">
-                                {formatNumber(b.count, locale, {
-                                  maximumFractionDigits: 0,
-                                })}{" "}
-                                {group.label.toLowerCase()}
+                                {d.openInvoices.invoiceCount.replace("{n}", count(b.count))}
                                 {b.overdue > 0 && (
                                   <span className="text-destructive">
                                     {" · "}
-                                    {formatNumber(b.overdue, locale, {
-                                      maximumFractionDigits: 0,
-                                    })}{" "}
-                                    {d.openInvoices.overdue}
+                                    {count(b.overdue)} {d.openInvoices.overdue}
                                   </span>
                                 )}
                               </div>
@@ -318,113 +388,145 @@ export default async function DashboardPage() {
               </Card>
             )}
 
-          {lowStock && (
+          {/* ── Aging. "You are owed X" is not actionable; "X of it is 60+
+                 days old" is the line that decides today's phone calls. ── */}
+          {agingRows.length > 0 && (
             <Card>
-              <CardHeader className="flex-row items-center justify-between">
-                <CardTitle className="flex items-center gap-2">
-                  {lowStock.count > 0 && (
-                    <AlertTriangle className="size-4 text-warning" />
-                  )}
-                  {d.lowStock.title}
-                </CardTitle>
-                <Link
-                  href="/products/warehouses"
-                  className="text-sm text-muted-foreground hover:text-foreground"
-                >
-                  {d.lowStock.viewAll}
-                </Link>
+              <CardHeader>
+                <CardTitle>{d.aging.title}</CardTitle>
               </CardHeader>
-              <CardContent>
-                {lowStock.items.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    {d.lowStock.empty}
-                  </p>
-                ) : (
-                  <ul className="divide-y">
-                    {lowStock.items.map((p) => (
-                      <li
-                        key={p.id}
-                        className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
-                      >
-                        <div className="min-w-0">
-                          <Link
-                            href={`/products/${p.id}`}
-                            className="font-medium hover:underline"
-                          >
-                            {locale === "ar" ? p.label : p.labelEn ?? p.label}
-                          </Link>
-                          <div className="font-mono text-xs text-muted-foreground">
-                            {p.ref}
-                          </div>
-                        </div>
-                        <div className="whitespace-nowrap text-end text-xs">
-                          <span className="font-semibold tabular-nums text-warning">
-                            {d.lowStock.onHand}: {formatNumber(p.onHand, locale)}
-                          </span>
-                          <span className="text-muted-foreground">
-                            {" · "}
-                            {d.lowStock.min}: {formatNumber(p.minStock, locale)}
-                          </span>
-                        </div>
-                      </li>
+              <CardContent className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-xs text-muted-foreground">
+                      <th className="pb-2 text-start font-medium">{d.aging.currency}</th>
+                      <th className="pb-2 text-end font-medium">{d.aging.current}</th>
+                      <th className="pb-2 text-end font-medium">{d.aging.d30}</th>
+                      <th className="pb-2 text-end font-medium">{d.aging.d60}</th>
+                      <th className="pb-2 text-end font-medium">{d.aging.d90}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {agingRows.map((b) => (
+                      <tr key={b.currency} className="border-t">
+                        <td className="py-2 font-medium">{b.currency}</td>
+                        <td className="py-2 text-end tabular-nums">
+                          {formatNumber(b.aging.current, locale)}
+                        </td>
+                        <td className="py-2 text-end tabular-nums">
+                          {formatNumber(b.aging.d30, locale)}
+                        </td>
+                        <td className="py-2 text-end tabular-nums text-warning">
+                          {formatNumber(b.aging.d60, locale)}
+                        </td>
+                        <td className="py-2 text-end font-semibold tabular-nums text-destructive">
+                          {formatNumber(b.aging.d90, locale)}
+                        </td>
+                      </tr>
                     ))}
-                    {lowStock.count > lowStock.items.length && (
-                      <li className="pt-2 text-xs text-muted-foreground">
-                        {d.lowStock.andMore.replace(
-                          "{count}",
-                          formatNumber(
-                            lowStock.count - lowStock.items.length,
-                            locale,
-                            { maximumFractionDigits: 0 },
-                          ),
-                        )}
-                      </li>
-                    )}
-                  </ul>
-                )}
+                  </tbody>
+                </table>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {d.aging.graceNote.replace("{days}", count(openInvoices?.graceDays ?? 0))}
+                </p>
               </CardContent>
             </Card>
           )}
 
-          {showThirdParties && (
+          {/* ── Who to call, oldest debt first ───────────────────────── */}
+          {overdue.length > 0 && (
             <Card>
               <CardHeader className="flex-row items-center justify-between">
-                <CardTitle>{d.recent.title}</CardTitle>
+                <CardTitle className="flex items-center gap-2">
+                  <Clock className="size-4 text-destructive" />
+                  {d.overdueList.title}
+                </CardTitle>
                 <Link
-                  href="/third-parties"
+                  href="/invoices"
                   className="text-sm text-muted-foreground hover:text-foreground"
                 >
-                  {d.recent.viewAll}
+                  {d.overdueList.viewAll}
                 </Link>
               </CardHeader>
               <CardContent>
-                {recent.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{d.recent.empty}</p>
-                ) : (
-                  <ul className="divide-y">
-                    {recent.map((r) => (
-                      <li
-                        key={r.id}
-                        className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
-                      >
-                        <div className="min-w-0">
-                          <Link
-                            href={`/third-parties/${r.id}`}
-                            className="font-medium hover:underline"
-                          >
-                            {r.displayName ?? r.name}
-                          </Link>
-                          <div className="font-mono text-xs text-muted-foreground">
-                            {r.code}
-                          </div>
+                <ul className="divide-y">
+                  {overdue.map((inv) => (
+                    <li
+                      key={inv.id}
+                      className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <Link
+                          href={`/invoices/${inv.id}`}
+                          className="font-medium hover:underline"
+                        >
+                          <bdi>{inv.party}</bdi>
+                        </Link>
+                        <div className="font-mono text-xs text-muted-foreground">{inv.ref}</div>
+                      </div>
+                      <div className="whitespace-nowrap text-end">
+                        <div className="text-sm font-semibold tabular-nums">
+                          {money(inv.balance, inv.currency)}
                         </div>
-                        <span className="whitespace-nowrap text-xs text-muted-foreground">
-                          {df.format(r.createdAt)}
+                        <div className="text-xs text-destructive">
+                          {d.overdueList.daysLate.replace("{n}", count(inv.daysLate))}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* ── Low stock ────────────────────────────────────────────── */}
+          {lowStock && lowStock.items.length > 0 && (
+            <Card>
+              <CardHeader className="flex-row items-center justify-between">
+                <CardTitle className="flex items-center gap-2">
+                  <AlertTriangle className="size-4 text-warning" />
+                  {d.lowStock.title}
+                </CardTitle>
+                <Link
+                  href="/products/warehouses/reorder"
+                  className="text-sm text-muted-foreground hover:text-foreground"
+                >
+                  {d.lowStock.print}
+                </Link>
+              </CardHeader>
+              <CardContent>
+                <ul className="divide-y">
+                  {lowStock.items.map((p) => (
+                    <li
+                      key={p.id}
+                      className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <Link href={`/products/${p.id}`} className="font-medium hover:underline">
+                          <bdi>{locale === "ar" ? p.label : p.labelEn ?? p.label}</bdi>
+                        </Link>
+                        <div className="font-mono text-xs text-muted-foreground">{p.ref}</div>
+                      </div>
+                      <div className="whitespace-nowrap text-end text-xs">
+                        <span className="font-semibold tabular-nums text-warning">
+                          {d.lowStock.onHand}: {formatNumber(p.onHand, locale)}
                         </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                        <span className="text-muted-foreground">
+                          {" · "}
+                          {d.lowStock.min}: {formatNumber(p.minStock, locale)}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                  {lowStock.count > lowStock.items.length && (
+                    <li className="pt-2 text-xs text-muted-foreground">
+                      {d.lowStock.andMore.replace(
+                        "{count}",
+                        count(lowStock.count - lowStock.items.length),
+                      )}
+                    </li>
+                  )}
+                </ul>
               </CardContent>
             </Card>
           )}
@@ -443,10 +545,7 @@ export default async function DashboardPage() {
                     <Link
                       key={a.href}
                       href={a.href}
-                      className={cn(
-                        buttonVariants({ variant: "outline" }),
-                        "w-full justify-start",
-                      )}
+                      className={cn(buttonVariants({ variant: "outline" }), "w-full justify-start")}
                     >
                       <Icon />
                       {a.label}
@@ -457,7 +556,47 @@ export default async function DashboardPage() {
             </Card>
           )}
 
-          {showInvoices && (
+          {/* ── Tills running dry ────────────────────────────────────── */}
+          {lowAccounts && lowAccounts.length > 0 && (
+            <Card>
+              <CardHeader className="flex-row items-center justify-between">
+                <CardTitle className="flex items-center gap-2">
+                  <PiggyBank className="size-4 text-warning" />
+                  {d.accountsLow.title}
+                </CardTitle>
+                <Link
+                  href="/banking"
+                  className="text-sm text-muted-foreground hover:text-foreground"
+                >
+                  {d.accountsLow.viewAll}
+                </Link>
+              </CardHeader>
+              <CardContent>
+                <ul className="divide-y">
+                  {lowAccounts.map((a) => (
+                    <li
+                      key={a.id}
+                      className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <Link href={`/banking/${a.id}`} className="font-medium hover:underline">
+                          <bdi>{locale === "ar" ? a.name : a.nameEn ?? a.name}</bdi>
+                        </Link>
+                        <div className="text-xs text-muted-foreground">
+                          {d.accountsLow.threshold}: {money(a.threshold, a.currency)}
+                        </div>
+                      </div>
+                      <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-warning">
+                        {money(a.balance, a.currency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+
+          {showInvoices && recentInvoices.length > 0 && (
             <Card>
               <CardHeader className="flex-row items-center justify-between">
                 <CardTitle>{d.activity.title}</CardTitle>
@@ -469,35 +608,57 @@ export default async function DashboardPage() {
                 </Link>
               </CardHeader>
               <CardContent>
-                {recentInvoices.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    {d.activity.empty}
-                  </p>
-                ) : (
-                  <ul className="divide-y">
-                    {recentInvoices.map((inv) => (
-                      <li
-                        key={inv.id}
-                        className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
-                      >
-                        <div className="min-w-0">
-                          <Link
-                            href={`/invoices/${inv.id}`}
-                            className="font-mono text-sm hover:underline"
-                          >
-                            {inv.number ?? inv.ref}
-                          </Link>
-                          <div className="truncate text-xs text-muted-foreground">
-                            {inv.customer.displayName ?? inv.customer.name}
-                          </div>
+                <ul className="divide-y">
+                  {recentInvoices.map((inv) => (
+                    <li
+                      key={inv.id}
+                      className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <Link
+                          href={`/invoices/${inv.id}`}
+                          className="font-mono text-sm hover:underline"
+                        >
+                          {inv.number ?? inv.ref}
+                        </Link>
+                        <div className="truncate text-xs text-muted-foreground">
+                          <bdi>{inv.customer.displayName ?? inv.customer.name}</bdi>
                         </div>
-                        <span className="whitespace-nowrap text-xs font-medium tabular-nums">
-                          {formatMoney(inv.total, inv.currency, locale)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                      </div>
+                      <span className="whitespace-nowrap text-xs font-medium tabular-nums">
+                        {money(inv.total, inv.currency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* The old four count cards, demoted to the one line they were always
+              worth: a directory size, not a metric anybody acts on. */}
+          {stats && (
+            <Card>
+              <CardContent className="flex items-center justify-between gap-3 p-4 text-sm">
+                <span className="flex items-center gap-2 text-muted-foreground">
+                  <Users className="size-4" />
+                  {d.stats.total}
+                </span>
+                <span className="tabular-nums">
+                  <Link href="/third-parties" className="font-semibold hover:underline">
+                    {count(stats.total)}
+                  </Link>
+                  <span className="text-muted-foreground">
+                    {"  ·  "}
+                    <Link href="/third-parties?type=customer" className="hover:underline">
+                      {count(stats.customers)} {d.stats.customers}
+                    </Link>
+                    {"  ·  "}
+                    <Link href="/third-parties?type=vendor" className="hover:underline">
+                      {count(stats.vendors)} {d.stats.vendors}
+                    </Link>
+                  </span>
+                </span>
               </CardContent>
             </Card>
           )}

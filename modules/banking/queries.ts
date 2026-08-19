@@ -26,8 +26,12 @@ import {
   listAccountCreditSettlements,
   type ListAccountsParams,
   type ListEmployeesParams,
+  getCashFlowThisMonth,
+  listAccountsBelowThreshold,
   sumCashByCurrency,
   sumCreditByCurrency,
+  getVoucherForPrint,
+  getPayslipForPrint,
 } from "./service";
 import {
   listPartySettlements,
@@ -174,6 +178,16 @@ export function getCreditPositionByCurrency() {
   return sumCreditByCurrency();
 }
 
+/** Dashboard: tills that have fallen to or below their alert threshold. */
+export function getAccountsBelowThreshold(take?: number) {
+  return listAccountsBelowThreshold(take);
+}
+
+/** Dashboard: month-to-date cash in/out, in base currency (a FLOW, not a position). */
+export function getCashFlowMonthToDate() {
+  return getCashFlowThisMonth();
+}
+
 // Settlements between third parties (حوالة / مقاصة).
 export function getPartySettlements(params: ListSettlementsParams) {
   return listPartySettlements(params);
@@ -186,4 +200,14 @@ export function getPartySettlementById(id: string) {
 /** The two آجل rows a settlement wrote, for its detail page. */
 export function getPartySettlementEntries(settlementId: string) {
   return getSettlementEntries(settlementId);
+}
+
+/** One ledger row as a printable cash voucher (سند قبض / سند صرف). */
+export function getPrintableVoucher(id: string) {
+  return getVoucherForPrint(id);
+}
+
+/** The payslip an employee is handed (قسيمة راتب). */
+export function getPrintablePayslip(id: string) {
+  return getPayslipForPrint(id);
 }

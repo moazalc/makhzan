@@ -12,6 +12,8 @@ import {
   listMovements,
   type ListWarehousesParams,
   listLowStockProducts,
+  getCountSheetForPrint,
+  getReorderReportForPrint,
 } from "./service";
 import type { ListParams } from "@/lib/list-params";
 import type { StockMovementType } from "@/lib/generated/prisma/client";
@@ -72,4 +74,14 @@ export function getMovements(
 // Dashboard: products at or below their low-stock threshold.
 export function getLowStockProducts(take?: number) {
   return listLowStockProducts(take);
+}
+
+/** The physical count sheet (كشف جرد) — blank quantity column, per warehouse. */
+export function getPrintableCountSheet(warehouseId?: string) {
+  return getCountSheetForPrint(warehouseId);
+}
+
+/** The low-stock / reorder report, complete rather than the dashboard's top N. */
+export function getPrintableReorderReport() {
+  return getReorderReportForPrint();
 }

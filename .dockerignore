@@ -18,6 +18,7 @@ npm-debug.log*
 next-env.d.ts
 
 # project-local artifacts not needed in the image
+storage
 graphify-out
 docs
 coverage

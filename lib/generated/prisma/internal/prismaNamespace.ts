@@ -4863,6 +4863,7 @@ export type ExchangeRateScalarFieldEnum = (typeof ExchangeRateScalarFieldEnum)[k
 export const OrganizationScalarFieldEnum = {
   id: 'id',
   name: 'name',
+  nameAr: 'nameAr',
   legalName: 'legalName',
   taxId: 'taxId',
   email: 'email',
@@ -5018,6 +5019,7 @@ export const AppSettingsScalarFieldEnum = {
   lowStockAlertEnabled: 'lowStockAlertEnabled',
   overdueInvoiceAlertDays: 'overdueInvoiceAlertDays',
   loanDueAlertDays: 'loanDueAlertDays',
+  useCompanyBranding: 'useCompanyBranding',
   defaultLocale: 'defaultLocale',
   defaultTheme: 'defaultTheme',
   mailEnabled: 'mailEnabled',

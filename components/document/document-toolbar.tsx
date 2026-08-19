@@ -4,7 +4,7 @@ import { ArrowLeft, Printer } from "lucide-react";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { sheetWidth, type SheetSize } from "./document-sheet";
+import { SHEET_SIZES, type SheetSize } from "./document-sheet";
 
 /**
  * The screen-only bar above a printable sheet — `no-print` keeps it off paper.
@@ -15,6 +15,10 @@ import { sheetWidth, type SheetSize } from "./document-sheet";
  * Labels come in as props rather than out of `useDict`: this is the one control
  * every document shares, and each document names its own back-link. That also
  * keeps it free of any one module's dictionary branch.
+ *
+ * `size` only lines the bar up with the sheet below it — pass the same value the
+ * document passes `DocumentSheet`, or an A5 receipt gets an A4-wide toolbar
+ * floating over it.
  */
 export function DocumentToolbar({
   backHref,
@@ -23,13 +27,12 @@ export function DocumentToolbar({
 }: {
   backHref: string;
   labels: { back: string; print: string };
-  /** Match the sheet below, so the bar and the paper share an edge. */
   size?: SheetSize;
 }) {
   return (
     <div
-      style={{ width: sheetWidth(size) }}
       className="no-print mx-auto mb-4 flex max-w-full items-center justify-between gap-3"
+      style={{ width: SHEET_SIZES[size].width }}
     >
       <Link href={backHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
         <ArrowLeft className="size-4 rtl:rotate-180" />

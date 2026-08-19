@@ -1,58 +1,57 @@
-import { getBrandingPaths } from "@/modules/organization/service";
+import type { DocumentOrg } from "./document-sheet";
 
 /**
- * The signature lines at the foot of a document somebody has to sign — a
- * delivery note, a goods receipt, a payment receipt.
+ * The lines somebody signs, and the company stamp beside them.
  *
- * The STAMP is why this stops being decorative. In this market a document
- * without the company stamp is not a document: a delivery note comes back
- * stamped or the customer says it never arrived. Printing the stamp beside the
- * issuer's line means the paper leaves the printer already carrying the mark
- * that makes it count, rather than waiting on somebody finding the rubber one.
+ * This is the block that turns a printout into evidence: a delivery note nobody
+ * signed proves nothing, and in this market a document without the round stamp
+ * (ختم) is routinely refused outright. `Organization.stampPath` (§6.3) is why
+ * this component exists rather than three `<div className="border-b" />`s
+ * inlined per document.
  *
- * It renders only where `Organization.stampPath` is set, so a business that
- * stamps by hand is unaffected — the line is simply blank, as before.
+ * The stamp is rendered at low contrast on purpose — it sits BESIDE the
+ * signature lines, not over them, so it can never obscure a handwritten name.
+ * A wet stamp on top of the printed one is still the norm; this one is for the
+ * copies that are emailed rather than carried.
  *
- * Like `DocumentHeader`, this reads branding itself: `getBrandingPaths()` is
- * `cache()`d and unenforced on purpose (§6.3 finding 10), so the twenty callers
- * that would otherwise thread the same path through their props don't have to.
+ * `mt-16` is the gap that makes the lines usable with a pen. Do not shrink it
+ * to tidy up the screen preview — the screen is not the artefact.
  */
-export async function SignatureBlock({
-  lines,
-  stampOn,
+export function SignatureBlock({
+  org,
+  labels,
+  stampLabel,
+  compact,
 }: {
-  /** One label per line, in reading order. */
-  lines: readonly string[];
-  /**
-   * Which line the company stamp belongs over — the issuer's, never the
-   * counterparty's. Omit it and no stamp is printed: on a delivery note the
-   * signature that matters is the customer's, and pre-stamping their line would
-   * be forging the thing the document exists to prove.
-   */
-  stampOn?: string;
+  org: DocumentOrg | null;
+  /** One line per signatory. Two on a delivery note, one on a receipt. */
+  labels: string[];
+  /** Named caption under the stamp, e.g. "Authorised signature". */
+  stampLabel?: string;
+  /** Tighter spacing for A5, where a 16mm gap eats a third of the sheet. */
+  compact?: boolean;
 }) {
-  const { stamp } = await getBrandingPaths();
-
   return (
-    <section className="mt-16 flex gap-12 break-inside-avoid">
-      {lines.map((label) => (
-        <div key={label} className="relative flex-1">
-          {/* Sits above the rule and out of the flow, so a stamped line and an
-              unstamped one keep the same baseline across the row. */}
-          {stamp && label === stampOn && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src="/api/files/org/stamp"
-              alt=""
-              className="absolute -top-10 start-0 max-h-[22mm] w-auto max-w-[35mm] object-contain opacity-90 [print-color-adjust:exact]"
-            />
-          )}
-          <div className="h-8 border-b border-black" />
-          <p className="pt-1 text-[8pt] uppercase tracking-wider text-neutral-500">
-            {label}
-          </p>
+    <section className={`${compact ? "mt-8" : "mt-16"} flex items-end gap-12 break-inside-avoid`}>
+      {labels.map((label, index) => (
+        <div key={index} className="flex-1">
+          <div className={compact ? "h-6 border-b border-black" : "h-8 border-b border-black"} />
+          <p className="doc-label pt-1">{label}</p>
         </div>
       ))}
+      {org?.stampPath && (
+        <div className="shrink-0 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element -- private file behind an auth-checked route */}
+          <img
+            src={`/api/files/org/stamp?v=${encodeURIComponent(org.stampPath)}`}
+            alt=""
+            className={`${compact ? "h-[22mm]" : "h-[28mm]"} w-auto object-contain opacity-80`}
+          />
+          {stampLabel && (
+            <p className="doc-label pt-1">{stampLabel}</p>
+          )}
+        </div>
+      )}
     </section>
   );
 }

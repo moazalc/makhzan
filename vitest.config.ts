@@ -12,7 +12,10 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["tests/**/*.test.ts"],
+    // `.tsx` too: the paper stylesheet and the bidi isolation on printed
+    // documents are claims about RENDERED MARKUP, and the only honest way to
+    // assert them is to render the component (see tests/documents/paper.test.tsx).
+    include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
     globalSetup: ["tests/global-setup.ts"],
     setupFiles: ["tests/setup.ts"],
     pool: "forks",
@@ -27,6 +30,9 @@ export default defineConfig({
       exclude: ["lib/generated/**", "**/*.d.ts", "modules/**/components/**"],
     },
   },
+  // The app's tsconfig sets `jsx: "preserve"` for Next to consume; the test
+  // runner has to actually compile it.
+  esbuild: { jsx: "automatic" },
   resolve: {
     alias: [
       // Mirrors tsconfig `paths`. A regex (not a bare "@" string) so it can't
