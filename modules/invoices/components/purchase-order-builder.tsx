@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Info } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -12,6 +12,12 @@ import { CurrencySelect } from "@/components/ui/currency-select";
 import { RateField } from "@/components/ui/rate-field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { formatMoney, formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
@@ -215,31 +221,63 @@ export function PurchaseOrderBuilder({
   const suggested = vendors.find((v) => v.id === vendorId)?.currency ?? baseCurrency;
   const currency = currencyOverride ?? suggested;
   const dailyRate = dailyRates[currency] ?? null;
+  // The rate THIS DOCUMENT converts at: the one typed into the rate chip, else
+  // the day's. It lives up here rather than beside its field because the
+  // catalogue costs below are now quoted through it.
+  const effectiveRate = exchangeRate || dailyRate || "";
 
   const inLine = (productId: string) => lines.some((l) => l.productId === productId);
+
+  /** `costPriceBase` restated in the document's currency.
+   *
+   *  One hop, not the sales side's two: the figure is always denominated in
+   *  base, so `doc = base / rate(doc)` — `rateToBase` being "1 unit of doc = N
+   *  base". Null when no rate is on file, because a silent 1 is exactly how a
+   *  140-dinar part becomes a $140 line. The builder used to sidestep this by
+   *  prefilling 0 on any FX order; that was the right guard before there was a
+   *  conversion to make, and the wrong one once OrderBuilder grew one. */
+  const costInDocCurrency = (base: string): string | null => {
+    const n = Number(base);
+    if (!base || !Number.isFinite(n)) return null;
+    if (currency === baseCurrency) return base; // already there — don't round a stored figure
+    const rate = Number(effectiveRate);
+    if (!effectiveRate || !Number.isFinite(rate) || rate <= 0) return null;
+    return (n / rate).toFixed(2);
+  };
+
+  // The catalogue quotes in the DOCUMENT's currency, because the figure on the
+  // button is the figure the click puts on the line. An em-dash means "no rate
+  // on file" — a prompt to fill the rate chip in, not a cost of nothing.
+  const costLabel = (p: PurchaseProduct) => {
+    const converted = costInDocCurrency(p.costPriceBase);
+    return converted == null ? "—" : formatMoney(converted, currency, locale);
+  };
 
   const addLine = (productId: string) => {
     const p = known.get(productId);
     const qty = draft[productId];
     if (!p || !qty || Number(qty) <= 0) return;
+    // No rate on file → the part still goes on the order, priced 0, for the
+    // buyer to fill in. An empty cost is a visible gap; a wrong one is not.
+    const price = costInDocCurrency(p.costPriceBase) ?? "0";
     setLines((prev) => {
       const i = prev.findIndex((l) => l.productId === productId);
       const line: Line = {
         productId,
         description: p.label,
         quantity: qty,
-        // Buying prefills from cost, not sell price — but only when the order is
-        // in base currency, because `costPriceBase` IS base. Prefilling a dinar
-        // cost into a dollar unit-price field is exactly the class of mistake
-        // Phase 3.5 exists to stop, so an FX order starts the price at 0 and the
-        // buyer types what the vendor actually quoted.
-        unitPrice: (currency === baseCurrency && p.costPriceBase) || "0",
+        // Buying prefills from moving-average cost, not sell price.
+        unitPrice: price,
         discountPct: "0",
         taxRate: p.taxRate || "0",
       };
       if (i >= 0) {
+        // Re-adding tops up the quantity AND re-prices: without the second half,
+        // a line added before the document's currency changed keeps its
+        // old-currency cost forever. A cost typed by hand is overwritten too —
+        // the click was explicit.
         const copy = [...prev];
-        copy[i] = { ...copy[i], quantity: qty };
+        copy[i] = { ...copy[i], quantity: qty, unitPrice: price };
         return copy;
       }
       return [...prev, line];
@@ -297,303 +335,346 @@ export function PurchaseOrderBuilder({
     [vendorId, currency, exchangeRate, dailyRate, note, discountPct, lines],
   );
 
-  const effectiveRate = exchangeRate || dailyRate || "";
-
   return (
-    <form action={formAction} className="flex flex-col gap-3">
-      <input type="hidden" name="payload" value={payload} />
-      {edit && <input type="hidden" name="documentId" value={edit.id} />}
+    <TooltipProvider>
+      <form action={formAction} className="flex flex-col gap-3">
+        <input type="hidden" name="payload" value={payload} />
+        {edit && <input type="hidden" name="documentId" value={edit.id} />}
 
-      {/* Header rendered here, not by the page — its buttons read this
-          component's `canSubmit`/`pending`. See OrderBuilder. */}
-      <PageHeader
-        {...heading}
-        meta={
-          lines.length > 0 ? (
-            <p className="text-sm tabular-nums text-muted-foreground">
-              {t.total}:{" "}
-              <span className="font-medium text-foreground">
-                {formatMoney(grandTotal, currency, locale)}
-              </span>
-            </p>
-          ) : (
-            heading.meta
-          )
-        }
-        actions={
-          <PageActions
-            secondary={
-              <Link
-                href={edit?.backHref ?? "/invoices/purchases/orders"}
-                className={cn(buttonVariants({ variant: "outline" }))}
-              >
-                {dict.common.cancel}
-              </Link>
-            }
-            primary={
-              <Button type="submit" disabled={!canSubmit || pending}>
-                {edit ? t.saveChanges : t.submit}
-              </Button>
-            }
-          />
-        }
-      />
+        {/* Header rendered here, not by the page — its buttons read this
+            component's `canSubmit`/`pending`. See OrderBuilder. */}
+        <PageHeader
+          {...heading}
+          meta={
+            lines.length > 0 ? (
+              <p className="text-sm tabular-nums text-muted-foreground">
+                {t.total}:{" "}
+                <span className="font-medium text-foreground">
+                  {formatMoney(grandTotal, currency, locale)}
+                </span>
+              </p>
+            ) : (
+              heading.meta
+            )
+          }
+          actions={
+            <PageActions
+              secondary={
+                <Link
+                  href={edit?.backHref ?? "/invoices/purchases/orders"}
+                  className={cn(buttonVariants({ variant: "outline" }))}
+                >
+                  {dict.common.cancel}
+                </Link>
+              }
+              primary={
+                <Button type="submit" disabled={!canSubmit || pending}>
+                  {edit ? t.saveChanges : t.submit}
+                </Button>
+              }
+            />
+          }
+        />
 
-      {formError && <ErrorBanner>{formError}</ErrorBanner>}
+        {formError && <ErrorBanner>{formError}</ErrorBanner>}
 
-      {/* Document-level fields, set once each. They used to take three
-          full-width rows at the top of the page; here they are one bar, with the
-          two that need a real editor behind a popover that shows their value. */}
-      <DocBar>
-        <DocField label={t.vendor} htmlFor="vendor" className="w-full sm:w-72">
-          <Select id="vendor" value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
-            <option value="" disabled>
-              {t.selectVendor}
-            </option>
-            {vendors.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.code} · {v.name} ({v.currency})
+        {/* Document-level fields, set once each. They used to take three
+            full-width rows at the top of the page; here they are one bar, with the
+            two that need a real editor behind a popover that shows their value. */}
+        <DocBar>
+          <DocField label={t.vendor} htmlFor="vendor" className="w-full sm:w-72">
+            <Select id="vendor" value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
+              <option value="" disabled>
+                {t.selectVendor}
               </option>
-            ))}
-          </Select>
-        </DocField>
+              {vendors.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.code} · {v.name} ({v.currency})
+                </option>
+              ))}
+            </Select>
+          </DocField>
 
-        <DocField label={dict.money.rates.fields.currency} htmlFor="currency" className="w-32">
-          <CurrencySelect
-            id="currency"
-            value={currency}
-            onChange={(e) => {
-              setCurrencyOverride(e.target.value);
-              setExchangeRate("");
-            }}
-          />
-        </DocField>
+          <DocField label={dict.money.rates.fields.currency} htmlFor="currency" className="w-32">
+            <CurrencySelect
+              id="currency"
+              value={currency}
+              onChange={(e) => {
+                setCurrencyOverride(e.target.value);
+                setExchangeRate("");
+              }}
+            />
+          </DocField>
 
-        {/* RateField renders nothing when the document is already in base
-            currency, so the chip only appears when there is a rate to set. */}
-        {currency !== baseCurrency && (
-          <DocPopover
-            label={dict.money.rates.fields.rateToBase}
-            summary={
-              effectiveRate
-                  ? // The leading 1 goes through formatNumber too, so the chip
-                    // isn't half Arabic-Indic and half Latin digits.
-                    `${formatNumber(1, locale)} ${currency} = ${formatNumber(effectiveRate, locale, { maximumFractionDigits: 6 })} ${baseCurrency}`
-                  : undefined
-            }
-            filled={Boolean(effectiveRate)}
-          >
-            <RateField
-              id="exchangeRate"
-              name="exchangeRateDisplay"
-              from={currency}
-              to={baseCurrency}
-              amount={String(grandTotal)}
-              dailyRate={dailyRate}
-              value={effectiveRate}
-              onValueChange={setExchangeRate}
-              error={err("exchangeRate")}
+          {/* RateField renders nothing when the document is already in base
+              currency, so the chip only appears when there is a rate to set. */}
+          {currency !== baseCurrency && (
+            <DocPopover
+              label={dict.money.rates.fields.rateToBase}
+              summary={
+                effectiveRate
+                    ? // The leading 1 goes through formatNumber too, so the chip
+                      // isn't half Arabic-Indic and half Latin digits.
+                      `${formatNumber(1, locale)} ${currency} = ${formatNumber(effectiveRate, locale, { maximumFractionDigits: 6 })} ${baseCurrency}`
+                    : undefined
+              }
+              filled={Boolean(effectiveRate)}
+            >
+              <RateField
+                id="exchangeRate"
+                name="exchangeRateDisplay"
+                from={currency}
+                to={baseCurrency}
+                amount={String(grandTotal)}
+                dailyRate={dailyRate}
+                value={effectiveRate}
+                onValueChange={setExchangeRate}
+                error={err("exchangeRate")}
+              />
+            </DocPopover>
+          )}
+
+          <DocPopover label={t.note} summary={note.trim() || undefined} filled={Boolean(note.trim())}>
+            <Textarea
+              id="po-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              rows={4}
+              placeholder={t.note}
             />
           </DocPopover>
-        )}
+        </DocBar>
 
-        <DocPopover label={t.note} summary={note.trim() || undefined} filled={Boolean(note.trim())}>
-          <Textarea
-            id="po-note"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={4}
-            placeholder={t.note}
-          />
-        </DocPopover>
-      </DocBar>
-
-      <BuilderWorkspace
-        tabs={{ catalogue: t.catalogue, order: t.lines, count: lines.length }}
-        catalogue={
-          <Panel
-            title={t.catalogue}
-            meta={
-              !vendorId ? (
-                <span className="text-xs text-warning">{t.selectVendorFirst}</span>
-              ) : (
-                <span className="text-xs text-muted-foreground">{t.pickHint}</span>
-              )
-            }
-            toolbar={
-              <CatalogueSearch
-                inputRef={searchRef}
-                value={q}
-                onValueChange={setQ}
-                placeholder={t.searchPlaceholder}
-                loading={loading}
-              />
-            }
-            footer={
-              <CataloguePager
-                page={page}
-                pageCount={pageCount}
-                total={total}
-                loading={loading}
-                onPage={setPage}
-                labels={{ prev: t.prev, next: t.next }}
-              />
-            }
-          >
-            <CatalogueTable>
-              <CatalogueHead>
-                <th className="w-20 text-start">{pc.ref}</th>
-                <th className="text-start">{pc.label}</th>
-                <th className={cn(WIDE_COL, "text-start")}>{pc.alternativeNumber}</th>
-                <th className={cn(WIDE_COL, "text-start")}>{pc.oemNumber}</th>
-                <th className={cn(WIDE_COL, "text-start")}>{pc.manufacturer}</th>
-                <th className={cn(WIDE_COL, "text-start")}>{pc.carName}</th>
-                <th className="w-28 text-end">{t.price}</th>
-                <th className="w-24 text-end">{t.onHand}</th>
-                <th className="w-24 text-end">{t.quantity}</th>
-                <th className="w-10" />
-              </CatalogueHead>
-              <CatalogueBody>
-                {products.length === 0 ? (
-                  <CatalogueEmpty colSpan={10}>{dict.dataTable.empty}</CatalogueEmpty>
+        <BuilderWorkspace
+          tabs={{ catalogue: t.catalogue, order: t.lines, count: lines.length }}
+          catalogue={
+            <Panel
+              title={t.catalogue}
+              meta={
+                !vendorId ? (
+                  <span className="text-xs text-warning">{t.selectVendorFirst}</span>
                 ) : (
-                  products.map((p) => {
-                    const qty = draft[p.id] ?? "";
-                    const invalid = qty !== "" && Number(qty) <= 0;
-                    const disabled = !vendorId || qty === "" || invalid;
-                    return (
-                      <CatalogueRow key={p.id} selected={inLine(p.id)}>
-                        <td className="font-mono text-xs text-muted-foreground">{p.ref}</td>
-                        <td className="min-w-0">
-                          <span className="block truncate" title={p.label}>
-                            {p.label}
-                          </span>
-                          <SecondaryLine
-                            values={[
-                              p.alternativeNumber,
-                              p.oemNumber,
-                              p.manufacturer,
-                              p.carName,
-                            ]}
-                          />
-                        </td>
-                        <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}>
-                          {p.alternativeNumber ?? "—"}
-                        </td>
-                        <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}>
-                          {p.oemNumber ?? "—"}
-                        </td>
-                        <td className={cn(WIDE_COL, "text-muted-foreground")}>
-                          {p.manufacturer ?? "—"}
-                        </td>
-                        <td className={cn(WIDE_COL, "text-muted-foreground")}>
-                          {p.carName ?? "—"}
-                        </td>
-                        {/* Moving-average cost, with the ⓘ showing what this
-                            vendor actually charged on the last few invoices. */}
-                        <td className="text-end tabular-nums text-muted-foreground">
-                          <span className="inline-flex items-center justify-end gap-1.5">
-                            {formatMoney(p.costPriceBase, baseCurrency, locale)}
-                            <PriceHistoryTooltip
-                              entries={priceHistory?.[p.id] ?? (priceHistory ? [] : undefined)}
-                              locale={locale}
-                              labels={historyLabels}
-                              hrefFor={(id) => `/invoices/purchases/${id}`}
-                            />
-                          </span>
-                        </td>
-                        <td className="text-end tabular-nums text-muted-foreground">
-                          {p.onHand} <span className="text-xs">{unitLabel(p.unit)}</span>
-                        </td>
-                        <td>
-                          <Input
-                            inputMode="decimal"
-                            value={qty}
-                            disabled={!vendorId}
-                            aria-label={t.quantity}
-                            onChange={(e) => setDraft((d) => ({ ...d, [p.id]: e.target.value }))}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                addAndResume(p.id);
-                              }
-                            }}
-                            className={cn(
-                              "text-end tabular-nums",
-                              invalid && "border-destructive",
-                            )}
-                            aria-invalid={invalid}
-                          />
-                        </td>
-                        <td className="text-end">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="icon-sm"
-                            aria-label={t.add}
-                            disabled={disabled}
-                            onClick={() => addLine(p.id)}
-                          >
-                            <Plus className="size-4" />
-                          </Button>
-                        </td>
-                      </CatalogueRow>
-                    );
-                  })
-                )}
-              </CatalogueBody>
-            </CatalogueTable>
-          </Panel>
-        }
-        order={
-          <Panel
-            title={t.lines}
-            meta={
-              lines.length > 0 && (
-                <span className="text-xs text-muted-foreground tabular-nums">{lines.length}</span>
-              )
-            }
-            footer={
-              lines.length > 0 && (
-                <LineTotals
-                  gross={grossTotal}
-                  grand={grandTotal}
-                  discountPct={discountPct}
-                  onDiscountChange={setDiscountPct}
-                  currency={currency}
-                  locale={locale}
-                  discountError={err("discountPct")}
-                  t={t}
+                  <span className="text-xs text-muted-foreground">{t.pickHint}</span>
+                )
+              }
+              toolbar={
+                <CatalogueSearch
+                  inputRef={searchRef}
+                  value={q}
+                  onValueChange={setQ}
+                  placeholder={t.searchPlaceholder}
+                  loading={loading}
                 />
-              )
-            }
-          >
-            <LineList
-              lines={lines}
-              lookup={(l) => {
-                const p = known.get(l.productId);
-                return { ref: p?.ref, label: p?.label ?? l.description };
-              }}
-              onPatch={patchLine}
-              onRemove={removeLine}
-              totalFor={(l) => lineTotal(l, docDiscount)}
-              currency={currency}
-              locale={locale}
-              lastAdded={lastAdded}
-              t={{
-                quantity: t.quantity,
-                price: t.price,
-                discount: t.discount,
-                tax: t.tax,
-                lineTotal: t.lineTotal,
-                remove: t.remove,
-                noLines: t.noLines,
-                product: t.pickProducts,
-              }}
-            />
-          </Panel>
-        }
-      />
-    </form>
+              }
+              footer={
+                <CataloguePager
+                  page={page}
+                  pageCount={pageCount}
+                  total={total}
+                  loading={loading}
+                  onPage={setPage}
+                  labels={{ prev: t.prev, next: t.next }}
+                />
+              }
+            >
+              <CatalogueTable>
+                <CatalogueHead>
+                  <th className="w-20 text-start">{pc.ref}</th>
+                  <th className="text-start">{pc.label}</th>
+                  <th className={cn(WIDE_COL, "text-start")}>{pc.alternativeNumber}</th>
+                  <th className={cn(WIDE_COL, "text-start")}>{pc.oemNumber}</th>
+                  <th className={cn(WIDE_COL, "text-start")}>{pc.manufacturer}</th>
+                  <th className={cn(WIDE_COL, "text-start")}>{pc.carName}</th>
+                  <th className="w-28 text-end">{t.price}</th>
+                  <th className="w-24 text-end">{t.onHand}</th>
+                  <th className="w-24 text-end">{t.quantity}</th>
+                  <th className="w-10" />
+                </CatalogueHead>
+                <CatalogueBody>
+                  {products.length === 0 ? (
+                    <CatalogueEmpty colSpan={10}>{dict.dataTable.empty}</CatalogueEmpty>
+                  ) : (
+                    products.map((p) => {
+                      const qty = draft[p.id] ?? "";
+                      const invalid = qty !== "" && Number(qty) <= 0;
+                      const disabled = !vendorId || qty === "" || invalid;
+                      return (
+                        <CatalogueRow key={p.id} selected={inLine(p.id)}>
+                          <td className="font-mono text-xs text-muted-foreground">{p.ref}</td>
+                          <td className="min-w-0">
+                            <span className="block truncate" title={p.label}>
+                              {p.label}
+                            </span>
+                            <SecondaryLine
+                              values={[
+                                p.alternativeNumber,
+                                p.oemNumber,
+                                p.manufacturer,
+                                p.carName,
+                              ]}
+                            />
+                          </td>
+                          <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}>
+                            {p.alternativeNumber ?? "—"}
+                          </td>
+                          <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}>
+                            {p.oemNumber ?? "—"}
+                          </td>
+                          <td className={cn(WIDE_COL, "text-muted-foreground")}>
+                            {p.manufacturer ?? "—"}
+                          </td>
+                          <td className={cn(WIDE_COL, "text-muted-foreground")}>
+                            {p.carName ?? "—"}
+                          </td>
+                          {/* Moving-average cost, quoted in the DOCUMENT's
+                              currency and clickable: the figure on the button is
+                              the figure the click puts on the line. The ⓘ shows
+                              what this vendor actually charged on the last few
+                              invoices. */}
+                          <td className="text-end tabular-nums text-muted-foreground">
+                            <span className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                disabled={disabled}
+                                title={t.addAtCost}
+                                onClick={() => addLine(p.id)}
+                                className="rounded px-1 underline decoration-dotted underline-offset-4 hover:bg-muted disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60"
+                              >
+                                {costLabel(p)}
+                              </button>
+                              <PriceHistoryTooltip
+                                entries={priceHistory?.[p.id] ?? (priceHistory ? [] : undefined)}
+                                locale={locale}
+                                labels={historyLabels}
+                                hrefFor={(id) => `/invoices/purchases/${id}`}
+                              />
+                            </span>
+                          </td>
+                          {/* No reservations when buying, so this is on-hand
+                              rather than the sales side's availability — but the
+                              per-warehouse split is worth the same tooltip. */}
+                          <td className="text-end tabular-nums text-muted-foreground">
+                            <span className="inline-flex items-center justify-end gap-1">
+                              <span>
+                                {p.onHand} <span className="text-xs">{unitLabel(p.unit)}</span>
+                              </span>
+                              <Tooltip>
+                                <TooltipTrigger
+                                  type="button"
+                                  aria-label={t.availabilityInfo}
+                                  className="text-muted-foreground hover:text-foreground"
+                                >
+                                  <Info className="size-3.5" />
+                                </TooltipTrigger>
+                                <TooltipContent className="max-w-72 flex-col items-start gap-2 text-start">
+                                  <p className="font-medium">
+                                    {t.inStock}: {p.onHand} {unitLabel(p.unit)}
+                                  </p>
+                                  {p.warehouses.length > 0 ? (
+                                    <ul className="space-y-0.5 text-background/80">
+                                      {p.warehouses.map((w) => (
+                                        <li key={w.name} className="tabular-nums">
+                                          {w.name}: {w.quantity} {unitLabel(p.unit)}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  ) : (
+                                    <p className="text-background/70">{t.noStock}</p>
+                                  )}
+                                </TooltipContent>
+                              </Tooltip>
+                            </span>
+                          </td>
+                          <td>
+                            <Input
+                              inputMode="decimal"
+                              value={qty}
+                              disabled={!vendorId}
+                              aria-label={t.quantity}
+                              onChange={(e) => setDraft((d) => ({ ...d, [p.id]: e.target.value }))}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  addAndResume(p.id);
+                                }
+                              }}
+                              className={cn(
+                                "text-end tabular-nums",
+                                invalid && "border-destructive",
+                              )}
+                              aria-invalid={invalid}
+                            />
+                          </td>
+                          <td className="text-end">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon-sm"
+                              aria-label={t.add}
+                              disabled={disabled}
+                              onClick={() => addLine(p.id)}
+                            >
+                              <Plus className="size-4" />
+                            </Button>
+                          </td>
+                        </CatalogueRow>
+                      );
+                    })
+                  )}
+                </CatalogueBody>
+              </CatalogueTable>
+            </Panel>
+          }
+          order={
+            <Panel
+              title={t.lines}
+              meta={
+                lines.length > 0 && (
+                  <span className="text-xs text-muted-foreground tabular-nums">{lines.length}</span>
+                )
+              }
+              footer={
+                lines.length > 0 && (
+                  <LineTotals
+                    gross={grossTotal}
+                    grand={grandTotal}
+                    discountPct={discountPct}
+                    onDiscountChange={setDiscountPct}
+                    currency={currency}
+                    locale={locale}
+                    discountError={err("discountPct")}
+                    t={t}
+                  />
+                )
+              }
+            >
+              <LineList
+                lines={lines}
+                lookup={(l) => {
+                  const p = known.get(l.productId);
+                  return { ref: p?.ref, label: p?.label ?? l.description };
+                }}
+                onPatch={patchLine}
+                onRemove={removeLine}
+                totalFor={(l) => lineTotal(l, docDiscount)}
+                currency={currency}
+                locale={locale}
+                lastAdded={lastAdded}
+                t={{
+                  quantity: t.quantity,
+                  price: t.price,
+                  discount: t.discount,
+                  tax: t.tax,
+                  lineTotal: t.lineTotal,
+                  remove: t.remove,
+                  noLines: t.noLines,
+                  product: t.pickProducts,
+                }}
+              />
+            </Panel>
+          }
+        />
+      </form>
+    </TooltipProvider>
   );
 }

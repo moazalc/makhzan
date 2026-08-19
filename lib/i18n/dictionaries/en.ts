@@ -2232,6 +2232,7 @@ const en = {
       availabilityInfo: "Stock details",
       inStock: "In stock",
       noStock: "Out of stock",
+      addAtCost: "Add at this cost",
       priceHistoryInfo: "Recent costs from this vendor",
       priceHistoryTitle: "Last bought from this vendor",
       noPriceHistory: "Never bought from this vendor.",

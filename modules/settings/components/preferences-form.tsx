@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useInitial } from "@/lib/use-initial";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -23,13 +24,16 @@ const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 export function PreferencesForm({
   action,
-  initial,
+  initial: initialProp,
   canManage,
 }: {
   action: Action;
   initial: AppSettingsView;
   canManage: boolean;
 }) {
+  // Saving revalidates this page, so the persisted settings arrive back as new
+  // props while the form is still mounted. Seed once.
+  const initial = useInitial(initialProp);
   const dict = useDict();
   const t = dict.settings.preferences;
   const [state, formAction, pending] = useActionState<

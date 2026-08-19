@@ -348,9 +348,11 @@ export type SellableProductRow = {
   retailPrice: string; // per-piece (falls back to sell/bulk if unset)
   sellPrice: string; // bulk / wholesale
   /**
-   * Moving-average cost, in BASE currency. The PO picker prefills from it only
-   * when the order is denominated in base — pasting a dinar cost into a USD
-   * unit-price field is precisely the mistake Phase 3.5 exists to prevent.
+   * Moving-average cost, in BASE currency. The PO picker converts it into the
+   * document's currency at the document's own rate before it reaches a line —
+   * pasting a dinar cost into a USD unit-price field is precisely the mistake
+   * Phase 3.5 exists to prevent, and a missing rate shows as "—" rather than
+   * quietly converting at 1.
    */
   costPriceBase: string;
   taxRate: string;

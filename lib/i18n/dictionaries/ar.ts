@@ -2208,6 +2208,7 @@ const ar: Dictionary = {
       availabilityInfo: "تفاصيل المخزون",
       inStock: "في المخزون",
       noStock: "غير متوفر",
+      addAtCost: "إضافة بهذه التكلفة",
       priceHistoryInfo: "التكاليف الأخيرة من هذا المورّد",
       priceHistoryTitle: "آخر ما اشتُري من هذا المورّد",
       noPriceHistory: "لم يُشترَ من هذا المورّد من قبل.",

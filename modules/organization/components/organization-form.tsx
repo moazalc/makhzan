@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import type { Organization } from "@/lib/generated/prisma/client";
+import { useInitial } from "@/lib/use-initial";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -17,13 +18,16 @@ type Action = (
 
 export function OrganizationForm({
   action,
-  initial,
+  initial: initialProp,
   canManage,
 }: {
   action: Action;
   initial: Organization | null;
   canManage: boolean;
 }) {
+  // Uploading a logo on this same page revalidates it and pushes a fresh
+  // organization into this mounted, uncontrolled form. Seed once.
+  const initial = useInitial(initialProp);
   const dict = useDict();
   const t = dict.organization;
   const [state, formAction, pending] = useActionState<
