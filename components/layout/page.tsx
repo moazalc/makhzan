@@ -145,10 +145,19 @@ export function PageTabs({ children }: { children: React.ReactNode }) {
 export function PageTab({
   href,
   active,
+  count,
   children,
 }: {
   href: string;
   active: boolean;
+  /**
+   * How many rows are behind the tab, shown beside its name when there are any.
+   * Kept in the same text run as the label rather than wrapped in its own
+   * direction: parentheses are bidi-neutral and digits are weak-LTR, so
+   * `المستندات (3)` resolves correctly on its own — forcing `dir="ltr"` here is
+   * what would push the group to the wrong side.
+   */
+  count?: number;
   children: React.ReactNode;
 }) {
   return (
@@ -164,6 +173,11 @@ export function PageTab({
       )}
     >
       {children}
+      {count !== undefined && count > 0 && (
+        <span className="ms-1.5 text-xs font-normal text-muted-foreground">
+          ({count})
+        </span>
+      )}
     </Link>
   );
 }

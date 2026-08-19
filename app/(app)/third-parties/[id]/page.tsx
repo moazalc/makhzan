@@ -48,6 +48,7 @@ import {
 import { cn } from "@/lib/utils";
 import { EntityActivity } from "@/modules/audit/components/entity-activity";
 import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
+import { getAttachmentsTab } from "@/modules/attachments/tab";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ThirdPartyDetailPage({
@@ -72,7 +73,13 @@ export default async function ThirdPartyDetailPage({
   // without this a third-parties-only viewer would trip the service's throw
   // instead of just seeing the details tab.
   const canReadCredit = can(user, "banking:read");
-  const tab = raw.tab === "statement" && canReadCredit ? "statement" : "details";
+  const docs = await getAttachmentsTab("ThirdParty", record.id);
+  const tab =
+    raw.tab === "statement" && canReadCredit
+      ? "statement"
+      : raw.tab === "documents" && docs.show
+        ? "documents"
+        : "details";
 
   const locale = await getLocale();
   const dict = await getDictionary(locale);
@@ -168,21 +175,32 @@ export default async function ThirdPartyDetailPage({
 
       {/* Only offered when there is a second thing to look at. A viewer without
           banking:read sees the details page exactly as it was. */}
-      {canReadCredit && (
+      {(canReadCredit || docs.show) && (
         <PageTabs>
           <PageTab href={`/third-parties/${record.id}`} active={tab === "details"}>
             {t.tabs.details}
           </PageTab>
-          <PageTab
-            href={`/third-parties/${record.id}?tab=statement`}
-            active={tab === "statement"}
-          >
-            {t.tabs.statement}
-          </PageTab>
+          {canReadCredit && (
+            <PageTab
+              href={`/third-parties/${record.id}?tab=statement`}
+              active={tab === "statement"}
+            >
+              {t.tabs.statement}
+            </PageTab>
+          )}
+          {docs.show && (
+            <PageTab
+              href={`/third-parties/${record.id}?tab=documents`}
+              active={tab === "documents"}
+              count={docs.count}
+            >
+              {dict.common.tabs.documents}
+            </PageTab>
+          )}
         </PageTabs>
       )}
 
-      {statement ? (
+      {tab === "statement" && statement && (
         <div className="space-y-6">
           <StatementToolbar
             partyId={record.id}
@@ -204,7 +222,18 @@ export default async function ThirdPartyDetailPage({
             />
           )}
         </div>
-      ) : (
+      )}
+
+      {tab === "documents" && (
+        <AttachmentsCard
+          entityType="ThirdParty"
+          entityId={record.id}
+          revalidate={`/third-parties/${record.id}`}
+          chrome="bare"
+        />
+      )}
+
+      {tab === "details" && (
       <DetailColumns
         main={
           <>
@@ -285,17 +314,10 @@ export default async function ThirdPartyDetailPage({
           </>
         }
         aside={
-          <>
-            {/* Commercial registration, tax card, signed price agreement.
-                Renders itself away without `third-parties:read`. */}
-            <AttachmentsCard
-              entityType="ThirdParty"
-              entityId={record.id}
-              revalidate={`/third-parties/${record.id}`}
-            />
-            {/* Renders itself away for a viewer without `audit:read`. */}
-            <EntityActivity entityType="ThirdParty" entityId={record.id} />
-          </>
+          /* Renders itself away for a viewer without `audit:read`. The
+             commercial registration and tax card that used to sit above it now
+             live on the Documents tab. */
+          <EntityActivity entityType="ThirdParty" entityId={record.id} />
         }
       />
       )}

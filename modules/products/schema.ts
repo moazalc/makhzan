@@ -55,7 +55,7 @@ const marginPct = z
   .string()
   .trim()
   .transform((v) => (v === "" ? undefined : v))
-  .refine((v) => v === undefined || /^-?d{1,3}(.d{1,3})?$/.test(v), "INVALID_NUMBER");
+  .refine((v) => v === undefined || /^-?\d{1,3}(\.\d{1,3})?$/.test(v), "INVALID_NUMBER");
 
 export const productInputSchema = z
   .object({

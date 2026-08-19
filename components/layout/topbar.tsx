@@ -18,10 +18,18 @@ export function Topbar({
   user,
   access,
   theme,
+  logo,
 }: {
   user: { name: string; email: string };
   access: AccessSnapshot;
   theme: Theme;
+  /**
+   * Whether `Organization.logoPath` is set. A boolean rather than the path
+   * itself: the serving route resolves the current file by slot, so the path
+   * would be a value this component never reads and one more thing to keep in
+   * step after somebody re-uploads.
+   */
+  logo?: boolean;
 }) {
   const pathname = usePathname();
   const { locale, dict } = useI18n();
@@ -68,12 +76,24 @@ export function Topbar({
         href="/"
         className="me-3 flex items-center gap-2 text-lg font-semibold tracking-tight"
       >
-        <span
-          aria-hidden
-          className="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground"
-        >
-          <Package className="size-4" />
-        </span>
+        {/* The company's own mark where the generic one was. Falls back to the
+            Package glyph, so an org that never uploads a logo looks deliberate
+            rather than broken. */}
+        {logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src="/api/files/org/logo"
+            alt=""
+            className="size-6 shrink-0 rounded-md object-contain"
+          />
+        ) : (
+          <span
+            aria-hidden
+            className="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground"
+          >
+            <Package className="size-4" />
+          </span>
+        )}
         {dict.common.appName}
       </Link>
 

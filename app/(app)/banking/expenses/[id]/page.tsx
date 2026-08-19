@@ -17,11 +17,18 @@ import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import {
+  Page,
+  PageHeader,
+  PageRef,
+  PageTab,
+  PageTabs,
+} from "@/components/layout/page";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { payableTone } from "@/modules/invoices/status-tone";
 import { guardPage } from "@/lib/rbac/guard";
 import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
+import { getAttachmentsTab } from "@/modules/attachments/tab";
 
 export default async function ExpenseDetailPage({
   params,
@@ -32,7 +39,8 @@ export default async function ExpenseDetailPage({
 }) {
   await guardPage("expenses:manage");
   const { id } = await params;
-  const { error } = await searchParams;
+  const sp = await searchParams;
+  const { error } = sp;
   const expense = await getExpenseById(id);
   if (!expense) notFound();
 
@@ -59,7 +67,13 @@ export default async function ExpenseDetailPage({
     ? await Promise.all([getExpenseCategories(), getAccountOptions(), getDailyRates()])
     : [[], [], {}];
 
-  const ledger = await getSourceTransactions("EXPENSE", expense.id);
+  const docs = await getAttachmentsTab("Expense", expense.id);
+  const tab = sp.tab === "documents" && docs.show ? "documents" : "details";
+
+  // Only fetched for the tab that shows it, the same way the third-party
+  // statement gates its own query.
+  const ledger =
+    tab === "details" ? await getSourceTransactions("EXPENSE", expense.id) : [];
 
   const errorMsg = error
     ? (dict.banking.errors as Record<string, string>)[error as string] ?? (error as string)
@@ -130,18 +144,48 @@ export default async function ExpenseDetailPage({
         )}
       </SummaryStrip>
 
-      {expense.note && <p className="text-sm text-muted-foreground">{expense.note}</p>}
+      {docs.show && (
+        <PageTabs>
+          <PageTab
+            href={`/banking/expenses/${expense.id}`}
+            active={tab === "details"}
+          >
+            {dict.common.tabs.details}
+          </PageTab>
+          <PageTab
+            href={`/banking/expenses/${expense.id}?tab=documents`}
+            active={tab === "documents"}
+            count={docs.count}
+          >
+            {dict.common.tabs.documents}
+          </PageTab>
+        </PageTabs>
+      )}
+
+      {/* The note and the ledger are the same class of thing — body content
+          answering "what moved" under the strip's "how much" — so they share
+          the default tab rather than the ledger getting one of its own. Pull it
+          out and the details tab would hold nothing but an often-empty note. */}
+      {tab === "details" && (
+        <>
+          {expense.note && (
+            <p className="text-sm text-muted-foreground">{expense.note}</p>
+          )}
+          <LedgerHistory rows={ledger} locale={locale} />
+        </>
+      )}
 
       {/* The receipt. An expenses module without one is the gap every
           accountant complains about. Renders itself away without
           `expenses:manage`. */}
-      <AttachmentsCard
-        entityType="Expense"
-        entityId={expense.id}
-        revalidate={`/banking/expenses/${expense.id}`}
-      />
-
-      <LedgerHistory rows={ledger} locale={locale} />
+      {tab === "documents" && (
+        <AttachmentsCard
+          entityType="Expense"
+          entityId={expense.id}
+          revalidate={`/banking/expenses/${expense.id}`}
+          chrome="bare"
+        />
+      )}
     </Page>
   );
 }

@@ -33,6 +33,7 @@ export async function AttachmentsCard({
   entityId,
   revalidate,
   title,
+  chrome = "card",
 }: {
   entityType: AttachableType;
   entityId: string;
@@ -40,6 +41,13 @@ export async function AttachmentsCard({
   revalidate: string;
   /** Overrides the registry's label, for a page that needs a narrower name. */
   title?: string;
+  /**
+   * `card` on a page that shows this among other panels; `bare` inside a tab,
+   * where the tab already carries the title and a second one directly under it
+   * would just be the same word twice. The other tab panels in the app are bare
+   * too, so a lone Card here would read as a stray box.
+   */
+  chrome?: "card" | "bare";
 }) {
   const entity = attachableOf(entityType);
   const user = await getCurrentUser();
@@ -58,21 +66,8 @@ export async function AttachmentsCard({
   const images = rows.filter((row) => row.kind === "IMAGE");
   const documents = rows.filter((row) => row.kind === "DOCUMENT");
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Paperclip className="size-4 text-muted-foreground" />
-          {title ?? entity.label[locale]}
-          {rows.length > 0 && (
-            <span className="text-sm font-normal text-muted-foreground">
-              ({rows.length})
-            </span>
-          )}
-        </CardTitle>
-      </CardHeader>
-
-      <CardContent className="space-y-4">
+  const body = (
+    <>
         {rows.length === 0 && (
           <p className="text-sm text-muted-foreground">{t.empty}</p>
         )}
@@ -169,7 +164,26 @@ export async function AttachmentsCard({
             revalidate={revalidate}
           />
         )}
-      </CardContent>
+    </>
+  );
+
+  if (chrome === "bare") return <div className="space-y-4">{body}</div>;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Paperclip className="size-4 text-muted-foreground" />
+          {title ?? entity.label[locale]}
+          {rows.length > 0 && (
+            <span className="text-sm font-normal text-muted-foreground">
+              ({rows.length})
+            </span>
+          )}
+        </CardTitle>
+      </CardHeader>
+
+      <CardContent className="space-y-4">{body}</CardContent>
     </Card>
   );
 }

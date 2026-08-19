@@ -58,6 +58,7 @@ import {
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
 import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
+import { getAttachmentsTab } from "@/modules/attachments/tab";
 
 const LINE_PAGE_SIZES = [10, 20, 50] as const;
 
@@ -67,7 +68,7 @@ const LINE_PAGE_SIZES = [10, 20, 50] as const;
  * screens and the figures scrolled out of sight. They're one screen each now,
  * addressed by `?tab=`, so a tab is shareable and survives a reload.
  */
-type Tab = "lines" | "landed" | "payments" | "pricing";
+type Tab = "lines" | "landed" | "payments" | "pricing" | "documents";
 
 export default async function VendorInvoiceDetailPage({
   params,
@@ -235,6 +236,7 @@ export default async function VendorInvoiceDetailPage({
   // tabs: a tab only exists when it has something in it.
   const pricingRows = await getShipmentPricing(invoice.id);
   const hasPricing = pricingRows.length > 0;
+  const docs = await getAttachmentsTab("Invoice", invoice.id);
   const rawTab = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
   const tab: Tab =
     rawTab === "landed" && hasLanded
@@ -243,8 +245,13 @@ export default async function VendorInvoiceDetailPage({
         ? "payments"
         : rawTab === "pricing" && hasPricing
           ? "pricing"
-          : "lines";
-  const tabHref = (next: Tab) => `/invoices/purchases/${invoice.id}?tab=${next}`;
+          : rawTab === "documents" && docs.show
+            ? "documents"
+            : "lines";
+  // Carries the currency toggle across a tab switch — without it, a trip to
+  // Documents silently drops the reader out of the base-currency view.
+  const tabHref = (next: Tab) =>
+    `/invoices/purchases/${invoice.id}?tab=${next}${sp.cur === "base" ? "&cur=base" : ""}`;
 
   // Settled-ness is read off the document-currency figure in both views: it is
   // the same fact either way, and `Decimal.isZero()` beats comparing a float.
@@ -542,7 +549,7 @@ export default async function VendorInvoiceDetailPage({
         <Banner tone="caution">{lc.lockedNone}</Banner>
       )}
 
-      {(hasLanded || hasSettlements || hasPricing) && (
+      {(hasLanded || hasSettlements || hasPricing || docs.show) && (
         <PageTabs>
           <PageTab href={tabHref("lines")} active={tab === "lines"}>
             {t.tabs.lines}
@@ -560,6 +567,15 @@ export default async function VendorInvoiceDetailPage({
           {hasPricing && (
             <PageTab href={tabHref("pricing")} active={tab === "pricing"}>
               {t.tabs.pricing}
+            </PageTab>
+          )}
+          {docs.show && (
+            <PageTab
+              href={tabHref("documents")}
+              active={tab === "documents"}
+              count={docs.count}
+            >
+              {dict.common.tabs.documents}
             </PageTab>
           )}
         </PageTabs>
@@ -697,11 +713,14 @@ export default async function VendorInvoiceDetailPage({
       {/* The vendor's OWN invoice — the scan that belongs beside the
           `vendorRef` transcribed off it. The most-asked-for attachment in the
           app. Renders itself away without `invoices:read`. */}
-      <AttachmentsCard
-        entityType="Invoice"
-        entityId={invoice.id}
-        revalidate={`/invoices/purchases/${invoice.id}`}
-      />
+      {tab === "documents" && (
+        <AttachmentsCard
+          entityType="Invoice"
+          entityId={invoice.id}
+          revalidate={`/invoices/purchases/${invoice.id}`}
+          chrome="bare"
+        />
+      )}
     </Page>
   );
 }

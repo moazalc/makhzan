@@ -13,14 +13,32 @@
  * invented rather than observed. Same for the signature block, which the stock
  * document alone uses. See docs/gaps.md.
  *
- * Scope note: the `@page` rules still live in `app/(print)/layout.tsx` and are
- * A4 for every document. Moving them in here so size can vary per document is
- * what A5 receipts will need — with one size in use it would be a prop nothing
- * ever passes.
+ * Paper size lives HERE, not in `app/(print)/layout.tsx`, because `@page` is
+ * document-scoped: one global rule means every document is A4 forever, and a
+ * receipt printed on A4 is most of a wasted sheet. A print route renders
+ * exactly one sheet, so the sheet is the right thing to declare its own
+ * geometry (spec §6.2).
  */
 
 import { countryName } from "@/lib/countries";
 import type { Locale } from "@/lib/i18n/config";
+
+/**
+ * The sizes a document can be, with the on-screen box that matches each. Full
+ * class strings rather than interpolated fragments — Tailwind scans source
+ * text, so `w-[${x}]` would produce no CSS at all.
+ */
+const SHEETS = {
+  A4: { box: "min-h-[297mm] w-[210mm]", width: "210mm" },
+  A5: { box: "min-h-[210mm] w-[148mm]", width: "148mm" },
+} as const;
+
+export type SheetSize = keyof typeof SHEETS;
+
+/** The on-screen width of a sheet, for chrome that must line up with it. */
+export function sheetWidth(size: SheetSize = "A4") {
+  return SHEETS[size].width;
+}
 
 export type DocumentParty = {
   name: string;
@@ -50,18 +68,29 @@ export type DocumentParty = {
  * that needed `flow`.
  */
 export function DocumentSheet({
+  size = "A4",
   flow,
   children,
 }: {
+  /** Paper size. Drives both the on-screen box and the `@page` rule. */
+  size?: SheetSize;
   flow?: boolean;
   children: React.ReactNode;
 }) {
+  const sheet = SHEETS[size];
   return (
-    <article
-      className={`doc-sheet${flow ? " doc-sheet-flow" : ""} mx-auto flex min-h-[297mm] w-[210mm] flex-col bg-white p-[14mm] text-[10pt] leading-relaxed text-black`}
-    >
-      {children}
-    </article>
+    <>
+      {/* `@page` cannot be scoped to an element, so this is a page-wide
+          declaration that happens to be emitted by the only sheet on the page.
+          A print route that rendered two differently-sized sheets would have
+          them fight — it would also be a document that does not exist. */}
+      <style>{`@page { size: ${size}; margin: 0; }`}</style>
+      <article
+        className={`doc-sheet${flow ? " doc-sheet-flow" : ""} mx-auto flex ${sheet.box} flex-col bg-white p-[14mm] text-[10pt] leading-relaxed text-black`}
+      >
+        {children}
+      </article>
+    </>
   );
 }
 

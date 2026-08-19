@@ -4,7 +4,7 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getPrintableInvoice } from "@/modules/invoices/queries";
 import { InvoiceDocument } from "@/modules/invoices/components/invoice-document";
-import { PrintToolbar } from "@/modules/invoices/components/print-toolbar";
+import { DocumentToolbar } from "@/components/document/document-toolbar";
 
 // Printable vendor bill. Useful as a file copy of a bill we recorded (the
 // vendor's own paperwork is the original — hence the vendor reference, not a
@@ -24,7 +24,10 @@ export default async function VendorInvoicePrintPage({
 
   return (
     <>
-      <PrintToolbar backHref={`/invoices/purchases/${id}`} />
+      <DocumentToolbar
+        backHref={`/invoices/purchases/${id}`}
+        labels={{ back: dict.invoices.print.back, print: dict.invoices.print.print }}
+      />
       <InvoiceDocument
         invoice={data.invoice}
         org={data.org}

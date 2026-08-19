@@ -4,6 +4,7 @@ import {
   PartyBlock,
 } from "@/components/document/document-sheet";
 import { DocumentFooter } from "@/components/document/document-footer";
+import { SignatureBlock } from "@/components/document/signature-block";
 import { DocumentHeader } from "@/components/document/document-header";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
@@ -123,23 +124,17 @@ export function StockDocument({
       )}
 
       {/* ── Signature ──────────────────────────────────────────────── */}
-      <section className="mt-16 flex gap-12 break-inside-avoid">
-        <SignatureLine label={t.receivedBy} />
-        <SignatureLine label={t.signature} />
-        <SignatureLine label={t.date} />
-      </section>
+      {/* The stamp goes over "signature", the issuer's line. Not over
+          "received by": that one is the counterparty's, and pre-stamping it
+          would forge the very thing this document exists to prove. */}
+      <SignatureBlock
+        lines={[t.receivedBy, t.signature, t.date]}
+        stampOn={t.signature}
+      />
 
       <DocumentFooter org={org} />
     </DocumentSheet>
   );
 }
 
-function SignatureLine({ label }: { label: string }) {
-  return (
-    <div className="flex-1">
-      <div className="h-8 border-b border-black" />
-      <p className="pt-1 text-[8pt] uppercase tracking-wider text-neutral-500">{label}</p>
-    </div>
-  );
-}
 

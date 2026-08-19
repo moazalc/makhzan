@@ -205,15 +205,22 @@ export function OrderBuilder({
   // One request per (customer, picker page), not one per row. Keyed by product
   // id; a product absent from the map has never been sold to them. `undefined`
   // for the whole map means "no customer yet", which renders no icon at all.
-  const [priceHistory, setPriceHistory] = useState<
-    Record<string, PriceHistoryEntry[]> | undefined
-  >(undefined);
+  //
+  // Held WITH the request it answers rather than cleared on the way in.
+  // Clearing it synchronously inside the effect is a setState-in-effect, and it
+  // cascades a second render every time the picker page changes. Comparing keys
+  // instead means a stale response — the previous party's prices, or an earlier
+  // page's — simply never matches and is ignored. That is the same guarantee
+  // the `active` flag gives, without the extra render.
+  const [history, setHistory] = useState<{
+    key: string;
+    data: Record<string, PriceHistoryEntry[]>;
+  } | null>(null);
   const pageIds = useMemo(() => products.map((p) => p.id).join(","), [products]);
+  const historyKey = `${customerId ?? ""}|${pageIds}`;
+  const priceHistory = history?.key === historyKey ? history.data : undefined;
   useEffect(() => {
-    if (!customerId || !pageIds) {
-      setPriceHistory(undefined);
-      return;
-    }
+    if (!customerId || !pageIds) return;
     let active = true;
     getPriceHistoryAction({
       partyId: customerId,
@@ -221,17 +228,17 @@ export function OrderBuilder({
       direction: "SALE",
     })
       .then((h) => {
-        if (active) setPriceHistory(h);
+        if (active) setHistory({ key: historyKey, data: h });
       })
       .catch(() => {
         // Informational only — a failed lookup hides the icon, it never blocks
         // the order.
-        if (active) setPriceHistory(undefined);
+        if (active) setHistory(null);
       });
     return () => {
       active = false;
     };
-  }, [customerId, pageIds]);
+  }, [customerId, pageIds, historyKey]);
 
   const historyLabels = {
     trigger: t.priceHistoryInfo,

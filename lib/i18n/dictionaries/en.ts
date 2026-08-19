@@ -28,6 +28,16 @@ const en = {
     archiveBody:
       "It stays on past documents and in reports, but is hidden from lists and can no longer be picked for new ones. You can restore it later.",
     menu: "Menu",
+    // Shared tab names. The Documents tab is deliberately called the same thing
+    // on every page that has one — the registry in lib/attachments/entities.ts
+    // names each entity's files precisely ("Photos", "Receipt", "Shipping
+    // documents") and that precision is right for a card title, but a tab is a
+    // landmark: it is worth more sitting in the same place under the same word
+    // everywhere than being individually well named.
+    tabs: {
+      details: "Details",
+      documents: "Documents",
+    },
     collapseSidebar: "Collapse sidebar",
     expandSidebar: "Expand sidebar",
     // Shortcut under a payment dialog's amount input — puts the whole
@@ -2302,8 +2312,14 @@ const en = {
     empty: "No files yet.",
     primary: "Main",
     setPrimary: "Set as main photo",
-    upload: "Attach",
+    upload: "Upload",
     preparing: "Preparing…",
+    // The picker: a drop zone with one prominent button, rather than the
+    // browser's native file input — whose "Browse…" is unstyled chrome nobody
+    // reads as the way in.
+    browse: "Browse…",
+    dropHint: "Drag a file here, or",
+    remove: "Remove this file",
     fields: {
       file: "File",
       caption: "Description",

@@ -37,7 +37,7 @@ const count = (max: number) =>
 const marginPct = z
   .string()
   .trim()
-  .regex(/^-?d{1,3}(.d{1,3})?$/, "INVALID_NUMBER");
+  .regex(/^-?\d{1,3}(\.\d{1,3})?$/, "INVALID_NUMBER");
 
 export const LOCALES = ["ar", "en"] as const;
 export const THEMES = ["light", "dark"] as const;

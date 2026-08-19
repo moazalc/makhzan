@@ -4,7 +4,7 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getPrintableDelivery } from "@/modules/invoices/queries";
 import { StockDocument } from "@/modules/invoices/components/stock-document";
-import { PrintToolbar } from "@/modules/invoices/components/print-toolbar";
+import { DocumentToolbar } from "@/components/document/document-toolbar";
 
 // The إذن تسليم. Back-links to the invoice, since a delivery has no screen of
 // its own — it's reached through the invoice it fulfils.
@@ -23,7 +23,10 @@ export default async function DeliveryPrintPage({
 
   return (
     <>
-      <PrintToolbar backHref={`/invoices/${data.invoiceId}`} />
+      <DocumentToolbar
+        backHref={`/invoices/${data.invoiceId}`}
+        labels={{ back: dict.invoices.print.back, print: dict.invoices.print.print }}
+      />
       <StockDocument doc={data.doc} org={data.org} locale={locale} dict={dict} />
     </>
   );

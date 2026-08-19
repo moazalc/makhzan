@@ -4,7 +4,7 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getPrintableReceipt } from "@/modules/invoices/queries";
 import { StockDocument } from "@/modules/invoices/components/stock-document";
-import { PrintToolbar } from "@/modules/invoices/components/print-toolbar";
+import { DocumentToolbar } from "@/components/document/document-toolbar";
 
 // The goods receipt note — the inbound mirror of the delivery note, rendered by
 // the same component.
@@ -23,7 +23,10 @@ export default async function ReceiptPrintPage({
 
   return (
     <>
-      <PrintToolbar backHref={`/invoices/purchases/receipts/${id}`} />
+      <DocumentToolbar
+        backHref={`/invoices/purchases/receipts/${id}`}
+        labels={{ back: dict.invoices.print.back, print: dict.invoices.print.print }}
+      />
       <StockDocument doc={data.doc} org={data.org} locale={locale} dict={dict} />
     </>
   );

@@ -21,7 +21,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmAction } from "@/components/ui/confirm-action";
-import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import {
+  Page,
+  PageHeader,
+  PageRef,
+  PageTab,
+  PageTabs,
+} from "@/components/layout/page";
 import {
   DetailColumns,
   DetailGrid,
@@ -34,14 +40,20 @@ import {
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
 import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
+import { getAttachmentsTab } from "@/modules/attachments/tab";
 
 export default async function ProductDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  // Only read for `?tab=`. The page was already dynamic (it resolves a user),
+  // so this does not change how it renders.
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await guardPage("products:read");
   const { id } = await params;
+  const raw = await searchParams;
   const record = await getProductById(id);
   if (!record) notFound();
   const baseCurrency = await getBaseCurrency();
@@ -50,6 +62,13 @@ export default async function ProductDetailPage({
   const canEdit = can(user, "products:update");
   const canArchive = can(user, "products:archive");
   const canReadStock = can(user, "stock:read");
+
+  // Photos get a tab of their own rather than a card below the fold. The bar is
+  // suppressed entirely when there is no second tab to reach — for a viewer who
+  // can neither see a photo nor add one, a lone "Details" tab would be a
+  // control that does nothing, and the page reads exactly as it did before.
+  const docs = await getAttachmentsTab("Product", id);
+  const tab = raw.tab === "documents" && docs.show ? "documents" : "details";
 
   // Per-warehouse stock breakdown (only when the viewer may read stock).
   const stock = canReadStock ? await getProductStock(id) : null;
@@ -177,6 +196,22 @@ export default async function ProductDetailPage({
         />
       </SummaryStrip>
 
+      {docs.show && (
+        <PageTabs>
+          <PageTab href={`/products/${record.id}`} active={tab === "details"}>
+            {dict.common.tabs.details}
+          </PageTab>
+          <PageTab
+            href={`/products/${record.id}?tab=documents`}
+            active={tab === "documents"}
+            count={docs.count}
+          >
+            {dict.common.tabs.documents}
+          </PageTab>
+        </PageTabs>
+      )}
+
+      {tab === "details" && (
       <DetailColumns
         main={
           <>
@@ -307,14 +342,18 @@ export default async function ProductDetailPage({
           </>
         }
       />
+      )}
 
       {/* Photos of the part, the box and the label. Renders itself away for a
           viewer without `products:read`. */}
-      <AttachmentsCard
-        entityType="Product"
-        entityId={record.id}
-        revalidate={`/products/${record.id}`}
-      />
+      {tab === "documents" && (
+        <AttachmentsCard
+          entityType="Product"
+          entityId={record.id}
+          revalidate={`/products/${record.id}`}
+          chrome="bare"
+        />
+      )}
     </Page>
   );
 }

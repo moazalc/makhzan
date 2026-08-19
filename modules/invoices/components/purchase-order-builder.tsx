@@ -176,15 +176,22 @@ export function PurchaseOrderBuilder({
   // Scoped to the vendor, mirroring the sales side: what a different supplier
   // wanted for the same part is a different question. One request per (vendor,
   // picker page). See OrderBuilder for the full note.
-  const [priceHistory, setPriceHistory] = useState<
-    Record<string, PriceHistoryEntry[]> | undefined
-  >(undefined);
+  //
+  // Held WITH the request it answers rather than cleared on the way in.
+  // Clearing it synchronously inside the effect is a setState-in-effect, and it
+  // cascades a second render every time the picker page changes. Comparing keys
+  // instead means a stale response — the previous party's prices, or an earlier
+  // page's — simply never matches and is ignored. That is the same guarantee
+  // the `active` flag gives, without the extra render.
+  const [history, setHistory] = useState<{
+    key: string;
+    data: Record<string, PriceHistoryEntry[]>;
+  } | null>(null);
   const pageIds = useMemo(() => products.map((p) => p.id).join(","), [products]);
+  const historyKey = `${vendorId ?? ""}|${pageIds}`;
+  const priceHistory = history?.key === historyKey ? history.data : undefined;
   useEffect(() => {
-    if (!vendorId || !pageIds) {
-      setPriceHistory(undefined);
-      return;
-    }
+    if (!vendorId || !pageIds) return;
     let active = true;
     getPriceHistoryAction({
       partyId: vendorId,
@@ -192,15 +199,15 @@ export function PurchaseOrderBuilder({
       direction: "PURCHASE",
     })
       .then((h) => {
-        if (active) setPriceHistory(h);
+        if (active) setHistory({ key: historyKey, data: h });
       })
       .catch(() => {
-        if (active) setPriceHistory(undefined);
+        if (active) setHistory(null);
       });
     return () => {
       active = false;
     };
-  }, [vendorId, pageIds]);
+  }, [vendorId, pageIds, historyKey]);
 
   const historyLabels = {
     trigger: t.priceHistoryInfo,

@@ -7,8 +7,10 @@
 > **Phase 3.5 (money & currency) shipped 2026-07-31** — it supersedes the
 > per-product-currency decision in `architecture.md` §12 (see the new §20) and
 > fixed a live inventory-costing bug. **Phase 4 (the document layer) is in
-> progress: §6.3 (file storage, attachments, branding) shipped 2026-08-18;
-> §6.2, §6.4 and §6.5 remain.**
+> progress: §6.3 shipped 2026-08-18, then §6.3.4 (attachments as a tab) and
+> §6.3.5 (branding on paper, `@page` per document, orphan sweep) on 2026-08-19.
+> §6.2 is six primitives of eight by design; §6.4 (docs 2, 3, 5), §6.5 and
+> §6.3.3 items 1, 3 and 4 remain.**
 >
 > `docs/architecture.md` remains the record of *what has been built and why*.
 > **This file is the record of what to build next.** When a phase here ships,
@@ -1677,7 +1679,7 @@ app could hold.
 | File serving | `app/api/files/[id]/route.ts` (by row id), `app/api/files/org/[slot]/route.ts` (branding) |
 | Branding | `Organization.logoPath` + `stampPath`, `getBrandingPaths`/`updateBranding`/`clearBranding` in `modules/organization/service.ts`, `components/branding-card.tsx`, wired into `/settings/company` |
 | Audit vocabulary | `attachment.upload` / `.delete` / `.set-primary`, `organization.branding.update` |
-| Wired onto | third-party, product, sale invoice, purchase invoice, landed cost, expense detail pages |
+| Wired onto | third-party, product, sale invoice, purchase invoice, landed cost, expense detail pages — as a bottom-of-page card until 2026-08-19, as a tab since (§6.3.4) |
 | i18n | `dict.attachments.*`, `dict.organization.branding.*`, `dict.common.delete` in both dictionaries |
 | Deployment | `./storage:/app/storage` bind in `docker-compose.yml`, `STORAGE_ROOT`, `DEPLOY.md` step 2, `docs/storage-setup.md` |
 | Tests | `tests/storage/storage.test.ts`, `tests/attachments/attachments.test.ts`, storage root forced in `tests/env.ts` — suite now **610 tests, ~19 s** |
@@ -1816,10 +1818,15 @@ entities deliberately left out.
 | Line models (`InvoiceLine`, `OrderLine`, `DeliveryLine`, `ReceiptLine`, `PaymentAllocation`, `LandedCostLine`, `LandedCostPayment`) | ❌ | — | Attach at the document, never the line. A per-line upload control is a UI to regret. |
 | `User`, `Role`, `Permission`, `AppSettings`, `DocumentSequence`, `UserPreference`, `ExchangeRate`, `AuditLog`, `Session`, `Account`, `Verification`, `ProductCategory`, `ExpenseCategory`, `StockLevel`, `CreditBalance`, `CreditEntry` | ❌ | — | No. (`User.image` exists from Better Auth and is still unused.) |
 
-Registering an entity is one entry in `lib/attachments/entities.ts`; wiring it to
-a page is one `<AttachmentsCard entityType=… entityId=… revalidate=… />`. The
-eight registered-but-unwired rows are each a one-line change on the day someone
-asks.
+Registering an entity is one entry in `lib/attachments/entities.ts`. Wiring it to
+a page was one `<AttachmentsCard …/>` until 2026-08-19, when the card moved onto
+a tab (§6.3.4); it is now three small pieces — `getAttachmentsTab()` for whether
+the tab exists, a `<PageTab>` in the page's bar, and the card itself with
+`chrome="bare"`.
+
+Nine of the fourteen registered entities are still unwired. Eight are that same
+small change on the day someone asks; the ninth is `Delivery`, which has no
+detail page to put a tab on (§6.3.3 item 3).
 
 #### 6.3.3 Carried into the rest of Phase 4
 
@@ -1829,10 +1836,9 @@ asks.
    parent delete commands means touching invoices and banking, which is Phase 6
    territory — it was deliberately not done in passing. Do it before this holds
    much real data. `removeStoredFiles(paths)` is the post-commit half.
-2. **No orphan sweep.** Nothing reconciles files on disk against rows in the
-   table. A script comparing the two, run from the runbook, is the cheap
-   version; it is worth having before the first restore drill that includes
-   storage.
+2. ~~**No orphan sweep.**~~ ✅ DONE 2026-08-19 — `pnpm storage:sweep`
+   (`prisma/storage-sweep.ts`), reporting both drift directions and deleting
+   only files that have no row. Runbook §1.6, and step 5 of the restore drill.
 3. **`Delivery` has no detail page** under `app/(app)` — only create and print —
    so the signed delivery note currently goes on the invoice. The registry entry
    is ready for the page.
@@ -1840,9 +1846,108 @@ asks.
    detail gallery honours it; the list column would need one extra query per
    page of rows (`entityType`/`entityId` `IN` the page's ids). Deliberately not
    denormalized onto `Product` — one source of truth beats one saved query.
-5. **`document-header.tsx` and `signature-block.tsx` (§6.2) must read
-   `logoPath`/`stampPath`.** The columns and the serving route exist; the
-   document primitives that consume them do not yet.
+5. ~~**`document-header.tsx` and `signature-block.tsx` (§6.2) must read
+   `logoPath`/`stampPath`.**~~ ✅ DONE 2026-08-19 (§6.3.5). The logo prints on
+   every document and shows in the topbar; `signature-block.tsx` was written and
+   prints the stamp over the issuer's line.
+
+#### 6.3.4 Attachments as a tab  ✅ DONE (2026-08-19)
+
+The card shipped at the BOTTOM of six detail pages, under everything else. That
+is the one place a document folder is never looked for: on a purchase invoice it
+sat below the line table, the landed-cost breakdown and the payment list, which
+is a scroll nobody performs to check whether the vendor's PDF is attached.
+
+**What changed:**
+
+| Item | Files |
+|---|---|
+| Tab predicate | `modules/attachments/tab.ts` — `getAttachmentsTab()`, mirroring the card's two `return null` conditions so a tab never opens onto a blank panel |
+| Card chrome | `chrome?: "card" \| "bare"` on `attachments-card.tsx`; every page passes `bare`, because the tab already carries the title |
+| Count badge | `count?: number` on `PageTab` (`components/layout/page.tsx`) |
+| Picker rebuilt | `attachment-uploader.tsx` — drop zone, primary-coloured Browse, removable file chip, Upload disabled until a file is picked |
+| Tab bars added | `products/[id]`, `banking/expenses/[id]`, `landed-costs/[id]` gained `Details \| Documents`; the other three gained a tab in their existing bar |
+| i18n | `common.tabs.{details,documents}`, `attachments.{browse,dropHint,remove}`; `attachments.upload` "Attach" → "Upload" |
+
+**Findings:**
+
+1. **The tab label is deliberately NOT the registry label.** `entities.ts` names
+   each entity's files precisely — "Photos", "Receipt", "Shipping documents" —
+   and that precision is right for a card title. A tab is a landmark: it is
+   worth more sitting in the same place under the same word on every page than
+   being individually well named. Hence one `common.tabs.documents`.
+2. **A tab must not exist where the card would have rendered nothing.** The card
+   returns null twice (no read permission; nothing to show and no write
+   permission), so the page has to reproduce both tests before drawing the tab —
+   which is why `getAttachmentsTab` fetches a count it also uses for the badge.
+   The permission check has to come first: `countAttachments` enforces and
+   THROWS, so checking it second would 500 the page for the very viewer the tab
+   is being hidden from.
+3. **An unsatisfiable `?tab=` falls through to the default**, the same idiom the
+   invoice pages already used for `?tab=payments` — no redirect, no `notFound`,
+   and the URL stays shareable.
+4. **The native file input was the whole alignment bug.** The old row put two
+   `Field`s and a Button in one `items-end` flex row, but only the file Field
+   carried a hint, so the two inputs sat a hint's height apart and the button
+   aligned to neither — there was a `sm:mb-px` nudge in the source trying to
+   compensate. Splitting the picker from the caption fixes it by construction.
+   The real `<input type="file">` is still there, still named `file`, just
+   `sr-only`, so `FormData` never noticed.
+5. **Tab links were dropping `?cur=base`.** Pre-existing on both invoice pages,
+   but harmless while tabs were rarely switched. Documents makes the trip
+   routine, so the toggle is now carried across.
+
+#### 6.3.5 Branding on paper, and the §6.2 loose ends  ✅ DONE (2026-08-19)
+
+Closes four of the "still open" criteria and §6.3.3 item 2. The theme is that
+the branding infrastructure had been complete since 18 Aug and *visible
+nowhere*: an org could upload a logo and a stamp, see them in the settings
+preview, and still print unbranded paper.
+
+| Item | Files |
+|---|---|
+| Paper size per document | `document-sheet.tsx` — `size?: "A4" \| "A5"`, emits its own `@page`; removed from `app/(print)/layout.tsx` |
+| Toolbar consolidated | four print pages moved to `DocumentToolbar`; `modules/invoices/components/print-toolbar.tsx` deleted; toolbar takes `size` so it matches its sheet |
+| Logo on documents | `document-header.tsx` reads `getBrandingPaths()` itself and renders `/api/files/org/logo` |
+| Logo in the topbar | `components/layout/topbar.tsx` takes `logo?: boolean`, fed from `app/(app)/layout.tsx` |
+| Stamp on paper | new `components/document/signature-block.tsx`; `stock-document.tsx` refactored onto it |
+| Orphan sweep | `prisma/storage-sweep.ts`, `pnpm storage:sweep [--delete]`, runbook §1.6 + drill step 5 |
+| Lint | the two `set-state-in-effect` errors cleared (see the note under "Phase 4 done when") |
+
+**Findings:**
+
+1. **`@page` cannot be scoped to an element, so the sheet emits it.** A print
+   route renders exactly one sheet, which makes the sheet the only honest owner
+   of the page geometry. The alternative — a `size` prop threaded from the route
+   down to a global rule in the layout — is the same coupling with an extra hop.
+   A route rendering two differently-sized sheets would break this, and is not a
+   document that exists.
+2. **`line-items-table` and `totals-block` were NOT extracted, again.** The
+   invoice's line table and the stock document's disagree on their columns and
+   one carries no money at all, so a "generic" table pulled from those two is an
+   interface invented rather than observed. The signature block was extracted
+   *because it gained a second reason to exist* — the stamp — not because a
+   second caller appeared. Extract the other two when the payment receipt (§6.4
+   doc 2) makes a third caller with a real vote.
+3. **The document components read branding themselves rather than taking it as
+   a prop.** `getBrandingPaths()` is `cache()`d and deliberately unenforced
+   (§6.3 finding 10), so the alternative was threading two paths through every
+   print route and document component for a decision none of them make. The
+   topbar is the exception and takes a boolean, because it is a client
+   component and the path is a value it would never read.
+4. **The stamp goes over the ISSUER's signature line, never the
+   counterparty's.** `SignatureBlock` takes `stampOn` and prints nothing without
+   it. Pre-stamping the customer's line on a delivery note would forge exactly
+   the thing the document exists to prove — the failure mode here is legal, not
+   cosmetic.
+5. **`print-color-adjust: exact` is not optional on the logo and stamp.**
+   Browsers drop background graphics in their default ink-saving print mode, and
+   a document that comes out unbranded is the whole failure this section fixes.
+6. **The sweep is read-only by default and can never delete a row.** The two
+   drift directions are not the same severity: a file with no row is clutter, a
+   row with no file is a broken financial record whose only fix is a restore.
+   Conflating them behind one `--fix` flag is how a restore-in-progress becomes
+   a data-loss incident.
 
 ### 6.4 Documents to add
 
@@ -1890,21 +1995,37 @@ email (Phase 5). Implementation when that day comes:
 work on the six wired pages, a denied download returns 403 and a denied upload
 writes a `FORBIDDEN` audit row, and the suite covers both.
 
-*Still open:*
+*Closed 2026-08-19 (§6.3.5):* ~~`@page` moved into `DocumentSheet`, so paper
+size is per-document and A5 is reachable~~; ~~`DocumentToolbar` adopted by all
+four original print pages and `print-toolbar.tsx` deleted~~; ~~the logo prints
+on every document and shows in the topbar, and the stamp prints in the new
+`signature-block.tsx`~~; ~~`eslint` clean (0 errors)~~; ~~the orphan sweep
+(§6.3.3 item 2) ships as `pnpm storage:sweep`, wired into the restore drill~~.
 
-- the four existing print pages render identically on the new primitives (§6.2);
-- the logo appears **on documents** and in the topbar, and the stamp appears in
-  the signature block — the columns exist, the primitives that read them do not;
-- documents 1–5 in §6.4 ship;
-- A5 receipts print on A5;
-- both `ar` and `en` verified in an actual print preview;
-- `next build` + `eslint` clean.
+*Still open (re-verified against the code 2026-08-19):*
 
-**Note on `eslint` clean:** two pre-existing `react-hooks/set-state-in-effect`
-errors sit in `modules/invoices/components/{order-builder,purchase-order-builder}.tsx`
-and predate this phase. They are not §6.3's to fix, but they do mean the
-criterion above is currently false for reasons unrelated to the document layer —
-worth clearing before Phase 4 is called done rather than discovering them then.
+- **§6.2 primitives: six of eight exist.** `line-items-table` and `totals-block`
+  are still not written, and deliberately so — see §6.3.5 finding 2. Write them
+  when the payment receipt gives them a third caller, not before;
+- **§6.4: doc 1 (statement) shipped 2026-08-09; doc 4 (goods receipt note) was
+  never Phase 4 work** — all four original print pages date to 2026-07-22.
+  Docs 2 (payment receipt), 3 (purchase order) and 5 (payslip) remain. Doc 2 is
+  the one that will exercise A5 and the two missing primitives at once;
+- A5 receipts print on A5 — `DocumentSheet size="A5"` exists and is wired, but
+  no document passes it yet, so it is untested on paper;
+- both `ar` and `en` verified in an actual print preview — still needs a human
+  at a print dialog, and now needs one with a logo and stamp uploaded;
+- §6.3.3 items 1, 3 and 4 (cascade delete, Delivery detail page, product
+  thumbnail).
+
+**Note on `eslint` clean:** ✅ resolved 2026-08-19. The two long-standing
+`react-hooks/set-state-in-effect` errors in
+`modules/invoices/components/{order-builder,purchase-order-builder}.tsx` were
+both the same shape — a price-history lookup clearing its own state
+synchronously on the way into the effect. Fixed by holding the result WITH the
+key of the request that produced it (`{ key, data }`) and deriving the visible
+value from a key comparison, so a stale response is ignored rather than
+prevented. Four `no-unused-vars` warnings remain and are not errors.
 
 ---
 

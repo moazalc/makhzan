@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { getTheme } from "@/lib/theme/theme";
 import { getSidebarState } from "@/lib/nav/sidebar";
+import { getBrandingPaths } from "@/modules/organization/service";
 import { Topbar } from "@/components/layout/topbar";
 import { Sidebar } from "@/components/layout/sidebar";
 import { NavProvider } from "@/components/layout/nav-state";
@@ -21,9 +22,10 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  const [theme, sidebarState] = await Promise.all([
+  const [theme, sidebarState, branding] = await Promise.all([
     getTheme(),
     getSidebarState(),
+    getBrandingPaths(),
   ]);
   const account = { name: user.name, email: user.email };
   // Serializable access snapshot for the client nav (Sets don't cross the RSC
@@ -40,7 +42,7 @@ export default async function AppLayout({
     <Suspense>
       <NavProvider initialState={sidebarState}>
         <div className="flex min-h-0 flex-1 flex-col">
-          <Topbar user={account} access={access} theme={theme} />
+          <Topbar user={account} access={access} theme={theme} logo={!!branding.logo} />
           <div className="flex min-h-0 flex-1 overflow-hidden">
             <Sidebar access={access} />
             <main className="flex-1 overflow-auto p-4 sm:p-6">{children}</main>

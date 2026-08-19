@@ -26,6 +26,10 @@ const ar: Dictionary = {
     archiveBody:
       "سيبقى في المستندات السابقة والتقارير، لكنه سيُخفى من القوائم ولن يمكن اختياره في مستندات جديدة. يمكنك استعادته لاحقًا.",
     menu: "القائمة",
+    tabs: {
+      details: "التفاصيل",
+      documents: "المستندات",
+    },
     collapseSidebar: "طي القائمة الجانبية",
     expandSidebar: "توسيع القائمة الجانبية",
     fullAmount: "المبلغ بالكامل",
@@ -2282,8 +2286,11 @@ const ar: Dictionary = {
     empty: "لا توجد ملفات بعد.",
     primary: "رئيسية",
     setPrimary: "تعيين كصورة رئيسية",
-    upload: "إرفاق",
+    upload: "رفع",
     preparing: "جارٍ التجهيز…",
+    browse: "استعراض…",
+    dropHint: "اسحب ملفًا هنا، أو",
+    remove: "إزالة هذا الملف",
     fields: {
       file: "الملف",
       caption: "الوصف",

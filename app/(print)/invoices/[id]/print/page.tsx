@@ -4,7 +4,7 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getPrintableInvoice } from "@/modules/invoices/queries";
 import { InvoiceDocument } from "@/modules/invoices/components/invoice-document";
-import { PrintToolbar } from "@/modules/invoices/components/print-toolbar";
+import { DocumentToolbar } from "@/components/document/document-toolbar";
 
 // Printable customer invoice. The vendor-bill page renders the same document
 // with the same component; only the direction guard and back-link differ.
@@ -23,7 +23,10 @@ export default async function InvoicePrintPage({
 
   return (
     <>
-      <PrintToolbar backHref={`/invoices/${id}`} />
+      <DocumentToolbar
+        backHref={`/invoices/${id}`}
+        labels={{ back: dict.invoices.print.back, print: dict.invoices.print.print }}
+      />
       <InvoiceDocument
         invoice={data.invoice}
         org={data.org}

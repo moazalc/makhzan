@@ -12,10 +12,14 @@ export default async function PrintLayout({ children }: { children: React.ReactN
 
   return (
     <>
-      {/* Paper geometry + a screen-only preview backdrop. Kept here rather than
-          in globals.css so nothing in the app pays for it. */}
+      {/* The screen-only preview backdrop and the print behaviour shared by
+          every document. Kept here rather than in globals.css so nothing in the
+          app pays for it.
+
+          `@page` is deliberately NOT here: paper size belongs to the document,
+          not to the shell around it, so `DocumentSheet` declares its own (§6.2).
+          That is what lets a receipt be A5 while an invoice stays A4. */}
       <style>{`
-        @page { size: A4; margin: 0; }
         @media screen {
           .print-root { background: #71717a1a; padding: 2rem 1rem; min-height: 100%; }
           .doc-sheet { box-shadow: 0 2px 16px rgb(0 0 0 / 0.18); }

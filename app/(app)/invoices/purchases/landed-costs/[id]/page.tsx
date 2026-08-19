@@ -12,12 +12,19 @@ import { PayLandedCostDialog } from "@/modules/invoices/components/pay-landed-co
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
-import { Page, PageHeader, PageRef } from "@/components/layout/page";
+import {
+  Page,
+  PageHeader,
+  PageRef,
+  PageTab,
+  PageTabs,
+} from "@/components/layout/page";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
 import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
+import { getAttachmentsTab } from "@/modules/attachments/tab";
 
 // The landed-cost detail page — the missing piece, and the more important half
 // of §3.5.8. Before Phase 3.5 there was no `[costId]/page.tsx` at all: you could
@@ -28,15 +35,26 @@ import { AttachmentsCard } from "@/modules/attachments/components/attachments-ca
 // purchase and which vendor was it.
 export default async function LandedCostDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  // Only read for `?tab=`; the page already resolves a user, so it was dynamic
+  // either way.
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await guardPage("invoices:read");
   const { id } = await params;
+  const raw = await searchParams;
   const doc = await getLandedCostById(id);
   if (!doc) notFound();
 
   const canUpdate = can(await getCurrentUser(), "invoices:update");
+
+  // A shipment is nearly made of paper — the customs declaration and the bill of
+  // lading are the reason this page gets opened — so they get a tab instead of a
+  // card under two tables.
+  const docs = await getAttachmentsTab("LandedCost", id);
+  const tab = raw.tab === "documents" && docs.show ? "documents" : "details";
 
   // Paying belongs here as much as on the invoice: this page already answers
   // "has it been paid", and being told "no" with no way to act on it is what
@@ -140,6 +158,27 @@ export default async function LandedCostDetailPage({
       </SummaryStrip>
       <p className="text-xs text-muted-foreground">{t.totalIsBase}</p>
 
+      {docs.show && (
+        <PageTabs>
+          <PageTab
+            href={`/invoices/purchases/landed-costs/${doc.id}`}
+            active={tab === "details"}
+          >
+            {dict.common.tabs.details}
+          </PageTab>
+          <PageTab
+            href={`/invoices/purchases/landed-costs/${doc.id}?tab=documents`}
+            active={tab === "documents"}
+            count={docs.count}
+          >
+            {dict.common.tabs.documents}
+          </PageTab>
+        </PageTabs>
+      )}
+
+      {tab === "details" && (
+        <>
+
       {/* The cost lines broken out: freight $200 @ 9.4 = 1,880 LYD, customs
           1,500 LYD @ 1. Both halves shown, because the agreed number and the
           booked number are different facts and either can be the one queried. */}
@@ -230,15 +269,20 @@ export default async function LandedCostDetailPage({
       </section>
 
       {doc.note && <p className="text-sm text-muted-foreground">{doc.note}</p>}
+        </>
+      )}
 
       {/* Customs declaration, bill of lading, the freight and clearing bills.
           A shipment's document folder had nowhere else to live. Renders itself
           away without `invoices:read`. */}
-      <AttachmentsCard
-        entityType="LandedCost"
-        entityId={doc.id}
-        revalidate={`/invoices/purchases/landed-costs/${doc.id}`}
-      />
+      {tab === "documents" && (
+        <AttachmentsCard
+          entityType="LandedCost"
+          entityId={doc.id}
+          revalidate={`/invoices/purchases/landed-costs/${doc.id}`}
+          chrome="bare"
+        />
+      )}
     </Page>
   );
 }

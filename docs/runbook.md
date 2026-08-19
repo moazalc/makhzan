@@ -88,6 +88,32 @@ Every run already does the checksum and a `pg_restore --list` verification
 before promoting the file. **That is not the same as proving it restores** — for
 that, do the drill (§2.2).
 
+### 1.6 Reconciling files against the database
+
+The `Attachment` table and the bytes under `STORAGE_ROOT` are two stores, and a
+backup is only correct if they came from the same moment. This reports the drift
+between them, in both directions:
+
+```bash
+docker compose --env-file .env.production exec app pnpm storage:sweep
+```
+
+Read-only by default. Two findings, and they are not the same severity:
+
+- **Rows with a missing file** — the serious one. Each is a download that 404s,
+  which is how somebody discovers during an audit that a customs declaration is
+  gone. The script will never delete these: the row is the only record the file
+  ever existed. Fix by restoring the storage tar taken alongside that database
+  dump (§2.1) — not by tidying the rows away.
+- **Files with no row** — clutter. A rollback that lost its cleanup, or a parent
+  record deleted while `deleteAttachmentsFor` is still unwired (spec §6.3.3).
+  Harmless, but it grows. Remove them with `pnpm storage:sweep --delete`, which
+  only ever touches files in this category.
+
+**Run it as part of the drill (§2.2)**, before declaring the restore good. A
+database that came back without its files is a broken financial record, and this
+is the only check that says so.
+
 ---
 
 ## 2. Restore
@@ -107,10 +133,14 @@ docker compose --env-file .env.production stop app studio
 # 3. Confirm the schema matches the code before letting users back in.
 docker compose --env-file .env.production run --rm migrate pnpm exec prisma migrate status
 
-# 4. Restore file storage if the incident touched it.
+# 4. Restore file storage if the incident touched it. Use the tar from the SAME
+#    run as the dump — mismatched halves are a broken financial record.
 tar -xzf /backups/makhzan/daily/storage-<stamp>.tar.gz -C /opt/makhzan
 
-# 5. Back up.
+# 5. Prove the two halves agree before users see them (§1.6).
+docker compose --env-file .env.production run --rm app pnpm storage:sweep
+
+# 6. Back up.
 docker compose --env-file .env.production start app studio
 ```
 

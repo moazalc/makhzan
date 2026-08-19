@@ -43,6 +43,7 @@ import {
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
 import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
+import { getAttachmentsTab } from "@/modules/attachments/tab";
 
 const n = (d: { toString(): string }) => Number(d.toString());
 
@@ -54,7 +55,7 @@ const LINE_PAGE_SIZES = [10, 20, 50] as const;
  * scrolled out of sight. They're one screen each now, addressed by `?tab=`, so
  * a tab is shareable and survives a reload. Mirrors the vendor invoice page.
  */
-type Tab = "lines" | "payments";
+type Tab = "lines" | "payments" | "documents";
 
 export default async function InvoiceDetailPage({
   params,
@@ -188,13 +189,25 @@ export default async function InvoiceDetailPage({
   const dateFmt = (d: Date) =>
     new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
 
-  // The tab bar only exists when there is a second tab to go to — on a plain
-  // unpaid invoice the page is just its line list, and a lone tab would be a
-  // control that does nothing.
+  // The tab bar only exists when there is a second tab to go to, and each tab
+  // only when it has something behind it. In practice anyone with
+  // `invoices:update` now always sees at least `Items | Documents`, because they
+  // can always add a file; a read-only viewer looking at a settlement-free
+  // invoice with no files still gets no bar at all.
   const hasSettlements = invoice.allocations.length > 0 || invoice.creditNotes.length > 0;
+  const docs = await getAttachmentsTab("Invoice", invoice.id);
   const rawTab = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
-  const tab: Tab = rawTab === "payments" && hasSettlements ? "payments" : "lines";
-  const tabHref = (next: Tab) => `/invoices/${invoice.id}?tab=${next}`;
+  const tab: Tab =
+    rawTab === "payments" && hasSettlements
+      ? "payments"
+      : rawTab === "documents" && docs.show
+        ? "documents"
+        : "lines";
+  // Carries the currency toggle across a tab switch. Without this, opening
+  // Documents and coming back silently drops the reader out of the base-currency
+  // view they had chosen — which matters now that switching tabs is routine.
+  const tabHref = (next: Tab) =>
+    `/invoices/${invoice.id}?tab=${next}${sp.cur === "base" ? "&cur=base" : ""}`;
 
   // Settled-ness is read off the document-currency figure in both views: it is
   // the same fact either way, and `Decimal.isZero()` beats comparing a float.
@@ -466,14 +479,25 @@ export default async function InvoiceDetailPage({
         {invoice.note && <p className="text-sm text-muted-foreground">{invoice.note}</p>}
       </div>
 
-      {hasSettlements && (
+      {(hasSettlements || docs.show) && (
         <PageTabs>
           <PageTab href={tabHref("lines")} active={tab === "lines"}>
             {t.tabs.lines}
           </PageTab>
-          <PageTab href={tabHref("payments")} active={tab === "payments"}>
-            {t.tabs.payments}
-          </PageTab>
+          {hasSettlements && (
+            <PageTab href={tabHref("payments")} active={tab === "payments"}>
+              {t.tabs.payments}
+            </PageTab>
+          )}
+          {docs.show && (
+            <PageTab
+              href={tabHref("documents")}
+              active={tab === "documents"}
+              count={docs.count}
+            >
+              {dict.common.tabs.documents}
+            </PageTab>
+          )}
         </PageTabs>
       )}
 
@@ -543,11 +567,14 @@ export default async function InvoiceDetailPage({
       {/* The customer's stamped copy, and the signed delivery note that came
           back with the goods — the papers produced when a delivery is
           disputed. Renders itself away without `invoices:read`. */}
-      <AttachmentsCard
-        entityType="Invoice"
-        entityId={invoice.id}
-        revalidate={`/invoices/${invoice.id}`}
-      />
+      {tab === "documents" && (
+        <AttachmentsCard
+          entityType="Invoice"
+          entityId={invoice.id}
+          revalidate={`/invoices/${invoice.id}`}
+          chrome="bare"
+        />
+      )}
     </Page>
   );
 }
