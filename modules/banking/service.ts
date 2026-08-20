@@ -146,8 +146,18 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
     data: { balance: balanceAfter },
   });
 
+  // The voucher number, allocated here for the same reason the base value is:
+  // every cash movement is printable as a سند, and the one call site that
+  // forgot to number its own would be the one somebody later needs to find.
+  // Direction comes off the SIGN, exactly as the printed voucher's does.
+  const ref = await nextRef(
+    tx,
+    args.amountDelta.isNegative() ? "voucher.payment" : "voucher.receipt",
+  );
+
   return tx.accountTransaction.create({
     data: {
+      ref,
       accountId: args.accountId,
       type: args.type,
       amountDelta: args.amountDelta,
@@ -436,6 +446,9 @@ export async function listTransactions(
   if (params.accountId) where.accountId = params.accountId;
   if (params.type) where.type = params.type;
   const search = searchWhere(params.q, (t) => [
+    // The voucher number first: somebody searching here is usually holding the
+    // printed سند and typing what is on it.
+    { ref: contains(t) },
     { description: contains(t) },
     { counterparty: { name: contains(t) } },
   ]);
@@ -1883,6 +1896,8 @@ export async function sumCreditByCurrency() {
 
 export type PrintableVoucher = {
   id: string;
+  /** The voucher number (RV-/PV-). Null only on rows predating the series. */
+  ref: string | null;
   /** IN = سند قبض (money arrived), OUT = سند صرف (money paid out). */
   direction: "IN" | "OUT";
   type: AccountTxnType;
@@ -1911,14 +1926,27 @@ export async function getVoucherForPrint(id: string) {
           select: {
             id: true,
             amount: true,
+            invoiceId: true,
             invoice: { select: { ref: true, number: true } },
           },
         },
         landedCostPayments: {
-          select: { id: true, amount: true, landedCost: { select: { ref: true } } },
+          select: {
+            id: true,
+            amount: true,
+            landedCostId: true,
+            landedCost: { select: { ref: true } },
+          },
         },
         creditSettlements: {
-          select: { id: true, amountDelta: true, description: true, type: true },
+          select: {
+            id: true,
+            amountDelta: true,
+            description: true,
+            type: true,
+            sourceType: true,
+            sourceId: true,
+          },
         },
       },
     }),
@@ -1928,8 +1956,25 @@ export async function getVoucherForPrint(id: string) {
   if (!txn) return null;
 
   const amount = txn.amountDelta.abs();
+
+  // An invoice payment settles the same money in TWO ledgers: a
+  // PaymentAllocation against the document, and a CreditEntry knocking the
+  // customer's آجل obligation down by the same figure. Both hang off this
+  // transaction, and listing both made "Allocated" exactly twice the cash.
+  //
+  // So the document rows are authoritative — they name a number a reader can
+  // look up — and a credit entry pointing at a source already listed is the
+  // bookkeeping shadow of a line that is on the sheet. Keyed on
+  // (sourceType, sourceId) rather than on amount: two genuinely separate
+  // settlements of equal size are not duplicates of each other.
+  const documented = new Set<string>([
+    ...txn.invoiceAllocations.map((a) => `INVOICE:${a.invoiceId}`),
+    ...txn.landedCostPayments.map((p) => `LANDED_COST:${p.landedCostId}`),
+  ]);
+
   const voucher: PrintableVoucher = {
     id: txn.id,
+    ref: txn.ref,
     direction: txn.amountDelta.isNegative() ? "OUT" : "IN",
     type: txn.type,
     amount: amount.toString(),
@@ -1963,13 +2008,17 @@ export async function getVoucherForPrint(id: string) {
       })),
       // A credit entry has no reference of its own — the آجل ledger is a
       // running position, not a numbered document — so it prints its own
-      // description, falling back to the entry type.
-      ...txn.creditSettlements.map((c) => ({
-        id: c.id,
-        kind: "CREDIT" as const,
-        ref: c.description ?? c.type,
-        amount: c.amountDelta.abs().toString(),
-      })),
+      // description, falling back to the entry type. Only the entries that are
+      // not already on the sheet under their document's number survive; see
+      // `documented` above.
+      ...txn.creditSettlements
+        .filter((c) => !documented.has(`${c.sourceType}:${c.sourceId}`))
+        .map((c) => ({
+          id: c.id,
+          kind: "CREDIT" as const,
+          ref: c.description ?? c.type,
+          amount: c.amountDelta.abs().toString(),
+        })),
     ],
   };
   return { voucher, org };

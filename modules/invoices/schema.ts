@@ -64,6 +64,54 @@ export const orderInputSchema = z.object({
 });
 export type OrderInput = z.infer<typeof orderInputSchema>;
 
+// --- Counter sale -----------------------------------------------------------
+
+// A walk-in sale: invoice, deliver and take the cash, all at once.
+//
+// It is NOT an order input with extras. There is no order — the customer is
+// standing at the counter with the parts in his hand — and there is no
+// `customerId`, because the party is decided by the service, not by the form:
+// letting a screen name the party is how a counter sale eventually gets booked
+// against a real account and left unpaid.
+export const counterSaleSchema = z.object({
+  // Required, and deliberately so: the goods leave a SPECIFIC shelf, and a
+  // default would quietly drain the wrong warehouse in a two-branch shop.
+  warehouseId: z.string().min(1, { message: "REQUIRED" }),
+  // The drawer the cash goes into.
+  accountId: z.string().min(1, { message: "REQUIRED" }),
+  currency,
+  exchangeRate: text.optional(),
+  date: text.optional(),
+  note: text.optional(),
+  discountPct: pct,
+  // Who it was, if he said. See the note on Invoice.walkInName.
+  walkInName: text.optional(),
+  walkInPhone: text.optional(),
+  lines: z.array(orderLineSchema).min(1, { message: "NO_LINES" }),
+});
+export type CounterSaleInput = z.infer<typeof counterSaleSchema>;
+
+// Taking a counter sale back. Mirrors the credit-note input, minus the choice
+// the counter is not allowed to make: there is no "leave it as a credit"
+// option, so the account the cash comes out of is required rather than
+// optional.
+export const counterRefundSchema = z.object({
+  invoiceId: z.string().min(1, { message: "REQUIRED" }),
+  accountId: z.string().min(1, { message: "REQUIRED" }),
+  returnToStock: z.boolean(),
+  note: text.optional(),
+  lines: z
+    .array(
+      z.object({
+        invoiceLineId: z.string().min(1, { message: "REQUIRED" }),
+        quantity: positive,
+        warehouseId: text.optional(),
+      }),
+    )
+    .min(1, { message: "NO_LINES" }),
+});
+export type CounterRefundInput = z.infer<typeof counterRefundSchema>;
+
 // --- Delivery ---------------------------------------------------------------
 
 // Each pick: qty of a product from a specific warehouse. Several rows per

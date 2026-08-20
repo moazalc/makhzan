@@ -553,7 +553,20 @@ export async function listLowStockProducts(take = 8) {
   await enforce("stock:read");
   const products = await prisma.product.findMany({
     where: { status: "ACTIVE", minStock: { gt: 0 } },
-    select: { id: true, ref: true, label: true, labelEn: true, minStock: true },
+    select: {
+      id: true,
+      ref: true,
+      label: true,
+      labelEn: true,
+      minStock: true,
+      // Carried for the printed reorder report, which is taken to a supplier
+      // meeting: "the Bosch one, OEM 0986452041" is how a part is actually
+      // ordered, and a sheet with only an internal ref on it cannot be used to
+      // order anything without going back to a screen.
+      alternativeNumber: true,
+      oemNumber: true,
+      manufacturer: { select: { name: true, nameEn: true } },
+    },
   });
   if (products.length === 0) return { items: [], count: 0 };
 
@@ -572,6 +585,10 @@ export async function listLowStockProducts(take = 8) {
       ref: p.ref,
       label: p.label,
       labelEn: p.labelEn,
+      alternativeNumber: p.alternativeNumber,
+      oemNumber: p.oemNumber,
+      manufacturer: p.manufacturer?.name ?? null,
+      manufacturerEn: p.manufacturer?.nameEn ?? null,
       minStock: p.minStock!, // guaranteed non-null by the `gt: 0` filter
       onHand: onHand.get(p.id) ?? new Prisma.Decimal(0),
     }))
@@ -593,10 +610,30 @@ export async function listLowStockProducts(take = 8) {
 // what somebody takes to a supplier meeting.
 // ---------------------------------------------------------------------------
 
+/**
+ * The identifying numbers a part is known by OUTSIDE this system — what is
+ * stamped on the box on the shelf and what a supplier quotes against. Both
+ * printed reports carry them: the internal ref is the only thing the catalogue
+ * agrees on, and it is the one number nobody in the warehouse or at the vendor
+ * recognises.
+ */
+type PrintableProductIds = {
+  alternativeNumber: string | null;
+  oemNumber: string | null;
+  manufacturer: string | null;
+  manufacturerEn: string | null;
+};
+
 export type PrintableCountSheet = {
   warehouse: { ref: string; name: string } | null;
   generatedAt: Date;
-  rows: { id: string; ref: string; label: string; unit: string | null; onHand: string }[];
+  rows: ({
+    id: string;
+    ref: string;
+    label: string;
+    unit: string | null;
+    onHand: string;
+  } & PrintableProductIds)[];
 };
 
 /**
@@ -624,7 +661,16 @@ export async function getCountSheetForPrint(warehouseId?: string) {
       select: {
         id: true,
         quantity: true,
-        product: { select: { ref: true, label: true, unit: true } },
+        product: {
+          select: {
+            ref: true,
+            label: true,
+            unit: true,
+            alternativeNumber: true,
+            oemNumber: true,
+            manufacturer: { select: { name: true, nameEn: true } },
+          },
+        },
       },
     }),
     warehouseId
@@ -645,6 +691,10 @@ export async function getCountSheetForPrint(warehouseId?: string) {
         ref: l.product.ref,
         label: l.product.label,
         unit: l.product.unit,
+        alternativeNumber: l.product.alternativeNumber,
+        oemNumber: l.product.oemNumber,
+        manufacturer: l.product.manufacturer?.name ?? null,
+        manufacturerEn: l.product.manufacturer?.nameEn ?? null,
         onHand: l.quantity.toString(),
       }))
       .sort((a, b) => a.ref.localeCompare(b.ref)),
@@ -654,7 +704,7 @@ export async function getCountSheetForPrint(warehouseId?: string) {
 
 export type PrintableReorderReport = {
   generatedAt: Date;
-  rows: {
+  rows: ({
     id: string;
     ref: string;
     label: string;
@@ -662,7 +712,7 @@ export type PrintableReorderReport = {
     onHand: string;
     /** minStock − onHand, floored at zero: what to order to get back to the line. */
     shortfall: string;
-  }[];
+  } & PrintableProductIds)[];
 };
 
 /**
@@ -690,6 +740,10 @@ export async function getReorderReportForPrint() {
       id: p.id,
       ref: p.ref,
       label: p.label,
+      alternativeNumber: p.alternativeNumber,
+      oemNumber: p.oemNumber,
+      manufacturer: p.manufacturer,
+      manufacturerEn: p.manufacturerEn,
       minStock: p.minStock.toString(),
       onHand: p.onHand.toString(),
       shortfall: Prisma.Decimal.max(p.minStock.minus(p.onHand), new Prisma.Decimal(0)).toString(),

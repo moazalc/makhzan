@@ -53,3 +53,48 @@ export function matchesSearch(q: string | undefined, ...fields: (string | null |
   const hay = fields.filter(Boolean).join(" ").toLowerCase();
   return terms.every((term) => hay.includes(term.toLowerCase()));
 }
+
+// --- Phone numbers ----------------------------------------------------------
+//
+// Numbers are free text everywhere in this app, so the same mobile is stored as
+// "0912345678", "091-234 5678" and "+218 91 234 5678" depending on who typed
+// it. `contains` matches the stored CHARACTERS, and the characters are exactly
+// what differs — which is why "search by phone" can be wired up correctly and
+// still find nothing.
+//
+// The rule lives here rather than in one module because two lists already need
+// it (third parties, and counter sales by the name on the receipt) and a second
+// copy would drift. The SQL that applies it stays with each table, since the
+// columns differ.
+
+/** A search word that is a number rather than a name or a code. */
+const PHONE_TERM = /^[+()\s./-]*\d[\d+()\s./-]*$/;
+
+/** Below this, "search by number" is just "show me most of the address book". */
+export const MIN_PHONE_DIGITS = 4;
+
+/**
+ * A number reduced to what identifies it: digits only, with the leading zeros
+ * of a trunk or international prefix dropped.
+ *
+ * That last step is what makes "0912345678" and "+218 91 234 5678" the same
+ * number — both collapse to a national part ending the same way, which is why
+ * callers compare them end-first. The front of a number says which country and
+ * network you dialled through; the back says who you reached.
+ */
+export const phoneDigits = (s: string) => s.replace(/\D/g, "").replace(/^0+/, "");
+
+/**
+ * The words in a query that are worth resolving as phone numbers, with their
+ * normalised digits. Empty when the query has none.
+ *
+ * A party code like "C0003" reduces to four digits too, so a word must be ALL
+ * digits and separators to qualify — otherwise searching for one account would
+ * answer with everyone whose mobile happens to contain those digits.
+ */
+export function phoneSearchTerms(q: string | undefined): { term: string; digits: string }[] {
+  return tokenize(q ?? "")
+    .filter((t) => PHONE_TERM.test(t))
+    .map((term) => ({ term, digits: phoneDigits(term) }))
+    .filter((t) => t.digits.length >= MIN_PHONE_DIGITS);
+}

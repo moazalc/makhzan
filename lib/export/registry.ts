@@ -1,4 +1,5 @@
 import "server-only";
+import type { Column } from "@/components/data-table/types";
 import {
   parseFilters,
   selectedValues,
@@ -32,8 +33,13 @@ import {
   getStockLevels,
   getMovements,
   getWarehouseOptions,
+  getPrintableReorderReport,
 } from "@/modules/warehouses/queries";
-import { MOVEMENT_SORTABLE, type StockLevelRow } from "@/modules/warehouses/service";
+import {
+  MOVEMENT_SORTABLE,
+  type StockLevelRow,
+  type PrintableReorderReport,
+} from "@/modules/warehouses/service";
 import { stockColumns } from "@/modules/warehouses/stock-columns";
 import { movementColumns } from "@/modules/warehouses/movement-columns";
 import { movementFilters } from "@/modules/warehouses/filters";
@@ -117,6 +123,8 @@ import {
 // ---------------------------------------------------------------------------
 
 const CURRENCY = { en: "Currency", ar: "العملة" };
+
+type ReorderRow = PrintableReorderReport["rows"][number];
 
 export const EXPORTABLES: Record<string, AnyExportResource> = {
   products: defineExport({
@@ -207,6 +215,57 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         dateFrom: from,
         dateTo: to,
       });
+    },
+  }),
+
+  /**
+   * The reorder report as a spreadsheet. It existed only as A4 paper, which is
+   * the wrong medium for its actual use: the sheet gets carried to a supplier
+   * and then re-typed into an order, and the re-typing is where the wrong part
+   * number gets ordered.
+   *
+   * Unlike every other resource here it has no list service — the report is a
+   * whole computed answer (every product under its threshold, most-depleted
+   * first) and slicing THAT is what pagination means, exactly as the party
+   * statement does. There is nothing to filter, so the URL is ignored.
+   */
+  "reorder-report": defineExport({
+    key: "reorder-report",
+    permission: "stock:read",
+    title: { en: "Reorder report", ar: "تقرير إعادة الطلب" },
+    sortable: [],
+    columns: () => {
+      const col = (
+        id: string,
+        header: { en: string; ar: string },
+        exportValue: NonNullable<Column<ReorderRow>["exportValue"]>,
+        exportFormat?: Column<ReorderRow>["exportFormat"],
+      ) => exportOnlyColumn<ReorderRow>({ id, header, exportValue, exportFormat });
+
+      return [
+        col("ref", { en: "Code", ar: "الرمز" }, (row) => row.ref),
+        col("label", { en: "Description", ar: "الوصف" }, (row) => row.label),
+        // The numbers a part is known by OUTSIDE this system. They are the
+        // reason the report is worth exporting at all — an internal ref orders
+        // nothing from anybody.
+        col("alternativeNumber", { en: "Alt. no.", ar: "الرقم البديل" }, (row) => row.alternativeNumber),
+        col("oemNumber", { en: "OEM", ar: "رقم الشركة" }, (row) => row.oemNumber),
+        col(
+          "manufacturer",
+          { en: "Manufacturer", ar: "الصانع" },
+          (row, { locale }) =>
+            (locale === "ar" ? row.manufacturer : row.manufacturerEn ?? row.manufacturer),
+        ),
+        col("onHand", { en: "On hand", ar: "المتوفر" }, (row) => Number(row.onHand), "number"),
+        col("minStock", { en: "Minimum", ar: "الحد الأدنى" }, (row) => Number(row.minStock), "number"),
+        // The column somebody actually types into a purchase order.
+        col("shortfall", { en: "To order", ar: "للطلب" }, (row) => Number(row.shortfall), "number"),
+      ];
+    },
+    load: async ({ params }) => {
+      const { doc } = await getPrintableReorderReport();
+      const start = (params.page - 1) * params.pageSize;
+      return { rows: doc.rows.slice(start, start + params.pageSize), total: doc.rows.length };
     },
   }),
 

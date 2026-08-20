@@ -11,6 +11,7 @@ import { getWarehouses } from "@/modules/warehouses/queries";
 import { WAREHOUSE_SORTABLE } from "@/modules/warehouses/service";
 import { warehouseColumns } from "@/modules/warehouses/columns";
 import { warehouseFilters } from "@/modules/warehouses/filters";
+import { ReorderReportMenu } from "@/modules/warehouses/components/reorder-report-menu";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
@@ -49,17 +50,11 @@ export default async function WarehousesPage({
         subtitle={t.subtitle}
         actions={
           <>
-            {/* Paper versions of two things that only exist on screen today:
-                what to count, and what to reorder. New tab — a printout should
-                not cost the user the list they were looking at. */}
-            <Link
-              href="/products/warehouses/reorder"
-              target="_blank"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              <Printer />
-              {dict.warehouses.reorderReport.action}
-            </Link>
+            {/* Two things that only exist on screen today: what to reorder,
+                and what to count. The reorder report also downloads, because
+                its rows get re-typed into a purchase order; the count sheet is
+                paper by definition — it is carried around with a pen. */}
+            <ReorderReportMenu />
             <Link
               href="/products/warehouses/count-sheet"
               target="_blank"

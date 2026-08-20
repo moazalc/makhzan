@@ -7,6 +7,16 @@ import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { PrintableCountSheet, PrintableReorderReport } from "../service";
 
 /**
+ * The brand as this locale names it, or an em dash. Both reports show it, so
+ * the choice lives in one place — an English sheet falling back to the Arabic
+ * name is right, the reverse would be a column of transliterations.
+ */
+const brandOf = (
+  row: { manufacturer: string | null; manufacturerEn: string | null },
+  locale: Locale,
+) => (locale === "en" ? (row.manufacturerEn ?? row.manufacturer) : row.manufacturer) ?? "—";
+
+/**
  * The physical count sheet (كشف جرد).
  *
  * The counted column is deliberately EMPTY and wide enough to write in. The
@@ -36,7 +46,7 @@ export function CountSheetDocument({
     new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
 
   return (
-    <DocumentSheet flow>
+    <DocumentSheet flow size="A4L">
       <DocumentHeader
         org={org}
         title={t.title}
@@ -57,11 +67,17 @@ export function CountSheetDocument({
       <table className="doc-table doc-table-plain">
         <thead>
           <tr>
-            <th className="w-[26mm]">{t.cols.code}</th>
+            <th className="w-[24mm]">{t.cols.code}</th>
             <th>{t.cols.description}</th>
-            <th className="w-[16mm]">{t.cols.unit}</th>
-            {showOnHand && <th className="num w-[22mm]">{t.cols.system}</th>}
-            <th className="num w-[32mm]">{t.cols.counted}</th>
+            {/* The numbers stamped on the box. A counter matching a shelf to a
+                line does it by the part's OWN markings, not by our ref — these
+                are what makes the sheet usable without a screen. */}
+            <th className="w-[24mm]">{t.cols.alternativeNumber}</th>
+            <th className="w-[24mm]">{t.cols.oemNumber}</th>
+            <th className="w-[24mm]">{t.cols.manufacturer}</th>
+            <th className="w-[14mm]">{t.cols.unit}</th>
+            {showOnHand && <th className="num w-[18mm]">{t.cols.system}</th>}
+            <th className="num w-[28mm]">{t.cols.counted}</th>
           </tr>
         </thead>
         <tbody>
@@ -70,6 +86,11 @@ export function CountSheetDocument({
               <td className="doc-code">{row.ref}</td>
               <td>
                 <bdi>{row.label}</bdi>
+              </td>
+              <td className="doc-code">{row.alternativeNumber ?? "—"}</td>
+              <td className="doc-code">{row.oemNumber ?? "—"}</td>
+              <td className="text-neutral-600">
+                <bdi>{brandOf(row, locale)}</bdi>
               </td>
               <td className="text-neutral-600">{row.unit ?? "—"}</td>
               {showOnHand && <td className="num">{Number(row.onHand)}</td>}
@@ -114,7 +135,7 @@ export function ReorderReportDocument({
   }).format(doc.generatedAt);
 
   return (
-    <DocumentSheet flow>
+    <DocumentSheet flow size="A4L">
       <DocumentHeader
         org={org}
         title={t.title}
@@ -129,11 +150,17 @@ export function ReorderReportDocument({
         <table className="doc-table mt-4">
           <thead>
             <tr>
-              <th className="w-[26mm]">{t.cols.code}</th>
+              <th className="w-[24mm]">{t.cols.code}</th>
               <th>{t.cols.description}</th>
-              <th className="num w-[22mm]">{t.cols.onHand}</th>
-              <th className="num w-[22mm]">{t.cols.minStock}</th>
-              <th className="num w-[24mm]">{t.cols.shortfall}</th>
+              {/* A reorder report is what somebody takes to a supplier, and a
+                  supplier does not stock our references — these three are how
+                  the line gets quoted against. */}
+              <th className="w-[24mm]">{t.cols.alternativeNumber}</th>
+              <th className="w-[24mm]">{t.cols.oemNumber}</th>
+              <th className="w-[24mm]">{t.cols.manufacturer}</th>
+              <th className="num w-[18mm]">{t.cols.onHand}</th>
+              <th className="num w-[18mm]">{t.cols.minStock}</th>
+              <th className="num w-[20mm]">{t.cols.shortfall}</th>
             </tr>
           </thead>
           <tbody>
@@ -142,6 +169,11 @@ export function ReorderReportDocument({
                 <td className="doc-code">{row.ref}</td>
                 <td>
                   <bdi>{row.label}</bdi>
+                </td>
+                <td className="doc-code">{row.alternativeNumber ?? "—"}</td>
+                <td className="doc-code">{row.oemNumber ?? "—"}</td>
+                <td className="text-neutral-600">
+                  <bdi>{brandOf(row, locale)}</bdi>
                 </td>
                 <td className="num">{Number(row.onHand)}</td>
                 <td className="num text-neutral-600">{Number(row.minStock)}</td>

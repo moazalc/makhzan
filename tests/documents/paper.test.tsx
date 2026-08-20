@@ -378,6 +378,7 @@ describe("the remaining five", () => {
       <VoucherDocument
         voucher={{
           id: "t1",
+          ref: "RV-2026-0001",
           direction: "IN",
           type: "INVOICE_PAYMENT_IN",
           amount: "250",

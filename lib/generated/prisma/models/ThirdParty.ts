@@ -31,6 +31,7 @@ export type ThirdPartyMinAggregateOutputType = {
   isCustomer: boolean | null
   isVendor: boolean | null
   status: $Enums.ThirdPartyStatus | null
+  isWalkIn: boolean | null
   name: string | null
   firstName: string | null
   lastName: string | null
@@ -59,6 +60,7 @@ export type ThirdPartyMaxAggregateOutputType = {
   isCustomer: boolean | null
   isVendor: boolean | null
   status: $Enums.ThirdPartyStatus | null
+  isWalkIn: boolean | null
   name: string | null
   firstName: string | null
   lastName: string | null
@@ -87,6 +89,7 @@ export type ThirdPartyCountAggregateOutputType = {
   isCustomer: number
   isVendor: number
   status: number
+  isWalkIn: number
   name: number
   firstName: number
   lastName: number
@@ -117,6 +120,7 @@ export type ThirdPartyMinAggregateInputType = {
   isCustomer?: true
   isVendor?: true
   status?: true
+  isWalkIn?: true
   name?: true
   firstName?: true
   lastName?: true
@@ -145,6 +149,7 @@ export type ThirdPartyMaxAggregateInputType = {
   isCustomer?: true
   isVendor?: true
   status?: true
+  isWalkIn?: true
   name?: true
   firstName?: true
   lastName?: true
@@ -173,6 +178,7 @@ export type ThirdPartyCountAggregateInputType = {
   isCustomer?: true
   isVendor?: true
   status?: true
+  isWalkIn?: true
   name?: true
   firstName?: true
   lastName?: true
@@ -274,6 +280,7 @@ export type ThirdPartyGroupByOutputType = {
   isCustomer: boolean
   isVendor: boolean
   status: $Enums.ThirdPartyStatus
+  isWalkIn: boolean
   name: string
   firstName: string | null
   lastName: string | null
@@ -323,6 +330,7 @@ export type ThirdPartyWhereInput = {
   isCustomer?: Prisma.BoolFilter<"ThirdParty"> | boolean
   isVendor?: Prisma.BoolFilter<"ThirdParty"> | boolean
   status?: Prisma.EnumThirdPartyStatusFilter<"ThirdParty"> | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFilter<"ThirdParty"> | boolean
   name?: Prisma.StringFilter<"ThirdParty"> | string
   firstName?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
   lastName?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
@@ -359,6 +367,7 @@ export type ThirdPartyOrderByWithRelationInput = {
   isCustomer?: Prisma.SortOrder
   isVendor?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  isWalkIn?: Prisma.SortOrder
   name?: Prisma.SortOrder
   firstName?: Prisma.SortOrderInput | Prisma.SortOrder
   lastName?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -398,6 +407,7 @@ export type ThirdPartyWhereUniqueInput = Prisma.AtLeast<{
   isCustomer?: Prisma.BoolFilter<"ThirdParty"> | boolean
   isVendor?: Prisma.BoolFilter<"ThirdParty"> | boolean
   status?: Prisma.EnumThirdPartyStatusFilter<"ThirdParty"> | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFilter<"ThirdParty"> | boolean
   name?: Prisma.StringFilter<"ThirdParty"> | string
   firstName?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
   lastName?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
@@ -434,6 +444,7 @@ export type ThirdPartyOrderByWithAggregationInput = {
   isCustomer?: Prisma.SortOrder
   isVendor?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  isWalkIn?: Prisma.SortOrder
   name?: Prisma.SortOrder
   firstName?: Prisma.SortOrderInput | Prisma.SortOrder
   lastName?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -468,6 +479,7 @@ export type ThirdPartyScalarWhereWithAggregatesInput = {
   isCustomer?: Prisma.BoolWithAggregatesFilter<"ThirdParty"> | boolean
   isVendor?: Prisma.BoolWithAggregatesFilter<"ThirdParty"> | boolean
   status?: Prisma.EnumThirdPartyStatusWithAggregatesFilter<"ThirdParty"> | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolWithAggregatesFilter<"ThirdParty"> | boolean
   name?: Prisma.StringWithAggregatesFilter<"ThirdParty"> | string
   firstName?: Prisma.StringNullableWithAggregatesFilter<"ThirdParty"> | string | null
   lastName?: Prisma.StringNullableWithAggregatesFilter<"ThirdParty"> | string | null
@@ -496,6 +508,7 @@ export type ThirdPartyCreateInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -532,6 +545,7 @@ export type ThirdPartyUncheckedCreateInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -568,6 +582,7 @@ export type ThirdPartyUpdateInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -604,6 +619,7 @@ export type ThirdPartyUncheckedUpdateInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -640,6 +656,7 @@ export type ThirdPartyCreateManyInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -668,6 +685,7 @@ export type ThirdPartyUpdateManyMutationInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -696,6 +714,7 @@ export type ThirdPartyUncheckedUpdateManyInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -734,6 +753,7 @@ export type ThirdPartyCountOrderByAggregateInput = {
   isCustomer?: Prisma.SortOrder
   isVendor?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  isWalkIn?: Prisma.SortOrder
   name?: Prisma.SortOrder
   firstName?: Prisma.SortOrder
   lastName?: Prisma.SortOrder
@@ -762,6 +782,7 @@ export type ThirdPartyMaxOrderByAggregateInput = {
   isCustomer?: Prisma.SortOrder
   isVendor?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  isWalkIn?: Prisma.SortOrder
   name?: Prisma.SortOrder
   firstName?: Prisma.SortOrder
   lastName?: Prisma.SortOrder
@@ -790,6 +811,7 @@ export type ThirdPartyMinOrderByAggregateInput = {
   isCustomer?: Prisma.SortOrder
   isVendor?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  isWalkIn?: Prisma.SortOrder
   name?: Prisma.SortOrder
   firstName?: Prisma.SortOrder
   lastName?: Prisma.SortOrder
@@ -940,6 +962,7 @@ export type ThirdPartyCreateWithoutBankTransactionsInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -975,6 +998,7 @@ export type ThirdPartyUncheckedCreateWithoutBankTransactionsInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -1026,6 +1050,7 @@ export type ThirdPartyUpdateWithoutBankTransactionsInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1061,6 +1086,7 @@ export type ThirdPartyUncheckedUpdateWithoutBankTransactionsInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1096,6 +1122,7 @@ export type ThirdPartyCreateWithoutCreditBalancesInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -1131,6 +1158,7 @@ export type ThirdPartyUncheckedCreateWithoutCreditBalancesInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -1182,6 +1210,7 @@ export type ThirdPartyUpdateWithoutCreditBalancesInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1217,6 +1246,7 @@ export type ThirdPartyUncheckedUpdateWithoutCreditBalancesInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1252,6 +1282,7 @@ export type ThirdPartyCreateWithoutCreditEntriesInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -1287,6 +1318,7 @@ export type ThirdPartyUncheckedCreateWithoutCreditEntriesInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -1338,6 +1370,7 @@ export type ThirdPartyUpdateWithoutCreditEntriesInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1373,6 +1406,7 @@ export type ThirdPartyUncheckedUpdateWithoutCreditEntriesInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1408,6 +1442,7 @@ export type ThirdPartyCreateWithoutSettlementsFromInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -1443,6 +1478,7 @@ export type ThirdPartyUncheckedCreateWithoutSettlementsFromInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -1483,6 +1519,7 @@ export type ThirdPartyCreateWithoutSettlementsToInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -1518,6 +1555,7 @@ export type ThirdPartyUncheckedCreateWithoutSettlementsToInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -1569,6 +1607,7 @@ export type ThirdPartyUpdateWithoutSettlementsFromInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1604,6 +1643,7 @@ export type ThirdPartyUncheckedUpdateWithoutSettlementsFromInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1650,6 +1690,7 @@ export type ThirdPartyUpdateWithoutSettlementsToInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1685,6 +1726,7 @@ export type ThirdPartyUncheckedUpdateWithoutSettlementsToInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1720,6 +1762,7 @@ export type ThirdPartyCreateWithoutLoansInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -1755,6 +1798,7 @@ export type ThirdPartyUncheckedCreateWithoutLoansInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -1806,6 +1850,7 @@ export type ThirdPartyUpdateWithoutLoansInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1841,6 +1886,7 @@ export type ThirdPartyUncheckedUpdateWithoutLoansInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1876,6 +1922,7 @@ export type ThirdPartyCreateWithoutOrdersInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -1911,6 +1958,7 @@ export type ThirdPartyUncheckedCreateWithoutOrdersInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -1962,6 +2010,7 @@ export type ThirdPartyUpdateWithoutOrdersInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1997,6 +2046,7 @@ export type ThirdPartyUncheckedUpdateWithoutOrdersInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2032,6 +2082,7 @@ export type ThirdPartyCreateWithoutInvoicesInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -2067,6 +2118,7 @@ export type ThirdPartyUncheckedCreateWithoutInvoicesInput = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
   name: string
   firstName?: string | null
   lastName?: string | null
@@ -2118,6 +2170,7 @@ export type ThirdPartyUpdateWithoutInvoicesInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2153,6 +2206,7 @@ export type ThirdPartyUncheckedUpdateWithoutInvoicesInput = {
   isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
   isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   name?: Prisma.StringFieldUpdateOperationsInput | string
   firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2282,6 +2336,7 @@ export type ThirdPartySelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   isCustomer?: boolean
   isVendor?: boolean
   status?: boolean
+  isWalkIn?: boolean
   name?: boolean
   firstName?: boolean
   lastName?: boolean
@@ -2319,6 +2374,7 @@ export type ThirdPartySelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ex
   isCustomer?: boolean
   isVendor?: boolean
   status?: boolean
+  isWalkIn?: boolean
   name?: boolean
   firstName?: boolean
   lastName?: boolean
@@ -2347,6 +2403,7 @@ export type ThirdPartySelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ex
   isCustomer?: boolean
   isVendor?: boolean
   status?: boolean
+  isWalkIn?: boolean
   name?: boolean
   firstName?: boolean
   lastName?: boolean
@@ -2375,6 +2432,7 @@ export type ThirdPartySelectScalar = {
   isCustomer?: boolean
   isVendor?: boolean
   status?: boolean
+  isWalkIn?: boolean
   name?: boolean
   firstName?: boolean
   lastName?: boolean
@@ -2396,7 +2454,7 @@ export type ThirdPartySelectScalar = {
   updatedAt?: boolean
 }
 
-export type ThirdPartyOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "code" | "kind" | "isCustomer" | "isVendor" | "status" | "name" | "firstName" | "lastName" | "displayName" | "email" | "phone" | "mobile" | "website" | "addressLine1" | "addressLine2" | "city" | "state" | "postalCode" | "country" | "currency" | "notePublic" | "notePrivate" | "createdAt" | "updatedAt", ExtArgs["result"]["thirdParty"]>
+export type ThirdPartyOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "code" | "kind" | "isCustomer" | "isVendor" | "status" | "isWalkIn" | "name" | "firstName" | "lastName" | "displayName" | "email" | "phone" | "mobile" | "website" | "addressLine1" | "addressLine2" | "city" | "state" | "postalCode" | "country" | "currency" | "notePublic" | "notePrivate" | "createdAt" | "updatedAt", ExtArgs["result"]["thirdParty"]>
 export type ThirdPartyInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   bankTransactions?: boolean | Prisma.ThirdParty$bankTransactionsArgs<ExtArgs>
   creditBalances?: boolean | Prisma.ThirdParty$creditBalancesArgs<ExtArgs>
@@ -2430,6 +2488,7 @@ export type $ThirdPartyPayload<ExtArgs extends runtime.Types.Extensions.Internal
     isCustomer: boolean
     isVendor: boolean
     status: $Enums.ThirdPartyStatus
+    isWalkIn: boolean
     name: string
     firstName: string | null
     lastName: string | null
@@ -2886,6 +2945,7 @@ export interface ThirdPartyFieldRefs {
   readonly isCustomer: Prisma.FieldRef<"ThirdParty", 'Boolean'>
   readonly isVendor: Prisma.FieldRef<"ThirdParty", 'Boolean'>
   readonly status: Prisma.FieldRef<"ThirdParty", 'ThirdPartyStatus'>
+  readonly isWalkIn: Prisma.FieldRef<"ThirdParty", 'Boolean'>
   readonly name: Prisma.FieldRef<"ThirdParty", 'String'>
   readonly firstName: Prisma.FieldRef<"ThirdParty", 'String'>
   readonly lastName: Prisma.FieldRef<"ThirdParty", 'String'>

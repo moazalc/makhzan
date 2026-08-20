@@ -159,6 +159,18 @@ model Invoice {
   customerId String
   customer   ThirdParty @relation("CustomerInvoices", fields: [customerId], references: [id], onDelete: Restrict)
 
+  // Who actually stood at the counter, when `customer` is the walk-in party.
+  // Free text on the DOCUMENT rather than a row in the address book: the point
+  // of a counter sale is that no account is created, and an account created
+  // "just to have the name" is a party that can later be given credit.
+  //
+  // Optional by design. Most walk-ins do not give a name, and a required field
+  // here would be filled with "x" by the second day. When it IS given, it
+  // prints on the receipt and the invoice list can find the sale by it — which
+  // is what makes a warranty claim six months later answerable.
+  walkInName  String?
+  walkInPhone String?
+
   currency Currency
 
   // Document-wide discount, copied from the order when the invoice is raised and

@@ -18,6 +18,15 @@ export const invoicesNav: ModuleNav = {
   pages: [
     // --- Sales: orders ---
     { label: { en: "Orders", ar: "الطلبات" }, href: "/invoices/orders", section: ORDERS },
+    // Sits with the orders rather than with the invoices, because it is a way
+    // of SELLING, not a way of reading the register — the counter clerk's whole
+    // job is on this screen, and the invoice it writes is a by-product.
+    {
+      label: { en: "Counter sale", ar: "بيع نقدي" },
+      href: "/invoices/counter",
+      permission: "invoices:validate",
+      section: ORDERS,
+    },
     {
       label: { en: "New order", ar: "طلب جديد" },
       href: "/invoices/orders/new",

@@ -6,10 +6,56 @@ import { enforce } from "@/lib/rbac/enforce";
 import { command, type CommandCtx } from "@/lib/command";
 import { diff } from "@/lib/audit";
 import type { ThirdPartyInput } from "./schema";
-import { contains, searchWhere } from "@/lib/search";
+import { MIN_PHONE_DIGITS, contains, phoneSearchTerms, searchWhere } from "@/lib/search";
+
+export class ThirdPartyError extends Error {
+  constructor(
+    public readonly code:
+      | "WALK_IN_IMMUTABLE" // the counter's customer is not an editable account
+      | "WALK_IN_PERMANENT", // …nor an archivable one
+  ) {
+    super(code);
+    this.name = "ThirdPartyError";
+  }
+}
 
 // Columns the list may be sorted by (see the sort allowlist contract in §8).
 export const THIRD_PARTY_SORTABLE = ["code", "name", "city", "createdAt"] as const;
+
+/** The fixed code the counter's customer is created under. */
+const WALK_IN_CODE = "C0000";
+
+/**
+ * The one party every counter sale is booked against, created on first use.
+ *
+ * Get-or-create rather than seed-and-hope: a database restored from a dump
+ * predating this feature, or one where the seed was never run, must still be
+ * able to take money over the counter. The unique index makes the race safe —
+ * a concurrent create loses and re-reads.
+ *
+ * `C0000` sits below every generated code (`nextCode` starts at T0001), so it
+ * never collides with a real party however many are created.
+ */
+export async function ensureWalkInParty() {
+  const existing = await prisma.thirdParty.findFirst({ where: { isWalkIn: true } });
+  if (existing) return existing;
+  try {
+    return await prisma.thirdParty.create({
+      data: {
+        code: WALK_IN_CODE,
+        kind: "COMPANY",
+        name: "زبون نقدي",
+        displayName: "Cash customer",
+        isCustomer: true,
+        isWalkIn: true,
+      },
+    });
+  } catch {
+    // Lost the race, or the code is taken by an older row: whichever it was,
+    // the row now exists and is the one to use.
+    return prisma.thirdParty.findFirstOrThrow({ where: { isWalkIn: true } });
+  }
+}
 
 export type ThirdPartyTypeFilter = "customer" | "vendor" | undefined;
 export type ThirdPartyStatusFilter = "active" | "archived";
@@ -23,14 +69,73 @@ export type ListThirdPartiesParams = ListParams & {
 // actions and pages are thin wrappers over it. Each function starts with
 // `enforce("third-parties:<action>")` so access can't be bypassed.
 
+/**
+ * Which parties each number-shaped search word matches, by phone or mobile,
+ * ignoring how either side writes the number. The normalisation rule itself
+ * lives in lib/search.ts, shared with the invoice list.
+ *
+ * Done as its own query rather than folded into the Prisma `where` because the
+ * comparison happens on a normalised form of the column that only the database
+ * can compute — `contains` matches the stored characters, and the stored
+ * characters are exactly what differs between one clerk and the next.
+ */
+async function matchPartiesByDigits(q: string | undefined): Promise<Map<string, string[]>> {
+  const result = new Map<string, string[]>();
+  const terms = phoneSearchTerms(q);
+  if (terms.length === 0) return result;
+
+  await Promise.all(
+    terms.map(async ({ term, digits }) => {
+      const rows = await prisma.$queryRaw<{ id: string }[]>`
+        SELECT DISTINCT t.id
+        FROM "ThirdParty" t,
+        LATERAL (VALUES (t.phone), (t.mobile)) AS n(raw),
+        LATERAL (
+          -- '[^0-9]' rather than '\D': this is a tagged template, and a lone
+          -- backslash does not survive one.
+          SELECT regexp_replace(regexp_replace(COALESCE(n.raw, ''), '[^0-9]', '', 'g'), '^0+', '') AS d
+        ) AS norm
+        WHERE norm.d <> ''
+          AND (
+            -- What was typed is in the number as stored…
+            norm.d LIKE '%' || ${digits} || '%'
+            -- …or the number as stored is the tail of what was typed, which is
+            -- the case where the party was saved locally and searched for with
+            -- a country code in front.
+            OR (length(norm.d) >= ${MIN_PHONE_DIGITS} AND ${digits} LIKE '%' || norm.d)
+          )
+      `;
+      result.set(
+        term,
+        rows.map((r) => r.id),
+      );
+    }),
+  );
+  return result;
+}
+
 export async function listThirdParties(params: ListThirdPartiesParams) {
   await enforce("third-parties:read");
   const where: Prisma.ThirdPartyWhereInput = {
     status: params.status === "archived" ? "ARCHIVED" : "ACTIVE",
+    // The counter's customer is a bucket, not a relationship. It has no address
+    // to keep, no balance to read and nothing to open its detail page for, and
+    // sitting at the top of the address book it would only ever be clicked by
+    // mistake. Its sales are found through the invoice list.
+    isWalkIn: false,
   };
 
   if (params.type === "customer") where.isCustomer = true;
   if (params.type === "vendor") where.isVendor = true;
+
+  // Phone numbers are free text, so the same mobile lives in the database as
+  // "0912345678", "091-234 5678" and "+218 91 234 5678" depending on who typed
+  // it. A substring match finds a number only when the searcher happens to
+  // punctuate it the way the clerk did, which is why "search by phone" felt
+  // broken even though the column was already in the OR list below. This
+  // resolves the digits of the query against the digits of the stored numbers,
+  // ignoring every separator on both sides.
+  const digitMatches = await matchPartiesByDigits(params.q);
 
   const search = searchWhere(params.q, (t) => [
     { name: contains(t) },
@@ -41,7 +146,9 @@ export async function listThirdParties(params: ListThirdPartiesParams) {
     { email: contains(t) },
     { phone: contains(t) },
     { mobile: contains(t) },
+    { website: contains(t) },
     { city: contains(t) },
+    ...(digitMatches.get(t)?.length ? [{ id: { in: digitMatches.get(t)! } }] : []),
   ]);
   if (search) where.AND = search.AND;
 
@@ -134,6 +241,10 @@ const updateThirdPartyCmd = command({
   audit: { action: "third-party.update", entityType: "ThirdParty" },
   async handler(ctx, { id, input }: { id: string; input: ThirdPartyInput }) {
     const before = await ctx.tx.thirdParty.findUniqueOrThrow({ where: { id } });
+    // Editing it is the quiet way to break the counter: clear `isCustomer` and
+    // every sale stops finding a party to book against, with no error anybody
+    // could connect back to this form.
+    if (before.isWalkIn) throw new ThirdPartyError("WALK_IN_IMMUTABLE");
     const after = await ctx.tx.thirdParty.update({
       where: { id },
       data: toData(input),
@@ -191,8 +302,11 @@ async function setStatus(
 ) {
   const before = await ctx.tx.thirdParty.findUniqueOrThrow({
     where: { id },
-    select: { status: true },
+    select: { status: true, isWalkIn: true },
   });
+  // Archiving the counter's customer takes the counter offline. It is not a
+  // party anyone has a relationship with, so there is nothing to archive.
+  if (before.isWalkIn) throw new ThirdPartyError("WALK_IN_PERMANENT");
   const after = await ctx.tx.thirdParty.update({ where: { id }, data: { status } });
 
   ctx.audit({

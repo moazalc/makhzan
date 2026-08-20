@@ -9,6 +9,8 @@ import { StockError } from "@/modules/warehouses/service";
 import { BankError } from "@/modules/banking/service";
 import {
   orderInputSchema,
+  counterSaleSchema,
+  counterRefundSchema,
   deliveryInputSchema,
   paymentInputSchema,
   vendorInvoiceValidateSchema,
@@ -28,6 +30,8 @@ import {
   cancelOrder,
   createInvoiceFromOrder,
   validateInvoice,
+  sellAtCounter,
+  refundAtCounter,
   deliverInvoice,
   registerPayment,
   searchSellableProducts,
@@ -273,6 +277,79 @@ export async function deliverInvoiceAction(
   revalidatePath(`/invoices/${parsed.data.invoiceId}`);
   revalidatePath("/products/warehouses");
   redirect(`/invoices/${parsed.data.invoiceId}`);
+}
+
+// --- Counter sale (بيع نقدي) -------------------------------------------------
+
+// One submission does the whole sale. There is no draft to come back to and no
+// second screen: the customer is standing there, and any step that can be left
+// half-done is a step that leaves the shop's own books wrong.
+export async function sellAtCounterAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(formData.get("payload") ?? "{}"));
+  } catch {
+    return { errors: { _form: ["INVALID_PAYLOAD"] } };
+  }
+
+  const parsed = counterSaleSchema.safeParse(raw);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  let sold: Awaited<ReturnType<typeof sellAtCounter>>;
+  try {
+    sold = await sellAtCounter(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    // The shelf was empty. Shown as a form error rather than thrown, because
+    // it is a thing the counter can fix (pick another warehouse, sell what is
+    // there) — not a crash.
+    if (error instanceof StockError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath("/invoices");
+  revalidatePath("/banking");
+  revalidatePath("/products/warehouses");
+  // Straight to the receipt: the next thing that happens is that it is handed
+  // over, so the print view is the destination, not the invoice detail page.
+  redirect(`/invoices/${sold.id}/print`);
+}
+
+// Taking one back. Lands on the credit note so it can be printed for him.
+export async function refundAtCounterAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(formData.get("payload") ?? "{}"));
+  } catch {
+    return { errors: { _form: ["INVALID_PAYLOAD"] } };
+  }
+
+  const parsed = counterRefundSchema.safeParse(raw);
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  let note: Awaited<ReturnType<typeof refundAtCounter>>;
+  try {
+    note = await refundAtCounter(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    if (error instanceof StockError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath("/invoices");
+  revalidatePath("/banking");
+  revalidatePath("/products/warehouses");
+  redirect(`/invoices/credit-notes/${note.id}`);
 }
 
 // --- Payment ----------------------------------------------------------------

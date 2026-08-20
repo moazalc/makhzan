@@ -113,6 +113,53 @@ describe("list search", () => {
     expect((await listThirdParties({ ...params, q: "النور طرابلس" })).total).toBe(1);
     expect((await listThirdParties({ ...params, q: "النور بنغازي" })).total).toBe(0);
   });
+
+  it("finds a number however either side punctuates it", async () => {
+    await prisma.thirdParty.create({
+      data: {
+        code: "C0002",
+        kind: "INDIVIDUAL",
+        isCustomer: true,
+        name: "أحمد",
+        phone: "+218 91-234 5678",
+        mobile: "(092) 765.4321",
+        email: "ahmed@example.ly",
+      },
+    });
+
+    // The digits, however they were typed — this is the case a plain substring
+    // match cannot reach, and the reason "search by phone" felt broken.
+    expect((await listThirdParties({ ...params, q: "0912345678" })).total).toBe(1);
+    expect((await listThirdParties({ ...params, q: "912345678" })).total).toBe(1);
+    expect((await listThirdParties({ ...params, q: "091-234-5678" })).total).toBe(1);
+    expect((await listThirdParties({ ...params, q: "0927654321" })).total).toBe(1);
+    // Still exact about which party: a different number is a different person.
+    expect((await listThirdParties({ ...params, q: "0912345679" })).total).toBe(0);
+    expect((await listThirdParties({ ...params, q: "ahmed@example.ly" })).total).toBe(1);
+  });
+
+  it("does not treat a party code as a phone number", async () => {
+    await prisma.thirdParty.create({
+      data: { code: "C0003", kind: "COMPANY", isCustomer: true, name: "ألفا", phone: "0910003456" },
+    });
+    await prisma.thirdParty.create({
+      data: { code: "C0004", kind: "COMPANY", isCustomer: true, name: "بيتا" },
+    });
+
+    // "C0003" reduces to "0003", which is inside ألفا's phone number. Matching
+    // it by digits would answer a search for one account with somebody else's.
+    const { rows } = await listThirdParties({ ...params, q: "C0003" });
+    expect(rows.map((r) => r.code)).toEqual(["C0003"]);
+  });
+
+  it("ignores a number too short to identify anybody", async () => {
+    await prisma.thirdParty.create({
+      data: { code: "C0005", kind: "COMPANY", isCustomer: true, name: "جاما", phone: "09-15" },
+    });
+    // Three digits would match most of an address book, so they stay a plain
+    // substring search — which "091" is not, of "09-15".
+    expect((await listThirdParties({ ...params, q: "091" })).total).toBe(0);
+  });
 });
 
 describe("search helpers", () => {

@@ -63,6 +63,10 @@ type Invoice = {
   total: unknown;
   paidAmount: unknown;
   note: string | null;
+  // Present on a counter sale: who the shop wrote down, when the party on the
+  // document is the shared "cash customer".
+  walkInName?: string | null;
+  walkInPhone?: string | null;
   lines: Line[];
   delivery: { ref: string; deliveredAt: Date | null } | null;
 };
@@ -133,12 +137,24 @@ export function InvoiceDocument({
 
       {/* ── Parties + meta ─────────────────────────────────────────── */}
       <section className="flex justify-between gap-8 py-4">
+        {/* On a counter sale the party is the shop's own "cash customer", which
+            tells the holder of the receipt nothing. Whatever the counter took
+            down goes underneath it — that, not the party code, is how he
+            recognises his own receipt six months later. */}
         <PartyBlock
           label={isPurchase ? t.from : t.billTo}
-          name={customer.name}
+          name={invoice.walkInName?.trim() || customer.name}
           code={customer.code}
           party={customer}
           locale={locale}
+          extra={
+            invoice.walkInName?.trim() || invoice.walkInPhone?.trim() ? (
+              <>
+                {invoice.walkInName?.trim() && <span>{customer.name}</span>}
+                {invoice.walkInPhone?.trim() && <span>{invoice.walkInPhone}</span>}
+              </>
+            ) : undefined
+          }
         />
 
         <DocumentMetaTable>

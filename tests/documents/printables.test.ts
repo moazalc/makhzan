@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin, asUser } from "../helpers/auth";
 import { dec, makeProduct, makeThirdParty, makeWarehouse } from "../helpers/fixtures";
+import { makeValidatedInvoice, setupSale } from "../helpers/invoice-flow";
 import { ForbiddenError } from "@/lib/rbac/enforce";
 import { absolute } from "@/lib/storage";
 import { uploadAttachment } from "@/modules/attachments/service";
@@ -12,7 +13,7 @@ import {
   getVoucherForPrint,
   postTransaction,
 } from "@/modules/banking/service";
-import { getOrderForPrint } from "@/modules/invoices/service";
+import { getOrderForPrint, registerPayment } from "@/modules/invoices/service";
 import { getReorderReportForPrint, getCountSheetForPrint } from "@/modules/warehouses/service";
 import { getPayslipForPrint } from "@/modules/banking/service";
 
@@ -118,6 +119,60 @@ describe("cash voucher", () => {
 
     await asUser(["stock:read"]);
     await expect(getVoucherForPrint(txn.id)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  // One invoice payment writes the SAME money into two ledgers — a
+  // PaymentAllocation against the invoice, and a CreditEntry settling the
+  // customer's آجل receivable. Both hang off this transaction, so listing both
+  // made the voucher's "Allocated" total exactly twice the cash received.
+  it("lists an invoice payment once, not once per ledger it touched", async () => {
+    await asSuperAdmin();
+    const setup = await setupSale();
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 200 }]);
+
+    const cashTxn = await registerPayment({
+      customerId: setup.customerId,
+      accountId: setup.accountId,
+      allocations: [{ invoiceId: invoice.id, amount: "200" }],
+    });
+
+    const { voucher } = (await getVoucherForPrint(cashTxn.id))!;
+
+    // The credit leg is bookkeeping, not a second thing settled.
+    expect(voucher.settles).toHaveLength(1);
+    expect(voucher.settles[0].kind).toBe("INVOICE");
+    const allocated = voucher.settles.reduce((sum, row) => sum + Number(row.amount), 0);
+    expect(allocated).toBe(Number(voucher.amount));
+  });
+
+  // A voucher is a piece of paper somebody files and later has to find again.
+  // Without a printed number the only handle on it is a cuid nobody retypes.
+  it("carries a human ref, prefixed by which way the money went", async () => {
+    await asSuperAdmin();
+    const account = await anAccount();
+
+    const into = await post(account.id, "ADJUSTMENT", "400");
+    const out = await post(account.id, "EXPENSE", "-250");
+
+    const received = await getVoucherForPrint(into.id);
+    const paid = await getVoucherForPrint(out.id);
+
+    expect(received?.voucher.ref).toMatch(/^RV-\d{4}-\d{4}$/);
+    expect(paid?.voucher.ref).toMatch(/^PV-\d{4}-\d{4}$/);
+    // Two series, each counting on its own — not one shared counter.
+    expect(received?.voucher.ref).not.toBe(paid?.voucher.ref);
+  });
+
+  it("issues a distinct ref to every movement in the same series", async () => {
+    await asSuperAdmin();
+    const account = await anAccount();
+
+    const refs = [];
+    for (const amount of ["10", "20", "30"]) {
+      refs.push((await post(account.id, "ADJUSTMENT", amount)).ref);
+    }
+
+    expect(new Set(refs).size).toBe(3);
   });
 });
 

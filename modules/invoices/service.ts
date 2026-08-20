@@ -10,8 +10,11 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { getSettings } from "@/modules/settings/service";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
 import { applyMovement } from "@/modules/warehouses/service";
+import { ensureWalkInParty } from "@/modules/third-parties/service";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
 import type {
+  CounterRefundInput,
+  CounterSaleInput,
   OrderInput,
   DeliveryInput,
   PaymentInput,
@@ -21,7 +24,7 @@ import type {
   LandedCostInput,
   LandedCostPaymentInput,
 } from "./schema";
-import { contains, searchWhere } from "@/lib/search";
+import { MIN_PHONE_DIGITS, contains, phoneSearchTerms, searchWhere } from "@/lib/search";
 
 // Domain error with a short CODE the action layer maps to a localized message,
 // mirroring warehouses' StockError and banking's BankError.
@@ -42,6 +45,9 @@ export class InvoiceError extends Error {
       | "CURRENCY_MISMATCH"
       | "OVER_PAYMENT"
       | "NOT_A_VENDOR" // the picked third party isn't flagged isVendor
+      | "WALK_IN_REQUIRES_PAYMENT" // the counter's customer may not be left owing
+      | "NOT_WALK_IN" // a counter sale was aimed at a real account
+      | "PAYMENT_MISMATCH" // the cash tendered isn't the invoice total
       | "VENDOR_REF_REQUIRED" // a vendor invoice must carry the vendor's own invoice number
       | "ALREADY_RECEIVED" // nothing outstanding — the PO is fully received
       | "RECEIPT_MISMATCH" // received qty exceeds the outstanding qty for some product
@@ -294,7 +300,11 @@ export async function getProductAvailability(productId: string) {
 export async function listCustomerOptions() {
   await enforce("invoices:read");
   return prisma.thirdParty.findMany({
-    where: { isCustomer: true, status: "ACTIVE" },
+    // The counter's customer is not offered here. Picking it on an ordinary
+    // order is a dead end — validation refuses it — and an option that can only
+    // fail three screens later is worse than no option at all. Counter sales
+    // are raised on their own screen, which needs no party picker.
+    where: { isCustomer: true, status: "ACTIVE", isWalkIn: false },
     orderBy: { name: "asc" },
     select: { id: true, code: true, name: true, currency: true },
   });
@@ -359,7 +369,10 @@ export type SellableProductRow = {
   onHand: string;
   reserved: string;
   available: string; // on-hand − reserved
-  warehouses: { name: string; quantity: string }[]; // per-warehouse breakdown
+  // Per-warehouse breakdown. Carries the ID as well as the name because the
+  // counter screen sells off ONE named shelf and has to answer "is there enough
+  // HERE" — a question the company-wide `available` above cannot answer.
+  warehouses: { id: string; name: string; quantity: string }[];
   reservations: ProductReservation[];
 };
 
@@ -422,7 +435,9 @@ export async function searchSellableProducts(params: {
         taxRate: true,
         currency: true,
         manufacturer: { select: { name: true } },
-        stockLevels: { select: { quantity: true, warehouse: { select: { name: true } } } },
+        stockLevels: {
+          select: { quantity: true, warehouseId: true, warehouse: { select: { name: true } } },
+        },
       },
     }),
     prisma.product.count({ where }),
@@ -495,7 +510,11 @@ export async function searchSellableProducts(params: {
       available: decimalToString(onHand.minus(reserved)),
       warehouses: p.stockLevels
         .filter((l) => !l.quantity.isZero())
-        .map((l) => ({ name: l.warehouse.name, quantity: decimalToString(l.quantity) }))
+        .map((l) => ({
+          id: l.warehouseId,
+          name: l.warehouse.name,
+          quantity: decimalToString(l.quantity),
+        }))
         .sort((a, b) => a.name.localeCompare(b.name)),
       reservations,
     };
@@ -913,6 +932,41 @@ export type InvoiceDetail = Omit<InvoiceRow, "lines"> & {
   lines: InvoiceDetailLine[];
 };
 
+/**
+ * Which invoices each number-shaped search word matches by the phone the
+ * counter took down, ignoring how either side writes it. Same rule as the
+ * address book (lib/search.ts), applied to a different column.
+ */
+async function matchInvoicesByDigits(q: string | undefined): Promise<Map<string, string[]>> {
+  const result = new Map<string, string[]>();
+  const terms = phoneSearchTerms(q);
+  if (terms.length === 0) return result;
+
+  await Promise.all(
+    terms.map(async ({ term, digits }) => {
+      const rows = await prisma.$queryRaw<{ id: string }[]>`
+        SELECT i.id
+        FROM "Invoice" i,
+        LATERAL (
+          SELECT regexp_replace(
+            regexp_replace(COALESCE(i."walkInPhone", ''), '[^0-9]', '', 'g'), '^0+', ''
+          ) AS d
+        ) AS norm
+        WHERE norm.d <> ''
+          AND (
+            norm.d LIKE '%' || ${digits} || '%'
+            OR (length(norm.d) >= ${MIN_PHONE_DIGITS} AND ${digits} LIKE '%' || norm.d)
+          )
+      `;
+      result.set(
+        term,
+        rows.map((r) => r.id),
+      );
+    }),
+  );
+  return result;
+}
+
 export async function listInvoices(
   params: ListParams & {
     status?: ("DRAFT" | "VALIDATED" | "PARTIALLY_PAID" | "PAID" | "CANCELLED")[];
@@ -934,11 +988,19 @@ export async function listInvoices(
       ...(params.dateTo && { lte: params.dateTo }),
     };
   }
+  // A counter sale is booked against a party called "cash customer", so the
+  // only thing that distinguishes one from the next thousand is what the
+  // counter wrote on it. Without these two, a walk-in coming back with a
+  // warranty claim can be found only by the number on a receipt he has lost.
+  const digitMatches = await matchInvoicesByDigits(params.q);
   const search = searchWhere(params.q, (t) => [
     { ref: contains(t) },
     { number: contains(t) },
     { vendorRef: contains(t) },
     { customer: { name: contains(t) } },
+    { walkInName: contains(t) },
+    { walkInPhone: contains(t) },
+    ...(digitMatches.get(t)?.length ? [{ id: { in: digitMatches.get(t)! } }] : []),
   ]);
   if (search) where.AND = search.AND;
   const orderBy: Prisma.InvoiceOrderByWithRelationInput = params.sort
@@ -1306,56 +1368,79 @@ export async function updateVendorInvoice(id: string, input: OrderInput) {
 export async function validateInvoice(id: string) {
   await enforce("invoices:validate");
   const user = await getCurrentUser();
-  return prisma.$transaction(async (tx) => {
-    const invoice = await tx.invoice.findUnique({
-      where: { id },
-      include: { lines: true },
-    });
-    if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
-    if (invoice.status !== "DRAFT") throw new InvoiceError("INVOICE_NOT_DRAFT");
+  return prisma.$transaction((tx) => validateInvoiceTx(tx, id, user?.id ?? null));
+}
 
-    // Recompute totals from the (frozen) lines as the source of truth.
-    let subtotal = ZERO;
-    let taxTotal = ZERO;
-    for (const l of invoice.lines) {
-      subtotal = subtotal.plus(l.lineSubtotal);
-      taxTotal = taxTotal.plus(l.lineTax);
-    }
-    const total = money(subtotal.plus(taxTotal));
-    const number = await nextRef(tx, "invoice.number");
-
-    const updated = await tx.invoice.update({
-      where: { id },
-      data: {
-        status: "VALIDATED",
-        number,
-        subtotal: money(subtotal),
-        taxTotal: money(taxTotal),
-        total,
-        // Recomputed against the invoice's OWN frozen rate, not today's — this
-        // is a re-derivation of the same numbers from the same lines, which is
-        // the one thing that is safe to redo.
-        ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate),
-        validatedAt: new Date(),
-      },
-    });
-
-    // آجل leg: the whole invoice total becomes a RECEIVABLE owed by the customer.
-    if (total.greaterThan(0)) {
-      await postCreditEntry(tx, {
-        counterpartyId: invoice.customerId,
-        currency: invoice.currency,
-        direction: "RECEIVABLE",
-        type: "ACCRUED",
-        amountDelta: total,
-        sourceType: "INVOICE",
-        sourceId: invoice.id,
-        description: `Invoice ${number}`,
-        userId: user?.id ?? null,
-      });
-    }
-    return updated;
+/**
+ * The body of validation, callable from inside a transaction that is doing
+ * more than validating.
+ *
+ * It exists so `sellAtCounter` can validate and PAY in one transaction. That
+ * is the only legitimate way an invoice for the walk-in party may be posted:
+ * `settlesImmediately` is how a caller states it is taking the cash in the same
+ * breath, and nothing else in the codebase passes it.
+ */
+async function validateInvoiceTx(
+  tx: Prisma.TransactionClient,
+  id: string,
+  userId: string | null,
+  { settlesImmediately = false }: { settlesImmediately?: boolean } = {},
+) {
+  const invoice = await tx.invoice.findUnique({
+    where: { id },
+    include: { lines: true, customer: { select: { isWalkIn: true } } },
   });
+  if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
+  if (invoice.status !== "DRAFT") throw new InvoiceError("INVOICE_NOT_DRAFT");
+  // Validating posts a RECEIVABLE. Against the counter's customer that is a
+  // debt owed by a name nobody can chase, shared by everyone who ever walked
+  // in — so the ordinary flow is closed to it, and the one path that is open
+  // settles the invoice before the transaction ends.
+  if (invoice.customer?.isWalkIn && !settlesImmediately) {
+    throw new InvoiceError("WALK_IN_REQUIRES_PAYMENT");
+  }
+
+  // Recompute totals from the (frozen) lines as the source of truth.
+  let subtotal = ZERO;
+  let taxTotal = ZERO;
+  for (const l of invoice.lines) {
+    subtotal = subtotal.plus(l.lineSubtotal);
+    taxTotal = taxTotal.plus(l.lineTax);
+  }
+  const total = money(subtotal.plus(taxTotal));
+  const number = await nextRef(tx, "invoice.number");
+
+  const updated = await tx.invoice.update({
+    where: { id },
+    data: {
+      status: "VALIDATED",
+      number,
+      subtotal: money(subtotal),
+      taxTotal: money(taxTotal),
+      total,
+      // Recomputed against the invoice's OWN frozen rate, not today's — this
+      // is a re-derivation of the same numbers from the same lines, which is
+      // the one thing that is safe to redo.
+      ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate),
+      validatedAt: new Date(),
+    },
+  });
+
+  // آجل leg: the whole invoice total becomes a RECEIVABLE owed by the customer.
+  if (total.greaterThan(0)) {
+    await postCreditEntry(tx, {
+      counterpartyId: invoice.customerId,
+      currency: invoice.currency,
+      direction: "RECEIVABLE",
+      type: "ACCRUED",
+      amountDelta: total,
+      sourceType: "INVOICE",
+      sourceId: invoice.id,
+      description: `Invoice ${number}`,
+      userId,
+    });
+  }
+  return updated;
 }
 
 // ===========================================================================
@@ -1365,100 +1450,296 @@ export async function validateInvoice(id: string) {
 export async function deliverInvoice(input: DeliveryInput) {
   await enforce("invoices:update");
   const user = await getCurrentUser();
-  return prisma.$transaction(async (tx) => {
-    const invoice = await tx.invoice.findUnique({
-      where: { id: input.invoiceId },
-      include: { lines: true, delivery: { select: { id: true } } },
-    });
-    if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
-    if (invoice.status === "DRAFT") throw new InvoiceError("INVOICE_NOT_VALIDATED");
-    if (invoice.delivery) throw new InvoiceError("ALREADY_DELIVERED");
+  return prisma.$transaction((tx) => deliverInvoiceTx(tx, input, user?.id ?? null));
+}
 
-    // Required delivery per product = sum of invoiced quantities on product lines.
-    const required = new Map<string, Prisma.Decimal>();
-    for (const l of invoice.lines) {
-      if (!l.productId) continue; // free-text/service lines aren't delivered
-      required.set(l.productId, (required.get(l.productId) ?? ZERO).plus(l.quantity));
-    }
-    if (required.size === 0) throw new InvoiceError("NO_DELIVERABLE_LINES");
+/**
+ * The body of delivery, callable from inside a wider transaction — see
+ * `validateInvoiceTx` for why that matters. A counter sale delivers in the same
+ * breath as it invoices, and must reuse THIS, not a second implementation of
+ * the stock rules.
+ */
+async function deliverInvoiceTx(
+  tx: Prisma.TransactionClient,
+  input: DeliveryInput,
+  userId: string | null,
+) {
+  const invoice = await tx.invoice.findUnique({
+    where: { id: input.invoiceId },
+    include: { lines: true, delivery: { select: { id: true } } },
+  });
+  if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
+  if (invoice.status === "DRAFT") throw new InvoiceError("INVOICE_NOT_VALIDATED");
+  if (invoice.delivery) throw new InvoiceError("ALREADY_DELIVERED");
 
-    // Sum the picks per product and check they match exactly (all-at-once).
-    const picked = new Map<string, Prisma.Decimal>();
-    for (const line of input.lines) {
-      picked.set(line.productId, (picked.get(line.productId) ?? ZERO).plus(dec(line.quantity)));
-    }
-    if (picked.size !== required.size) throw new InvoiceError("DELIVERY_MISMATCH");
-    for (const [productId, needQty] of required) {
-      const got = picked.get(productId);
-      if (!got || !got.equals(needQty)) throw new InvoiceError("DELIVERY_MISMATCH");
-    }
+  // Required delivery per product = sum of invoiced quantities on product lines.
+  const required = new Map<string, Prisma.Decimal>();
+  for (const l of invoice.lines) {
+    if (!l.productId) continue; // free-text/service lines aren't delivered
+    required.set(l.productId, (required.get(l.productId) ?? ZERO).plus(l.quantity));
+  }
+  if (required.size === 0) throw new InvoiceError("NO_DELIVERABLE_LINES");
 
-    // The picker only knows products, so the invoice line each pick fulfils is
-    // resolved here (a caller-supplied id still wins).
-    const sourceLine = soleLineByProduct(invoice.lines);
+  // Sum the picks per product and check they match exactly (all-at-once).
+  const picked = new Map<string, Prisma.Decimal>();
+  for (const line of input.lines) {
+    picked.set(line.productId, (picked.get(line.productId) ?? ZERO).plus(dec(line.quantity)));
+  }
+  if (picked.size !== required.size) throw new InvoiceError("DELIVERY_MISMATCH");
+  for (const [productId, needQty] of required) {
+    const got = picked.get(productId);
+    if (!got || !got.equals(needQty)) throw new InvoiceError("DELIVERY_MISMATCH");
+  }
 
-    // The cost basis of the goods going OUT, frozen onto the movement. The
-    // purchase side has always carried this (receivePurchaseOrder writes the
-    // landed unit cost onto every PURCHASE_IN); the sale side did not, so the
-    // only cost available when asking "what did we make on this invoice?" was
-    // whatever `Product.costPriceBase` happened to say TODAY — a moving
-    // weighted average that every receipt since has stirred again. That is not
-    // the cost of the units that actually left, and no margin read off it is
-    // verifiable.
-    //
-    // Read INSIDE the transaction and before any movement is applied, so a
-    // receipt landing mid-delivery cannot re-average the basis halfway through
-    // one document. Already base currency (`costPriceBase` always is), so it is
-    // directly comparable to the line's base value.
-    //
-    // Null where the product has never been purchased and so has no cost yet —
-    // the column is nullable for exactly that case, and a 0 would read as
-    // "cost us nothing" rather than "not known".
-    const costed = await tx.product.findMany({
-      where: { id: { in: [...required.keys()] } },
-      select: { id: true, costPriceBase: true },
-    });
-    const unitCostOf = new Map(costed.map((p) => [p.id, p.costPriceBase]));
+  // The picker only knows products, so the invoice line each pick fulfils is
+  // resolved here (a caller-supplied id still wins).
+  const sourceLine = soleLineByProduct(invoice.lines);
 
-    const ref = await nextRef(tx, "delivery");
-    const delivery = await tx.delivery.create({
-      data: {
-        ref,
-        status: "VALIDATED",
-        invoiceId: invoice.id,
-        deliveredAt: new Date(),
-        note: input.note ?? null,
-        userId: user?.id ?? null,
-        lines: {
-          create: input.lines.map((l) => ({
-            productId: l.productId,
-            warehouseId: l.warehouseId,
-            invoiceLineId: l.invoiceLineId ?? sourceLine.get(l.productId) ?? null,
-            quantity: dec(l.quantity),
-          })),
-        },
+  // The cost basis of the goods going OUT, frozen onto the movement. The
+  // purchase side has always carried this (receivePurchaseOrder writes the
+  // landed unit cost onto every PURCHASE_IN); the sale side did not, so the
+  // only cost available when asking "what did we make on this invoice?" was
+  // whatever `Product.costPriceBase` happened to say TODAY — a moving
+  // weighted average that every receipt since has stirred again. That is not
+  // the cost of the units that actually left, and no margin read off it is
+  // verifiable.
+  //
+  // Read INSIDE the transaction and before any movement is applied, so a
+  // receipt landing mid-delivery cannot re-average the basis halfway through
+  // one document. Already base currency (`costPriceBase` always is), so it is
+  // directly comparable to the line's base value.
+  //
+  // Null where the product has never been purchased and so has no cost yet —
+  // the column is nullable for exactly that case, and a 0 would read as
+  // "cost us nothing" rather than "not known".
+  const costed = await tx.product.findMany({
+    where: { id: { in: [...required.keys()] } },
+    select: { id: true, costPriceBase: true },
+  });
+  const unitCostOf = new Map(costed.map((p) => [p.id, p.costPriceBase]));
+
+  const ref = await nextRef(tx, "delivery");
+  const delivery = await tx.delivery.create({
+    data: {
+      ref,
+      status: "VALIDATED",
+      invoiceId: invoice.id,
+      deliveredAt: new Date(),
+      note: input.note ?? null,
+      userId,
+      lines: {
+        create: input.lines.map((l) => ({
+          productId: l.productId,
+          warehouseId: l.warehouseId,
+          invoiceLineId: l.invoiceLineId ?? sourceLine.get(l.productId) ?? null,
+          quantity: dec(l.quantity),
+        })),
       },
+    },
+  });
+
+  // One SALE_OUT movement per pick (may throw INSUFFICIENT_STOCK → rolls back).
+  for (const l of input.lines) {
+    await applyMovement(tx, {
+      productId: l.productId,
+      warehouseId: l.warehouseId,
+      type: "SALE_OUT",
+      qtyDelta: dec(l.quantity).negated(),
+      unitCost: unitCostOf.get(l.productId) ?? null,
+      sourceType: "DELIVERY",
+      sourceId: delivery.id,
+      userId,
+    });
+  }
+
+  // The goods are gone → the reservation is released (order leaves CONFIRMED).
+  if (invoice.orderId) {
+    await tx.order.update({ where: { id: invoice.orderId }, data: { status: "DELIVERED" } });
+  }
+  return delivery;
+}
+
+// ===========================================================================
+// The counter sale (بيع نقدي) — the four stages above, collapsed into one.
+// ===========================================================================
+
+/**
+ * Sell to somebody who will never be an account: invoice, deliver and take the
+ * cash, in ONE transaction.
+ *
+ * Why one transaction rather than four calls in a row. The walk-in party is
+ * shared by every stranger who ever walked in, so a balance left against it is
+ * a debt with no name attached and no way to chase it. Four sequential calls
+ * can stop after any of them — the shop loses power between validating and
+ * paying, and the party is left owing 300 dinars forever. Here there is no
+ * moment in between: either the whole sale happened or none of it did, which is
+ * what lets `validateInvoiceTx` accept `settlesImmediately` for this party and
+ * refuse it everywhere else.
+ *
+ * That single invariant is also why no report needs to know this feature
+ * exists. A paid invoice is `PAID`, and aging, the chase list and every
+ * outstanding total read only VALIDATED/PARTIALLY_PAID — so counter sales fall
+ * out of receivables by construction rather than by a filter each new report
+ * has to remember to copy.
+ *
+ * No Order row is created. There was no order: the customer is at the counter
+ * with the parts in his hand, and inventing a CONFIRMED-then-DELIVERED order
+ * behind his back would put a reservation in the books that never existed.
+ */
+export async function sellAtCounter(input: CounterSaleInput) {
+  await enforce("invoices:create");
+  await enforce("invoices:validate");
+  const user = await getCurrentUser();
+  const userId = user?.id ?? null;
+
+  const walkIn = await ensureWalkInParty();
+  const date = input.date ? new Date(input.date) : new Date();
+  const exchangeRate = await documentRate(input.currency as Currency, date, input.exchangeRate);
+
+  return prisma.$transaction(async (tx) => {
+    // --- the document -------------------------------------------------------
+    const docDiscountPct = dec(input.discountPct);
+    let subtotal = ZERO;
+    let taxTotal = ZERO;
+    const lines = input.lines.map((l) => {
+      const amt = lineAmounts(
+        dec(l.quantity),
+        dec(l.unitPrice),
+        dec(l.discountPct),
+        dec(l.taxRate),
+        docDiscountPct,
+      );
+      subtotal = subtotal.plus(amt.lineSubtotal);
+      taxTotal = taxTotal.plus(amt.lineTax);
+      return {
+        productId: l.productId ?? null,
+        description: l.description,
+        quantity: dec(l.quantity),
+        unitPrice: dec(l.unitPrice),
+        discountPct: dec(l.discountPct),
+        taxRate: dec(l.taxRate),
+        ...amt,
+      };
+    });
+    const total = money(subtotal.plus(taxTotal));
+
+    const draft = await tx.invoice.create({
+      data: {
+        ref: await nextRef(tx, "invoice.sale"),
+        direction: "SALE",
+        status: "DRAFT",
+        customerId: walkIn.id,
+        walkInName: input.walkInName ?? null,
+        walkInPhone: input.walkInPhone ?? null,
+        currency: input.currency as Currency,
+        discountPct: docDiscountPct,
+        exchangeRate,
+        date,
+        // No due date, ever. Nothing is owed the moment this commits, and a due
+        // date on a paid invoice is a promise nobody made.
+        subtotal: money(subtotal),
+        taxTotal: money(taxTotal),
+        total,
+        ...baseTotals(money(subtotal), money(taxTotal), exchangeRate),
+        note: input.note ?? null,
+        userId,
+        lines: { create: lines },
+      },
+      include: { lines: true },
     });
 
-    // One SALE_OUT movement per pick (may throw INSUFFICIENT_STOCK → rolls back).
-    for (const l of input.lines) {
-      await applyMovement(tx, {
-        productId: l.productId,
-        warehouseId: l.warehouseId,
-        type: "SALE_OUT",
-        qtyDelta: dec(l.quantity).negated(),
-        unitCost: unitCostOf.get(l.productId) ?? null,
-        sourceType: "DELIVERY",
-        sourceId: delivery.id,
-        userId: user?.id ?? null,
+    // --- post it, and take the money in the same breath ---------------------
+    await validateInvoiceTx(tx, draft.id, userId, { settlesImmediately: true });
+
+    // Everything on the invoice leaves the one shelf the counter picked. Built
+    // from the FROZEN lines rather than from the input, so the delivery can
+    // only ever match what was actually invoiced.
+    const picks = draft.lines
+      .filter((l) => l.productId)
+      .map((l) => ({
+        productId: l.productId!,
+        warehouseId: input.warehouseId,
+        invoiceLineId: l.id,
+        quantity: l.quantity.toString(),
+      }));
+    if (picks.length === 0) throw new InvoiceError("NO_DELIVERABLE_LINES");
+    await deliverInvoiceTx(tx, { invoiceId: draft.id, lines: picks }, userId);
+
+    if (total.greaterThan(0)) {
+      // The rate the CASH moves at, from the sale's currency into the drawer's.
+      //
+      // A payment normally has to be told this, because a payment happens on a
+      // different day than the invoice and the gap between the two rates is a
+      // real gain or loss. Here there is no gap: the money is taken in the same
+      // transaction that raises the document. So it is derived rather than
+      // typed — both legs are rates already in play, and dividing them gives
+      // the cross rate without guessing at anything:
+      //
+      //   sale→drawer = (sale→base) / (drawer→base)
+      //
+      // which is 1 when the drawer holds the sale's own currency, and the
+      // document's own rate when the drawer holds base. A drawer in some third
+      // currency still works, and a drawer whose currency has no rate on file
+      // fails loudly in `rateOn` rather than settling at a silent 1.
+      const account = await tx.bankAccount.findUnique({
+        where: { id: input.accountId },
+        select: { currency: true },
       });
+      if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
+      const accountToBase = await rateOn(account.currency, date, tx);
+      const saleToAccount = exchangeRate.dividedBy(accountToBase);
+
+      await registerPaymentTx(
+        tx,
+        {
+          accountId: input.accountId,
+          customerId: walkIn.id,
+          date: input.date,
+          note: input.note,
+          rate: account.currency === input.currency ? undefined : saleToAccount.toString(),
+          allocations: [{ invoiceId: draft.id, amount: total.toString() }],
+        },
+        userId,
+      );
     }
 
-    // The goods are gone → the reservation is released (order leaves CONFIRMED).
-    if (invoice.orderId) {
-      await tx.order.update({ where: { id: invoice.orderId }, data: { status: "DELIVERED" } });
-    }
-    return delivery;
+    // Re-read rather than trusting the pieces: the caller gets the row as it
+    // actually landed — PAID, numbered, with `paidAmount` on it.
+    return tx.invoice.findUniqueOrThrow({ where: { id: draft.id } });
+  });
+}
+
+/**
+ * Take a counter sale back: the parts return to the shelf and the cash comes
+ * out of the drawer, against a credit note that is never left standing.
+ *
+ * Two transactions rather than one, and that is safe here: the first only
+ * raises a DRAFT credit note, which posts nothing at all. If the second never
+ * runs, the shop is left with an unvalidated draft it can finish or delete —
+ * not with a stranger holding a store credit, which is the failure that
+ * actually matters.
+ *
+ * The refund AMOUNT is not a parameter. It is whatever the note genuinely puts
+ * the party in credit by, computed inside `validateCreditNote` — a counter
+ * refund is all-or-nothing by nature, and a typed amount here would be a second
+ * opinion about a number the note already knows.
+ */
+export async function refundAtCounter(input: CounterRefundInput) {
+  const draft = await createCreditNote({
+    invoiceId: input.invoiceId,
+    returnToStock: input.returnToStock,
+    note: input.note,
+    lines: input.lines,
+  });
+  const invoice = await prisma.invoice.findUnique({
+    where: { id: input.invoiceId },
+    select: { customer: { select: { isWalkIn: true } } },
+  });
+  if (!invoice?.customer?.isWalkIn) throw new InvoiceError("NOT_WALK_IN");
+
+  return validateCreditNote(draft.id, {
+    returnToStock: input.returnToStock,
+    refundAccountId: input.accountId,
   });
 }
 
@@ -1469,111 +1750,123 @@ export async function deliverInvoice(input: DeliveryInput) {
 export async function registerPayment(input: PaymentInput) {
   await enforce("invoices:update");
   const user = await getCurrentUser();
-  return prisma.$transaction(async (tx) => {
-    const account = await tx.bankAccount.findUnique({
-      where: { id: input.accountId },
-      select: { currency: true },
-    });
-    if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
+  return prisma.$transaction((tx) => registerPaymentTx(tx, input, user?.id ?? null));
+}
 
-    const valueDate = input.date ? new Date(input.date) : null;
-    const fx = await paymentRates(tx, {
-      allocations: input.allocations,
-      accountCurrency: account.currency,
-      suppliedRate: input.rate,
-      on: valueDate ?? new Date(),
-    });
-
-    // The cash leg: money genuinely arrived into the account, in the ACCOUNT's
-    // currency — converted from the invoices' when they differ.
-    const total = input.allocations.reduce((s, a) => s.plus(dec(a.amount)), ZERO);
-    const cashTxn = await postTransaction(tx, {
-      accountId: input.accountId,
-      type: "INVOICE_PAYMENT_IN",
-      amountDelta: money(total.times(fx.invoiceToAccount)),
-      counterpartyId: input.customerId,
-      sourceType: "INVOICE",
-      valueDate,
-      description: input.note ?? null,
-      userId: user?.id ?? null,
-      exchangeRate: fx.accountToBase,
-    });
-
-    for (const alloc of input.allocations) {
-      const amount = money(dec(alloc.amount));
-      const invoice = await tx.invoice.findUnique({
-        where: { id: alloc.invoiceId },
-        select: {
-          status: true,
-          currency: true,
-          total: true,
-          paidAmount: true,
-          customerId: true,
-          number: true,
-          exchangeRate: true,
-          paidAmountBase: true,
-          creditNotes: { select: { status: true, total: true } },
-        },
-      });
-      if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
-      if (invoice.status !== "VALIDATED" && invoice.status !== "PARTIALLY_PAID") {
-        throw new InvoiceError("INVOICE_NOT_VALIDATED");
-      }
-
-      // Credit notes reduce what's collectable, so they cap the payment too.
-      const credited = creditedTotal(invoice.creditNotes);
-      const remaining = invoice.total.minus(invoice.paidAmount).minus(credited);
-      if (amount.greaterThan(remaining)) throw new InvoiceError("OVER_PAYMENT");
-
-      const settled = paymentFx({
-        amount,
-        invoiceToAccount: fx.invoiceToAccount,
-        accountToBase: fx.accountToBase,
-        invoiceToBase: invoice.exchangeRate,
-        direction: "SALE",
-      });
-
-      await tx.paymentAllocation.create({
-        data: {
-          invoiceId: alloc.invoiceId,
-          cashTxnId: cashTxn.id,
-          amount,
-          exchangeRate: settled.exchangeRate,
-          amountBase: settled.amountBase,
-          fxGainLossBase: settled.fxGainLossBase,
-        },
-      });
-
-      // آجل leg: settle the receivable down by the allocated amount. The
-      // obligation is in the INVOICE's currency and settles at the invoice's
-      // booked rate — the gap against what the cash was worth is the FX
-      // gain/loss above, recorded once, on the allocation.
-      await postCreditEntry(tx, {
-        counterpartyId: invoice.customerId,
-        currency: invoice.currency,
-        direction: "RECEIVABLE",
-        type: "SETTLEMENT",
-        amountDelta: amount.negated(),
-        cashTxnId: cashTxn.id,
-        sourceType: "INVOICE",
-        sourceId: alloc.invoiceId,
-        description: `Payment for ${invoice.number ?? alloc.invoiceId}`,
-        userId: user?.id ?? null,
-        exchangeRate: invoice.exchangeRate,
-      });
-
-      const paidAmount = money(invoice.paidAmount.plus(amount));
-      await tx.invoice.update({
-        where: { id: alloc.invoiceId },
-        data: {
-          paidAmount,
-          paidAmountBase: invoice.paidAmountBase.plus(settled.amountBase),
-          status: paidAmount.greaterThanOrEqualTo(invoice.total) ? "PAID" : "PARTIALLY_PAID",
-        },
-      });
-    }
-    return cashTxn;
+/**
+ * The body of payment, callable from inside a wider transaction — see
+ * `validateInvoiceTx`. A counter sale takes the cash in the same transaction
+ * that posts the invoice, and that is the whole reason the walk-in party can
+ * never be left owing anything.
+ */
+async function registerPaymentTx(
+  tx: Prisma.TransactionClient,
+  input: PaymentInput,
+  userId: string | null,
+) {
+  const account = await tx.bankAccount.findUnique({
+    where: { id: input.accountId },
+    select: { currency: true },
   });
+  if (!account) throw new InvoiceError("ACCOUNT_NOT_FOUND");
+
+  const valueDate = input.date ? new Date(input.date) : null;
+  const fx = await paymentRates(tx, {
+    allocations: input.allocations,
+    accountCurrency: account.currency,
+    suppliedRate: input.rate,
+    on: valueDate ?? new Date(),
+  });
+
+  // The cash leg: money genuinely arrived into the account, in the ACCOUNT's
+  // currency — converted from the invoices' when they differ.
+  const total = input.allocations.reduce((s, a) => s.plus(dec(a.amount)), ZERO);
+  const cashTxn = await postTransaction(tx, {
+    accountId: input.accountId,
+    type: "INVOICE_PAYMENT_IN",
+    amountDelta: money(total.times(fx.invoiceToAccount)),
+    counterpartyId: input.customerId,
+    sourceType: "INVOICE",
+    valueDate,
+    description: input.note ?? null,
+    userId,
+    exchangeRate: fx.accountToBase,
+  });
+
+  for (const alloc of input.allocations) {
+    const amount = money(dec(alloc.amount));
+    const invoice = await tx.invoice.findUnique({
+      where: { id: alloc.invoiceId },
+      select: {
+        status: true,
+        currency: true,
+        total: true,
+        paidAmount: true,
+        customerId: true,
+        number: true,
+        exchangeRate: true,
+        paidAmountBase: true,
+        creditNotes: { select: { status: true, total: true } },
+      },
+    });
+    if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
+    if (invoice.status !== "VALIDATED" && invoice.status !== "PARTIALLY_PAID") {
+      throw new InvoiceError("INVOICE_NOT_VALIDATED");
+    }
+
+    // Credit notes reduce what's collectable, so they cap the payment too.
+    const credited = creditedTotal(invoice.creditNotes);
+    const remaining = invoice.total.minus(invoice.paidAmount).minus(credited);
+    if (amount.greaterThan(remaining)) throw new InvoiceError("OVER_PAYMENT");
+
+    const settled = paymentFx({
+      amount,
+      invoiceToAccount: fx.invoiceToAccount,
+      accountToBase: fx.accountToBase,
+      invoiceToBase: invoice.exchangeRate,
+      direction: "SALE",
+    });
+
+    await tx.paymentAllocation.create({
+      data: {
+        invoiceId: alloc.invoiceId,
+        cashTxnId: cashTxn.id,
+        amount,
+        exchangeRate: settled.exchangeRate,
+        amountBase: settled.amountBase,
+        fxGainLossBase: settled.fxGainLossBase,
+      },
+    });
+
+    // آجل leg: settle the receivable down by the allocated amount. The
+    // obligation is in the INVOICE's currency and settles at the invoice's
+    // booked rate — the gap against what the cash was worth is the FX
+    // gain/loss above, recorded once, on the allocation.
+    await postCreditEntry(tx, {
+      counterpartyId: invoice.customerId,
+      currency: invoice.currency,
+      direction: "RECEIVABLE",
+      type: "SETTLEMENT",
+      amountDelta: amount.negated(),
+      cashTxnId: cashTxn.id,
+      sourceType: "INVOICE",
+      sourceId: alloc.invoiceId,
+      description: `Payment for ${invoice.number ?? alloc.invoiceId}`,
+      userId,
+      exchangeRate: invoice.exchangeRate,
+    });
+
+    const paidAmount = money(invoice.paidAmount.plus(amount));
+    await tx.invoice.update({
+      where: { id: alloc.invoiceId },
+      data: {
+        paidAmount,
+        paidAmountBase: invoice.paidAmountBase.plus(settled.amountBase),
+        status: paidAmount.greaterThanOrEqualTo(invoice.total) ? "PAID" : "PARTIALLY_PAID",
+      },
+    });
+  }
+  return cashTxn;
 }
 
 // ===========================================================================
@@ -1651,7 +1944,9 @@ export async function searchPurchasableProducts(params: {
         taxRate: true,
         currency: true,
         manufacturer: { select: { name: true } },
-        stockLevels: { select: { quantity: true, warehouse: { select: { name: true } } } },
+        stockLevels: {
+          select: { quantity: true, warehouseId: true, warehouse: { select: { name: true } } },
+        },
       },
     }),
     prisma.product.count({ where }),
@@ -1678,7 +1973,11 @@ export async function searchPurchasableProducts(params: {
       available: decimalToString(onHand),
       warehouses: p.stockLevels
         .filter((l) => !l.quantity.isZero())
-        .map((l) => ({ name: l.warehouse.name, quantity: decimalToString(l.quantity) }))
+        .map((l) => ({
+          id: l.warehouseId,
+          name: l.warehouse.name,
+          quantity: decimalToString(l.quantity),
+        }))
         .sort((a, b) => a.name.localeCompare(b.name)),
       reservations: [],
     };
@@ -3170,10 +3469,22 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
   await enforce("invoices:validate");
   const user = await getCurrentUser();
   return prisma.$transaction(async (tx) => {
-    const note = await tx.invoice.findUnique({ where: { id }, include: { lines: true } });
+    const note = await tx.invoice.findUnique({
+      where: { id },
+      include: { lines: true, customer: { select: { isWalkIn: true } } },
+    });
     if (!note) throw new InvoiceError("INVOICE_NOT_FOUND");
     if (note.type !== "CREDIT_NOTE") throw new InvoiceError("NOT_CREDITABLE");
     if (note.status !== "DRAFT") throw new InvoiceError("INVOICE_NOT_DRAFT");
+    // The sale's invariant, mirrored. Validating a credit note puts the party
+    // IN CREDIT until the money is handed back, and a store credit standing
+    // against the party every stranger shares is money the next stranger can
+    // spend. So for the counter's customer the cash leg is not optional:
+    // `refundAccountId` names the drawer it comes out of, in this same
+    // transaction. `refundAtCounter` is the way this is normally reached.
+    if (note.customer?.isWalkIn && !opts.refundAccountId) {
+      throw new InvoiceError("WALK_IN_REQUIRES_PAYMENT");
+    }
 
     const returnToStock = opts.returnToStock ?? note.returnToStock;
     // Each line answers for itself: a return can perfectly well have two parts
@@ -3289,6 +3600,11 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
           { accountId: opts.refundAccountId, amount: refundable.toString() },
           user?.id ?? null,
         );
+        // Re-read: `updated` was fetched before the refund posted, so its
+        // `refundedAmount` still says zero. Returning it would have this
+        // function report a note as unrefunded in the very call that refunded
+        // it — the caller's own receipt would contradict the ledger.
+        return tx.invoice.findUniqueOrThrow({ where: { id: note.id } });
       }
     }
 

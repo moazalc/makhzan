@@ -41,6 +41,9 @@ export type RepriceRow = {
   labelEn: string | null;
   alternativeNumber: string | null;
   oemNumber: string | null;
+  /** The brand, for the column that lets a reader scan by make. */
+  manufacturer: string | null;
+  manufacturerEn: string | null;
   currency: string;
   /** Moving weighted-average cost, base currency. Null when never purchased. */
   costPriceBase: string | null;
@@ -98,6 +101,7 @@ const productSelect = {
   labelEn: true,
   alternativeNumber: true,
   oemNumber: true,
+  manufacturer: { select: { name: true, nameEn: true } },
   currency: true,
   costPriceBase: true,
   sellPrice: true,
@@ -164,6 +168,8 @@ function toRow(
     labelEn: p.labelEn,
     alternativeNumber: p.alternativeNumber,
     oemNumber: p.oemNumber,
+    manufacturer: p.manufacturer?.name ?? null,
+    manufacturerEn: p.manufacturer?.nameEn ?? null,
     currency: p.currency,
     costPriceBase: p.costPriceBase ? decimalToString(p.costPriceBase) : null,
     receivedQuantity: shipment ? decimalToString(shipment.quantity) : null,

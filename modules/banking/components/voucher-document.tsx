@@ -50,6 +50,10 @@ export function VoucherDocument({
       <DocumentHeader
         org={org}
         title={isIn ? t.titleIn : t.titleOut}
+        // The number sits under the title rather than in the meta table: it is
+        // how this sheet is referred to afterwards, and somebody holding a
+        // stack of them reads it before anything except which kind it is.
+        reference={voucher.ref}
         taxIdLabel={dict.invoices.print.taxId}
         locale={locale}
       />

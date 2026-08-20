@@ -694,6 +694,7 @@ const ar: Dictionary = {
       allManufacturers: "كل الشركات",
       columns: {
         product: "الصنف",
+        manufacturer: "الشركة",
         quantity: "الكمية",
         purchasePrice: "سعر الشراء",
         landedCost: "التكلفة بعد الاستيراد",
@@ -708,6 +709,20 @@ const ar: Dictionary = {
         LOCKED: "سعر محدد يدويًا",
         FOREIGN_CURRENCY: "مسعّر بـ {currency} — والتكلفة بـ {base}",
         NO_COST: "لم يُشترَ من قبل — لا توجد تكلفة",
+      },
+      skipHelp: {
+        LOCKED: {
+          why: "سعر هذا الصنف محدد يدويًا، لذلك يتخطاه التسعير الجماعي عمدًا.",
+          fix: "ألغِ خيار «تثبيت السعر» في بطاقة الصنف إذا أردته أن يتبع نسبة ربح من جديد.",
+        },
+        FOREIGN_CURRENCY: {
+          why: "الصنف مسعّر بـ{currency} بينما متوسط تكلفته محفوظ بـ{base}. تطبيق نسبة ربح سيرفع تكلفة بـ{base} ثم يسجّل الناتج على أنه {currency}.",
+          fix: "غيّر عملة سعر الصنف إلى {base} في بطاقة الصنف، أو أبقِ تسعيره يدويًا. عملة الصنف هي عملة سعر البيع فقط — أما شراؤه بـ{currency} فيُسجَّل على فاتورة الشراء.",
+        },
+        NO_COST: {
+          why: "لا يوجد متوسط تكلفة لتطبيق نسبة ربح عليه — لم يُستلم هذا الصنف على أي فاتورة شراء.",
+          fix: "استلمه على أمر شراء، أو أدخل أسعاره يدويًا في بطاقة الصنف.",
+        },
       },
       usingDefault: "الافتراضي",
       currentPrice: "الحالي:",
@@ -746,6 +761,9 @@ const ar: Dictionary = {
       cols: {
         code: "الكود",
         description: "الوصف",
+        alternativeNumber: "الرقم البديل",
+        oemNumber: "الرقم الأصلي",
+        manufacturer: "الشركة",
         unit: "الوحدة",
         system: "بالنظام",
         counted: "الفعلي",
@@ -763,6 +781,9 @@ const ar: Dictionary = {
       cols: {
         code: "الكود",
         description: "الوصف",
+        alternativeNumber: "الرقم البديل",
+        oemNumber: "الرقم الأصلي",
+        manufacturer: "الشركة",
         onHand: "المتوفر",
         minStock: "الحد الأدنى",
         shortfall: "المطلوب طلبه",
@@ -1219,6 +1240,7 @@ const ar: Dictionary = {
       history: "الحركات النقدية",
       empty: "لا توجد حركات نقدية بعد.",
       columns: {
+        ref: "السند",
         date: "التاريخ",
         type: "النوع",
         counterparty: "الطرف",
@@ -1835,6 +1857,24 @@ const ar: Dictionary = {
         DELIVERED: "تم التسليم",
         CANCELLED: "ملغي",
       },
+    },
+    counter: {
+      title: "بيع نقدي",
+      subtitle: "بيع لزبون عابر: تقبض المبلغ فورًا، دون فتح حساب.",
+      action: "بيع نقدي",
+      submit: "بيع وطباعة",
+      warehouse: "البيع من",
+      account: "النقد إلى",
+      customerDetails: "الزبون (اختياري)",
+      customerDetailsHint:
+        "فقط إذا أعطاك بياناته. لا يُحفظ شيء في قائمة العملاء — تبقى على الفاتورة وتتيح لك إيجاد العملية لاحقًا.",
+      customerName: "الاسم",
+      customerPhone: "الهاتف",
+      pickHint: "أدخل الكمية ثم اضغط على السعر لإضافة الصنف به.",
+      notOnThisShelf: "لا يوجد سوى {n} في هذا المخزن.",
+      walkIn: "زبون نقدي",
+      noWarehouses: "أنشئ مخزنًا قبل البيع النقدي.",
+      noAccounts: "أنشئ حساب نقدية قبل البيع النقدي.",
     },
     form: {
       title: "طلب جديد",

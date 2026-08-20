@@ -26,6 +26,18 @@ export function transactionColumns({
 }: { showAccount?: boolean } = {}): Column<TransactionRow>[] {
   const cols: Column<TransactionRow>[] = [
     {
+      // The voucher number. It leads the row because it is the only column a
+      // reader can match against a piece of paper in their hand.
+      id: "ref",
+      header: header("ref"),
+      cell: (row) => (
+        <span className="whitespace-nowrap font-mono text-xs text-muted-foreground">
+          {row.ref ?? "—"}
+        </span>
+      ),
+      exportValue: (row) => row.ref,
+    },
+    {
       id: "valueDate",
       header: header("date"),
       cell: (row, { locale }) => (

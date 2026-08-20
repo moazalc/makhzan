@@ -2,6 +2,7 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { Download, FileSpreadsheet, FileText, Search } from "lucide-react";
+import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -132,9 +133,15 @@ export function RepriceTable({
     const term = q.trim().toLowerCase();
     if (!term) return rows;
     return rows.filter((r) =>
-      [r.ref, r.label, r.labelEn, r.alternativeNumber, r.oemNumber].some((v) =>
-        v?.toLowerCase().includes(term),
-      ),
+      [
+        r.ref,
+        r.label,
+        r.labelEn,
+        r.alternativeNumber,
+        r.oemNumber,
+        r.manufacturer,
+        r.manufacturerEn,
+      ].some((v) => v?.toLowerCase().includes(term)),
     );
   }, [rows, q]);
 
@@ -209,12 +216,21 @@ export function RepriceTable({
     })),
   });
 
-  const skipLabel = (row: RepriceRow, reason: SkipReason) =>
-    (t.skip[reason] as string)
-      .replace("{currency}", row.currency)
-      .replace("{base}", baseCurrency);
+  // The skip strings name two currencies, and which is which is the whole
+  // point of the message — so they are filled in from the row rather than
+  // written out per reason.
+  const fill = (s: string, row: RepriceRow) =>
+    s.replaceAll("{currency}", row.currency).replaceAll("{base}", baseCurrency);
+  const skipLabel = (row: RepriceRow, reason: SkipReason) => fill(t.skip[reason], row);
 
   const money = (v: string | null) => (v == null ? "—" : formatMoney(v, baseCurrency, locale));
+  const brand = (row: RepriceRow) =>
+    (locale === "en" ? (row.manufacturerEn ?? row.manufacturer) : row.manufacturer) ?? "—";
+
+  // The empty-state cell has to span the whole table, and the table's width
+  // depends on which mode it is in — counted here so the two can't drift apart
+  // the next time a column is added.
+  const columnCount = 10 + (showShipmentCosts ? 3 : 0);
 
   if (rows.length === 0) {
     return <p className="text-sm text-muted-foreground">{t.noCandidates}</p>;
@@ -311,9 +327,11 @@ export function RepriceTable({
         <table className="w-full text-sm">
           <thead className="bg-muted/80 text-muted-foreground">
             <tr>
+              <th className="px-3 py-2 text-start font-medium">{pc.ref}</th>
               <th className="px-3 py-2 text-start font-medium">{t.columns.product}</th>
               <th className="px-3 py-2 text-start font-medium">{pc.alternativeNumber}</th>
               <th className="px-3 py-2 text-start font-medium">{pc.oemNumber}</th>
+              <th className="px-3 py-2 text-start font-medium">{t.columns.manufacturer}</th>
               {showShipmentCosts && (
                 <>
                   <th className="px-3 py-2 text-end font-medium">{t.columns.quantity}</th>
@@ -363,14 +381,22 @@ export function RepriceTable({
                     !disabled && row.drifted && "bg-warning/5",
                   )}
                 >
+                  <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{row.ref}</td>
                   <td className="px-3 py-2">
-                    <div className="flex flex-col">
+                    {/* The ⚠ sits with the NAME rather than out by the greyed
+                        boxes: the reader's eye lands on the row at its left
+                        edge, and that is where the row has to explain why the
+                        rest of it will not respond. */}
+                    <span className="flex items-center gap-1.5">
                       <span>{row.label}</span>
-                      <span className="font-mono text-xs text-muted-foreground">
-                        {row.ref}
-                        {disabled && ` · ${skipLabel(row, row.skip!)}`}
-                      </span>
-                    </div>
+                      {disabled && (
+                        <SkipTooltip
+                          reason={row.skip!}
+                          label={skipLabel(row, row.skip!)}
+                          fill={(s) => fill(s, row)}
+                        />
+                      )}
+                    </span>
                   </td>
                   <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
                     {row.alternativeNumber ?? "—"}
@@ -378,6 +404,7 @@ export function RepriceTable({
                   <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
                     {row.oemNumber ?? "—"}
                   </td>
+                  <td className="px-3 py-2 text-muted-foreground">{brand(row)}</td>
 
                   {showShipmentCosts && (
                     <>
@@ -444,10 +471,7 @@ export function RepriceTable({
             })}
             {visible.length === 0 && (
               <tr>
-                <td
-                  colSpan={showShipmentCosts ? 10 : 7}
-                  className="px-3 py-8 text-center text-muted-foreground"
-                >
+                <td colSpan={columnCount} className="px-3 py-8 text-center text-muted-foreground">
                   {t.noCandidates}
                 </td>
               </tr>
@@ -456,6 +480,37 @@ export function RepriceTable({
         </table>
       </div>
     </form>
+  );
+}
+
+/**
+ * Why this row will not budge, and what to do about it.
+ *
+ * It replaced a fragment of grey text under the part number, which had two
+ * problems: it read as a label rather than as an obstruction, and it named the
+ * situation ("Listed in USD — cost is in LYD") without saying either why that
+ * blocks a margin or where to go and change it. A reason without a remedy just
+ * moves the dead end one step later.
+ */
+function SkipTooltip({
+  reason,
+  label,
+  fill,
+}: {
+  reason: SkipReason;
+  /** The headline — the short name of the situation. */
+  label: string;
+  /** Substitutes the row's currency and the base currency into a template. */
+  fill: (s: string) => string;
+}) {
+  const t = useDict().products.pricing;
+  const help = t.skipHelp[reason];
+  return (
+    <InfoTooltip tone="caution" label={label}>
+      <p className="font-medium">{label}</p>
+      <p>{fill(help.why)}</p>
+      <p className="text-background/80">{fill(help.fix)}</p>
+    </InfoTooltip>
   );
 }
 
@@ -551,6 +606,7 @@ function ExportMenu({
       t.columns.product,
       pc.alternativeNumber,
       pc.oemNumber,
+      t.columns.manufacturer,
       ...(showShipmentCosts
         ? [
             t.columns.quantity,
@@ -571,6 +627,7 @@ function ExportMenu({
         row.label,
         row.alternativeNumber ?? "",
         row.oemNumber ?? "",
+        row.manufacturer ?? "",
         ...(showShipmentCosts
           ? [row.receivedQuantity ?? "", row.purchaseUnitPrice ?? "", row.landedUnitCost ?? ""]
           : []),

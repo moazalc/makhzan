@@ -22,6 +22,21 @@ model ThirdParty {
   isVendor   Boolean          @default(false)
   status     ThirdPartyStatus @default(ACTIVE)
 
+  // The counter's customer — the one account every walk-in sale is booked
+  // against, so that selling to somebody who will never come back does not
+  // leave a dead name in the address book.
+  //
+  // Exactly ONE row may carry this, enforced by a partial unique index the
+  // migration writes by hand (Prisma cannot express one). It is a database
+  // fact rather than a service convention because the day a second one appears
+  // is the day half the counter takings stop showing up in the filter used to
+  // count them — and nothing would report that.
+  //
+  // What keeps it safe is elsewhere: it may never end a transaction holding a
+  // balance (see sellAtCounter in modules/invoices/service.ts). A shared party
+  // that can carry debt is a debt nobody can chase.
+  isWalkIn   Boolean          @default(false)
+
   // identity
   name        String
   firstName   String? // INDIVIDUAL only

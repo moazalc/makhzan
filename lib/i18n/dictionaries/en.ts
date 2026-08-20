@@ -713,6 +713,7 @@ const en = {
       allManufacturers: "All manufacturers",
       columns: {
         product: "Part",
+        manufacturer: "Manufacturer",
         quantity: "Qty",
         purchasePrice: "Purchase price",
         landedCost: "Landed cost",
@@ -727,6 +728,24 @@ const en = {
         LOCKED: "Priced by hand",
         FOREIGN_CURRENCY: "Listed in {currency} — cost is in {base}",
         NO_COST: "Never purchased — no cost yet",
+      },
+      // What the ⚠ on a locked-out row says when opened. `skip` above is the
+      // headline — the name of the situation; `why` is the reason the row will
+      // not budge, and `fix` is what to go and do about it. All three, because
+      // a reason without a remedy just moves the dead end one step later.
+      skipHelp: {
+        LOCKED: {
+          why: "This part's price is held by hand, so bulk repricing deliberately steps over it.",
+          fix: "Untick “price locked” on the product if it should follow a margin again.",
+        },
+        FOREIGN_CURRENCY: {
+          why: "The part lists in {currency}, but its average cost is kept in {base}. Applying a margin would mark up a {base} cost and stamp the result {currency}.",
+          fix: "Set the part's price currency to {base} on the product form, or keep pricing it by hand. Its currency is the LIST-price currency only — buying it in {currency} is recorded on the purchase.",
+        },
+        NO_COST: {
+          why: "There is no average cost to apply a margin to — this part has never been received on a purchase.",
+          fix: "Receive it on a purchase order, or type its prices by hand on the product form.",
+        },
       },
       usingDefault: "App default",
       // Prefixes the figure under each price box, so the second number in the
@@ -768,6 +787,9 @@ const en = {
       cols: {
         code: "Code",
         description: "Description",
+        alternativeNumber: "Alt. no.",
+        oemNumber: "OEM",
+        manufacturer: "Manufacturer",
         unit: "Unit",
         system: "System",
         counted: "Counted",
@@ -785,6 +807,9 @@ const en = {
       cols: {
         code: "Code",
         description: "Description",
+        alternativeNumber: "Alt. no.",
+        oemNumber: "OEM",
+        manufacturer: "Manufacturer",
         onHand: "On hand",
         minStock: "Minimum",
         shortfall: "To order",
@@ -1238,6 +1263,7 @@ const en = {
       history: "Cash movements",
       empty: "No cash movements yet.",
       columns: {
+        ref: "Voucher",
         date: "Date",
         type: "Type",
         counterparty: "Counterparty",
@@ -1860,6 +1886,27 @@ const en = {
         DELIVERED: "Delivered",
         CANCELLED: "Cancelled",
       },
+    },
+    // The counter (بيع نقدي). Its own block rather than keys bolted onto
+    // `form`: the two screens answer different questions, and sharing a
+    // namespace is how one screen's wording drifts onto the other.
+    counter: {
+      title: "Counter sale",
+      subtitle: "Sell to a walk-in: take the money now, no account needed.",
+      action: "Counter sale",
+      submit: "Sell & print",
+      warehouse: "Sell from",
+      account: "Cash into",
+      customerDetails: "Customer (optional)",
+      customerDetailsHint:
+        "Only if he gives it. Nothing is saved to your customer list — this stays on the receipt, and lets you find the sale again later.",
+      customerName: "Name",
+      customerPhone: "Phone",
+      pickHint: "Set a quantity, then click a price to add the part at it.",
+      notOnThisShelf: "Only {n} on this shelf.",
+      walkIn: "Cash customer",
+      noWarehouses: "Create a warehouse before selling over the counter.",
+      noAccounts: "Create a cash account before selling over the counter.",
     },
     form: {
       title: "New order",

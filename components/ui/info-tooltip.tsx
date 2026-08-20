@@ -1,6 +1,6 @@
 "use client";
 
-import { Info } from "lucide-react";
+import { AlertTriangle, Info } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -24,13 +24,23 @@ import { cn } from "@/lib/utils";
 export function InfoTooltip({
   /** Accessible name for the trigger — what the icon is about, in a few words. */
   label,
+  /**
+   * "caution" swaps the ⓘ for a ⚠ and colours it: the same affordance, but for
+   * something that is BLOCKING the reader rather than merely naming a term. A
+   * grey ⓘ on a row that refuses to be edited reads as a footnote, and the one
+   * question that row has to answer — "why can't I type in this?" — is the one
+   * a footnote gets skipped over.
+   */
+  tone = "info",
   children,
   className,
 }: {
   label: string;
+  tone?: "info" | "caution";
   children: React.ReactNode;
   className?: string;
 }) {
+  const Icon = tone === "caution" ? AlertTriangle : Info;
   return (
     <TooltipProvider>
       <Tooltip>
@@ -38,11 +48,14 @@ export function InfoTooltip({
           type="button"
           aria-label={label}
           className={cn(
-            "text-muted-foreground transition-colors hover:text-foreground",
+            "transition-colors",
+            tone === "caution"
+              ? "text-warning hover:text-warning/80"
+              : "text-muted-foreground hover:text-foreground",
             className,
           )}
         >
-          <Info className="size-3.5" />
+          <Icon className="size-3.5" />
         </TooltipTrigger>
         <TooltipContent className="max-w-72 flex-col items-start gap-1.5 text-start">
           {children}

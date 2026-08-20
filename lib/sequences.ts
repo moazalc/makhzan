@@ -37,6 +37,7 @@ type Source = {
     | "Warehouse"
     | "StockTransfer"
     | "BankAccount"
+    | "AccountTransaction"
     | "AccountTransfer"
     | "Expense"
     | "Employee"
@@ -112,6 +113,22 @@ export const SEQUENCES = {
     labelEn: "Party settlement", labelAr: "تسوية بين الأطراف",
     prefix: "S", padding: 4, format: "{PREFIX}{SEQ}", resetPeriod: "NEVER",
     source: { table: "PartySettlement", field: "ref" },
+  },
+
+  // --- vouchers. Two series over ONE table, split by the direction the money
+  //     moved: a سند قبض and a سند صرف are different documents to different
+  //     people, and a shared counter would make "the fourteenth receipt" mean
+  //     nothing. Year-scoped like the invoice number, because a voucher is
+  //     filed by year and RV-0453 with no year on it is unfileable. ---
+  "voucher.receipt": {
+    labelEn: "Receipt voucher", labelAr: "سند قبض",
+    prefix: "RV", padding: 4, format: "{PREFIX}-{YYYY}-{SEQ}", resetPeriod: "YEARLY",
+    source: { table: "AccountTransaction", field: "ref" },
+  },
+  "voucher.payment": {
+    labelEn: "Payment voucher", labelAr: "سند صرف",
+    prefix: "PV", padding: 4, format: "{PREFIX}-{YYYY}-{SEQ}", resetPeriod: "YEARLY",
+    source: { table: "AccountTransaction", field: "ref" },
   },
 
   // --- payroll ---

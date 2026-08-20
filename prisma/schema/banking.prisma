@@ -125,6 +125,15 @@ model AccountTransaction {
   account   BankAccount    @relation(fields: [accountId], references: [id], onDelete: Restrict)
   type      AccountTxnType
 
+  // The VOUCHER number (سند قبض RV- / سند صرف PV-), allocated by `postTransaction`
+  // off the sign of `amountDelta`. A transaction has no screen of its own, so
+  // this is the only handle anyone has on a printed voucher after it leaves the
+  // building — the id is a cuid and nobody retypes one off paper.
+  //
+  // Nullable only for rows written before vouchers were numbered; the migration
+  // backfills them and every new row gets one.
+  ref String? @unique
+
   amountDelta  Decimal @db.Decimal(16, 2) // signed: + into the account, - out
   balanceAfter Decimal @db.Decimal(16, 2) // running balance after this row
 

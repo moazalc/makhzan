@@ -25,6 +25,26 @@ async function main() {
   });
   console.log("Seeded application settings.");
 
+  // The counter's customer — the one party every walk-in sale is booked
+  // against. `ensureWalkInParty` in the service creates it on first use too, so
+  // this is a convenience rather than a prerequisite; seeding it means a fresh
+  // install shows the right name on the first receipt instead of creating the
+  // row mid-sale. Idempotent: the partial unique index allows only one.
+  const existingWalkIn = await prisma.thirdParty.findFirst({ where: { isWalkIn: true } });
+  if (!existingWalkIn) {
+    await prisma.thirdParty.create({
+      data: {
+        code: "C0000",
+        kind: "COMPANY",
+        name: "زبون نقدي",
+        displayName: "Cash customer",
+        isCustomer: true,
+        isWalkIn: true,
+      },
+    });
+    console.log("Seeded the walk-in (counter) customer.");
+  }
+
   // A starting exchange rate per foreign currency, effective from the epoch.
   // Without one, `rateOn` refuses to guess (by design) and a fresh database
   // cannot raise a USD purchase order at all — the first thing anyone tries.

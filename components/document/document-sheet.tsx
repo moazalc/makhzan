@@ -55,9 +55,18 @@ export type DocumentOrg = Partial<DocumentParty> & {
   stampPath?: string | null;
 };
 
-/** Paper sizes we print on. A5 is for receipts; everything else is A4. */
+/**
+ * Paper sizes we print on. A5 is for receipts; everything else is A4.
+ *
+ * `A4L` is the same sheet turned sideways, for the wide LISTS — a stock count
+ * sheet or a reorder report carries a part's ref, its alternative and OEM
+ * numbers and its brand, and squeezing nine columns into 180mm leaves the
+ * description column too narrow to read the part name in. A document about one
+ * record has never needed it and should not use it.
+ */
 export const SHEET_SIZES = {
   A4: { width: "210mm", minHeight: "297mm", pad: "14mm", css: "A4" },
+  A4L: { width: "297mm", minHeight: "210mm", pad: "12mm", css: "A4 landscape" },
   A5: { width: "148mm", minHeight: "210mm", pad: "10mm", css: "A5" },
 } as const;
 
@@ -156,12 +165,19 @@ export function PartyBlock({
   code,
   party,
   locale,
+  extra,
 }: {
   label: string;
   name: string;
   code?: string | null;
   party: Partial<DocumentParty> | null;
   locale?: Locale;
+  /**
+   * Lines belonging to this document rather than to the party on file — the
+   * name and number a counter took down for a walk-in, which are not an
+   * address and are not stored against any account.
+   */
+  extra?: React.ReactNode;
 }) {
   return (
     <div className="min-w-0">
@@ -170,6 +186,11 @@ export function PartyBlock({
         <bdi>{name}</bdi>
       </p>
       {code && <p className="doc-code text-neutral-600">{code}</p>}
+      {extra && (
+        <div className="flex flex-col text-[9pt] text-neutral-600">
+          {extra}
+        </div>
+      )}
       <AddressLines party={party} locale={locale} />
     </div>
   );
