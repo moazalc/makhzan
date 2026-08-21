@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
+import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -21,8 +22,14 @@ import { DEFAULT_CURRENCY } from "@/lib/currencies";
 import { CountrySelect } from "@/components/ui/country-select";
 import { CategoryMultiSelect } from "./category-multi-select";
 import { PriceMarginFields } from "./price-margin-fields";
+import {
+  ProductPhotosField,
+  toExistingPhotos,
+  type PhotoDraft,
+} from "./product-photos-field";
+import { downscaleImage, makeThumbnail } from "@/lib/storage/downscale";
 import { cn } from "@/lib/utils";
-import type { ProductFormState } from "../actions";
+import { syncProductPhotosAction, type ProductFormState } from "../actions";
 import type { ProductFormValues } from "../serialize";
 import {
   PRODUCT_UNITS,
@@ -50,18 +57,42 @@ export function ProductForm({
   nextRef,
   categories,
   manufacturers,
+  existingPhotos = [],
 }: {
   action: Action;
   initial?: ProductFormValues;
   nextRef?: string;
   categories: CategoryOption[];
   manufacturers: ManufacturerOption[];
+  /** Photos already stored against this product, on the edit form. */
+  existingPhotos?: readonly {
+    id: string;
+    originalName: string;
+    isPrimary: boolean;
+  }[];
 }) {
   const dict = useDict();
   const t = dict.products;
-  const [state, formAction, pending] = useActionState<ProductFormState, FormData>(
-    action,
-    {},
+  const router = useRouter();
+
+  // NOT `useActionState`. This form runs TWO server round trips in order — save
+  // the product, then apply its photos to the id that comes back — and it
+  // navigates itself once both are done. That sequencing needs the action's
+  // result as a value, which `useActionState` deliberately does not give you;
+  // it only pushes the result into state on its own schedule.
+  const [state, setState] = useState<ProductFormState>({});
+  const [pending, setPending] = useState(false);
+  const [photoNotice, setPhotoNotice] = useState<string | null>(null);
+
+  // WHAT THE SERVER ALREADY HAS. Every photo decision is a diff against this,
+  // so it MUST be re-based after each save: a partial failure deliberately
+  // keeps this form mounted so the user can retry, and a baseline still
+  // describing the world before the save would make the next Save re-upload
+  // every photo that already worked.
+  const [baseline, setBaseline] = useState(() => toExistingPhotos(existingPhotos));
+  const [photos, setPhotos] = useState<PhotoDraft[]>(baseline.photos);
+  const [primaryKey, setPrimaryKey] = useState<string | null>(
+    baseline.primaryKey,
   );
 
   const err = (field: string) => {
@@ -75,8 +106,142 @@ export function ProductForm({
   const label = (map: Record<string, string>, v: string) => map[v] ?? v;
   const units = t.units as Record<string, string>;
 
+  /**
+   * Save the product, then its photos, then navigate.
+   *
+   * The order is the whole point: a new product has no id until the first call
+   * returns one, so the photos cannot be posted with the form. Navigation waits
+   * for the photos so that the product page never renders in the half-second
+   * where the product exists and its pictures do not.
+   *
+   * A photo failure does NOT undo the save. By that point the product is
+   * stored and the user has been told nothing yet, so the honest outcome is to
+   * land them on the product with a note about which photos to retry.
+   */
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const data = new FormData(event.currentTarget);
+
+    setPending(true);
+    setPhotoNotice(null);
+    try {
+      const result = await action({}, data);
+      const productId = result.createdId ?? result.savedId;
+      if (!productId) {
+        // Validation failed, or the action redirected on its own.
+        setState(result);
+        setPending(false);
+        return;
+      }
+
+      const notice = await applyPhotos(productId);
+      if (notice) {
+        // Shown on the page we are about to leave for one beat is no use, so
+        // hold the navigation until the user has acknowledged nothing — the
+        // note travels no further than this form, which is where the retry is.
+        setPhotoNotice(notice);
+        setPending(false);
+        return;
+      }
+
+      router.push(`/products/${productId}`);
+      router.refresh();
+    } catch (error) {
+      setState({ errors: { _form: ["UNKNOWN"] } });
+      setPending(false);
+      throw error;
+    }
+  }
+
+  /** Post the queued photo changes. Returns a message when something failed. */
+  async function applyPhotos(productId: string): Promise<string | null> {
+    const removed = baseline.photos.filter(
+      (before) => !photos.some((photo) => photo.key === before.key),
+    );
+    const added = photos.filter((photo) => photo.kind === "new");
+    const primaryChanged = primaryKey !== baseline.primaryKey;
+    if (removed.length === 0 && added.length === 0 && !primaryChanged) {
+      return null;
+    }
+
+    const data = new FormData();
+    data.set("productId", productId);
+    for (const photo of removed) {
+      if (photo.kind === "existing") data.append("remove", photo.id);
+    }
+
+    // Shrink and thumbnail here rather than at pick time: a user who adds six
+    // photos and then removes three should not have paid to re-encode the
+    // three they discarded.
+    for (const [index, photo] of added.entries()) {
+      if (photo.kind !== "new") continue;
+      const smaller = await downscaleImage(photo.file);
+      const source = smaller ?? photo.file;
+      data.set(`file-${index}`, source, source.name);
+      const thumb = await makeThumbnail(source);
+      if (thumb) data.set(`thumb-${index}`, thumb, thumb.name);
+    }
+
+    if (primaryKey) {
+      const chosen = photos.find((photo) => photo.key === primaryKey);
+      if (chosen?.kind === "existing") {
+        data.set("primary", `existing:${chosen.id}`);
+      } else if (chosen) {
+        const position = added.findIndex((photo) => photo.key === primaryKey);
+        if (position >= 0) data.set("primary", `new:${position}`);
+      }
+    }
+
+    const result = await syncProductPhotosAction(data);
+    if (result.error === "FORBIDDEN") return t.photos.forbidden;
+
+    // Re-base on what the server now holds. Each draft it stored becomes an
+    // ordinary stored photo, keeping its key so the main-photo choice and the
+    // on-screen order survive; anything that failed stays a draft and is all
+    // that a second Save will send.
+    const storedIds = new Map(
+      (result.uploaded ?? []).map((entry) => [entry.index, entry.id]),
+    );
+    const settled = photos.map((photo) => {
+      if (photo.kind !== "new") return photo;
+      const position = added.indexOf(photo);
+      const id = storedIds.get(position);
+      if (id === undefined) return photo;
+      URL.revokeObjectURL(photo.preview);
+      return {
+        key: photo.key,
+        kind: "existing" as const,
+        id,
+        name: photo.file.name,
+      };
+    });
+
+    setPhotos(settled);
+    setBaseline({
+      // Exactly the photos the server has: every draft that failed is absent,
+      // which is what makes the retry a retry.
+      photos: settled.filter((photo) => photo.kind === "existing"),
+      // The main photo only counts as applied if the photo it names actually
+      // made it. If it did not, the old baseline stands and the next Save tries
+      // again.
+      primaryKey: settled.some(
+        (photo) => photo.key === primaryKey && photo.kind === "existing",
+      )
+        ? primaryKey
+        : baseline.primaryKey,
+    });
+
+    if (result.failed && result.failed.length > 0) {
+      return t.photos.failed
+        .replace("{count}", String(result.failed.length))
+        .replace("{names}", result.failed.map((entry) => entry.name).join("، "));
+    }
+    return null;
+  }
+
   return (
-    <form action={formAction} className="space-y-6">
+    <form onSubmit={onSubmit} className="space-y-6">
       <FormError>{formError}</FormError>
 
       {/* Identification */}
@@ -124,6 +289,20 @@ export function ProductForm({
             <Checkbox name="forPurchase" value="on" defaultChecked={initial?.forPurchase ?? false} />
             {t.fields.forPurchase}
           </Label>
+        </div>
+
+        {/* Photos belong to Identification, not to a section of their own: for
+            a parts catalogue the picture of the part IS how it is identified,
+            and it is what the list column shows beside the reference. */}
+        <div className="space-y-2">
+          <Label>{t.photos.label}</Label>
+          <ProductPhotosField
+            photos={photos}
+            onPhotosChange={setPhotos}
+            primaryKey={primaryKey}
+            onPrimaryChange={setPrimaryKey}
+            disabled={pending}
+          />
         </div>
       </FormSection>
 
@@ -271,6 +450,12 @@ export function ProductForm({
           </Field>
         </FormGrid>
       </FormSection>
+
+      {/* The product is already saved when this shows. It reports what did not
+          make it, so the user can retry those photos rather than wonder. */}
+      {photoNotice && (
+        <p className="text-sm font-medium text-destructive">{photoNotice}</p>
+      )}
 
       <FormActions>
         <Link

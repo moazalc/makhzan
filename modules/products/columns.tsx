@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ImageOff } from "lucide-react";
 import type { Column } from "@/components/data-table/types";
 import { formatMoney, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
@@ -13,6 +14,43 @@ const header = (key: keyof typeof en.products.columns) => ({
 });
 
 export const productColumns: Column<ProductListRow>[] = [
+  {
+    id: "photo",
+    header: header("photo"),
+    // Not sortable — there is nothing to sort a picture by — and carries NO
+    // `exportValue` on purpose, which is how a column opts out of CSV/Excel
+    // entirely (components/data-table/types.ts). A thumbnail is not something a
+    // spreadsheet cell can hold, and an "exported" empty first column would
+    // shift every heading a user reads.
+    cell: (row) =>
+      row.photo ? (
+        // The THUMB variant, which is the whole reason it exists: at
+        // twenty-five rows a page the full-size photos would be several
+        // megabytes to fill a strip of 40px squares. `?v=thumb` falls back to
+        // the full file server-side when a photo has no small copy, so this is
+        // safe for photos that predate the feature.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={`/api/files/${row.photo.id}?v=thumb`}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          width={40}
+          height={40}
+          className="size-10 rounded-md bg-muted object-cover ring-1 ring-foreground/10"
+        />
+      ) : (
+        // A placeholder of exactly the same size, so a list where only some
+        // products have photos still reads as a column rather than as ragged
+        // rows. `aria-hidden`: "no photo" is not worth announcing on every row.
+        <span
+          aria-hidden
+          className="flex size-10 items-center justify-center rounded-md bg-muted text-muted-foreground/50 ring-1 ring-foreground/10"
+        >
+          <ImageOff className="size-4" />
+        </span>
+      ),
+  },
   {
     id: "ref",
     header: header("ref"),

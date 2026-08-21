@@ -41,6 +41,7 @@ import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
 import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
 import { getAttachmentsTab } from "@/modules/attachments/tab";
+import { listProductPhotos } from "@/modules/products/photos";
 
 export default async function ProductDetailPage({
   params,
@@ -63,11 +64,14 @@ export default async function ProductDetailPage({
   const canArchive = can(user, "products:archive");
   const canReadStock = can(user, "stock:read");
 
-  // Photos get a tab of their own rather than a card below the fold. The bar is
-  // suppressed entirely when there is no second tab to reach — for a viewer who
-  // can neither see a photo nor add one, a lone "Details" tab would be a
-  // control that does nothing, and the page reads exactly as it did before.
-  const docs = await getAttachmentsTab("Product", id);
+  // DOCUMENTS only — a datasheet, a supplier's catalogue page. The photos are
+  // not here: they are shown on the Identification panel and edited on the
+  // form, so counting them in this tab would promise files the panel behind it
+  // does not list. The bar is suppressed entirely when there is no second tab
+  // to reach — for a viewer who can neither see a document nor add one, a lone
+  // "Details" tab would be a control that does nothing.
+  const docs = await getAttachmentsTab("Product", id, "DOCUMENT");
+  const photos = await listProductPhotos(id);
   const tab = raw.tab === "documents" && docs.show ? "documents" : "details";
 
   // Per-warehouse stock breakdown (only when the viewer may read stock).
@@ -216,6 +220,34 @@ export default async function ProductDetailPage({
         main={
           <>
             <SectionCard title={t.sections.identity}>
+              {/* The pictures ARE identifying data for a spare part — the box
+                  and the label are what someone matches against in the yard —
+                  so they sit at the top of this panel rather than in a tab.
+                  Read-only: photos are edited on the product form, which is the
+                  one place they can be added, and it is one click away. */}
+              {photos.length > 0 && (
+                <ul className="mb-4 flex flex-wrap gap-2">
+                  {photos.map((photo) => (
+                    <li key={photo.id}>
+                      <a
+                        href={`/api/files/${photo.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={photo.caption ?? photo.originalName}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={`/api/files/${photo.id}?v=thumb`}
+                          alt={photo.caption ?? photo.originalName}
+                          loading="lazy"
+                          className="size-20 rounded-md bg-muted object-cover ring-1 ring-foreground/10"
+                        />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
               <DetailGrid>
                 <DetailValue label={t.fields.labelEn} value={record.labelEn} />
                 <DetailValue
@@ -350,6 +382,7 @@ export default async function ProductDetailPage({
         <AttachmentsCard
           entityType="Product"
           entityId={record.id}
+          kind="DOCUMENT"
           revalidate={`/products/${record.id}`}
           chrome="bare"
         />

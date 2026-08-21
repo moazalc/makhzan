@@ -14,7 +14,7 @@
 // root is server-only knowledge that has no business being in a client bundle.
 
 /** Storage areas. The first path segment under the storage root. */
-export const NAMESPACES = ["attachment", "org"] as const;
+export const NAMESPACES = ["attachment", "thumb", "org"] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
 export const MB = 1024 * 1024;
@@ -38,6 +38,11 @@ export const NAMESPACE_RULES: Record<Namespace, NamespaceRule> = {
   // downscales images below this long before the server sees them, so a file
   // that arrives at the cap is a PDF, which is the one thing worth 10 MB.
   attachment: { maxBytes: 10 * MB, mimes: DOCUMENT_MIMES },
+  // The small square copy of an image attachment. 512 KB is roughly thirty
+  // times what a 256px JPEG actually weighs — deliberately loose, because this
+  // cap exists to refuse a full-size photo posted in the thumbnail field, not
+  // to second-guess one browser's encoder against another's.
+  thumb: { maxBytes: 512 * 1024, mimes: IMAGE_MIMES },
   // The logo and the stamp. Small, because they are re-rendered on every
   // printed page and a 4 MB logo makes every invoice slow to print.
   org: { maxBytes: 2 * MB, mimes: IMAGE_MIMES },
@@ -46,6 +51,19 @@ export const NAMESPACE_RULES: Record<Namespace, NamespaceRule> = {
 /** The `accept` attribute for a file input in this namespace. */
 export function acceptFor(namespace: Namespace): string {
   return NAMESPACE_RULES[namespace].mimes.join(",");
+}
+
+/**
+ * The `accept` attribute for an explicit list of types — for a picker that
+ * takes NARROWER input than its namespace allows. Products are the case: their
+ * photos are managed on the product form, so the Documents tab there accepts
+ * PDFs only and the two can never be confused for one another.
+ *
+ * Narrower only. The namespace rule is still the hard limit, re-checked against
+ * the real bytes server-side; this list cannot widen it.
+ */
+export function acceptList(mimes: readonly string[]): string {
+  return mimes.join(",");
 }
 
 export function maxBytesFor(namespace: Namespace): number {
@@ -64,6 +82,20 @@ export const IMAGE_MAX_EDGE = 1600;
 
 /** JPEG/WebP quality for that downscale. */
 export const IMAGE_QUALITY = 0.82;
+
+/**
+ * Edge of the square thumbnail made alongside every uploaded image.
+ *
+ * 256px, not 40px — the cell it fills is 40px, but the same file is used for
+ * the preview strip on the product page and has to survive a retina screen at
+ * 2x and 3x. At q0.7 it lands around 12-15 KB, so a 25-row product list spends
+ * roughly 350 KB on pictures instead of the ~6 MB the full-size images would.
+ */
+export const THUMB_EDGE = 256;
+
+/** JPEG quality for the thumbnail. Lower than IMAGE_QUALITY: at 256px in a
+ *  40px cell the artefacts are invisible and the bytes are the whole point. */
+export const THUMB_QUALITY = 0.7;
 
 /** Human-readable size, for an error message the user can act on. */
 export function formatBytes(bytes: number): string {

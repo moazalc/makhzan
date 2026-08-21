@@ -8,9 +8,14 @@ import { Field } from "@/components/ui/field";
 import { FormError } from "@/components/layout/form";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { acceptFor, formatBytes, maxBytesFor } from "@/lib/storage/config";
-import { downscaleImage } from "@/lib/storage/downscale";
-import type { AttachableType } from "@/lib/attachments/entities";
+import {
+  acceptFor,
+  acceptList,
+  formatBytes,
+  maxBytesFor,
+} from "@/lib/storage/config";
+import { downscaleImage, makeThumbnail } from "@/lib/storage/downscale";
+import { attachableOf, type AttachableType } from "@/lib/attachments/entities";
 import type { AttachmentFormState } from "../actions";
 
 type Action = (
@@ -75,6 +80,11 @@ export function AttachmentUploader({
   };
 
   const maxBytes = maxBytesFor("attachment");
+  // An entity may take a narrower set than the namespace allows — products
+  // accept PDFs only here, because their photos are a field on the product
+  // form. The server re-checks against the namespace rule regardless.
+  const entityMimes = attachableOf(entityType).mimes;
+  const accept = entityMimes ? acceptList(entityMimes) : acceptFor("attachment");
   const busy = pending || preparing;
   const fileError = err("file");
 
@@ -110,6 +120,14 @@ export function AttachmentUploader({
       try {
         const smaller = await downscaleImage(chosen);
         if (smaller) data.set("file", smaller, smaller.name);
+
+        // Thumbnail from whichever version is actually being uploaded, so the
+        // two always depict the same bytes. Null for a PDF and for any browser
+        // that could not decode the image — the server stores none and every
+        // reader falls back to the full file.
+        const source = smaller ?? chosen;
+        const thumb = await makeThumbnail(source);
+        if (thumb) data.set("thumb", thumb, thumb.name);
       } finally {
         setPreparing(false);
       }
@@ -141,7 +159,7 @@ export function AttachmentUploader({
         ref={inputRef}
         type="file"
         name="file"
-        accept={acceptFor("attachment")}
+        accept={accept}
         disabled={busy}
         tabIndex={-1}
         aria-label={t.fields.file}

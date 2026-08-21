@@ -78,6 +78,16 @@ export type StoredFile = {
 export async function put(
   namespace: Namespace,
   file: File,
+  /**
+   * Narrows the accepted types below the namespace's own list, for a caller
+   * that takes less than the namespace allows — the products Documents card,
+   * which is PDF-only so that a photo can never be filed as a document.
+   *
+   * Checked against the SNIFFED type together with the namespace rule, never
+   * instead of it: a list passed here can only ever remove types, and a caller
+   * that passes something wider gets no wider.
+   */
+  allow?: readonly string[],
 ): Promise<StoredFile> {
   const rule = NAMESPACE_RULES[namespace];
 
@@ -100,6 +110,9 @@ export async function put(
   const sniffed = sniff(bytes.subarray(0, SNIFF_BYTES));
   if (!sniffed) throw new StorageError("FILE_UNREADABLE");
   if (!rule.mimes.includes(sniffed.mime)) {
+    throw new StorageError("FILE_TYPE_NOT_ALLOWED", sniffed.mime);
+  }
+  if (allow && !allow.includes(sniffed.mime)) {
     throw new StorageError("FILE_TYPE_NOT_ALLOWED", sniffed.mime);
   }
 

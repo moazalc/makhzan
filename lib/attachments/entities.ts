@@ -33,17 +33,41 @@ type Attachable = {
   label: Label;
   /** What the picker offers first. IMAGE renders a gallery, DOCUMENT a list. */
   defaultKind: AttachmentKindKey;
+  /**
+   * NARROWS what this entity's Attachments card accepts, below the namespace's
+   * own list. Absent means the namespace rule stands (images and PDFs).
+   *
+   * Products are the only user today: their photos are a field on the product
+   * form, so the card beside it takes PDFs only and there is no second place a
+   * photo could end up. Narrowing here is a courtesy that shapes the file
+   * picker — lib/storage re-checks the real bytes against the NAMESPACE rule,
+   * so this list can never widen what the server will store.
+   */
+  mimes?: readonly string[];
 };
 
 export const ATTACHABLE = {
   // --- products -----------------------------------------------------------
-  // The one genuinely image-first entity: for a parts catalog the photo of the
-  // box and the photo of the label ARE the identifying data.
+  // Products carry BOTH kinds, and they are kept apart on purpose.
+  //
+  // The photos — the part, the box, the label — are the identifying data for a
+  // parts catalog, so they are edited as a FIELD of the product form
+  // (modules/products/components/product-photos-field.tsx) and shown in the
+  // list and on the Identification panel. This registry entry is what the
+  // DOCUMENTS card beside them uses: a datasheet, a supplier's catalogue page.
+  //
+  // PDF-only, which is the whole separation. The one genuinely ambiguous file —
+  // a photograph OF a paper document — cannot be filed under Documents here, so
+  // "is this a photo or a document?" is never a judgement call a user has to
+  // make. Both still live in one Attachment table under entityType "Product",
+  // told apart by `kind`, so uploads keep landing in the product's own Activity
+  // card the way every other module's do.
   Product: {
     read: "products:read",
     write: "products:update",
-    label: { en: "Photos", ar: "الصور" },
-    defaultKind: "IMAGE",
+    label: { en: "Documents", ar: "المستندات" },
+    defaultKind: "DOCUMENT",
+    mimes: ["application/pdf"],
   },
 
   // --- third parties ------------------------------------------------------

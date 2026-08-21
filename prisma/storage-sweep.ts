@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../lib/generated/prisma/client";
 
@@ -23,7 +24,8 @@ import { PrismaClient } from "../lib/generated/prisma/client";
 //
 // DEFAULT IS READ-ONLY. Deleting files on a hunch is how a restore-in-progress
 // becomes a data-loss incident: run it, read it, then decide. `--delete` only
-// ever removes files that have no row, and only in the `attachment/` namespace.
+// ever removes files that have no row, and only in the `attachment/` and
+// `thumb/` namespaces — the two an Attachment row can point at.
 //
 // Run it BEFORE the first restore drill that includes storage — that is when
 // the two halves coming from different moments first becomes visible.
@@ -75,6 +77,39 @@ function formatBytes(bytes: number) {
   return `${value.toFixed(1)} ${units[unit]}`;
 }
 
+/** The two columns an Attachment row can point a file at. */
+type ReferencedRow = { path: string; thumbPath: string | null };
+
+/**
+ * Match what is on disk against what the database says should be there.
+ *
+ * Exported and pure so the one rule that would be expensive to get wrong is
+ * testable without a filesystem: a thumbnail IS referenced, by `thumbPath`, and
+ * a sweep that only knew about `path` would report every one of them as an
+ * orphan and — with --delete — remove the lot.
+ *
+ * The two directions are not symmetrical. A file with no row is collectable
+ * clutter; a row with no file is a broken download and never deletable. A
+ * MISSING THUMBNAIL is neither: every reader falls back to the full-size file,
+ * so it is not the broken download this report exists to surface.
+ */
+export function reconcile<T extends ReferencedRow>(
+  onDisk: readonly string[],
+  rows: readonly T[],
+): { filesWithoutRow: string[]; rowsWithoutFile: T[] } {
+  const known = new Set<string>();
+  for (const row of rows) {
+    known.add(row.path);
+    if (row.thumbPath) known.add(row.thumbPath);
+  }
+  const present = new Set(onDisk);
+
+  return {
+    filesWithoutRow: onDisk.filter((file) => !known.has(file)),
+    rowsWithoutFile: rows.filter((row) => !present.has(row.path)),
+  };
+}
+
 async function main() {
   const shouldDelete = process.argv.includes("--delete");
   const root = path.resolve(STORAGE_ROOT);
@@ -89,18 +124,28 @@ async function main() {
     console.log(`storage root : ${root}`);
     console.log(`mode         : ${shouldDelete ? "DELETE orphaned files" : "report only"}\n`);
 
+    // BOTH namespaces and BOTH columns. An attachment row can own two files —
+    // the upload and the small square copy made for list rows — and a sweep
+    // that knew only about `path` would find every thumbnail unreferenced and,
+    // with --delete, remove the lot.
     const [onDisk, rows] = await Promise.all([
-      walk(path.join(root, "attachment"), root),
+      Promise.all([
+        walk(path.join(root, "attachment"), root),
+        walk(path.join(root, "thumb"), root),
+      ]).then(([files, thumbs]) => [...files, ...thumbs]),
       prisma.attachment.findMany({
-        select: { id: true, path: true, originalName: true, entityType: true, entityId: true },
+        select: {
+          id: true,
+          path: true,
+          thumbPath: true,
+          originalName: true,
+          entityType: true,
+          entityId: true,
+        },
       }),
     ]);
 
-    const known = new Set(rows.map((row) => row.path));
-    const present = new Set(onDisk);
-
-    const filesWithoutRow = onDisk.filter((file) => !known.has(file));
-    const rowsWithoutFile = rows.filter((row) => !present.has(row.path));
+    const { filesWithoutRow, rowsWithoutFile } = reconcile(onDisk, rows);
 
     console.log(`files on disk : ${onDisk.length}`);
     console.log(`attachment rows: ${rows.length}\n`);
@@ -155,7 +200,13 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+// Only when run as a script. `reconcile` is imported by tests, and a module
+// that connects to a database and walks a disk merely because someone imported
+// one pure function from it is a module that cannot be tested.
+const entry = process.argv[1] ? path.resolve(process.argv[1]) : "";
+if (entry === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}

@@ -40,6 +40,7 @@ export type AttachmentMinAggregateOutputType = {
   entityId: string | null
   kind: $Enums.AttachmentKind | null
   path: string | null
+  thumbPath: string | null
   mime: string | null
   size: number | null
   originalName: string | null
@@ -56,6 +57,7 @@ export type AttachmentMaxAggregateOutputType = {
   entityId: string | null
   kind: $Enums.AttachmentKind | null
   path: string | null
+  thumbPath: string | null
   mime: string | null
   size: number | null
   originalName: string | null
@@ -72,6 +74,7 @@ export type AttachmentCountAggregateOutputType = {
   entityId: number
   kind: number
   path: number
+  thumbPath: number
   mime: number
   size: number
   originalName: number
@@ -98,6 +101,7 @@ export type AttachmentMinAggregateInputType = {
   entityId?: true
   kind?: true
   path?: true
+  thumbPath?: true
   mime?: true
   size?: true
   originalName?: true
@@ -114,6 +118,7 @@ export type AttachmentMaxAggregateInputType = {
   entityId?: true
   kind?: true
   path?: true
+  thumbPath?: true
   mime?: true
   size?: true
   originalName?: true
@@ -130,6 +135,7 @@ export type AttachmentCountAggregateInputType = {
   entityId?: true
   kind?: true
   path?: true
+  thumbPath?: true
   mime?: true
   size?: true
   originalName?: true
@@ -233,6 +239,7 @@ export type AttachmentGroupByOutputType = {
   entityId: string
   kind: $Enums.AttachmentKind
   path: string
+  thumbPath: string | null
   mime: string
   size: number
   originalName: string
@@ -272,6 +279,7 @@ export type AttachmentWhereInput = {
   entityId?: Prisma.StringFilter<"Attachment"> | string
   kind?: Prisma.EnumAttachmentKindFilter<"Attachment"> | $Enums.AttachmentKind
   path?: Prisma.StringFilter<"Attachment"> | string
+  thumbPath?: Prisma.StringNullableFilter<"Attachment"> | string | null
   mime?: Prisma.StringFilter<"Attachment"> | string
   size?: Prisma.IntFilter<"Attachment"> | number
   originalName?: Prisma.StringFilter<"Attachment"> | string
@@ -289,6 +297,7 @@ export type AttachmentOrderByWithRelationInput = {
   entityId?: Prisma.SortOrder
   kind?: Prisma.SortOrder
   path?: Prisma.SortOrder
+  thumbPath?: Prisma.SortOrderInput | Prisma.SortOrder
   mime?: Prisma.SortOrder
   size?: Prisma.SortOrder
   originalName?: Prisma.SortOrder
@@ -303,6 +312,7 @@ export type AttachmentOrderByWithRelationInput = {
 export type AttachmentWhereUniqueInput = Prisma.AtLeast<{
   id?: string
   path?: string
+  thumbPath?: string
   AND?: Prisma.AttachmentWhereInput | Prisma.AttachmentWhereInput[]
   OR?: Prisma.AttachmentWhereInput[]
   NOT?: Prisma.AttachmentWhereInput | Prisma.AttachmentWhereInput[]
@@ -318,7 +328,7 @@ export type AttachmentWhereUniqueInput = Prisma.AtLeast<{
   uploadedByName?: Prisma.StringNullableFilter<"Attachment"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Attachment"> | Date | string
   uploadedBy?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
-}, "id" | "path">
+}, "id" | "path" | "thumbPath">
 
 export type AttachmentOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -326,6 +336,7 @@ export type AttachmentOrderByWithAggregationInput = {
   entityId?: Prisma.SortOrder
   kind?: Prisma.SortOrder
   path?: Prisma.SortOrder
+  thumbPath?: Prisma.SortOrderInput | Prisma.SortOrder
   mime?: Prisma.SortOrder
   size?: Prisma.SortOrder
   originalName?: Prisma.SortOrder
@@ -350,6 +361,7 @@ export type AttachmentScalarWhereWithAggregatesInput = {
   entityId?: Prisma.StringWithAggregatesFilter<"Attachment"> | string
   kind?: Prisma.EnumAttachmentKindWithAggregatesFilter<"Attachment"> | $Enums.AttachmentKind
   path?: Prisma.StringWithAggregatesFilter<"Attachment"> | string
+  thumbPath?: Prisma.StringNullableWithAggregatesFilter<"Attachment"> | string | null
   mime?: Prisma.StringWithAggregatesFilter<"Attachment"> | string
   size?: Prisma.IntWithAggregatesFilter<"Attachment"> | number
   originalName?: Prisma.StringWithAggregatesFilter<"Attachment"> | string
@@ -366,6 +378,7 @@ export type AttachmentCreateInput = {
   entityId: string
   kind: $Enums.AttachmentKind
   path: string
+  thumbPath?: string | null
   mime: string
   size: number
   originalName: string
@@ -382,6 +395,7 @@ export type AttachmentUncheckedCreateInput = {
   entityId: string
   kind: $Enums.AttachmentKind
   path: string
+  thumbPath?: string | null
   mime: string
   size: number
   originalName: string
@@ -398,6 +412,7 @@ export type AttachmentUpdateInput = {
   entityId?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumAttachmentKindFieldUpdateOperationsInput | $Enums.AttachmentKind
   path?: Prisma.StringFieldUpdateOperationsInput | string
+  thumbPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mime?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -414,6 +429,7 @@ export type AttachmentUncheckedUpdateInput = {
   entityId?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumAttachmentKindFieldUpdateOperationsInput | $Enums.AttachmentKind
   path?: Prisma.StringFieldUpdateOperationsInput | string
+  thumbPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mime?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -430,6 +446,7 @@ export type AttachmentCreateManyInput = {
   entityId: string
   kind: $Enums.AttachmentKind
   path: string
+  thumbPath?: string | null
   mime: string
   size: number
   originalName: string
@@ -446,6 +463,7 @@ export type AttachmentUpdateManyMutationInput = {
   entityId?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumAttachmentKindFieldUpdateOperationsInput | $Enums.AttachmentKind
   path?: Prisma.StringFieldUpdateOperationsInput | string
+  thumbPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mime?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -461,6 +479,7 @@ export type AttachmentUncheckedUpdateManyInput = {
   entityId?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumAttachmentKindFieldUpdateOperationsInput | $Enums.AttachmentKind
   path?: Prisma.StringFieldUpdateOperationsInput | string
+  thumbPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mime?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -477,6 +496,7 @@ export type AttachmentCountOrderByAggregateInput = {
   entityId?: Prisma.SortOrder
   kind?: Prisma.SortOrder
   path?: Prisma.SortOrder
+  thumbPath?: Prisma.SortOrder
   mime?: Prisma.SortOrder
   size?: Prisma.SortOrder
   originalName?: Prisma.SortOrder
@@ -497,6 +517,7 @@ export type AttachmentMaxOrderByAggregateInput = {
   entityId?: Prisma.SortOrder
   kind?: Prisma.SortOrder
   path?: Prisma.SortOrder
+  thumbPath?: Prisma.SortOrder
   mime?: Prisma.SortOrder
   size?: Prisma.SortOrder
   originalName?: Prisma.SortOrder
@@ -513,6 +534,7 @@ export type AttachmentMinOrderByAggregateInput = {
   entityId?: Prisma.SortOrder
   kind?: Prisma.SortOrder
   path?: Prisma.SortOrder
+  thumbPath?: Prisma.SortOrder
   mime?: Prisma.SortOrder
   size?: Prisma.SortOrder
   originalName?: Prisma.SortOrder
@@ -545,16 +567,16 @@ export type EnumAttachmentKindFieldUpdateOperationsInput = {
   set?: $Enums.AttachmentKind
 }
 
+export type NullableStringFieldUpdateOperationsInput = {
+  set?: string | null
+}
+
 export type IntFieldUpdateOperationsInput = {
   set?: number
   increment?: number
   decrement?: number
   multiply?: number
   divide?: number
-}
-
-export type NullableStringFieldUpdateOperationsInput = {
-  set?: string | null
 }
 
 export type BoolFieldUpdateOperationsInput = {
@@ -613,6 +635,7 @@ export type AttachmentCreateWithoutUploadedByInput = {
   entityId: string
   kind: $Enums.AttachmentKind
   path: string
+  thumbPath?: string | null
   mime: string
   size: number
   originalName: string
@@ -628,6 +651,7 @@ export type AttachmentUncheckedCreateWithoutUploadedByInput = {
   entityId: string
   kind: $Enums.AttachmentKind
   path: string
+  thumbPath?: string | null
   mime: string
   size: number
   originalName: string
@@ -672,6 +696,7 @@ export type AttachmentScalarWhereInput = {
   entityId?: Prisma.StringFilter<"Attachment"> | string
   kind?: Prisma.EnumAttachmentKindFilter<"Attachment"> | $Enums.AttachmentKind
   path?: Prisma.StringFilter<"Attachment"> | string
+  thumbPath?: Prisma.StringNullableFilter<"Attachment"> | string | null
   mime?: Prisma.StringFilter<"Attachment"> | string
   size?: Prisma.IntFilter<"Attachment"> | number
   originalName?: Prisma.StringFilter<"Attachment"> | string
@@ -688,6 +713,7 @@ export type AttachmentCreateManyUploadedByInput = {
   entityId: string
   kind: $Enums.AttachmentKind
   path: string
+  thumbPath?: string | null
   mime: string
   size: number
   originalName: string
@@ -703,6 +729,7 @@ export type AttachmentUpdateWithoutUploadedByInput = {
   entityId?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumAttachmentKindFieldUpdateOperationsInput | $Enums.AttachmentKind
   path?: Prisma.StringFieldUpdateOperationsInput | string
+  thumbPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mime?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -718,6 +745,7 @@ export type AttachmentUncheckedUpdateWithoutUploadedByInput = {
   entityId?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumAttachmentKindFieldUpdateOperationsInput | $Enums.AttachmentKind
   path?: Prisma.StringFieldUpdateOperationsInput | string
+  thumbPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mime?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -733,6 +761,7 @@ export type AttachmentUncheckedUpdateManyWithoutUploadedByInput = {
   entityId?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumAttachmentKindFieldUpdateOperationsInput | $Enums.AttachmentKind
   path?: Prisma.StringFieldUpdateOperationsInput | string
+  thumbPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mime?: Prisma.StringFieldUpdateOperationsInput | string
   size?: Prisma.IntFieldUpdateOperationsInput | number
   originalName?: Prisma.StringFieldUpdateOperationsInput | string
@@ -750,6 +779,7 @@ export type AttachmentSelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   entityId?: boolean
   kind?: boolean
   path?: boolean
+  thumbPath?: boolean
   mime?: boolean
   size?: boolean
   originalName?: boolean
@@ -767,6 +797,7 @@ export type AttachmentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ex
   entityId?: boolean
   kind?: boolean
   path?: boolean
+  thumbPath?: boolean
   mime?: boolean
   size?: boolean
   originalName?: boolean
@@ -784,6 +815,7 @@ export type AttachmentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ex
   entityId?: boolean
   kind?: boolean
   path?: boolean
+  thumbPath?: boolean
   mime?: boolean
   size?: boolean
   originalName?: boolean
@@ -801,6 +833,7 @@ export type AttachmentSelectScalar = {
   entityId?: boolean
   kind?: boolean
   path?: boolean
+  thumbPath?: boolean
   mime?: boolean
   size?: boolean
   originalName?: boolean
@@ -811,7 +844,7 @@ export type AttachmentSelectScalar = {
   createdAt?: boolean
 }
 
-export type AttachmentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "entityType" | "entityId" | "kind" | "path" | "mime" | "size" | "originalName" | "caption" | "isPrimary" | "uploadedById" | "uploadedByName" | "createdAt", ExtArgs["result"]["attachment"]>
+export type AttachmentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "entityType" | "entityId" | "kind" | "path" | "thumbPath" | "mime" | "size" | "originalName" | "caption" | "isPrimary" | "uploadedById" | "uploadedByName" | "createdAt", ExtArgs["result"]["attachment"]>
 export type AttachmentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   uploadedBy?: boolean | Prisma.Attachment$uploadedByArgs<ExtArgs>
 }
@@ -833,6 +866,22 @@ export type $AttachmentPayload<ExtArgs extends runtime.Types.Extensions.Internal
     entityId: string
     kind: $Enums.AttachmentKind
     path: string
+    /**
+     * *
+     *    * A small square copy of an IMAGE, for list rows and preview strips. Null on
+     *    * documents, and on any image uploaded before thumbnails existed — readers
+     *    * MUST fall back to `path` rather than treating null as "no picture".
+     *    *
+     *    * Made by the BROWSER at upload time (lib/storage/downscale.ts), for the same
+     *    * reasons the full-size downscale happens there: no native image library in
+     *    * the image, and no server CPU spent decoding on a 1 vCPU VPS. Unique for the
+     *    * same reason `path` is — two rows pointing at one file makes deletion unsafe.
+     *    *
+     *    * prisma/storage-sweep.ts matches BOTH columns. A file listed here has no row
+     *    * pointing at it under a `path`-only query, so a sweep that does not know
+     *    * about this column reads every thumbnail as an orphan and deletes it.
+     */
+    thumbPath: string | null
     mime: string
     size: number
     /**
@@ -1280,6 +1329,7 @@ export interface AttachmentFieldRefs {
   readonly entityId: Prisma.FieldRef<"Attachment", 'String'>
   readonly kind: Prisma.FieldRef<"Attachment", 'AttachmentKind'>
   readonly path: Prisma.FieldRef<"Attachment", 'String'>
+  readonly thumbPath: Prisma.FieldRef<"Attachment", 'String'>
   readonly mime: Prisma.FieldRef<"Attachment", 'String'>
   readonly size: Prisma.FieldRef<"Attachment", 'Int'>
   readonly originalName: Prisma.FieldRef<"Attachment", 'String'>

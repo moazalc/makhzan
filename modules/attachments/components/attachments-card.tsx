@@ -4,7 +4,11 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatBytes } from "@/lib/storage/config";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
-import { attachableOf, type AttachableType } from "@/lib/attachments/entities";
+import {
+  attachableOf,
+  type AttachableType,
+  type AttachmentKindKey,
+} from "@/lib/attachments/entities";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAttachments } from "../queries";
 import {
@@ -34,6 +38,7 @@ export async function AttachmentsCard({
   revalidate,
   title,
   chrome = "card",
+  kind,
 }: {
   entityType: AttachableType;
   entityId: string;
@@ -48,13 +53,23 @@ export async function AttachmentsCard({
    * too, so a lone Card here would read as a stray box.
    */
   chrome?: "card" | "bare";
+  /**
+   * Show only one kind of file. Products pass "DOCUMENT": their photos are a
+   * field on the product form and are shown on the Identification panel, so a
+   * card here that also listed them would be a second, editable copy of the
+   * same gallery in a place that calls itself Documents.
+   *
+   * Whatever is passed here MUST match what `getAttachmentsTab` is given, or
+   * the tab's count and the panel's contents disagree.
+   */
+  kind?: AttachmentKindKey;
 }) {
   const entity = attachableOf(entityType);
   const user = await getCurrentUser();
   if (!can(user, entity.read)) return null;
 
   const canWrite = can(user, entity.write);
-  const rows = await getAttachments(entityType, entityId);
+  const rows = await getAttachments(entityType, entityId, kind);
   const locale = await getLocale();
   const dict = await getDictionary(locale);
   const t = dict.attachments;

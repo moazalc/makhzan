@@ -28,10 +28,17 @@ import { getAttachmentForDownload } from "@/modules/attachments/service";
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   const { id } = await context.params;
+  // `?v=thumb` asks for the small square copy. NOT a second permission surface:
+  // the row is resolved and the parent's read permission enforced exactly as
+  // for the full file, and only then does this decide which of that row's two
+  // paths to open. A caller who may not see the photo may not see its thumbnail
+  // either, and neither can be reached without an id from this database.
+  const wantsThumb =
+    new URL(request.url).searchParams.get("v") === "thumb";
 
   let file: Awaited<ReturnType<typeof getAttachmentForDownload>>;
   try {
@@ -45,7 +52,15 @@ export async function GET(
 
   if (!file) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
-  const stored = await open(file.path);
+  // Falling back to the full image is what makes `?v=thumb` safe to use
+  // everywhere without asking first: a photo uploaded before thumbnails
+  // existed, or by a browser that could not make one, still renders. The cell
+  // is 40px either way — the only difference is how many bytes crossed the
+  // wire to fill it.
+  const useThumb = wantsThumb && file.thumbPath !== null;
+  const servedPath = useThumb ? file.thumbPath! : file.path;
+
+  const stored = await open(servedPath);
   if (!stored) {
     // The row exists but the bytes do not — a database restored without its
     // storage volume, which is a real operational mistake and worth naming in
@@ -53,7 +68,8 @@ export async function GET(
     const log = await getLogger();
     log.error("attachment bytes missing", {
       attachmentId: file.id,
-      path: file.path,
+      path: servedPath,
+      variant: useThumb ? "thumb" : "full",
       entityType: file.entityType,
     });
     return NextResponse.json({ error: "File missing from storage" }, { status: 410 });
@@ -64,9 +80,14 @@ export async function GET(
       // The SNIFFED type, from lib/storage — never the browser's claim at
       // upload time. This is the header that decides whether a file the user
       // called "photo.png" is treated as a script.
-      "Content-Type": file.mime,
+      // A thumbnail is always the JPEG this app encoded, whatever the original
+      // was — serving a 256px JPEG under the source PNG's type would be the
+      // same lie about bytes that the sniffing exists to prevent.
+      "Content-Type": useThumb ? "image/jpeg" : file.mime,
       "Content-Length": String(stored.size),
-      "Content-Disposition": contentDisposition(file.mime, file.originalName),
+      "Content-Disposition": useThumb
+        ? "inline"
+        : contentDisposition(file.mime, file.originalName),
       // Without this a browser is free to disagree with Content-Type and
       // sniff the body itself, which is the whole attack this pair prevents.
       "X-Content-Type-Options": "nosniff",

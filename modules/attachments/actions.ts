@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { attachableOf } from "@/lib/attachments/entities";
 import { ForbiddenError } from "@/lib/rbac/enforce";
 import { StorageError } from "@/lib/storage";
 import {
@@ -59,8 +60,24 @@ export async function uploadAttachmentAction(
   // storage layer as a nonsense value.
   if (!(file instanceof File)) return { errors: { file: ["FILE_REQUIRED"] } };
 
+  // The browser's small square copy, when it managed to make one. Absent is
+  // normal — an old browser, an undecodable format, or any PDF — and the upload
+  // proceeds without it; everything downstream falls back to the full file.
+  const thumbField = formData.get("thumb");
+  const thumb =
+    thumbField instanceof File && thumbField.size > 0 ? thumbField : null;
+
+  // An entity that narrows its accepted types (products: PDFs only) is held to
+  // it HERE rather than inside the service, and the difference matters: the
+  // service is also how the product form stores PHOTOS, which are images
+  // against that very same entity type. This action is the generic Documents
+  // card's entry point, so this is the seam at which "documents only" is a true
+  // statement. `put` checks the list against the sniffed bytes, not the
+  // browser's claim about them.
+  const allowed = attachableOf(parsed.data.entityType).mimes;
+
   try {
-    await uploadAttachment(parsed.data, file);
+    await uploadAttachment(parsed.data, file, thumb, allowed);
   } catch (error) {
     if (error instanceof ForbiddenError || error instanceof StorageError) {
       return toFormState(error);

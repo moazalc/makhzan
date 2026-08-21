@@ -4273,6 +4273,7 @@ export const AttachmentScalarFieldEnum = {
   entityId: 'entityId',
   kind: 'kind',
   path: 'path',
+  thumbPath: 'thumbPath',
   mime: 'mime',
   size: 'size',
   originalName: 'originalName',

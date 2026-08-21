@@ -1,6 +1,11 @@
 "use client";
 
-import { IMAGE_MAX_EDGE, IMAGE_QUALITY } from "./config";
+import {
+  IMAGE_MAX_EDGE,
+  IMAGE_QUALITY,
+  THUMB_EDGE,
+  THUMB_QUALITY,
+} from "./config";
 
 // ---------------------------------------------------------------------------
 // Shrink an image in the browser, before it is uploaded.
@@ -72,7 +77,7 @@ export async function downscaleImage(file: File): Promise<File | null> {
     // well anyway. Everything else becomes JPEG, which is what a camera
     // produced in the first place.
     const type = file.type === "image/png" ? "image/png" : "image/jpeg";
-    const blob = await toBlob(canvas, type);
+    const blob = await toBlob(canvas, type, IMAGE_QUALITY);
     if (!blob) return null;
 
     // If the round trip didn't actually help, keep the original: re-encoding an
@@ -90,9 +95,90 @@ export async function downscaleImage(file: File): Promise<File | null> {
   }
 }
 
-function toBlob(canvas: HTMLCanvasElement, type: string): Promise<Blob | null> {
+/**
+ * A small SQUARE copy of an image, for list rows and preview strips.
+ *
+ * Square by center crop rather than by letterboxing, because every place this
+ * is shown is a square well: a letterboxed thumbnail would put grey bars inside
+ * a 40px cell and leave perhaps 25px of actual photo. A part on a workbench is
+ * in the middle of the frame; cropping to the middle is the version that shows
+ * the part.
+ *
+ * Always JPEG, transparency included — a thumbnail is a picture of something,
+ * never a logo over a page background, and the alpha channel is pure cost here.
+ * Transparent areas would composite to black on a canvas, so they are painted
+ * white first: a PNG cut-out of a part on a transparent background is
+ * overwhelmingly a photo someone had masked, and white is the background it was
+ * masked against.
+ *
+ * Null on every failure path, exactly like `downscaleImage` and for the same
+ * reason: a browser that cannot do this must still be able to upload. The
+ * caller stores no `thumbPath`, and every reader falls back to the full image.
+ */
+export async function makeThumbnail(file: File): Promise<File | null> {
+  if (!file.type.startsWith("image/")) return null;
+
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+  } catch {
+    return null;
+  }
+
+  try {
+    const { width, height } = bitmap;
+    if (width === 0 || height === 0) return null;
+
+    // The largest centred square that fits inside the source.
+    const edge = Math.min(width, height);
+    const sourceX = Math.round((width - edge) / 2);
+    const sourceY = Math.round((height - edge) / 2);
+
+    // Never upscale: an image smaller than the thumbnail box is copied at its
+    // own size rather than blown up into a blurry 256px square.
+    const target = Math.min(THUMB_EDGE, edge);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = target;
+    canvas.height = target;
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, target, target);
+    context.drawImage(
+      bitmap,
+      sourceX,
+      sourceY,
+      edge,
+      edge,
+      0,
+      0,
+      target,
+      target,
+    );
+
+    const blob = await toBlob(canvas, "image/jpeg", THUMB_QUALITY);
+    if (!blob) return null;
+
+    return new File([blob], renameFor(file.name, "image/jpeg"), {
+      type: "image/jpeg",
+      lastModified: Date.now(),
+    });
+  } catch {
+    return null;
+  } finally {
+    bitmap.close();
+  }
+}
+
+function toBlob(
+  canvas: HTMLCanvasElement,
+  type: string,
+  quality: number,
+): Promise<Blob | null> {
   return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob), type, IMAGE_QUALITY);
+    canvas.toBlob((blob) => resolve(blob), type, quality);
   });
 }
 

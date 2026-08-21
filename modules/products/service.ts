@@ -5,6 +5,7 @@ import { offset, type ListParams } from "@/lib/list-params";
 import { contains, matchesSearch, searchWhere } from "@/lib/search";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef, peekRef } from "@/lib/sequence";
+import { getPrimaryImages } from "@/modules/attachments/service";
 import type { ProductInput, CategoryInput, ManufacturerInput } from "./schema";
 import { reconcileMargin } from "./pricing";
 
@@ -35,7 +36,20 @@ const detailInclude = {
   categories: { include: { category: true } },
 } satisfies Prisma.ProductInclude;
 
-export type ProductListRow = Prisma.ProductGetPayload<{ include: typeof listInclude }>;
+/**
+ * The representative photo of a product, as a list row carries it. An
+ * attachment id and whether a small copy exists — never a path: the picture is
+ * fetched from app/api/files like every other private file, which is what keeps
+ * the read permission on it.
+ */
+export type ProductListPhoto = { id: string; hasThumb: boolean };
+
+export type ProductListRow = Prisma.ProductGetPayload<{
+  include: typeof listInclude;
+}> & {
+  /** Main photo if one was chosen, else the oldest — null when there are none. */
+  photo: ProductListPhoto | null;
+};
 export type ProductDetail = Prisma.ProductGetPayload<{ include: typeof detailInclude }>;
 
 // The authoritative read/write path. Business logic + RBAC live here; queries,
@@ -80,7 +94,18 @@ export async function listProducts(params: ListProductsParams) {
     prisma.product.count({ where }),
   ]);
 
-  return { rows, total };
+  // One query for the whole page's photos, after the page is known — a join
+  // could not do it anyway, since attachments are addressed by an
+  // (entityType, entityId) pair rather than a foreign key.
+  const photos = await getPrimaryImages(
+    "Product",
+    rows.map((row) => row.id),
+  );
+
+  return {
+    rows: rows.map((row) => ({ ...row, photo: photos.get(row.id) ?? null })),
+    total,
+  };
 }
 
 export async function getProduct(id: string): Promise<ProductDetail | null> {

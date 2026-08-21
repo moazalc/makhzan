@@ -2,7 +2,11 @@ import "server-only";
 
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
-import { attachableOf, type AttachableType } from "@/lib/attachments/entities";
+import {
+  attachableOf,
+  type AttachableType,
+  type AttachmentKindKey,
+} from "@/lib/attachments/entities";
 import { getAttachmentCount } from "./queries";
 
 /**
@@ -22,12 +26,19 @@ import { getAttachmentCount } from "./queries";
 export async function getAttachmentsTab(
   entityType: AttachableType,
   entityId: string,
+  /**
+   * Count only this kind. MUST match the `kind` given to <AttachmentsCard> on
+   * the same page — products count documents only, because their photos live
+   * on the form and the Identification panel, and counting those here would
+   * promise a tab full of files that the panel behind it does not show.
+   */
+  kind?: AttachmentKindKey,
 ) {
   const entity = attachableOf(entityType);
   const user = await getCurrentUser();
 
   if (!can(user, entity.read)) return { show: false, count: 0 };
 
-  const count = await getAttachmentCount(entityType, entityId);
+  const count = await getAttachmentCount(entityType, entityId, kind);
   return { show: count > 0 || can(user, entity.write), count };
 }

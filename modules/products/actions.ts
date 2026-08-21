@@ -23,9 +23,33 @@ import {
 } from "./service";
 import { repriceProducts } from "./reprice";
 import { repricePayloadSchema } from "./schema";
+import { syncProductPhotos, type IncomingPhoto } from "./photos";
+
+/**
+ * What the photo strip reports back after a save, BY INDEX.
+ *
+ * By index and not by filename, because the form has to rewrite the drafts it
+ * successfully stored into stored photos — otherwise a retry after a partial
+ * failure would upload them a second time — and three photos off a phone are
+ * all called "image.jpg".
+ */
+export type PhotoSyncState = {
+  uploaded?: { index: number; id: string }[];
+  failed?: { index: number; name: string }[];
+  error?: "FORBIDDEN" | "UNKNOWN";
+};
 
 export type ProductFormState = {
   errors?: Record<string, string[]>;
+  /**
+   * The id of the product just created. The create action CANNOT redirect the
+   * way the others do: the browser is holding photos that have nowhere to go
+   * until the product exists, so it needs the id back in order to upload them
+   * and only then navigate. See product-photos-field.tsx.
+   */
+  createdId?: string;
+  /** As above, for edits: the form navigates once the photos are applied. */
+  savedId?: string;
 };
 
 function fieldErrors(error: z.ZodError): Record<string, string[]> {
@@ -63,7 +87,7 @@ export async function createProductAction(
   }
 
   revalidatePath("/products");
-  redirect(`/products/${created.id}`);
+  return { createdId: created.id };
 }
 
 export async function updateProductAction(
@@ -84,7 +108,77 @@ export async function updateProductAction(
 
   revalidatePath("/products");
   revalidatePath(`/products/${id}`);
-  redirect(`/products/${id}`);
+  return { savedId: id };
+}
+
+/**
+ * Apply the product form's queued photo changes, once the product is known to
+ * exist. Called by the form immediately after a successful save — never on its
+ * own, and never before.
+ *
+ * Reports failures rather than throwing them. The product is already saved by
+ * the time this runs; the form shows "2 photos could not be uploaded" and the
+ * user retries those, instead of losing an edit they have already been told
+ * succeeded.
+ */
+export async function syncProductPhotosAction(
+  formData: FormData,
+): Promise<PhotoSyncState> {
+  const productId = formData.get("productId");
+  if (typeof productId !== "string" || productId === "") {
+    return { error: "UNKNOWN" };
+  }
+
+  // Files are paired by index — `file-0` with `thumb-0` — rather than by two
+  // parallel repeated fields, because a browser that could not make one
+  // thumbnail would silently shift every later pairing by one.
+  const added: IncomingPhoto[] = [];
+  for (let index = 0; ; index += 1) {
+    const file = formData.get(`file-${index}`);
+    if (!(file instanceof File)) break;
+    if (file.size === 0) continue;
+    const thumb = formData.get(`thumb-${index}`);
+    added.push({
+      file,
+      thumb: thumb instanceof File && thumb.size > 0 ? thumb : null,
+      index,
+    });
+  }
+
+  const removeIds = formData
+    .getAll("remove")
+    .filter((value): value is string => typeof value === "string" && value !== "");
+
+  try {
+    const result = await syncProductPhotos({
+      productId,
+      removeIds,
+      added,
+      primary: parsePrimary(formData.get("primary")),
+    });
+    revalidatePath("/products");
+    revalidatePath(`/products/${productId}`);
+    return { uploaded: result.uploaded, failed: result.failed };
+  } catch (error) {
+    if (error instanceof ForbiddenError) return { error: "FORBIDDEN" };
+    throw error;
+  }
+}
+
+/**
+ * `existing:<attachmentId>` or `new:<index>` — the browser cannot name an id
+ * for a file it has not uploaded yet, so a new photo is addressed by its
+ * position in this submission.
+ */
+function parsePrimary(value: FormDataEntryValue | null) {
+  if (typeof value !== "string" || value === "") return null;
+  const [kind, rest] = [value.slice(0, value.indexOf(":")), value.slice(value.indexOf(":") + 1)];
+  if (kind === "existing" && rest) return { existing: rest };
+  if (kind === "new") {
+    const index = Number(rest);
+    if (Number.isInteger(index) && index >= 0) return { new: index };
+  }
+  return null;
 }
 
 export async function archiveProductAction(id: string): Promise<void> {

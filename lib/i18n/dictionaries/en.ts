@@ -544,6 +544,7 @@ const en = {
     currencyHint: "Sell and retail prices are in this currency. Cost is always in the base currency.",
     costPriceHint: "In the base currency — recomputed on every goods receipt.",
     columns: {
+      photo: "Photo",
       ref: "Ref",
       label: "Name",
       alternativeNumber: "Alt. no.",
@@ -558,6 +559,20 @@ const en = {
     status: {
       active: "Active",
       archived: "Archived",
+    },
+    photos: {
+      label: "Photos",
+      hint: "PNG, JPEG or WebP. Photos are shrunk automatically, and are saved when you save the product.",
+      add: "Add photos",
+      dropHint: "Drag photos here, or",
+      remove: "Remove this photo",
+      main: "Main",
+      setMain: "Use as main photo",
+      empty: "No photos yet. The first one you add becomes the main photo.",
+      saving: "Saving photos…",
+      failed:
+        "{count} photo(s) could not be uploaded: {names}. The product itself was saved.",
+      forbidden: "The product was saved, but you don\u2019t have permission to change its photos.",
     },
     sections: {
       identity: "Identification",

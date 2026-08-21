@@ -37,11 +37,16 @@ export class AttachmentNotFoundError extends Error {
   }
 }
 
+/** Mirrors the Prisma enum; local so callers need not import the client. */
+export type AttachmentKind = "IMAGE" | "DOCUMENT";
+
 export type AttachmentRow = {
   id: string;
   entityType: string;
   entityId: string;
-  kind: "IMAGE" | "DOCUMENT";
+  kind: AttachmentKind;
+  /** Whether a small square copy exists — readers fall back to the full image. */
+  hasThumb: boolean;
   mime: string;
   size: number;
   originalName: string;
@@ -56,6 +61,7 @@ const SELECT = {
   entityType: true,
   entityId: true,
   kind: true,
+  thumbPath: true,
   mime: true,
   size: true,
   originalName: true,
@@ -64,6 +70,19 @@ const SELECT = {
   uploadedByName: true,
   createdAt: true,
 } satisfies Prisma.AttachmentSelect;
+
+type SelectedRow = Prisma.AttachmentGetPayload<{ select: typeof SELECT }>;
+
+/**
+ * Strip the stored path down to the one bit a caller may know about it:
+ * whether it exists. Above this module nothing names a location on disk — a
+ * thumbnail is reached the same way the full file is, by attachment id through
+ * app/api/files, so a path in a client component would be both useless and a
+ * standing invitation to build a URL out of it.
+ */
+function toRow({ thumbPath, ...rest }: SelectedRow): AttachmentRow {
+  return { ...rest, hasThumb: thumbPath !== null };
+}
 
 // --- reads -----------------------------------------------------------------
 
@@ -76,13 +95,51 @@ const SELECT = {
 export async function listAttachments(
   entityType: AttachableType,
   entityId: string,
+  kind?: AttachmentKind,
 ): Promise<AttachmentRow[]> {
   await enforce(attachableOf(entityType).read);
-  return prisma.attachment.findMany({
-    where: { entityType, entityId },
+  const rows = await prisma.attachment.findMany({
+    where: { entityType, entityId, ...(kind ? { kind } : {}) },
     orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
     select: SELECT,
   });
+  return rows.map(toRow);
+}
+
+/**
+ * The one picture that stands for each of several records, in a single query —
+ * for a LIST page, where the alternative is one query per row.
+ *
+ * "Primary if somebody set one, otherwise the first uploaded" is deliberate.
+ * Marking a main photo is a step nobody performs, and a column that stays empty
+ * until they do reads as a broken feature rather than an unused one. Ordering
+ * by [isPrimary desc, createdAt asc] and keeping the first hit per record gives
+ * both rules in one pass.
+ *
+ * Enforces the parent's read permission ONCE for the whole batch: every row
+ * here belongs to the same entity type, so the check is the same check.
+ */
+export async function getPrimaryImages(
+  entityType: AttachableType,
+  entityIds: readonly string[],
+): Promise<Map<string, { id: string; hasThumb: boolean }>> {
+  await enforce(attachableOf(entityType).read);
+
+  const found = new Map<string, { id: string; hasThumb: boolean }>();
+  if (entityIds.length === 0) return found;
+
+  const rows = await prisma.attachment.findMany({
+    where: { entityType, entityId: { in: [...entityIds] }, kind: "IMAGE" },
+    orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
+    select: { id: true, entityId: true, thumbPath: true },
+  });
+
+  for (const row of rows) {
+    // First hit wins — the ordering above already put the right one first.
+    if (found.has(row.entityId)) continue;
+    found.set(row.entityId, { id: row.id, hasThumb: row.thumbPath !== null });
+  }
+  return found;
 }
 
 /**
@@ -96,7 +153,9 @@ export async function listAttachments(
  */
 export async function getAttachmentForDownload(
   id: string,
-): Promise<(AttachmentRow & { path: string }) | null> {
+): Promise<
+  (AttachmentRow & { path: string; thumbPath: string | null }) | null
+> {
   const row = await prisma.attachment.findUnique({
     where: { id },
     select: { ...SELECT, path: true },
@@ -109,16 +168,21 @@ export async function getAttachmentForDownload(
   if (!isAttachable(row.entityType)) return null;
   await enforce(attachableOf(row.entityType).read);
 
-  return row;
+  // The route is the one caller that legitimately needs the locations: it is
+  // the thing that opens the bytes.
+  return { ...toRow(row), path: row.path, thumbPath: row.thumbPath };
 }
 
 /** How many files a record carries — for a count badge, without loading them. */
 export async function countAttachments(
   entityType: AttachableType,
   entityId: string,
+  kind?: AttachmentKind,
 ): Promise<number> {
   await enforce(attachableOf(entityType).read);
-  return prisma.attachment.count({ where: { entityType, entityId } });
+  return prisma.attachment.count({
+    where: { entityType, entityId, ...(kind ? { kind } : {}) },
+  });
 }
 
 // --- writes ----------------------------------------------------------------
@@ -127,11 +191,22 @@ type UploadArgs = {
   input: UploadAttachmentInput;
   file: File;
   /**
+   * The browser's small square copy of `file`, when it managed to make one.
+   * Optional at every level: an old browser, a format canvas cannot decode, or
+   * a plain PDF all arrive without one, and the app must work identically —
+   * readers fall back to the full-size file.
+   */
+  thumb?: File | null;
+  /**
    * Filled in by the handler so the caller can delete the bytes if the
    * transaction rolls back. A mutable holder rather than a return value because
    * on the failure path there IS no return value.
    */
   stored: { value: StoredFile | null };
+  /** The same, for the thumbnail: a rollback must strand neither file. */
+  storedThumb: { value: StoredFile | null };
+  /** Narrows the accepted types below the namespace rule — see `put`. */
+  allow?: readonly string[];
 };
 
 /**
@@ -144,7 +219,10 @@ const uploadCommands = Object.fromEntries(
     command({
       permission: ATTACHABLE[type].write,
       audit: { action: "attachment.upload", entityType: type },
-      async handler(ctx, { input, file, stored }: UploadArgs) {
+      async handler(
+        ctx,
+        { input, file, thumb, stored, storedThumb, allow }: UploadArgs,
+      ) {
         // The bytes are written inside the transaction on purpose. The
         // alternative — store first, then insert — leaves a file on disk with
         // no row pointing at it whenever the insert fails, and an orphan on
@@ -153,15 +231,31 @@ const uploadCommands = Object.fromEntries(
         // It holds the transaction open for a local write of at most 10 MB,
         // which is milliseconds; the File is already fully buffered in memory
         // by the time a Server Action runs, so no network wait is involved.
-        const saved = await put("attachment", file);
+        const saved = await put("attachment", file, allow);
         stored.value = saved;
+
+        const isImage = isImageMime(saved.mime);
+
+        // The thumbnail is a NICETY, never a reason to lose an upload. It goes
+        // through the same `put` — sniffed, size-checked, named by us — but a
+        // failure here is swallowed: the photo is already stored and the whole
+        // app falls back to it. Refusing a good 10 MB photo because a 12 KB
+        // derived copy would not write is the wrong trade in every direction.
+        if (isImage && thumb) {
+          try {
+            storedThumb.value = await put("thumb", thumb);
+          } catch {
+            storedThumb.value = null;
+          }
+        }
 
         const row = await ctx.tx.attachment.create({
           data: {
             entityType: input.entityType,
             entityId: input.entityId,
-            kind: isImageMime(saved.mime) ? "IMAGE" : "DOCUMENT",
+            kind: isImage ? "IMAGE" : "DOCUMENT",
             path: saved.path,
+            thumbPath: storedThumb.value?.path ?? null,
             mime: saved.mime,
             size: saved.size,
             originalName: saved.originalName,
@@ -187,7 +281,7 @@ const uploadCommands = Object.fromEntries(
           entityType: input.entityType,
           entityId: input.entityId,
         });
-        return row;
+        return toRow(row);
       },
     }),
   ]),
@@ -200,11 +294,24 @@ const uploadCommands = Object.fromEntries(
 export async function uploadAttachment(
   input: UploadAttachmentInput,
   file: File,
+  thumb?: File | null,
+  allow?: readonly string[],
 ): Promise<AttachmentRow> {
   const stored: { value: StoredFile | null } = { value: null };
+  const storedThumb: { value: StoredFile | null } = { value: null };
   try {
-    return await uploadCommands[input.entityType]({ input, file, stored });
+    return await uploadCommands[input.entityType]({
+      input,
+      file,
+      thumb,
+      stored,
+      storedThumb,
+      allow,
+    });
   } catch (error) {
+    if (storedThumb.value) {
+      await remove(storedThumb.value.path).catch(() => {});
+    }
     if (stored.value) {
       // Never let cleanup replace the real error — the caller needs to see why
       // the upload failed, not why the tidy-up did.
@@ -241,11 +348,14 @@ const deleteCommands = Object.fromEntries(
           entityType: row.entityType,
           entityId: row.entityId,
         });
-        return row;
+        return { path: row.path, thumbPath: row.thumbPath };
       },
     }),
   ]),
-) as Record<AttachableType, (args: MutateArgs) => Promise<AttachmentRow & { path: string }>>;
+) as Record<
+  AttachableType,
+  (args: MutateArgs) => Promise<{ path: string; thumbPath: string | null }>
+>;
 
 /**
  * Detach and delete a file.
@@ -260,6 +370,7 @@ export async function deleteAttachment(id: string): Promise<void> {
   const type = await resolveType(id);
   const row = await deleteCommands[type]({ id });
   await remove(row.path).catch(() => {});
+  if (row.thumbPath) await remove(row.thumbPath).catch(() => {});
 }
 
 const setPrimaryCommands = Object.fromEntries(
@@ -291,7 +402,7 @@ const setPrimaryCommands = Object.fromEntries(
           entityId: row.entityId,
           meta: { attachmentId: id, name: row.originalName },
         });
-        return after;
+        return toRow(after);
       },
     }),
   ]),
@@ -337,11 +448,13 @@ export async function deleteAttachmentsFor(
 ): Promise<string[]> {
   const rows = await tx.attachment.findMany({
     where: { entityType, entityId },
-    select: { path: true },
+    select: { path: true, thumbPath: true },
   });
   if (rows.length === 0) return [];
   await tx.attachment.deleteMany({ where: { entityType, entityId } });
-  return rows.map((row) => row.path);
+  // Both files per row: a thumbnail whose row is gone is unreachable, and
+  // nothing else would ever collect it.
+  return rows.flatMap((row) => (row.thumbPath ? [row.path, row.thumbPath] : [row.path]));
 }
 
 /** Remove bytes for paths returned by `deleteAttachmentsFor`, post-commit. */
