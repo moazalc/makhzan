@@ -6,6 +6,9 @@ import {
 } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
+import { getCurrentUser } from "@/lib/rbac/session";
+import { BankError, postCreditEntry, postTransaction } from "./service";
+import type { ManualTxnInput } from "./schema";
 
 // ---------------------------------------------------------------------------
 // Manual ledger entries (spec §4).
@@ -104,4 +107,141 @@ export async function getSettleableAmount(params: {
   const settleable = gap.lessThan(0) ? ZERO : gap;
 
   return { outstanding, invoiceBacked, settleable, invoices };
+}
+
+// --- §4.1 The four kinds ----------------------------------------------------
+
+/** Parse the form's optional date; undefined means "now", which the ledger defaults to. */
+function valueDateOf(date?: string): Date | undefined {
+  if (!date) return undefined;
+  const parsed = new Date(date);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+
+/**
+ * Write one manual ledger entry.
+ *
+ * Branches on the required `kind` discriminator, opens ONE transaction, and
+ * delegates every write to the existing post-helpers. Nothing here computes a
+ * balance; the two choke points still own that, along with the overdraft guard,
+ * the voucher number and the frozen base value.
+ */
+export async function postManualTransaction(input: ManualTxnInput) {
+  // Derived per kind, not once for the whole feature: an adjustment asserts a
+  // number with no document behind it and is a strictly more dangerous act than
+  // recording a receipt, so it is delegable separately (spec §4.6).
+  await enforce(input.kind === "ADJUSTMENT" ? "banking:adjust" : "banking:manual-entry");
+  const user = await getCurrentUser();
+  const userId = user?.id ?? null;
+  const valueDate = valueDateOf(input.date);
+  const magnitude = new Prisma.Decimal(input.amount);
+
+  return prisma.$transaction(async (tx) => {
+    const account = await tx.bankAccount.findUnique({
+      where: { id: input.accountId },
+      select: { id: true, currency: true },
+    });
+    if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
+
+    if (input.kind === "OPENING") {
+      // "One per account" is enforced against the LEDGER, not the form. An
+      // account created with a ZERO opening balance has no OPENING row —
+      // createAccount skips the post — so it may still receive one here, which
+      // is exactly the migrating client's case.
+      //
+      // Rows that are reversals, or that have been reversed, do not count: after
+      // reversing a wrong opening balance an account holds two OPENING rows and
+      // zero live ones, so a corrected one can be posted (spec §4.9.9).
+      const live = await tx.accountTransaction.count({
+        where: {
+          accountId: account.id,
+          type: "OPENING",
+          reversalOfId: null,
+          reversedBy: { is: null },
+        },
+      });
+      if (live > 0) throw new BankError("OPENING_EXISTS");
+
+      // A starting balance that lands in the middle of the ledger is not a
+      // starting balance. Checked against the earliest row the account has.
+      const earliest = await tx.accountTransaction.findFirst({
+        where: { accountId: account.id },
+        orderBy: { valueDate: "asc" },
+        select: { valueDate: true },
+      });
+      const opensAt = valueDate ?? new Date();
+      if (earliest && opensAt > earliest.valueDate) {
+        throw new BankError("OPENING_TOO_LATE");
+      }
+
+      return postTransaction(tx, {
+        accountId: account.id,
+        type: "OPENING",
+        amountDelta: input.sign === "out" ? magnitude.negated() : magnitude,
+        sourceType: "MANUAL",
+        valueDate,
+        description: input.note ?? "Opening balance",
+        userId,
+        // A starting balance may state any position, including a negative one.
+        allowNegative: true,
+      });
+    }
+
+    if (input.kind === "ADJUSTMENT") {
+      return postTransaction(tx, {
+        accountId: account.id,
+        type: "ADJUSTMENT",
+        amountDelta: input.sign === "out" ? magnitude.negated() : magnitude,
+        sourceType: "MANUAL",
+        valueDate,
+        // The reason IS the row's audit value, so it is the description rather
+        // than a note tucked away beside it.
+        description: input.reason,
+        userId,
+      });
+    }
+
+    // RECEIVE / PAY: cash leg AND credit leg, atomically. The two sides can
+    // never be typed independently (spec D2).
+    const direction = input.kind === "RECEIVE" ? "RECEIVABLE" : "PAYABLE";
+
+    // The service enforces the §4.4 cap independently of the form: the form is a
+    // courtesy, this is the rule.
+    const { settleable } = await getSettleableAmount({
+      counterpartyId: input.counterpartyId,
+      // An obligation is per-currency, so a manual settlement can only touch
+      // debt denominated in the paying account's own currency.
+      currency: account.currency,
+      direction,
+    });
+    if (magnitude.greaterThan(settleable)) throw new BankError("INVOICE_BACKED");
+
+    const cashTxn = await postTransaction(tx, {
+      accountId: account.id,
+      type: input.kind === "RECEIVE" ? "MANUAL_IN" : "MANUAL_OUT",
+      amountDelta: input.kind === "RECEIVE" ? magnitude : magnitude.negated(),
+      counterpartyId: input.counterpartyId,
+      sourceType: "MANUAL",
+      valueDate,
+      description: input.note ?? null,
+      userId,
+    });
+
+    await postCreditEntry(tx, {
+      counterpartyId: input.counterpartyId,
+      currency: account.currency,
+      direction,
+      type: "SETTLEMENT",
+      amountDelta: magnitude.negated(),
+      // The pair needs no new correlation id: cashTxnId already links a credit
+      // entry to the cash transaction that funded it.
+      cashTxnId: cashTxn.id,
+      sourceType: "MANUAL",
+      valueDate,
+      description: input.note ?? null,
+      userId,
+    });
+
+    return cashTxn;
+  });
 }

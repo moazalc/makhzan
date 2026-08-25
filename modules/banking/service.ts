@@ -1841,6 +1841,11 @@ export async function listAccountsBelowThreshold(take = 6) {
  * Transfers between our own accounts are excluded: money moving from the safe
  * to the till is not income and not expenditure, and counting both legs would
  * inflate each side by the same amount and make the net look honest.
+ *
+ * Opening balances and adjustments are excluded for a different reason: they are
+ * assertions, not events. See spec §4.7 — and note that a reversal keeps its
+ * original's type precisely so that a reversed row and its reversal net here
+ * without this function knowing reversals exist.
  */
 export async function getCashFlowThisMonth() {
   await enforce("banking:read");
@@ -1852,7 +1857,15 @@ export async function getCashFlowThisMonth() {
     by: ["type"],
     where: {
       valueDate: { gte: from },
-      type: { notIn: ["TRANSFER_IN", "TRANSFER_OUT", "OPENING"] },
+      // Transfers between our own accounts are not income or expenditure.
+      // OPENING and ADJUSTMENT move a balance but are ASSERTIONS rather than
+      // events — a starting position carried in from before go-live, and a
+      // correction with no document behind it. Counting either as a flow would
+      // report a number nobody earned or spent (spec §4.7).
+      //
+      // MANUAL_IN / MANUAL_OUT are deliberately NOT excluded: that is real cash
+      // that really moved, just recorded by hand.
+      type: { notIn: ["TRANSFER_IN", "TRANSFER_OUT", "OPENING", "ADJUSTMENT"] },
       account: { status: "ACTIVE" },
     },
     _sum: { amountDeltaBase: true },
