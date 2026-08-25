@@ -262,14 +262,9 @@ function ManualTxnForm({
             </div>
             <div className="space-y-2">
               <Label htmlFor="man-date">{t.date}</Label>
-              {/* A starting balance predates the records, so it may not be
-                  dated forward; the other kinds may. */}
-              <Input
-                id="man-date"
-                name="date"
-                type="date"
-                max={kind === "OPENING" ? today : undefined}
-              />
+              {/* Every kind records something that already happened, so the
+                  picker never offers a future date. The service refuses one. */}
+              <Input id="man-date" name="date" type="date" max={today} />
               {err("date") && <p className="text-sm text-destructive">{err("date")}</p>}
             </div>
           </div>

@@ -119,23 +119,26 @@ function valueDateOf(date?: string): Date | undefined {
 }
 
 /**
- * An opening balance may not be dated in the future.
+ * No manual entry may be dated in the future.
  *
- * A starting balance means "this is where things stood before the records
- * begin" — a future one is a contradiction. It is also invisible in the place
- * you would go to check it: a statement is drawn "as of" a date that defaults
- * to today, so a tomorrow-dated opening silently drops out of it while still
- * counting toward the party's live balance. That gap between two screens
- * showing different numbers is worth refusing outright.
+ * Every one of them records something that ALREADY happened: cash that moved, a
+ * balance a drawer already held, a count that already came up short. There is no
+ * such thing as having received money tomorrow.
+ *
+ * The failure it prevents is not merely philosophical — a future-dated row hides
+ * in the one place you would go to check it. A statement is drawn "as of" a date
+ * that defaults to today, so tomorrow's row drops out of the statement while
+ * still counting toward the live balance shown beside it. Two screens, two
+ * different answers, and nothing to tell you which is wrong.
  *
  * The bound is the END of today, not `now`, so someone whose local date is
  * already tomorrow is not rejected for picking their own today.
  */
-function rejectFutureOpening(valueDate: Date | undefined): void {
+function rejectFutureDate(valueDate: Date | undefined): void {
   if (!valueDate) return;
   const endOfToday = new Date();
   endOfToday.setHours(23, 59, 59, 999);
-  if (valueDate > endOfToday) throw new BankError("OPENING_IN_FUTURE");
+  if (valueDate > endOfToday) throw new BankError("FUTURE_DATE");
 }
 
 /**
@@ -154,6 +157,7 @@ export async function postManualTransaction(input: ManualTxnInput) {
   const user = await getCurrentUser();
   const userId = user?.id ?? null;
   const valueDate = valueDateOf(input.date);
+  rejectFutureDate(valueDate);
   const magnitude = new Prisma.Decimal(input.amount);
 
   return prisma.$transaction(async (tx) => {
@@ -164,8 +168,6 @@ export async function postManualTransaction(input: ManualTxnInput) {
     if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
 
     if (input.kind === "OPENING") {
-      rejectFutureOpening(valueDate);
-
       // "One per account" is enforced against the LEDGER, not the form. An
       // account created with a ZERO opening balance has no OPENING row —
       // createAccount skips the post — so it may still receive one here, which
@@ -303,6 +305,7 @@ export async function postPartyOpeningBalance(input: PartyOpeningInput) {
   await enforce("banking:manual-entry");
   const user = await getCurrentUser();
   const valueDate = valueDateOf(input.date);
+  rejectFutureDate(valueDate);
 
   return prisma.$transaction(async (tx) => {
     const party = await tx.thirdParty.findUnique({
@@ -310,7 +313,6 @@ export async function postPartyOpeningBalance(input: PartyOpeningInput) {
       select: { id: true },
     });
     if (!party) throw new BankError("PARTY_NOT_FOUND");
-    rejectFutureOpening(valueDate);
 
     const scope = {
       counterpartyId: input.counterpartyId,
@@ -378,6 +380,7 @@ const inheritsAllowNegative = (type: string) => type === "OPENING";
 function reversalDate(input: ReversalInput, originalValueDate: Date): Date {
   const chosen = valueDateOf(input.date) ?? new Date();
   if (chosen < originalValueDate) throw new BankError("REVERSAL_BEFORE_ORIGINAL");
+  rejectFutureDate(chosen);
   return chosen;
 }
 

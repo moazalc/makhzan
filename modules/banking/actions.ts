@@ -607,6 +607,13 @@ export async function postManualTransactionAction(
 
   revalidatePath(`/banking/${accountId}`);
   revalidatePath("/banking");
+  // A receipt or payment moves the COUNTERPARTY's balance too, and their page is
+  // where you go to check it. Without this the party's statement and summary
+  // serve a cached render taken before the settlement, so the debt still reads
+  // as outstanding on the one screen built to answer that question.
+  if (parsed.data.kind === "RECEIVE" || parsed.data.kind === "PAY") {
+    revalidatePath(`/third-parties/${parsed.data.counterpartyId}`);
+  }
   return { ok: true };
 }
 
@@ -638,9 +645,11 @@ export async function reverseTransactionAction(
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
   let accountId: string;
+  let counterpartyId: string | null;
   try {
     const reversal = await reverseManualTransaction(txnId, parsed.data);
     accountId = reversal.accountId;
+    counterpartyId = reversal.counterpartyId;
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
@@ -649,6 +658,9 @@ export async function reverseTransactionAction(
 
   revalidatePath(`/banking/${accountId}`);
   revalidatePath("/banking");
+  // Reversing a receipt puts the counterparty's debt back, so their page is
+  // stale for exactly the same reason as above.
+  if (counterpartyId) revalidatePath(`/third-parties/${counterpartyId}`);
   return { ok: true };
 }
 

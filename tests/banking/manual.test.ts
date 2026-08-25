@@ -247,7 +247,7 @@ describe("manual transactions", () => {
     // A future-dated opening is a contradiction, and it hides: the statement is
     // drawn "as of" today, so it drops out there while still counting toward the
     // balance shown on the details tab. Two screens, two numbers.
-    it("rejects a starting balance dated in the future", async () => {
+    it("rejects any manual entry dated in the future", async () => {
       const acc = await createAccount(account());
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
@@ -260,7 +260,7 @@ describe("manual transactions", () => {
           amount: "100",
           date: tomorrow.toISOString().slice(0, 10),
         }),
-      ).rejects.toMatchObject({ code: "OPENING_IN_FUTURE" });
+      ).rejects.toMatchObject({ code: "FUTURE_DATE" });
 
       // Today itself is fine.
       await postManualTransaction({
@@ -670,7 +670,7 @@ describe("manual transactions", () => {
           amount: "3000",
           date: tomorrow.toISOString().slice(0, 10),
         }),
-      ).rejects.toMatchObject({ code: "OPENING_IN_FUTURE" });
+      ).rejects.toMatchObject({ code: "FUTURE_DATE" });
 
       // Dated today, it lands on the statement — which is the whole point of the
       // guard: the two screens must not disagree.

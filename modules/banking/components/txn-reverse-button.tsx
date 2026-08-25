@@ -30,6 +30,7 @@ export function TxnReverseButton({ txnId }: { txnId: string }) {
   const dict = useDict();
   const t = dict.banking.manual;
   const [open, setOpen] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(
     reverseTransactionAction.bind(null, txnId),
     {},
@@ -75,7 +76,7 @@ export function TxnReverseButton({ txnId }: { txnId: string }) {
             {/* Defaults to today on the server: that is when the correction
                 actually happened, and a reversal silently backdated into a
                 closed month would change a statement someone already printed. */}
-            <Input id="rev-date" name="date" type="date" />
+            <Input id="rev-date" name="date" type="date" max={today} />
             {err("date") && <p className="text-sm text-destructive">{err("date")}</p>}
           </div>
 
