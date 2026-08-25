@@ -1299,6 +1299,8 @@ const en = {
       LOAN_OUT: "Loan out",
       LOAN_IN: "Loan in",
       ADJUSTMENT: "Adjustment",
+      MANUAL_IN: "Manual receipt",
+      MANUAL_OUT: "Manual payment",
       INVOICE_PAYMENT_IN: "Invoice payment in",
       INVOICE_PAYMENT_OUT: "Invoice payment out",
       LANDED_COST: "Landed cost",

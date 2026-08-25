@@ -38,6 +38,12 @@ export const PERMISSIONS = {
   // Separate from banking:transfer — that moves cash between our own accounts;
   // this moves an obligation between two counterparties and touches no cash.
   "banking:settle": "Settle obligations between third parties (حوالة / مقاصة)",
+  // Manual ledger entry, split in two so the everyday one can be delegated and
+  // the dangerous one cannot. Starting balances and hand-typed receipts/payments
+  // record money that really moved; an adjustment asserts a number with no
+  // document behind it and is excluded from reporting (spec §4.6).
+  "banking:manual-entry": "Add a starting balance or a manual receipt/payment",
+  "banking:adjust": "Post a manual balance adjustment (تسوية)",
   "expenses:manage": "Record expenses and manage expense categories",
   "salaries:manage": "Record salary payments",
   "loans:manage": "Record and repay loans",

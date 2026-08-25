@@ -68,6 +68,8 @@ export const AccountTxnType = {
   LOAN_OUT: 'LOAN_OUT',
   LOAN_IN: 'LOAN_IN',
   ADJUSTMENT: 'ADJUSTMENT',
+  MANUAL_IN: 'MANUAL_IN',
+  MANUAL_OUT: 'MANUAL_OUT',
   INVOICE_PAYMENT_IN: 'INVOICE_PAYMENT_IN',
   INVOICE_PAYMENT_OUT: 'INVOICE_PAYMENT_OUT',
   LANDED_COST: 'LANDED_COST',
@@ -87,6 +89,7 @@ export type CreditDirection = (typeof CreditDirection)[keyof typeof CreditDirect
 
 
 export const CreditEntryType = {
+  OPENING: 'OPENING',
   LOAN_GIVEN: 'LOAN_GIVEN',
   LOAN_REPAID: 'LOAN_REPAID',
   ACCRUED: 'ACCRUED',

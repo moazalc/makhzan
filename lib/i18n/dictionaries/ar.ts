@@ -1275,6 +1275,8 @@ const ar: Dictionary = {
       LOAN_OUT: "قرض صادر",
       LOAN_IN: "قرض وارد",
       ADJUSTMENT: "تسوية",
+      MANUAL_IN: "قبض يدوي",
+      MANUAL_OUT: "صرف يدوي",
       INVOICE_PAYMENT_IN: "دفعة فاتورة واردة",
       INVOICE_PAYMENT_OUT: "دفعة فاتورة صادرة",
       LANDED_COST: "تكاليف استيراد",
