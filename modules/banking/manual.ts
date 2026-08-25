@@ -412,10 +412,7 @@ export async function reverseManualTransaction(txnId: string, input: ReversalInp
       description: input.reason,
       userId,
       allowNegative: inheritsAllowNegative(original.type),
-    });
-    await tx.accountTransaction.update({
-      where: { id: reversal.id },
-      data: { reversalOfId: original.id },
+      reversalOfId: original.id,
     });
 
     for (const entry of original.creditSettlements) {
@@ -434,14 +431,11 @@ export async function reverseManualTransaction(txnId: string, input: ReversalInp
         description: input.reason,
         userId,
         allowNegative: inheritsAllowNegative(entry.type),
-      });
-      await tx.creditEntry.update({
-        where: { id: posted.id },
-        data: { reversalOfId: entry.id },
+        reversalOfId: entry.id,
       });
     }
 
-    return tx.accountTransaction.findUniqueOrThrow({ where: { id: reversal.id } });
+    return reversal;
   });
 }
 
@@ -481,8 +475,8 @@ export async function reverseCreditEntry(entryId: string, input: ReversalInput) 
   const valueDate = reversalDate(input, original.valueDate);
   const user = await getCurrentUser();
 
-  return prisma.$transaction(async (tx) => {
-    const posted = await postCreditEntry(tx, {
+  return prisma.$transaction((tx) =>
+    postCreditEntry(tx, {
       counterpartyId: original.counterpartyId,
       currency: original.currency,
       direction: original.direction,
@@ -493,10 +487,7 @@ export async function reverseCreditEntry(entryId: string, input: ReversalInput) 
       description: input.reason,
       userId: user?.id ?? null,
       allowNegative: inheritsAllowNegative(original.type),
-    });
-    return tx.creditEntry.update({
-      where: { id: posted.id },
-      data: { reversalOfId: original.id },
-    });
-  });
+      reversalOfId: original.id,
+    }),
+  );
 }

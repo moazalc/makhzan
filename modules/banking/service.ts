@@ -117,6 +117,12 @@ export type PostTxnArgs = {
   userId?: string | null;
   allowNegative?: boolean; // OPENING may set any starting balance
   /**
+   * The row this one reverses (spec §4.9). Set here rather than by a follow-up
+   * UPDATE so the ledger table is never written twice — which is what makes
+   * "nothing ever updates a posted row" a property you can grep for.
+   */
+  reversalOfId?: string | null;
+  /**
    * The rate INTO base to freeze on the row (Phase 3.5). Pass it when the caller
    * already agreed one — a cross-currency payment, a manual-rate transfer — so
    * the ledger records the rate the deal actually used. Omitted, the day's rate
@@ -184,6 +190,7 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
       valueDate: args.valueDate ?? undefined,
       description: args.description ?? null,
       userId: args.userId ?? null,
+      reversalOfId: args.reversalOfId ?? null,
     },
   });
 }
@@ -207,6 +214,8 @@ export type PostCreditArgs = {
   allowNegative?: boolean;
   /** Rate INTO base to freeze on the row; the day's rate when omitted. */
   exchangeRate?: Prisma.Decimal | null;
+  /** The entry this one reverses — see the note on PostTxnArgs.reversalOfId. */
+  reversalOfId?: string | null;
 };
 
 // Move a counterparty's obligation balance and append the immutable آجل row. An
@@ -265,6 +274,7 @@ export async function postCreditEntry(
       valueDate: args.valueDate ?? undefined,
       description: args.description ?? null,
       userId: args.userId ?? null,
+      reversalOfId: args.reversalOfId ?? null,
     },
   });
 }
