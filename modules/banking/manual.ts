@@ -417,7 +417,7 @@ export async function reverseManualTransaction(txnId: string, input: ReversalInp
 
     for (const entry of original.creditSettlements) {
       if (entry.reversedBy || entry.reversalOfId) continue;
-      const posted = await postCreditEntry(tx, {
+      await postCreditEntry(tx, {
         counterpartyId: entry.counterpartyId,
         currency: entry.currency,
         direction: entry.direction,
