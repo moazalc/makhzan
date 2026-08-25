@@ -35,7 +35,15 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Run on everything except the login page, Better Auth API routes, and
-  // Next.js internals / static assets.
-  matcher: ["/((?!login|api/auth|_next/static|_next/image|favicon.ico).*)"],
+  // Run on everything except the login page, Better Auth API routes, the
+  // deliberately public endpoints, and Next.js internals / static assets.
+  //
+  // `api/public` is the sign-in page's own branding read. Without it here the
+  // optimistic redirect below would bounce the request to /login — a 307 where
+  // the page expects an image — and the logo would never load for exactly the
+  // caller it exists for. Everything under that prefix must be safe to serve
+  // with no session at all; see app/api/public/branding/logo/route.ts.
+  matcher: [
+    "/((?!login|api/auth|api/public|_next/static|_next/image|favicon.ico).*)",
+  ],
 };

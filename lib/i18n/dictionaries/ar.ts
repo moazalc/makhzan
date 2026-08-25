@@ -49,8 +49,16 @@ const ar: Dictionary = {
     backToDashboard: "العودة إلى الرئيسية",
   },
   login: {
+    heading: "أهلًا بعودتك",
     subtitle: "سجّل الدخول إلى حسابك",
     invalidCredentials: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+    tagline: "المخزون والفواتير والحسابات في مكان واحد.",
+    poweredBy: "مدعوم بـ مخزن",
+    copyright: "© {year} مخزن. جميع الحقوق محفوظة.",
+    showPassword: "إظهار كلمة المرور",
+    hidePassword: "إخفاء كلمة المرور",
+    rememberMe: "إبقائي مسجّل الدخول",
+    forgotPassword: "نسيت كلمة المرور؟ اطلب من المسؤول إعادة تعيينها.",
   },
   dashboard: {
     title: "لوحة التحكم",

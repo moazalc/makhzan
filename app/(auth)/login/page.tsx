@@ -1,100 +1,42 @@
-"use client";
-
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { signIn } from "@/lib/auth-client";
-import { useDict } from "@/components/providers/i18n-provider";
-import { LanguageToggle } from "@/components/language-toggle";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { getTheme } from "@/lib/theme/theme";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  getBrandingPaths,
+  getOrganizationName,
+} from "@/modules/organization/service";
+import { getSettings } from "@/modules/settings/service";
+import { LoginHero } from "./hero";
+import { LoginForm } from "./login-form";
 
-export default function LoginPage() {
-  const dict = useDict();
-  const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+// The sign-in page. A server component so the brand and the theme are decided
+// before anything paints: the hero is company-coloured on the first frame
+// rather than after a client fetch, and the theme toggle starts from the same
+// cookie the <html> class was written from.
+//
+// Everything read here is read WITHOUT a session, which is the whole point of
+// the page — see app/api/public/branding/logo/route.ts for why that is safe
+// and what it deliberately exposes.
+export default async function LoginPage() {
+  const [theme, branding, org, settings] = await Promise.all([
+    getTheme(),
+    getBrandingPaths(),
+    getOrganizationName(),
+    getSettings(),
+  ]);
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
+  // The same switch the authenticated shell applies (app/(app)/layout.tsx):
+  // off means this page wears Makhzan's own identity even though a logo has
+  // been uploaded. Both names ride along so the panel changes script with the
+  // language toggle.
+  const brand = settings.useCompanyBranding
+    ? { logoPath: branding.logo, name: org.name, nameAr: org.nameAr }
+    : null;
 
-    const { error } = await signIn.email({ email, password });
-
-    setLoading(false);
-
-    if (error) {
-      setError(error.message ?? dict.login.invalidCredentials);
-      return;
-    }
-
-    router.push("/");
-    router.refresh();
-  }
+  const year = new Date().getFullYear();
 
   return (
-    <div className="flex flex-1 items-center justify-center bg-muted/40 px-4">
-      <div className="w-full max-w-sm space-y-4">
-        <div className="flex justify-end">
-          <LanguageToggle />
-        </div>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-2xl">{dict.common.appName}</CardTitle>
-            <CardDescription>{dict.login.subtitle}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">{dict.common.email}</Label>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password">{dict.common.password}</Label>
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-
-              {error && (
-                <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                  {error}
-                </p>
-              )}
-
-              <Button type="submit" disabled={loading} className="w-full">
-                {loading ? dict.common.signingIn : dict.common.signIn}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
+    <div className="flex min-h-0 flex-1">
+      <LoginHero brand={brand} year={year} />
+      <LoginForm theme={theme} brand={brand} year={year} />
     </div>
   );
 }

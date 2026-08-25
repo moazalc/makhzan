@@ -61,8 +61,20 @@ const en = {
     backToDashboard: "Back to dashboard",
   },
   login: {
+    heading: "Welcome back",
     subtitle: "Sign in to your account",
     invalidCredentials: "Invalid email or password.",
+    // The hero panel beside the form. `tagline` sits under whichever mark is
+    // showing — the company's or Makhzan's — so it has to read true for both.
+    tagline: "Stock, invoices and accounts in one place.",
+    poweredBy: "Powered by Makhzan",
+    copyright: "© {year} Makhzan. All rights reserved.",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
+    rememberMe: "Keep me signed in",
+    // Not a link: there is no reset email configured, and a link that goes
+    // nowhere is worse than a sentence that says what to actually do.
+    forgotPassword: "Forgot your password? Ask your administrator to reset it.",
   },
   dashboard: {
     title: "Dashboard",
