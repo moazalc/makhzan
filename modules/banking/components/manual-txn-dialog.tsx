@@ -150,6 +150,7 @@ function ManualTxnForm({
 }) {
   const dict = useDict();
   const t = dict.banking.manual;
+  const today = new Date().toISOString().slice(0, 10);
   const [kind, setKind] = useState<Kind>(canManualEntry ? "OPENING" : "ADJUSTMENT");
   const [partyId, setPartyId] = useState("");
   // Cached WITH the inputs it was fetched for, so a stale answer is discarded by
@@ -261,7 +262,14 @@ function ManualTxnForm({
             </div>
             <div className="space-y-2">
               <Label htmlFor="man-date">{t.date}</Label>
-              <Input id="man-date" name="date" type="date" />
+              {/* A starting balance predates the records, so it may not be
+                  dated forward; the other kinds may. */}
+              <Input
+                id="man-date"
+                name="date"
+                type="date"
+                max={kind === "OPENING" ? today : undefined}
+              />
               {err("date") && <p className="text-sm text-destructive">{err("date")}</p>}
             </div>
           </div>

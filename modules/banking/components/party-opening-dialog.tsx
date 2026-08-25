@@ -74,6 +74,7 @@ function PartyOpeningForm({
 }) {
   const dict = useDict();
   const t = dict.banking.manual;
+  const today = new Date().toISOString().slice(0, 10);
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(
     postPartyOpeningAction,
     {},
@@ -114,7 +115,10 @@ function PartyOpeningForm({
         </div>
         <div className="space-y-2">
           <Label htmlFor="po-date">{t.date}</Label>
-          <Input id="po-date" name="date" type="date" />
+          {/* An opening balance is where things stood BEFORE the records
+              begin, so the picker does not offer a future date. The service
+              refuses one too. */}
+          <Input id="po-date" name="date" type="date" max={today} />
           {err("date") && <p className="text-sm text-destructive">{err("date")}</p>}
         </div>
       </div>

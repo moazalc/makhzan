@@ -1733,6 +1733,8 @@ const en = {
       ENTRY_NOT_FOUND: "Entry not found.",
       OPENING_EXISTS: "A starting balance has already been set. Reverse it first if it was wrong.",
       OPENING_TOO_LATE: "A starting balance must be dated on or before the earliest existing entry.",
+      OPENING_IN_FUTURE:
+        "An opening balance can't be dated in the future — it is where things stood before your records begin.",
       INVOICE_BACKED:
         "This debt is backed by open invoices. Record the payment against the invoices so they close too.",
       NOT_MANUAL: "Only manually entered rows can be reversed here.",

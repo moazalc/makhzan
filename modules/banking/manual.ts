@@ -119,6 +119,26 @@ function valueDateOf(date?: string): Date | undefined {
 }
 
 /**
+ * An opening balance may not be dated in the future.
+ *
+ * A starting balance means "this is where things stood before the records
+ * begin" — a future one is a contradiction. It is also invisible in the place
+ * you would go to check it: a statement is drawn "as of" a date that defaults
+ * to today, so a tomorrow-dated opening silently drops out of it while still
+ * counting toward the party's live balance. That gap between two screens
+ * showing different numbers is worth refusing outright.
+ *
+ * The bound is the END of today, not `now`, so someone whose local date is
+ * already tomorrow is not rejected for picking their own today.
+ */
+function rejectFutureOpening(valueDate: Date | undefined): void {
+  if (!valueDate) return;
+  const endOfToday = new Date();
+  endOfToday.setHours(23, 59, 59, 999);
+  if (valueDate > endOfToday) throw new BankError("OPENING_IN_FUTURE");
+}
+
+/**
  * Write one manual ledger entry.
  *
  * Branches on the required `kind` discriminator, opens ONE transaction, and
@@ -144,6 +164,8 @@ export async function postManualTransaction(input: ManualTxnInput) {
     if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
 
     if (input.kind === "OPENING") {
+      rejectFutureOpening(valueDate);
+
       // "One per account" is enforced against the LEDGER, not the form. An
       // account created with a ZERO opening balance has no OPENING row —
       // createAccount skips the post — so it may still receive one here, which
@@ -288,6 +310,7 @@ export async function postPartyOpeningBalance(input: PartyOpeningInput) {
       select: { id: true },
     });
     if (!party) throw new BankError("PARTY_NOT_FOUND");
+    rejectFutureOpening(valueDate);
 
     const scope = {
       counterpartyId: input.counterpartyId,

@@ -244,6 +244,35 @@ describe("manual transactions", () => {
       ).rejects.toThrow(BankError);
     });
 
+    // A future-dated opening is a contradiction, and it hides: the statement is
+    // drawn "as of" today, so it drops out there while still counting toward the
+    // balance shown on the details tab. Two screens, two numbers.
+    it("rejects a starting balance dated in the future", async () => {
+      const acc = await createAccount(account());
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+
+      await expect(
+        postManualTransaction({
+          kind: "OPENING",
+          accountId: acc.id,
+          sign: "in",
+          amount: "100",
+          date: tomorrow.toISOString().slice(0, 10),
+        }),
+      ).rejects.toMatchObject({ code: "OPENING_IN_FUTURE" });
+
+      // Today itself is fine.
+      await postManualTransaction({
+        kind: "OPENING",
+        accountId: acc.id,
+        sign: "in",
+        amount: "100",
+        date: new Date().toISOString().slice(0, 10),
+      });
+      expect(await prisma.accountTransaction.count({ where: { accountId: acc.id } })).toBe(1);
+    });
+
     it("posts a receipt's cash and credit legs atomically and links them", async () => {
       const acc = await createAccount(account());
       const party = await makeThirdParty();
@@ -626,6 +655,37 @@ describe("manual transactions", () => {
           date: "2026-03-01",
         }),
       ).rejects.toThrow(BankError);
+    });
+
+    it("rejects a party opening dated in the future, and shows a same-day one", async () => {
+      const party = await makeThirdParty();
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+
+      await expect(
+        postPartyOpeningBalance({
+          counterpartyId: party.id,
+          currency: "LYD",
+          direction: "PAYABLE",
+          amount: "3000",
+          date: tomorrow.toISOString().slice(0, 10),
+        }),
+      ).rejects.toMatchObject({ code: "OPENING_IN_FUTURE" });
+
+      // Dated today, it lands on the statement — which is the whole point of the
+      // guard: the two screens must not disagree.
+      await postPartyOpeningBalance({
+        counterpartyId: party.id,
+        currency: "LYD",
+        direction: "PAYABLE",
+        amount: "3000",
+      });
+      const statement = await getPartyStatement({ partyId: party.id });
+      const block = statement.blocks.find(
+        (b) => b.currency === "LYD" && b.direction === "PAYABLE",
+      )!;
+      expect(block.lines).toHaveLength(1);
+      expect(block.closing.equals(dec(3000))).toBe(true);
     });
 
     it("requires banking:manual-entry", async () => {

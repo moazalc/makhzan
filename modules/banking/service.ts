@@ -72,6 +72,7 @@ export class BankError extends Error {
       | "ENTRY_NOT_FOUND"
       | "OPENING_EXISTS"
       | "OPENING_TOO_LATE"
+      | "OPENING_IN_FUTURE"
       | "INVOICE_BACKED"
       | "NOT_MANUAL"
       | "IS_REVERSAL"
