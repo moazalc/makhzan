@@ -8,10 +8,16 @@ import {
   BankError,
   createAccount,
   getCashFlowThisMonth,
+  postCreditEntry,
   postTransaction,
 } from "@/modules/banking/service";
 import { manualTxnInputSchema } from "@/modules/banking/schema";
-import { getSettleableAmount, postManualTransaction } from "@/modules/banking/manual";
+import {
+  getSettleableAmount,
+  postManualTransaction,
+  postPartyOpeningBalance,
+} from "@/modules/banking/manual";
+import { getPartyStatement } from "@/modules/third-parties/statement";
 
 const account = (over: Partial<Parameters<typeof createAccount>[0]> = {}) => ({
   name: "حساب",
@@ -462,6 +468,94 @@ describe("manual transactions", () => {
           accountId: acc.id,
           sign: "in",
           amount: "5",
+        }),
+      ).rejects.toThrow(ForbiddenError);
+    });
+  });
+
+  describe("party opening balance", () => {
+    it("appears as the first statement line with the right running balance", async () => {
+      const party = await makeThirdParty({ name: "زبون" });
+
+      await postPartyOpeningBalance({
+        counterpartyId: party.id,
+        currency: "LYD",
+        direction: "RECEIVABLE",
+        amount: "3000",
+        date: "2026-01-01",
+      });
+      // A later ordinary entry, so the running balance has something to run to.
+      await prisma.$transaction((tx) =>
+        postCreditEntry(tx, {
+          counterpartyId: party.id,
+          currency: "LYD",
+          direction: "RECEIVABLE",
+          type: "ACCRUED",
+          amountDelta: dec(500),
+          valueDate: new Date("2026-02-01"),
+        }),
+      );
+
+      const statement = await getPartyStatement({ partyId: party.id });
+      const block = statement.blocks.find(
+        (b) => b.currency === "LYD" && b.direction === "RECEIVABLE",
+      )!;
+
+      expect(block.lines[0].type).toBe("OPENING");
+      expect(block.lines[0].href).toBeNull();
+      expect(block.lines[0].balance.equals(dec(3000))).toBe(true);
+      expect(block.lines[1].balance.equals(dec(3500))).toBe(true);
+      expect(block.closing.equals(dec(3500))).toBe(true);
+    });
+
+    it("rejects a second opening for the same party, currency and direction", async () => {
+      const party = await makeThirdParty();
+      const input = {
+        counterpartyId: party.id,
+        currency: "LYD" as const,
+        direction: "RECEIVABLE" as const,
+        amount: "100",
+      };
+      await postPartyOpeningBalance(input);
+      await expect(postPartyOpeningBalance(input)).rejects.toThrow(BankError);
+
+      // …but the same party's PAYABLE position is a different bucket.
+      await postPartyOpeningBalance({ ...input, direction: "PAYABLE" });
+      expect(await prisma.creditEntry.count({ where: { type: "OPENING" } })).toBe(2);
+    });
+
+    it("rejects an opening dated after an existing entry in that bucket", async () => {
+      const party = await makeThirdParty();
+      await prisma.$transaction((tx) =>
+        postCreditEntry(tx, {
+          counterpartyId: party.id,
+          currency: "LYD",
+          direction: "RECEIVABLE",
+          type: "ACCRUED",
+          amountDelta: dec(100),
+          valueDate: new Date("2026-01-05"),
+        }),
+      );
+      await expect(
+        postPartyOpeningBalance({
+          counterpartyId: party.id,
+          currency: "LYD",
+          direction: "RECEIVABLE",
+          amount: "50",
+          date: "2026-03-01",
+        }),
+      ).rejects.toThrow(BankError);
+    });
+
+    it("requires banking:manual-entry", async () => {
+      const party = await makeThirdParty();
+      await asUser(["banking:read"]);
+      await expect(
+        postPartyOpeningBalance({
+          counterpartyId: party.id,
+          currency: "LYD",
+          direction: "RECEIVABLE",
+          amount: "100",
         }),
       ).rejects.toThrow(ForbiddenError);
     });

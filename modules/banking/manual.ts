@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { BankError, postCreditEntry, postTransaction } from "./service";
-import type { ManualTxnInput } from "./schema";
+import type { ManualTxnInput, PartyOpeningInput } from "./schema";
 
 // ---------------------------------------------------------------------------
 // Manual ledger entries (spec §4).
@@ -243,5 +243,69 @@ export async function postManualTransaction(input: ManualTxnInput) {
     });
 
     return cashTxn;
+  });
+}
+
+// --- §4.5 Third-party opening balances --------------------------------------
+
+/**
+ * A party's starting position, as one OPENING CreditEntry.
+ *
+ * A stored column would have been the obvious move and is the wrong one: the
+ * `opening` figure on a statement is already a computed sum of prior entries,
+ * so a column would be a second source of truth for the same number. An entry
+ * slots into the existing accumulation with no change to the statement builder
+ * at all.
+ *
+ * No cash moves, which is why this has its own entry point on the third-party
+ * page rather than living on a bank account screen.
+ */
+export async function postPartyOpeningBalance(input: PartyOpeningInput) {
+  await enforce("banking:manual-entry");
+  const user = await getCurrentUser();
+  const valueDate = valueDateOf(input.date);
+
+  return prisma.$transaction(async (tx) => {
+    const party = await tx.thirdParty.findUnique({
+      where: { id: input.counterpartyId },
+      select: { id: true },
+    });
+    if (!party) throw new BankError("PARTY_NOT_FOUND");
+
+    const scope = {
+      counterpartyId: input.counterpartyId,
+      currency: input.currency,
+      direction: input.direction,
+    };
+
+    // One per (party, currency, direction) — a party can legitimately have both
+    // a receivable and a payable opening position, and one in each currency they
+    // trade in. Reversed rows and reversals don't count, same rule as §4.9.9.
+    const live = await tx.creditEntry.count({
+      where: { ...scope, type: "OPENING", reversalOfId: null, reversedBy: { is: null } },
+    });
+    if (live > 0) throw new BankError("OPENING_EXISTS");
+
+    const earliest = await tx.creditEntry.findFirst({
+      where: scope,
+      orderBy: { valueDate: "asc" },
+      select: { valueDate: true },
+    });
+    const opensAt = valueDate ?? new Date();
+    if (earliest && opensAt > earliest.valueDate) {
+      throw new BankError("OPENING_TOO_LATE");
+    }
+
+    return postCreditEntry(tx, {
+      ...scope,
+      type: "OPENING",
+      // Positive: an opening position states a magnitude owed, and which way it
+      // is owed is `direction`, not the sign.
+      amountDelta: new Prisma.Decimal(input.amount),
+      sourceType: "MANUAL",
+      valueDate,
+      description: input.note ?? "Opening balance",
+      userId: user?.id ?? null,
+    });
   });
 }
