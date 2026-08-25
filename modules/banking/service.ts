@@ -445,6 +445,10 @@ function toAccountData(input: BankAccountInput) {
 const txnInclude = {
   account: { select: { id: true, ref: true, name: true, currency: true } },
   counterparty: { select: { id: true, code: true, name: true } },
+  // Both sides of a reversed pair have to be visibly marked or the ledger reads
+  // as duplicate entries (spec §4.9.10). Same include pattern as getTransfer.
+  reversalOf: { select: { id: true, ref: true } },
+  reversedBy: { select: { id: true, ref: true } },
 } satisfies Prisma.AccountTransactionInclude;
 
 export type TransactionRow = Prisma.AccountTransactionGetPayload<{

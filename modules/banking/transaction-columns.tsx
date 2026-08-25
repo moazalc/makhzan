@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { formatMoney, decimalToNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { TxnReverseButton } from "./components/txn-reverse-button";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { LedgerRow } from "./service";
@@ -23,7 +25,8 @@ function dateCell(d: Date, locale: "en" | "ar") {
 // `showAccount` on the all-accounts ledger; hidden on a single account's tab.
 export function transactionColumns({
   showAccount = true,
-}: { showAccount?: boolean } = {}): Column<LedgerRow>[] {
+  canReverse = false,
+}: { showAccount?: boolean; canReverse?: boolean } = {}): Column<LedgerRow>[] {
   const cols: Column<LedgerRow>[] = [
     {
       // The voucher number. It leads the row because it is the only column a
@@ -51,7 +54,25 @@ export function transactionColumns({
     {
       id: "type",
       header: header("type"),
-      cell: (row, { locale }) => typeLabel(row.type, locale),
+      cell: (row, { locale }) => {
+        const t = (locale === "ar" ? ar : en).banking.manual;
+        return (
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            <span className={cn(row.reversedBy && "text-muted-foreground line-through")}>
+              {typeLabel(row.type, locale)}
+            </span>
+            {/* How much of this balance was asserted rather than earned has to
+                be visible at a glance (spec §4.8). */}
+            {row.sourceType === "MANUAL" && <Badge variant="secondary">{t.badge}</Badge>}
+            {row.reversedBy && <Badge variant="outline">{t.reversed}</Badge>}
+            {row.reversalOf && (
+              <Badge variant="outline">
+                {t.reversalOf.replace("{ref}", row.reversalOf.ref ?? "—")}
+              </Badge>
+            )}
+          </span>
+        );
+      },
       exportValue: (row, { locale }) => typeLabel(row.type, locale),
     },
   ];
@@ -135,14 +156,24 @@ export function transactionColumns({
       align: "end",
       // No `exportValue` — a link is not a spreadsheet cell, and that omission
       // is how a pure-UI column opts out of the export (see Column.exportValue).
-      cell: (row, { locale }) => (
-        <Link
-          href={`/banking/transactions/${row.id}/voucher?from=${row.account.id}`}
-          className="text-muted-foreground hover:text-foreground hover:underline whitespace-nowrap"
-        >
-          {(locale === "ar" ? ar : en).banking.voucher.action}
-        </Link>
-      ),
+      cell: (row, { locale }) => {
+        // §4.9.4, mirrored client-side: only a manual row that is neither a
+        // reversal nor already reversed offers the action. The server enforces
+        // the same, so this is presentation, not the check.
+        const reversible =
+          canReverse && row.sourceType === "MANUAL" && !row.reversalOfId && !row.reversedBy;
+        return (
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <Link
+              href={`/banking/transactions/${row.id}/voucher?from=${row.account.id}`}
+              className="text-muted-foreground hover:text-foreground hover:underline"
+            >
+              {(locale === "ar" ? ar : en).banking.voucher.action}
+            </Link>
+            {reversible && <TxnReverseButton txnId={row.id} />}
+          </span>
+        );
+      },
     },
   );
 

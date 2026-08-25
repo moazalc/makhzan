@@ -9,6 +9,7 @@ import {
   getAccountById,
   getTransactions,
   getAccountCreditSettlements,
+  getCounterpartyOptions,
 } from "@/modules/banking/queries";
 import { archiveAccountAction, restoreAccountAction } from "@/modules/banking/actions";
 import {
@@ -17,6 +18,7 @@ import {
   type CreditEntryRow,
 } from "@/modules/banking/service";
 import { AccountSwatch } from "@/modules/banking/components/account-swatch";
+import { ManualTxnDialog } from "@/modules/banking/components/manual-txn-dialog";
 import { transactionColumns } from "@/modules/banking/transaction-columns";
 import { accountCreditColumns } from "@/modules/banking/account-credit-columns";
 import { can } from "@/lib/rbac/access";
@@ -60,6 +62,11 @@ export default async function AccountDetailPage({
   const user = await getCurrentUser();
   const canEdit = can(user, "banking:update");
   const canArchive = can(user, "banking:archive");
+  const canManualEntry = can(user, "banking:manual-entry");
+  const canAdjust = can(user, "banking:adjust");
+  // Only fetched when a control that needs it will actually render.
+  const counterparties =
+    canManualEntry || canAdjust ? await getCounterpartyOptions() : [];
 
   const locale = await getLocale();
   const dict = await getDictionary(locale);
@@ -103,6 +110,14 @@ export default async function AccountDetailPage({
         }
         actions={
           <>
+            {(canManualEntry || canAdjust) && (
+              <ManualTxnDialog
+                accountId={record.id}
+                counterparties={counterparties}
+                canManualEntry={canManualEntry}
+                canAdjust={canAdjust}
+              />
+            )}
             {canEdit && (
               <Link
                 href={`/banking/${record.id}/edit`}
@@ -187,7 +202,10 @@ export default async function AccountDetailPage({
           />
         ) : (
           <DataTable
-            columns={transactionColumns({ showAccount: false })}
+            columns={transactionColumns({
+              showAccount: false,
+              canReverse: canManualEntry || canAdjust,
+            })}
             rows={rows as LedgerRow[]}
             export={{ resource: "account-transactions", params: { accountId: record.id } }}
             total={total}
