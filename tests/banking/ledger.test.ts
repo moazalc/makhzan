@@ -7,6 +7,7 @@ import {
   BankError,
   createAccount,
   createTransfer,
+  listTransactions,
   postTransaction,
 } from "@/modules/banking/service";
 import { withRunningBalance } from "@/modules/banking/running-balance";
@@ -260,6 +261,147 @@ describe("cash ledger", () => {
       for (const row of withBalance) {
         expect(row.runningBalance.equals(row.balanceAfter)).toBe(true);
       }
+    });
+
+    // Spec §3.1: the worked example. A forgotten withdrawal backdated into the
+    // middle of the ledger. The closing balance stays right; every intermediate
+    // stored balanceAfter is now stale, and the computed column is not.
+    it("is correct after a backdated row, where balanceAfter is now stale", async () => {
+      const created = await createAccount(account());
+      const post = (amount: Prisma.Decimal, valueDate: Date) =>
+        prisma.$transaction((tx) =>
+          postTransaction(tx, {
+            accountId: created.id,
+            type: "ADJUSTMENT",
+            amountDelta: amount,
+            valueDate,
+            allowNegative: true,
+          }),
+        );
+
+      await post(dec(1000), new Date("2026-01-05"));
+      await post(dec(-300), new Date("2026-02-10"));
+      await post(dec(200), new Date("2026-03-01"));
+      const backdated = await post(dec(-500), new Date("2026-01-20"));
+
+      const { rows } = await listTransactions({
+        page: 1,
+        pageSize: 20,
+        q: "",
+        sort: { field: "valueDate", dir: "asc" },
+        accountId: created.id,
+      });
+
+      expect(rows.map((r) => r.runningBalance.toString())).toEqual([
+        "1000",
+        "500",
+        "200",
+        "400",
+      ]);
+      // The stored column was written in INSERTION order and is wrong now.
+      const stale = rows.find((r) => r.id === backdated.id)!;
+      expect(stale.balanceAfter.equals(dec(400))).toBe(true);
+      expect(stale.runningBalance.equals(dec(500))).toBe(true);
+      // ...but the closing balance is still right, which is why nothing threw.
+      expect((await balanceOf(created.id)).equals(dec(400))).toBe(true);
+    });
+
+    // Spec §3.5: the balance accumulates over ALL rows, not the search subset.
+    it("is unchanged by an active search filter", async () => {
+      const created = await createAccount(account({ openingBalance: "1000" }));
+      await prisma.$transaction((tx) =>
+        postTransaction(tx, {
+          accountId: created.id,
+          type: "ADJUSTMENT",
+          amountDelta: dec(-400),
+          description: "rent",
+        }),
+      );
+      await prisma.$transaction((tx) =>
+        postTransaction(tx, {
+          accountId: created.id,
+          type: "ADJUSTMENT",
+          amountDelta: dec(-100),
+          description: "salary",
+        }),
+      );
+
+      const base = { page: 1, pageSize: 20, q: "", sort: null, accountId: created.id };
+      const all = await listTransactions(base);
+      const filtered = await listTransactions({ ...base, q: "salary" });
+
+      expect(filtered.rows).toHaveLength(1);
+      const unfiltered = all.rows.find((r) => r.id === filtered.rows[0].id)!;
+      expect(filtered.rows[0].runningBalance.equals(unfiltered.runningBalance)).toBe(true);
+      expect(filtered.rows[0].runningBalance.equals(dec(500))).toBe(true);
+    });
+
+    // Spec §3.4: without a deterministic tiebreak the column flickers.
+    it("orders two rows on the same valueDate deterministically", async () => {
+      const created = await createAccount(account({ openingBalance: "100" }));
+      const day = new Date("2026-04-01");
+      for (const delta of [dec(10), dec(20), dec(30)]) {
+        await prisma.$transaction((tx) =>
+          postTransaction(tx, {
+            accountId: created.id,
+            type: "ADJUSTMENT",
+            amountDelta: delta,
+            valueDate: day,
+          }),
+        );
+      }
+      const params = {
+        page: 1,
+        pageSize: 20,
+        q: "",
+        sort: { field: "valueDate", dir: "asc" as const },
+        accountId: created.id,
+      };
+      const first = await listTransactions(params);
+      const second = await listTransactions(params);
+      expect(first.rows.map((r) => r.id)).toEqual(second.rows.map((r) => r.id));
+      expect(first.rows.map((r) => r.runningBalance.toString())).toEqual(
+        second.rows.map((r) => r.runningBalance.toString()),
+      );
+    });
+
+    // Spec §3.8.6: page 2 continues page 1 exactly, because the window runs over
+    // the whole ledger and not over the page.
+    it("continues the balance across pages", async () => {
+      // Every row is dated explicitly: `createAccount` dates its OPENING row
+      // NOW, which would sort after any fixed past date and put the opening
+      // balance at the bottom of an ascending ledger.
+      const created = await createAccount(account());
+      await prisma.$transaction((tx) =>
+        postTransaction(tx, {
+          accountId: created.id,
+          type: "OPENING",
+          amountDelta: dec(1000),
+          valueDate: new Date(2026, 4, 1),
+          allowNegative: true,
+        }),
+      );
+      for (let i = 0; i < 5; i++) {
+        await prisma.$transaction((tx) =>
+          postTransaction(tx, {
+            accountId: created.id,
+            type: "ADJUSTMENT",
+            amountDelta: dec(-10),
+            valueDate: new Date(2026, 4, i + 2),
+          }),
+        );
+      }
+      const base = {
+        pageSize: 2,
+        q: "",
+        sort: { field: "valueDate", dir: "asc" as const },
+        accountId: created.id,
+      };
+      const p1 = await listTransactions({ ...base, page: 1 });
+      const p2 = await listTransactions({ ...base, page: 2 });
+
+      expect(p1.rows.map((r) => r.runningBalance.toString())).toEqual(["1000", "990"]);
+      expect(p2.rows.map((r) => r.runningBalance.toString())).toEqual(["980", "970"]);
     });
   });
 });

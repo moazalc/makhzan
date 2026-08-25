@@ -34,6 +34,7 @@ import type {
   LoanRepaymentInput,
 } from "./schema";
 import { contains, searchWhere } from "@/lib/search";
+import { withRunningBalance } from "./running-balance";
 
 // Domain error with a short CODE the action layer maps to a localized message,
 // mirroring warehouses' StockError.
@@ -74,7 +75,9 @@ export class BankError extends Error {
 
 // Sort allowlists (architecture §8).
 export const ACCOUNT_SORTABLE = ["ref", "name", "balance", "createdAt"] as const;
-export const TXN_SORTABLE = ["createdAt"] as const;
+// valueDate, not createdAt: the table shows the value date and carries a running
+// balance, and a running balance is only meaningful in ONE ordering (spec §3.4).
+export const TXN_SORTABLE = ["valueDate"] as const;
 export const TRANSFER_SORTABLE = ["ref", "createdAt"] as const;
 export const EXPENSE_SORTABLE = ["ref", "amount", "date", "createdAt"] as const;
 export const EMPLOYEE_SORTABLE = ["ref", "name", "baseSalary", "createdAt"] as const;
@@ -438,9 +441,16 @@ export type TransactionRow = Prisma.AccountTransactionGetPayload<{
   include: typeof txnInclude;
 }>;
 
+/**
+ * A ledger row as the UI sees it: the stored row plus the running balance
+ * computed at read time (see modules/banking/running-balance.ts). The balance
+ * column renders `runningBalance`; `balanceAfter` is not read by any UI.
+ */
+export type LedgerRow = TransactionRow & { runningBalance: Prisma.Decimal };
+
 export async function listTransactions(
   params: ListParams & { accountId?: string; type?: AccountTxnType },
-) {
+): Promise<{ rows: LedgerRow[]; total: number }> {
   await enforce("banking:read");
   const where: Prisma.AccountTransactionWhereInput = {};
   if (params.accountId) where.accountId = params.accountId;
@@ -453,17 +463,24 @@ export async function listTransactions(
     { counterparty: { name: contains(t) } },
   ]);
   if (search) where.AND = search.AND;
+
+  // TXN_SORTABLE allows only valueDate, so the direction is the only free
+  // variable. createdAt then id break ties: two rows dated the same day must
+  // have a deterministic order or the balance column flickers between loads.
+  const dir = params.sort?.dir ?? "desc";
+
   const [rows, total] = await Promise.all([
     prisma.accountTransaction.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ valueDate: dir }, { createdAt: dir }, { id: dir }],
       skip: offset(params),
       take: params.pageSize,
       include: txnInclude,
     }),
     prisma.accountTransaction.count({ where }),
   ]);
-  return { rows, total };
+
+  return { rows: await withRunningBalance(rows), total };
 }
 
 // All cash-ledger rows a single domain doc generated (its payments/legs), for
