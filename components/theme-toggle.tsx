@@ -23,14 +23,19 @@ export function ThemeToggle({ theme }: { theme: Theme }) {
     });
   }
 
+  // Icon-only, so unlike the language toggle beside it there is no visible
+  // label for an aria-label to contradict: the action can be the whole name.
+  const action =
+    next === "dark" ? dict.common.switchToDark : dict.common.switchToLight;
+
   return (
     <Button
-      variant="outline"
+      variant="ghost"
       size="icon-sm"
       disabled={pending}
       onClick={switchTheme}
-      aria-label={dict.common.theme}
-      title={dict.common.theme}
+      aria-label={action}
+      title={action}
     >
       {theme === "dark" ? (
         <Sun className="size-4" />

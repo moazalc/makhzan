@@ -17,6 +17,11 @@ const en = {
     search: "Search",
     language: "Language",
     theme: "Toggle theme",
+    // The header toggles show the CURRENT language and the CURRENT theme, so
+    // the action they perform lives in their label and tooltip instead.
+    switchLanguage: "Switch to {language}",
+    switchToLight: "Switch to light theme",
+    switchToDark: "Switch to dark theme",
     account: "Account",
     profile: "Profile",
     more: "More",

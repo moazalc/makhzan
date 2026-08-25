@@ -21,6 +21,16 @@ export const localeLabels: Record<Locale, string> = {
   ar: "العربية",
 };
 
+/**
+ * Short native form, for the header switcher where there is room for a word
+ * and not for a sentence. "عربي" rather than a single "ع": one Arabic letter
+ * out of context is not a language name, it is a letter.
+ */
+export const localeShortLabels: Record<Locale, string> = {
+  en: "EN",
+  ar: "عربي",
+};
+
 export function isLocale(value: string | undefined | null): value is Locale {
   return !!value && (locales as readonly string[]).includes(value);
 }

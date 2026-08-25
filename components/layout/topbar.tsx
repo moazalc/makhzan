@@ -124,7 +124,9 @@ export function Topbar({
         })}
       </nav>
 
-      <div className="ms-auto flex items-center gap-2">
+      {/* gap-1, not gap-2: three borderless controls at wider spacing read as
+          three loose buttons rather than one cluster. */}
+      <div className="ms-auto flex items-center gap-1">
         <ThemeToggle theme={theme} />
         <LanguageToggle />
         <UserMenu user={user} />
