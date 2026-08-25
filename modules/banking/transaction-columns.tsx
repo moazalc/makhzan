@@ -4,14 +4,14 @@ import { formatMoney, decimalToNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
-import type { TransactionRow } from "./service";
+import type { LedgerRow } from "./service";
 
 const header = (key: keyof typeof en.banking.txn.columns) => ({
   en: en.banking.txn.columns[key],
   ar: ar.banking.txn.columns[key],
 });
 
-const typeLabel = (v: TransactionRow["type"], locale: "en" | "ar") =>
+const typeLabel = (v: LedgerRow["type"], locale: "en" | "ar") =>
   (locale === "ar" ? ar : en).banking.txnType[v];
 
 function dateCell(d: Date, locale: "en" | "ar") {
@@ -23,8 +23,8 @@ function dateCell(d: Date, locale: "en" | "ar") {
 // `showAccount` on the all-accounts ledger; hidden on a single account's tab.
 export function transactionColumns({
   showAccount = true,
-}: { showAccount?: boolean } = {}): Column<TransactionRow>[] {
-  const cols: Column<TransactionRow>[] = [
+}: { showAccount?: boolean } = {}): Column<LedgerRow>[] {
+  const cols: Column<LedgerRow>[] = [
     {
       // The voucher number. It leads the row because it is the only column a
       // reader can match against a piece of paper in their hand.
@@ -109,15 +109,19 @@ export function transactionColumns({
       exportFormat: "money",
     },
     {
+      // The running balance, accumulated in valueDate order over the whole
+      // account at read time. NOT the stored `balanceAfter` — that is an
+      // insertion-order value and is wrong the moment a row is backdated
+      // (spec §3.6, and see modules/banking/running-balance.ts).
       id: "balance",
       header: header("balance"),
       align: "end",
       cell: (row, { locale }) => (
         <span className="tabular-nums text-muted-foreground">
-          {formatMoney(row.balanceAfter, row.account.currency, locale)}
+          {formatMoney(row.runningBalance, row.account.currency, locale)}
         </span>
       ),
-      exportValue: (row) => decimalToNumber(row.balanceAfter),
+      exportValue: (row) => decimalToNumber(row.runningBalance),
       exportFormat: "money",
     },
     {

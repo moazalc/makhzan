@@ -13,7 +13,7 @@ import {
 import { archiveAccountAction, restoreAccountAction } from "@/modules/banking/actions";
 import {
   TXN_SORTABLE,
-  type TransactionRow,
+  type LedgerRow,
   type CreditEntryRow,
 } from "@/modules/banking/service";
 import { AccountSwatch } from "@/modules/banking/components/account-swatch";
@@ -54,7 +54,7 @@ export default async function AccountDetailPage({
 
   const listParams = parseListParams(raw, {
     sortable: TXN_SORTABLE,
-    defaultSort: { field: "createdAt", dir: "desc" },
+    defaultSort: { field: "valueDate", dir: "desc" },
   });
 
   const user = await getCurrentUser();
@@ -188,7 +188,7 @@ export default async function AccountDetailPage({
         ) : (
           <DataTable
             columns={transactionColumns({ showAccount: false })}
-            rows={rows as TransactionRow[]}
+            rows={rows as LedgerRow[]}
             export={{ resource: "account-transactions", params: { accountId: record.id } }}
             total={total}
             page={listParams.page}
