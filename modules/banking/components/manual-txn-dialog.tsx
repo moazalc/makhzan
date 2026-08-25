@@ -20,10 +20,62 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { postManualTransactionAction, type ManualFormState } from "../actions";
+import {
+  getSettleableAction,
+  postManualTransactionAction,
+  type ManualFormState,
+} from "../actions";
+import { PartySelect, type PartyOption } from "./party-select";
 
 type Kind = "OPENING" | "RECEIVE" | "PAY" | "ADJUSTMENT";
-export type CounterpartyOption = { id: string; code: string; name: string };
+export type CounterpartyOption = PartyOption;
+
+type Settleable = Awaited<ReturnType<typeof getSettleableAction>>;
+
+/**
+ * What this party's debt allows, stated before the amount is typed.
+ *
+ * Three distinct things it can say, and the distinction is the point: nothing
+ * outstanding at all (the commonest case, and nothing to do with invoices),
+ * partly locked behind open invoices, or fully available.
+ */
+function SettleableHint({ data }: { data: NonNullable<Settleable> }) {
+  const t = useDict().banking.manual;
+  const outstanding = Number(data.outstanding);
+  const settleable = Number(data.settleable);
+
+  if (outstanding <= 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t.settleableNone.replace("{currency}", data.currency)}
+      </p>
+    );
+  }
+
+  if (settleable < outstanding) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {t.settleableBlocked
+          .replace("{outstanding}", `${data.outstanding} ${data.currency}`)
+          .replace("{amount}", `${data.settleable} ${data.currency}`)}{" "}
+        {data.invoices.map((invoice, i) => (
+          <span key={invoice.id}>
+            {i > 0 && "، "}
+            <Link href={`/invoices/${invoice.id}`} className="font-mono underline">
+              {invoice.label}
+            </Link>
+          </span>
+        ))}
+      </p>
+    );
+  }
+
+  return (
+    <p className="text-sm text-muted-foreground">
+      {t.settleableHint.replace("{amount}", `${data.settleable} ${data.currency}`)}
+    </p>
+  );
+}
 
 /**
  * One "Add transaction" action on the account page.
@@ -49,6 +101,10 @@ export function ManualTxnDialog({
   const t = dict.banking.manual;
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<Kind>(canManualEntry ? "OPENING" : "ADJUSTMENT");
+  const [partyId, setPartyId] = useState("");
+  // Cached WITH the inputs it was fetched for, so a stale answer is discarded by
+  // comparison rather than by clearing state inside an effect.
+  const [fetched, setFetched] = useState<{ key: string; data: Settleable } | null>(null);
   const [state, formAction, pending] = useActionState<ManualFormState, FormData>(
     postManualTransactionAction,
     {},
@@ -63,6 +119,29 @@ export function ManualTxnDialog({
     }
     if (!state.ok) handled.current = false;
   }, [state.ok, t.success]);
+
+  const settleKind = kind === "RECEIVE" || kind === "PAY" ? kind : null;
+  const settleKey = settleKind && partyId ? `${accountId}|${partyId}|${settleKind}` : null;
+
+  // How much of this party's debt can actually be settled by hand, shown BEFORE
+  // the amount is typed. A manual receipt/payment settles existing debt, so the
+  // commonest outcome — a party who owes nothing in this account's currency —
+  // is otherwise only discoverable by submitting and being refused.
+  useEffect(() => {
+    if (!settleKey || !settleKind) return;
+    let stale = false;
+    void getSettleableAction({ accountId, counterpartyId: partyId, kind: settleKind }).then(
+      (data) => {
+        if (!stale) setFetched({ key: settleKey, data });
+      },
+    );
+    return () => {
+      stale = true;
+    };
+  }, [settleKey, settleKind, accountId, partyId]);
+
+  // Only the answer that belongs to the current selection is shown.
+  const settleable = fetched && fetched.key === settleKey ? fetched.data : null;
 
   const err = (field: string) => {
     const code = state.errors?.[field]?.[0];
@@ -164,19 +243,19 @@ export function ManualTxnDialog({
           {needsParty && (
             <div className="space-y-2">
               <Label htmlFor="man-party">{t.counterparty}</Label>
-              <Select id="man-party" name="counterpartyId" defaultValue="">
-                <option value="" disabled>
-                  —
-                </option>
-                {counterparties.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.code} · {p.name}
-                  </option>
-                ))}
-              </Select>
+              {/* The picker is controlled and submits nothing; this carries the
+                  id into FormData. */}
+              <input type="hidden" name="counterpartyId" value={partyId} />
+              <PartySelect
+                id="man-party"
+                value={partyId}
+                onChange={setPartyId}
+                options={counterparties}
+              />
               {err("counterpartyId") && (
                 <p className="text-sm text-destructive">{err("counterpartyId")}</p>
               )}
+              {settleable && <SettleableHint data={settleable} />}
             </div>
           )}
 

@@ -213,13 +213,24 @@ export async function postManualTransaction(input: ManualTxnInput) {
 
     // The service enforces the §4.4 cap independently of the form: the form is a
     // courtesy, this is the rule.
-    const { settleable } = await getSettleableAmount({
+    const { outstanding, settleable } = await getSettleableAmount({
       counterpartyId: input.counterpartyId,
       // An obligation is per-currency, so a manual settlement can only touch
       // debt denominated in the paying account's own currency.
       currency: account.currency,
       direction,
     });
+
+    // TWO different failures, and telling them apart is the whole point of the
+    // message. Amount over the OUTSTANDING balance means the party simply does
+    // not owe that much — most often does not owe anything at all in this
+    // currency and direction, because a manual receipt/payment SETTLES existing
+    // debt and there is none. Blaming invoices there is a lie: it sends the user
+    // hunting for documents that do not exist.
+    //
+    // Only when the debt is real but locked up behind open invoices is
+    // INVOICE_BACKED the truth.
+    if (magnitude.greaterThan(outstanding)) throw new BankError("OVER_SETTLEMENT");
     if (magnitude.greaterThan(settleable)) throw new BankError("INVOICE_BACKED");
 
     const cashTxn = await postTransaction(tx, {

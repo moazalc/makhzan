@@ -351,6 +351,87 @@ describe("manual transactions", () => {
       ).toBe(1);
     });
 
+    // The two failures are different facts and must not share a message: a party
+    // who owes nothing is not a party whose debt is locked behind invoices, and
+    // saying so sends the user hunting for documents that do not exist.
+    it("says OVER_SETTLEMENT, not INVOICE_BACKED, when the party owes nothing", async () => {
+      const acc = await createAccount(account());
+      const party = await makeThirdParty();
+
+      await expect(
+        postManualTransaction({
+          kind: "RECEIVE",
+          accountId: acc.id,
+          counterpartyId: party.id,
+          amount: "100",
+        }),
+      ).rejects.toMatchObject({ code: "OVER_SETTLEMENT" });
+
+      // Same for a party that has a balance row sitting at zero.
+      await prisma.creditBalance.create({
+        data: {
+          counterpartyId: party.id,
+          currency: "LYD",
+          direction: "RECEIVABLE",
+          balance: dec(0),
+        },
+      });
+      await expect(
+        postManualTransaction({
+          kind: "RECEIVE",
+          accountId: acc.id,
+          counterpartyId: party.id,
+          amount: "100",
+        }),
+      ).rejects.toMatchObject({ code: "OVER_SETTLEMENT" });
+    });
+
+    it("says INVOICE_BACKED only when real debt is held by open invoices", async () => {
+      const acc = await createAccount(account());
+      const party = await makeThirdParty();
+      await prisma.creditBalance.create({
+        data: {
+          counterpartyId: party.id,
+          currency: "LYD",
+          direction: "RECEIVABLE",
+          balance: dec(3000),
+        },
+      });
+      await prisma.invoice.create({
+        data: {
+          ref: "SI0011",
+          number: "INV-2026-0011",
+          direction: "SALE",
+          type: "INVOICE",
+          status: "VALIDATED",
+          customerId: party.id,
+          currency: "LYD",
+          total: dec(3000),
+          paidAmount: dec(0),
+        },
+      });
+
+      // Within the outstanding balance, but all of it is invoice-backed.
+      await expect(
+        postManualTransaction({
+          kind: "RECEIVE",
+          accountId: acc.id,
+          counterpartyId: party.id,
+          amount: "500",
+        }),
+      ).rejects.toMatchObject({ code: "INVOICE_BACKED" });
+
+      // Beyond the outstanding balance entirely — a different problem.
+      await expect(
+        postManualTransaction({
+          kind: "RECEIVE",
+          accountId: acc.id,
+          counterpartyId: party.id,
+          amount: "4000",
+        }),
+      ).rejects.toMatchObject({ code: "OVER_SETTLEMENT" });
+    });
+
     it("posts a payment against a PAYABLE", async () => {
       const acc = await createAccount(account({ openingBalance: "5000" }));
       const party = await makeThirdParty();

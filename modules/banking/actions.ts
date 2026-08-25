@@ -673,3 +673,41 @@ export async function reverseCreditEntryAction(
   revalidatePath(`/third-parties/${counterpartyId}`);
   return { ok: true };
 }
+
+/**
+ * How much of a party's debt the manual dialog may settle, for the live hint.
+ *
+ * A read behind a server action rather than a page prop: the answer depends on
+ * the counterparty and the kind, both of which are chosen inside the dialog.
+ * The cap it reports is a COURTESY — postManualTransaction re-checks it (§4.4).
+ */
+export async function getSettleableAction(input: {
+  accountId: string;
+  counterpartyId: string;
+  kind: "RECEIVE" | "PAY";
+}): Promise<{
+  outstanding: string;
+  settleable: string;
+  currency: string;
+  invoices: { id: string; label: string }[];
+} | null> {
+  try {
+    const account = await getAccountById(input.accountId);
+    if (!account) return null;
+    const result = await getSettleableAmount({
+      counterpartyId: input.counterpartyId,
+      currency: account.currency,
+      direction: input.kind === "RECEIVE" ? "RECEIVABLE" : "PAYABLE",
+    });
+    return {
+      outstanding: result.outstanding.toString(),
+      settleable: result.settleable.toString(),
+      currency: account.currency,
+      invoices: result.invoices.map((i) => ({ id: i.id, label: i.label })),
+    };
+  } catch {
+    // A hint that cannot be computed is simply not shown. It must never be the
+    // reason a form stops working.
+    return null;
+  }
+}
