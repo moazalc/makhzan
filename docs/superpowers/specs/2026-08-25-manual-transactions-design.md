@@ -47,6 +47,9 @@ is strictly better than a fictional expense.
 | D5 | Adjustments are excluded from profit and expense reporting, and are visibly marked in the ledger. |
 | D6 | Rows remain immutable. No edit, no delete. Corrections are reversing rows, as `reverseTransfer` and `reverseLoan` already do. |
 | D7 | The running-balance fix (Phase 1) ships **first, on its own branch**, before any manual-entry work. |
+| D8 | The reversal link lives on the ledger rows (`reversalOfId @unique` on `AccountTransaction` and `CreditEntry`), not on a new header document. See §4.9.1. |
+| D9 | A reversing row keeps the original's `type`, so reporting filters net the pair without knowing reversals exist. See §4.9.7. |
+| D10 | A reversal is dated today by default and never before the original. See §4.9.6. |
 
 ---
 
@@ -305,7 +308,144 @@ implementation rather than fixing them as they are noticed.
   balance was asserted rather than earned.
 - Arabic primary, English secondary, per the module's existing dictionaries.
 
-### 4.9 Tests
+### 4.9 Reversing a manual row
+
+The client will mistype an amount on day one. Append-only means the fix is a new
+row that undoes the old one, never an edit or a delete.
+
+#### 4.9.1 Why neither existing precedent fits directly
+
+Both existing reversals hang off a **header document**:
+
+- `reverseTransfer` reverses an `AccountTransfer`, which carries
+  `reversalOfId @unique` and generates fresh legs.
+- `reverseLoan` reverses a `Loan`, guarded by its `status` and by having no
+  repayments.
+
+A manual entry has no header. It is one `AccountTransaction`, sometimes paired
+with one `CreditEntry`. So the reversal link has to live on the ledger rows
+themselves.
+
+Critically, the pairing needs no new correlation id: `CreditEntry.cashTxnId`
+already links a credit entry to the cash transaction that funded it, and
+`postCreditEntry` already accepts it. A manual receipt posts the cash row, then
+the credit entry pointing at it. The pair is discoverable through structure that
+exists today.
+
+#### 4.9.2 Schema
+
+Two nullable self-relations, mirroring `AccountTransfer.reversalOfId` exactly:
+
+```prisma
+// on AccountTransaction
+reversalOfId String?             @unique
+reversalOf   AccountTransaction? @relation("TxnReversal", fields: [reversalOfId], references: [id], onDelete: SetNull)
+reversedBy   AccountTransaction? @relation("TxnReversal")
+
+// on CreditEntry
+reversalOfId String?      @unique
+reversalOf   CreditEntry? @relation("CreditReversal", fields: [reversalOfId], references: [id], onDelete: SetNull)
+reversedBy   CreditEntry? @relation("CreditReversal")
+```
+
+This does not weaken the append-only rule. The pointer lives on the *new* row;
+the original is never touched. "Has this been reversed?" is answered by the
+back-relation, not by a mutated flag.
+
+`@unique` is what blocks reversing the same row twice, exactly as it does for
+transfers.
+
+#### 4.9.3 What it does
+
+`reverseManualTransaction(txnId, { valueDate?, reason })` in
+`modules/banking/manual.ts`, in one `prisma.$transaction`:
+
+1. Load the original with its `creditSettlements` back-relation.
+2. Run the guards (§4.9.4).
+3. Post an opposite cash row: `amountDelta` negated, **same `type`** as the
+   original, `reversalOfId` set, `sourceType: "MANUAL"`.
+4. For each linked `CreditEntry`, post an opposite entry: `amountDelta` negated,
+   same `type`, `reversalOfId` set, `cashTxnId` pointing at the *new* cash row.
+
+#### 4.9.4 Guards
+
+| Guard | Error | Why |
+|---|---|---|
+| `sourceType === "MANUAL"` | `NOT_MANUAL` | Invoice payments, transfers and salaries have their own reversal paths. This one is not a general undo button for the ledger. |
+| `reversedBy` is null | `ALREADY_REVERSED` | Reuses the existing code. |
+| `reversalOfId` is null | `IS_REVERSAL` | A reversal cannot itself be reversed — same rule as `TRANSFER_IS_REVERSAL`. |
+| Reason is non-blank | `REQUIRED` | The reversal's entire audit value. |
+| A `CreditEntry` with a `cashTxnId` may not be reversed directly | `REVERSE_VIA_CASH` | Reversing one leg alone would desync the two ledgers. Reverse the cash row; it takes the credit leg with it. Only a standalone party `OPENING` entry (§4.5) is reversible on its own. |
+
+#### 4.9.5 Overdraft
+
+**The reversal inherits the original's `allowNegative`.**
+
+A receipt posted under the normal guard produces a reversal under the normal
+guard — so reversing a receipt whose cash has since been spent is correctly
+blocked, the same way `reverseLoan` can be blocked on a borrowed reversal. A
+starting balance was posted with `allowNegative: true`, so its reversal carries
+it too — otherwise a mistyped opening balance, which is the single most likely
+thing to need reversing, would be almost impossible to undo.
+
+#### 4.9.6 Dating the reversal
+
+`valueDate` defaults to **today** and may be set to any date **on or after the
+original's**. Never earlier — a reversal cannot precede the thing it undoes.
+
+The default is today because that is when the correction actually happened, and
+a reversal silently backdated into a closed month would change a statement
+someone has already printed. The allowance exists for the common case: a typo
+noticed minutes later, reversed on the original's own date, nets to zero on
+every statement while leaving both rows visible.
+
+Under Phase 1 the reversal is an ordinary row and the running balance absorbs it
+with no special handling.
+
+#### 4.9.7 The reversing row keeps the original's `type`
+
+This diverges from `reverseLoan`, which posts its credit leg as `ADJUSTMENT`.
+The divergence is deliberate and is a correctness requirement, not a preference:
+
+§4.7 excludes `ADJUSTMENT` and `OPENING` from reporting. If a reversed
+`SETTLEMENT` were re-typed as `ADJUSTMENT`, the original would still be counted
+and its reversal would be filtered out — the report would double-count the thing
+being undone. Keeping the type means every reporting filter nets the pair
+correctly without knowing reversals exist.
+
+`reverseLoan` had no `reversalOfId` to lean on, so its type was the only signal
+available. These rows have the link.
+
+#### 4.9.8 Permission
+
+Derived from the row being reversed, so reversal is never a way around the
+permission that created it:
+
+- Original `type` is `ADJUSTMENT` → requires `banking:adjust`
+- Anything else manual → requires `banking:manual-entry`
+
+#### 4.9.9 Effect on "one starting balance per account"
+
+The §4.1 uniqueness check counts `OPENING` rows that are **neither reversed nor
+reversals**. After reversing a wrong opening balance the account has two
+`OPENING` rows and zero live ones, so a corrected starting balance can be posted.
+
+#### 4.9.10 UI
+
+Transactions have no detail page — the schema comment on
+`AccountTransaction.ref` notes the voucher link is the only handle anyone has on
+one. So the action lives in the ledger row, beside the voucher link, rendered
+only for rows that pass §4.9.4.
+
+Both rows must be visibly marked or the ledger reads as duplicate entries: the
+original greyed and labelled reversed, the reversal labelled with the original's
+voucher ref. `transaction-columns.tsx` already has the `reversalOf` include
+pattern to copy from (`service.ts:609`).
+
+New error codes go in `lib/i18n/dictionaries/{en,ar}.ts` alongside the existing
+`ALREADY_REVERSED` and `TRANSFER_IS_REVERSAL` strings.
+
+### 4.10 Tests
 
 1. Each of the four kinds posts exactly the rows it should, and no others.
 2. A manual receipt moves cash and credit atomically; failure on either leg rolls
@@ -318,6 +458,23 @@ implementation rather than fixing them as they are noticed.
    with the correct running balance after it.
 8. Adjustments do not appear in cash-flow or expense reporting.
 9. Each permission is enforced independently at the service layer.
+
+Reversal (§4.9):
+
+10. Reversing a manual receipt undoes both the cash and the credit leg, and the
+    new credit entry's `cashTxnId` points at the new cash row.
+11. Reversing the same row twice is rejected; reversing a reversal is rejected.
+12. Reversing a non-manual row (an invoice payment) is rejected.
+13. A `CreditEntry` carrying a `cashTxnId` cannot be reversed directly.
+14. A standalone party `OPENING` entry can be reversed directly.
+15. Reversing a receipt whose cash has since been spent is blocked; reversing a
+    starting balance into a negative balance succeeds (§4.9.5).
+16. A reversal dated before the original is rejected.
+17. Original and reversal net to zero in cash-flow reporting — the regression
+    test for §4.9.7.
+18. After reversing an `OPENING` row, a new starting balance can be posted.
+19. Reversing an `ADJUSTMENT` requires `banking:adjust`, not
+    `banking:manual-entry`.
 
 ---
 
@@ -336,13 +493,9 @@ that way.
 
 ---
 
-## 6. Open questions
+## 6. Deferred
 
-1. **Reversing a manual row.** `reverseTransfer` and `reverseLoan` set a
-   precedent (a linked reversal document, `@unique` to block double-reversal).
-   Manual rows should get the same, but it is not designed here. Decide before
-   implementing Phase 2, because the client *will* mistype an amount on day one.
-2. **Bulk migration import.** This design covers one row at a time. If the client
-   has hundreds of historical rows, a CSV import over the same
-   `postManualTransaction` entry point is the natural follow-up — deliberately
-   not designed here.
+**Bulk migration import.** This design covers one row at a time. If the client
+turns out to have hundreds of historical rows, a CSV import over the same
+`postManualTransaction` entry point is the natural follow-up. Explicitly not
+designed now.
