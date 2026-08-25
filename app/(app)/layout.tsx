@@ -6,6 +6,7 @@ import { getSidebarState } from "@/lib/nav/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { Sidebar } from "@/components/layout/sidebar";
 import { NavProvider } from "@/components/layout/nav-state";
+import { Palette } from "@/components/palette/palette";
 import { getBrandingPaths, getOrganizationName } from "@/modules/organization/service";
 import { getSettings } from "@/modules/settings/service";
 
@@ -52,20 +53,24 @@ export default async function AppLayout({
     // boundary, and NavProvider shares the sidebar's open/collapsed state
     // between the topbar controls and the sidebar itself.
     <Suspense>
-      <NavProvider initialState={sidebarState}>
-        <div className="flex min-h-0 flex-1 flex-col">
-          <Topbar
-            user={account}
-            access={access}
-            theme={theme}
-            branding={brand}
-          />
-          <div className="flex min-h-0 flex-1 overflow-hidden">
-            <Sidebar access={access} />
-            <main className="flex-1 overflow-auto p-4 sm:p-6">{children}</main>
+      {/* Outside NavProvider so ⌘K works whether or not the current module has
+          a sidebar, and so the topbar's trigger can reach the palette store. */}
+      <Palette access={access} theme={theme}>
+        <NavProvider initialState={sidebarState}>
+          <div className="flex min-h-0 flex-1 flex-col">
+            <Topbar
+              user={account}
+              access={access}
+              theme={theme}
+              branding={brand}
+            />
+            <div className="flex min-h-0 flex-1 overflow-hidden">
+              <Sidebar access={access} />
+              <main className="flex-1 overflow-auto p-4 sm:p-6">{children}</main>
+            </div>
           </div>
-        </div>
-      </NavProvider>
+        </NavProvider>
+      </Palette>
     </Suspense>
   );
 }

@@ -79,7 +79,7 @@ export type ListThirdPartiesParams = ListParams & {
  * can compute — `contains` matches the stored characters, and the stored
  * characters are exactly what differs between one clerk and the next.
  */
-async function matchPartiesByDigits(q: string | undefined): Promise<Map<string, string[]>> {
+export async function matchPartiesByDigits(q: string | undefined): Promise<Map<string, string[]>> {
   const result = new Map<string, string[]>();
   const terms = phoneSearchTerms(q);
   if (terms.length === 0) return result;

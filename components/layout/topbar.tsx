@@ -9,6 +9,7 @@ import { useI18n } from "@/components/providers/i18n-provider";
 import { LanguageToggle } from "@/components/language-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
+import { SearchTrigger } from "@/components/palette/search-trigger";
 import { useNav } from "@/components/layout/nav-state";
 import { Button } from "@/components/ui/button";
 import type { Theme } from "@/lib/theme/config";
@@ -124,9 +125,11 @@ export function Topbar({
         })}
       </nav>
 
-      {/* gap-1, not gap-2: three borderless controls at wider spacing read as
-          three loose buttons rather than one cluster. */}
+      {/* gap-1, not gap-2: at wider spacing these read as loose buttons rather
+          than one cluster. The search field leads — it is the one control here
+          people reach for by eye rather than by habit. */}
       <div className="ms-auto flex items-center gap-1">
+        <SearchTrigger />
         <ThemeToggle theme={theme} />
         <LanguageToggle />
         <UserMenu user={user} />

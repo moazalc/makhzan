@@ -937,7 +937,7 @@ export type InvoiceDetail = Omit<InvoiceRow, "lines"> & {
  * counter took down, ignoring how either side writes it. Same rule as the
  * address book (lib/search.ts), applied to a different column.
  */
-async function matchInvoicesByDigits(q: string | undefined): Promise<Map<string, string[]>> {
+export async function matchInvoicesByDigits(q: string | undefined): Promise<Map<string, string[]>> {
   const result = new Map<string, string[]>();
   const terms = phoneSearchTerms(q);
   if (terms.length === 0) return result;

@@ -65,6 +65,38 @@ const en = {
       "You don't have permission to view this page. Ask an administrator if you need access.",
     backToDashboard: "Back to dashboard",
   },
+  // The ⌘K command palette. `sections` must name every HitType in
+  // modules/search/types.ts — the palette indexes into it by type, so a missing
+  // one is a compile error rather than an untranslated heading.
+  palette: {
+    search: "Search",
+    placeholder: "Search products, invoices, parties, pages…",
+    empty: "No matches.",
+    themeLight: "Switch to light theme",
+    themeDark: "Switch to dark theme",
+    switchLanguage: "Switch to {language}",
+    sections: {
+      navigation: "Go to",
+      create: "Create",
+      shell: "Preferences",
+      product: "Products",
+      thirdParty: "Third parties",
+      invoice: "Invoices",
+      order: "Orders",
+      account: "Accounts",
+      warehouse: "Warehouses",
+      employee: "Employees",
+      expense: "Expenses",
+      loan: "Loans",
+      payslip: "Payslips",
+      transfer: "Transfers",
+      settlement: "Settlements",
+      user: "Users",
+      role: "Roles",
+      category: "Categories",
+      manufacturer: "Manufacturers",
+    },
+  },
   login: {
     heading: "Welcome back",
     subtitle: "Sign in to your account",
