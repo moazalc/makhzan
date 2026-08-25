@@ -9,6 +9,7 @@ import {
   createTransfer,
   postTransaction,
 } from "@/modules/banking/service";
+import { withRunningBalance } from "@/modules/banking/running-balance";
 import { ForbiddenError } from "@/lib/rbac/enforce";
 
 // ---------------------------------------------------------------------------
@@ -227,6 +228,38 @@ describe("cash ledger", () => {
       await expect(
         createTransfer({ fromAccountId: from.id, toAccountId: to.id, fromAmount: "10" }),
       ).rejects.toThrow(ForbiddenError);
+    });
+  });
+
+  describe("running balance", () => {
+    // Spec §3.3: the running balance needs no separate starting offset because
+    // the opening balance is itself a ledger row.
+    it("sums amountDelta to exactly the denormalized account balance", async () => {
+      const created = await createAccount(account({ openingBalance: "1000" }));
+      for (const delta of [dec(-500), dec(-300), dec(200)]) {
+        await prisma.$transaction((tx) =>
+          postTransaction(tx, { accountId: created.id, type: "ADJUSTMENT", amountDelta: delta }),
+        );
+      }
+      expect((await ledgerSum(created.id)).equals(await balanceOf(created.id))).toBe(true);
+    });
+
+    it("matches the stored balanceAfter when nothing is backdated", async () => {
+      const created = await createAccount(account({ openingBalance: "1000" }));
+      for (const delta of [dec(-500), dec(-300), dec(200)]) {
+        await prisma.$transaction((tx) =>
+          postTransaction(tx, { accountId: created.id, type: "ADJUSTMENT", amountDelta: delta }),
+        );
+      }
+      const rows = await prisma.accountTransaction.findMany({
+        where: { accountId: created.id },
+        orderBy: [{ valueDate: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+        select: { id: true, accountId: true, balanceAfter: true },
+      });
+      const withBalance = await withRunningBalance(rows);
+      for (const row of withBalance) {
+        expect(row.runningBalance.equals(row.balanceAfter)).toBe(true);
+      }
     });
   });
 });
