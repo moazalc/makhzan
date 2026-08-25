@@ -97,9 +97,59 @@ export function ManualTxnDialog({
   canManualEntry: boolean;
   canAdjust: boolean;
 }) {
+  const t = useDict().banking.manual;
+  const [open, setOpen] = useState(false);
+  // Remounts the form on every open. `useActionState` holds its state as long as
+  // its component is mounted, and this wrapper never unmounts — so without the
+  // key the previous attempt leaks into the next: a stale error banner on
+  // reopen, and two consecutive successes leaving `state.ok` at `true` so the
+  // second neither toasts nor closes.
+  const [runId, setRunId] = useState(0);
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setRunId((n) => n + 1);
+      }}
+    >
+      <DialogTrigger render={<Button size="sm" variant="outline" />}>
+        <Plus />
+        {t.trigger}
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t.title}</DialogTitle>
+        </DialogHeader>
+        <ManualTxnForm
+          key={runId}
+          accountId={accountId}
+          counterparties={counterparties}
+          canManualEntry={canManualEntry}
+          canAdjust={canAdjust}
+          onDone={() => setOpen(false)}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ManualTxnForm({
+  accountId,
+  counterparties,
+  canManualEntry,
+  canAdjust,
+  onDone,
+}: {
+  accountId: string;
+  counterparties: CounterpartyOption[];
+  canManualEntry: boolean;
+  canAdjust: boolean;
+  onDone: () => void;
+}) {
   const dict = useDict();
   const t = dict.banking.manual;
-  const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<Kind>(canManualEntry ? "OPENING" : "ADJUSTMENT");
   const [partyId, setPartyId] = useState("");
   // Cached WITH the inputs it was fetched for, so a stale answer is discarded by
@@ -114,11 +164,10 @@ export function ManualTxnDialog({
   useEffect(() => {
     if (state.ok && !handled.current) {
       handled.current = true;
-      setOpen(false);
+      onDone();
       toast.success(t.success);
     }
-    if (!state.ok) handled.current = false;
-  }, [state.ok, t.success]);
+  }, [state.ok, t.success, onDone]);
 
   const settleKind = kind === "RECEIVE" || kind === "PAY" ? kind : null;
   const settleKey = settleKind && partyId ? `${accountId}|${partyId}|${settleKind}` : null;
@@ -157,17 +206,7 @@ export function ManualTxnDialog({
   const needsParty = kind === "RECEIVE" || kind === "PAY";
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button size="sm" variant="outline" />}>
-        <Plus />
-        {t.trigger}
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t.title}</DialogTitle>
-        </DialogHeader>
-
-        <form action={formAction} className="space-y-4">
+    <form action={formAction} className="space-y-4">
           <input type="hidden" name="accountId" value={accountId} />
           {err("_form") && (
             <ErrorBanner>
@@ -281,8 +320,6 @@ export function ManualTxnDialog({
               {t.submit}
             </Button>
           </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    </form>
   );
 }

@@ -1343,6 +1343,7 @@ const en = {
       badge: "Manual",
       partyTrigger: "Set opening balance",
       partyTitle: "Opening balance",
+      partyOnce: "One opening balance per counterparty, per currency, per direction. To change one already set, reverse it from the statement first.",
       partySuccess: "Opening balance recorded.",
       currency: "Currency",
       direction: "Direction",
