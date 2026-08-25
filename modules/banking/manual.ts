@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { BankError, postCreditEntry, postTransaction } from "./service";
-import type { ManualTxnInput, PartyOpeningInput } from "./schema";
+import type { ManualTxnInput, PartyOpeningInput, ReversalInput } from "./schema";
 
 // ---------------------------------------------------------------------------
 // Manual ledger entries (spec §4).
@@ -163,9 +163,15 @@ export async function postManualTransaction(input: ManualTxnInput) {
       if (live > 0) throw new BankError("OPENING_EXISTS");
 
       // A starting balance that lands in the middle of the ledger is not a
-      // starting balance. Checked against the earliest row the account has.
+      // starting balance. Checked against the earliest LIVE row — same
+      // "neither reversed nor a reversal" predicate as the uniqueness count
+      // above, and for the same reason (spec §4.9.9): after reversing a wrong
+      // opening balance the pair still sits in the ledger, dated earlier than
+      // the correction that replaces it. Counting them here would make the
+      // corrected balance permanently unpostable, which is precisely the
+      // outcome §4.9.9 exists to prevent.
       const earliest = await tx.accountTransaction.findFirst({
-        where: { accountId: account.id },
+        where: { accountId: account.id, reversalOfId: null, reversedBy: { is: null } },
         orderBy: { valueDate: "asc" },
         select: { valueDate: true },
       });
@@ -286,8 +292,10 @@ export async function postPartyOpeningBalance(input: PartyOpeningInput) {
     });
     if (live > 0) throw new BankError("OPENING_EXISTS");
 
+    // Earliest LIVE entry only — same reasoning as the cash side (§4.9.9): a
+    // reversed opening and its reversal must not block the correction.
     const earliest = await tx.creditEntry.findFirst({
-      where: scope,
+      where: { ...scope, reversalOfId: null, reversedBy: { is: null } },
       orderBy: { valueDate: "asc" },
       select: { valueDate: true },
     });
@@ -306,6 +314,189 @@ export async function postPartyOpeningBalance(input: PartyOpeningInput) {
       valueDate,
       description: input.note ?? "Opening balance",
       userId: user?.id ?? null,
+    });
+  });
+}
+
+// --- §4.9 Reversal ----------------------------------------------------------
+//
+// The client will mistype an amount on day one. Append-only means the fix is a
+// new row that undoes the old one, never an edit and never a delete.
+//
+// Both existing reversals in this codebase hang off a HEADER document —
+// reverseTransfer reverses an AccountTransfer, reverseLoan reverses a Loan. A
+// manual entry has no header, so the link lives on the ledger rows themselves.
+// The cash/credit pairing needs no new correlation id: CreditEntry.cashTxnId
+// already links a credit entry to the cash transaction that funded it.
+
+/**
+ * `allowNegative` as the ORIGINAL was posted with it (spec §4.9.5).
+ *
+ * Only OPENING rows are written with the guard bypassed, so the flag is
+ * recoverable from the type rather than needing a column. The consequence is
+ * deliberate on both sides: reversing a receipt whose cash has since been spent
+ * is blocked, exactly as `reverseLoan` can be blocked on a borrowed reversal,
+ * while a mistyped starting balance stays undoable.
+ */
+const inheritsAllowNegative = (type: string) => type === "OPENING";
+
+/** Today by default; never before the original (spec §4.9.6). */
+function reversalDate(input: ReversalInput, originalValueDate: Date): Date {
+  const chosen = valueDateOf(input.date) ?? new Date();
+  if (chosen < originalValueDate) throw new BankError("REVERSAL_BEFORE_ORIGINAL");
+  return chosen;
+}
+
+/**
+ * Undo one manual cash row, taking its credit leg with it.
+ *
+ * The reversing row keeps the original's `type`. This diverges from reverseLoan,
+ * which posts ADJUSTMENT, and the divergence is a correctness requirement rather
+ * than a preference: §4.7 excludes ADJUSTMENT from reporting, so re-typing a
+ * reversed SETTLEMENT would leave the original counted and its reversal filtered
+ * out — the report would DOUBLE-COUNT the thing being undone. Keeping the type
+ * means every reporting filter nets the pair without knowing reversals exist.
+ * reverseLoan had no reversalOfId to lean on; these rows have the link.
+ */
+export async function reverseManualTransaction(txnId: string, input: ReversalInput) {
+  const original = await prisma.accountTransaction.findUnique({
+    where: { id: txnId },
+    select: {
+      id: true,
+      accountId: true,
+      type: true,
+      amountDelta: true,
+      counterpartyId: true,
+      sourceType: true,
+      valueDate: true,
+      reversalOfId: true,
+      reversedBy: { select: { id: true } },
+      creditSettlements: {
+        select: {
+          id: true,
+          counterpartyId: true,
+          currency: true,
+          direction: true,
+          type: true,
+          amountDelta: true,
+          reversalOfId: true,
+          reversedBy: { select: { id: true } },
+        },
+      },
+    },
+  });
+  if (!original) throw new BankError("TXN_NOT_FOUND");
+
+  // Derived from the row being reversed, so reversal is never a way around the
+  // permission that created it (spec §4.9.8).
+  await enforce(original.type === "ADJUSTMENT" ? "banking:adjust" : "banking:manual-entry");
+
+  // Not a general undo button for the ledger: invoice payments, transfers and
+  // salaries have their own reversal paths, with their own document bookkeeping.
+  if (original.sourceType !== "MANUAL") throw new BankError("NOT_MANUAL");
+  if (original.reversedBy) throw new BankError("ALREADY_REVERSED");
+  if (original.reversalOfId) throw new BankError("IS_REVERSAL");
+
+  const valueDate = reversalDate(input, original.valueDate);
+  const user = await getCurrentUser();
+  const userId = user?.id ?? null;
+
+  return prisma.$transaction(async (tx) => {
+    const reversal = await postTransaction(tx, {
+      accountId: original.accountId,
+      type: original.type,
+      amountDelta: original.amountDelta.negated(),
+      counterpartyId: original.counterpartyId,
+      sourceType: "MANUAL",
+      valueDate,
+      description: input.reason,
+      userId,
+      allowNegative: inheritsAllowNegative(original.type),
+    });
+    await tx.accountTransaction.update({
+      where: { id: reversal.id },
+      data: { reversalOfId: original.id },
+    });
+
+    for (const entry of original.creditSettlements) {
+      if (entry.reversedBy || entry.reversalOfId) continue;
+      const posted = await postCreditEntry(tx, {
+        counterpartyId: entry.counterpartyId,
+        currency: entry.currency,
+        direction: entry.direction,
+        type: entry.type,
+        amountDelta: entry.amountDelta.negated(),
+        // Pointing at the NEW cash row, so the reversed pair is as discoverable
+        // as the original pair was.
+        cashTxnId: reversal.id,
+        sourceType: "MANUAL",
+        valueDate,
+        description: input.reason,
+        userId,
+        allowNegative: inheritsAllowNegative(entry.type),
+      });
+      await tx.creditEntry.update({
+        where: { id: posted.id },
+        data: { reversalOfId: entry.id },
+      });
+    }
+
+    return tx.accountTransaction.findUniqueOrThrow({ where: { id: reversal.id } });
+  });
+}
+
+/**
+ * Undo a STANDALONE manual credit entry — in practice, a party opening balance.
+ *
+ * An entry carrying a `cashTxnId` is refused: reversing one leg alone would
+ * desync the two ledgers. Reverse the cash row instead; it takes the credit leg
+ * with it.
+ */
+export async function reverseCreditEntry(entryId: string, input: ReversalInput) {
+  const original = await prisma.creditEntry.findUnique({
+    where: { id: entryId },
+    select: {
+      id: true,
+      counterpartyId: true,
+      currency: true,
+      direction: true,
+      type: true,
+      amountDelta: true,
+      cashTxnId: true,
+      sourceType: true,
+      valueDate: true,
+      reversalOfId: true,
+      reversedBy: { select: { id: true } },
+    },
+  });
+  if (!original) throw new BankError("ENTRY_NOT_FOUND");
+
+  await enforce(original.type === "ADJUSTMENT" ? "banking:adjust" : "banking:manual-entry");
+
+  if (original.sourceType !== "MANUAL") throw new BankError("NOT_MANUAL");
+  if (original.cashTxnId) throw new BankError("REVERSE_VIA_CASH");
+  if (original.reversedBy) throw new BankError("ALREADY_REVERSED");
+  if (original.reversalOfId) throw new BankError("IS_REVERSAL");
+
+  const valueDate = reversalDate(input, original.valueDate);
+  const user = await getCurrentUser();
+
+  return prisma.$transaction(async (tx) => {
+    const posted = await postCreditEntry(tx, {
+      counterpartyId: original.counterpartyId,
+      currency: original.currency,
+      direction: original.direction,
+      type: original.type,
+      amountDelta: original.amountDelta.negated(),
+      sourceType: "MANUAL",
+      valueDate,
+      description: input.reason,
+      userId: user?.id ?? null,
+      allowNegative: inheritsAllowNegative(original.type),
+    });
+    return tx.creditEntry.update({
+      where: { id: posted.id },
+      data: { reversalOfId: original.id },
     });
   });
 }
