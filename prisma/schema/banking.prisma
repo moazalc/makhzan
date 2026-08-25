@@ -135,7 +135,20 @@ model AccountTransaction {
   ref String? @unique
 
   amountDelta  Decimal @db.Decimal(16, 2) // signed: + into the account, - out
-  balanceAfter Decimal @db.Decimal(16, 2) // running balance after this row
+  // The account's denormalized balance at the moment this row was INSERTED.
+  //
+  // NOT the statement balance, and NOT displayed. `postTransaction` computes it
+  // from the live `BankAccount.balance`, so it is a running balance in insertion
+  // order — while the ledger is read in `valueDate` order. The two coincide only
+  // while nothing is backdated. `modules/third-parties/statement.ts` refuses
+  // `CreditEntry.balanceAfter` for exactly this reason; the cash ledger does the
+  // same, and computes its balance at read time in
+  // `modules/banking/running-balance.ts`.
+  //
+  // Kept, not dropped: it is a truthful record of what the cached balance was
+  // when the row was written, which makes it the way to detect drift between the
+  // ledger and `BankAccount.balance`.
+  balanceAfter Decimal @db.Decimal(16, 2)
 
   // What this movement was worth in BASE currency on the day it happened, and
   // the rate that made it so — both FROZEN (Phase 3.5). `amountDeltaBase` is
