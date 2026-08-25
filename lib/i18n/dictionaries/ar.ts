@@ -483,6 +483,8 @@ const ar: Dictionary = {
         valueIn: "القيمة بـ",
       },
       entryType: {
+        OPENING: "رصيد أول المدة",
+
         LOAN_GIVEN: "قرض ممنوح",
         LOAN_REPAID: "سداد قرض",
         ACCRUED: "استحقاق",
@@ -1241,6 +1243,8 @@ const ar: Dictionary = {
     },
     tabs: { transactions: "الحركات", credit: "الآجل" },
     creditEntryType: {
+      OPENING: "رصيد أول المدة",
+
       LOAN_GIVEN: "قرض ممنوح",
       LOAN_REPAID: "سداد قرض",
       ACCRUED: "مستحق",

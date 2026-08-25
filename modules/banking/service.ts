@@ -66,7 +66,17 @@ export class BankError extends Error {
       | "PARTY_NOT_FOUND"
       | "INVALID_AMOUNT"
       | "SETTLEMENT_NO_OP"
-      | "SETTLEMENT_UNBALANCED",
+      | "SETTLEMENT_UNBALANCED"
+      // --- manual ledger entries (manual.ts) ---
+      | "TXN_NOT_FOUND"
+      | "ENTRY_NOT_FOUND"
+      | "OPENING_EXISTS"
+      | "OPENING_TOO_LATE"
+      | "INVOICE_BACKED"
+      | "NOT_MANUAL"
+      | "IS_REVERSAL"
+      | "REVERSE_VIA_CASH"
+      | "REVERSAL_BEFORE_ORIGINAL",
   ) {
     super(code);
     this.name = "BankError";

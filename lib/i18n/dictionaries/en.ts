@@ -499,6 +499,8 @@ const en = {
         valueIn: "Value in",
       },
       entryType: {
+        OPENING: "Opening balance",
+
         LOAN_GIVEN: "Loan given",
         LOAN_REPAID: "Loan repaid",
         ACCRUED: "Accrued",
@@ -1265,6 +1267,8 @@ const en = {
     actions: { open: "Open", back: "Back", edit: "Edit", archive: "Archive", restore: "Restore" },
     tabs: { transactions: "Transactions", credit: "Credit (الآجل)" },
     creditEntryType: {
+      OPENING: "Opening balance",
+
       LOAN_GIVEN: "Loan given",
       LOAN_REPAID: "Loan repaid",
       ACCRUED: "Accrued",
