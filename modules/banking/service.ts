@@ -34,6 +34,7 @@ import type {
   LoanRepaymentInput,
 } from "./schema";
 import { contains, searchWhere } from "@/lib/search";
+import { withRunningBalance } from "./running-balance";
 
 // Domain error with a short CODE the action layer maps to a localized message,
 // mirroring warehouses' StockError.
@@ -65,7 +66,18 @@ export class BankError extends Error {
       | "PARTY_NOT_FOUND"
       | "INVALID_AMOUNT"
       | "SETTLEMENT_NO_OP"
-      | "SETTLEMENT_UNBALANCED",
+      | "SETTLEMENT_UNBALANCED"
+      // --- manual ledger entries (manual.ts) ---
+      | "TXN_NOT_FOUND"
+      | "ENTRY_NOT_FOUND"
+      | "OPENING_EXISTS"
+      | "OPENING_TOO_LATE"
+      | "FUTURE_DATE"
+      | "INVOICE_BACKED"
+      | "NOT_MANUAL"
+      | "IS_REVERSAL"
+      | "REVERSE_VIA_CASH"
+      | "REVERSAL_BEFORE_ORIGINAL",
   ) {
     super(code);
     this.name = "BankError";
@@ -74,7 +86,9 @@ export class BankError extends Error {
 
 // Sort allowlists (architecture §8).
 export const ACCOUNT_SORTABLE = ["ref", "name", "balance", "createdAt"] as const;
-export const TXN_SORTABLE = ["createdAt"] as const;
+// valueDate, not createdAt: the table shows the value date and carries a running
+// balance, and a running balance is only meaningful in ONE ordering (spec §3.4).
+export const TXN_SORTABLE = ["valueDate"] as const;
 export const TRANSFER_SORTABLE = ["ref", "createdAt"] as const;
 export const EXPENSE_SORTABLE = ["ref", "amount", "date", "createdAt"] as const;
 export const EMPLOYEE_SORTABLE = ["ref", "name", "baseSalary", "createdAt"] as const;
@@ -103,6 +117,12 @@ export type PostTxnArgs = {
   description?: string | null;
   userId?: string | null;
   allowNegative?: boolean; // OPENING may set any starting balance
+  /**
+   * The row this one reverses (spec §4.9). Set here rather than by a follow-up
+   * UPDATE so the ledger table is never written twice — which is what makes
+   * "nothing ever updates a posted row" a property you can grep for.
+   */
+  reversalOfId?: string | null;
   /**
    * The rate INTO base to freeze on the row (Phase 3.5). Pass it when the caller
    * already agreed one — a cross-currency payment, a manual-rate transfer — so
@@ -171,6 +191,7 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
       valueDate: args.valueDate ?? undefined,
       description: args.description ?? null,
       userId: args.userId ?? null,
+      reversalOfId: args.reversalOfId ?? null,
     },
   });
 }
@@ -194,6 +215,8 @@ export type PostCreditArgs = {
   allowNegative?: boolean;
   /** Rate INTO base to freeze on the row; the day's rate when omitted. */
   exchangeRate?: Prisma.Decimal | null;
+  /** The entry this one reverses — see the note on PostTxnArgs.reversalOfId. */
+  reversalOfId?: string | null;
 };
 
 // Move a counterparty's obligation balance and append the immutable آجل row. An
@@ -252,6 +275,7 @@ export async function postCreditEntry(
       valueDate: args.valueDate ?? undefined,
       description: args.description ?? null,
       userId: args.userId ?? null,
+      reversalOfId: args.reversalOfId ?? null,
     },
   });
 }
@@ -432,15 +456,26 @@ function toAccountData(input: BankAccountInput) {
 const txnInclude = {
   account: { select: { id: true, ref: true, name: true, currency: true } },
   counterparty: { select: { id: true, code: true, name: true } },
+  // Both sides of a reversed pair have to be visibly marked or the ledger reads
+  // as duplicate entries (spec §4.9.10). Same include pattern as getTransfer.
+  reversalOf: { select: { id: true, ref: true } },
+  reversedBy: { select: { id: true, ref: true } },
 } satisfies Prisma.AccountTransactionInclude;
 
 export type TransactionRow = Prisma.AccountTransactionGetPayload<{
   include: typeof txnInclude;
 }>;
 
+/**
+ * A ledger row as the UI sees it: the stored row plus the running balance
+ * computed at read time (see modules/banking/running-balance.ts). The balance
+ * column renders `runningBalance`; `balanceAfter` is not read by any UI.
+ */
+export type LedgerRow = TransactionRow & { runningBalance: Prisma.Decimal };
+
 export async function listTransactions(
   params: ListParams & { accountId?: string; type?: AccountTxnType },
-) {
+): Promise<{ rows: LedgerRow[]; total: number }> {
   await enforce("banking:read");
   const where: Prisma.AccountTransactionWhereInput = {};
   if (params.accountId) where.accountId = params.accountId;
@@ -453,17 +488,24 @@ export async function listTransactions(
     { counterparty: { name: contains(t) } },
   ]);
   if (search) where.AND = search.AND;
+
+  // TXN_SORTABLE allows only valueDate, so the direction is the only free
+  // variable. createdAt then id break ties: two rows dated the same day must
+  // have a deterministic order or the balance column flickers between loads.
+  const dir = params.sort?.dir ?? "desc";
+
   const [rows, total] = await Promise.all([
     prisma.accountTransaction.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ valueDate: dir }, { createdAt: dir }, { id: dir }],
       skip: offset(params),
       take: params.pageSize,
       include: txnInclude,
     }),
     prisma.accountTransaction.count({ where }),
   ]);
-  return { rows, total };
+
+  return { rows: await withRunningBalance(rows), total };
 }
 
 // All cash-ledger rows a single domain doc generated (its payments/legs), for
@@ -1814,6 +1856,11 @@ export async function listAccountsBelowThreshold(take = 6) {
  * Transfers between our own accounts are excluded: money moving from the safe
  * to the till is not income and not expenditure, and counting both legs would
  * inflate each side by the same amount and make the net look honest.
+ *
+ * Opening balances and adjustments are excluded for a different reason: they are
+ * assertions, not events. See spec §4.7 — and note that a reversal keeps its
+ * original's type precisely so that a reversed row and its reversal net here
+ * without this function knowing reversals exist.
  */
 export async function getCashFlowThisMonth() {
   await enforce("banking:read");
@@ -1825,7 +1872,15 @@ export async function getCashFlowThisMonth() {
     by: ["type"],
     where: {
       valueDate: { gte: from },
-      type: { notIn: ["TRANSFER_IN", "TRANSFER_OUT", "OPENING"] },
+      // Transfers between our own accounts are not income or expenditure.
+      // OPENING and ADJUSTMENT move a balance but are ASSERTIONS rather than
+      // events — a starting position carried in from before go-live, and a
+      // correction with no document behind it. Counting either as a flow would
+      // report a number nobody earned or spent (spec §4.7).
+      //
+      // MANUAL_IN / MANUAL_OUT are deliberately NOT excluded: that is real cash
+      // that really moved, just recorded by hand.
+      type: { notIn: ["TRANSFER_IN", "TRANSFER_OUT", "OPENING", "ADJUSTMENT"] },
       account: { status: "ACTIVE" },
     },
     _sum: { amountDeltaBase: true },

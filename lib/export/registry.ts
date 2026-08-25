@@ -75,7 +75,7 @@ import {
   EXPENSE_SORTABLE,
   LOAN_SORTABLE,
   PAYSLIP_SORTABLE,
-  type TransactionRow,
+  type LedgerRow,
   type CreditEntryRow,
   type ExpenseRow,
   type LoanRow,
@@ -348,10 +348,10 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     permission: "banking:read",
     title: { en: "Account transactions", ar: "حركات الحساب" },
     sortable: TXN_SORTABLE,
-    defaultSort: { field: "createdAt", dir: "desc" },
+    defaultSort: { field: "valueDate", dir: "desc" },
     columns: () => [
       ...transactionColumns({ showAccount: true }),
-      exportOnlyColumn<TransactionRow>({
+      exportOnlyColumn<LedgerRow>({
         id: "currency",
         header: CURRENCY,
         exportValue: (row) => row.account.currency,

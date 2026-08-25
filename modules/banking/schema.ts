@@ -392,3 +392,101 @@ export function loanRepaymentFormToRaw(fd: FormData) {
     note: str(fd, "note"),
   };
 }
+
+// --- Manual ledger entries (spec §4) ----------------------------------------
+//
+// The first field is a REQUIRED discriminator and the rest of the form follows
+// from it. That is the whole design: a manual row must declare what kind of
+// thing it is, so nothing arrives as a free-form amount that reporting then has
+// to guess about.
+//
+// `amount` is always a positive magnitude and the SIGN comes from a separate
+// select, because the shared `money` helper rejects negatives and because
+// "money out, 500" is a safer thing to type than "-500".
+
+const manualSign = z.enum(["in", "out"], { message: "REQUIRED" });
+
+const manualBase = {
+  accountId: z.string().min(1, { message: "REQUIRED" }),
+  amount: money,
+  date: text.optional(),
+  note: text.optional(),
+};
+
+export const manualTxnInputSchema = z.discriminatedUnion("kind", [
+  // رصيد أول المدة. Must be dated on or before the account's earliest row, and
+  // there may be only one live one per account — both enforced against the
+  // LEDGER in manual.ts, not here: the form cannot see other rows.
+  z.object({ kind: z.literal("OPENING"), sign: manualSign, ...manualBase }),
+  // Money in, settling a RECEIVABLE. The credit leg is posted atomically with
+  // the cash leg — the two sides can never be typed independently.
+  z.object({
+    kind: z.literal("RECEIVE"),
+    counterpartyId: z.string().min(1, { message: "REQUIRED" }),
+    ...manualBase,
+  }),
+  // Money out, settling a PAYABLE.
+  z.object({
+    kind: z.literal("PAY"),
+    counterpartyId: z.string().min(1, { message: "REQUIRED" }),
+    ...manualBase,
+  }),
+  // تسوية. A reason is required and non-blank: it is the row's entire audit
+  // value, and an adjustment is excluded from reporting precisely because it is
+  // an assertion rather than a document.
+  z.object({
+    kind: z.literal("ADJUSTMENT"),
+    sign: manualSign,
+    reason: z.string().trim().min(1, { message: "REQUIRED" }),
+    ...manualBase,
+  }),
+]);
+export type ManualTxnInput = z.infer<typeof manualTxnInputSchema>;
+
+export function manualTxnFormToRaw(formData: FormData) {
+  return {
+    kind: formData.get("kind"),
+    accountId: formData.get("accountId"),
+    counterpartyId: formData.get("counterpartyId"),
+    sign: formData.get("sign"),
+    amount: formData.get("amount"),
+    reason: formData.get("reason"),
+    date: formData.get("date"),
+    note: formData.get("note"),
+  };
+}
+
+// A party's starting position. No cash moves, so it has no business on a bank
+// account screen — it lives on the third-party page and posts one CreditEntry.
+export const partyOpeningInputSchema = z.object({
+  counterpartyId: z.string().min(1, { message: "REQUIRED" }),
+  currency,
+  direction,
+  amount: money,
+  date: text.optional(),
+  note: text.optional(),
+});
+export type PartyOpeningInput = z.infer<typeof partyOpeningInputSchema>;
+
+export function partyOpeningFormToRaw(formData: FormData) {
+  return {
+    counterpartyId: formData.get("counterpartyId"),
+    currency: formData.get("currency"),
+    direction: formData.get("direction"),
+    amount: formData.get("amount"),
+    date: formData.get("date"),
+    note: formData.get("note"),
+  };
+}
+
+// Undoing a manual row. The reason is the reversal's entire audit value; the
+// date defaults to today and may never precede the original (spec §4.9.6).
+export const reversalInputSchema = z.object({
+  reason: z.string().trim().min(1, { message: "REQUIRED" }),
+  date: text.optional(),
+});
+export type ReversalInput = z.infer<typeof reversalInputSchema>;
+
+export function reversalFormToRaw(formData: FormData) {
+  return { reason: formData.get("reason"), date: formData.get("date") };
+}

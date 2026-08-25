@@ -31,6 +31,12 @@ import {
   loanFormToRaw,
   loanRepaymentInputSchema,
   loanRepaymentFormToRaw,
+  manualTxnInputSchema,
+  manualTxnFormToRaw,
+  partyOpeningInputSchema,
+  partyOpeningFormToRaw,
+  reversalInputSchema,
+  reversalFormToRaw,
 } from "./schema";
 import {
   createAccount,
@@ -58,6 +64,14 @@ import {
   BankError,
 } from "./service";
 import { createPartySettlement } from "./settlements";
+import {
+  getSettleableAmount,
+  postManualTransaction,
+  postPartyOpeningBalance,
+  reverseCreditEntry,
+  reverseManualTransaction,
+} from "./manual";
+import { getAccountById } from "./queries";
 
 export type FormState = { errors?: Record<string, string[]> };
 // Dialog ops return `ok` so the client can close + toast. `created` carries the
@@ -535,4 +549,177 @@ export async function reverseLoanAction(id: string): Promise<void> {
   revalidatePath("/banking/loans");
   revalidatePath(`/banking/loans/${id}`);
   redirect(`/banking/loans/${id}`);
+}
+
+// --- Manual ledger entries (spec §4) ----------------------------------------
+//
+// All four return DialogFormState: every one of these is typed in a dialog that
+// closes on success, and a BankError code is surfaced as a form-level message
+// the dialog localizes through dict.banking.errors.
+
+/** DialogFormState plus the open invoices that blocked a manual settlement. */
+export type ManualFormState = DialogFormState & {
+  blockedBy?: { id: string; label: string }[];
+};
+
+export async function postManualTransactionAction(
+  _prev: ManualFormState,
+  formData: FormData,
+): Promise<ManualFormState> {
+  const parsed = manualTxnInputSchema.safeParse(manualTxnFormToRaw(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  let accountId: string;
+  try {
+    const txn = await postManualTransaction(parsed.data);
+    accountId = txn.accountId;
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof BankError) {
+      // Name what is holding the debt, so the message is actionable rather than
+      // merely correct (spec §4.4). Best-effort: a failure to enumerate must not
+      // replace the real error with a different one.
+      if (
+        error.code === "INVOICE_BACKED" &&
+        (parsed.data.kind === "RECEIVE" || parsed.data.kind === "PAY")
+      ) {
+        try {
+          const account = await getAccountById(parsed.data.accountId);
+          if (account) {
+            const { invoices } = await getSettleableAmount({
+              counterpartyId: parsed.data.counterpartyId,
+              currency: account.currency,
+              direction: parsed.data.kind === "RECEIVE" ? "RECEIVABLE" : "PAYABLE",
+            });
+            return {
+              errors: { _form: [error.code] },
+              blockedBy: invoices.map((i) => ({ id: i.id, label: i.label })),
+            };
+          }
+        } catch {
+          // fall through to the plain code
+        }
+      }
+      return { errors: { _form: [error.code] } };
+    }
+    throw error;
+  }
+
+  revalidatePath(`/banking/${accountId}`);
+  revalidatePath("/banking");
+  // A receipt or payment moves the COUNTERPARTY's balance too, and their page is
+  // where you go to check it. Without this the party's statement and summary
+  // serve a cached render taken before the settlement, so the debt still reads
+  // as outstanding on the one screen built to answer that question.
+  if (parsed.data.kind === "RECEIVE" || parsed.data.kind === "PAY") {
+    revalidatePath(`/third-parties/${parsed.data.counterpartyId}`);
+  }
+  return { ok: true };
+}
+
+export async function postPartyOpeningAction(
+  _prev: DialogFormState,
+  formData: FormData,
+): Promise<DialogFormState> {
+  const parsed = partyOpeningInputSchema.safeParse(partyOpeningFormToRaw(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    await postPartyOpeningBalance(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath(`/third-parties/${parsed.data.counterpartyId}`);
+  return { ok: true };
+}
+
+export async function reverseTransactionAction(
+  txnId: string,
+  _prev: DialogFormState,
+  formData: FormData,
+): Promise<DialogFormState> {
+  const parsed = reversalInputSchema.safeParse(reversalFormToRaw(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  let accountId: string;
+  let counterpartyId: string | null;
+  try {
+    const reversal = await reverseManualTransaction(txnId, parsed.data);
+    accountId = reversal.accountId;
+    counterpartyId = reversal.counterpartyId;
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath(`/banking/${accountId}`);
+  revalidatePath("/banking");
+  // Reversing a receipt puts the counterparty's debt back, so their page is
+  // stale for exactly the same reason as above.
+  if (counterpartyId) revalidatePath(`/third-parties/${counterpartyId}`);
+  return { ok: true };
+}
+
+export async function reverseCreditEntryAction(
+  entryId: string,
+  _prev: DialogFormState,
+  formData: FormData,
+): Promise<DialogFormState> {
+  const parsed = reversalInputSchema.safeParse(reversalFormToRaw(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  let counterpartyId: string;
+  try {
+    const reversal = await reverseCreditEntry(entryId, parsed.data);
+    counterpartyId = reversal.counterpartyId;
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath(`/third-parties/${counterpartyId}`);
+  return { ok: true };
+}
+
+/**
+ * How much of a party's debt the manual dialog may settle, for the live hint.
+ *
+ * A read behind a server action rather than a page prop: the answer depends on
+ * the counterparty and the kind, both of which are chosen inside the dialog.
+ * The cap it reports is a COURTESY — postManualTransaction re-checks it (§4.4).
+ */
+export async function getSettleableAction(input: {
+  accountId: string;
+  counterpartyId: string;
+  kind: "RECEIVE" | "PAY";
+}): Promise<{
+  outstanding: string;
+  settleable: string;
+  currency: string;
+  invoices: { id: string; label: string }[];
+} | null> {
+  try {
+    const account = await getAccountById(input.accountId);
+    if (!account) return null;
+    const result = await getSettleableAmount({
+      counterpartyId: input.counterpartyId,
+      currency: account.currency,
+      direction: input.kind === "RECEIVE" ? "RECEIVABLE" : "PAYABLE",
+    });
+    return {
+      outstanding: result.outstanding.toString(),
+      settleable: result.settleable.toString(),
+      currency: account.currency,
+      invoices: result.invoices.map((i) => ({ id: i.id, label: i.label })),
+    };
+  } catch {
+    // A hint that cannot be computed is simply not shown. It must never be the
+    // reason a form stops working.
+    return null;
+  }
 }

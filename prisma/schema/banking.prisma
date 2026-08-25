@@ -110,6 +110,8 @@ enum AccountTxnType {
   LOAN_OUT // money I lent / disbursed
   LOAN_IN // loan repayment / money coming back
   ADJUSTMENT // manual correction
+  MANUAL_IN // hand-recorded receipt from a counterparty, no document behind it
+  MANUAL_OUT // hand-recorded payment to a counterparty, no document behind it
   INVOICE_PAYMENT_IN // customer paid a sales invoice (money in)
   INVOICE_PAYMENT_OUT // paid a vendor invoice (money out) — vendor pass
   LANDED_COST // paid freight/customs/clearing on a shipment (money out)
@@ -135,7 +137,20 @@ model AccountTransaction {
   ref String? @unique
 
   amountDelta  Decimal @db.Decimal(16, 2) // signed: + into the account, - out
-  balanceAfter Decimal @db.Decimal(16, 2) // running balance after this row
+  // The account's denormalized balance at the moment this row was INSERTED.
+  //
+  // NOT the statement balance, and NOT displayed. `postTransaction` computes it
+  // from the live `BankAccount.balance`, so it is a running balance in insertion
+  // order — while the ledger is read in `valueDate` order. The two coincide only
+  // while nothing is backdated. `modules/third-parties/statement.ts` refuses
+  // `CreditEntry.balanceAfter` for exactly this reason; the cash ledger does the
+  // same, and computes its balance at read time in
+  // `modules/banking/running-balance.ts`.
+  //
+  // Kept, not dropped: it is a truthful record of what the cached balance was
+  // when the row was written, which makes it the way to detect drift between the
+  // ledger and `BankAccount.balance`.
+  balanceAfter Decimal @db.Decimal(16, 2)
 
   // What this movement was worth in BASE currency on the day it happened, and
   // the rate that made it so — both FROZEN (Phase 3.5). `amountDeltaBase` is
@@ -153,6 +168,19 @@ model AccountTransaction {
   // one leg of an inter-account transfer points back at its header
   transferId String?
   transfer   AccountTransfer? @relation(fields: [transferId], references: [id], onDelete: SetNull)
+
+  // A reversal is a NEW row that undoes an earlier one. The pointer lives on the
+  // new row; the original is never touched, so the ledger stays append-only and
+  // "has this been reversed?" is answered by the back-relation rather than by a
+  // mutated flag. @unique is what blocks reversing the same row twice, exactly
+  // as it does on AccountTransfer.
+  //
+  // The link lives here rather than on a header document because a manual entry
+  // has no header — it is one AccountTransaction, sometimes paired with one
+  // CreditEntry via CreditEntry.cashTxnId.
+  reversalOfId String?             @unique
+  reversalOf   AccountTransaction? @relation("TxnReversal", fields: [reversalOfId], references: [id], onDelete: SetNull)
+  reversedBy   AccountTransaction? @relation("TxnReversal")
 
   // credit-ledger entries this cash txn settled (powers the per-account آجل tab)
   creditSettlements CreditEntry[] @relation("CreditSettlement")
@@ -236,6 +264,7 @@ model CreditBalance {
 }
 
 enum CreditEntryType {
+  OPENING // رصيد أول المدة — a starting position carried in from before go-live
   LOAN_GIVEN // principal I lent → RECEIVABLE up
   LOAN_REPAID // repayment received → RECEIVABLE down
   ACCRUED // obligation incurred with no cash yet (e.g. expense on credit)
@@ -266,6 +295,14 @@ model CreditEntry {
   // when this entry was matched by a cash movement, the settling transaction
   cashTxnId String?
   cashTxn   AccountTransaction? @relation("CreditSettlement", fields: [cashTxnId], references: [id], onDelete: SetNull)
+
+  // Same contract as AccountTransaction.reversalOfId. An entry carrying a
+  // cashTxnId is never reversed on its own — reversing one leg would desync the
+  // two ledgers; the cash row's reversal takes the credit leg with it. Only a
+  // standalone party OPENING entry is directly reversible.
+  reversalOfId String?      @unique
+  reversalOf   CreditEntry? @relation("CreditReversal", fields: [reversalOfId], references: [id], onDelete: SetNull)
+  reversedBy   CreditEntry? @relation("CreditReversal")
 
   // loose link to the originating domain doc (Loan / future Invoice)
   sourceType String? // "LOAN" | "EXPENSE" | "INVOICE" | "MANUAL"

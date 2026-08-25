@@ -9,6 +9,12 @@ import type { TransactionRow } from "../service";
 // The cash-ledger rows a single doc (expense/loan/transfer) generated, shown on
 // its detail page. A plain table — these lists are short — reusing the same
 // type labels and signed-amount styling as the account ledger.
+//
+// Deliberately NO balance column. The stored `balanceAfter` is an insertion-order
+// value and must not be displayed (see the schema comment on the field), and a
+// computed running balance would be meaningless here: these rows are one
+// document's payments and may span several accounts, so there is no single
+// ledger for a balance to run along.
 export function LedgerHistory({
   rows,
   locale,
@@ -36,7 +42,6 @@ export function LedgerHistory({
                 <th className="px-4 py-3 text-start text-base font-semibold">{t.txn.columns.type}</th>
                 <th className="px-4 py-3 text-start text-base font-semibold">{t.txn.columns.account}</th>
                 <th className="px-4 py-3 text-end text-base font-semibold">{t.txn.columns.amount}</th>
-                <th className="px-4 py-3 text-end text-base font-semibold">{t.txn.columns.balance}</th>
               </tr>
             </thead>
             <tbody>
@@ -63,9 +68,6 @@ export function LedgerHistory({
                     >
                       {positive ? "+" : "−"}
                       {formatMoney(row.amountDelta.abs(), row.account.currency, locale)}
-                    </td>
-                    <td className="px-4 py-3.5 text-end tabular-nums text-muted-foreground">
-                      {formatMoney(row.balanceAfter, row.account.currency, locale)}
                     </td>
                   </tr>
                 );

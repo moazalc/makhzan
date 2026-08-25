@@ -51,6 +51,7 @@ export type AccountTransactionMinAggregateOutputType = {
   amountDeltaBase: runtime.Decimal | null
   counterpartyId: string | null
   transferId: string | null
+  reversalOfId: string | null
   sourceType: string | null
   sourceId: string | null
   valueDate: Date | null
@@ -70,6 +71,7 @@ export type AccountTransactionMaxAggregateOutputType = {
   amountDeltaBase: runtime.Decimal | null
   counterpartyId: string | null
   transferId: string | null
+  reversalOfId: string | null
   sourceType: string | null
   sourceId: string | null
   valueDate: Date | null
@@ -89,6 +91,7 @@ export type AccountTransactionCountAggregateOutputType = {
   amountDeltaBase: number
   counterpartyId: number
   transferId: number
+  reversalOfId: number
   sourceType: number
   sourceId: number
   valueDate: number
@@ -124,6 +127,7 @@ export type AccountTransactionMinAggregateInputType = {
   amountDeltaBase?: true
   counterpartyId?: true
   transferId?: true
+  reversalOfId?: true
   sourceType?: true
   sourceId?: true
   valueDate?: true
@@ -143,6 +147,7 @@ export type AccountTransactionMaxAggregateInputType = {
   amountDeltaBase?: true
   counterpartyId?: true
   transferId?: true
+  reversalOfId?: true
   sourceType?: true
   sourceId?: true
   valueDate?: true
@@ -162,6 +167,7 @@ export type AccountTransactionCountAggregateInputType = {
   amountDeltaBase?: true
   counterpartyId?: true
   transferId?: true
+  reversalOfId?: true
   sourceType?: true
   sourceId?: true
   valueDate?: true
@@ -268,6 +274,7 @@ export type AccountTransactionGroupByOutputType = {
   amountDeltaBase: runtime.Decimal
   counterpartyId: string | null
   transferId: string | null
+  reversalOfId: string | null
   sourceType: string | null
   sourceId: string | null
   valueDate: Date
@@ -310,6 +317,7 @@ export type AccountTransactionWhereInput = {
   amountDeltaBase?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   transferId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
+  reversalOfId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   sourceType?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   sourceId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   valueDate?: Prisma.DateTimeFilter<"AccountTransaction"> | Date | string
@@ -319,6 +327,8 @@ export type AccountTransactionWhereInput = {
   account?: Prisma.XOR<Prisma.BankAccountScalarRelationFilter, Prisma.BankAccountWhereInput>
   counterparty?: Prisma.XOR<Prisma.ThirdPartyNullableScalarRelationFilter, Prisma.ThirdPartyWhereInput> | null
   transfer?: Prisma.XOR<Prisma.AccountTransferNullableScalarRelationFilter, Prisma.AccountTransferWhereInput> | null
+  reversalOf?: Prisma.XOR<Prisma.AccountTransactionNullableScalarRelationFilter, Prisma.AccountTransactionWhereInput> | null
+  reversedBy?: Prisma.XOR<Prisma.AccountTransactionNullableScalarRelationFilter, Prisma.AccountTransactionWhereInput> | null
   creditSettlements?: Prisma.CreditEntryListRelationFilter
   invoiceAllocations?: Prisma.PaymentAllocationListRelationFilter
   landedCostPayments?: Prisma.LandedCostPaymentListRelationFilter
@@ -335,6 +345,7 @@ export type AccountTransactionOrderByWithRelationInput = {
   amountDeltaBase?: Prisma.SortOrder
   counterpartyId?: Prisma.SortOrderInput | Prisma.SortOrder
   transferId?: Prisma.SortOrderInput | Prisma.SortOrder
+  reversalOfId?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceType?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceId?: Prisma.SortOrderInput | Prisma.SortOrder
   valueDate?: Prisma.SortOrder
@@ -344,6 +355,8 @@ export type AccountTransactionOrderByWithRelationInput = {
   account?: Prisma.BankAccountOrderByWithRelationInput
   counterparty?: Prisma.ThirdPartyOrderByWithRelationInput
   transfer?: Prisma.AccountTransferOrderByWithRelationInput
+  reversalOf?: Prisma.AccountTransactionOrderByWithRelationInput
+  reversedBy?: Prisma.AccountTransactionOrderByWithRelationInput
   creditSettlements?: Prisma.CreditEntryOrderByRelationAggregateInput
   invoiceAllocations?: Prisma.PaymentAllocationOrderByRelationAggregateInput
   landedCostPayments?: Prisma.LandedCostPaymentOrderByRelationAggregateInput
@@ -352,6 +365,7 @@ export type AccountTransactionOrderByWithRelationInput = {
 export type AccountTransactionWhereUniqueInput = Prisma.AtLeast<{
   id?: string
   ref?: string
+  reversalOfId?: string
   AND?: Prisma.AccountTransactionWhereInput | Prisma.AccountTransactionWhereInput[]
   OR?: Prisma.AccountTransactionWhereInput[]
   NOT?: Prisma.AccountTransactionWhereInput | Prisma.AccountTransactionWhereInput[]
@@ -372,10 +386,12 @@ export type AccountTransactionWhereUniqueInput = Prisma.AtLeast<{
   account?: Prisma.XOR<Prisma.BankAccountScalarRelationFilter, Prisma.BankAccountWhereInput>
   counterparty?: Prisma.XOR<Prisma.ThirdPartyNullableScalarRelationFilter, Prisma.ThirdPartyWhereInput> | null
   transfer?: Prisma.XOR<Prisma.AccountTransferNullableScalarRelationFilter, Prisma.AccountTransferWhereInput> | null
+  reversalOf?: Prisma.XOR<Prisma.AccountTransactionNullableScalarRelationFilter, Prisma.AccountTransactionWhereInput> | null
+  reversedBy?: Prisma.XOR<Prisma.AccountTransactionNullableScalarRelationFilter, Prisma.AccountTransactionWhereInput> | null
   creditSettlements?: Prisma.CreditEntryListRelationFilter
   invoiceAllocations?: Prisma.PaymentAllocationListRelationFilter
   landedCostPayments?: Prisma.LandedCostPaymentListRelationFilter
-}, "id" | "ref">
+}, "id" | "ref" | "reversalOfId">
 
 export type AccountTransactionOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -388,6 +404,7 @@ export type AccountTransactionOrderByWithAggregationInput = {
   amountDeltaBase?: Prisma.SortOrder
   counterpartyId?: Prisma.SortOrderInput | Prisma.SortOrder
   transferId?: Prisma.SortOrderInput | Prisma.SortOrder
+  reversalOfId?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceType?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceId?: Prisma.SortOrderInput | Prisma.SortOrder
   valueDate?: Prisma.SortOrder
@@ -415,6 +432,7 @@ export type AccountTransactionScalarWhereWithAggregatesInput = {
   amountDeltaBase?: Prisma.DecimalWithAggregatesFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.StringNullableWithAggregatesFilter<"AccountTransaction"> | string | null
   transferId?: Prisma.StringNullableWithAggregatesFilter<"AccountTransaction"> | string | null
+  reversalOfId?: Prisma.StringNullableWithAggregatesFilter<"AccountTransaction"> | string | null
   sourceType?: Prisma.StringNullableWithAggregatesFilter<"AccountTransaction"> | string | null
   sourceId?: Prisma.StringNullableWithAggregatesFilter<"AccountTransaction"> | string | null
   valueDate?: Prisma.DateTimeWithAggregatesFilter<"AccountTransaction"> | Date | string
@@ -440,6 +458,8 @@ export type AccountTransactionCreateInput = {
   account: Prisma.BankAccountCreateNestedOneWithoutTransactionsInput
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
   transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
+  reversalOf?: Prisma.AccountTransactionCreateNestedOneWithoutReversedByInput
+  reversedBy?: Prisma.AccountTransactionCreateNestedOneWithoutReversalOfInput
   creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationCreateNestedManyWithoutCashTxnInput
   landedCostPayments?: Prisma.LandedCostPaymentCreateNestedManyWithoutCashTxnInput
@@ -456,12 +476,14 @@ export type AccountTransactionUncheckedCreateInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   transferId?: string | null
+  reversalOfId?: string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
   description?: string | null
   userId?: string | null
   createdAt?: Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedCreateNestedOneWithoutReversalOfInput
   creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutCashTxnInput
   landedCostPayments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutCashTxnInput
@@ -484,6 +506,8 @@ export type AccountTransactionUpdateInput = {
   account?: Prisma.BankAccountUpdateOneRequiredWithoutTransactionsNestedInput
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
   transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
+  reversalOf?: Prisma.AccountTransactionUpdateOneWithoutReversedByNestedInput
+  reversedBy?: Prisma.AccountTransactionUpdateOneWithoutReversalOfNestedInput
   creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUpdateManyWithoutCashTxnNestedInput
   landedCostPayments?: Prisma.LandedCostPaymentUpdateManyWithoutCashTxnNestedInput
@@ -500,12 +524,14 @@ export type AccountTransactionUncheckedUpdateInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedUpdateOneWithoutReversalOfNestedInput
   creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput
   landedCostPayments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput
@@ -522,6 +548,7 @@ export type AccountTransactionCreateManyInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   transferId?: string | null
+  reversalOfId?: string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -557,6 +584,7 @@ export type AccountTransactionUncheckedUpdateManyInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -575,6 +603,11 @@ export type AccountTransactionOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
+export type AccountTransactionNullableScalarRelationFilter = {
+  is?: Prisma.AccountTransactionWhereInput | null
+  isNot?: Prisma.AccountTransactionWhereInput | null
+}
+
 export type AccountTransactionCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
@@ -586,6 +619,7 @@ export type AccountTransactionCountOrderByAggregateInput = {
   amountDeltaBase?: Prisma.SortOrder
   counterpartyId?: Prisma.SortOrder
   transferId?: Prisma.SortOrder
+  reversalOfId?: Prisma.SortOrder
   sourceType?: Prisma.SortOrder
   sourceId?: Prisma.SortOrder
   valueDate?: Prisma.SortOrder
@@ -612,6 +646,7 @@ export type AccountTransactionMaxOrderByAggregateInput = {
   amountDeltaBase?: Prisma.SortOrder
   counterpartyId?: Prisma.SortOrder
   transferId?: Prisma.SortOrder
+  reversalOfId?: Prisma.SortOrder
   sourceType?: Prisma.SortOrder
   sourceId?: Prisma.SortOrder
   valueDate?: Prisma.SortOrder
@@ -631,6 +666,7 @@ export type AccountTransactionMinOrderByAggregateInput = {
   amountDeltaBase?: Prisma.SortOrder
   counterpartyId?: Prisma.SortOrder
   transferId?: Prisma.SortOrder
+  reversalOfId?: Prisma.SortOrder
   sourceType?: Prisma.SortOrder
   sourceId?: Prisma.SortOrder
   valueDate?: Prisma.SortOrder
@@ -644,11 +680,6 @@ export type AccountTransactionSumOrderByAggregateInput = {
   balanceAfter?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountDeltaBase?: Prisma.SortOrder
-}
-
-export type AccountTransactionNullableScalarRelationFilter = {
-  is?: Prisma.AccountTransactionWhereInput | null
-  isNot?: Prisma.AccountTransactionWhereInput | null
 }
 
 export type AccountTransactionScalarRelationFilter = {
@@ -698,8 +729,56 @@ export type AccountTransactionUncheckedUpdateManyWithoutAccountNestedInput = {
   deleteMany?: Prisma.AccountTransactionScalarWhereInput | Prisma.AccountTransactionScalarWhereInput[]
 }
 
+export type AccountTransactionCreateNestedOneWithoutReversedByInput = {
+  create?: Prisma.XOR<Prisma.AccountTransactionCreateWithoutReversedByInput, Prisma.AccountTransactionUncheckedCreateWithoutReversedByInput>
+  connectOrCreate?: Prisma.AccountTransactionCreateOrConnectWithoutReversedByInput
+  connect?: Prisma.AccountTransactionWhereUniqueInput
+}
+
+export type AccountTransactionCreateNestedOneWithoutReversalOfInput = {
+  create?: Prisma.XOR<Prisma.AccountTransactionCreateWithoutReversalOfInput, Prisma.AccountTransactionUncheckedCreateWithoutReversalOfInput>
+  connectOrCreate?: Prisma.AccountTransactionCreateOrConnectWithoutReversalOfInput
+  connect?: Prisma.AccountTransactionWhereUniqueInput
+}
+
+export type AccountTransactionUncheckedCreateNestedOneWithoutReversalOfInput = {
+  create?: Prisma.XOR<Prisma.AccountTransactionCreateWithoutReversalOfInput, Prisma.AccountTransactionUncheckedCreateWithoutReversalOfInput>
+  connectOrCreate?: Prisma.AccountTransactionCreateOrConnectWithoutReversalOfInput
+  connect?: Prisma.AccountTransactionWhereUniqueInput
+}
+
 export type EnumAccountTxnTypeFieldUpdateOperationsInput = {
   set?: $Enums.AccountTxnType
+}
+
+export type AccountTransactionUpdateOneWithoutReversedByNestedInput = {
+  create?: Prisma.XOR<Prisma.AccountTransactionCreateWithoutReversedByInput, Prisma.AccountTransactionUncheckedCreateWithoutReversedByInput>
+  connectOrCreate?: Prisma.AccountTransactionCreateOrConnectWithoutReversedByInput
+  upsert?: Prisma.AccountTransactionUpsertWithoutReversedByInput
+  disconnect?: Prisma.AccountTransactionWhereInput | boolean
+  delete?: Prisma.AccountTransactionWhereInput | boolean
+  connect?: Prisma.AccountTransactionWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AccountTransactionUpdateToOneWithWhereWithoutReversedByInput, Prisma.AccountTransactionUpdateWithoutReversedByInput>, Prisma.AccountTransactionUncheckedUpdateWithoutReversedByInput>
+}
+
+export type AccountTransactionUpdateOneWithoutReversalOfNestedInput = {
+  create?: Prisma.XOR<Prisma.AccountTransactionCreateWithoutReversalOfInput, Prisma.AccountTransactionUncheckedCreateWithoutReversalOfInput>
+  connectOrCreate?: Prisma.AccountTransactionCreateOrConnectWithoutReversalOfInput
+  upsert?: Prisma.AccountTransactionUpsertWithoutReversalOfInput
+  disconnect?: Prisma.AccountTransactionWhereInput | boolean
+  delete?: Prisma.AccountTransactionWhereInput | boolean
+  connect?: Prisma.AccountTransactionWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AccountTransactionUpdateToOneWithWhereWithoutReversalOfInput, Prisma.AccountTransactionUpdateWithoutReversalOfInput>, Prisma.AccountTransactionUncheckedUpdateWithoutReversalOfInput>
+}
+
+export type AccountTransactionUncheckedUpdateOneWithoutReversalOfNestedInput = {
+  create?: Prisma.XOR<Prisma.AccountTransactionCreateWithoutReversalOfInput, Prisma.AccountTransactionUncheckedCreateWithoutReversalOfInput>
+  connectOrCreate?: Prisma.AccountTransactionCreateOrConnectWithoutReversalOfInput
+  upsert?: Prisma.AccountTransactionUpsertWithoutReversalOfInput
+  disconnect?: Prisma.AccountTransactionWhereInput | boolean
+  delete?: Prisma.AccountTransactionWhereInput | boolean
+  connect?: Prisma.AccountTransactionWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AccountTransactionUpdateToOneWithWhereWithoutReversalOfInput, Prisma.AccountTransactionUpdateWithoutReversalOfInput>, Prisma.AccountTransactionUncheckedUpdateWithoutReversalOfInput>
 }
 
 export type AccountTransactionCreateNestedManyWithoutTransferInput = {
@@ -848,6 +927,8 @@ export type AccountTransactionCreateWithoutAccountInput = {
   createdAt?: Date | string
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
   transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
+  reversalOf?: Prisma.AccountTransactionCreateNestedOneWithoutReversedByInput
+  reversedBy?: Prisma.AccountTransactionCreateNestedOneWithoutReversalOfInput
   creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationCreateNestedManyWithoutCashTxnInput
   landedCostPayments?: Prisma.LandedCostPaymentCreateNestedManyWithoutCashTxnInput
@@ -863,12 +944,14 @@ export type AccountTransactionUncheckedCreateWithoutAccountInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   transferId?: string | null
+  reversalOfId?: string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
   description?: string | null
   userId?: string | null
   createdAt?: Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedCreateNestedOneWithoutReversalOfInput
   creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutCashTxnInput
   landedCostPayments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutCashTxnInput
@@ -914,12 +997,229 @@ export type AccountTransactionScalarWhereInput = {
   amountDeltaBase?: Prisma.DecimalFilter<"AccountTransaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   transferId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
+  reversalOfId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   sourceType?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   sourceId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   valueDate?: Prisma.DateTimeFilter<"AccountTransaction"> | Date | string
   description?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   userId?: Prisma.StringNullableFilter<"AccountTransaction"> | string | null
   createdAt?: Prisma.DateTimeFilter<"AccountTransaction"> | Date | string
+}
+
+export type AccountTransactionCreateWithoutReversedByInput = {
+  id?: string
+  type: $Enums.AccountTxnType
+  ref?: string | null
+  amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  sourceType?: string | null
+  sourceId?: string | null
+  valueDate?: Date | string
+  description?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  account: Prisma.BankAccountCreateNestedOneWithoutTransactionsInput
+  counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
+  transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
+  reversalOf?: Prisma.AccountTransactionCreateNestedOneWithoutReversedByInput
+  creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
+  invoiceAllocations?: Prisma.PaymentAllocationCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentCreateNestedManyWithoutCashTxnInput
+}
+
+export type AccountTransactionUncheckedCreateWithoutReversedByInput = {
+  id?: string
+  accountId: string
+  type: $Enums.AccountTxnType
+  ref?: string | null
+  amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  counterpartyId?: string | null
+  transferId?: string | null
+  reversalOfId?: string | null
+  sourceType?: string | null
+  sourceId?: string | null
+  valueDate?: Date | string
+  description?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
+  invoiceAllocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutCashTxnInput
+}
+
+export type AccountTransactionCreateOrConnectWithoutReversedByInput = {
+  where: Prisma.AccountTransactionWhereUniqueInput
+  create: Prisma.XOR<Prisma.AccountTransactionCreateWithoutReversedByInput, Prisma.AccountTransactionUncheckedCreateWithoutReversedByInput>
+}
+
+export type AccountTransactionCreateWithoutReversalOfInput = {
+  id?: string
+  type: $Enums.AccountTxnType
+  ref?: string | null
+  amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  sourceType?: string | null
+  sourceId?: string | null
+  valueDate?: Date | string
+  description?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  account: Prisma.BankAccountCreateNestedOneWithoutTransactionsInput
+  counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
+  transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
+  reversedBy?: Prisma.AccountTransactionCreateNestedOneWithoutReversalOfInput
+  creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
+  invoiceAllocations?: Prisma.PaymentAllocationCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentCreateNestedManyWithoutCashTxnInput
+}
+
+export type AccountTransactionUncheckedCreateWithoutReversalOfInput = {
+  id?: string
+  accountId: string
+  type: $Enums.AccountTxnType
+  ref?: string | null
+  amountDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  counterpartyId?: string | null
+  transferId?: string | null
+  sourceType?: string | null
+  sourceId?: string | null
+  valueDate?: Date | string
+  description?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedCreateNestedOneWithoutReversalOfInput
+  creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
+  invoiceAllocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutCashTxnInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutCashTxnInput
+}
+
+export type AccountTransactionCreateOrConnectWithoutReversalOfInput = {
+  where: Prisma.AccountTransactionWhereUniqueInput
+  create: Prisma.XOR<Prisma.AccountTransactionCreateWithoutReversalOfInput, Prisma.AccountTransactionUncheckedCreateWithoutReversalOfInput>
+}
+
+export type AccountTransactionUpsertWithoutReversedByInput = {
+  update: Prisma.XOR<Prisma.AccountTransactionUpdateWithoutReversedByInput, Prisma.AccountTransactionUncheckedUpdateWithoutReversedByInput>
+  create: Prisma.XOR<Prisma.AccountTransactionCreateWithoutReversedByInput, Prisma.AccountTransactionUncheckedCreateWithoutReversedByInput>
+  where?: Prisma.AccountTransactionWhereInput
+}
+
+export type AccountTransactionUpdateToOneWithWhereWithoutReversedByInput = {
+  where?: Prisma.AccountTransactionWhereInput
+  data: Prisma.XOR<Prisma.AccountTransactionUpdateWithoutReversedByInput, Prisma.AccountTransactionUncheckedUpdateWithoutReversedByInput>
+}
+
+export type AccountTransactionUpdateWithoutReversedByInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
+  ref?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  account?: Prisma.BankAccountUpdateOneRequiredWithoutTransactionsNestedInput
+  counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
+  transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
+  reversalOf?: Prisma.AccountTransactionUpdateOneWithoutReversedByNestedInput
+  creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
+  invoiceAllocations?: Prisma.PaymentAllocationUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUpdateManyWithoutCashTxnNestedInput
+}
+
+export type AccountTransactionUncheckedUpdateWithoutReversedByInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
+  ref?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
+  invoiceAllocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput
+}
+
+export type AccountTransactionUpsertWithoutReversalOfInput = {
+  update: Prisma.XOR<Prisma.AccountTransactionUpdateWithoutReversalOfInput, Prisma.AccountTransactionUncheckedUpdateWithoutReversalOfInput>
+  create: Prisma.XOR<Prisma.AccountTransactionCreateWithoutReversalOfInput, Prisma.AccountTransactionUncheckedCreateWithoutReversalOfInput>
+  where?: Prisma.AccountTransactionWhereInput
+}
+
+export type AccountTransactionUpdateToOneWithWhereWithoutReversalOfInput = {
+  where?: Prisma.AccountTransactionWhereInput
+  data: Prisma.XOR<Prisma.AccountTransactionUpdateWithoutReversalOfInput, Prisma.AccountTransactionUncheckedUpdateWithoutReversalOfInput>
+}
+
+export type AccountTransactionUpdateWithoutReversalOfInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
+  ref?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  account?: Prisma.BankAccountUpdateOneRequiredWithoutTransactionsNestedInput
+  counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
+  transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
+  reversedBy?: Prisma.AccountTransactionUpdateOneWithoutReversalOfNestedInput
+  creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
+  invoiceAllocations?: Prisma.PaymentAllocationUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUpdateManyWithoutCashTxnNestedInput
+}
+
+export type AccountTransactionUncheckedUpdateWithoutReversalOfInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  type?: Prisma.EnumAccountTxnTypeFieldUpdateOperationsInput | $Enums.AccountTxnType
+  ref?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  amountDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedUpdateOneWithoutReversalOfNestedInput
+  creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
+  invoiceAllocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput
+  landedCostPayments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput
 }
 
 export type AccountTransactionCreateWithoutTransferInput = {
@@ -938,6 +1238,8 @@ export type AccountTransactionCreateWithoutTransferInput = {
   createdAt?: Date | string
   account: Prisma.BankAccountCreateNestedOneWithoutTransactionsInput
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
+  reversalOf?: Prisma.AccountTransactionCreateNestedOneWithoutReversedByInput
+  reversedBy?: Prisma.AccountTransactionCreateNestedOneWithoutReversalOfInput
   creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationCreateNestedManyWithoutCashTxnInput
   landedCostPayments?: Prisma.LandedCostPaymentCreateNestedManyWithoutCashTxnInput
@@ -953,12 +1255,14 @@ export type AccountTransactionUncheckedCreateWithoutTransferInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
+  reversalOfId?: string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
   description?: string | null
   userId?: string | null
   createdAt?: Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedCreateNestedOneWithoutReversalOfInput
   creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutCashTxnInput
   landedCostPayments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutCashTxnInput
@@ -1007,6 +1311,8 @@ export type AccountTransactionCreateWithoutCreditSettlementsInput = {
   account: Prisma.BankAccountCreateNestedOneWithoutTransactionsInput
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
   transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
+  reversalOf?: Prisma.AccountTransactionCreateNestedOneWithoutReversedByInput
+  reversedBy?: Prisma.AccountTransactionCreateNestedOneWithoutReversalOfInput
   invoiceAllocations?: Prisma.PaymentAllocationCreateNestedManyWithoutCashTxnInput
   landedCostPayments?: Prisma.LandedCostPaymentCreateNestedManyWithoutCashTxnInput
 }
@@ -1022,12 +1328,14 @@ export type AccountTransactionUncheckedCreateWithoutCreditSettlementsInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   transferId?: string | null
+  reversalOfId?: string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
   description?: string | null
   userId?: string | null
   createdAt?: Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedCreateNestedOneWithoutReversalOfInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutCashTxnInput
   landedCostPayments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutCashTxnInput
 }
@@ -1065,6 +1373,8 @@ export type AccountTransactionUpdateWithoutCreditSettlementsInput = {
   account?: Prisma.BankAccountUpdateOneRequiredWithoutTransactionsNestedInput
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
   transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
+  reversalOf?: Prisma.AccountTransactionUpdateOneWithoutReversedByNestedInput
+  reversedBy?: Prisma.AccountTransactionUpdateOneWithoutReversalOfNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUpdateManyWithoutCashTxnNestedInput
   landedCostPayments?: Prisma.LandedCostPaymentUpdateManyWithoutCashTxnNestedInput
 }
@@ -1080,12 +1390,14 @@ export type AccountTransactionUncheckedUpdateWithoutCreditSettlementsInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedUpdateOneWithoutReversalOfNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput
   landedCostPayments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput
 }
@@ -1107,6 +1419,8 @@ export type AccountTransactionCreateWithoutInvoiceAllocationsInput = {
   account: Prisma.BankAccountCreateNestedOneWithoutTransactionsInput
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
   transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
+  reversalOf?: Prisma.AccountTransactionCreateNestedOneWithoutReversedByInput
+  reversedBy?: Prisma.AccountTransactionCreateNestedOneWithoutReversalOfInput
   creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
   landedCostPayments?: Prisma.LandedCostPaymentCreateNestedManyWithoutCashTxnInput
 }
@@ -1122,12 +1436,14 @@ export type AccountTransactionUncheckedCreateWithoutInvoiceAllocationsInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   transferId?: string | null
+  reversalOfId?: string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
   description?: string | null
   userId?: string | null
   createdAt?: Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedCreateNestedOneWithoutReversalOfInput
   creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
   landedCostPayments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutCashTxnInput
 }
@@ -1165,6 +1481,8 @@ export type AccountTransactionUpdateWithoutInvoiceAllocationsInput = {
   account?: Prisma.BankAccountUpdateOneRequiredWithoutTransactionsNestedInput
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
   transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
+  reversalOf?: Prisma.AccountTransactionUpdateOneWithoutReversedByNestedInput
+  reversedBy?: Prisma.AccountTransactionUpdateOneWithoutReversalOfNestedInput
   creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
   landedCostPayments?: Prisma.LandedCostPaymentUpdateManyWithoutCashTxnNestedInput
 }
@@ -1180,12 +1498,14 @@ export type AccountTransactionUncheckedUpdateWithoutInvoiceAllocationsInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedUpdateOneWithoutReversalOfNestedInput
   creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
   landedCostPayments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput
 }
@@ -1207,6 +1527,8 @@ export type AccountTransactionCreateWithoutLandedCostPaymentsInput = {
   account: Prisma.BankAccountCreateNestedOneWithoutTransactionsInput
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutBankTransactionsInput
   transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
+  reversalOf?: Prisma.AccountTransactionCreateNestedOneWithoutReversedByInput
+  reversedBy?: Prisma.AccountTransactionCreateNestedOneWithoutReversalOfInput
   creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationCreateNestedManyWithoutCashTxnInput
 }
@@ -1222,12 +1544,14 @@ export type AccountTransactionUncheckedCreateWithoutLandedCostPaymentsInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   transferId?: string | null
+  reversalOfId?: string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
   description?: string | null
   userId?: string | null
   createdAt?: Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedCreateNestedOneWithoutReversalOfInput
   creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutCashTxnInput
 }
@@ -1265,6 +1589,8 @@ export type AccountTransactionUpdateWithoutLandedCostPaymentsInput = {
   account?: Prisma.BankAccountUpdateOneRequiredWithoutTransactionsNestedInput
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
   transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
+  reversalOf?: Prisma.AccountTransactionUpdateOneWithoutReversedByNestedInput
+  reversedBy?: Prisma.AccountTransactionUpdateOneWithoutReversalOfNestedInput
   creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUpdateManyWithoutCashTxnNestedInput
 }
@@ -1280,12 +1606,14 @@ export type AccountTransactionUncheckedUpdateWithoutLandedCostPaymentsInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedUpdateOneWithoutReversalOfNestedInput
   creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput
 }
@@ -1306,6 +1634,8 @@ export type AccountTransactionCreateWithoutCounterpartyInput = {
   createdAt?: Date | string
   account: Prisma.BankAccountCreateNestedOneWithoutTransactionsInput
   transfer?: Prisma.AccountTransferCreateNestedOneWithoutTransactionsInput
+  reversalOf?: Prisma.AccountTransactionCreateNestedOneWithoutReversedByInput
+  reversedBy?: Prisma.AccountTransactionCreateNestedOneWithoutReversalOfInput
   creditSettlements?: Prisma.CreditEntryCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationCreateNestedManyWithoutCashTxnInput
   landedCostPayments?: Prisma.LandedCostPaymentCreateNestedManyWithoutCashTxnInput
@@ -1321,12 +1651,14 @@ export type AccountTransactionUncheckedCreateWithoutCounterpartyInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   transferId?: string | null
+  reversalOfId?: string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
   description?: string | null
   userId?: string | null
   createdAt?: Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedCreateNestedOneWithoutReversalOfInput
   creditSettlements?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCashTxnInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedCreateNestedManyWithoutCashTxnInput
   landedCostPayments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutCashTxnInput
@@ -1368,6 +1700,7 @@ export type AccountTransactionCreateManyAccountInput = {
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
   transferId?: string | null
+  reversalOfId?: string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -1392,6 +1725,8 @@ export type AccountTransactionUpdateWithoutAccountInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
   transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
+  reversalOf?: Prisma.AccountTransactionUpdateOneWithoutReversedByNestedInput
+  reversedBy?: Prisma.AccountTransactionUpdateOneWithoutReversalOfNestedInput
   creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUpdateManyWithoutCashTxnNestedInput
   landedCostPayments?: Prisma.LandedCostPaymentUpdateManyWithoutCashTxnNestedInput
@@ -1407,12 +1742,14 @@ export type AccountTransactionUncheckedUpdateWithoutAccountInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedUpdateOneWithoutReversalOfNestedInput
   creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput
   landedCostPayments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput
@@ -1428,6 +1765,7 @@ export type AccountTransactionUncheckedUpdateManyWithoutAccountInput = {
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1446,6 +1784,7 @@ export type AccountTransactionCreateManyTransferInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: string | null
+  reversalOfId?: string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -1470,6 +1809,8 @@ export type AccountTransactionUpdateWithoutTransferInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   account?: Prisma.BankAccountUpdateOneRequiredWithoutTransactionsNestedInput
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutBankTransactionsNestedInput
+  reversalOf?: Prisma.AccountTransactionUpdateOneWithoutReversedByNestedInput
+  reversedBy?: Prisma.AccountTransactionUpdateOneWithoutReversalOfNestedInput
   creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUpdateManyWithoutCashTxnNestedInput
   landedCostPayments?: Prisma.LandedCostPaymentUpdateManyWithoutCashTxnNestedInput
@@ -1485,12 +1826,14 @@ export type AccountTransactionUncheckedUpdateWithoutTransferInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedUpdateOneWithoutReversalOfNestedInput
   creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput
   landedCostPayments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput
@@ -1506,6 +1849,7 @@ export type AccountTransactionUncheckedUpdateManyWithoutTransferInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1524,6 +1868,7 @@ export type AccountTransactionCreateManyCounterpartyInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   transferId?: string | null
+  reversalOfId?: string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -1548,6 +1893,8 @@ export type AccountTransactionUpdateWithoutCounterpartyInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   account?: Prisma.BankAccountUpdateOneRequiredWithoutTransactionsNestedInput
   transfer?: Prisma.AccountTransferUpdateOneWithoutTransactionsNestedInput
+  reversalOf?: Prisma.AccountTransactionUpdateOneWithoutReversedByNestedInput
+  reversedBy?: Prisma.AccountTransactionUpdateOneWithoutReversalOfNestedInput
   creditSettlements?: Prisma.CreditEntryUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUpdateManyWithoutCashTxnNestedInput
   landedCostPayments?: Prisma.LandedCostPaymentUpdateManyWithoutCashTxnNestedInput
@@ -1563,12 +1910,14 @@ export type AccountTransactionUncheckedUpdateWithoutCounterpartyInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  reversedBy?: Prisma.AccountTransactionUncheckedUpdateOneWithoutReversalOfNestedInput
   creditSettlements?: Prisma.CreditEntryUncheckedUpdateManyWithoutCashTxnNestedInput
   invoiceAllocations?: Prisma.PaymentAllocationUncheckedUpdateManyWithoutCashTxnNestedInput
   landedCostPayments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutCashTxnNestedInput
@@ -1584,6 +1933,7 @@ export type AccountTransactionUncheckedUpdateManyWithoutCounterpartyInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1652,6 +2002,7 @@ export type AccountTransactionSelect<ExtArgs extends runtime.Types.Extensions.In
   amountDeltaBase?: boolean
   counterpartyId?: boolean
   transferId?: boolean
+  reversalOfId?: boolean
   sourceType?: boolean
   sourceId?: boolean
   valueDate?: boolean
@@ -1661,6 +2012,8 @@ export type AccountTransactionSelect<ExtArgs extends runtime.Types.Extensions.In
   account?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   counterparty?: boolean | Prisma.AccountTransaction$counterpartyArgs<ExtArgs>
   transfer?: boolean | Prisma.AccountTransaction$transferArgs<ExtArgs>
+  reversalOf?: boolean | Prisma.AccountTransaction$reversalOfArgs<ExtArgs>
+  reversedBy?: boolean | Prisma.AccountTransaction$reversedByArgs<ExtArgs>
   creditSettlements?: boolean | Prisma.AccountTransaction$creditSettlementsArgs<ExtArgs>
   invoiceAllocations?: boolean | Prisma.AccountTransaction$invoiceAllocationsArgs<ExtArgs>
   landedCostPayments?: boolean | Prisma.AccountTransaction$landedCostPaymentsArgs<ExtArgs>
@@ -1678,6 +2031,7 @@ export type AccountTransactionSelectCreateManyAndReturn<ExtArgs extends runtime.
   amountDeltaBase?: boolean
   counterpartyId?: boolean
   transferId?: boolean
+  reversalOfId?: boolean
   sourceType?: boolean
   sourceId?: boolean
   valueDate?: boolean
@@ -1687,6 +2041,7 @@ export type AccountTransactionSelectCreateManyAndReturn<ExtArgs extends runtime.
   account?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   counterparty?: boolean | Prisma.AccountTransaction$counterpartyArgs<ExtArgs>
   transfer?: boolean | Prisma.AccountTransaction$transferArgs<ExtArgs>
+  reversalOf?: boolean | Prisma.AccountTransaction$reversalOfArgs<ExtArgs>
 }, ExtArgs["result"]["accountTransaction"]>
 
 export type AccountTransactionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1700,6 +2055,7 @@ export type AccountTransactionSelectUpdateManyAndReturn<ExtArgs extends runtime.
   amountDeltaBase?: boolean
   counterpartyId?: boolean
   transferId?: boolean
+  reversalOfId?: boolean
   sourceType?: boolean
   sourceId?: boolean
   valueDate?: boolean
@@ -1709,6 +2065,7 @@ export type AccountTransactionSelectUpdateManyAndReturn<ExtArgs extends runtime.
   account?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   counterparty?: boolean | Prisma.AccountTransaction$counterpartyArgs<ExtArgs>
   transfer?: boolean | Prisma.AccountTransaction$transferArgs<ExtArgs>
+  reversalOf?: boolean | Prisma.AccountTransaction$reversalOfArgs<ExtArgs>
 }, ExtArgs["result"]["accountTransaction"]>
 
 export type AccountTransactionSelectScalar = {
@@ -1722,6 +2079,7 @@ export type AccountTransactionSelectScalar = {
   amountDeltaBase?: boolean
   counterpartyId?: boolean
   transferId?: boolean
+  reversalOfId?: boolean
   sourceType?: boolean
   sourceId?: boolean
   valueDate?: boolean
@@ -1730,11 +2088,13 @@ export type AccountTransactionSelectScalar = {
   createdAt?: boolean
 }
 
-export type AccountTransactionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "type" | "ref" | "amountDelta" | "balanceAfter" | "exchangeRate" | "amountDeltaBase" | "counterpartyId" | "transferId" | "sourceType" | "sourceId" | "valueDate" | "description" | "userId" | "createdAt", ExtArgs["result"]["accountTransaction"]>
+export type AccountTransactionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "accountId" | "type" | "ref" | "amountDelta" | "balanceAfter" | "exchangeRate" | "amountDeltaBase" | "counterpartyId" | "transferId" | "reversalOfId" | "sourceType" | "sourceId" | "valueDate" | "description" | "userId" | "createdAt", ExtArgs["result"]["accountTransaction"]>
 export type AccountTransactionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   account?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   counterparty?: boolean | Prisma.AccountTransaction$counterpartyArgs<ExtArgs>
   transfer?: boolean | Prisma.AccountTransaction$transferArgs<ExtArgs>
+  reversalOf?: boolean | Prisma.AccountTransaction$reversalOfArgs<ExtArgs>
+  reversedBy?: boolean | Prisma.AccountTransaction$reversedByArgs<ExtArgs>
   creditSettlements?: boolean | Prisma.AccountTransaction$creditSettlementsArgs<ExtArgs>
   invoiceAllocations?: boolean | Prisma.AccountTransaction$invoiceAllocationsArgs<ExtArgs>
   landedCostPayments?: boolean | Prisma.AccountTransaction$landedCostPaymentsArgs<ExtArgs>
@@ -1744,11 +2104,13 @@ export type AccountTransactionIncludeCreateManyAndReturn<ExtArgs extends runtime
   account?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   counterparty?: boolean | Prisma.AccountTransaction$counterpartyArgs<ExtArgs>
   transfer?: boolean | Prisma.AccountTransaction$transferArgs<ExtArgs>
+  reversalOf?: boolean | Prisma.AccountTransaction$reversalOfArgs<ExtArgs>
 }
 export type AccountTransactionIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   account?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
   counterparty?: boolean | Prisma.AccountTransaction$counterpartyArgs<ExtArgs>
   transfer?: boolean | Prisma.AccountTransaction$transferArgs<ExtArgs>
+  reversalOf?: boolean | Prisma.AccountTransaction$reversalOfArgs<ExtArgs>
 }
 
 export type $AccountTransactionPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1757,6 +2119,8 @@ export type $AccountTransactionPayload<ExtArgs extends runtime.Types.Extensions.
     account: Prisma.$BankAccountPayload<ExtArgs>
     counterparty: Prisma.$ThirdPartyPayload<ExtArgs> | null
     transfer: Prisma.$AccountTransferPayload<ExtArgs> | null
+    reversalOf: Prisma.$AccountTransactionPayload<ExtArgs> | null
+    reversedBy: Prisma.$AccountTransactionPayload<ExtArgs> | null
     creditSettlements: Prisma.$CreditEntryPayload<ExtArgs>[]
     invoiceAllocations: Prisma.$PaymentAllocationPayload<ExtArgs>[]
     landedCostPayments: Prisma.$LandedCostPaymentPayload<ExtArgs>[]
@@ -1772,6 +2136,7 @@ export type $AccountTransactionPayload<ExtArgs extends runtime.Types.Extensions.
     amountDeltaBase: runtime.Decimal
     counterpartyId: string | null
     transferId: string | null
+    reversalOfId: string | null
     sourceType: string | null
     sourceId: string | null
     valueDate: Date
@@ -2175,6 +2540,8 @@ export interface Prisma__AccountTransactionClient<T, Null = never, ExtArgs exten
   account<T extends Prisma.BankAccountDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccountDefaultArgs<ExtArgs>>): Prisma.Prisma__BankAccountClient<runtime.Types.Result.GetResult<Prisma.$BankAccountPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   counterparty<T extends Prisma.AccountTransaction$counterpartyArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransaction$counterpartyArgs<ExtArgs>>): Prisma.Prisma__ThirdPartyClient<runtime.Types.Result.GetResult<Prisma.$ThirdPartyPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   transfer<T extends Prisma.AccountTransaction$transferArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransaction$transferArgs<ExtArgs>>): Prisma.Prisma__AccountTransferClient<runtime.Types.Result.GetResult<Prisma.$AccountTransferPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  reversalOf<T extends Prisma.AccountTransaction$reversalOfArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransaction$reversalOfArgs<ExtArgs>>): Prisma.Prisma__AccountTransactionClient<runtime.Types.Result.GetResult<Prisma.$AccountTransactionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  reversedBy<T extends Prisma.AccountTransaction$reversedByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransaction$reversedByArgs<ExtArgs>>): Prisma.Prisma__AccountTransactionClient<runtime.Types.Result.GetResult<Prisma.$AccountTransactionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   creditSettlements<T extends Prisma.AccountTransaction$creditSettlementsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransaction$creditSettlementsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CreditEntryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   invoiceAllocations<T extends Prisma.AccountTransaction$invoiceAllocationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransaction$invoiceAllocationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PaymentAllocationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   landedCostPayments<T extends Prisma.AccountTransaction$landedCostPaymentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AccountTransaction$landedCostPaymentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$LandedCostPaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -2217,6 +2584,7 @@ export interface AccountTransactionFieldRefs {
   readonly amountDeltaBase: Prisma.FieldRef<"AccountTransaction", 'Decimal'>
   readonly counterpartyId: Prisma.FieldRef<"AccountTransaction", 'String'>
   readonly transferId: Prisma.FieldRef<"AccountTransaction", 'String'>
+  readonly reversalOfId: Prisma.FieldRef<"AccountTransaction", 'String'>
   readonly sourceType: Prisma.FieldRef<"AccountTransaction", 'String'>
   readonly sourceId: Prisma.FieldRef<"AccountTransaction", 'String'>
   readonly valueDate: Prisma.FieldRef<"AccountTransaction", 'DateTime'>
@@ -2659,6 +3027,44 @@ export type AccountTransaction$transferArgs<ExtArgs extends runtime.Types.Extens
    */
   include?: Prisma.AccountTransferInclude<ExtArgs> | null
   where?: Prisma.AccountTransferWhereInput
+}
+
+/**
+ * AccountTransaction.reversalOf
+ */
+export type AccountTransaction$reversalOfArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AccountTransaction
+   */
+  select?: Prisma.AccountTransactionSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AccountTransaction
+   */
+  omit?: Prisma.AccountTransactionOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AccountTransactionInclude<ExtArgs> | null
+  where?: Prisma.AccountTransactionWhereInput
+}
+
+/**
+ * AccountTransaction.reversedBy
+ */
+export type AccountTransaction$reversedByArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AccountTransaction
+   */
+  select?: Prisma.AccountTransactionSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AccountTransaction
+   */
+  omit?: Prisma.AccountTransactionOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AccountTransactionInclude<ExtArgs> | null
+  where?: Prisma.AccountTransactionWhereInput
 }
 
 /**
