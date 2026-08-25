@@ -21,6 +21,7 @@ import {
   StatementSummaryCard,
 } from "@/modules/third-parties/components/party-statement";
 import { StatementToolbar } from "@/modules/third-parties/components/statement-toolbar";
+import { PartyOpeningDialog } from "@/modules/banking/components/party-opening-dialog";
 import {
   archiveThirdPartyAction,
   restoreThirdPartyAction,
@@ -73,6 +74,9 @@ export default async function ThirdPartyDetailPage({
   // without this a third-parties-only viewer would trip the service's throw
   // instead of just seeing the details tab.
   const canReadCredit = can(user, "banking:read");
+  // Setting a party's starting position writes to the credit ledger, so it needs
+  // the banking permission as well as sight of the ledger it lands in.
+  const canSetOpening = canReadCredit && can(user, "banking:manual-entry");
   const docs = await getAttachmentsTab("ThirdParty", record.id);
   const tab =
     raw.tab === "statement" && canReadCredit
@@ -140,6 +144,7 @@ export default async function ThirdPartyDetailPage({
         meta={<PageRef>{record.code}</PageRef>}
         actions={
           <>
+            {canSetOpening && <PartyOpeningDialog partyId={record.id} />}
             {canEdit && (
               <Link
                 href={`/third-parties/${record.id}/edit`}
