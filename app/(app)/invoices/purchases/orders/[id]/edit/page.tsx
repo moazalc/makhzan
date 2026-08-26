@@ -60,6 +60,7 @@ export default async function EditPurchaseOrderPage({
           kind: "order",
           customerId: order.customerId ?? "",
           note: order.note ?? "",
+          date: order.date.toISOString().slice(0, 10),
           discountPct: order.discountPct.toString(),
           currency: order.currency,
           exchangeRate: order.exchangeRate.toString(),

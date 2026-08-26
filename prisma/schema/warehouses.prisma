@@ -69,6 +69,20 @@ model StockLevel {
   @@index([warehouseId])
 }
 
+// Why a hand-made correction was made. A FIXED vocabulary, not free text: the
+// note beside it explains one row, but only a code makes the rows countable —
+// "we lost 40,000 to damage this quarter" is a question the free-text `reason`
+// column could never answer, however carefully it was filled in.
+enum StockAdjustReason {
+  DAMAGE // physically broken
+  LOSS // gone, cause unknown
+  THEFT // gone, cause known
+  RECOUNT // the shelf disagreed with the system
+  EXPIRY // shelf life ended
+  CORRECTION // a data-entry error being undone
+  OPENING // first-ever count of stock we already had
+}
+
 enum StockMovementType {
   INITIAL // opening balance when a product is first stocked
   PURCHASE_IN // received from a vendor
@@ -102,8 +116,13 @@ model StockMovement {
   transferId String?
   transfer   StockTransfer? @relation(fields: [transferId], references: [id], onDelete: SetNull)
 
-  reason String? // free text, mainly for ADJUSTMENT
-  userId String? // who performed it (audit)
+  // ADJUSTMENT rows only, and required by the schema layer for them (see
+  // adjustStockSchema). Nullable in the DATABASE because every movement that
+  // is not an adjustment has no reason code to give, and because the rows
+  // written before this column existed cannot be given one honestly.
+  reasonCode StockAdjustReason?
+  reason     String? // free text: required on an adjustment, optional elsewhere
+  userId     String? // who performed it (audit)
 
   createdAt DateTime @default(now())
 

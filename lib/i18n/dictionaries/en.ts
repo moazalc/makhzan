@@ -42,6 +42,9 @@ const en = {
     tabs: {
       details: "Details",
       documents: "Documents",
+      invoices: "Invoices",
+      warehouses: "Warehouses",
+      movement: "Movement",
     },
     collapseSidebar: "Collapse sidebar",
     expandSidebar: "Expand sidebar",
@@ -54,6 +57,9 @@ const en = {
     // The document-currency ↔ base-currency switch on a detail page — see
     // components/ui/currency-toggle.
     displayCurrency: "Shown in",
+    // The chip label when a list mixes several document currencies, so no one
+    // code can name the "not base" side of the switch.
+    originalCurrency: "Original",
     rate: "Rate",
     baseViewNote:
       "Restated at this document's own frozen rate. Paid, remaining and each payment use the rate frozen when that payment was made, so they may not equal the total × rate — that difference is the exchange gain or loss.",
@@ -615,6 +621,57 @@ const en = {
     refHint: "Auto-generated — edit to override.",
     currencyHint: "Sell and retail prices are in this currency. Cost is always in the base currency.",
     costPriceHint: "In the base currency — recomputed on every goods receipt.",
+    // The three tabs on the product detail page that read the product's own
+    // trading history: what it was bought and sold at, where it is now, and how
+    // it got there.
+    tabs: {
+      invoices: {
+        // Every status shows, drafts included — a draft is what someone is
+        // quoting right now, which is exactly what a price check wants.
+        columns: {
+          reference: "Reference",
+          party: "Third party",
+          date: "Date",
+          invoiceTotal: "Invoice total",
+          status: "Status",
+        },
+        direction: { SALE: "Sale", PURCHASE: "Purchase" },
+      },
+      stock: {
+        columns: {
+          warehouse: "Warehouse",
+          quantity: "Quantity",
+          avgCost: "Average cost",
+          totalCost: "Total at cost",
+          retailPrice: "Retail price",
+          totalRetail: "Total at retail",
+          bulkPrice: "Bulk price",
+          totalBulk: "Total at bulk",
+        },
+        totals: {
+          quantity: "Total quantity",
+          cost: "Value at cost",
+          retail: "Value at retail",
+          bulk: "Value at bulk",
+        },
+        // Prices are listed in the product's own currency; the table totals in
+        // the books' currency. With no rate on file there is nothing honest to
+        // convert with, so the price columns stay in their own currency.
+        noRate: "No exchange rate on file — prices are shown as listed.",
+      },
+      movement: {
+        columns: {
+          date: "Date",
+          movement: "Movement",
+          party: "Third party",
+          source: "Source",
+          warehouse: "Warehouse",
+          quantity: "Quantity",
+          balance: "Balance after",
+        },
+        manual: "By hand",
+      },
+    },
     columns: {
       photo: "Photo",
       ref: "Ref",
@@ -1011,9 +1068,27 @@ const en = {
     adjust: {
       title: "Adjust stock",
       trigger: "Adjust",
-      quantity: "Change (+/−)",
-      quantityHint: "Positive adds, negative removes.",
-      reason: "Reason",
+      // Direction is its own choice, with no default — see adjustStockSchema.
+      direction: "Direction",
+      increase: "Increase",
+      decrease: "Decrease",
+      quantity: "Amount",
+      quantityHint: "How many to add or remove — always a positive number.",
+      resulting: "New quantity:",
+      reasonCode: "Reason",
+      reasonCodePlaceholder: "Choose a reason…",
+      chooseWarehouse: "Which warehouse?",
+      reasons: {
+        DAMAGE: "Damaged",
+        LOSS: "Lost",
+        THEFT: "Stolen",
+        RECOUNT: "Recount",
+        EXPIRY: "Expired",
+        CORRECTION: "Correcting a mistake",
+        OPENING: "Opening count",
+      },
+      reason: "Note",
+      reasonHint: "What happened. This is the only record of why the count changed.",
       submit: "Apply adjustment",
       success: "Stock adjusted.",
     },
@@ -1398,6 +1473,9 @@ const en = {
       signIn: "Money in",
       signOut: "Money out",
       amount: "Amount",
+      // Which drawer the cash lands in. On the party screen this also decides
+      // which obligation is settled, since an obligation is per-currency.
+      account: "Account",
       counterparty: "Counterparty",
       partyPlaceholder: "Search by code or name…",
       partyClear: "Clear",
@@ -1414,10 +1492,33 @@ const en = {
       submit: "Post",
       success: "Transaction added.",
       badge: "Manual",
-      partyTrigger: "Set opening balance",
+      partyTrigger: "Transaction",
       partyTitle: "Opening balance",
       partyOnce: "One opening balance per counterparty, per currency, per direction. To change one already set, reverse it from the statement first.",
       partySuccess: "Opening balance recorded.",
+      // Party adjustment (تسوية) — the debt-ledger twin of the cash adjustment.
+      adjustTrigger: "Adjust balance",
+      adjustTitle: "Adjust this balance",
+      adjustBody:
+        "Corrects what this counterparty owes, with no money changing hands. Use it for a balance that has no document behind it.",
+      adjustLimit:
+        "This changes a balance only. It can't stand in for a sale — a sale moves stock and cost as well, and this doesn't.",
+      adjustSuccess: "Balance adjusted.",
+      // One question instead of a direction dropdown times a sign dropdown.
+      // Each option is a whole sentence about the party, so nobody has to
+      // combine two accounting words to work out what they are picking.
+      move: "What this changes",
+      moves: {
+        OWES_US_MORE: "They owe us more",
+        OWES_US_LESS: "They owe us less",
+        WE_OWE_MORE: "We owe them more",
+        WE_OWE_LESS: "We owe them less",
+      },
+      // Shown when a receipt/payment exceeds the balance and nothing is
+      // invoice-backed, so the excess would leave the party in credit.
+      creditWarning:
+        "This is more than {party} owes. {amount} will be held as credit on their account.",
+      creditConfirm: "Yes, record the excess as credit",
       currency: "Currency",
       direction: "Direction",
       directions: { RECEIVABLE: "They owe us", PAYABLE: "We owe them" },
@@ -1810,6 +1911,8 @@ const en = {
         "A manual entry can't be dated in the future — it records something that already happened.",
       INVOICE_BACKED:
         "This debt is backed by open invoices. Record the payment against the invoices so they close too.",
+      CONFIRM_CREDIT:
+        "This is more than the counterparty owes. Confirm that the excess should be held as credit on their account.",
       NOT_MANUAL: "Only manually entered rows can be reversed here.",
       IS_REVERSAL: "A reversal can't itself be reversed.",
       REVERSE_VIA_CASH: "Reverse the cash transaction instead — it undoes this entry with it.",
@@ -2089,6 +2192,8 @@ const en = {
       remove: "Remove",
       submit: "Create order",
       note: "Note",
+      documentDate: "Document date",
+      documentDateHint: "Backdate a document you are entering late. Stock still moves on the day the goods do.",
       overAvailable: "Over available — this order will reserve more than is on hand.",
       bulk: "Bulk",
       availabilityInfo: "Availability details",
@@ -2427,6 +2532,8 @@ const en = {
       remove: "Remove",
       submit: "Create purchase order",
       note: "Note",
+      documentDate: "Document date",
+      documentDateHint: "Backdate a document you are entering late. Stock still moves on the day the goods do.",
       availabilityInfo: "Stock details",
       inStock: "In stock",
       noStock: "Out of stock",

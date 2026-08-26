@@ -19,6 +19,7 @@ import type { WarehousePickOption } from "../stock-columns";
 // Adjust or Transfer dialog. The product + source warehouse are fixed by context.
 // (Adjust's behaviour will change once purchases/sales drive stock.)
 export function StockRowActions({
+  canAdjust,
   productId,
   warehouseId,
   warehouseName,
@@ -27,6 +28,7 @@ export function StockRowActions({
   availableQty,
   warehouses,
 }: {
+  canAdjust: boolean;
   productId: string;
   warehouseId: string;
   warehouseName: string;
@@ -41,6 +43,8 @@ export function StockRowActions({
 
   // No other warehouse to move to → hide Transfer.
   const canTransfer = warehouses.some((w) => w.id !== warehouseId);
+  // Neither action available → no "⋯" at all, rather than an empty menu.
+  if (!canAdjust && !canTransfer) return null;
 
   return (
     <>
@@ -52,10 +56,12 @@ export function StockRowActions({
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-40">
-          <DropdownMenuItem onClick={() => setAdjustOpen(true)}>
-            <SlidersHorizontal />
-            {t.actions.adjust}
-          </DropdownMenuItem>
+          {canAdjust && (
+            <DropdownMenuItem onClick={() => setAdjustOpen(true)}>
+              <SlidersHorizontal />
+              {t.actions.adjust}
+            </DropdownMenuItem>
+          )}
           {canTransfer && (
             <DropdownMenuItem onClick={() => setTransferOpen(true)}>
               <ArrowLeftRight />
@@ -65,14 +71,18 @@ export function StockRowActions({
         </DropdownMenuContent>
       </DropdownMenu>
 
+      {canAdjust && (
       <AdjustStockDialog
         productId={productId}
         warehouseId={warehouseId}
         productLabel={productLabel}
-        currentQty={currentQty}
+        // The RAW decimal, not the formatted one: the dialog previews the
+        // resulting quantity and cannot do arithmetic on "1,204.5".
+        currentQty={availableQty}
         open={adjustOpen}
         onOpenChange={setAdjustOpen}
       />
+      )}
 
       {canTransfer && (
         <TransferStockDialog

@@ -137,7 +137,11 @@ export async function adjustStockAction(
   const parsed = adjustStockSchema.safeParse({
     productId: formData.get("productId") ?? "",
     warehouseId: formData.get("warehouseId") ?? "",
+    // Absent when the user never picked a side — the field has no default, so
+    // an unstated direction must fail rather than resolve to one.
+    direction: formData.get("direction") ?? undefined,
     quantity: formData.get("quantity") ?? "",
+    reasonCode: formData.get("reasonCode") ?? undefined,
     reason: formData.get("reason") ?? "",
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };

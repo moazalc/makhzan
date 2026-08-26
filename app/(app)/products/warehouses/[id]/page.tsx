@@ -64,6 +64,9 @@ export default async function WarehouseDetailPage({
   const canEdit = can(user, "warehouses:update");
   const canArchive = can(user, "warehouses:archive");
   const canReceive = can(user, "stock:adjust");
+  // Correcting a count is a separate grant from receiving goods — see the note
+  // on `stock:adjust-count` in the permission catalog.
+  const canAdjust = can(user, "stock:adjust-count");
   const canReadStock = can(user, "stock:read");
 
   // Header stats (products stocked, total quantity, weighted-avg purchase price).
@@ -184,6 +187,7 @@ export default async function WarehouseDetailPage({
           warehouseName={record.name}
           listParams={listParams}
           canReceive={canReceive}
+          canAdjust={canAdjust}
         />
       ) : (
         <MovementsTab warehouseId={id} listParams={listParams} />
@@ -197,11 +201,13 @@ async function StockTab({
   warehouseName,
   listParams,
   canReceive,
+  canAdjust,
 }: {
   warehouseId: string;
   warehouseName: string;
   listParams: ReturnType<typeof parseListParams>;
   canReceive: boolean;
+  canAdjust: boolean;
 }) {
   // Cost and stock-value columns are base-denominated (Phase 3.5), so the tab
   // needs the books' currency of its own — it is a separate async component.
@@ -230,7 +236,7 @@ async function StockTab({
 
   return (
     <DataTable
-      columns={stockColumns({ warehouses, baseCurrency })}
+      columns={stockColumns({ warehouses, baseCurrency, canAdjust })}
       rows={rows}
       total={total}
       page={listParams.page}

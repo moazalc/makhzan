@@ -51,10 +51,14 @@ import { getBaseCurrency, rateOnOrNull, money } from "@/lib/fx";
  * PAYABLE block reads 5,000 → 3,000 as we pay it down. Never negate it for
  * display.
  *
- * It can still go negative: `postCreditEntry`'s guard is bypassable via
- * `allowNegative`, and credit notes use it — a real statement in this database
- * runs 5,600 → 0 → −560 → 0 across an invoice, its payment, a credit note and
- * the refund. That is faithful to the ledger and is shown as it stands.
+ * It no longer goes negative. `postCreditEntry` lands a bucket on exactly zero
+ * and opens the remainder on the OPPOSITE side, so the credit-note case that
+ * used to run 5,600 → 0 → −560 → 0 in one block now runs 5,600 → 0 there and
+ * 560 → 0 in the other — the same facts, on the side that names them correctly.
+ *
+ * The function still handles a negative faithfully rather than clamping it:
+ * rows written before that rule existed are read by this code, and a statement
+ * that quietly hid them would be worse than one that shows what is on disk.
  */
 export function splitDebitCredit(
   direction: CreditDirection,

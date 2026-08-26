@@ -999,6 +999,7 @@ export const StockMovementScalarFieldEnum = {
   sourceType: 'sourceType',
   sourceId: 'sourceId',
   transferId: 'transferId',
+  reasonCode: 'reasonCode',
   reason: 'reason',
   userId: 'userId',
   createdAt: 'createdAt'

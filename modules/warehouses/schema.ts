@@ -25,12 +25,13 @@ const positiveQty = z
   .regex(/^\d+(\.\d+)?$/, { message: "INVALID_NUMBER" })
   .refine((v) => Number(v) > 0, { message: "MUST_BE_POSITIVE" });
 
-// A required signed quantity for adjustments (may be negative, but not zero).
-const signedQty = z
+// A required, non-empty note. Distinct from `text.optional()`: an adjustment
+// asserts a number with no document behind it, so the sentence explaining it is
+// the only evidence that will ever exist.
+const requiredText = z
   .string()
   .trim()
-  .regex(/^-?\d+(\.\d+)?$/, { message: "INVALID_NUMBER" })
-  .refine((v) => Number(v) !== 0, { message: "MUST_BE_NONZERO" });
+  .min(1, { message: "REQUIRED" });
 
 // --- Warehouse CRUD ---------------------------------------------------------
 
@@ -70,11 +71,26 @@ export const receiveStockSchema = z.object({
 export type ReceiveStockInput = z.infer<typeof receiveStockSchema>;
 
 // Manual correction: a signed delta applied to one (product, warehouse).
+// Direction is stated, never inferred from the sign of the amount.
+//
+// The old form took one signed number, which put two decisions in one field:
+// how much, and which way. Typing "3" where "-3" was meant did not remove three
+// — it ADDED three, a six-unit error in the wrong direction with nothing to
+// catch it. Here the amount is strictly positive (a negative one is refused
+// rather than silently multiplied back into an increase) and the direction is
+// its own required choice with no default, so it cannot be fallen through.
+export const ADJUST_DIRECTIONS = ["INCREASE", "DECREASE"] as const;
+
 export const adjustStockSchema = z.object({
   productId: z.string().min(1, { message: "REQUIRED" }),
   warehouseId: z.string().min(1, { message: "REQUIRED" }),
-  quantity: signedQty, // +N adds, -N removes
-  reason: text.optional(),
+  direction: z.enum(ADJUST_DIRECTIONS, { message: "REQUIRED" }),
+  quantity: positiveQty,
+  reasonCode: z.enum(
+    ["DAMAGE", "LOSS", "THEFT", "RECOUNT", "EXPIRY", "CORRECTION", "OPENING"],
+    { message: "REQUIRED" },
+  ),
+  reason: requiredText,
 });
 export type AdjustStockInput = z.infer<typeof adjustStockSchema>;
 

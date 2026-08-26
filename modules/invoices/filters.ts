@@ -75,3 +75,30 @@ export function landedCostFilters(vendors: { id: string; name: string }[]): Filt
     dateFilter,
   ];
 }
+
+// The product detail page's Invoices tab. Direction and type are chips here
+// (and nowhere else) because this is the one list that deliberately mixes all
+// four combinations — a product's whole trading history, sales and purchases,
+// invoices and returns, in one table.
+export const productInvoiceFilters: FilterDef[] = [
+  {
+    id: "direction",
+    type: "select",
+    label: { en: "Direction", ar: "الاتجاه" },
+    options: [
+      { value: "SALE", label: { en: "Sale", ar: "بيع" } },
+      { value: "PURCHASE", label: { en: "Purchase", ar: "شراء" } },
+    ],
+  },
+  {
+    id: "type",
+    type: "select",
+    label: { en: "Type", ar: "النوع" },
+    options: [
+      { value: "INVOICE", label: { en: "Invoice", ar: "فاتورة" } },
+      { value: "CREDIT_NOTE", label: { en: "Credit note", ar: "إشعار دائن" } },
+    ],
+  },
+  { id: "status", type: "multi-select", label: statusLabel, options: invoiceStatusOptions },
+  dateFilter,
+];

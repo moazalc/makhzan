@@ -9,7 +9,6 @@ import {
   getAccountById,
   getTransactions,
   getAccountCreditSettlements,
-  getCounterpartyOptions,
 } from "@/modules/banking/queries";
 import { archiveAccountAction, restoreAccountAction } from "@/modules/banking/actions";
 import {
@@ -64,10 +63,6 @@ export default async function AccountDetailPage({
   const canArchive = can(user, "banking:archive");
   const canManualEntry = can(user, "banking:manual-entry");
   const canAdjust = can(user, "banking:adjust");
-  // Only fetched when a control that needs it will actually render.
-  const counterparties =
-    canManualEntry || canAdjust ? await getCounterpartyOptions() : [];
-
   const locale = await getLocale();
   const dict = await getDictionary(locale);
   const t = dict.banking;
@@ -113,7 +108,6 @@ export default async function AccountDetailPage({
             {(canManualEntry || canAdjust) && (
               <ManualTxnDialog
                 accountId={record.id}
-                counterparties={counterparties}
                 canManualEntry={canManualEntry}
                 canAdjust={canAdjust}
               />

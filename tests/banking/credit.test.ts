@@ -105,9 +105,10 @@ describe("الآجل credit ledger", () => {
       expect(await prisma.creditEntry.count()).toBe(1);
     });
 
-    it("allowNegative permits a credit note to put a customer in credit", async () => {
+    it("CROSS opens the overflow on the other side instead of going negative", async () => {
       // A customer who returns goods on a fully-paid invoice is owed money. That
-      // is a real liability, not an error — only credit notes may do this.
+      // is a real liability, and it is recorded as one: a PAYABLE of 50, not a
+      // RECEIVABLE of −50 sitting in a bucket that says they owe us.
       const party = await makeThirdParty();
       await prisma.$transaction((tx) =>
         postCreditEntry(tx, {
@@ -116,10 +117,66 @@ describe("الآجل credit ledger", () => {
           direction: "RECEIVABLE",
           type: "ADJUSTMENT",
           amountDelta: dec(-50),
-          allowNegative: true,
+          overflow: "CROSS",
         }),
       );
-      expect((await creditBalance(party.id, "LYD", "RECEIVABLE"))?.equals(dec(-50))).toBe(true);
+      // No RECEIVABLE row at all: the bucket was already at zero, so the
+      // to-zero leg would have been a no-op and is skipped rather than written
+      // as a zero-amount entry nobody can read a meaning into.
+      expect(await creditBalance(party.id, "LYD", "RECEIVABLE")).toBeNull();
+      expect((await creditBalance(party.id, "LYD", "PAYABLE"))?.equals(dec(50))).toBe(true);
+      expect(await prisma.creditEntry.count()).toBe(1);
+    });
+
+    it("CROSS lands the original bucket on zero before crossing the rest", async () => {
+      // The half that matters for a statement: the receivable is not simply
+      // abandoned at 300, it is closed with its own row so the block reconciles.
+      const party = await makeThirdParty();
+      const post = (amountDelta: Prisma.Decimal, overflow?: "CROSS") =>
+        prisma.$transaction((tx) =>
+          postCreditEntry(tx, {
+            counterpartyId: party.id,
+            currency: "LYD",
+            direction: "RECEIVABLE",
+            type: "SETTLEMENT",
+            amountDelta,
+            overflow,
+          }),
+        );
+
+      await post(dec(300));
+      await post(dec(-800), "CROSS");
+
+      expect((await creditBalance(party.id, "LYD", "RECEIVABLE"))?.equals(dec(0))).toBe(true);
+      expect((await creditBalance(party.id, "LYD", "PAYABLE"))?.equals(dec(500))).toBe(true);
+
+      const rows = await prisma.creditEntry.findMany({
+        where: { counterpartyId: party.id },
+        orderBy: { createdAt: "asc" },
+        select: { direction: true, amountDelta: true, balanceAfter: true },
+      });
+      expect(rows).toHaveLength(3);
+      expect(rows[1].direction).toBe("RECEIVABLE");
+      expect(rows[1].amountDelta.equals(dec(-300))).toBe(true);
+      expect(rows[1].balanceAfter.equals(dec(0))).toBe(true);
+      expect(rows[2].direction).toBe("PAYABLE");
+      expect(rows[2].amountDelta.equals(dec(500))).toBe(true);
+    });
+
+    it("REJECT is the default, so an ordinary settlement cannot overshoot", async () => {
+      const party = await makeThirdParty();
+      await expect(
+        prisma.$transaction((tx) =>
+          postCreditEntry(tx, {
+            counterpartyId: party.id,
+            currency: "LYD",
+            direction: "RECEIVABLE",
+            type: "SETTLEMENT",
+            amountDelta: dec(-50),
+          }),
+        ),
+      ).rejects.toThrow("OVER_SETTLEMENT");
+      expect(await prisma.creditEntry.count()).toBe(0);
     });
 
     it("keeps currency and direction as separate books for the same party", async () => {

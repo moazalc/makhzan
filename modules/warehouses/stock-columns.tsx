@@ -29,8 +29,15 @@ const lineValue = (
 export function stockColumns({
   warehouses,
   baseCurrency,
+  canAdjust,
 }: {
   warehouses: WarehousePickOption[];
+  /**
+   * Whether the viewer holds `stock:adjust-count`. The server enforces it
+   * regardless; this only keeps a menu item off the screen of someone it would
+   * refuse — an offer that always fails is worse than no offer.
+   */
+  canAdjust: boolean;
   /**
    * The books' currency. Cost and stock value are MEASUREMENTS and are always
    * base (Phase 3.5) — they used to be labelled with `product.currency`, which
@@ -149,6 +156,7 @@ export function stockColumns({
       align: "end",
       cell: (row) => (
         <StockRowActions
+          canAdjust={canAdjust}
           productId={row.product.id}
           warehouseId={row.warehouse.id}
           warehouseName={row.warehouse.name}

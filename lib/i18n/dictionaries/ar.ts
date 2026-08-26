@@ -32,6 +32,9 @@ const ar: Dictionary = {
     tabs: {
       details: "التفاصيل",
       documents: "المستندات",
+      invoices: "الفواتير",
+      warehouses: "المستودعات",
+      movement: "الحركة",
     },
     collapseSidebar: "طي القائمة الجانبية",
     expandSidebar: "توسيع القائمة الجانبية",
@@ -39,6 +42,7 @@ const ar: Dictionary = {
     note: "ملاحظة",
     notePlaceholder: "رقم الشيك، من سلّم المبلغ، ما الذي يسدده…",
     displayCurrency: "العرض بـ",
+    originalCurrency: "الأصلية",
     rate: "سعر الصرف",
     baseViewNote:
       "المبالغ معروضة بسعر الصرف المثبَّت لهذه الوثيقة. المدفوع والمتبقي وكل دفعة تُحتسب بسعر الصرف المثبَّت وقت الدفع، لذا قد لا تساوي الإجمالي × السعر — والفرق هو ربح أو خسارة الصرف.",
@@ -588,6 +592,49 @@ const ar: Dictionary = {
     currencyHint:
       "سعر البيع وسعر القطعة بهذه العملة. التكلفة دائماً بالعملة الأساسية.",
     costPriceHint: "بالعملة الأساسية — يُعاد احتسابها مع كل استلام بضاعة.",
+    tabs: {
+      invoices: {
+        columns: {
+          reference: "المرجع",
+          party: "الطرف",
+          date: "التاريخ",
+          invoiceTotal: "إجمالي الفاتورة",
+          status: "الحالة",
+        },
+        direction: { SALE: "بيع", PURCHASE: "شراء" },
+      },
+      stock: {
+        columns: {
+          warehouse: "المستودع",
+          quantity: "الكمية",
+          avgCost: "متوسط التكلفة",
+          totalCost: "الإجمالي بالتكلفة",
+          retailPrice: "سعر المفرد",
+          totalRetail: "الإجمالي بالمفرد",
+          bulkPrice: "سعر الجملة",
+          totalBulk: "الإجمالي بالجملة",
+        },
+        totals: {
+          quantity: "إجمالي الكمية",
+          cost: "القيمة بالتكلفة",
+          retail: "القيمة بالمفرد",
+          bulk: "القيمة بالجملة",
+        },
+        noRate: "لا يوجد سعر صرف مسجَّل — تُعرض الأسعار كما هي.",
+      },
+      movement: {
+        columns: {
+          date: "التاريخ",
+          movement: "الحركة",
+          party: "الطرف",
+          source: "المصدر",
+          warehouse: "المستودع",
+          quantity: "الكمية",
+          balance: "الرصيد بعدها",
+        },
+        manual: "يدوي",
+      },
+    },
     columns: {
       photo: "الصورة",
       ref: "المرجع",
@@ -975,11 +1022,28 @@ const ar: Dictionary = {
     adjust: {
       title: "تسوية المخزون",
       trigger: "تسوية",
-      quantity: "التغيّر (+/−)",
-      quantityHint: "الموجب يضيف، والسالب يخصم.",
-      reason: "السبب",
-      submit: "تطبيق التسوية",
-      success: "تمت تسوية المخزون.",
+      direction: "الاتجاه",
+      increase: "زيادة",
+      decrease: "نقصان",
+      quantity: "الكمية",
+      quantityHint: "كم تريد إضافته أو خصمه — رقم موجب دائمًا.",
+      resulting: "الكمية بعد التسوية:",
+      reasonCode: "السبب",
+      reasonCodePlaceholder: "اختر السبب…",
+      chooseWarehouse: "أي مستودع؟",
+      reasons: {
+        DAMAGE: "تالف",
+        LOSS: "مفقود",
+        THEFT: "سرقة",
+        RECOUNT: "إعادة جرد",
+        EXPIRY: "منتهي الصلاحية",
+        CORRECTION: "تصحيح خطأ",
+        OPENING: "جرد افتتاحي",
+      },
+      reason: "ملاحظة",
+      reasonHint: "ماذا حدث. هذه هي الشهادة الوحيدة على سبب تغيّر الكمية.",
+      submit: "تنفيذ التسوية",
+      success: "تم تعديل المخزون.",
     },
     transfer: {
       title: "تحويل المخزون",
@@ -1363,6 +1427,9 @@ const ar: Dictionary = {
       signIn: "وارد",
       signOut: "صادر",
       amount: "المبلغ",
+      // الصندوق الذي يدخله أو يخرج منه المبلغ. وفي شاشة الجهة هو أيضًا ما يحدد
+      // أي رصيد تتم تسويته، لأن الالتزام مرتبط بعملته.
+      account: "الحساب",
       counterparty: "الجهة",
       partyPlaceholder: "ابحث بالرمز أو الاسم…",
       partyClear: "مسح",
@@ -1379,13 +1446,33 @@ const ar: Dictionary = {
       submit: "إثبات",
       success: "تمت إضافة الحركة.",
       badge: "يدوي",
-      partyTrigger: "تحديد رصيد أول المدة",
+      partyTrigger: "حركة",
       partyTitle: "رصيد أول المدة",
       partyOnce: "رصيد أول مدة واحد لكل جهة، لكل عملة، لكل اتجاه. لتغيير رصيد محدد مسبقًا، اعكسه من كشف الحساب أولًا.",
       partySuccess: "تم تسجيل رصيد أول المدة.",
+      // تسوية على حساب جهة — نظيرة تسوية الصندوق في سجل الآجل.
+      adjustTrigger: "تسوية الرصيد",
+      adjustTitle: "تسوية هذا الرصيد",
+      adjustBody:
+        "تصحّح ما على هذه الجهة أو لها دون أي حركة نقدية. تُستخدم لرصيد لا يوجد خلفه مستند.",
+      adjustLimit:
+        "هذه العملية تعدّل رصيدًا فقط، ولا تصلح بديلًا عن فاتورة بيع — فالبيع يحرّك المخزون والتكلفة أيضًا، وهذه لا تفعل.",
+      adjustSuccess: "تمت تسوية الرصيد.",
+      // سؤال واحد بدل قائمتين (الاتجاه × الزيادة/التخفيض): كل خيار جملة كاملة
+      // عن الجهة، فلا يحتاج المستخدم إلى تركيب مصطلحين محاسبيين ليفهم اختياره.
+      move: "ما الذي تغيّره",
+      moves: {
+        OWES_US_MORE: "زيادة ما لنا عليه",
+        OWES_US_LESS: "تخفيض ما لنا عليه",
+        WE_OWE_MORE: "زيادة ما علينا له",
+        WE_OWE_LESS: "تخفيض ما علينا له",
+      },
+      // تظهر عندما يتجاوز المبلغ الرصيد ولا توجد فواتير مفتوحة تحجزه.
+      creditWarning: "المبلغ أكبر مما على {party}. سيُسجَّل {amount} رصيدًا دائنًا لحسابه.",
+      creditConfirm: "نعم، سجّل الزيادة رصيدًا دائنًا",
       currency: "العملة",
       direction: "الاتجاه",
-      directions: { RECEIVABLE: "له علينا", PAYABLE: "علينا له" },
+      directions: { RECEIVABLE: "مستحق لنا", PAYABLE: "مستحق علينا" },
       reverse: "عكس",
       reverseTitle: "عكس هذه الحركة",
       reverseBody:
@@ -1779,6 +1866,8 @@ const ar: Dictionary = {
         "لا يمكن تأريخ حركة يدوية في المستقبل — فهي تسجل شيئًا وقع بالفعل.",
       INVOICE_BACKED:
         "هذا الدين مرتبط بفواتير مفتوحة. سجّل الدفعة على الفواتير حتى تُقفل هي الأخرى.",
+      CONFIRM_CREDIT:
+        "المبلغ أكبر مما على هذه الجهة. أكّد تسجيل الزيادة رصيدًا دائنًا لحسابها.",
       NOT_MANUAL: "لا يمكن عكس إلا الحركات المُدخلة يدويًا.",
       IS_REVERSAL: "لا يمكن عكس حركة عاكسة.",
       REVERSE_VIA_CASH:
@@ -2049,6 +2138,8 @@ const ar: Dictionary = {
       remove: "حذف",
       submit: "إنشاء الطلب",
       note: "ملاحظة",
+      documentDate: "تاريخ المستند",
+      documentDateHint: "لتسجيل مستند بتاريخ سابق. أما المخزون فيتحرك يوم خروج البضاعة فعليًا.",
       overAvailable: "أكثر من المتاح — سيحجز هذا الطلب أكثر من الموجود فعليًا.",
       bulk: "الجملة",
       availabilityInfo: "تفاصيل التوفر",
@@ -2388,6 +2479,8 @@ const ar: Dictionary = {
       remove: "حذف",
       submit: "إنشاء أمر الشراء",
       note: "ملاحظة",
+      documentDate: "تاريخ المستند",
+      documentDateHint: "لتسجيل مستند بتاريخ سابق. أما المخزون فيتحرك يوم دخول البضاعة فعليًا.",
       availabilityInfo: "تفاصيل المخزون",
       inStock: "في المخزون",
       noStock: "غير متوفر",

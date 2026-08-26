@@ -120,6 +120,8 @@ export function PurchaseOrderBuilder({
 
   const [vendorId, setVendorId] = useState(edit?.customerId ?? "");
   const [note, setNote] = useState(edit?.note ?? "");
+  // Empty means "today", which is what the service defaults to.
+  const [date, setDate] = useState(edit?.date ?? "");
   const [discountPct, setDiscountPct] = useState(edit?.discountPct ?? "0");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<Line[]>(edit?.lines ?? []);
@@ -322,6 +324,7 @@ export function PurchaseOrderBuilder({
         currency,
         exchangeRate: (exchangeRate || dailyRate || "").trim() || undefined,
         note: note.trim() || undefined,
+        date: date.trim() || undefined,
         discountPct: discountPct.trim() || "0",
         lines: lines.map((l) => ({
           productId: l.productId,
@@ -332,7 +335,7 @@ export function PurchaseOrderBuilder({
           taxRate: l.taxRate || "0",
         })),
       }),
-    [vendorId, currency, exchangeRate, dailyRate, note, discountPct, lines],
+    [vendorId, currency, exchangeRate, dailyRate, note, date, discountPct, lines],
   );
 
   return (
@@ -433,6 +436,21 @@ export function PurchaseOrderBuilder({
               />
             </DocPopover>
           )}
+
+          <DocPopover
+            label={t.documentDate}
+            summary={date ? new Date(date).toLocaleDateString(locale) : undefined}
+            filled={Boolean(date)}
+          >
+            <Input
+              id="po-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+            <p className="mt-2 text-sm text-muted-foreground">{t.documentDateHint}</p>
+            {err("date") && <p className="mt-1 text-sm text-destructive">{err("date")}</p>}
+          </DocPopover>
 
           <DocPopover label={t.note} summary={note.trim() || undefined} filled={Boolean(note.trim())}>
             <Textarea

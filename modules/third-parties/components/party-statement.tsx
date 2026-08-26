@@ -14,10 +14,10 @@ import type { PartyStatement, StatementBlock, StatementSummary } from "../statem
  * credit-balances list uses (`modules/banking/credit-columns.tsx`), so a figure
  * does not change meaning between the two screens.
  *
- * Keyed on DIRECTION, never on the sign of the figure. A PAYABLE block can run
- * negative through a credit note (see `splitDebitCredit`'s note) and that is
- * still money we owe, sitting at less than zero — colouring by sign would flip
- * it green and say the opposite of what happened.
+ * Keyed on DIRECTION, never on the sign of the figure. Balances no longer go
+ * negative — an overflow crosses to the other block instead — so the two now
+ * agree; but legacy rows can still carry one, and there colouring by sign would
+ * flip a debt green and say the opposite of what happened.
  *
  * Colour only ever reinforces the direction LABEL next to it. On its own it
  * would be a coin flip for a red/green-colourblind reader, and this UI is

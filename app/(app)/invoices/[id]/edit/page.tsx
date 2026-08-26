@@ -69,6 +69,7 @@ export default async function EditInvoicePage({
           kind: "invoice",
           customerId: invoice.customerId ?? "",
           note: invoice.note ?? "",
+          date: invoice.date.toISOString().slice(0, 10),
           discountPct: invoice.discountPct.toString(),
           currency: invoice.currency,
           exchangeRate: invoice.exchangeRate.toString(),

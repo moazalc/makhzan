@@ -6,9 +6,10 @@ import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { dailyRates, getBaseCurrency, rateOn, resolveRate, toBase } from "@/lib/fx";
+import { creditedTotal, invoiceRemaining } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { getSettings } from "@/modules/settings/service";
-import { postTransaction, postCreditEntry } from "@/modules/banking/service";
+import { postTransaction, postCreditEntry, oppositeDirection } from "@/modules/banking/service";
 import { applyMovement } from "@/modules/warehouses/service";
 import { ensureWalkInParty } from "@/modules/third-parties/service";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
@@ -77,6 +78,15 @@ export class InvoiceError extends Error {
 export const ORDER_SORTABLE = ["ref", "date", "createdAt"] as const;
 export const INVOICE_SORTABLE = ["ref", "number", "total", "date", "createdAt"] as const;
 export const LANDED_COST_SORTABLE = ["ref", "total", "date", "createdAt"] as const;
+// The product's own invoice history (product detail → Invoices tab). Sorts by
+// line figures as well as the document date, because "what did we ever sell
+// this at" is a question about the line, not the invoice.
+export const PRODUCT_INVOICE_SORTABLE = [
+  "date",
+  "quantity",
+  "unitPrice",
+  "lineTotal",
+] as const;
 
 const ZERO = new Prisma.Decimal(0);
 const ONE = new Prisma.Decimal(1);
@@ -790,7 +800,6 @@ export async function listOpenInvoices(
   });
   return rows
     .map((r) => {
-      const credited = creditedTotal(r.creditNotes);
       return {
         id: r.id,
         ref: r.ref,
@@ -800,7 +809,7 @@ export async function listOpenInvoices(
         total: decimalToString(r.total),
         paid: decimalToString(r.paidAmount),
         // What's genuinely still collectable: credit notes come off the top.
-        remaining: decimalToString(money(r.total.minus(r.paidAmount).minus(credited))),
+        remaining: decimalToString(money(invoiceRemaining(r))),
       };
     })
     .filter((r) => Number(r.remaining) > 0);
@@ -1023,6 +1032,136 @@ export async function listInvoices(
 export async function getInvoice(id: string) {
   await enforce("invoices:read");
   return prisma.invoice.findUnique({ where: { id }, include: invoiceInclude });
+}
+
+// --- One product's invoice history (product detail → Invoices tab) -----------
+
+const productInvoiceLineInclude = {
+  invoice: {
+    select: {
+      id: true,
+      ref: true,
+      number: true,
+      vendorRef: true,
+      direction: true,
+      type: true,
+      status: true,
+      date: true,
+      currency: true,
+      exchangeRate: true,
+      total: true,
+      totalBase: true,
+      // The landed-cost multiplier's denominator — see landedRatesFor below.
+      subtotalBase: true,
+      customer: { select: { id: true, name: true } },
+    },
+  },
+} satisfies Prisma.InvoiceLineInclude;
+
+export type ProductInvoiceLineRow = Prisma.InvoiceLineGetPayload<{
+  include: typeof productInvoiceLineInclude;
+}>;
+
+/**
+ * Every invoice line this product has ever appeared on — both directions, both
+ * document types, EVERY status including DRAFT (spec D23).
+ *
+ * One row per LINE, not per invoice (D24). The same product can sit on one
+ * invoice twice at two different prices — a quantity break, a correction typed
+ * as a second line — and collapsing them would make the price column a lie.
+ *
+ * Deliveries, receipts and orders are deliberately absent: they are movements,
+ * and the Movement tab is where movements are answered.
+ */
+export async function listProductInvoiceLines(
+  params: ListParams & {
+    productId: string;
+    direction?: "SALE" | "PURCHASE";
+    status?: ("DRAFT" | "VALIDATED" | "PARTIALLY_PAID" | "PAID" | "CANCELLED")[];
+    type?: "INVOICE" | "CREDIT_NOTE";
+    dateFrom?: Date;
+    dateTo?: Date;
+  },
+) {
+  await enforce("invoices:read");
+
+  const invoiceWhere: Prisma.InvoiceWhereInput = {};
+  if (params.direction) invoiceWhere.direction = params.direction;
+  if (params.status?.length) invoiceWhere.status = { in: params.status };
+  if (params.type) invoiceWhere.type = params.type;
+  if (params.dateFrom || params.dateTo) {
+    invoiceWhere.date = {
+      ...(params.dateFrom && { gte: params.dateFrom }),
+      ...(params.dateTo && { lte: params.dateTo }),
+    };
+  }
+  // The product is already fixed, so search means "which document / whose".
+  const search = searchWhere(params.q, (t) => [
+    { ref: contains(t) },
+    { number: contains(t) },
+    { vendorRef: contains(t) },
+    { customer: { name: contains(t) } },
+  ]);
+  if (search) invoiceWhere.AND = search.AND;
+
+  const where: Prisma.InvoiceLineWhereInput = {
+    productId: params.productId,
+    invoice: invoiceWhere,
+  };
+
+  // `date` sorts the DOCUMENT; the rest sort the LINE.
+  const orderBy: Prisma.InvoiceLineOrderByWithRelationInput =
+    params.sort?.field === "date"
+      ? { invoice: { date: params.sort.dir } }
+      : params.sort
+        ? { [params.sort.field]: params.sort.dir }
+        : { invoice: { date: "desc" } };
+
+  const [rows, total] = await Promise.all([
+    prisma.invoiceLine.findMany({
+      where,
+      orderBy,
+      skip: offset(params),
+      take: params.pageSize,
+      include: productInvoiceLineInclude,
+    }),
+    prisma.invoiceLine.count({ where }),
+  ]);
+
+  return { rows, total, landedRates: await landedRatesFor(rows.map((r) => r.invoice)) };
+}
+
+/**
+ * The landed-cost multiplier for a PAGE of invoices, in one query.
+ *
+ * Same arithmetic as `landedRateOf` — (net + landed) / net, base on base, so
+ * the result is dimensionless and can multiply a cost in any currency — but
+ * batched, because a product's history is a page of documents rather than one.
+ * An invoice with no costs entered (and every SALE invoice, which cannot carry
+ * them) is simply absent from the map, and the caller reads that as 1: no
+ * uplift, and the plain and landed columns agree.
+ */
+export async function landedRatesFor(
+  invoices: { id: string; subtotalBase: Prisma.Decimal }[],
+): Promise<Map<string, Prisma.Decimal>> {
+  const ids = [...new Set(invoices.map((i) => i.id))];
+  if (!ids.length) return new Map();
+
+  const sums = await prisma.landedCost.groupBy({
+    by: ["invoiceId"],
+    where: { invoiceId: { in: ids } },
+    _sum: { total: true },
+  });
+
+  const netOf = new Map(invoices.map((i) => [i.id, i.subtotalBase]));
+  const rates = new Map<string, Prisma.Decimal>();
+  for (const row of sums) {
+    const net = netOf.get(row.invoiceId) ?? ZERO;
+    const landed = row._sum.total ?? ZERO;
+    if (net.lessThanOrEqualTo(0) || landed.lessThanOrEqualTo(0)) continue;
+    rates.set(row.invoiceId, net.plus(landed).dividedBy(net).toDecimalPlaces(6));
+  }
+  return rates;
 }
 
 // Purchase detail wants each line's product identity (ref/alt/OEM/maker/car) so
@@ -1266,6 +1405,11 @@ export async function createInvoiceFromOrder(orderId: string) {
         // the order was raised; re-reading today's rate here would restate the
         // agreement because the paperwork was slow.
         exchangeRate: order.exchangeRate,
+        // Carried for the same reason, and previously missed: defaulting to
+        // `now()` here silently discarded a backdated order's date the moment
+        // its invoice was raised, so the date field on the order was never
+        // actually reachable downstream.
+        date: order.date,
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
@@ -1436,6 +1580,11 @@ async function validateInvoiceTx(
       amountDelta: total,
       sourceType: "INVOICE",
       sourceId: invoice.id,
+      // The DOCUMENT's date, not today's. The statement sorts and accumulates by
+      // `valueDate`, so an entry defaulted to `now()` drops a backdated invoice
+      // at the bottom of the customer's statement with a running balance that
+      // never matches the paperwork.
+      valueDate: invoice.date,
       description: `Invoice ${number}`,
       userId,
     });
@@ -1815,8 +1964,7 @@ async function registerPaymentTx(
     }
 
     // Credit notes reduce what's collectable, so they cap the payment too.
-    const credited = creditedTotal(invoice.creditNotes);
-    const remaining = invoice.total.minus(invoice.paidAmount).minus(credited);
+    const remaining = invoiceRemaining(invoice);
     if (amount.greaterThan(remaining)) throw new InvoiceError("OVER_PAYMENT");
 
     const settled = paymentFx({
@@ -3114,6 +3262,8 @@ export async function validateVendorInvoice(id: string, vendorRef: string) {
         amountDelta: total,
         sourceType: "INVOICE",
         sourceId: invoice.id,
+        // The document's date — see the note on the SALE leg above.
+        valueDate: invoice.date,
         description: `Vendor invoice ${ref}`,
         userId: user?.id ?? null,
       });
@@ -3182,8 +3332,7 @@ export async function payVendor(input: PaymentInput) {
       }
 
       // A vendor credit note reduces what we owe, so it caps the payment too.
-      const credited = creditedTotal(invoice.creditNotes);
-      const remaining = invoice.total.minus(invoice.paidAmount).minus(credited);
+      const remaining = invoiceRemaining(invoice);
       if (amount.greaterThan(remaining)) throw new InvoiceError("OVER_PAYMENT");
 
       const settled = paymentFx({
@@ -3292,13 +3441,11 @@ export function creditableOf(
   return out;
 }
 
-// Sum of every VALIDATED credit note against an invoice — the amount that has
-// come off what's owed. Derived, never stored.
-export function creditedTotal(creditNotes: { status: string; total: Prisma.Decimal }[]) {
-  return creditNotes
-    .filter((c) => c.status === "VALIDATED")
-    .reduce((s, c) => s.plus(c.total), ZERO);
-}
+// `creditedTotal` and `invoiceRemaining` moved to `lib/invoice-remaining.ts`:
+// `modules/banking/manual.ts` needs the same arithmetic and cannot import from
+// here without closing a dependency cycle. Re-exported so existing importers of
+// this module keep working.
+export { creditedTotal, invoiceRemaining };
 
 export type CreditableRow = {
   lineId: string;
@@ -3540,9 +3687,10 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
 
     // آجل leg: the balance comes DOWN by the credited amount. ADJUSTMENT, not
     // SETTLEMENT — no cash was involved, which is what SETTLEMENT records.
-    // `allowNegative`: if the invoice is already settled the balance goes
-    // negative, which is exactly right — the party is now in credit. That credit
-    // is discharged by a refund (cash), either immediately below when the user
+    // `overflow: "CROSS"`: if the invoice is already settled there is nothing
+    // left to credit against, and the remainder opens on the OPPOSITE side —
+    // the party is now our creditor, which is exactly right. That credit is
+    // discharged by a refund (cash), either immediately below when the user
     // said so, or later via `refundCreditNote` — or simply carried against their
     // next document.
     if (total.greaterThan(0)) {
@@ -3552,7 +3700,7 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
         direction: isSale ? "RECEIVABLE" : "PAYABLE",
         type: "ADJUSTMENT",
         amountDelta: total.negated(),
-        allowNegative: true,
+        overflow: "CROSS",
         sourceType: "CREDIT_NOTE",
         sourceId: note.id,
         description: `Credit note ${number ?? note.ref}`,
@@ -3616,20 +3764,21 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
 // Refunds (استرداد نقدي) — cash moving against a credit note, BOTH directions.
 //
 // A validated credit note reverses part of an invoice on the آجل ledger. When
-// that invoice was already PAID, the reversal pushes the balance NEGATIVE, and
-// that negative is a real debt somebody owes in cash:
+// that invoice was already PAID, there is nothing left on that side to reverse,
+// so the remainder CROSSES to the other side as a positive position — and that
+// position is a real debt somebody owes in cash:
 //
-//   SALE      the customer's RECEIVABLE goes negative → WE owe THEM.
-//             Refunding pays cash OUT (REFUND_OUT), floor-guarded.
-//   PURCHASE  the vendor's PAYABLE goes negative → THEY owe US.
-//             Refunding takes cash IN (REFUND_IN) — we return goods we already
-//             paid for, and the vendor sends the money back.
+//   SALE      the customer's RECEIVABLE runs out, opening a PAYABLE → WE owe
+//             THEM. Refunding pays cash OUT (REFUND_OUT), floor-guarded.
+//   PURCHASE  the vendor's PAYABLE runs out, opening a RECEIVABLE → THEY owe
+//             US. Refunding takes cash IN (REFUND_IN) — we return goods we
+//             already paid for, and the vendor sends the money back.
 //
-// Both then post a SETTLEMENT that lifts the negative balance back toward zero.
-// The only things that differ are the sign of the cash leg and which ledger
-// direction is read, so the two share every line below rather than being
-// written twice — the purchase half used to simply not exist, which is why
-// returning goods on a paid vendor invoice left the money nowhere.
+// Both then post an ordinary SETTLEMENT against that crossed position. The only
+// things that differ are the sign of the cash leg and which ledger direction is
+// read, so the two share every line below rather than being written twice — the
+// purchase half used to simply not exist, which is why returning goods on a paid
+// vendor invoice left the money nowhere.
 //
 // Capped by BOTH the credit still outstanding on the ledger AND this note's own
 // unrefunded total, so neither an over-refund nor a double refund is possible.
@@ -3641,9 +3790,14 @@ function refundDirection(noteDirection: "SALE" | "PURCHASE") {
   return noteDirection === "SALE" ? ("RECEIVABLE" as const) : ("PAYABLE" as const);
 }
 
-// The credit currently outstanding in a currency: the NEGATIVE part of the
-// balance, as a positive number (0 when the party is square or still owes).
-// Whose credit it is depends on `direction` — see the header.
+// The credit currently outstanding in a currency (0 when the party is square or
+// still owes us). `direction` names the side the ORIGINAL invoice sat on, so the
+// credit that reverses it lives on the OPPOSITE side: a credit note against a
+// paid sale leaves us owing the customer, which is a PAYABLE.
+//
+// This used to read the negative part of `direction`'s own balance. Buckets no
+// longer go negative — `postCreditEntry` crosses the overflow instead — so the
+// figure is now simply the other bucket's balance, read as it stands.
 async function openCreditOf(
   tx: Prisma.TransactionClient,
   counterpartyId: string,
@@ -3651,11 +3805,17 @@ async function openCreditOf(
   direction: "RECEIVABLE" | "PAYABLE",
 ): Promise<Prisma.Decimal> {
   const bal = await tx.creditBalance.findUnique({
-    where: { counterpartyId_currency_direction: { counterpartyId, currency, direction } },
+    where: {
+      counterpartyId_currency_direction: {
+        counterpartyId,
+        currency,
+        direction: oppositeDirection(direction),
+      },
+    },
     select: { balance: true },
   });
   const balance = bal?.balance ?? ZERO;
-  return balance.lessThan(0) ? balance.negated() : ZERO;
+  return balance.greaterThan(0) ? balance : ZERO;
 }
 
 // How much cash can still move on this credit note right now — the lesser of the
@@ -3770,27 +3930,20 @@ async function postRefund(
     exchangeRate: note.exchangeRate,
   });
 
-  // آجل leg: lift the negative balance back UP toward zero.
+  // آجل leg: pay down the credit we owe them, on the side it actually sits on.
   //
-  // `allowNegative` is required and is NOT a loosening. postCreditEntry's guard
-  // rejects any entry that leaves the balance below zero, which is the right
-  // rule when settling a POSITIVE debt (you cannot pay off more than is owed).
-  // Here the balance starts negative — the party is in credit — and every
-  // partial refund necessarily lands on a still-negative balance: -100 refunded
-  // by 40 leaves -60, which the guard read as an over-settlement and refused.
-  // The result was that a partial refund was impossible, and a full one only
-  // worked by landing exactly on zero.
-  //
-  // What actually bounds this is `maxRefund` above: `amount` can never exceed
-  // the open credit, so balanceAfter is always in [-credit, 0] — it moves toward
-  // zero and cannot overshoot it.
+  // The credit note crossed the overflow to `oppositeDirection(direction)` as a
+  // positive position, so a refund is now an ORDINARY settlement of an ordinary
+  // debt — a negative delta against a positive balance, needing no escape hatch.
+  // `maxRefund` above already caps it at the open credit, and postCreditEntry's
+  // own floor holds independently, so a partial refund simply leaves a smaller
+  // positive balance behind.
   await postCreditEntry(tx, {
     counterpartyId: note.customerId,
     currency: note.currency,
-    direction,
+    direction: oppositeDirection(direction),
     type: "SETTLEMENT",
-    amountDelta: amount,
-    allowNegative: true,
+    amountDelta: amount.negated(),
     cashTxnId: cashTxn.id,
     sourceType: "CREDIT_NOTE_REFUND",
     sourceId: noteId,

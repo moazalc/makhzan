@@ -35,11 +35,14 @@ import {
   getOpenOrderSummary,
   listOverdueInvoices,
   listRecentInvoices,
+  listProductInvoiceLines,
 } from "./service";
 import type { ListParams } from "@/lib/list-params";
 import type {
   OrderStatus,
   InvoiceStatus,
+  InvoiceDirection,
+  InvoiceType,
   ReceiptStatus,
   Currency,
 } from "@/lib/generated/prisma/client";
@@ -73,6 +76,22 @@ export function getCreditNotes(
 
 export function getInvoiceById(id: string) {
   return getInvoice(id);
+}
+
+// Every invoice line one product has appeared on — the product detail page's
+// Invoices tab. Unscoped by direction, type or status on purpose: the tab is
+// that product's whole trading history, sales and purchases together.
+export function getProductInvoiceLines(
+  params: ListParams & {
+    productId: string;
+    direction?: InvoiceDirection;
+    status?: InvoiceStatus[];
+    type?: InvoiceType;
+    dateFrom?: Date;
+    dateTo?: Date;
+  },
+) {
+  return listProductInvoiceLines(params);
 }
 
 // Detail read that stitches each line's product identity on (ref/alt/OEM/…), so
