@@ -11,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { cn } from "@/lib/utils";
 
 // The before/after view for one audit row, opened from the list and from an
@@ -28,6 +29,9 @@ type Props = {
   at: string;
   entityLabel: string | null;
   user: string | null;
+  /** The actor's live identity, for the face. Null once the account is gone. */
+  userId: string | null;
+  userImagePath: string | null;
   requestId: string | null;
   ip: string | null;
   error: string | null;
@@ -52,8 +56,17 @@ export function AuditDetail(props: Props) {
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{props.actionLabel}</DialogTitle>
-          <DialogDescription>
-            {[props.entityLabel, props.user, props.at].filter(Boolean).join(" · ")}
+          <DialogDescription className="flex items-center gap-2">
+            {props.user && (
+              <UserAvatar
+                id={props.userId}
+                name={props.user}
+                imagePath={props.userImagePath}
+              />
+            )}
+            <span>
+              {[props.entityLabel, props.user, props.at].filter(Boolean).join(" · ")}
+            </span>
           </DialogDescription>
         </DialogHeader>
 

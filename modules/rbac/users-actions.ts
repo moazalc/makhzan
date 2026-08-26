@@ -5,8 +5,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { ForbiddenError } from "@/lib/rbac/enforce";
+import { StorageError } from "@/lib/storage";
 import {
+  clearUserAvatar,
   createUser,
+  setUserAvatar,
   updateUser,
   setUserDisabled,
   SelfActionError,
@@ -84,4 +87,57 @@ export async function updateUserAction(
 export async function toggleUserDisabledAction(id: string, disabled: boolean) {
   await setUserDisabled(id, disabled);
   revalidatePath("/settings/users");
+}
+
+// --- Avatar -----------------------------------------------------------------
+
+// Shares `ProfileFormState`'s shape rather than `UserFormState`'s because the
+// same card renders both write paths (components/settings/avatar-card.tsx): the
+// profile page passes the self-service pair, this page passes these.
+
+export type AvatarFormState = {
+  errors?: Record<string, string[]>;
+  ok?: boolean;
+};
+
+export async function setUserAvatarAction(
+  userId: string,
+  _prev: AvatarFormState,
+  formData: FormData,
+): Promise<AvatarFormState> {
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { errors: { file: ["FILE_REQUIRED"] } };
+
+  try {
+    await setUserAvatar({ userId, file });
+  } catch (error) {
+    if (error instanceof ForbiddenError) return { errors: { _form: ["FORBIDDEN"] } };
+    if (error instanceof StorageError) return { errors: { file: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath(`/settings/users/${userId}`);
+  revalidatePath("/settings/users");
+  // The target may be the admin doing the editing, whose own face is in the
+  // header — cheap to rebuild, and wrong-looking if it isn't.
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+export async function clearUserAvatarAction(
+  userId: string,
+  _prev: AvatarFormState,
+  _formData: FormData,
+): Promise<AvatarFormState> {
+  try {
+    await clearUserAvatar(userId);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return { errors: { _form: ["FORBIDDEN"] } };
+    throw error;
+  }
+
+  revalidatePath(`/settings/users/${userId}`);
+  revalidatePath("/settings/users");
+  revalidatePath("/", "layout");
+  return { ok: true };
 }

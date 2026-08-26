@@ -151,7 +151,13 @@ function ManualTxnForm({
   const dict = useDict();
   const t = dict.banking.manual;
   const today = new Date().toISOString().slice(0, 10);
-  const [kind, setKind] = useState<Kind>(canManualEntry ? "OPENING" : "ADJUSTMENT");
+  // Adjustment when the viewer may post one, because it is the kind that gets
+  // reached for over and over — a starting balance is posted once per account
+  // and never again. Falls back to OPENING for someone holding only
+  // banking:manual-entry, who is never offered ADJUSTMENT at all; the dialog
+  // itself only renders when at least one of the two permissions is held, so
+  // this always names a kind that is actually in `kinds` below.
+  const [kind, setKind] = useState<Kind>(canAdjust ? "ADJUSTMENT" : "OPENING");
   const [partyId, setPartyId] = useState("");
   // Cached WITH the inputs it was fetched for, so a stale answer is discarded by
   // comparison rather than by clearing state inside an effect.
@@ -199,9 +205,12 @@ function ManualTxnForm({
     return (dict.banking.errors as Record<string, string>)[code] ?? code;
   };
 
+  // Ordered to match the default above: the kind the form opens on is also the
+  // one at the top of the list, so the select never reads as though it has
+  // scrolled past something.
   const kinds: Kind[] = [
-    ...(canManualEntry ? (["OPENING", "RECEIVE", "PAY"] as Kind[]) : []),
     ...(canAdjust ? (["ADJUSTMENT"] as Kind[]) : []),
+    ...(canManualEntry ? (["OPENING", "RECEIVE", "PAY"] as Kind[]) : []),
   ];
   const signed = kind === "OPENING" || kind === "ADJUSTMENT";
   const needsParty = kind === "RECEIVE" || kind === "PAY";
@@ -309,6 +318,26 @@ function ManualTxnForm({
               {err("reason") && <p className="text-sm text-destructive">{err("reason")}</p>}
             </div>
           )}
+
+          {/* The other side's number for this movement. Sits next to the note
+              and not next to the amount because it is transcribed after the
+              fact, off a statement or a receipt — and because the field it is
+              most often mistaken for, our own voucher number, is not on this
+              form at all: `postTransaction` allocates that one. */}
+          <div className="space-y-2">
+            <Label htmlFor="man-external-ref">{t.externalRef}</Label>
+            <Input
+              id="man-external-ref"
+              name="externalRef"
+              type="text"
+              className="font-mono"
+              autoComplete="off"
+            />
+            <p className="text-sm text-muted-foreground">{t.externalRefHint}</p>
+            {err("externalRef") && (
+              <p className="text-sm text-destructive">{err("externalRef")}</p>
+            )}
+          </div>
 
           <div className="space-y-2">
             <Label htmlFor="man-note">{t.note}</Label>

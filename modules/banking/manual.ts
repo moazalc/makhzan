@@ -210,6 +210,7 @@ export async function postManualTransaction(input: ManualTxnInput) {
         amountDelta: input.sign === "out" ? magnitude.negated() : magnitude,
         sourceType: "MANUAL",
         valueDate,
+        externalRef: input.externalRef ?? null,
         description: input.note ?? "Opening balance",
         userId,
         // A starting balance may state any position, including a negative one.
@@ -224,6 +225,7 @@ export async function postManualTransaction(input: ManualTxnInput) {
         amountDelta: input.sign === "out" ? magnitude.negated() : magnitude,
         sourceType: "MANUAL",
         valueDate,
+        externalRef: input.externalRef ?? null,
         // The reason IS the row's audit value, so it is the description rather
         // than a note tucked away beside it.
         description: input.reason,
@@ -264,10 +266,13 @@ export async function postManualTransaction(input: ManualTxnInput) {
       counterpartyId: input.counterpartyId,
       sourceType: "MANUAL",
       valueDate,
+      externalRef: input.externalRef ?? null,
       description: input.note ?? null,
       userId,
     });
 
+    // The credit leg carries no `externalRef` of its own: CreditEntry has no
+    // such column, and the pair is already reachable through `cashTxnId`.
     await postCreditEntry(tx, {
       counterpartyId: input.counterpartyId,
       currency: account.currency,
@@ -446,6 +451,12 @@ export async function reverseManualTransaction(txnId: string, input: ReversalInp
       counterpartyId: original.counterpartyId,
       sourceType: "MANUAL",
       valueDate,
+      // `externalRef` is deliberately NOT inherited. The original transcribed a
+      // reference off a real document; the reversal is our own correction, and
+      // no bank ever issued it that number. Copying it would make a search for
+      // the reference return two rows with nothing to say which is the live one
+      // — `reversalOfId` already links the pair, and the reversal's `reason`
+      // says why it exists.
       description: input.reason,
       userId,
       allowNegative: inheritsAllowNegative(original.type),

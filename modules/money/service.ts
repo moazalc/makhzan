@@ -41,7 +41,9 @@ export type ExchangeRateRow = {
   effectiveFrom: string; // "YYYY-MM-DD"
   rateToBase: string;
   note: string | null;
+  userId: string | null;
   userName: string | null;
+  userImagePath: string | null;
   createdAt: Date;
 };
 
@@ -67,7 +69,7 @@ function toRow(row: {
   rateToBase: Prisma.Decimal;
   note: string | null;
   createdAt: Date;
-  user: { name: string } | null;
+  user: { id: string; name: string; imagePath: string | null } | null;
 }): ExchangeRateRow {
   return {
     id: row.id,
@@ -75,7 +77,9 @@ function toRow(row: {
     effectiveFrom: isoDay(row.effectiveFrom),
     rateToBase: decimalToString(row.rateToBase),
     note: row.note,
+    userId: row.user?.id ?? null,
     userName: row.user?.name ?? null,
+    userImagePath: row.user?.imagePath ?? null,
     createdAt: row.createdAt,
   };
 }
@@ -87,7 +91,7 @@ const SELECT = {
   rateToBase: true,
   note: true,
   createdAt: true,
-  user: { select: { name: true } },
+  user: { select: { id: true, name: true, imagePath: true } },
 } as const;
 
 /**

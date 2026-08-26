@@ -13,6 +13,8 @@ export type CurrentUser = Viewer & {
   id: string;
   name: string;
   email: string;
+  /** The avatar's stored path, so the shell can render the actor's own face. */
+  imagePath: string | null;
 };
 
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
@@ -24,6 +26,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     select: {
       isSuperAdmin: true,
       disabled: true,
+      imagePath: true,
       roles: {
         select: {
           role: {
@@ -53,6 +56,10 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     id: session.user.id,
     name: session.user.name,
     email: session.user.email,
+    // From the row rather than from `session.user`: Better Auth's session copy
+    // has no idea this column exists, and a picture changed a minute ago must
+    // not wait for the session to be reissued.
+    imagePath: record?.imagePath ?? null,
     isSuperAdmin: record?.isSuperAdmin ?? false,
     permissions,
   };

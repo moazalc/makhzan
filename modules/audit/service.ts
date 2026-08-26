@@ -33,6 +33,21 @@ export type AuditRow = {
   userId: string | null;
   userEmail: string | null;
   userName: string | null;
+  /**
+   * The actor's CURRENT avatar, joined live — deliberately not a snapshot.
+   *
+   * The name beside it is frozen because it is evidence: "who did this, as they
+   * were known at the time" is part of the record. A face is not evidence, it
+   * is a lookup aid for a human scanning a list, so showing today's photo next
+   * to the name recorded in 2024 misrepresents nothing. Snapshotting the path
+   * instead would copy a storage reference into a history row and dangle it the
+   * moment the user replaced their picture — and prisma/storage-sweep.ts never
+   * sweeps column-held files, so nothing would repair it.
+   *
+   * Null for a deleted actor (`userId` is SetNull) and for a row with no actor
+   * at all; both render the existing treatment.
+   */
+  userImagePath: string | null;
   action: string;
   entityType: string | null;
   entityId: string | null;
@@ -69,6 +84,18 @@ function buildWhere(params: ListAuditParams): Prisma.AuditLogWhereInput {
   return where;
 }
 
+/**
+ * The live actor join. One extra join on a 25-row page — negligible, and it is
+ * what puts a face beside the frozen name (see `AuditRow.userImagePath`).
+ */
+const ACTOR = { user: { select: { imagePath: true } } } satisfies Prisma.AuditLogInclude;
+
+type WithActor = Prisma.AuditLogGetPayload<{ include: typeof ACTOR }>;
+
+function toRow({ user, ...row }: WithActor): AuditRow {
+  return { ...row, userImagePath: user?.imagePath ?? null };
+}
+
 export async function listAuditLogs(params: ListAuditParams) {
   await enforce("audit:read");
   const where = buildWhere(params);
@@ -83,11 +110,12 @@ export async function listAuditLogs(params: ListAuditParams) {
       orderBy,
       skip: offset(params),
       take: params.pageSize,
+      include: ACTOR,
     }),
     prisma.auditLog.count({ where }),
   ]);
 
-  return { rows: rows as AuditRow[], total };
+  return { rows: rows.map(toRow), total };
 }
 
 /**
@@ -107,8 +135,9 @@ export async function getEntityAudit(
     where: { entityType, entityId },
     orderBy: { at: "desc" },
     take,
+    include: ACTOR,
   });
-  return rows as AuditRow[];
+  return rows.map(toRow);
 }
 
 /** Distinct actors, for the "user" filter's options. */

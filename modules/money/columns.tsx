@@ -1,4 +1,5 @@
 import type { Column } from "@/components/data-table/types";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import type { Locale } from "@/lib/i18n/config";
 import { formatNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
@@ -40,7 +41,21 @@ export function exchangeRateColumns(baseCurrency: string): Column<ExchangeRateRo
     {
       id: "userName",
       header: { en: "Entered by", ar: "أدخلها" },
-      cell: (row, { locale }) => row.userName ?? dict[locale].rates.systemEntry,
+      // No chip on a system entry: an initials bubble reading "?" beside
+      // "System entry" is noise, not information.
+      cell: (row, { locale }) =>
+        row.userName ? (
+          <span className="flex items-center gap-2">
+            <UserAvatar
+              id={row.userId}
+              name={row.userName}
+              imagePath={row.userImagePath}
+            />
+            {row.userName}
+          </span>
+        ) : (
+          dict[locale].rates.systemEntry
+        ),
     },
   ];
 }

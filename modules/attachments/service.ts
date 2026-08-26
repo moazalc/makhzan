@@ -52,7 +52,16 @@ export type AttachmentRow = {
   originalName: string;
   caption: string | null;
   isPrimary: boolean;
+  uploadedById: string | null;
   uploadedByName: string | null;
+  /**
+   * The uploader's CURRENT avatar, joined live — deliberately not a snapshot,
+   * for the same reason as `AuditRow.userImagePath`: the name is frozen because
+   * it is part of the record, the face is a recognition aid. Null once the
+   * account is gone (`uploadedById` is SetNull), which renders initials from the
+   * snapshot name.
+   */
+  uploadedByImagePath: string | null;
   createdAt: Date;
 };
 
@@ -67,7 +76,9 @@ const SELECT = {
   originalName: true,
   caption: true,
   isPrimary: true,
+  uploadedById: true,
   uploadedByName: true,
+  uploadedBy: { select: { imagePath: true } },
   createdAt: true,
 } satisfies Prisma.AttachmentSelect;
 
@@ -80,8 +91,12 @@ type SelectedRow = Prisma.AttachmentGetPayload<{ select: typeof SELECT }>;
  * app/api/files, so a path in a client component would be both useless and a
  * standing invitation to build a URL out of it.
  */
-function toRow({ thumbPath, ...rest }: SelectedRow): AttachmentRow {
-  return { ...rest, hasThumb: thumbPath !== null };
+function toRow({ thumbPath, uploadedBy, ...rest }: SelectedRow): AttachmentRow {
+  return {
+    ...rest,
+    hasThumb: thumbPath !== null,
+    uploadedByImagePath: uploadedBy?.imagePath ?? null,
+  };
 }
 
 // --- reads -----------------------------------------------------------------

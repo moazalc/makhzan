@@ -410,6 +410,12 @@ const manualBase = {
   accountId: z.string().min(1, { message: "REQUIRED" }),
   amount: money,
   date: text.optional(),
+  // The other side's reference for this movement. Free text and optional by
+  // design: it is transcribed from whatever paper is in front of the user, and
+  // no format we could impose would fit every bank they deal with. On every
+  // kind, because a starting balance and an adjustment are just as likely to be
+  // reconciling against a statement as a receipt is.
+  externalRef: text.optional(),
   note: text.optional(),
 };
 
@@ -452,6 +458,7 @@ export function manualTxnFormToRaw(formData: FormData) {
     amount: formData.get("amount"),
     reason: formData.get("reason"),
     date: formData.get("date"),
+    externalRef: formData.get("externalRef"),
     note: formData.get("note"),
   };
 }

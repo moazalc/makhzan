@@ -116,6 +116,35 @@ describe("put", () => {
     await expect(put("org", big)).rejects.toMatchObject({ code: "FILE_TOO_LARGE" });
   });
 
+  it("accepts an image in the avatar namespace and refuses a document", async () => {
+    // The avatar namespace takes exactly what `org` takes — PNG/JPEG/WebP —
+    // for the same reason: an SVG served from our origin is an XSS in whatever
+    // renders it, and a PDF is not a face.
+    const png = await put("avatar", fileOf(PNG_MAGIC, "me.png"));
+    expect(png.mime).toBe("image/png");
+    expect(png.path).toMatch(/^avatar\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.png$/);
+    await remove(png.path);
+
+    const jpeg = await put("avatar", fileOf(JPEG_MAGIC, "me.jpg"));
+    expect(jpeg.mime).toBe("image/jpeg");
+    await remove(jpeg.path);
+
+    const webp = await put("avatar", fileOf(WEBP_MAGIC, "me.webp"));
+    expect(webp.mime).toBe("image/webp");
+    await remove(webp.path);
+
+    await expect(put("avatar", fileOf(PDF_MAGIC, "me.pdf"))).rejects.toMatchObject({
+      code: "FILE_TYPE_NOT_ALLOWED",
+    });
+  });
+
+  it("refuses an avatar over 512 KB", async () => {
+    // The browser crops to a 256px square (~12-15 KB) long before this, so the
+    // cap exists to refuse a full-size photo posted at the endpoint directly.
+    const big = fileOf(PNG_MAGIC, "huge.png", { pad: 600 * 1024 });
+    await expect(put("avatar", big)).rejects.toMatchObject({ code: "FILE_TOO_LARGE" });
+  });
+
   it("writes distinct paths for identical content", async () => {
     // Two photos of the same pallet must not collide, and `wx` means a
     // collision would be a hard failure rather than a silent overwrite.

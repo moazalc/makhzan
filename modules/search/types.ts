@@ -20,6 +20,7 @@ export const HIT_TYPES = [
   "loan",
   "payslip",
   "transfer",
+  "transaction",
   "settlement",
   "user",
   "role",

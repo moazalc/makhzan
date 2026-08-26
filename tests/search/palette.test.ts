@@ -12,6 +12,8 @@ const { resetDb } = await import("../helpers/db");
 const { asUser, asSuperAdmin } = await import("../helpers/auth");
 const { makeProduct, makeThirdParty } = await import("../helpers/fixtures");
 const { searchAll } = await import("@/modules/search/service");
+const { createAccount } = await import("@/modules/banking/service");
+const { postManualTransaction } = await import("@/modules/banking/manual");
 const { MIN_QUERY_LENGTH } = await import("@/modules/search/types");
 
 // ---------------------------------------------------------------------------
@@ -117,6 +119,79 @@ describe("global search", () => {
     await makeProduct({ label: "فلتر قديم", status: "ARCHIVED" });
 
     expect(await titles("فلتر")).toEqual([]);
+  });
+
+  // A cash movement is the one record type findable by a number WE did not
+  // issue — the reference transcribed off the other side's paperwork. That is
+  // the whole reason the column is searchable: someone told "the bank says
+  // 88214" has no voucher number to type.
+  it("finds a cash movement by the reference transcribed onto it", async () => {
+    await asSuperAdmin();
+    const acc = await createAccount({
+      name: "الصندوق",
+      type: "CASH",
+      currency: "LYD",
+      isDefault: false,
+    });
+    const txn = await postManualTransaction({
+      kind: "ADJUSTMENT",
+      accountId: acc.id,
+      sign: "in",
+      amount: "20",
+      reason: "فرق جرد",
+      externalRef: "BNK-88214",
+    });
+
+    // Found by the transcribed reference AND by our own voucher number.
+    expect(await titles("BNK-88214")).toContain(txn.ref);
+    expect(await titles(txn.ref!)).toContain(txn.ref);
+  });
+
+  it("sends a cash-movement hit to its account ledger, filtered to the row", async () => {
+    await asSuperAdmin();
+    const acc = await createAccount({
+      name: "الصندوق",
+      type: "CASH",
+      currency: "LYD",
+      isDefault: false,
+    });
+    const txn = await postManualTransaction({
+      kind: "ADJUSTMENT",
+      accountId: acc.id,
+      sign: "in",
+      amount: "20",
+      reason: "فرق جرد",
+      externalRef: "BNK-88214",
+    });
+
+    const { groups } = await searchAll("BNK-88214");
+    const hit = groups.find((g) => g.type === "transaction")!.hits[0];
+
+    // A transaction has no page of its own, so the hit lands on the account's
+    // ledger with the table's own `?q=` pre-filled — which `listTransactions`
+    // matches against both refs.
+    expect(hit.href).toBe(`/banking/${acc.id}?q=${encodeURIComponent(txn.ref!)}`);
+  });
+
+  it("hides a cash movement from someone without banking:read", async () => {
+    await asSuperAdmin();
+    const acc = await createAccount({
+      name: "الصندوق",
+      type: "CASH",
+      currency: "LYD",
+      isDefault: false,
+    });
+    await postManualTransaction({
+      kind: "ADJUSTMENT",
+      accountId: acc.id,
+      sign: "in",
+      amount: "20",
+      reason: "فرق جرد",
+      externalRef: "BNK-88214",
+    });
+
+    await asUser(["products:read"]);
+    expect(await titles("BNK-88214")).toEqual([]);
   });
 
   it("points each hit at a page that exists", async () => {

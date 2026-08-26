@@ -14,7 +14,7 @@
 // root is server-only knowledge that has no business being in a client bundle.
 
 /** Storage areas. The first path segment under the storage root. */
-export const NAMESPACES = ["attachment", "thumb", "org"] as const;
+export const NAMESPACES = ["attachment", "thumb", "org", "avatar"] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
 export const MB = 1024 * 1024;
@@ -46,6 +46,11 @@ export const NAMESPACE_RULES: Record<Namespace, NamespaceRule> = {
   // The logo and the stamp. Small, because they are re-rendered on every
   // printed page and a 4 MB logo makes every invoice slow to print.
   org: { maxBytes: 2 * MB, mimes: IMAGE_MIMES },
+  // The profile picture. 512 KB for the same reason `thumb` has it: the browser
+  // sends a 256px square through makeThumbnail() long before the server sees the
+  // file, so this cap exists to refuse a full-size photo posted at the endpoint
+  // directly, not to second-guess one browser's encoder against another's.
+  avatar: { maxBytes: 512 * 1024, mimes: IMAGE_MIMES },
 };
 
 /** The `accept` attribute for a file input in this namespace. */

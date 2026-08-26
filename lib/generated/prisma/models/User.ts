@@ -30,6 +30,7 @@ export type UserMinAggregateOutputType = {
   email: string | null
   emailVerified: boolean | null
   image: string | null
+  imagePath: string | null
   createdAt: Date | null
   updatedAt: Date | null
   isSuperAdmin: boolean | null
@@ -42,6 +43,7 @@ export type UserMaxAggregateOutputType = {
   email: string | null
   emailVerified: boolean | null
   image: string | null
+  imagePath: string | null
   createdAt: Date | null
   updatedAt: Date | null
   isSuperAdmin: boolean | null
@@ -54,6 +56,7 @@ export type UserCountAggregateOutputType = {
   email: number
   emailVerified: number
   image: number
+  imagePath: number
   createdAt: number
   updatedAt: number
   isSuperAdmin: number
@@ -68,6 +71,7 @@ export type UserMinAggregateInputType = {
   email?: true
   emailVerified?: true
   image?: true
+  imagePath?: true
   createdAt?: true
   updatedAt?: true
   isSuperAdmin?: true
@@ -80,6 +84,7 @@ export type UserMaxAggregateInputType = {
   email?: true
   emailVerified?: true
   image?: true
+  imagePath?: true
   createdAt?: true
   updatedAt?: true
   isSuperAdmin?: true
@@ -92,6 +97,7 @@ export type UserCountAggregateInputType = {
   email?: true
   emailVerified?: true
   image?: true
+  imagePath?: true
   createdAt?: true
   updatedAt?: true
   isSuperAdmin?: true
@@ -177,6 +183,7 @@ export type UserGroupByOutputType = {
   email: string
   emailVerified: boolean
   image: string | null
+  imagePath: string | null
   createdAt: Date
   updatedAt: Date
   isSuperAdmin: boolean
@@ -210,6 +217,7 @@ export type UserWhereInput = {
   email?: Prisma.StringFilter<"User"> | string
   emailVerified?: Prisma.BoolFilter<"User"> | boolean
   image?: Prisma.StringNullableFilter<"User"> | string | null
+  imagePath?: Prisma.StringNullableFilter<"User"> | string | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
   isSuperAdmin?: Prisma.BoolFilter<"User"> | boolean
@@ -230,6 +238,7 @@ export type UserOrderByWithRelationInput = {
   email?: Prisma.SortOrder
   emailVerified?: Prisma.SortOrder
   image?: Prisma.SortOrderInput | Prisma.SortOrder
+  imagePath?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   isSuperAdmin?: Prisma.SortOrder
@@ -253,6 +262,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   name?: Prisma.StringFilter<"User"> | string
   emailVerified?: Prisma.BoolFilter<"User"> | boolean
   image?: Prisma.StringNullableFilter<"User"> | string | null
+  imagePath?: Prisma.StringNullableFilter<"User"> | string | null
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
   isSuperAdmin?: Prisma.BoolFilter<"User"> | boolean
@@ -273,6 +283,7 @@ export type UserOrderByWithAggregationInput = {
   email?: Prisma.SortOrder
   emailVerified?: Prisma.SortOrder
   image?: Prisma.SortOrderInput | Prisma.SortOrder
+  imagePath?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   isSuperAdmin?: Prisma.SortOrder
@@ -291,6 +302,7 @@ export type UserScalarWhereWithAggregatesInput = {
   email?: Prisma.StringWithAggregatesFilter<"User"> | string
   emailVerified?: Prisma.BoolWithAggregatesFilter<"User"> | boolean
   image?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  imagePath?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
   isSuperAdmin?: Prisma.BoolWithAggregatesFilter<"User"> | boolean
@@ -303,6 +315,7 @@ export type UserCreateInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -323,6 +336,7 @@ export type UserUncheckedCreateInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -343,6 +357,7 @@ export type UserUpdateInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -363,6 +378,7 @@ export type UserUncheckedUpdateInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -383,6 +399,7 @@ export type UserCreateManyInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -395,6 +412,7 @@ export type UserUpdateManyMutationInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -407,6 +425,7 @@ export type UserUncheckedUpdateManyInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -424,6 +443,7 @@ export type UserCountOrderByAggregateInput = {
   email?: Prisma.SortOrder
   emailVerified?: Prisma.SortOrder
   image?: Prisma.SortOrder
+  imagePath?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   isSuperAdmin?: Prisma.SortOrder
@@ -436,6 +456,7 @@ export type UserMaxOrderByAggregateInput = {
   email?: Prisma.SortOrder
   emailVerified?: Prisma.SortOrder
   image?: Prisma.SortOrder
+  imagePath?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   isSuperAdmin?: Prisma.SortOrder
@@ -448,6 +469,7 @@ export type UserMinOrderByAggregateInput = {
   email?: Prisma.SortOrder
   emailVerified?: Prisma.SortOrder
   image?: Prisma.SortOrder
+  imagePath?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   isSuperAdmin?: Prisma.SortOrder
@@ -585,6 +607,7 @@ export type UserCreateWithoutAttachmentsInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -604,6 +627,7 @@ export type UserUncheckedCreateWithoutAttachmentsInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -639,6 +663,7 @@ export type UserUpdateWithoutAttachmentsInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -658,6 +683,7 @@ export type UserUncheckedUpdateWithoutAttachmentsInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -677,6 +703,7 @@ export type UserCreateWithoutAuditLogsInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -696,6 +723,7 @@ export type UserUncheckedCreateWithoutAuditLogsInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -731,6 +759,7 @@ export type UserUpdateWithoutAuditLogsInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -750,6 +779,7 @@ export type UserUncheckedUpdateWithoutAuditLogsInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -769,6 +799,7 @@ export type UserCreateWithoutSessionsInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -788,6 +819,7 @@ export type UserUncheckedCreateWithoutSessionsInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -823,6 +855,7 @@ export type UserUpdateWithoutSessionsInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -842,6 +875,7 @@ export type UserUncheckedUpdateWithoutSessionsInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -861,6 +895,7 @@ export type UserCreateWithoutAccountsInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -880,6 +915,7 @@ export type UserUncheckedCreateWithoutAccountsInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -915,6 +951,7 @@ export type UserUpdateWithoutAccountsInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -934,6 +971,7 @@ export type UserUncheckedUpdateWithoutAccountsInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -953,6 +991,7 @@ export type UserCreateWithoutEmployeeInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -972,6 +1011,7 @@ export type UserUncheckedCreateWithoutEmployeeInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -1007,6 +1047,7 @@ export type UserUpdateWithoutEmployeeInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1026,6 +1067,7 @@ export type UserUncheckedUpdateWithoutEmployeeInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1045,6 +1087,7 @@ export type UserCreateWithoutExchangeRatesInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -1064,6 +1107,7 @@ export type UserUncheckedCreateWithoutExchangeRatesInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -1099,6 +1143,7 @@ export type UserUpdateWithoutExchangeRatesInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1118,6 +1163,7 @@ export type UserUncheckedUpdateWithoutExchangeRatesInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1137,6 +1183,7 @@ export type UserCreateWithoutRolesInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -1156,6 +1203,7 @@ export type UserUncheckedCreateWithoutRolesInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -1191,6 +1239,7 @@ export type UserUpdateWithoutRolesInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1210,6 +1259,7 @@ export type UserUncheckedUpdateWithoutRolesInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1229,6 +1279,7 @@ export type UserCreateWithoutPreferenceInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -1248,6 +1299,7 @@ export type UserUncheckedCreateWithoutPreferenceInput = {
   email: string
   emailVerified?: boolean
   image?: string | null
+  imagePath?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   isSuperAdmin?: boolean
@@ -1283,6 +1335,7 @@ export type UserUpdateWithoutPreferenceInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1302,6 +1355,7 @@ export type UserUncheckedUpdateWithoutPreferenceInput = {
   email?: Prisma.StringFieldUpdateOperationsInput | string
   emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1397,6 +1451,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   email?: boolean
   emailVerified?: boolean
   image?: boolean
+  imagePath?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   isSuperAdmin?: boolean
@@ -1418,6 +1473,7 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   email?: boolean
   emailVerified?: boolean
   image?: boolean
+  imagePath?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   isSuperAdmin?: boolean
@@ -1430,6 +1486,7 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   email?: boolean
   emailVerified?: boolean
   image?: boolean
+  imagePath?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   isSuperAdmin?: boolean
@@ -1442,13 +1499,14 @@ export type UserSelectScalar = {
   email?: boolean
   emailVerified?: boolean
   image?: boolean
+  imagePath?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   isSuperAdmin?: boolean
   disabled?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "emailVerified" | "image" | "createdAt" | "updatedAt" | "isSuperAdmin" | "disabled", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "email" | "emailVerified" | "image" | "imagePath" | "createdAt" | "updatedAt" | "isSuperAdmin" | "disabled", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   sessions?: boolean | Prisma.User$sessionsArgs<ExtArgs>
   accounts?: boolean | Prisma.User$accountsArgs<ExtArgs>
@@ -1481,6 +1539,13 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     email: string
     emailVerified: boolean
     image: string | null
+    /**
+     * The avatar's path under the storage root. Separate from `image` above:
+     * `image` belongs to Better Auth and means "a URL" — a social provider may
+     * write one there. A storage-relative path is not a URL, and one column
+     * holding both is a bug waiting for the day someone enables Google sign-in.
+     */
+    imagePath: string | null
     createdAt: Date
     updatedAt: Date
     isSuperAdmin: boolean
@@ -1921,6 +1986,7 @@ export interface UserFieldRefs {
   readonly email: Prisma.FieldRef<"User", 'String'>
   readonly emailVerified: Prisma.FieldRef<"User", 'Boolean'>
   readonly image: Prisma.FieldRef<"User", 'String'>
+  readonly imagePath: Prisma.FieldRef<"User", 'String'>
   readonly createdAt: Prisma.FieldRef<"User", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"User", 'DateTime'>
   readonly isSuperAdmin: Prisma.FieldRef<"User", 'Boolean'>

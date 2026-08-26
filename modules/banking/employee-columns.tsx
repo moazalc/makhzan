@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { Badge } from "@/components/ui/badge";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { formatMoney } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
@@ -37,7 +38,18 @@ export const employeeColumns: Column<EmployeeRow>[] = [
     id: "user",
     header: header("user"),
     cell: (row) =>
-      row.user ? row.user.email : <span className="text-muted-foreground">—</span>,
+      row.user ? (
+        <span className="flex items-center gap-2">
+          <UserAvatar
+            id={row.user.id}
+            name={row.user.name}
+            imagePath={row.user.imagePath}
+          />
+          {row.user.email}
+        </span>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
   },
   {
     id: "baseSalary",

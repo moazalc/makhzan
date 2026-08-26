@@ -295,4 +295,29 @@ describe("manual reversal", () => {
     await reverseManualTransaction(adjustment.id, { reason: "خطأ" });
     expect(await prisma.accountTransaction.count({ where: { type: "ADJUSTMENT" } })).toBe(2);
   });
+
+  // The transcribed reference is NOT inherited by a reversal. The original
+  // copied a number off a real document; the reversal is our own correction and
+  // no bank ever issued it that number. Copying it would make a search for the
+  // reference return two rows with nothing to say which one is live.
+  it("does not copy the transcribed reference onto the reversal", async () => {
+    const acc = await createAccount(account());
+    const original = await postManualTransaction({
+      kind: "ADJUSTMENT",
+      accountId: acc.id,
+      sign: "in",
+      amount: "60",
+      reason: "فرق جرد",
+      externalRef: "BNK-4471",
+    });
+
+    const reversal = await reverseManualTransaction(original.id, {
+      reason: "مبلغ خاطئ",
+    });
+
+    expect(original.externalRef).toBe("BNK-4471");
+    expect(reversal.externalRef).toBeNull();
+    // The pair is still linked — by the pointer that exists for the purpose.
+    expect(reversal.reversalOfId).toBe(original.id);
+  });
 });

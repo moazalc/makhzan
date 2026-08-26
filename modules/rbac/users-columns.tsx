@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import type { Column } from "@/components/data-table/types";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
@@ -23,6 +24,7 @@ export function userColumns({
       sortable: true,
       cell: (row, { locale }) => (
         <span className="flex items-center gap-2">
+          <UserAvatar id={row.id} name={row.name} imagePath={row.imagePath} />
           {canManage ? (
             <Link
               href={`/settings/users/${row.id}`}

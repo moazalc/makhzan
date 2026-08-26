@@ -40,7 +40,12 @@ export default async function AppLayout({
   const brand = settings.useCompanyBranding
     ? { logoPath: branding.logo, name: org.name, nameAr: org.nameAr }
     : null;
-  const account = { name: user.name, email: user.email };
+  const account = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    imagePath: user.imagePath,
+  };
   // Serializable access snapshot for the client nav (Sets don't cross the RSC
   // boundary). Security is enforced server-side; this only shapes the UI.
   const access = {

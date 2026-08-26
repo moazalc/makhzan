@@ -17,6 +17,8 @@ type ViewerOptions = {
   name?: string;
   email?: string;
   disabled?: boolean;
+  /** A stored avatar path, for a test that cares what the shell renders. */
+  imagePath?: string | null;
 };
 
 async function createUserRow(options: ViewerOptions & { isSuperAdmin: boolean }) {
@@ -29,6 +31,7 @@ async function createUserRow(options: ViewerOptions & { isSuperAdmin: boolean })
       emailVerified: true,
       isSuperAdmin: options.isSuperAdmin,
       disabled: options.disabled ?? false,
+      imagePath: options.imagePath ?? null,
     },
   });
 }
@@ -43,6 +46,7 @@ export async function asUser(
     id: row.id,
     name: row.name,
     email: row.email,
+    imagePath: row.imagePath,
     isSuperAdmin: false,
     permissions: new Set<string>(permissions),
   };
@@ -57,6 +61,7 @@ export async function asSuperAdmin(options: ViewerOptions = {}): Promise<Current
     id: row.id,
     name: row.name,
     email: row.email,
+    imagePath: row.imagePath,
     isSuperAdmin: true,
     permissions: new Set<string>(),
   };

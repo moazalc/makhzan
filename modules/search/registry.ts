@@ -419,6 +419,54 @@ export const ENTITIES: Entity[] = [
     },
   },
 
+  // A cash movement has no page of its own, so the hit lands on its ACCOUNT's
+  // ledger pre-filtered to the row — `?q=` is the same parameter the table's own
+  // search box writes, and `listTransactions` matches both refs. That keeps the
+  // user in the app shell with the running balance, the voucher link and the
+  // reverse button around the row, rather than dropping them into the (print)
+  // voucher layout with no way back.
+  {
+    type: "transaction",
+    permission: "banking:read",
+    async search(q, take, locale) {
+      // Only the two REFERENCE columns, not description or counterparty: the
+      // ledger is the largest table in the database and the party/expense/
+      // invoice entries already answer a search by name. Someone typing here is
+      // holding a number.
+      const where = searchWhere(q, (t) => [
+        { ref: contains(t) },
+        { externalRef: contains(t) },
+      ]);
+      const rows = await prisma.accountTransaction.findMany({
+        where: where ?? {},
+        take,
+        orderBy: { valueDate: "desc" },
+        select: {
+          id: true,
+          ref: true,
+          externalRef: true,
+          accountId: true,
+          account: { select: { name: true, nameEn: true } },
+          counterparty: { select: { name: true } },
+        },
+      });
+      return rows.map((r) => ({
+        id: r.id,
+        // The voucher number is the identity; the transcribed reference stands
+        // in only for the rows written before vouchers were numbered.
+        title: r.ref ?? r.externalRef ?? "—",
+        subtitle: line(
+          // Shown whenever it is not already the title, because it is very often
+          // the thing that was typed to find this row.
+          r.ref ? r.externalRef : null,
+          pick(locale, r.account.name, r.account.nameEn),
+          r.counterparty?.name,
+        ),
+        href: `/banking/${r.accountId}?q=${encodeURIComponent(r.ref ?? r.externalRef ?? "")}`,
+      }));
+    },
+  },
+
   {
     type: "settlement",
     permission: "banking:read",

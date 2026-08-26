@@ -7,6 +7,8 @@ import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { writeAudit } from "@/lib/audit";
+import { command } from "@/lib/command";
+import { put, remove, type StoredFile } from "@/lib/storage";
 import { getClientInfo, getRequestId } from "@/lib/request-context";
 import type { CreateUserInput, UpdateUserInput } from "./users-schema";
 import { contains, searchWhere } from "@/lib/search";
@@ -28,6 +30,8 @@ export type UserRow = {
   email: string;
   isSuperAdmin: boolean;
   disabled: boolean;
+  /** The avatar's stored path — the version token in its URL, nothing more. */
+  imagePath: string | null;
   /** All of them: getCurrentUser unions the permissions across every role. */
   roles: { id: string; name: string }[];
 };
@@ -60,6 +64,7 @@ export async function listUsers(
         email: true,
         isSuperAdmin: true,
         disabled: true,
+        imagePath: true,
         roles: {
           orderBy: { role: { name: "asc" } },
           select: { role: { select: { id: true, name: true } } },
@@ -75,6 +80,7 @@ export async function listUsers(
     email: u.email,
     isSuperAdmin: u.isSuperAdmin,
     disabled: u.disabled,
+    imagePath: u.imagePath,
     roles: u.roles.map((r) => r.role),
   }));
 
@@ -91,6 +97,7 @@ export async function getUser(id: string) {
       email: true,
       isSuperAdmin: true,
       disabled: true,
+      imagePath: true,
       roles: { select: { roleId: true } },
     },
   });
@@ -256,4 +263,90 @@ export async function setUserDisabled(id: string, disabled: boolean) {
       await tx.session.deleteMany({ where: { userId: id } });
     }
   });
+}
+
+// --- Avatar (admin-for-anyone) ----------------------------------------------
+
+// Audited, unlike the self-service path in modules/profile: this is an act on
+// SOMEONE ELSE'S account, and "who put that picture on my profile" deserves an
+// answer. The permission is `users:manage`, the same one that can rename them.
+
+type SetAvatarArgs = {
+  userId: string;
+  file: File;
+  stored: { value: StoredFile | null };
+};
+
+const setUserAvatarCmd = command({
+  permission: "users:manage",
+  audit: { action: "user.avatar.update", entityType: "User" },
+  async handler(ctx, { userId, file, stored }: SetAvatarArgs) {
+    const before = await ctx.tx.user.findUnique({
+      where: { id: userId },
+      select: { email: true, imagePath: true },
+    });
+
+    const saved = await put("avatar", file);
+    stored.value = saved;
+
+    await ctx.tx.user.update({
+      where: { id: userId },
+      data: { imagePath: saved.path },
+    });
+
+    ctx.audit({
+      entityId: userId,
+      entityRef: before?.email ?? null,
+      meta: { name: saved.originalName, mime: saved.mime, size: saved.size },
+    });
+
+    // The path the column USED to hold, so the caller can drop those bytes once
+    // the row is committed.
+    return before?.imagePath ?? null;
+  },
+});
+
+/** Set another user's picture, replacing whatever they had. */
+export async function setUserAvatar({
+  userId,
+  file,
+}: {
+  userId: string;
+  file: File;
+}): Promise<void> {
+  const stored: { value: StoredFile | null } = { value: null };
+  let replaced: string | null = null;
+  try {
+    replaced = await setUserAvatarCmd({ userId, file, stored });
+  } catch (error) {
+    // Rolled back: the row still points at the old file, so the new bytes go.
+    if (stored.value) await remove(stored.value.path).catch(() => {});
+    throw error;
+  }
+  // Committed: nothing references the previous file any more.
+  if (replaced) await remove(replaced).catch(() => {});
+}
+
+const clearUserAvatarCmd = command({
+  permission: "users:manage",
+  audit: { action: "user.avatar.update", entityType: "User" },
+  async handler(ctx, { userId }: { userId: string }) {
+    const before = await ctx.tx.user.findUnique({
+      where: { id: userId },
+      select: { email: true, imagePath: true },
+    });
+    await ctx.tx.user.update({ where: { id: userId }, data: { imagePath: null } });
+    ctx.audit({
+      entityId: userId,
+      entityRef: before?.email ?? null,
+      meta: { cleared: true },
+    });
+    return before?.imagePath ?? null;
+  },
+});
+
+/** Remove another user's picture. Row first, bytes second — see clearBranding. */
+export async function clearUserAvatar(userId: string): Promise<void> {
+  const removed = await clearUserAvatarCmd({ userId });
+  if (removed) await remove(removed).catch(() => {});
 }

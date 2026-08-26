@@ -9,6 +9,13 @@ model User {
   email         String    @unique
   emailVerified Boolean   @default(false)
   image         String?
+
+  /// The avatar's path under the storage root. Separate from `image` above:
+  /// `image` belongs to Better Auth and means "a URL" — a social provider may
+  /// write one there. A storage-relative path is not a URL, and one column
+  /// holding both is a bug waiting for the day someone enables Google sign-in.
+  imagePath String?
+
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   sessions      Session[]

@@ -91,6 +91,9 @@ export const AUDIT_ACTIONS = {
   "user.disable": { en: "Disable", ar: "تعطيل" },
   "user.enable": { en: "Enable", ar: "تفعيل" },
   "user.role.assign": { en: "Assign roles", ar: "إسناد الأدوار" },
+  // Only the ADMIN path lands here. A user changing their own picture is not
+  // audited — see modules/profile/profile-service.ts.
+  "user.avatar.update": { en: "Change profile picture", ar: "تغيير الصورة الشخصية" },
 
   "exchange-rate.record": { en: "Record exchange rate", ar: "تسجيل سعر صرف" },
 

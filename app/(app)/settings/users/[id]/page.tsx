@@ -2,9 +2,22 @@ import { notFound } from "next/navigation";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getUserById, getAssignableRoles } from "@/modules/rbac/queries";
-import { updateUserAction } from "@/modules/rbac/users-actions";
+import {
+  clearUserAvatarAction,
+  setUserAvatarAction,
+  updateUserAction,
+} from "@/modules/rbac/users-actions";
 import { UserForm } from "@/modules/rbac/components/user-form";
 import { Page, PageHeader } from "@/components/layout/page";
+import { AvatarCard } from "@/components/settings/avatar-card";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditUserPage({
@@ -26,8 +39,20 @@ export default async function EditUserPage({
 
   return (
     <Page>
-      <PageHeader title={dict.users.editTitle}
-        breadcrumbs={[{ label: target.name }]} />
+      <PageHeader
+        title={
+          <span className="inline-flex items-center gap-3">
+            <UserAvatar
+              id={target.id}
+              name={target.name}
+              imagePath={target.imagePath}
+              size="lg"
+            />
+            {dict.users.editTitle}
+          </span>
+        }
+        breadcrumbs={[{ label: target.name }]}
+      />
       <UserForm
         action={updateUserAction.bind(null, id)}
         roles={roles}
@@ -40,6 +65,25 @@ export default async function EditUserPage({
           isSuperAdmin: target.isSuperAdmin,
         }}
       />
+
+      {/* The admin write path. Same card as the profile page, same copy —
+          different verbs underneath, and audited, because this is an act on
+          someone else's account. */}
+      <Card>
+        <CardHeader>
+          <CardTitle>{dict.profile.avatar.title}</CardTitle>
+          <CardDescription>{dict.profile.avatar.description}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <AvatarCard
+            userId={target.id}
+            name={target.name}
+            imagePath={target.imagePath}
+            uploadAction={setUserAvatarAction.bind(null, target.id)}
+            clearAction={clearUserAvatarAction.bind(null, target.id)}
+          />
+        </CardContent>
+      </Card>
     </Page>
   );
 }

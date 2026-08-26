@@ -3,7 +3,7 @@
 import { createElement, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Languages, Moon, Plus, Sun } from "lucide-react";
-import type { Action } from "kbar";
+import { useRegisterActions, type Action } from "kbar";
 import { visibleModules } from "@/lib/navigation";
 import { accessChecker, type AccessSnapshot } from "@/lib/rbac/access";
 import { useI18n } from "@/components/providers/i18n-provider";
@@ -27,12 +27,12 @@ import { themes, type Theme } from "@/lib/theme/config";
  * need no new configuration — they are the same entries, sorted into their own
  * section by the shape of their href.
  */
-export function useAppActions(access: AccessSnapshot, theme: Theme): Action[] {
+export function useAppActions(access: AccessSnapshot, theme: Theme): void {
   const router = useRouter();
   const { locale, dict } = useI18n();
   const t = dict.palette;
 
-  return useMemo(() => {
+  const actions = useMemo(() => {
     const modules = visibleModules(accessChecker(access));
 
     const navigation = modules.flatMap((module) => {
@@ -103,4 +103,10 @@ export function useAppActions(access: AccessSnapshot, theme: Theme): Action[] {
 
     return [...navigation, ...themeActions, ...languageActions];
   }, [access, locale, router, t, theme]);
+
+  // Registered rather than returned: see the comment on `Palette`. Both inputs
+  // this memo reads — the locale every label is translated in, and the theme
+  // that decides WHICH theme action is offered — change while the provider
+  // stays mounted, and a provider-seeded action list would never hear about it.
+  useRegisterActions(actions, [actions]);
 }

@@ -73,6 +73,7 @@ const ar: Dictionary = {
       loan: "القروض",
       payslip: "قسائم الرواتب",
       transfer: "التحويلات",
+      transaction: "الحركات النقدية",
       settlement: "المقاصات",
       user: "المستخدمون",
       role: "الأدوار",
@@ -358,6 +359,26 @@ const ar: Dictionary = {
         INVALID: "هذه القيمة غير مسموح بها.",
         INVALID_NUMBER: "أدخل رقماً صحيحاً.",
         OUT_OF_RANGE: "استخدم بين ٥ و ٢٠٠ صف.",
+      },
+    },
+    avatar: {
+      title: "الصورة",
+      description: "تظهر بجانب اسمك في كل أنحاء التطبيق.",
+      upload: "رفع",
+      preparing: "جارٍ التحضير…",
+      none: "لا توجد صورة",
+      hint: "PNG أو JPEG أو WebP، حتى {max}. تُقصّ مربّعة من الوسط تلقائيًا.",
+      remove: {
+        title: "إزالة هذه الصورة؟",
+        body: "ستظهر الأحرف الأولى بدلاً منها حتى رفع صورة جديدة.",
+      },
+      errors: {
+        FILE_REQUIRED: "اختر ملفاً أولاً.",
+        FILE_TOO_LARGE: "هذا الملف كبير جداً.",
+        FILE_TYPE_NOT_ALLOWED: "يُقبل فقط PNG وJPEG وWebP.",
+        FILE_UNREADABLE:
+          "تعذّر قراءة الملف. قد يكون تالفاً أو بصيغة غير مدعومة.",
+        FORBIDDEN: "ليس لديك صلاحية لتنفيذ هذا الإجراء.",
       },
     },
     security: {
@@ -1299,6 +1320,7 @@ const ar: Dictionary = {
       empty: "لا توجد حركات نقدية بعد.",
       columns: {
         ref: "السند",
+        externalRef: "المرجع",
         date: "التاريخ",
         type: "النوع",
         counterparty: "الطرف",
@@ -1351,6 +1373,8 @@ const ar: Dictionary = {
       reason: "السبب",
       reasonHint: "يوضح سبب إثبات هذا الرقم، وهو كامل قيمة السطر في التدقيق.",
       date: "التاريخ",
+      externalRef: "المرجع",
+      externalRefHint: "رقم الطرف الآخر لهذه الحركة — مرجع المصرف أو رقم الشيك. أما رقم السند لدينا فيُصدر تلقائيًا.",
       note: "ملاحظة",
       submit: "إثبات",
       success: "تمت إضافة الحركة.",

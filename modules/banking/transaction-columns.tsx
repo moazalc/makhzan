@@ -41,6 +41,19 @@ export function transactionColumns({
       exportValue: (row) => row.ref,
     },
     {
+      // The OTHER side's number, immediately after our own. Adjacent on purpose:
+      // the two are read together when reconciling against a statement, and
+      // seeing them side by side is what stops anyone reading one as the other.
+      id: "externalRef",
+      header: header("externalRef"),
+      cell: (row) => (
+        <span className="whitespace-nowrap font-mono text-xs text-muted-foreground">
+          {row.externalRef ?? "—"}
+        </span>
+      ),
+      exportValue: (row) => row.externalRef,
+    },
+    {
       id: "valueDate",
       header: header("date"),
       cell: (row, { locale }) => (

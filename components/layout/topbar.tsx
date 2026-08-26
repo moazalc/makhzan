@@ -22,7 +22,7 @@ export function Topbar({
   theme,
   branding,
 }: {
-  user: { name: string; email: string };
+  user: { id: string; name: string; email: string; imagePath: string | null };
   access: AccessSnapshot;
   theme: Theme;
   /**

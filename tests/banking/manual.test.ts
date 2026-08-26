@@ -8,6 +8,7 @@ import {
   BankError,
   createAccount,
   getCashFlowThisMonth,
+  listTransactions,
   postCreditEntry,
   postTransaction,
 } from "@/modules/banking/service";
@@ -699,6 +700,128 @@ describe("manual transactions", () => {
           amount: "100",
         }),
       ).rejects.toThrow(ForbiddenError);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // The transcribed reference (externalRef). The other side's number for the
+  // same movement — a bank reference, a cheque number. It exists BECAUSE the
+  // voucher number may not be typed into: `ref` is sequence-allocated and
+  // unique, and a hand-written value there would desync the counter.
+  // -------------------------------------------------------------------------
+  describe("external reference", () => {
+    it("stores the typed reference without touching the voucher number", async () => {
+      const acc = await createAccount(account());
+      const txn = await postManualTransaction({
+        kind: "ADJUSTMENT",
+        accountId: acc.id,
+        sign: "in",
+        amount: "20",
+        reason: "جرد الصندوق",
+        externalRef: "BNK-88214",
+      });
+
+      expect(txn.externalRef).toBe("BNK-88214");
+      // The voucher number is still ours, still allocated, still in its series.
+      expect(txn.ref).toMatch(/^RV-\d{4}-\d{4}$/);
+      expect(txn.ref).not.toBe("BNK-88214");
+    });
+
+    it("keeps the voucher series intact across rows that share a reference", async () => {
+      const acc = await createAccount(account());
+      const first = await postManualTransaction({
+        kind: "ADJUSTMENT",
+        accountId: acc.id,
+        sign: "in",
+        amount: "10",
+        reason: "أ",
+        externalRef: "SAME-REF",
+      });
+      const second = await postManualTransaction({
+        kind: "ADJUSTMENT",
+        accountId: acc.id,
+        sign: "in",
+        amount: "10",
+        reason: "ب",
+        externalRef: "SAME-REF",
+      });
+
+      // Not unique — two banks may issue the same reference, and re-recording
+      // one must never be blocked. The vouchers stay distinct regardless.
+      expect(first.externalRef).toBe(second.externalRef);
+      expect(first.ref).not.toBe(second.ref);
+    });
+
+    it("is null when nothing was typed", async () => {
+      const acc = await createAccount(account());
+      const txn = await postManualTransaction({
+        kind: "OPENING",
+        accountId: acc.id,
+        sign: "in",
+        amount: "500",
+      });
+      expect(txn.externalRef).toBeNull();
+    });
+
+    it("records it on the cash leg of a receipt, and not on the credit leg", async () => {
+      const party = await makeThirdParty();
+      await postCreditEntry(prisma, {
+        counterpartyId: party.id,
+        currency: "LYD",
+        direction: "RECEIVABLE",
+        type: "ACCRUED",
+        amountDelta: dec(400),
+      });
+      const acc = await createAccount(account());
+
+      const txn = await postManualTransaction({
+        kind: "RECEIVE",
+        accountId: acc.id,
+        counterpartyId: party.id,
+        amount: "400",
+        externalRef: "CHQ-7",
+      });
+
+      expect(txn.externalRef).toBe("CHQ-7");
+      // CreditEntry has no such column; the pair is reachable via cashTxnId.
+      const entry = await prisma.creditEntry.findFirstOrThrow({
+        where: { cashTxnId: txn.id },
+      });
+      expect(entry.cashTxnId).toBe(txn.id);
+    });
+
+    // The palette links a hit to `/banking/{id}?q={ref}`, which is this
+    // function's `q`. Asserting the href alone would prove the link is SHAPED
+    // right while the page it opens shows an empty table.
+    it("is findable by the ledger search, by either reference", async () => {
+      const acc = await createAccount(account());
+      const txn = await postManualTransaction({
+        kind: "ADJUSTMENT",
+        accountId: acc.id,
+        sign: "in",
+        amount: "20",
+        reason: "فرق جرد",
+        externalRef: "BNK-88214",
+      });
+
+      const params = { page: 1, pageSize: 25, sort: null };
+      const byVoucher = await listTransactions({ ...params, q: txn.ref! });
+      const byExternal = await listTransactions({ ...params, q: "BNK-88214" });
+
+      expect(byVoucher.rows.map((r) => r.id)).toEqual([txn.id]);
+      expect(byExternal.rows.map((r) => r.id)).toEqual([txn.id]);
+    });
+
+    it("treats a blank reference as absent rather than as an empty string", () => {
+      const parsed = manualTxnInputSchema.parse({
+        kind: "ADJUSTMENT",
+        accountId: "acc",
+        sign: "in",
+        amount: "5",
+        reason: "ج",
+        externalRef: "   ",
+      });
+      expect(parsed.externalRef).toBeUndefined();
     });
   });
 });

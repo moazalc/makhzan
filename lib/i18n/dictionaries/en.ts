@@ -90,6 +90,7 @@ const en = {
       loan: "Loans",
       payslip: "Payslips",
       transfer: "Transfers",
+      transaction: "Transactions",
       settlement: "Settlements",
       user: "Users",
       role: "Roles",
@@ -379,6 +380,26 @@ const en = {
         INVALID: "That value isn't allowed.",
         INVALID_NUMBER: "Enter a valid number.",
         OUT_OF_RANGE: "Use between 5 and 200 rows.",
+      },
+    },
+    avatar: {
+      title: "Picture",
+      description: "Shown beside your name across the app.",
+      upload: "Upload",
+      preparing: "Preparing…",
+      none: "No picture",
+      hint: "PNG, JPEG or WebP, up to {max}. Squared from the centre — no cropping needed.",
+      remove: {
+        title: "Remove this picture?",
+        body: "Initials will be shown instead until a new one is uploaded.",
+      },
+      errors: {
+        FILE_REQUIRED: "Choose a file first.",
+        FILE_TOO_LARGE: "That file is too large.",
+        FILE_TYPE_NOT_ALLOWED: "Only PNG, JPEG and WebP images are accepted.",
+        FILE_UNREADABLE:
+          "That file couldn’t be read. It may be damaged, or in a format the app doesn’t accept.",
+        FORBIDDEN: "You don’t have permission to perform this action.",
       },
     },
     security: {
@@ -1332,6 +1353,7 @@ const en = {
       empty: "No cash movements yet.",
       columns: {
         ref: "Voucher",
+        externalRef: "Reference",
         date: "Date",
         type: "Type",
         counterparty: "Counterparty",
@@ -1386,6 +1408,8 @@ const en = {
       reason: "Reason",
       reasonHint: "Says why this number was asserted. It is the row's whole audit value.",
       date: "Date",
+      externalRef: "Reference",
+      externalRefHint: "The other side's number for this — a bank reference, a cheque number. Our own voucher number is issued automatically.",
       note: "Note",
       submit: "Post",
       success: "Transaction added.",

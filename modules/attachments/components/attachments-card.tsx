@@ -10,6 +10,7 @@ import {
   type AttachmentKindKey,
 } from "@/lib/attachments/entities";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { getAttachments } from "../queries";
 import {
   deleteAttachmentAction,
@@ -155,9 +156,18 @@ export async function AttachmentsCard({
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                   {formatBytes(row.size)}
                 </span>
-                <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
-                  {row.uploadedByName}
-                </span>
+                {row.uploadedByName && (
+                  // A live face beside a frozen name — see
+                  // `AttachmentRow.uploadedByImagePath`.
+                  <span className="hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground sm:flex">
+                    <UserAvatar
+                      id={row.uploadedById}
+                      name={row.uploadedByName}
+                      imagePath={row.uploadedByImagePath}
+                    />
+                    {row.uploadedByName}
+                  </span>
+                )}
                 {canWrite && (
                   <DeleteAttachmentButton
                     action={deleteAttachmentAction}

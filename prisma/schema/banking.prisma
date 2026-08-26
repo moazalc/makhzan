@@ -136,6 +136,22 @@ model AccountTransaction {
   // backfills them and every new row gets one.
   ref String? @unique
 
+  // SOMEBODY ELSE'S reference for the same movement, transcribed by hand: the
+  // bank's transfer reference, a cheque number, the number printed on a receipt
+  // the client is holding. Same doctrine as `Invoice.vendorRef` — `ref` is what
+  // we ISSUE, this is what we RECORD.
+  //
+  // Deliberately NOT unique and NOT sequence-allocated. Typing into `ref` would
+  // have looked equivalent and is not: an unallocated number leaves the voucher
+  // counter unaware of it, so the series later hands the same number out and an
+  // unrelated transaction dies on the unique constraint weeks afterwards. Two
+  // banks are also perfectly entitled to use the same reference.
+  //
+  // Only the manual-entry dialog writes it today; the column is on the ledger
+  // rather than on a manual-only table because the next form that needs it
+  // (an expense, a transfer) is recording the same kind of thing.
+  externalRef String?
+
   amountDelta  Decimal @db.Decimal(16, 2) // signed: + into the account, - out
   // The account's denormalized balance at the moment this row was INSERTED.
   //
@@ -205,6 +221,11 @@ model AccountTransaction {
   @@index([accountId, createdAt])
   @@index([counterpartyId])
   @@index([type])
+  // Searched by the ledger list AND by the command palette, both with a
+  // trailing-wildcard ILIKE. Postgres cannot use a plain btree for '%x%', so
+  // this earns its keep on the equality/prefix half and keeps the column's
+  // sort cheap; the palette's cost ceiling is PER_TYPE_LIMIT, not this index.
+  @@index([externalRef])
 }
 
 // Header for an account→account move (the StockTransfer analogue, single amount).

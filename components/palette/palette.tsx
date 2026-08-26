@@ -18,10 +18,14 @@ import { useRecordSearch } from "./use-record-search";
  * The ⌘K command palette. Wraps the authenticated shell so the shortcut works
  * on every page and the trigger in the topbar can reach the store.
  *
- * Two sources of actions, registered differently on purpose: the static ones
- * (navigation, create, theme, language) are passed to the provider because they
- * are known before anyone types, and the record hits are registered by a hook
- * because they arrive from the server per query.
+ * BOTH sources of actions are registered from hooks INSIDE the provider, and
+ * that is not a style choice. `KBarProvider` reads its `actions` prop exactly
+ * once — `useStore` builds the ActionInterface in a `useMemo` with an empty
+ * dependency array — so anything passed that way is frozen at mount. The shell
+ * actions are translated and depend on the current theme, and both of those
+ * change under a running provider: switching language left the palette naming
+ * every page in the previous language until a full page load. `useRegisterActions`
+ * is the only path kbar re-reads.
  */
 export function Palette({
   access,
@@ -32,17 +36,26 @@ export function Palette({
   theme: Theme;
   children: React.ReactNode;
 }) {
-  const actions = useAppActions(access, theme);
-
   return (
-    <KBarProvider actions={actions}>
-      <PaletteDialog>{children}</PaletteDialog>
+    <KBarProvider>
+      <PaletteDialog access={access} theme={theme}>
+        {children}
+      </PaletteDialog>
     </KBarProvider>
   );
 }
 
-function PaletteDialog({ children }: { children: React.ReactNode }) {
+function PaletteDialog({
+  access,
+  theme,
+  children,
+}: {
+  access: AccessSnapshot;
+  theme: Theme;
+  children: React.ReactNode;
+}) {
   const { dir, dict } = useI18n();
+  useAppActions(access, theme);
   useRecordSearch();
 
   return (

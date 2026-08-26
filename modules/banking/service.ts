@@ -116,6 +116,13 @@ export type PostTxnArgs = {
   valueDate?: Date | null;
   description?: string | null;
   userId?: string | null;
+  /**
+   * Somebody else's number for this movement, transcribed by a human — a bank
+   * reference, a cheque number. Never confuse it with `ref`, which this function
+   * allocates: a value here does NOT influence the voucher number, and keeping
+   * the two apart is the entire reason the column exists.
+   */
+  externalRef?: string | null;
   allowNegative?: boolean; // OPENING may set any starting balance
   /**
    * The row this one reverses (spec §4.9). Set here rather than by a follow-up
@@ -188,6 +195,7 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
       transferId: args.transferId ?? null,
       sourceType: args.sourceType ?? null,
       sourceId: args.sourceId ?? null,
+      externalRef: args.externalRef ?? null,
       valueDate: args.valueDate ?? undefined,
       description: args.description ?? null,
       userId: args.userId ?? null,
@@ -484,6 +492,9 @@ export async function listTransactions(
     // The voucher number first: somebody searching here is usually holding the
     // printed سند and typing what is on it.
     { ref: contains(t) },
+    // The reference the OTHER side used. Someone chasing "the bank says 88214"
+    // holds no voucher number — that reference is their only handle on the row.
+    { externalRef: contains(t) },
     { description: contains(t) },
     { counterparty: { name: contains(t) } },
   ]);
@@ -1008,7 +1019,7 @@ async function moveAdvance(
 // --- Employees --------------------------------------------------------------
 
 const employeeInclude = {
-  user: { select: { id: true, name: true, email: true } },
+  user: { select: { id: true, name: true, email: true, imagePath: true } },
 } satisfies Prisma.EmployeeInclude;
 
 export type EmployeeRow = Prisma.EmployeeGetPayload<{ include: typeof employeeInclude }>;

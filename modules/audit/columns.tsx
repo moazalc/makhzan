@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import type { Locale } from "@/lib/i18n/config";
 import { auditActionLabel } from "@/lib/audit-actions";
 import en from "@/lib/i18n/dictionaries/en";
@@ -48,6 +49,8 @@ export function auditDetailFor(row: AuditRow, locale: Locale) {
       at={formatAt(row.at, locale)}
       entityLabel={row.entityRef ?? row.entityType}
       user={row.userName ?? row.userEmail}
+      userId={row.userId}
+      userImagePath={row.userImagePath}
       requestId={row.requestId}
       ip={row.ip}
       error={row.error}
@@ -78,15 +81,26 @@ export const auditColumns: Column<AuditRow>[] = [
     sortable: true,
     cell: (row, { locale }) =>
       row.userName || row.userEmail ? (
-        <span className="flex flex-col">
-          <span className="font-medium">{row.userName ?? row.userEmail}</span>
-          {row.userName && row.userEmail && (
-            <span className="text-xs text-muted-foreground">{row.userEmail}</span>
-          )}
+        // The face is a LIVE join, the name a frozen snapshot — see
+        // `AuditRow.userImagePath`. A deleted actor has `userId = null`, so
+        // this falls back to initials derived from the snapshot name.
+        <span className="flex items-center gap-2">
+          <UserAvatar
+            id={row.userId}
+            name={row.userName ?? row.userEmail}
+            imagePath={row.userImagePath}
+          />
+          <span className="flex flex-col">
+            <span className="font-medium">{row.userName ?? row.userEmail}</span>
+            {row.userName && row.userEmail && (
+              <span className="text-xs text-muted-foreground">{row.userEmail}</span>
+            )}
+          </span>
         </span>
       ) : (
         // No actor at all: a failed sign-in against an address that isn't a
-        // user, or a row whose user was deleted without a snapshot.
+        // user, or a row whose user was deleted without a snapshot. No chip —
+        // an initials bubble reading "?" beside "Anonymous" is noise.
         <span className="text-muted-foreground">{dict[locale].anonymous}</span>
       ),
     exportValue: (row, { locale }) =>

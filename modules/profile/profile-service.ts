@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { put, remove } from "@/lib/storage";
 import type { PreferencesInput, UpdateNameInput } from "./profile-schema";
 
 // The signed-in user acting on their own account. Functions here resolve the
@@ -28,6 +29,7 @@ export async function getMyProfile() {
     select: {
       name: true,
       email: true,
+      imagePath: true,
       createdAt: true,
       isSuperAdmin: true,
       roles: { select: { role: { select: { name: true } } } },
@@ -36,8 +38,10 @@ export async function getMyProfile() {
   });
   if (!user) throw new NotAuthenticatedError();
   return {
+    id,
     name: user.name,
     email: user.email,
+    imagePath: user.imagePath,
     createdAt: user.createdAt,
     isSuperAdmin: user.isSuperAdmin,
     roles: user.roles.map((r) => r.role.name),
@@ -51,6 +55,58 @@ export async function updateMyName(input: UpdateNameInput) {
     where: { id },
     data: { name: input.name },
   });
+}
+
+// --- Avatar -----------------------------------------------------------------
+
+/**
+ * Replace the actor's own profile picture.
+ *
+ * Not a `command()`, for the same reason `updateMyPreferences` isn't: there is
+ * no permission to enforce, because a user always owns their own account, and
+ * an audit row per profile-picture change is noise in a log whose value is
+ * being readable. The admin path in modules/rbac IS audited — that one is an
+ * act on somebody else's account.
+ *
+ * The put/commit/remove dance copies `updateBranding` because it already solves
+ * the two failure modes: on a throw the row still points at the old file, so
+ * the NEW bytes are the ones that must go; on success nothing references the
+ * previous file, so the OLD bytes go.
+ */
+export async function updateMyAvatar(file: File): Promise<void> {
+  const id = await requireActorId();
+
+  // The path the column USED to hold, read before anything is written, so the
+  // replaced bytes can be dropped once the new path is committed. Nothing else
+  // will ever reference them again — `avatar/` is not swept (§7.3).
+  const before = await prisma.user.findUnique({
+    where: { id },
+    select: { imagePath: true },
+  });
+
+  const saved = await put("avatar", file);
+  try {
+    await prisma.user.update({ where: { id }, data: { imagePath: saved.path } });
+  } catch (error) {
+    // The column still points at the old file, so the NEW bytes are the ones
+    // that must go.
+    await remove(saved.path).catch(() => {});
+    throw error;
+  }
+
+  // Committed: nothing references the previous file any more.
+  if (before?.imagePath) await remove(before.imagePath).catch(() => {});
+}
+
+/** Remove the actor's own picture. Row first, bytes second — see clearBranding. */
+export async function clearMyAvatar(): Promise<void> {
+  const id = await requireActorId();
+  const before = await prisma.user.findUnique({
+    where: { id },
+    select: { imagePath: true },
+  });
+  await prisma.user.update({ where: { id }, data: { imagePath: null } });
+  if (before?.imagePath) await remove(before.imagePath).catch(() => {});
 }
 
 // --- Per-user preferences (§4.4) --------------------------------------------

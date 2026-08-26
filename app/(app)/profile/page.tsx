@@ -6,11 +6,17 @@ import {
   getMyProfile,
   listMySessions,
 } from "@/modules/profile/profile-service";
-import { updatePreferencesAction } from "@/modules/profile/profile-actions";
+import {
+  clearAvatarAction,
+  updateAvatarAction,
+  updatePreferencesAction,
+} from "@/modules/profile/profile-actions";
 import { ProfileDetailsForm } from "@/modules/profile/components/profile-details-form";
 import { ProfilePreferencesForm } from "@/modules/profile/components/preferences-form";
 import { SessionsCard } from "@/modules/profile/components/sessions-card";
 import { ChangePasswordForm } from "@/components/settings/change-password-form";
+import { AvatarCard } from "@/components/settings/avatar-card";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { listWarehouseOptions } from "@/modules/warehouses/service";
@@ -24,14 +30,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { accountOptionLabel } from "@/modules/banking/colors";
-
-// Derives up-to-two-letter initials from a display name for the avatar chip.
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
 
 export default async function ProfilePage() {
   const locale = await getLocale();
@@ -59,12 +57,12 @@ export default async function ProfilePage() {
       <PageHeader
         title={
           <span className="inline-flex items-center gap-3">
-            <span
-              aria-hidden
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 text-base font-semibold text-primary"
-            >
-              {initials(profile.name)}
-            </span>
+            <UserAvatar
+              id={profile.id}
+              name={profile.name}
+              imagePath={profile.imagePath}
+              size="lg"
+            />
             {profile.name}
           </span>
         }
@@ -78,6 +76,22 @@ export default async function ProfilePage() {
         </CardHeader>
         <CardContent>
           <ProfileDetailsForm name={profile.name} email={profile.email} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t.avatar.title}</CardTitle>
+          <CardDescription>{t.avatar.description}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <AvatarCard
+            userId={profile.id}
+            name={profile.name}
+            imagePath={profile.imagePath}
+            uploadAction={updateAvatarAction}
+            clearAction={clearAvatarAction}
+          />
         </CardContent>
       </Card>
 
