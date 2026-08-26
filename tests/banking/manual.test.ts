@@ -16,6 +16,7 @@ import { manualTxnInputSchema } from "@/modules/banking/schema";
 import {
   getSettleableAmount,
   postManualTransaction,
+  postPartyAdjustment,
   postPartyOpeningBalance,
 } from "@/modules/banking/manual";
 import { getPartyStatement } from "@/modules/third-parties/statement";
@@ -175,6 +176,156 @@ describe("manual transactions", () => {
       });
 
       expect(result.settleable.equals(dec(0))).toBe(true);
+    });
+
+    // A credit note CANCELS part of an invoice. An invoice it has paid off holds
+    // no debt hostage, so it must not reduce what can be settled by hand. This
+    // was the defect: the three call sites in the invoices module subtracted
+    // credit notes and this one did not, so a party whose only real debt was an
+    // opening balance was told that debt was "held by open invoices" — naming an
+    // invoice that no longer owed anything.
+    it("ignores an invoice a credit note has fully cancelled", async () => {
+      const party = await makeThirdParty();
+      await prisma.creditBalance.create({
+        data: {
+          counterpartyId: party.id,
+          currency: "LYD",
+          direction: "RECEIVABLE",
+          balance: dec(1000),
+        },
+      });
+      const invoice = await prisma.invoice.create({
+        data: {
+          ref: "SI0010",
+          number: "INV-2026-0010",
+          direction: "SALE",
+          type: "INVOICE",
+          status: "VALIDATED",
+          customerId: party.id,
+          currency: "LYD",
+          total: dec(5000),
+          paidAmount: dec(0),
+        },
+      });
+      await prisma.invoice.create({
+        data: {
+          ref: "SC0010",
+          direction: "SALE",
+          type: "CREDIT_NOTE",
+          status: "VALIDATED",
+          customerId: party.id,
+          currency: "LYD",
+          total: dec(5000),
+          creditsInvoiceId: invoice.id,
+        },
+      });
+
+      const result = await getSettleableAmount({
+        counterpartyId: party.id,
+        currency: "LYD",
+        direction: "RECEIVABLE",
+      });
+
+      expect(result.invoiceBacked.equals(dec(0))).toBe(true);
+      // The 1,000 opening balance is plain debt and stays settleable by hand.
+      expect(result.settleable.equals(dec(1000))).toBe(true);
+      expect(result.invoices).toEqual([]);
+    });
+
+    it("subtracts a partial credit note from what an invoice holds", async () => {
+      const party = await makeThirdParty();
+      await prisma.creditBalance.create({
+        data: {
+          counterpartyId: party.id,
+          currency: "LYD",
+          direction: "RECEIVABLE",
+          balance: dec(4000),
+        },
+      });
+      const invoice = await prisma.invoice.create({
+        data: {
+          ref: "SI0011",
+          number: "INV-2026-0011",
+          direction: "SALE",
+          type: "INVOICE",
+          status: "PARTIALLY_PAID",
+          customerId: party.id,
+          currency: "LYD",
+          total: dec(5000),
+          paidAmount: dec(1000),
+        },
+      });
+      await prisma.invoice.create({
+        data: {
+          ref: "SC0011",
+          direction: "SALE",
+          type: "CREDIT_NOTE",
+          status: "VALIDATED",
+          customerId: party.id,
+          currency: "LYD",
+          total: dec(2000),
+          creditsInvoiceId: invoice.id,
+        },
+      });
+
+      const result = await getSettleableAmount({
+        counterpartyId: party.id,
+        currency: "LYD",
+        direction: "RECEIVABLE",
+      });
+
+      // 5000 total − 1000 paid − 2000 credited = 2000 still held by the invoice.
+      expect(result.invoiceBacked.equals(dec(2000))).toBe(true);
+      expect(result.settleable.equals(dec(2000))).toBe(true);
+      expect(result.invoices).toHaveLength(1);
+      expect(result.invoices[0].remaining.equals(dec(2000))).toBe(true);
+    });
+
+    // A draft note is an intention. Letting one cancel debt would allow an
+    // unapproved document to change what a customer owes.
+    it("ignores a DRAFT credit note", async () => {
+      const party = await makeThirdParty();
+      await prisma.creditBalance.create({
+        data: {
+          counterpartyId: party.id,
+          currency: "LYD",
+          direction: "RECEIVABLE",
+          balance: dec(5000),
+        },
+      });
+      const invoice = await prisma.invoice.create({
+        data: {
+          ref: "SI0012",
+          direction: "SALE",
+          type: "INVOICE",
+          status: "VALIDATED",
+          customerId: party.id,
+          currency: "LYD",
+          total: dec(3000),
+          paidAmount: dec(0),
+        },
+      });
+      await prisma.invoice.create({
+        data: {
+          ref: "SC0012",
+          direction: "SALE",
+          type: "CREDIT_NOTE",
+          status: "DRAFT",
+          customerId: party.id,
+          currency: "LYD",
+          total: dec(3000),
+          creditsInvoiceId: invoice.id,
+        },
+      });
+
+      const result = await getSettleableAmount({
+        counterpartyId: party.id,
+        currency: "LYD",
+        direction: "RECEIVABLE",
+      });
+
+      expect(result.invoiceBacked.equals(dec(3000))).toBe(true);
+      expect(result.settleable.equals(dec(2000))).toBe(true);
     });
   });
 
@@ -384,7 +535,11 @@ describe("manual transactions", () => {
     // The two failures are different facts and must not share a message: a party
     // who owes nothing is not a party whose debt is locked behind invoices, and
     // saying so sends the user hunting for documents that do not exist.
-    it("says OVER_SETTLEMENT, not INVOICE_BACKED, when the party owes nothing", async () => {
+    //
+    // Since §6.2 the first case is no longer a refusal at all — a receipt from a
+    // party who owes nothing is a deposit, and the excess becomes credit on
+    // their account. What it still must NOT say is INVOICE_BACKED.
+    it("asks for confirmation, never blaming invoices, when the party owes nothing", async () => {
       const acc = await createAccount(account());
       const party = await makeThirdParty();
 
@@ -395,7 +550,7 @@ describe("manual transactions", () => {
           counterpartyId: party.id,
           amount: "100",
         }),
-      ).rejects.toMatchObject({ code: "OVER_SETTLEMENT" });
+      ).rejects.toMatchObject({ code: "CONFIRM_CREDIT" });
 
       // Same for a party that has a balance row sitting at zero.
       await prisma.creditBalance.create({
@@ -413,7 +568,7 @@ describe("manual transactions", () => {
           counterpartyId: party.id,
           amount: "100",
         }),
-      ).rejects.toMatchObject({ code: "OVER_SETTLEMENT" });
+      ).rejects.toMatchObject({ code: "CONFIRM_CREDIT" });
     });
 
     it("says INVOICE_BACKED only when real debt is held by open invoices", async () => {
@@ -451,15 +606,20 @@ describe("manual transactions", () => {
         }),
       ).rejects.toMatchObject({ code: "INVOICE_BACKED" });
 
-      // Beyond the outstanding balance entirely — a different problem.
+      // Beyond the outstanding balance entirely. Still INVOICE_BACKED, and
+      // deliberately so (§6.2): the first 3,000 of it would consume debt the
+      // invoice is holding, and that is the actionable half of the message —
+      // record it against the invoice, where it will actually close.
+      // Acknowledging credit is NOT a way round this.
       await expect(
         postManualTransaction({
           kind: "RECEIVE",
           accountId: acc.id,
           counterpartyId: party.id,
           amount: "4000",
+          acceptCredit: true,
         }),
-      ).rejects.toMatchObject({ code: "OVER_SETTLEMENT" });
+      ).rejects.toMatchObject({ code: "INVOICE_BACKED" });
     });
 
     it("posts a payment against a PAYABLE", async () => {

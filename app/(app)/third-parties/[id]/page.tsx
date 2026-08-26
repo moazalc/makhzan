@@ -21,7 +21,8 @@ import {
   StatementSummaryCard,
 } from "@/modules/third-parties/components/party-statement";
 import { StatementToolbar } from "@/modules/third-parties/components/statement-toolbar";
-import { PartyOpeningDialog } from "@/modules/banking/components/party-opening-dialog";
+import { PartyLedgerDialog } from "@/modules/banking/components/party-ledger-dialog";
+import { getAccountOptions } from "@/modules/banking/queries";
 import {
   archiveThirdPartyAction,
   restoreThirdPartyAction,
@@ -74,9 +75,14 @@ export default async function ThirdPartyDetailPage({
   // without this a third-parties-only viewer would trip the service's throw
   // instead of just seeing the details tab.
   const canReadCredit = can(user, "banking:read");
-  // Setting a party's starting position writes to the credit ledger, so it needs
-  // the banking permission as well as sight of the ledger it lands in.
-  const canSetOpening = canReadCredit && can(user, "banking:manual-entry");
+  // Writing to this party's ledger by hand needs the banking permission as well
+  // as sight of the ledger it lands in. The two keys are separate because an
+  // adjustment asserts a number with no document behind it, while a receipt
+  // records money that really moved.
+  const canManualEntry = canReadCredit && can(user, "banking:manual-entry");
+  const canAdjust = canReadCredit && can(user, "banking:adjust");
+  // Only fetched when the control that needs it will actually render.
+  const accounts = canManualEntry ? await getAccountOptions() : [];
   const docs = await getAttachmentsTab("ThirdParty", record.id);
   const tab =
     raw.tab === "statement" && canReadCredit
@@ -144,7 +150,15 @@ export default async function ThirdPartyDetailPage({
         meta={<PageRef>{record.code}</PageRef>}
         actions={
           <>
-            {canSetOpening && <PartyOpeningDialog partyId={record.id} />}
+            {(canManualEntry || canAdjust) && (
+              <PartyLedgerDialog
+                partyId={record.id}
+                partyName={record.name}
+                accounts={accounts}
+                canManualEntry={canManualEntry}
+                canAdjust={canAdjust}
+              />
+            )}
             {canEdit && (
               <Link
                 href={`/third-parties/${record.id}/edit`}

@@ -35,6 +35,8 @@ import {
   manualTxnFormToRaw,
   partyOpeningInputSchema,
   partyOpeningFormToRaw,
+  partyAdjustmentInputSchema,
+  partyAdjustmentFormToRaw,
   reversalInputSchema,
   reversalFormToRaw,
 } from "./schema";
@@ -67,6 +69,7 @@ import { createPartySettlement } from "./settlements";
 import {
   getSettleableAmount,
   postManualTransaction,
+  postPartyAdjustment,
   postPartyOpeningBalance,
   reverseCreditEntry,
   reverseManualTransaction,
@@ -617,6 +620,45 @@ export async function postManualTransactionAction(
   return { ok: true };
 }
 
+export async function postPartyAdjustmentAction(
+  _prev: ManualFormState,
+  formData: FormData,
+): Promise<ManualFormState> {
+  const parsed = partyAdjustmentInputSchema.safeParse(partyAdjustmentFormToRaw(formData));
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    await postPartyAdjustment(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof BankError) {
+      // Same courtesy as a blocked settlement: name the invoices holding the
+      // debt so the message is actionable. Best-effort — a failure to enumerate
+      // must not replace the real error with a different one.
+      if (error.code === "INVOICE_BACKED") {
+        try {
+          const { invoices } = await getSettleableAmount({
+            counterpartyId: parsed.data.counterpartyId,
+            currency: parsed.data.currency,
+            direction: parsed.data.direction,
+          });
+          return {
+            errors: { _form: [error.code] },
+            blockedBy: invoices.map((i) => ({ id: i.id, label: i.label })),
+          };
+        } catch {
+          // fall through to the plain code
+        }
+      }
+      return { errors: { _form: [error.code] } };
+    }
+    throw error;
+  }
+
+  revalidatePath(`/third-parties/${parsed.data.counterpartyId}`);
+  return { ok: true };
+}
+
 export async function postPartyOpeningAction(
   _prev: DialogFormState,
   formData: FormData,
@@ -700,6 +742,11 @@ export async function getSettleableAction(input: {
 }): Promise<{
   outstanding: string;
   settleable: string;
+  // Returned so the form can tell the two over-amount cases apart WITHOUT
+  // re-deriving them from the other two figures: an over-credited party has
+  // `outstanding === settleable === 0` while invoices still hold debt, and
+  // comparing the first two would wrongly offer the credit checkbox there.
+  invoiceBacked: string;
   currency: string;
   invoices: { id: string; label: string }[];
 } | null> {
@@ -714,6 +761,7 @@ export async function getSettleableAction(input: {
     return {
       outstanding: result.outstanding.toString(),
       settleable: result.settleable.toString(),
+      invoiceBacked: result.invoiceBacked.toString(),
       currency: account.currency,
       invoices: result.invoices.map((i) => ({ id: i.id, label: i.label })),
     };

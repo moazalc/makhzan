@@ -406,6 +406,18 @@ export function loanRepaymentFormToRaw(fd: FormData) {
 
 const manualSign = z.enum(["in", "out"], { message: "REQUIRED" });
 
+// A checkbox the form only shows when the amount exceeds what the party owes.
+// Absent (or "off") means "not acknowledged", which is the safe default: taking
+// more than is owed puts the party IN CREDIT, and nobody should discover that
+// position later by finding it on a statement.
+// `.optional()` LAST, so the key is optional in the inferred type as well as at
+// runtime: an unchecked checkbox is absent from FormData entirely, and every
+// caller that never takes a party into credit should not have to say so.
+const acknowledgement = z
+  .union([z.literal("on"), z.literal("true"), z.literal(true)])
+  .transform(() => true as const)
+  .optional();
+
 const manualBase = {
   accountId: z.string().min(1, { message: "REQUIRED" }),
   amount: money,
@@ -429,12 +441,14 @@ export const manualTxnInputSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("RECEIVE"),
     counterpartyId: z.string().min(1, { message: "REQUIRED" }),
+    acceptCredit: acknowledgement,
     ...manualBase,
   }),
   // Money out, settling a PAYABLE.
   z.object({
     kind: z.literal("PAY"),
     counterpartyId: z.string().min(1, { message: "REQUIRED" }),
+    acceptCredit: acknowledgement,
     ...manualBase,
   }),
   // تسوية. A reason is required and non-blank: it is the row's entire audit
@@ -460,6 +474,9 @@ export function manualTxnFormToRaw(formData: FormData) {
     date: formData.get("date"),
     externalRef: formData.get("externalRef"),
     note: formData.get("note"),
+    // An unchecked checkbox is absent from FormData entirely, which the
+    // `acknowledgement` parser reads as "not acknowledged".
+    acceptCredit: formData.get("acceptCredit") ?? undefined,
   };
 }
 
@@ -483,6 +500,43 @@ export function partyOpeningFormToRaw(formData: FormData) {
     amount: formData.get("amount"),
     date: formData.get("date"),
     note: formData.get("note"),
+  };
+}
+
+// تسوية على حساب جهة — a party's obligation corrected by hand, with NO cash leg.
+//
+// The debt-ledger twin of the cash `ADJUSTMENT`: where that one says "this
+// drawer is 20 short", this says "Ahmed owes me 3,000". It is a separate schema
+// rather than another member of `manualTxnInputSchema` because that union's
+// shared base requires an `accountId`, and this operation has no account — no
+// money moves.
+//
+// `currency` and `direction` are explicit rather than derived: a receipt takes
+// both from the paying account, and there is no paying account here.
+export const partyAdjustmentInputSchema = z.object({
+  counterpartyId: z.string().min(1, { message: "REQUIRED" }),
+  currency,
+  direction,
+  // Raises or lowers the obligation. Named for the BALANCE rather than for cash,
+  // because no cash moves — "in"/"out" would be a lie about what happened.
+  sign: z.enum(["up", "down"], { message: "REQUIRED" }),
+  amount: money,
+  // Required and non-blank: with no document behind the row, the reason IS the
+  // audit trail. Same rule as the cash adjustment.
+  reason: z.string().trim().min(1, { message: "REQUIRED" }),
+  date: text.optional(),
+});
+export type PartyAdjustmentInput = z.infer<typeof partyAdjustmentInputSchema>;
+
+export function partyAdjustmentFormToRaw(formData: FormData) {
+  return {
+    counterpartyId: formData.get("counterpartyId"),
+    currency: formData.get("currency"),
+    direction: formData.get("direction"),
+    sign: formData.get("sign"),
+    amount: formData.get("amount"),
+    reason: formData.get("reason"),
+    date: formData.get("date"),
   };
 }
 

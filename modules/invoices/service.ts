@@ -6,6 +6,7 @@ import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { dailyRates, getBaseCurrency, rateOn, resolveRate, toBase } from "@/lib/fx";
+import { creditedTotal, invoiceRemaining } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { getSettings } from "@/modules/settings/service";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
@@ -790,7 +791,6 @@ export async function listOpenInvoices(
   });
   return rows
     .map((r) => {
-      const credited = creditedTotal(r.creditNotes);
       return {
         id: r.id,
         ref: r.ref,
@@ -800,7 +800,7 @@ export async function listOpenInvoices(
         total: decimalToString(r.total),
         paid: decimalToString(r.paidAmount),
         // What's genuinely still collectable: credit notes come off the top.
-        remaining: decimalToString(money(r.total.minus(r.paidAmount).minus(credited))),
+        remaining: decimalToString(money(invoiceRemaining(r))),
       };
     })
     .filter((r) => Number(r.remaining) > 0);
@@ -1266,6 +1266,11 @@ export async function createInvoiceFromOrder(orderId: string) {
         // the order was raised; re-reading today's rate here would restate the
         // agreement because the paperwork was slow.
         exchangeRate: order.exchangeRate,
+        // Carried for the same reason, and previously missed: defaulting to
+        // `now()` here silently discarded a backdated order's date the moment
+        // its invoice was raised, so the date field on the order was never
+        // actually reachable downstream.
+        date: order.date,
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
@@ -1436,6 +1441,11 @@ async function validateInvoiceTx(
       amountDelta: total,
       sourceType: "INVOICE",
       sourceId: invoice.id,
+      // The DOCUMENT's date, not today's. The statement sorts and accumulates by
+      // `valueDate`, so an entry defaulted to `now()` drops a backdated invoice
+      // at the bottom of the customer's statement with a running balance that
+      // never matches the paperwork.
+      valueDate: invoice.date,
       description: `Invoice ${number}`,
       userId,
     });
@@ -1815,8 +1825,7 @@ async function registerPaymentTx(
     }
 
     // Credit notes reduce what's collectable, so they cap the payment too.
-    const credited = creditedTotal(invoice.creditNotes);
-    const remaining = invoice.total.minus(invoice.paidAmount).minus(credited);
+    const remaining = invoiceRemaining(invoice);
     if (amount.greaterThan(remaining)) throw new InvoiceError("OVER_PAYMENT");
 
     const settled = paymentFx({
@@ -3114,6 +3123,8 @@ export async function validateVendorInvoice(id: string, vendorRef: string) {
         amountDelta: total,
         sourceType: "INVOICE",
         sourceId: invoice.id,
+        // The document's date — see the note on the SALE leg above.
+        valueDate: invoice.date,
         description: `Vendor invoice ${ref}`,
         userId: user?.id ?? null,
       });
@@ -3182,8 +3193,7 @@ export async function payVendor(input: PaymentInput) {
       }
 
       // A vendor credit note reduces what we owe, so it caps the payment too.
-      const credited = creditedTotal(invoice.creditNotes);
-      const remaining = invoice.total.minus(invoice.paidAmount).minus(credited);
+      const remaining = invoiceRemaining(invoice);
       if (amount.greaterThan(remaining)) throw new InvoiceError("OVER_PAYMENT");
 
       const settled = paymentFx({
@@ -3292,13 +3302,11 @@ export function creditableOf(
   return out;
 }
 
-// Sum of every VALIDATED credit note against an invoice — the amount that has
-// come off what's owed. Derived, never stored.
-export function creditedTotal(creditNotes: { status: string; total: Prisma.Decimal }[]) {
-  return creditNotes
-    .filter((c) => c.status === "VALIDATED")
-    .reduce((s, c) => s.plus(c.total), ZERO);
-}
+// `creditedTotal` and `invoiceRemaining` moved to `lib/invoice-remaining.ts`:
+// `modules/banking/manual.ts` needs the same arithmetic and cannot import from
+// here without closing a dependency cycle. Re-exported so existing importers of
+// this module keep working.
+export { creditedTotal, invoiceRemaining };
 
 export type CreditableRow = {
   lineId: string;

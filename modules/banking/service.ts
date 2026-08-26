@@ -74,6 +74,9 @@ export class BankError extends Error {
       | "OPENING_TOO_LATE"
       | "FUTURE_DATE"
       | "INVOICE_BACKED"
+      // Taking more than the party owes puts them IN CREDIT. Legal, but the
+      // form must come back having acknowledged it (spec §6.2).
+      | "CONFIRM_CREDIT"
       | "NOT_MANUAL"
       | "IS_REVERSAL"
       | "REVERSE_VIA_CASH"

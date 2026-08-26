@@ -5,10 +5,16 @@ import {
   type Currency,
 } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { invoiceRemaining } from "@/lib/invoice-remaining";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { BankError, postCreditEntry, postTransaction } from "./service";
-import type { ManualTxnInput, PartyOpeningInput, ReversalInput } from "./schema";
+import type {
+  ManualTxnInput,
+  PartyAdjustmentInput,
+  PartyOpeningInput,
+  ReversalInput,
+} from "./schema";
 
 // ---------------------------------------------------------------------------
 // Manual ledger entries (spec §4).
@@ -87,14 +93,25 @@ export async function getSettleableAmount(params: {
       direction: params.direction === "RECEIVABLE" ? "SALE" : "PURCHASE",
       status: { in: ["VALIDATED", "PARTIALLY_PAID"] },
     },
-    select: { id: true, ref: true, number: true, total: true, paidAmount: true },
+    select: {
+      id: true,
+      ref: true,
+      number: true,
+      total: true,
+      paidAmount: true,
+      // A credit note CANCELS part of an invoice, so an invoice it has paid off
+      // holds no debt hostage. Forgetting these was the defect: a party whose
+      // only real debt was an opening balance was told that debt was "held by
+      // open invoices", naming an invoice that no longer owed anything.
+      creditNotes: { select: { status: true, total: true } },
+    },
     orderBy: { date: "asc" },
   });
 
   const invoices: SettleableInvoice[] = [];
   let invoiceBacked = ZERO;
   for (const invoice of open) {
-    const remaining = invoice.total.minus(invoice.paidAmount);
+    const remaining = invoiceRemaining(invoice);
     if (remaining.lessThanOrEqualTo(0)) continue;
     invoiceBacked = invoiceBacked.plus(remaining);
     invoices.push({ id: invoice.id, label: invoice.number ?? invoice.ref, remaining });
@@ -239,7 +256,7 @@ export async function postManualTransaction(input: ManualTxnInput) {
 
     // The service enforces the §4.4 cap independently of the form: the form is a
     // courtesy, this is the rule.
-    const { outstanding, settleable } = await getSettleableAmount({
+    const { settleable, invoiceBacked } = await getSettleableAmount({
       counterpartyId: input.counterpartyId,
       // An obligation is per-currency, so a manual settlement can only touch
       // debt denominated in the paying account's own currency.
@@ -247,17 +264,30 @@ export async function postManualTransaction(input: ManualTxnInput) {
       direction,
     });
 
-    // TWO different failures, and telling them apart is the whole point of the
-    // message. Amount over the OUTSTANDING balance means the party simply does
-    // not owe that much — most often does not owe anything at all in this
-    // currency and direction, because a manual receipt/payment SETTLES existing
-    // debt and there is none. Blaming invoices there is a lie: it sends the user
-    // hunting for documents that do not exist.
+    // Three outcomes, and telling them apart is the whole point (spec §6.2).
     //
-    // Only when the debt is real but locked up behind open invoices is
-    // INVOICE_BACKED the truth.
-    if (magnitude.greaterThan(outstanding)) throw new BankError("OVER_SETTLEMENT");
-    if (magnitude.greaterThan(settleable)) throw new BankError("INVOICE_BACKED");
+    // Within the hand-settleable portion, nothing to decide. Above it, the
+    // question is WHY there is not enough room:
+    //
+    //  • Open invoices are holding the debt → refuse. An invoice tracks its own
+    //    `paidAmount` through PaymentAllocation rows, so a manual settlement
+    //    that consumed invoice-backed debt would zero the party's balance while
+    //    leaving the invoice UNPAID forever. That money goes through the invoice
+    //    payment screen, and the action layer names the blocking invoices.
+    //
+    //  • Nothing is invoice-backed → the party simply does not owe this much,
+    //    and the excess makes them a CREDITOR: a deposit, an advance, or a debt
+    //    that was never entered. That is a real position, not an error — credit
+    //    notes already produce it (`validateCreditNote` posts with
+    //    `allowNegative` for exactly this reason) and the statement renders a
+    //    negative balance faithfully. It is allowed, but never silently: the
+    //    form must come back having acknowledged it.
+    let allowNegative = false;
+    if (magnitude.greaterThan(settleable)) {
+      if (invoiceBacked.greaterThan(0)) throw new BankError("INVOICE_BACKED");
+      if (!input.acceptCredit) throw new BankError("CONFIRM_CREDIT");
+      allowNegative = true;
+    }
 
     const cashTxn = await postTransaction(tx, {
       accountId: account.id,
@@ -286,6 +316,9 @@ export async function postManualTransaction(input: ManualTxnInput) {
       valueDate,
       description: input.note ?? null,
       userId,
+      // Set only when the user acknowledged that this takes the party into
+      // credit — see the three-outcome note above.
+      allowNegative,
     });
 
     return cashTxn;
@@ -355,6 +388,85 @@ export async function postPartyOpeningBalance(input: PartyOpeningInput) {
       valueDate,
       description: input.note ?? "Opening balance",
       userId: user?.id ?? null,
+    });
+  });
+}
+
+// --- Party adjustments (تسوية) ----------------------------------------------
+
+/**
+ * Correct what a party owes, by hand, with NO cash leg.
+ *
+ * The debt-ledger twin of the cash `ADJUSTMENT`. Where that one asserts "this
+ * drawer is 20 short", this asserts "Ahmed owes me 3,000" — a balance stated
+ * directly, with no document behind it.
+ *
+ * ## Why this needs no invoice
+ *
+ * The desync this module guards against is specific: an invoice and the party's
+ * `CreditBalance` record the SAME fact, so they must move together, which is
+ * what `getSettleableAmount` protects. An adjustment asserts a balance that no
+ * invoice describes — there is no second record, and therefore nothing to fall
+ * out of step with. The same reasoning already permits a cash adjustment with no
+ * document, and the same reasoning opens this file: denying the honest mechanism
+ * does not produce integrity, it produces fabricated documents.
+ *
+ * ## What it deliberately cannot do
+ *
+ * It moves a BALANCE. It carries no products, quantities, stock movements or
+ * cost, so it can never stand in for a forgotten SALE — doing that would move
+ * the money while leaving stock and cost untouched, and every margin computed
+ * afterwards would be wrong. The dialog says so; this is the enforcement of the
+ * fact that it simply has nowhere to put a line item.
+ */
+export async function postPartyAdjustment(input: PartyAdjustmentInput) {
+  // The dangerous half of the split (spec §4.6): an adjustment asserts a number
+  // with no document behind it, so it rides the same key as its cash twin.
+  await enforce("banking:adjust");
+  const user = await getCurrentUser();
+  const valueDate = valueDateOf(input.date);
+  rejectFutureDate(valueDate);
+  const magnitude = new Prisma.Decimal(input.amount);
+
+  const scope = {
+    counterpartyId: input.counterpartyId,
+    currency: input.currency,
+    direction: input.direction,
+  };
+
+  // Read before opening the transaction: `getSettleableAmount` uses the global
+  // client, so calling it inside would take a second connection while holding
+  // one. The window it opens is closed by `postCreditEntry`'s own floor, which
+  // refuses a negative balance independently of anything decided here.
+  if (input.sign === "down") {
+    const { settleable } = await getSettleableAmount(scope);
+    // Lowering an obligation that open invoices are holding is the exact
+    // desync §4.4 exists to prevent — the party's balance would drop while the
+    // invoice stayed unpaid forever. Raising one is uncapped: you can always
+    // come to owe more.
+    if (magnitude.greaterThan(settleable)) throw new BankError("INVOICE_BACKED");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const party = await tx.thirdParty.findUnique({
+      where: { id: input.counterpartyId },
+      select: { id: true },
+    });
+    if (!party) throw new BankError("PARTY_NOT_FOUND");
+
+    return postCreditEntry(tx, {
+      ...scope,
+      type: "ADJUSTMENT",
+      amountDelta: input.sign === "down" ? magnitude.negated() : magnitude,
+      sourceType: "MANUAL",
+      valueDate,
+      // The reason IS the row's audit value, so it is the description rather
+      // than a note tucked away beside it — same as the cash adjustment.
+      description: input.reason,
+      userId: user?.id ?? null,
+      // Deliberately NOT set. An adjustment that would take a party into credit
+      // is a receipt-shaped claim with the cash left out; it should be entered
+      // as a receipt, where the cash leg is what justifies the position.
     });
   });
 }

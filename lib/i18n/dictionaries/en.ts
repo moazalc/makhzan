@@ -1398,6 +1398,9 @@ const en = {
       signIn: "Money in",
       signOut: "Money out",
       amount: "Amount",
+      // Which drawer the cash lands in. On the party screen this also decides
+      // which obligation is settled, since an obligation is per-currency.
+      account: "Account",
       counterparty: "Counterparty",
       partyPlaceholder: "Search by code or name…",
       partyClear: "Clear",
@@ -1418,6 +1421,21 @@ const en = {
       partyTitle: "Opening balance",
       partyOnce: "One opening balance per counterparty, per currency, per direction. To change one already set, reverse it from the statement first.",
       partySuccess: "Opening balance recorded.",
+      // Party adjustment (تسوية) — the debt-ledger twin of the cash adjustment.
+      adjustTrigger: "Adjust balance",
+      adjustTitle: "Adjust this balance",
+      adjustBody:
+        "Corrects what this counterparty owes, with no money changing hands. Use it for a balance that has no document behind it.",
+      adjustLimit:
+        "This changes a balance only. It can't stand in for a sale — a sale moves stock and cost as well, and this doesn't.",
+      adjustSuccess: "Balance adjusted.",
+      signUp: "Increase what is owed",
+      signDown: "Decrease what is owed",
+      // Shown when a receipt/payment exceeds the balance and nothing is
+      // invoice-backed, so the excess would leave the party in credit.
+      creditWarning:
+        "This is more than {party} owes. {amount} will be held as credit on their account.",
+      creditConfirm: "Yes, record the excess as credit",
       currency: "Currency",
       direction: "Direction",
       directions: { RECEIVABLE: "They owe us", PAYABLE: "We owe them" },
@@ -1810,6 +1828,8 @@ const en = {
         "A manual entry can't be dated in the future — it records something that already happened.",
       INVOICE_BACKED:
         "This debt is backed by open invoices. Record the payment against the invoices so they close too.",
+      CONFIRM_CREDIT:
+        "This is more than the counterparty owes. Confirm that the excess should be held as credit on their account.",
       NOT_MANUAL: "Only manually entered rows can be reversed here.",
       IS_REVERSAL: "A reversal can't itself be reversed.",
       REVERSE_VIA_CASH: "Reverse the cash transaction instead — it undoes this entry with it.",
@@ -2089,6 +2109,8 @@ const en = {
       remove: "Remove",
       submit: "Create order",
       note: "Note",
+      documentDate: "Document date",
+      documentDateHint: "Backdate a document you are entering late. Stock still moves on the day the goods do.",
       overAvailable: "Over available — this order will reserve more than is on hand.",
       bulk: "Bulk",
       availabilityInfo: "Availability details",
@@ -2427,6 +2449,8 @@ const en = {
       remove: "Remove",
       submit: "Create purchase order",
       note: "Note",
+      documentDate: "Document date",
+      documentDateHint: "Backdate a document you are entering late. Stock still moves on the day the goods do.",
       availabilityInfo: "Stock details",
       inStock: "In stock",
       noStock: "Out of stock",

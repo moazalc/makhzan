@@ -60,6 +60,8 @@ export type EditTarget = {
   kind: "order" | "invoice";
   customerId: string;
   note: string;
+  /** `YYYY-MM-DD`, so an edit doesn't silently re-date the document to today. */
+  date?: string;
   discountPct: string;
   /** The draft's own currency — it may already differ from the customer's. */
   currency: string;
@@ -138,6 +140,10 @@ export function OrderBuilder({
 
   const [customerId, setCustomerId] = useState(edit?.customerId ?? "");
   const [note, setNote] = useState(edit?.note ?? "");
+  // Empty means "today", which is what the service defaults to. Kept empty
+  // rather than prefilled with today's date so an untouched document is
+  // recorded as undated-by-the-user rather than as a deliberate choice.
+  const [date, setDate] = useState(edit?.date ?? "");
   const [discountPct, setDiscountPct] = useState(edit?.discountPct ?? "0");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<Line[]>(edit?.lines ?? []);
@@ -408,6 +414,7 @@ export function OrderBuilder({
         // rate, which for base is 1 by definition.
         exchangeRate: (exchangeRate || dailyRate || "").trim() || undefined,
         note: note.trim() || undefined,
+        date: date.trim() || undefined,
         discountPct: discountPct.trim() || "0",
         lines: lines.map((l) => ({
           productId: l.productId,
@@ -418,7 +425,7 @@ export function OrderBuilder({
           taxRate: l.taxRate || "0",
         })),
       }),
-    [customerId, currency, exchangeRate, dailyRate, note, discountPct, lines],
+    [customerId, currency, exchangeRate, dailyRate, note, date, discountPct, lines],
   );
 
   return (
@@ -529,6 +536,21 @@ export function OrderBuilder({
               />
             </DocPopover>
           )}
+
+          <DocPopover
+            label={t.documentDate}
+            summary={date ? new Date(date).toLocaleDateString(locale) : undefined}
+            filled={Boolean(date)}
+          >
+            <Input
+              id="order-date"
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+            <p className="mt-2 text-sm text-muted-foreground">{t.documentDateHint}</p>
+            {err("date") && <p className="mt-1 text-sm text-destructive">{err("date")}</p>}
+          </DocPopover>
 
           <DocPopover
             label={t.note}
