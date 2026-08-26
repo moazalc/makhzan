@@ -29,6 +29,7 @@ import {
 } from "@/modules/warehouses/service";
 import { PRODUCT_INVOICE_SORTABLE } from "@/modules/invoices/service";
 import { productStockColumns } from "@/modules/warehouses/product-stock-columns";
+import { AdjustStockMenu } from "@/modules/warehouses/components/adjust-stock-menu";
 import { productMovementColumns } from "@/modules/warehouses/product-movement-columns";
 import { productInvoiceColumns } from "@/modules/invoices/product-invoice-columns";
 import { movementFilters } from "@/modules/warehouses/filters";
@@ -100,6 +101,9 @@ export default async function ProductDetailPage({
   const canArchive = can(user, "products:archive");
   const canReadStock = can(user, "stock:read");
   const canReadInvoices = can(user, "invoices:read");
+  // Correcting a count is its own grant, separate from receiving goods — see
+  // the note on `stock:adjust-count` in the permission catalog.
+  const canAdjust = can(user, "stock:adjust-count");
 
   // DOCUMENTS only — a datasheet, a supplier's catalogue page. The photos are
   // not here: they are shown on the Identification panel and edited on the
@@ -467,6 +471,7 @@ export default async function ProductDetailPage({
           raw={raw}
           baseCurrency={baseCurrency}
           product={record}
+          canAdjust={canAdjust}
         />
       )}
 
@@ -585,11 +590,13 @@ async function WarehousesTab({
   raw,
   baseCurrency,
   product,
+  canAdjust,
 }: {
   productId: string;
   raw: RawParams;
   baseCurrency: string;
   product: ProductRecord;
+  canAdjust: boolean;
 }) {
   const listParams = parseListParams(raw, {
     sortable: PRODUCT_STOCK_SORTABLE,
@@ -606,6 +613,18 @@ async function WarehousesTab({
     ...listParams,
     productId,
   });
+
+  // The Adjust picker offers EVERY active warehouse, not just the ones on this
+  // page of the table — a product that has never been stocked anywhere has no
+  // rows at all, and an opening count is exactly the correction it needs. The
+  // quantities come from the unpaged breakdown so page 2 does not offer a
+  // warehouse a stale figure.
+  const [pickable, breakdown] = canAdjust
+    ? await Promise.all([getWarehouseOptions(), getProductStock(productId)])
+    : [[], null];
+  const onHandOf = new Map(
+    breakdown?.levels.map((l) => [l.warehouse.id, decimalToString(l.quantity)]) ?? [],
+  );
 
   const locale = await getLocale();
   const dict = await getDictionary(locale);
@@ -660,6 +679,23 @@ async function WarehousesTab({
         searchValue={listParams.q}
         getRowId={(row) => row.id}
         getRowHref={(row) => `/products/warehouses/${row.warehouse.id}`}
+        toolbar={
+          canAdjust ? (
+            <AdjustStockMenu
+              productId={productId}
+              productLabel={product.label}
+              label={dict.warehouses.actions.adjust}
+              chooseLabel={dict.warehouses.adjust.chooseWarehouse}
+              warehouses={pickable.map((w) => ({
+                id: w.id,
+                name: w.name,
+                // The RAW decimal — the dialog previews the resulting quantity
+                // and cannot do arithmetic on a formatted number.
+                quantity: onHandOf.get(w.id) ?? "0",
+              }))}
+            />
+          ) : undefined
+        }
       />
 
       {!converted && <p className="text-xs text-muted-foreground">{t.noRate}</p>}

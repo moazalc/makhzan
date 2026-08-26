@@ -909,6 +909,13 @@ export type EnumStockMovementTypeFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumStockMovementTypeFilter<$PrismaModel> | $Enums.StockMovementType
 }
 
+export type EnumStockAdjustReasonNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.StockAdjustReason | Prisma.EnumStockAdjustReasonFieldRefInput<$PrismaModel> | null
+  in?: $Enums.StockAdjustReason[] | Prisma.ListEnumStockAdjustReasonFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.StockAdjustReason[] | Prisma.ListEnumStockAdjustReasonFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumStockAdjustReasonNullableFilter<$PrismaModel> | $Enums.StockAdjustReason | null
+}
+
 export type EnumStockMovementTypeWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.StockMovementType | Prisma.EnumStockMovementTypeFieldRefInput<$PrismaModel>
   in?: $Enums.StockMovementType[] | Prisma.ListEnumStockMovementTypeFieldRefInput<$PrismaModel>
@@ -917,6 +924,16 @@ export type EnumStockMovementTypeWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumStockMovementTypeFilter<$PrismaModel>
   _max?: Prisma.NestedEnumStockMovementTypeFilter<$PrismaModel>
+}
+
+export type EnumStockAdjustReasonNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.StockAdjustReason | Prisma.EnumStockAdjustReasonFieldRefInput<$PrismaModel> | null
+  in?: $Enums.StockAdjustReason[] | Prisma.ListEnumStockAdjustReasonFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.StockAdjustReason[] | Prisma.ListEnumStockAdjustReasonFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumStockAdjustReasonNullableWithAggregatesFilter<$PrismaModel> | $Enums.StockAdjustReason | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumStockAdjustReasonNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumStockAdjustReasonNullableFilter<$PrismaModel>
 }
 
 export type NestedStringFilter<$PrismaModel = never> = {
@@ -1800,6 +1817,13 @@ export type NestedEnumStockMovementTypeFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumStockMovementTypeFilter<$PrismaModel> | $Enums.StockMovementType
 }
 
+export type NestedEnumStockAdjustReasonNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.StockAdjustReason | Prisma.EnumStockAdjustReasonFieldRefInput<$PrismaModel> | null
+  in?: $Enums.StockAdjustReason[] | Prisma.ListEnumStockAdjustReasonFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.StockAdjustReason[] | Prisma.ListEnumStockAdjustReasonFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumStockAdjustReasonNullableFilter<$PrismaModel> | $Enums.StockAdjustReason | null
+}
+
 export type NestedEnumStockMovementTypeWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.StockMovementType | Prisma.EnumStockMovementTypeFieldRefInput<$PrismaModel>
   in?: $Enums.StockMovementType[] | Prisma.ListEnumStockMovementTypeFieldRefInput<$PrismaModel>
@@ -1808,6 +1832,16 @@ export type NestedEnumStockMovementTypeWithAggregatesFilter<$PrismaModel = never
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumStockMovementTypeFilter<$PrismaModel>
   _max?: Prisma.NestedEnumStockMovementTypeFilter<$PrismaModel>
+}
+
+export type NestedEnumStockAdjustReasonNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.StockAdjustReason | Prisma.EnumStockAdjustReasonFieldRefInput<$PrismaModel> | null
+  in?: $Enums.StockAdjustReason[] | Prisma.ListEnumStockAdjustReasonFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.StockAdjustReason[] | Prisma.ListEnumStockAdjustReasonFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumStockAdjustReasonNullableWithAggregatesFilter<$PrismaModel> | $Enums.StockAdjustReason | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumStockAdjustReasonNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumStockAdjustReasonNullableFilter<$PrismaModel>
 }
 
 

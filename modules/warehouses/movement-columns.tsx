@@ -125,12 +125,33 @@ export function movementColumns({
       exportFormat: "number",
     },
     {
+      // The coded reason names what happened (and is countable); the free note
+      // explains this one row. Both, or the dash when neither applies — every
+      // movement that is not a hand-made one is explained by its document.
       id: "reason",
       header: header("reason"),
-      cell: (row) => (
-        <span className="text-xs text-muted-foreground">{row.reason ?? "—"}</span>
-      ),
-      exportValue: (row) => row.reason,
+      cell: (row, { locale }) => {
+        const coded = row.reasonCode
+          ? (locale === "ar" ? ar : en).warehouses.adjust.reasons[row.reasonCode]
+          : null;
+        if (!coded && !row.reason) return <span className="text-xs text-muted-foreground">—</span>;
+        return (
+          <span className="text-xs text-muted-foreground">
+            {coded}
+            {coded && row.reason && " — "}
+            {row.reason}
+          </span>
+        );
+      },
+      exportValue: (row, { locale }) =>
+        [
+          row.reasonCode
+            ? (locale === "ar" ? ar : en).warehouses.adjust.reasons[row.reasonCode]
+            : null,
+          row.reason,
+        ]
+          .filter(Boolean)
+          .join(" — ") || null,
     },
   );
 

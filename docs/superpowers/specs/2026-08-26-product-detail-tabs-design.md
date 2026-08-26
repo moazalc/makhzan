@@ -1,7 +1,7 @@
 # Product detail — Invoices, Warehouses and Movement tabs, and a guarded stock adjustment
 
 **Date:** 2026-08-26
-**Status:** Tabs implemented on `feat/party-vouchers`; the adjustment guard (§6) is approved but deferred by the client
+**Status:** Implemented on `feat/party-vouchers` — tabs, and the adjustment guard with D32 revised (see D38)
 **Modules:** `products`, `warehouses`, `invoices`, `rbac`
 **Follows:** `2026-08-26-party-vouchers-design.md` (decision numbering continues from D20)
 
@@ -75,11 +75,13 @@ inventing a new policy.
 | D29 | Zero-quantity rows are kept in the Warehouses tab. "We have none in Branch A" is information. |
 | D30 | **New permission `stock:adjust-count`** gates the Adjust action. `stock:adjust` keeps meaning "receive stock". This is D18's split, applied to stock. |
 | D31 | The adjustment **reason becomes mandatory**, as a fixed `StockAdjustReason` code **plus** a required free-text note. New nullable `StockMovement.reasonCode` column. |
-| D32 | The Adjust dialog becomes **count-based**: the user enters the quantity they counted, not a delta. The form carries the on-screen quantity as `expectedQuantity`; the server refuses the write if stock moved since page load. The stored movement is still a signed delta — the ledger is unchanged. |
+| D32 | ~~The Adjust dialog becomes count-based, with an `expectedQuantity` concurrency check.~~ **Superseded by D38.** |
 | D33 | **No magnitude threshold in this phase.** Considered and deferred; see §9. |
 | D34 | Adjustments remain append-only. A mistake is corrected by a new opposing row, never an edit or a delete. Unchanged, restated because D32 makes it easy to assume otherwise. |
 | D36 | The Invoices tab money columns are **Qty · Unit cost · Total cost · Landed unit cost · Total landed cost**, borrowed wholesale from the vendor invoice's own cost table (`purchase-line-columns.tsx`) — same derivation (`lineSubtotal / quantity`, net of discount, pre-tax), same headers, same landed multiplier. The invoice-total column is dropped. |
 | D37 | The dual-currency cell (D26) is replaced by the existing **`CurrencyToggle`** on the same `?cur=base` param the vendor invoice uses. Money renders in each document's own currency by default and restates in base at that document's frozen rate when switched — the per-row form of `invoiceMoneyView`. The chip names the foreign currency when the page has exactly one, and says "Original" when the history mixes several. |
+| D38 | The Adjust dialog keeps a **difference**, and states its direction separately: an `Increase` \| `Decrease` segmented control with **no default** (submit disabled until chosen), a **strictly positive** amount, and a live `120 → 117` preview of the resulting quantity. This replaces D32's counted-quantity form, which fixed the sign error only by introducing a worse one — an absolute quantity silently swallows a movement that happened while the dialog was open, which is why it needed the `expectedQuantity` check bolted on. A difference needs no such check: applied to a balance that moved, it is still correct. See §6.3. |
+| D39 | The Adjust action is offered from the **product's** Warehouses tab as well as the warehouse row menu. The warehouse is chosen in a picker offering **every active warehouse**, not only those already holding the product — an opening count is a correction to a warehouse with no row yet. |
 | D35 | `sourceType`/`sourceId` on `StockMovement` stay loose strings. The Movement tab adds a **batched resolver**, not foreign keys — the looseness is deliberate (`prisma/schema/warehouses.prisma`) and hardening it is a separate migration no caller is asking for. |
 
 ---
@@ -283,36 +285,46 @@ The categorisation is what turns adjustments from noise into something readable:
 "we lost 40,000 to damage this quarter" is a question the current data cannot
 answer even though every row for it already exists.
 
-### 6.3 Count-based entry (D32)
+### 6.3 Stated direction, positive amount (D38)
 
-The dialog stops asking for a signed delta and asks for the **counted quantity**.
+The dialog keeps asking for a **difference** — how many to add or remove — but
+stops carrying the direction in the sign of that number.
 
 ```
-Current system quantity:  120        (read-only, from the row)
-Counted quantity:         [ 117 ]    (what the user types)
-Difference:               −3         (derived, live, in the dialog)
-Reason:                   [ Damage ▾ ]
-Note:                     [ ................. ]
+Current:     120
+Direction:   [ + Increase ]  [ − Decrease ]     ← no default; submit disabled
+Amount:      [ 3 ]                              ← strictly positive
+             New quantity: 120 → 117            ← live
+Reason:      [ Damaged ▾ ]
+Note:        [ Two boxes crushed by the forklift ]
 ```
 
-A hidden `expectedQuantity` carries the figure the user was shown. The server
-re-reads the `StockLevel` inside the transaction and refuses with `STOCK_CHANGED`
-if it no longer matches, reporting the new figure and asking for a recount.
+Three failures this closes:
 
-This closes two distinct holes:
+- **The sign error.** `3` typed where `-3` was meant did not remove three, it
+  added three — a six-unit error in the wrong direction, silent. Direction is
+  now a separate, required choice.
+- **The double negative.** `-5` typed into the amount *and* `Decrease` picked
+  multiplies back to `+5`: stock added by someone certain they removed it. The
+  amount is positive-only, so the pair cannot be expressed.
+- **The fall-through.** No default direction, and submit stays disabled until
+  one is stated, so a distracted user cannot accept a side they never chose.
+  The dialog also clears its direction between openings, since a remembered one
+  is the same trap as a default.
 
-- **Sign errors.** `-5` typed as `5` currently removes nothing and adds five. A
-  counted quantity has no sign to get wrong.
-- **Concurrent drift** — the failure mode the client's instinct was pointing at.
-  Two people open the same stale screen, both adjust, and the second write
-  silently overwrites the first with no trace that anything was lost. This is
-  optimistic concurrency, and it is the only thing in this spec that fixes a
-  *silent* data loss rather than an *unexplained* one.
+**Why not the counted quantity** (the original D32). Asking for the counted
+figure removes the mental arithmetic, but an absolute number silently swallows
+anything that moved while the dialog was open: typing "117" when a sale has just
+taken the balance to 100 sets 117 and erases the sale without trace. That is why
+D32 needed an `expectedQuantity` check — the check was not a refinement, it was
+a patch for a hole the form itself opened. **A difference has no such hole**:
+applied to a balance that changed underneath, `−3` still means −3. The live
+preview recovers most of what the counted form offered — you see the number you
+are about to commit before you commit it — at none of the cost.
 
-The service still computes and stores `qtyDelta = counted − expected`. The ledger
-schema, the `qtyAfter` running balance, and `applyMovement` are unchanged. A zero
-difference is rejected by the existing `MUST_BE_NONZERO` refinement, which now
-reads correctly as "you counted what we already thought".
+What this does not fix: the storekeeper still does the subtraction in their
+head. The preview turns that from a silent error into a visible one, which is
+most of the value but not all of it.
 
 ### 6.4 What is deliberately *not* guarded
 
@@ -468,12 +480,14 @@ they are a dropdown a warehouse clerk reads, not developer-facing enum names.
 
 ## 12. What shipped, and what did not
 
-The three tabs (§3, §4, §5, §7) are implemented. **The adjustment guard (§6) and
-the Adjust button (§5.3) were deliberately left out** at the client's
-instruction: no permission split, no `reasonCode`, no migration, no count-based
-dialog. `adjustStock` is untouched and still accepts a signed delta with an
-optional reason under `stock:adjust` — §1.1 stands as written, and remains the
-most exposed write in the application.
+Everything in this spec is implemented, in two passes: the three tabs first,
+then the adjustment guard once the client had weighed it. §1.1 no longer
+describes the code — every hole it names is closed.
+
+The guard shipped as D30 (permission split), D31 (coded reason plus required
+note) and **D38 in place of D32** — the client proposed stating the direction
+beside a positive amount instead of switching to a counted quantity, which is
+the better trade and is why D32 is struck through above.
 
 **The Invoices tab was revised after first delivery** (D36, D37): the money block
 became the vendor invoice's cost table — quantity, unit cost, total cost, landed
@@ -493,8 +507,12 @@ for above the fold rather than below a page of rows.
 
 **No "By" column on the Movement tab** (§7.3). `StockMovement.userId` is a loose
 String with no relation to User, so a name would need a resolver of its own. The
-column was dropped rather than shown as a cuid. Worth adding with the guard,
-when who-did-it starts to matter.
+column was dropped rather than shown as a cuid. Now that adjustments are
+permissioned and explained, who-did-it is the obvious next addition.
+
+**The coded reason shows in both movement tables.** The product's Movement tab
+and the warehouse register both render it beside the free note — the code names
+what happened, the note explains the row.
 
 **No export registry entries** (§12 Q3, still open). The new tables declare
 `exportValue` on every column, so wiring them up later is three registry entries

@@ -5146,6 +5146,7 @@ export const StockMovementScalarFieldEnum = {
   sourceType: 'sourceType',
   sourceId: 'sourceId',
   transferId: 'transferId',
+  reasonCode: 'reasonCode',
   reason: 'reason',
   userId: 'userId',
   createdAt: 'createdAt'
@@ -5788,6 +5789,20 @@ export type EnumStockMovementTypeFieldRefInput<$PrismaModel> = FieldRefInputType
  * Reference to a field of type 'StockMovementType[]'
  */
 export type ListEnumStockMovementTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'StockMovementType[]'>
+    
+
+
+/**
+ * Reference to a field of type 'StockAdjustReason'
+ */
+export type EnumStockAdjustReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'StockAdjustReason'>
+    
+
+
+/**
+ * Reference to a field of type 'StockAdjustReason[]'
+ */
+export type ListEnumStockAdjustReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'StockAdjustReason[]'>
     
 
 

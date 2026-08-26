@@ -81,11 +81,14 @@ export function productMovementColumns({
         const source = sources.get(row.id);
         if (!source) {
           // No document behind it: a hand-made receipt or a correction. The
-          // reason IS the source, which is exactly why it should never have
-          // been optional — see the adjustment guard in the design doc.
+          // reason IS the source here — the coded one names what happened and
+          // the note explains this particular row.
+          const t = dict(locale).warehouses.adjust;
+          const coded = row.reasonCode ? t.reasons[row.reasonCode] : null;
           return (
             <span className="text-xs text-muted-foreground">
-              {row.reason ?? dict(locale).products.tabs.movement.manual}
+              {coded ?? dict(locale).products.tabs.movement.manual}
+              {row.reason && <span className="block">{row.reason}</span>}
             </span>
           );
         }
@@ -97,7 +100,11 @@ export function productMovementColumns({
           <span className="font-mono text-xs text-muted-foreground">{source.ref}</span>
         );
       },
-      exportValue: (row) => sources.get(row.id)?.ref ?? row.reason,
+      exportValue: (row, { locale }) =>
+        sources.get(row.id)?.ref ??
+        [row.reasonCode ? dict(locale).warehouses.adjust.reasons[row.reasonCode] : null, row.reason]
+          .filter(Boolean)
+          .join(" — "),
     },
     {
       id: "warehouse",

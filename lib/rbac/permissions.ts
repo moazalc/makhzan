@@ -28,7 +28,13 @@ export const PERMISSIONS = {
   "warehouses:update": "Edit warehouses",
   "warehouses:archive": "Archive warehouses",
   "stock:read": "View stock levels and movements",
-  "stock:adjust": "Receive stock and make manual adjustments",
+  "stock:adjust": "Receive stock into a warehouse",
+  // Split from `stock:adjust` for the reason banking:adjust is split from
+  // banking:manual-entry, one line below its own note: receiving records goods
+  // that physically arrived and is checkable against a supplier's paperwork; a
+  // count correction asserts a number with NOTHING behind it. The everyday one
+  // can be delegated to whoever unloads the truck; this one cannot.
+  "stock:adjust-count": "Correct a stock count with no document behind it",
   "stock:transfer": "Transfer stock between warehouses",
   "banking:read": "View bank accounts, ledgers and credit (الآجل)",
   "banking:create": "Create bank accounts",

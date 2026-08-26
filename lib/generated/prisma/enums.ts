@@ -355,6 +355,19 @@ export const WarehouseStatus = {
 export type WarehouseStatus = (typeof WarehouseStatus)[keyof typeof WarehouseStatus]
 
 
+export const StockAdjustReason = {
+  DAMAGE: 'DAMAGE',
+  LOSS: 'LOSS',
+  THEFT: 'THEFT',
+  RECOUNT: 'RECOUNT',
+  EXPIRY: 'EXPIRY',
+  CORRECTION: 'CORRECTION',
+  OPENING: 'OPENING'
+} as const
+
+export type StockAdjustReason = (typeof StockAdjustReason)[keyof typeof StockAdjustReason]
+
+
 export const StockMovementType = {
   INITIAL: 'INITIAL',
   PURCHASE_IN: 'PURCHASE_IN',

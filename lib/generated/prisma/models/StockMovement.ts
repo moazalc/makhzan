@@ -49,6 +49,7 @@ export type StockMovementMinAggregateOutputType = {
   sourceType: string | null
   sourceId: string | null
   transferId: string | null
+  reasonCode: $Enums.StockAdjustReason | null
   reason: string | null
   userId: string | null
   createdAt: Date | null
@@ -65,6 +66,7 @@ export type StockMovementMaxAggregateOutputType = {
   sourceType: string | null
   sourceId: string | null
   transferId: string | null
+  reasonCode: $Enums.StockAdjustReason | null
   reason: string | null
   userId: string | null
   createdAt: Date | null
@@ -81,6 +83,7 @@ export type StockMovementCountAggregateOutputType = {
   sourceType: number
   sourceId: number
   transferId: number
+  reasonCode: number
   reason: number
   userId: number
   createdAt: number
@@ -111,6 +114,7 @@ export type StockMovementMinAggregateInputType = {
   sourceType?: true
   sourceId?: true
   transferId?: true
+  reasonCode?: true
   reason?: true
   userId?: true
   createdAt?: true
@@ -127,6 +131,7 @@ export type StockMovementMaxAggregateInputType = {
   sourceType?: true
   sourceId?: true
   transferId?: true
+  reasonCode?: true
   reason?: true
   userId?: true
   createdAt?: true
@@ -143,6 +148,7 @@ export type StockMovementCountAggregateInputType = {
   sourceType?: true
   sourceId?: true
   transferId?: true
+  reasonCode?: true
   reason?: true
   userId?: true
   createdAt?: true
@@ -246,6 +252,7 @@ export type StockMovementGroupByOutputType = {
   sourceType: string | null
   sourceId: string | null
   transferId: string | null
+  reasonCode: $Enums.StockAdjustReason | null
   reason: string | null
   userId: string | null
   createdAt: Date
@@ -285,6 +292,7 @@ export type StockMovementWhereInput = {
   sourceType?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   sourceId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   transferId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
+  reasonCode?: Prisma.EnumStockAdjustReasonNullableFilter<"StockMovement"> | $Enums.StockAdjustReason | null
   reason?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   userId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   createdAt?: Prisma.DateTimeFilter<"StockMovement"> | Date | string
@@ -304,6 +312,7 @@ export type StockMovementOrderByWithRelationInput = {
   sourceType?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceId?: Prisma.SortOrderInput | Prisma.SortOrder
   transferId?: Prisma.SortOrderInput | Prisma.SortOrder
+  reasonCode?: Prisma.SortOrderInput | Prisma.SortOrder
   reason?: Prisma.SortOrderInput | Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -326,6 +335,7 @@ export type StockMovementWhereUniqueInput = Prisma.AtLeast<{
   sourceType?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   sourceId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   transferId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
+  reasonCode?: Prisma.EnumStockAdjustReasonNullableFilter<"StockMovement"> | $Enums.StockAdjustReason | null
   reason?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   userId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   createdAt?: Prisma.DateTimeFilter<"StockMovement"> | Date | string
@@ -345,6 +355,7 @@ export type StockMovementOrderByWithAggregationInput = {
   sourceType?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceId?: Prisma.SortOrderInput | Prisma.SortOrder
   transferId?: Prisma.SortOrderInput | Prisma.SortOrder
+  reasonCode?: Prisma.SortOrderInput | Prisma.SortOrder
   reason?: Prisma.SortOrderInput | Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -369,6 +380,7 @@ export type StockMovementScalarWhereWithAggregatesInput = {
   sourceType?: Prisma.StringNullableWithAggregatesFilter<"StockMovement"> | string | null
   sourceId?: Prisma.StringNullableWithAggregatesFilter<"StockMovement"> | string | null
   transferId?: Prisma.StringNullableWithAggregatesFilter<"StockMovement"> | string | null
+  reasonCode?: Prisma.EnumStockAdjustReasonNullableWithAggregatesFilter<"StockMovement"> | $Enums.StockAdjustReason | null
   reason?: Prisma.StringNullableWithAggregatesFilter<"StockMovement"> | string | null
   userId?: Prisma.StringNullableWithAggregatesFilter<"StockMovement"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"StockMovement"> | Date | string
@@ -382,6 +394,7 @@ export type StockMovementCreateInput = {
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
+  reasonCode?: $Enums.StockAdjustReason | null
   reason?: string | null
   userId?: string | null
   createdAt?: Date | string
@@ -401,6 +414,7 @@ export type StockMovementUncheckedCreateInput = {
   sourceType?: string | null
   sourceId?: string | null
   transferId?: string | null
+  reasonCode?: $Enums.StockAdjustReason | null
   reason?: string | null
   userId?: string | null
   createdAt?: Date | string
@@ -414,6 +428,7 @@ export type StockMovementUpdateInput = {
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -433,6 +448,7 @@ export type StockMovementUncheckedUpdateInput = {
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -449,6 +465,7 @@ export type StockMovementCreateManyInput = {
   sourceType?: string | null
   sourceId?: string | null
   transferId?: string | null
+  reasonCode?: $Enums.StockAdjustReason | null
   reason?: string | null
   userId?: string | null
   createdAt?: Date | string
@@ -462,6 +479,7 @@ export type StockMovementUpdateManyMutationInput = {
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -478,6 +496,7 @@ export type StockMovementUncheckedUpdateManyInput = {
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -504,6 +523,7 @@ export type StockMovementCountOrderByAggregateInput = {
   sourceType?: Prisma.SortOrder
   sourceId?: Prisma.SortOrder
   transferId?: Prisma.SortOrder
+  reasonCode?: Prisma.SortOrder
   reason?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -526,6 +546,7 @@ export type StockMovementMaxOrderByAggregateInput = {
   sourceType?: Prisma.SortOrder
   sourceId?: Prisma.SortOrder
   transferId?: Prisma.SortOrder
+  reasonCode?: Prisma.SortOrder
   reason?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -542,6 +563,7 @@ export type StockMovementMinOrderByAggregateInput = {
   sourceType?: Prisma.SortOrder
   sourceId?: Prisma.SortOrder
   transferId?: Prisma.SortOrder
+  reasonCode?: Prisma.SortOrder
   reason?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -641,6 +663,10 @@ export type EnumStockMovementTypeFieldUpdateOperationsInput = {
   set?: $Enums.StockMovementType
 }
 
+export type NullableEnumStockAdjustReasonFieldUpdateOperationsInput = {
+  set?: $Enums.StockAdjustReason | null
+}
+
 export type StockMovementCreateNestedManyWithoutTransferInput = {
   create?: Prisma.XOR<Prisma.StockMovementCreateWithoutTransferInput, Prisma.StockMovementUncheckedCreateWithoutTransferInput> | Prisma.StockMovementCreateWithoutTransferInput[] | Prisma.StockMovementUncheckedCreateWithoutTransferInput[]
   connectOrCreate?: Prisma.StockMovementCreateOrConnectWithoutTransferInput | Prisma.StockMovementCreateOrConnectWithoutTransferInput[]
@@ -691,6 +717,7 @@ export type StockMovementCreateWithoutProductInput = {
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
+  reasonCode?: $Enums.StockAdjustReason | null
   reason?: string | null
   userId?: string | null
   createdAt?: Date | string
@@ -708,6 +735,7 @@ export type StockMovementUncheckedCreateWithoutProductInput = {
   sourceType?: string | null
   sourceId?: string | null
   transferId?: string | null
+  reasonCode?: $Enums.StockAdjustReason | null
   reason?: string | null
   userId?: string | null
   createdAt?: Date | string
@@ -753,6 +781,7 @@ export type StockMovementScalarWhereInput = {
   sourceType?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   sourceId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   transferId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
+  reasonCode?: Prisma.EnumStockAdjustReasonNullableFilter<"StockMovement"> | $Enums.StockAdjustReason | null
   reason?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   userId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   createdAt?: Prisma.DateTimeFilter<"StockMovement"> | Date | string
@@ -766,6 +795,7 @@ export type StockMovementCreateWithoutWarehouseInput = {
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
+  reasonCode?: $Enums.StockAdjustReason | null
   reason?: string | null
   userId?: string | null
   createdAt?: Date | string
@@ -783,6 +813,7 @@ export type StockMovementUncheckedCreateWithoutWarehouseInput = {
   sourceType?: string | null
   sourceId?: string | null
   transferId?: string | null
+  reasonCode?: $Enums.StockAdjustReason | null
   reason?: string | null
   userId?: string | null
   createdAt?: Date | string
@@ -822,6 +853,7 @@ export type StockMovementCreateWithoutTransferInput = {
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
+  reasonCode?: $Enums.StockAdjustReason | null
   reason?: string | null
   userId?: string | null
   createdAt?: Date | string
@@ -839,6 +871,7 @@ export type StockMovementUncheckedCreateWithoutTransferInput = {
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
+  reasonCode?: $Enums.StockAdjustReason | null
   reason?: string | null
   userId?: string | null
   createdAt?: Date | string
@@ -880,6 +913,7 @@ export type StockMovementCreateManyProductInput = {
   sourceType?: string | null
   sourceId?: string | null
   transferId?: string | null
+  reasonCode?: $Enums.StockAdjustReason | null
   reason?: string | null
   userId?: string | null
   createdAt?: Date | string
@@ -893,6 +927,7 @@ export type StockMovementUpdateWithoutProductInput = {
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -910,6 +945,7 @@ export type StockMovementUncheckedUpdateWithoutProductInput = {
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -925,6 +961,7 @@ export type StockMovementUncheckedUpdateManyWithoutProductInput = {
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -940,6 +977,7 @@ export type StockMovementCreateManyWarehouseInput = {
   sourceType?: string | null
   sourceId?: string | null
   transferId?: string | null
+  reasonCode?: $Enums.StockAdjustReason | null
   reason?: string | null
   userId?: string | null
   createdAt?: Date | string
@@ -953,6 +991,7 @@ export type StockMovementUpdateWithoutWarehouseInput = {
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -970,6 +1009,7 @@ export type StockMovementUncheckedUpdateWithoutWarehouseInput = {
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -985,6 +1025,7 @@ export type StockMovementUncheckedUpdateManyWithoutWarehouseInput = {
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1000,6 +1041,7 @@ export type StockMovementCreateManyTransferInput = {
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
+  reasonCode?: $Enums.StockAdjustReason | null
   reason?: string | null
   userId?: string | null
   createdAt?: Date | string
@@ -1013,6 +1055,7 @@ export type StockMovementUpdateWithoutTransferInput = {
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1030,6 +1073,7 @@ export type StockMovementUncheckedUpdateWithoutTransferInput = {
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1045,6 +1089,7 @@ export type StockMovementUncheckedUpdateManyWithoutTransferInput = {
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1063,6 +1108,7 @@ export type StockMovementSelect<ExtArgs extends runtime.Types.Extensions.Interna
   sourceType?: boolean
   sourceId?: boolean
   transferId?: boolean
+  reasonCode?: boolean
   reason?: boolean
   userId?: boolean
   createdAt?: boolean
@@ -1082,6 +1128,7 @@ export type StockMovementSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   sourceType?: boolean
   sourceId?: boolean
   transferId?: boolean
+  reasonCode?: boolean
   reason?: boolean
   userId?: boolean
   createdAt?: boolean
@@ -1101,6 +1148,7 @@ export type StockMovementSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   sourceType?: boolean
   sourceId?: boolean
   transferId?: boolean
+  reasonCode?: boolean
   reason?: boolean
   userId?: boolean
   createdAt?: boolean
@@ -1120,12 +1168,13 @@ export type StockMovementSelectScalar = {
   sourceType?: boolean
   sourceId?: boolean
   transferId?: boolean
+  reasonCode?: boolean
   reason?: boolean
   userId?: boolean
   createdAt?: boolean
 }
 
-export type StockMovementOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "productId" | "warehouseId" | "type" | "qtyDelta" | "qtyAfter" | "unitCost" | "sourceType" | "sourceId" | "transferId" | "reason" | "userId" | "createdAt", ExtArgs["result"]["stockMovement"]>
+export type StockMovementOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "productId" | "warehouseId" | "type" | "qtyDelta" | "qtyAfter" | "unitCost" | "sourceType" | "sourceId" | "transferId" | "reasonCode" | "reason" | "userId" | "createdAt", ExtArgs["result"]["stockMovement"]>
 export type StockMovementInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   product?: boolean | Prisma.ProductDefaultArgs<ExtArgs>
   warehouse?: boolean | Prisma.WarehouseDefaultArgs<ExtArgs>
@@ -1160,6 +1209,7 @@ export type $StockMovementPayload<ExtArgs extends runtime.Types.Extensions.Inter
     sourceType: string | null
     sourceId: string | null
     transferId: string | null
+    reasonCode: $Enums.StockAdjustReason | null
     reason: string | null
     userId: string | null
     createdAt: Date
@@ -1599,6 +1649,7 @@ export interface StockMovementFieldRefs {
   readonly sourceType: Prisma.FieldRef<"StockMovement", 'String'>
   readonly sourceId: Prisma.FieldRef<"StockMovement", 'String'>
   readonly transferId: Prisma.FieldRef<"StockMovement", 'String'>
+  readonly reasonCode: Prisma.FieldRef<"StockMovement", 'StockAdjustReason'>
   readonly reason: Prisma.FieldRef<"StockMovement", 'String'>
   readonly userId: Prisma.FieldRef<"StockMovement", 'String'>
   readonly createdAt: Prisma.FieldRef<"StockMovement", 'DateTime'>

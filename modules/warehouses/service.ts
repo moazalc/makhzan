@@ -1,5 +1,9 @@
 import "server-only";
-import { Prisma, type StockMovementType } from "@/lib/generated/prisma/client";
+import {
+  Prisma,
+  type StockAdjustReason,
+  type StockMovementType,
+} from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
@@ -599,6 +603,7 @@ export type MovementArgs = {
   sourceType?: string | null;
   sourceId?: string | null;
   transferId?: string | null;
+  reasonCode?: StockAdjustReason | null;
   reason?: string | null;
   userId?: string | null;
 };
@@ -636,6 +641,7 @@ export async function applyMovement(tx: Prisma.TransactionClient, args: Movement
       sourceType: args.sourceType ?? null,
       sourceId: args.sourceId ?? null,
       transferId: args.transferId ?? null,
+      reasonCode: args.reasonCode ?? null,
       reason: args.reason ?? null,
       userId: args.userId ?? null,
     },
@@ -661,19 +667,28 @@ export async function receiveStock(input: ReceiveStockInput) {
   );
 }
 
-// Manual correction — a signed delta (damage, loss, recount). A negative delta
-// larger than the on-hand quantity is rejected by applyMovement.
+// Manual correction — damage, loss, a recount. The one write in the module that
+// has NO document behind it, which is why it is the one write with its own
+// permission (`stock:adjust-count`, split from receiving) and its own mandatory
+// explanation: a reason code that can be counted and a note that can be read.
+//
+// The signed delta is composed HERE, from a positive amount and a stated
+// direction, so no caller can express "minus three" by accident. A decrease
+// larger than the on-hand quantity is still rejected by applyMovement.
 export async function adjustStock(input: AdjustStockInput) {
-  await enforce("stock:adjust");
+  await enforce("stock:adjust-count");
   const user = await getCurrentUser();
+  const amount = new Prisma.Decimal(input.quantity);
+  const qtyDelta = input.direction === "DECREASE" ? amount.negated() : amount;
   return prisma.$transaction((tx) =>
     applyMovement(tx, {
       productId: input.productId,
       warehouseId: input.warehouseId,
       type: "ADJUSTMENT",
-      qtyDelta: new Prisma.Decimal(input.quantity),
+      qtyDelta,
       sourceType: "MANUAL",
-      reason: input.reason ?? null,
+      reasonCode: input.reasonCode,
+      reason: input.reason,
       userId: user?.id ?? null,
     }),
   );

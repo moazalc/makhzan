@@ -173,10 +173,15 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     title: { en: "Stock levels", ar: "أرصدة المخزون" },
     sortable: [],
     columns: async () => [
-      // The row-actions column carries no `exportValue`, so the empty warehouse
-      // list it would otherwise need never matters. `baseCurrency` does matter:
-      // the cost and stock-value columns are denominated in it.
-      ...stockColumns({ warehouses: [], baseCurrency: await getBaseCurrency() }),
+      // The row-actions column carries no `exportValue`, so neither the empty
+      // warehouse list nor `canAdjust` it would otherwise need ever matters —
+      // a spreadsheet has no menus. `baseCurrency` does matter: the cost and
+      // stock-value columns are denominated in it.
+      ...stockColumns({
+        warehouses: [],
+        canAdjust: false,
+        baseCurrency: await getBaseCurrency(),
+      }),
       exportOnlyColumn<StockLevelRow>({
         id: "warehouse",
         header: { en: "Warehouse", ar: "المستودع" },

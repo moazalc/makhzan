@@ -145,7 +145,7 @@ describe("stock ledger", () => {
   });
 
   describe("receiveStock / adjustStock", () => {
-    it("requires stock:adjust", async () => {
+    it("requires stock:adjust to receive, and stock:adjust-count to correct", async () => {
       const [product, warehouse] = await Promise.all([makeProduct(), makeWarehouse()]);
       await asUser(["stock:read"]);
 
@@ -153,7 +153,14 @@ describe("stock ledger", () => {
         receiveStock({ productId: product.id, warehouseId: warehouse.id, quantity: "5" }),
       ).rejects.toThrow(ForbiddenError);
       await expect(
-        adjustStock({ productId: product.id, warehouseId: warehouse.id, quantity: "-1" }),
+        adjustStock({
+          productId: product.id,
+          warehouseId: warehouse.id,
+          direction: "DECREASE",
+          quantity: "1",
+          reasonCode: "LOSS",
+          reason: "Gone",
+        }),
       ).rejects.toThrow(ForbiddenError);
       expect(await prisma.stockMovement.count()).toBe(0);
     });
@@ -174,13 +181,20 @@ describe("stock ledger", () => {
       expect(movement.sourceType).toBe("MANUAL");
     });
 
-    it("a negative adjustment larger than the on-hand quantity is refused", async () => {
+    it("a decrease larger than the on-hand quantity is refused", async () => {
       const [product, warehouse] = await Promise.all([makeProduct(), makeWarehouse()]);
-      await asUser(["stock:adjust"]);
+      await asUser(["stock:adjust", "stock:adjust-count"]);
       await receiveStock({ productId: product.id, warehouseId: warehouse.id, quantity: "2" });
 
       await expect(
-        adjustStock({ productId: product.id, warehouseId: warehouse.id, quantity: "-3" }),
+        adjustStock({
+          productId: product.id,
+          warehouseId: warehouse.id,
+          direction: "DECREASE",
+          quantity: "3",
+          reasonCode: "LOSS",
+          reason: "Cannot find them",
+        }),
       ).rejects.toThrow(StockError);
       expect((await levelOf(product.id, warehouse.id))?.equals(dec(2))).toBe(true);
     });
