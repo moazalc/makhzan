@@ -222,6 +222,36 @@ export function productInvoiceColumns({
       exportFormat: "money",
     },
     {
+      // The whole document, repeated on each of its lines — the figure that
+      // says whether this was a small order or one line of a big one.
+      //
+      // `totalBase` is read as STORED rather than restated through the view:
+      // the rule in money-view.ts is that a figure with a base twin uses it,
+      // because the twin is the historical answer and a recomputation can only
+      // drift from it.
+      id: "invoiceTotal",
+      header: header("invoiceTotal"),
+      align: "end",
+      cell: (row, { locale }) => {
+        const inv = row.invoice;
+        const amount = showBase ? inv.totalBase : inv.total;
+        return (
+          <span className="whitespace-nowrap tabular-nums text-muted-foreground">
+            {formatMoney(
+              amount.mul(sign(row)),
+              showBase ? baseCurrency : inv.currency,
+              locale,
+            )}
+          </span>
+        );
+      },
+      exportValue: (row) =>
+        decimalToNumber(
+          (showBase ? row.invoice.totalBase : row.invoice.total).mul(sign(row)),
+        ),
+      exportFormat: "money",
+    },
+    {
       id: "status",
       header: header("status"),
       cell: (row, { locale }) => (

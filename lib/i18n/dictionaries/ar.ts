@@ -598,6 +598,7 @@ const ar: Dictionary = {
           reference: "المرجع",
           party: "الطرف",
           date: "التاريخ",
+          invoiceTotal: "إجمالي الفاتورة",
           status: "الحالة",
         },
         direction: { SALE: "بيع", PURCHASE: "شراء" },

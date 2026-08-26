@@ -632,6 +632,7 @@ const en = {
           reference: "Reference",
           party: "Third party",
           date: "Date",
+          invoiceTotal: "Invoice total",
           status: "Status",
         },
         direction: { SALE: "Sale", PURCHASE: "Purchase" },
