@@ -21,6 +21,8 @@ import {
 } from "@/modules/warehouses/queries";
 import { getProductInvoiceLines } from "@/modules/invoices/queries";
 import { invoiceHref } from "@/modules/invoices/href";
+import { wantsBaseView } from "@/modules/invoices/money-view";
+import { CurrencyToggle } from "@/components/ui/currency-toggle";
 import {
   MOVEMENT_SORTABLE,
   PRODUCT_STOCK_SORTABLE,
@@ -41,6 +43,7 @@ import { parseListParams } from "@/lib/list-params";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { currentRateOrNull } from "@/lib/fx";
 import type {
+  Currency,
   InvoiceDirection,
   InvoiceStatus,
   InvoiceType,
@@ -506,7 +509,7 @@ async function InvoicesTab({
 }: {
   productId: string;
   raw: RawParams;
-  baseCurrency: string;
+  baseCurrency: Currency;
 }) {
   const filters = parseFilters(raw, productInvoiceFilters);
   const { from, to } = dateBounds(filters.date);
@@ -515,7 +518,7 @@ async function InvoicesTab({
     defaultSort: { field: "date", dir: "desc" },
   });
 
-  const { rows, total } = await getProductInvoiceLines({
+  const { rows, total, landedRates } = await getProductInvoiceLines({
     ...listParams,
     productId,
     direction: filters.direction.values[0] as InvoiceDirection | undefined,
@@ -525,9 +528,24 @@ async function InvoicesTab({
     dateTo: to,
   });
 
+  const showBase = wantsBaseView(raw);
+  const dict = await getDictionary(await getLocale());
+
+  // The toggle is the same one the vendor invoice carries, on the same `?cur=`
+  // param. It differs in one way: a document page knows its currency, and this
+  // page is a stack of documents — so the chip names the foreign currency only
+  // when the page has exactly one, and says "original" when the history mixes
+  // several. With nothing but base-currency documents there is nothing to
+  // switch to and it does not render.
+  const foreign = [
+    ...new Set(
+      rows.map((r) => r.invoice.currency).filter((c) => c !== baseCurrency),
+    ),
+  ];
+
   return (
     <DataTable
-      columns={productInvoiceColumns({ baseCurrency })}
+      columns={productInvoiceColumns({ baseCurrency, showBase, landedRates })}
       rows={rows}
       total={total}
       page={listParams.page}
@@ -537,6 +555,18 @@ async function InvoicesTab({
       getRowId={(row) => row.id}
       getRowHref={(row) => invoiceHref(row.invoice.direction, row.invoice.id)}
       filters={productInvoiceFilters}
+      toolbar={
+        foreign.length > 0 ? (
+          <CurrencyToggle
+            label={dict.common.displayCurrency}
+            docCurrency={
+              foreign.length === 1 ? foreign[0] : dict.common.originalCurrency
+            }
+            baseCurrency={baseCurrency}
+            showBase={showBase}
+          />
+        ) : undefined
+      }
     />
   );
 }

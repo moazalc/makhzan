@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { Prisma } from "@/lib/generated/prisma/client";
+import type { Currency } from "@/lib/generated/prisma/enums";
 import type { Column } from "@/components/data-table/types";
 import { formatMoney, formatNumber, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
@@ -6,11 +8,19 @@ import ar from "@/lib/i18n/dictionaries/ar";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { paymentDocTone } from "./status-tone";
 import { invoiceHref } from "./href";
+import { invoiceMoneyView } from "./money-view";
 import type { ProductInvoiceLineRow } from "./service";
 
 const header = (key: keyof typeof en.products.tabs.invoices.columns) => ({
   en: en.products.tabs.invoices.columns[key],
   ar: ar.products.tabs.invoices.columns[key],
+});
+
+// The cost columns say the same thing here as on the vendor invoice, so they
+// borrow its headers rather than growing a second set that could drift.
+const costHeader = (key: keyof typeof en.purchases.invoiceDetail.cols) => ({
+  en: en.purchases.invoiceDetail.cols[key],
+  ar: ar.purchases.invoiceDetail.cols[key],
 });
 
 const dict = (locale: "en" | "ar") => (locale === "ar" ? ar : en);
@@ -30,22 +40,20 @@ const directionLabel = (
  * reads down: a return would read as another sale. So the sign is put back on
  * here, at the only layer where it means "this went the other way".
  */
-const signed = (row: ProductInvoiceLineRow) =>
-  row.invoice.type === "CREDIT_NOTE" ? -1 : 1;
+const sign = (row: ProductInvoiceLineRow) => (row.invoice.type === "CREDIT_NOTE" ? -1 : 1);
+
+const num = (d: { toString(): string }) => Number(d.toString());
 
 /**
- * The line's figures in the books' currency, using the rate FROZEN on the
- * document — never today's. A purchase invoice raised at 4.85 stays worth what
- * it was worth that day, which is what lets the row still explain itself after
- * the dinar moves. There is no stored base twin at line level, so it is derived
- * here; `Invoice.totalBase` (already stored) is used as-is for the document.
+ * Net unit cost — `lineSubtotal / quantity`, so it is after the line discount
+ * and before tax, and matches the vendor invoice's own table to the cent. The
+ * typed `unitPrice` is deliberately not used: a line typed at 100 less 10% was
+ * bought at 90, and quoting 100 back answers a question nobody asked.
  */
-const toBaseAmount = (row: ProductInvoiceLineRow, amount: typeof row.unitPrice) =>
-  amount.mul(row.invoice.exchangeRate).mul(signed(row));
-
-/** True when the document was written in a currency other than the books'. */
-const isForeign = (row: ProductInvoiceLineRow, baseCurrency: string) =>
-  row.invoice.currency !== baseCurrency;
+const unitOf = (row: ProductInvoiceLineRow) => {
+  const qty = num(row.quantity);
+  return qty ? num(row.lineSubtotal) / qty : 0;
+};
 
 function dateCell(d: Date, locale: "en" | "ar") {
   return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
@@ -54,35 +62,60 @@ function dateCell(d: Date, locale: "en" | "ar") {
 }
 
 /**
- * Base currency is the primary figure on every money column so the table sums:
- * a product's history mixes LYD sales with USD purchases, and an unconverted
- * column would be a stack of unrelated numbers. The document's own currency
- * rides underneath, muted, because what the vendor actually charged is the
- * thing someone checking a price wants to see.
+ * One product's trading history, costed the way the vendor invoice costs it.
+ *
+ * Money is stated either in each document's OWN currency or, with the toggle
+ * on, restated in base at the rate frozen on that document — never at today's.
+ * The view is per ROW here rather than per page: this table mixes documents,
+ * and each one carries its own currency and its own frozen rate.
+ *
+ * `landedRates` carries the landed-cost multiplier per invoice (absent = 1).
+ * It is dimensionless — computed base-on-base — so it applies unchanged in
+ * either view. On a sale, and on a purchase with no costs entered, the landed
+ * pair reads exactly as the plain pair.
  */
-function moneyCell(
-  row: ProductInvoiceLineRow,
-  amount: typeof row.unitPrice,
-  baseCurrency: string,
-  locale: "en" | "ar",
-) {
-  return (
-    <span className="whitespace-nowrap tabular-nums">
-      {formatMoney(toBaseAmount(row, amount), baseCurrency, locale)}
-      {isForeign(row, baseCurrency) && (
-        <span className="block text-xs text-muted-foreground">
-          {formatMoney(amount.mul(signed(row)), row.invoice.currency, locale)}
-        </span>
-      )}
-    </span>
-  );
-}
-
 export function productInvoiceColumns({
   baseCurrency,
+  showBase,
+  landedRates,
 }: {
-  baseCurrency: string;
+  baseCurrency: Currency;
+  showBase: boolean;
+  landedRates: Map<string, Prisma.Decimal>;
 }): Column<ProductInvoiceLineRow>[] {
+  const viewOf = (row: ProductInvoiceLineRow) =>
+    invoiceMoneyView(row.invoice, baseCurrency, showBase);
+
+  const rateOf = (row: ProductInvoiceLineRow) => {
+    const rate = landedRates.get(row.invoice.id);
+    return rate ? num(rate) : 1;
+  };
+
+  // Every money cell: restated by the row's own view, signed for a credit note,
+  // and labelled with whichever currency the view is currently in.
+  const money = (
+    row: ProductInvoiceLineRow,
+    amount: number,
+    locale: "en" | "ar",
+    strong = false,
+  ) => {
+    const view = viewOf(row);
+    return (
+      <span
+        className={
+          strong
+            ? "whitespace-nowrap font-medium tabular-nums"
+            : "whitespace-nowrap tabular-nums"
+        }
+      >
+        {formatMoney(view.m(amount) * sign(row), view.currency, locale)}
+      </span>
+    );
+  };
+
+  const exportMoney = (row: ProductInvoiceLineRow, amount: number) =>
+    viewOf(row).m(amount) * sign(row);
+
   return [
     {
       id: "reference",
@@ -137,52 +170,55 @@ export function productInvoiceColumns({
       exportFormat: "date",
     },
     {
-      // The sell price on a sale, the cost on a purchase — the same field,
-      // which is what makes one column honest for both directions.
-      id: "unitPrice",
-      header: header("unitPrice"),
-      align: "end",
-      sortable: true,
-      cell: (row, { locale }) => moneyCell(row, row.unitPrice, baseCurrency, locale),
-      exportValue: (row) => decimalToNumber(toBaseAmount(row, row.unitPrice)),
-      exportFormat: "money",
-    },
-    {
       id: "quantity",
-      header: header("quantity"),
+      header: costHeader("qty"),
       align: "end",
       sortable: true,
       cell: (row, { locale }) => (
         <span className="whitespace-nowrap tabular-nums">
-          {formatNumber(row.quantity.mul(signed(row)), locale, {
+          {formatNumber(row.quantity.mul(sign(row)), locale, {
             maximumFractionDigits: 3,
           })}
         </span>
       ),
-      exportValue: (row) => decimalToNumber(row.quantity.mul(signed(row))),
+      exportValue: (row) => decimalToNumber(row.quantity.mul(sign(row))),
       exportFormat: "number",
     },
     {
-      id: "lineTotal",
-      header: header("lineTotal"),
+      id: "unitPrice",
+      header: costHeader("cost"),
       align: "end",
       sortable: true,
-      cell: (row, { locale }) => moneyCell(row, row.lineTotal, baseCurrency, locale),
-      exportValue: (row) => decimalToNumber(toBaseAmount(row, row.lineTotal)),
+      cell: (row, { locale }) => money(row, unitOf(row), locale),
+      exportValue: (row) => exportMoney(row, unitOf(row)),
       exportFormat: "money",
     },
     {
-      // The whole document, repeated on each of its lines — the figure that
-      // answers "was this a small order or one line of a big one".
-      id: "invoiceTotal",
-      header: header("invoiceTotal"),
+      id: "lineTotal",
+      header: costHeader("totalCost"),
       align: "end",
-      cell: (row, { locale }) => (
-        <span className="whitespace-nowrap tabular-nums text-muted-foreground">
-          {formatMoney(row.invoice.totalBase.mul(signed(row)), baseCurrency, locale)}
-        </span>
-      ),
-      exportValue: (row) => decimalToNumber(row.invoice.totalBase.mul(signed(row))),
+      sortable: true,
+      cell: (row, { locale }) => money(row, num(row.lineSubtotal), locale),
+      exportValue: (row) => exportMoney(row, num(row.lineSubtotal)),
+      exportFormat: "money",
+    },
+    {
+      // The same cost carrying the shipment's landed-cost multiplier — the
+      // figure that actually reached `Product.costPriceBase` at receipt.
+      id: "landedUnit",
+      header: costHeader("costMult"),
+      align: "end",
+      cell: (row, { locale }) => money(row, unitOf(row) * rateOf(row), locale, true),
+      exportValue: (row) => exportMoney(row, unitOf(row) * rateOf(row)),
+      exportFormat: "money",
+    },
+    {
+      id: "landedTotal",
+      header: costHeader("totalCostMult"),
+      align: "end",
+      cell: (row, { locale }) =>
+        money(row, num(row.lineSubtotal) * rateOf(row), locale, true),
+      exportValue: (row) => exportMoney(row, num(row.lineSubtotal) * rateOf(row)),
       exportFormat: "money",
     },
     {

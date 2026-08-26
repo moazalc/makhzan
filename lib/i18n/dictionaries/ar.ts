@@ -42,6 +42,7 @@ const ar: Dictionary = {
     note: "ملاحظة",
     notePlaceholder: "رقم الشيك، من سلّم المبلغ، ما الذي يسدده…",
     displayCurrency: "العرض بـ",
+    originalCurrency: "الأصلية",
     rate: "سعر الصرف",
     baseViewNote:
       "المبالغ معروضة بسعر الصرف المثبَّت لهذه الوثيقة. المدفوع والمتبقي وكل دفعة تُحتسب بسعر الصرف المثبَّت وقت الدفع، لذا قد لا تساوي الإجمالي × السعر — والفرق هو ربح أو خسارة الصرف.",
@@ -597,10 +598,6 @@ const ar: Dictionary = {
           reference: "المرجع",
           party: "الطرف",
           date: "التاريخ",
-          unitPrice: "سعر الوحدة",
-          quantity: "الكمية",
-          lineTotal: "إجمالي السطر",
-          invoiceTotal: "إجمالي الفاتورة",
           status: "الحالة",
         },
         direction: { SALE: "بيع", PURCHASE: "شراء" },

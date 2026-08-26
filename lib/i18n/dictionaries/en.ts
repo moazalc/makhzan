@@ -57,6 +57,9 @@ const en = {
     // The document-currency ↔ base-currency switch on a detail page — see
     // components/ui/currency-toggle.
     displayCurrency: "Shown in",
+    // The chip label when a list mixes several document currencies, so no one
+    // code can name the "not base" side of the switch.
+    originalCurrency: "Original",
     rate: "Rate",
     baseViewNote:
       "Restated at this document's own frozen rate. Paid, remaining and each payment use the rate frozen when that payment was made, so they may not equal the total × rate — that difference is the exchange gain or loss.",
@@ -629,10 +632,6 @@ const en = {
           reference: "Reference",
           party: "Third party",
           date: "Date",
-          unitPrice: "Unit price",
-          quantity: "Quantity",
-          lineTotal: "Line total",
-          invoiceTotal: "Invoice total",
           status: "Status",
         },
         direction: { SALE: "Sale", PURCHASE: "Purchase" },

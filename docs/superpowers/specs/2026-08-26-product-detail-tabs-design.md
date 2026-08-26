@@ -69,7 +69,7 @@ inventing a new policy.
 | D23 | The Invoices tab lists **`Invoice` rows only** — both directions, both types (`INVOICE`, `CREDIT_NOTE`), **every status including `DRAFT`**. Orders, purchase orders, receipts and delivery notes are excluded: they are movements, and the Movement tab is where movements live. |
 | D24 | The Invoices tab shows **one row per `InvoiceLine`**, not per invoice. The same product may appear twice on one invoice at two prices; collapsing them would make the price column false. |
 | D25 | Credit-note quantities and amounts render **signed negative**. Stored values stay positive (per the deliberate design at `prisma/schema/invoices.prisma:117`) — the sign is a presentation concern, so the column reads as a history and sums honestly. |
-| D26 | **Base currency is primary** on every money column of both new tables, with the document's own currency as a muted secondary on the Invoices tab. Line-level base amounts are `lineTotal × invoice.exchangeRate` — the rate frozen on the document. `Invoice.totalBase` is used as stored. |
+| D26 | ~~Base currency is primary on every money column, with the document's own currency as a muted secondary on the Invoices tab.~~ **Superseded by D36.** |
 | D27 | "Average cost" is **`Product.costPriceBase`** — one company-wide cost, repeated on every warehouse row. No per-warehouse costing is introduced. Only the *totals* differ per row. |
 | D28 | Warehouse-tab **retail and bulk prices convert to base at the current rate** (`lib/fx`), not a frozen one. A price is live policy, not a document figure. Bulk = `Product.sellPrice` (the field carrying `bulkMarginPct`). |
 | D29 | Zero-quantity rows are kept in the Warehouses tab. "We have none in Branch A" is information. |
@@ -78,6 +78,8 @@ inventing a new policy.
 | D32 | The Adjust dialog becomes **count-based**: the user enters the quantity they counted, not a delta. The form carries the on-screen quantity as `expectedQuantity`; the server refuses the write if stock moved since page load. The stored movement is still a signed delta — the ledger is unchanged. |
 | D33 | **No magnitude threshold in this phase.** Considered and deferred; see §9. |
 | D34 | Adjustments remain append-only. A mistake is corrected by a new opposing row, never an edit or a delete. Unchanged, restated because D32 makes it easy to assume otherwise. |
+| D36 | The Invoices tab money columns are **Qty · Unit cost · Total cost · Landed unit cost · Total landed cost**, borrowed wholesale from the vendor invoice's own cost table (`purchase-line-columns.tsx`) — same derivation (`lineSubtotal / quantity`, net of discount, pre-tax), same headers, same landed multiplier. The invoice-total column is dropped. |
+| D37 | The dual-currency cell (D26) is replaced by the existing **`CurrencyToggle`** on the same `?cur=base` param the vendor invoice uses. Money renders in each document's own currency by default and restates in base at that document's frozen rate when switched — the per-row form of `invoiceMoneyView`. The chip names the foreign currency when the page has exactly one, and says "Original" when the history mixes several. |
 | D35 | `sourceType`/`sourceId` on `StockMovement` stay loose strings. The Movement tab adds a **batched resolver**, not foreign keys — the looseness is deliberate (`prisma/schema/warehouses.prisma`) and hardening it is a separate migration no caller is asking for. |
 
 ---
@@ -472,6 +474,14 @@ instruction: no permission split, no `reasonCode`, no migration, no count-based
 dialog. `adjustStock` is untouched and still accepts a signed delta with an
 optional reason under `stock:adjust` — §1.1 stands as written, and remains the
 most exposed write in the application.
+
+**The Invoices tab was revised after first delivery** (D36, D37): the money block
+became the vendor invoice's cost table — quantity, unit cost, total cost, landed
+unit cost, total landed cost — and the dual-currency cell became the existing
+currency toggle. The landed multiplier is computed per page by `landedRatesFor`,
+one `groupBy` over `LandedCost` rather than `landedRateOf`'s per-invoice pair of
+queries; an invoice absent from the map reads as 1, which is every sale and
+every purchase with no costs entered.
 
 Three smaller deviations from the design above, all discovered in the code:
 

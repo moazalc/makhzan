@@ -39,6 +39,7 @@ async function makeInvoice(opts: {
   exchangeRate?: string;
   total?: string;
   totalBase?: string;
+  subtotalBase?: string;
   date?: Date;
   number?: string;
 }) {
@@ -54,6 +55,7 @@ async function makeInvoice(opts: {
       exchangeRate: dec(opts.exchangeRate ?? "1"),
       total: dec(opts.total ?? "0"),
       totalBase: dec(opts.totalBase ?? opts.total ?? "0"),
+      subtotalBase: dec(opts.subtotalBase ?? "0"),
       date: opts.date ?? new Date(),
       lines: {
         create: opts.lines.map((l) => {
@@ -271,6 +273,115 @@ describe("product detail — Invoices tab", () => {
     });
     expect(byParty.total).toBe(1);
     expect(byParty.rows[0].unitPrice.toString()).toBe("20");
+  });
+});
+
+describe("product detail — Invoices tab landed costs", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  /** Freight/customs of `total` (base) against an invoice. */
+  const addLandedCost = (invoiceId: string, total: string) =>
+    prisma.landedCost.create({
+      data: { ref: ref("LC"), invoiceId, total: dec(total) },
+    });
+
+  it("spreads the multiplier over the invoice's net", async () => {
+    // 5,000 of goods carrying 1,000 of costs lands at 1.2 — the worked example
+    // in the landed-cost note in the service.
+    const product = await makeProduct();
+    const vendor = await makeThirdParty();
+    const invoice = await makeInvoice({
+      customerId: vendor.id,
+      productId: product.id,
+      direction: "PURCHASE",
+      subtotalBase: "5000",
+      lines: [{ quantity: "100", unitPrice: "50" }],
+    });
+    await addLandedCost(invoice.id, "1000");
+
+    const { landedRates } = await listProductInvoiceLines({
+      ...page,
+      productId: product.id,
+    });
+    expect(landedRates.get(invoice.id)?.toString()).toBe("1.2");
+  });
+
+  it("leaves an invoice with no costs — and every sale — out of the map", async () => {
+    // Absent means 1: the landed pair reads exactly as the plain pair.
+    const product = await makeProduct();
+    const party = await makeThirdParty();
+    const sale = await makeInvoice({
+      customerId: party.id,
+      productId: product.id,
+      subtotalBase: "300",
+      lines: [{ quantity: "3", unitPrice: "100" }],
+    });
+    const bare = await makeInvoice({
+      customerId: party.id,
+      productId: product.id,
+      direction: "PURCHASE",
+      subtotalBase: "300",
+      lines: [{ quantity: "3", unitPrice: "100" }],
+    });
+
+    const { landedRates } = await listProductInvoiceLines({
+      ...page,
+      productId: product.id,
+    });
+    expect(landedRates.has(sale.id)).toBe(false);
+    expect(landedRates.has(bare.id)).toBe(false);
+  });
+
+  it("refuses to divide by a zero net", async () => {
+    // A free shipment has no basis to spread costs across. Absent → 1, rather
+    // than an Infinity that would print as a landed cost of NaN.
+    const product = await makeProduct();
+    const vendor = await makeThirdParty();
+    const invoice = await makeInvoice({
+      customerId: vendor.id,
+      productId: product.id,
+      direction: "PURCHASE",
+      subtotalBase: "0",
+      lines: [{ quantity: "1", unitPrice: "0" }],
+    });
+    await addLandedCost(invoice.id, "500");
+
+    const { landedRates } = await listProductInvoiceLines({
+      ...page,
+      productId: product.id,
+    });
+    expect(landedRates.has(invoice.id)).toBe(false);
+  });
+
+  it("rates a page of invoices independently", async () => {
+    const product = await makeProduct();
+    const vendor = await makeThirdParty();
+    const cheap = await makeInvoice({
+      customerId: vendor.id,
+      productId: product.id,
+      direction: "PURCHASE",
+      subtotalBase: "1000",
+      lines: [{ quantity: "10", unitPrice: "100" }],
+    });
+    const dear = await makeInvoice({
+      customerId: vendor.id,
+      productId: product.id,
+      direction: "PURCHASE",
+      subtotalBase: "1000",
+      lines: [{ quantity: "10", unitPrice: "100" }],
+    });
+    await addLandedCost(cheap.id, "100");
+    await addLandedCost(dear.id, "500");
+
+    const { landedRates } = await listProductInvoiceLines({
+      ...page,
+      productId: product.id,
+    });
+    expect(landedRates.get(cheap.id)?.toString()).toBe("1.1");
+    expect(landedRates.get(dear.id)?.toString()).toBe("1.5");
   });
 });
 

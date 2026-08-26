@@ -1051,6 +1051,8 @@ const productInvoiceLineInclude = {
       exchangeRate: true,
       total: true,
       totalBase: true,
+      // The landed-cost multiplier's denominator — see landedRatesFor below.
+      subtotalBase: true,
       customer: { select: { id: true, name: true } },
     },
   },
@@ -1126,7 +1128,40 @@ export async function listProductInvoiceLines(
     prisma.invoiceLine.count({ where }),
   ]);
 
-  return { rows, total };
+  return { rows, total, landedRates: await landedRatesFor(rows.map((r) => r.invoice)) };
+}
+
+/**
+ * The landed-cost multiplier for a PAGE of invoices, in one query.
+ *
+ * Same arithmetic as `landedRateOf` — (net + landed) / net, base on base, so
+ * the result is dimensionless and can multiply a cost in any currency — but
+ * batched, because a product's history is a page of documents rather than one.
+ * An invoice with no costs entered (and every SALE invoice, which cannot carry
+ * them) is simply absent from the map, and the caller reads that as 1: no
+ * uplift, and the plain and landed columns agree.
+ */
+export async function landedRatesFor(
+  invoices: { id: string; subtotalBase: Prisma.Decimal }[],
+): Promise<Map<string, Prisma.Decimal>> {
+  const ids = [...new Set(invoices.map((i) => i.id))];
+  if (!ids.length) return new Map();
+
+  const sums = await prisma.landedCost.groupBy({
+    by: ["invoiceId"],
+    where: { invoiceId: { in: ids } },
+    _sum: { total: true },
+  });
+
+  const netOf = new Map(invoices.map((i) => [i.id, i.subtotalBase]));
+  const rates = new Map<string, Prisma.Decimal>();
+  for (const row of sums) {
+    const net = netOf.get(row.invoiceId) ?? ZERO;
+    const landed = row._sum.total ?? ZERO;
+    if (net.lessThanOrEqualTo(0) || landed.lessThanOrEqualTo(0)) continue;
+    rates.set(row.invoiceId, net.plus(landed).dividedBy(net).toDecimalPlaces(6));
+  }
+  return rates;
 }
 
 // Purchase detail wants each line's product identity (ref/alt/OEM/maker/car) so
