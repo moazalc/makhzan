@@ -1,7 +1,7 @@
 # Product detail — Invoices, Warehouses and Movement tabs, and a guarded stock adjustment
 
 **Date:** 2026-08-26
-**Status:** Approved, not yet implemented
+**Status:** Tabs implemented on `feat/party-vouchers`; the adjustment guard (§6) is approved but deferred by the client
 **Modules:** `products`, `warehouses`, `invoices`, `rbac`
 **Follows:** `2026-08-26-party-vouchers-design.md` (decision numbering continues from D20)
 
@@ -464,7 +464,35 @@ they are a dropdown a warehouse clerk reads, not developer-facing enum names.
 
 ---
 
-## 12. Open questions for the client
+## 12. What shipped, and what did not
+
+The three tabs (§3, §4, §5, §7) are implemented. **The adjustment guard (§6) and
+the Adjust button (§5.3) were deliberately left out** at the client's
+instruction: no permission split, no `reasonCode`, no migration, no count-based
+dialog. `adjustStock` is untouched and still accepts a signed delta with an
+optional reason under `stock:adjust` — §1.1 stands as written, and remains the
+most exposed write in the application.
+
+Three smaller deviations from the design above, all discovered in the code:
+
+**Totals sit ABOVE the Warehouses table, not in a footer row** (§5.2). The
+generic `DataTable` has no footer support, and adding one for a single caller
+would change every list in the app. They render as a `SummaryStrip` — the same
+component the page header already uses — which also puts the figure someone came
+for above the fold rather than below a page of rows.
+
+**No "By" column on the Movement tab** (§7.3). `StockMovement.userId` is a loose
+String with no relation to User, so a name would need a resolver of its own. The
+column was dropped rather than shown as a cuid. Worth adding with the guard,
+when who-did-it starts to matter.
+
+**No export registry entries** (§12 Q3, still open). The new tables declare
+`exportValue` on every column, so wiring them up later is three registry entries
+and no column work.
+
+---
+
+## 13. Open questions for the client
 
 1. **Should adjustments be excluded from valuation reporting**, the way manual
    banking adjustments are excluded from flow reporting (D5/D19)? No stock

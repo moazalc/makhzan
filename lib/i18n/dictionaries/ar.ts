@@ -32,6 +32,9 @@ const ar: Dictionary = {
     tabs: {
       details: "التفاصيل",
       documents: "المستندات",
+      invoices: "الفواتير",
+      warehouses: "المستودعات",
+      movement: "الحركة",
     },
     collapseSidebar: "طي القائمة الجانبية",
     expandSidebar: "توسيع القائمة الجانبية",
@@ -588,6 +591,52 @@ const ar: Dictionary = {
     currencyHint:
       "سعر البيع وسعر القطعة بهذه العملة. التكلفة دائماً بالعملة الأساسية.",
     costPriceHint: "بالعملة الأساسية — يُعاد احتسابها مع كل استلام بضاعة.",
+    tabs: {
+      invoices: {
+        columns: {
+          reference: "المرجع",
+          party: "الطرف",
+          date: "التاريخ",
+          unitPrice: "سعر الوحدة",
+          quantity: "الكمية",
+          lineTotal: "إجمالي السطر",
+          invoiceTotal: "إجمالي الفاتورة",
+          status: "الحالة",
+        },
+        direction: { SALE: "بيع", PURCHASE: "شراء" },
+      },
+      stock: {
+        columns: {
+          warehouse: "المستودع",
+          quantity: "الكمية",
+          avgCost: "متوسط التكلفة",
+          totalCost: "الإجمالي بالتكلفة",
+          retailPrice: "سعر المفرد",
+          totalRetail: "الإجمالي بالمفرد",
+          bulkPrice: "سعر الجملة",
+          totalBulk: "الإجمالي بالجملة",
+        },
+        totals: {
+          quantity: "إجمالي الكمية",
+          cost: "القيمة بالتكلفة",
+          retail: "القيمة بالمفرد",
+          bulk: "القيمة بالجملة",
+        },
+        noRate: "لا يوجد سعر صرف مسجَّل — تُعرض الأسعار كما هي.",
+      },
+      movement: {
+        columns: {
+          date: "التاريخ",
+          movement: "الحركة",
+          party: "الطرف",
+          source: "المصدر",
+          warehouse: "المستودع",
+          quantity: "الكمية",
+          balance: "الرصيد بعدها",
+        },
+        manual: "يدوي",
+      },
+    },
     columns: {
       photo: "الصورة",
       ref: "المرجع",

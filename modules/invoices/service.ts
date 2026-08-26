@@ -78,6 +78,15 @@ export class InvoiceError extends Error {
 export const ORDER_SORTABLE = ["ref", "date", "createdAt"] as const;
 export const INVOICE_SORTABLE = ["ref", "number", "total", "date", "createdAt"] as const;
 export const LANDED_COST_SORTABLE = ["ref", "total", "date", "createdAt"] as const;
+// The product's own invoice history (product detail → Invoices tab). Sorts by
+// line figures as well as the document date, because "what did we ever sell
+// this at" is a question about the line, not the invoice.
+export const PRODUCT_INVOICE_SORTABLE = [
+  "date",
+  "quantity",
+  "unitPrice",
+  "lineTotal",
+] as const;
 
 const ZERO = new Prisma.Decimal(0);
 const ONE = new Prisma.Decimal(1);
@@ -1023,6 +1032,101 @@ export async function listInvoices(
 export async function getInvoice(id: string) {
   await enforce("invoices:read");
   return prisma.invoice.findUnique({ where: { id }, include: invoiceInclude });
+}
+
+// --- One product's invoice history (product detail → Invoices tab) -----------
+
+const productInvoiceLineInclude = {
+  invoice: {
+    select: {
+      id: true,
+      ref: true,
+      number: true,
+      vendorRef: true,
+      direction: true,
+      type: true,
+      status: true,
+      date: true,
+      currency: true,
+      exchangeRate: true,
+      total: true,
+      totalBase: true,
+      customer: { select: { id: true, name: true } },
+    },
+  },
+} satisfies Prisma.InvoiceLineInclude;
+
+export type ProductInvoiceLineRow = Prisma.InvoiceLineGetPayload<{
+  include: typeof productInvoiceLineInclude;
+}>;
+
+/**
+ * Every invoice line this product has ever appeared on — both directions, both
+ * document types, EVERY status including DRAFT (spec D23).
+ *
+ * One row per LINE, not per invoice (D24). The same product can sit on one
+ * invoice twice at two different prices — a quantity break, a correction typed
+ * as a second line — and collapsing them would make the price column a lie.
+ *
+ * Deliveries, receipts and orders are deliberately absent: they are movements,
+ * and the Movement tab is where movements are answered.
+ */
+export async function listProductInvoiceLines(
+  params: ListParams & {
+    productId: string;
+    direction?: "SALE" | "PURCHASE";
+    status?: ("DRAFT" | "VALIDATED" | "PARTIALLY_PAID" | "PAID" | "CANCELLED")[];
+    type?: "INVOICE" | "CREDIT_NOTE";
+    dateFrom?: Date;
+    dateTo?: Date;
+  },
+) {
+  await enforce("invoices:read");
+
+  const invoiceWhere: Prisma.InvoiceWhereInput = {};
+  if (params.direction) invoiceWhere.direction = params.direction;
+  if (params.status?.length) invoiceWhere.status = { in: params.status };
+  if (params.type) invoiceWhere.type = params.type;
+  if (params.dateFrom || params.dateTo) {
+    invoiceWhere.date = {
+      ...(params.dateFrom && { gte: params.dateFrom }),
+      ...(params.dateTo && { lte: params.dateTo }),
+    };
+  }
+  // The product is already fixed, so search means "which document / whose".
+  const search = searchWhere(params.q, (t) => [
+    { ref: contains(t) },
+    { number: contains(t) },
+    { vendorRef: contains(t) },
+    { customer: { name: contains(t) } },
+  ]);
+  if (search) invoiceWhere.AND = search.AND;
+
+  const where: Prisma.InvoiceLineWhereInput = {
+    productId: params.productId,
+    invoice: invoiceWhere,
+  };
+
+  // `date` sorts the DOCUMENT; the rest sort the LINE.
+  const orderBy: Prisma.InvoiceLineOrderByWithRelationInput =
+    params.sort?.field === "date"
+      ? { invoice: { date: params.sort.dir } }
+      : params.sort
+        ? { [params.sort.field]: params.sort.dir }
+        : { invoice: { date: "desc" } };
+
+  const [rows, total] = await Promise.all([
+    prisma.invoiceLine.findMany({
+      where,
+      orderBy,
+      skip: offset(params),
+      take: params.pageSize,
+      include: productInvoiceLineInclude,
+    }),
+    prisma.invoiceLine.count({ where }),
+  ]);
+
+  return { rows, total };
 }
 
 // Purchase detail wants each line's product identity (ref/alt/OEM/maker/car) so

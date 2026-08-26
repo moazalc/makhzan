@@ -12,7 +12,40 @@ import {
 import { countryName } from "@/lib/countries";
 import { getBaseCurrency } from "@/lib/fx";
 import { getProductById } from "@/modules/products/queries";
-import { getProductStock } from "@/modules/warehouses/queries";
+import {
+  getProductStock,
+  getProductStockLevels,
+  getMovements,
+  getMovementSources,
+  getWarehouseOptions,
+} from "@/modules/warehouses/queries";
+import { getProductInvoiceLines } from "@/modules/invoices/queries";
+import { invoiceHref } from "@/modules/invoices/href";
+import {
+  MOVEMENT_SORTABLE,
+  PRODUCT_STOCK_SORTABLE,
+} from "@/modules/warehouses/service";
+import { PRODUCT_INVOICE_SORTABLE } from "@/modules/invoices/service";
+import { productStockColumns } from "@/modules/warehouses/product-stock-columns";
+import { productMovementColumns } from "@/modules/warehouses/product-movement-columns";
+import { productInvoiceColumns } from "@/modules/invoices/product-invoice-columns";
+import { movementFilters } from "@/modules/warehouses/filters";
+import { productInvoiceFilters } from "@/modules/invoices/filters";
+import { DataTable } from "@/components/data-table/data-table";
+import {
+  parseFilters,
+  selectedValues,
+  dateBounds,
+} from "@/components/data-table/parse-filters";
+import { parseListParams } from "@/lib/list-params";
+import { Prisma } from "@/lib/generated/prisma/client";
+import { currentRateOrNull } from "@/lib/fx";
+import type {
+  InvoiceDirection,
+  InvoiceStatus,
+  InvoiceType,
+  StockMovementType,
+} from "@/lib/generated/prisma/client";
 import { ProductStockSummary } from "@/modules/warehouses/components/product-stock-summary";
 import { archiveProductAction, restoreProductAction } from "@/modules/products/actions";
 import { can } from "@/lib/rbac/access";
@@ -63,6 +96,7 @@ export default async function ProductDetailPage({
   const canEdit = can(user, "products:update");
   const canArchive = can(user, "products:archive");
   const canReadStock = can(user, "stock:read");
+  const canReadInvoices = can(user, "invoices:read");
 
   // DOCUMENTS only — a datasheet, a supplier's catalogue page. The photos are
   // not here: they are shown on the Identification panel and edited on the
@@ -72,7 +106,23 @@ export default async function ProductDetailPage({
   // "Details" tab would be a control that does nothing.
   const docs = await getAttachmentsTab("Product", id, "DOCUMENT");
   const photos = await listProductPhotos(id);
-  const tab = raw.tab === "documents" && docs.show ? "documents" : "details";
+
+  // Five tabs now, three of them gated. A `?tab=` the viewer may not open falls
+  // back to Details rather than 404ing — a link shared with a colleague who has
+  // narrower permissions should land somewhere, not leak which tabs exist.
+  const tabsAvailable = {
+    details: true,
+    invoices: canReadInvoices,
+    warehouses: canReadStock,
+    movement: canReadStock,
+    documents: docs.show,
+  } as const;
+  type TabId = keyof typeof tabsAvailable;
+  const requested = typeof raw.tab === "string" ? raw.tab : "details";
+  const tab: TabId =
+    requested in tabsAvailable && tabsAvailable[requested as TabId]
+      ? (requested as TabId)
+      : "details";
 
   // Per-warehouse stock breakdown (only when the viewer may read stock).
   const stock = canReadStock ? await getProductStock(id) : null;
@@ -200,18 +250,46 @@ export default async function ProductDetailPage({
         />
       </SummaryStrip>
 
-      {docs.show && (
+      {/* One available tab is no tab bar — the rule the Documents tab already
+          followed, now asked of the whole set. */}
+      {Object.values(tabsAvailable).filter(Boolean).length > 1 && (
         <PageTabs>
           <PageTab href={`/products/${record.id}`} active={tab === "details"}>
             {dict.common.tabs.details}
           </PageTab>
-          <PageTab
-            href={`/products/${record.id}?tab=documents`}
-            active={tab === "documents"}
-            count={docs.count}
-          >
-            {dict.common.tabs.documents}
-          </PageTab>
+          {tabsAvailable.invoices && (
+            <PageTab
+              href={`/products/${record.id}?tab=invoices`}
+              active={tab === "invoices"}
+            >
+              {dict.common.tabs.invoices}
+            </PageTab>
+          )}
+          {tabsAvailable.warehouses && (
+            <PageTab
+              href={`/products/${record.id}?tab=warehouses`}
+              active={tab === "warehouses"}
+            >
+              {dict.common.tabs.warehouses}
+            </PageTab>
+          )}
+          {tabsAvailable.movement && (
+            <PageTab
+              href={`/products/${record.id}?tab=movement`}
+              active={tab === "movement"}
+            >
+              {dict.common.tabs.movement}
+            </PageTab>
+          )}
+          {tabsAvailable.documents && (
+            <PageTab
+              href={`/products/${record.id}?tab=documents`}
+              active={tab === "documents"}
+              count={docs.count}
+            >
+              {dict.common.tabs.documents}
+            </PageTab>
+          )}
         </PageTabs>
       )}
 
@@ -376,6 +454,21 @@ export default async function ProductDetailPage({
       />
       )}
 
+      {tab === "invoices" && (
+        <InvoicesTab productId={record.id} raw={raw} baseCurrency={baseCurrency} />
+      )}
+
+      {tab === "warehouses" && (
+        <WarehousesTab
+          productId={record.id}
+          raw={raw}
+          baseCurrency={baseCurrency}
+          product={record}
+        />
+      )}
+
+      {tab === "movement" && <MovementTab productId={record.id} raw={raw} />}
+
       {/* Photos of the part, the box and the label. Renders itself away for a
           viewer without `products:read`. */}
       {tab === "documents" && (
@@ -388,5 +481,203 @@ export default async function ProductDetailPage({
         />
       )}
     </Page>
+  );
+}
+
+// --- Tabs -------------------------------------------------------------------
+//
+// One async component per tab, each parsing its own list state: the three
+// tables sort by different fields and filter on different chips, so a single
+// shared `parseListParams` at the top would have to allow every field of every
+// tab and would let a sort survive a tab switch that cannot honour it.
+
+type RawParams = Record<string, string | string[] | undefined>;
+type ProductRecord = NonNullable<Awaited<ReturnType<typeof getProductById>>>;
+
+/**
+ * Everything this product has ever been bought or sold at. One row per invoice
+ * LINE, both directions, both document types, every status — a draft included,
+ * because a draft is what someone is quoting right now.
+ */
+async function InvoicesTab({
+  productId,
+  raw,
+  baseCurrency,
+}: {
+  productId: string;
+  raw: RawParams;
+  baseCurrency: string;
+}) {
+  const filters = parseFilters(raw, productInvoiceFilters);
+  const { from, to } = dateBounds(filters.date);
+  const listParams = parseListParams(raw, {
+    sortable: PRODUCT_INVOICE_SORTABLE,
+    defaultSort: { field: "date", dir: "desc" },
+  });
+
+  const { rows, total } = await getProductInvoiceLines({
+    ...listParams,
+    productId,
+    direction: filters.direction.values[0] as InvoiceDirection | undefined,
+    type: filters.type.values[0] as InvoiceType | undefined,
+    status: selectedValues<InvoiceStatus>(filters.status),
+    dateFrom: from,
+    dateTo: to,
+  });
+
+  return (
+    <DataTable
+      columns={productInvoiceColumns({ baseCurrency })}
+      rows={rows}
+      total={total}
+      page={listParams.page}
+      pageSize={listParams.pageSize}
+      sort={listParams.sort}
+      searchValue={listParams.q}
+      getRowId={(row) => row.id}
+      getRowHref={(row) => invoiceHref(row.invoice.direction, row.invoice.id)}
+      filters={productInvoiceFilters}
+    />
+  );
+}
+
+/**
+ * Where the stock is and what it is worth, warehouse by warehouse.
+ *
+ * The cost is the company's one cost (`costPriceBase`) and is already base, so
+ * it is never converted. The list prices are the product's own currency and are
+ * converted at TODAY's rate — a price is live policy, not a frozen document
+ * figure. With no rate on file there is nothing honest to convert with, so the
+ * price columns stay in the currency they are listed in and say so.
+ */
+async function WarehousesTab({
+  productId,
+  raw,
+  baseCurrency,
+  product,
+}: {
+  productId: string;
+  raw: RawParams;
+  baseCurrency: string;
+  product: ProductRecord;
+}) {
+  const listParams = parseListParams(raw, {
+    sortable: PRODUCT_STOCK_SORTABLE,
+    defaultSort: { field: "warehouse", dir: "asc" },
+  });
+
+  const isBase = product.currency === baseCurrency;
+  const rate = isBase ? new Prisma.Decimal(1) : await currentRateOrNull(product.currency);
+  const converted = rate !== null;
+  const priceRate = rate ?? new Prisma.Decimal(1);
+  const priceCurrency = converted ? baseCurrency : product.currency;
+
+  const { rows, total, totalQuantity } = await getProductStockLevels({
+    ...listParams,
+    productId,
+  });
+
+  const locale = await getLocale();
+  const dict = await getDictionary(locale);
+  const t = dict.products.tabs.stock;
+
+  // Every money figure on this tab is the same quantity times a price that
+  // belongs to the product, so the totals are one multiplication each rather
+  // than a sum over rows — and they cover ALL warehouses, not the page.
+  const valueAt = (price: typeof product.retailPrice, atRate: boolean) =>
+    price == null
+      ? null
+      : (atRate ? price.mul(priceRate) : price).mul(totalQuantity);
+
+  return (
+    <div className="space-y-4">
+      <SummaryStrip>
+        <SummaryItem
+          label={t.totals.quantity}
+          value={formatNumber(totalQuantity, locale, { maximumFractionDigits: 3 })}
+        />
+        <SummaryItem
+          label={t.totals.cost}
+          value={formatMoney(valueAt(product.costPriceBase, false), baseCurrency, locale)}
+        />
+        <SummaryItem
+          label={t.totals.retail}
+          value={formatMoney(valueAt(product.retailPrice, true), priceCurrency, locale)}
+        />
+        <SummaryItem
+          label={t.totals.bulk}
+          value={formatMoney(valueAt(product.sellPrice, true), priceCurrency, locale)}
+        />
+      </SummaryStrip>
+
+      <DataTable
+        columns={productStockColumns({
+          baseCurrency,
+          pricing: {
+            unit: product.unit,
+            costPriceBase: product.costPriceBase,
+            retailPrice: product.retailPrice,
+            sellPrice: product.sellPrice,
+            priceRate,
+            priceCurrency,
+          },
+        })}
+        rows={rows}
+        total={total}
+        page={listParams.page}
+        pageSize={listParams.pageSize}
+        sort={listParams.sort}
+        searchValue={listParams.q}
+        getRowId={(row) => row.id}
+        getRowHref={(row) => `/products/warehouses/${row.warehouse.id}`}
+      />
+
+      {!converted && <p className="text-xs text-muted-foreground">{t.noRate}</p>}
+    </div>
+  );
+}
+
+/** The product's own ledger — every count change, and the document behind it. */
+async function MovementTab({
+  productId,
+  raw,
+}: {
+  productId: string;
+  raw: RawParams;
+}) {
+  const warehouses = await getWarehouseOptions();
+  const filterDefs = movementFilters(warehouses);
+  const filters = parseFilters(raw, filterDefs);
+  const { from, to } = dateBounds(filters.date);
+  const listParams = parseListParams(raw, {
+    sortable: MOVEMENT_SORTABLE,
+    defaultSort: { field: "createdAt", dir: "desc" },
+  });
+
+  const { rows, total } = await getMovements({
+    ...listParams,
+    productId,
+    type: selectedValues<StockMovementType>(filters.type),
+    warehouseId: filters.warehouseId.values[0],
+    dateFrom: from,
+    dateTo: to,
+  });
+
+  // The loose sourceType/sourceId citations, resolved for this page in one
+  // batch rather than one query per row.
+  const sources = await getMovementSources(rows);
+
+  return (
+    <DataTable
+      columns={productMovementColumns({ sources })}
+      rows={rows}
+      total={total}
+      page={listParams.page}
+      pageSize={listParams.pageSize}
+      sort={listParams.sort}
+      searchValue={listParams.q}
+      getRowId={(row) => row.id}
+      filters={filterDefs}
+    />
   );
 }

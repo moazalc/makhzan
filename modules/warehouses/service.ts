@@ -13,6 +13,9 @@ import type {
   TransferInput,
 } from "./schema";
 import { contains, searchWhere } from "@/lib/search";
+// A leaf module (no server-only, no prisma) — safe to import from here without
+// creating a cycle with the invoices service, which imports `applyMovement`.
+import { invoiceHref } from "@/modules/invoices/href";
 
 // Domain error with a short CODE the action layer maps to a localized message.
 // Distinct from Prisma/validation errors so callers can branch on `code`.
@@ -26,6 +29,8 @@ export class StockError extends Error {
 // Sort allowlists (see the contract in architecture §8).
 export const WAREHOUSE_SORTABLE = ["ref", "name", "createdAt"] as const;
 export const MOVEMENT_SORTABLE = ["createdAt"] as const;
+// One product's stock, warehouse by warehouse (product detail → Warehouses tab).
+export const PRODUCT_STOCK_SORTABLE = ["warehouse", "quantity"] as const;
 
 export type WarehouseStatusFilter = "active" | "archived";
 
@@ -286,6 +291,195 @@ export async function getProductStockBreakdown(productId: string) {
     new Prisma.Decimal(0),
   );
   return { levels, total };
+}
+
+// --- One product's stock, warehouse by warehouse ----------------------------
+
+const productStockInclude = {
+  warehouse: { select: { id: true, ref: true, name: true, status: true } },
+} satisfies Prisma.StockLevelInclude;
+
+export type ProductStockRow = Prisma.StockLevelGetPayload<{
+  include: typeof productStockInclude;
+}>;
+
+/**
+ * The paged sibling of `getProductStockBreakdown` (which stays as it is — it
+ * feeds the detail page's aside card and wants every row at once, unpaged).
+ *
+ * `totalQuantity` is summed over ALL rows, not the page. It is the only total
+ * the service owes the caller: every money figure on this tab is that quantity
+ * times a price that belongs to the PRODUCT, not to the row, so the page
+ * computes them once against the rate it already had to resolve.
+ *
+ * Zero rows are kept. "None in Branch A" is an answer, and dropping it would
+ * make a warehouse silently disappear from a product the day it sells out.
+ */
+export async function listProductStockLevels(
+  params: ListParams & { productId: string },
+) {
+  await enforce("stock:read");
+  const where: Prisma.StockLevelWhereInput = { productId: params.productId };
+  const search = searchWhere(params.q, (t) => [
+    { name: contains(t) },
+    { nameEn: contains(t) },
+    { ref: contains(t) },
+  ]);
+  if (search) where.warehouse = search;
+
+  const orderBy: Prisma.StockLevelOrderByWithRelationInput =
+    params.sort?.field === "warehouse"
+      ? { warehouse: { name: params.sort.dir } }
+      : params.sort?.field === "quantity"
+        ? { quantity: params.sort.dir }
+        : { warehouse: { name: "asc" } };
+
+  const [rows, total, sum] = await Promise.all([
+    prisma.stockLevel.findMany({
+      where,
+      orderBy,
+      skip: offset(params),
+      take: params.pageSize,
+      include: productStockInclude,
+    }),
+    prisma.stockLevel.count({ where }),
+    prisma.stockLevel.aggregate({ where, _sum: { quantity: true } }),
+  ]);
+
+  return {
+    rows,
+    total,
+    totalQuantity: sum._sum.quantity ?? new Prisma.Decimal(0),
+  };
+}
+
+// --- What a movement came from ----------------------------------------------
+
+/** One resolved `sourceType`/`sourceId` pair: where it points and whose it was. */
+export type MovementSource = {
+  /** null when the source has no detail page of its own (transfers). */
+  href: string | null;
+  ref: string;
+  partyName: string | null;
+};
+
+/**
+ * `StockMovement.sourceType`/`sourceId` are loose strings with no FK — a
+ * deliberate choice (the ledger outlives the documents it cites), which leaves
+ * the reader to do the join. This does it for a whole page at once: the ids are
+ * grouped by kind and looked up in one query each, never per row.
+ *
+ * Every writer in the codebase was traced; these four kinds plus "MANUAL" are
+ * the only values written. An id that resolves to nothing — a deleted document,
+ * a kind some future module introduces — is simply absent from the map, and the
+ * column falls back to the raw label rather than throwing.
+ */
+export async function resolveMovementSources(
+  rows: {
+    id: string;
+    sourceType: string | null;
+    sourceId: string | null;
+  }[],
+): Promise<Map<string, MovementSource>> {
+  const idsOf = (type: string) => [
+    ...new Set(
+      rows
+        .filter((r) => r.sourceType === type && r.sourceId)
+        .map((r) => r.sourceId as string),
+    ),
+  ];
+
+  const deliveryIds = idsOf("DELIVERY");
+  const receiptIds = idsOf("RECEIPT");
+  const creditNoteIds = idsOf("CREDIT_NOTE");
+  const transferIds = idsOf("TRANSFER");
+
+  const [deliveries, receipts, creditNotes, transfers] = await Promise.all([
+    deliveryIds.length
+      ? prisma.delivery.findMany({
+          where: { id: { in: deliveryIds } },
+          select: {
+            id: true,
+            invoice: {
+              select: {
+                id: true,
+                ref: true,
+                number: true,
+                direction: true,
+                customer: { select: { name: true } },
+              },
+            },
+          },
+        })
+      : [],
+    receiptIds.length
+      ? prisma.receipt.findMany({
+          where: { id: { in: receiptIds } },
+          select: {
+            id: true,
+            ref: true,
+            order: { select: { customer: { select: { name: true } } } },
+          },
+        })
+      : [],
+    creditNoteIds.length
+      ? prisma.invoice.findMany({
+          where: { id: { in: creditNoteIds } },
+          select: {
+            id: true,
+            ref: true,
+            number: true,
+            direction: true,
+            customer: { select: { name: true } },
+          },
+        })
+      : [],
+    transferIds.length
+      ? prisma.stockTransfer.findMany({
+          where: { id: { in: transferIds } },
+          select: { id: true, ref: true },
+        })
+      : [],
+  ]);
+
+  // A delivery has no page of its own, so its movement points at the invoice it
+  // handed over — the document that exists and that someone can act on.
+  const bySource = new Map<string, MovementSource>();
+  for (const d of deliveries) {
+    bySource.set(`DELIVERY:${d.id}`, {
+      href: invoiceHref(d.invoice.direction, d.invoice.id),
+      ref: d.invoice.number ?? d.invoice.ref,
+      partyName: d.invoice.customer.name,
+    });
+  }
+  // A receipt DOES have a page, and it is the document that records the goods
+  // arriving — closer to the movement than the vendor invoice would be.
+  for (const r of receipts) {
+    bySource.set(`RECEIPT:${r.id}`, {
+      href: `/invoices/purchases/receipts/${r.id}`,
+      ref: r.ref,
+      partyName: r.order.customer.name,
+    });
+  }
+  for (const n of creditNotes) {
+    bySource.set(`CREDIT_NOTE:${n.id}`, {
+      href: invoiceHref(n.direction, n.id),
+      ref: n.number ?? n.ref,
+      partyName: n.customer.name,
+    });
+  }
+  // Transfers have no detail page — the ref still identifies the document.
+  for (const t of transfers) {
+    bySource.set(`TRANSFER:${t.id}`, { href: null, ref: t.ref, partyName: null });
+  }
+
+  const byMovement = new Map<string, MovementSource>();
+  for (const row of rows) {
+    if (!row.sourceType || !row.sourceId) continue;
+    const hit = bySource.get(`${row.sourceType}:${row.sourceId}`);
+    if (hit) byMovement.set(row.id, hit);
+  }
+  return byMovement;
 }
 
 // Product list for the receive dialog's product picker. Carries the same columns

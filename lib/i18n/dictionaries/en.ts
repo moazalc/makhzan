@@ -42,6 +42,9 @@ const en = {
     tabs: {
       details: "Details",
       documents: "Documents",
+      invoices: "Invoices",
+      warehouses: "Warehouses",
+      movement: "Movement",
     },
     collapseSidebar: "Collapse sidebar",
     expandSidebar: "Expand sidebar",
@@ -615,6 +618,60 @@ const en = {
     refHint: "Auto-generated — edit to override.",
     currencyHint: "Sell and retail prices are in this currency. Cost is always in the base currency.",
     costPriceHint: "In the base currency — recomputed on every goods receipt.",
+    // The three tabs on the product detail page that read the product's own
+    // trading history: what it was bought and sold at, where it is now, and how
+    // it got there.
+    tabs: {
+      invoices: {
+        // Every status shows, drafts included — a draft is what someone is
+        // quoting right now, which is exactly what a price check wants.
+        columns: {
+          reference: "Reference",
+          party: "Third party",
+          date: "Date",
+          unitPrice: "Unit price",
+          quantity: "Quantity",
+          lineTotal: "Line total",
+          invoiceTotal: "Invoice total",
+          status: "Status",
+        },
+        direction: { SALE: "Sale", PURCHASE: "Purchase" },
+      },
+      stock: {
+        columns: {
+          warehouse: "Warehouse",
+          quantity: "Quantity",
+          avgCost: "Average cost",
+          totalCost: "Total at cost",
+          retailPrice: "Retail price",
+          totalRetail: "Total at retail",
+          bulkPrice: "Bulk price",
+          totalBulk: "Total at bulk",
+        },
+        totals: {
+          quantity: "Total quantity",
+          cost: "Value at cost",
+          retail: "Value at retail",
+          bulk: "Value at bulk",
+        },
+        // Prices are listed in the product's own currency; the table totals in
+        // the books' currency. With no rate on file there is nothing honest to
+        // convert with, so the price columns stay in their own currency.
+        noRate: "No exchange rate on file — prices are shown as listed.",
+      },
+      movement: {
+        columns: {
+          date: "Date",
+          movement: "Movement",
+          party: "Third party",
+          source: "Source",
+          warehouse: "Warehouse",
+          quantity: "Quantity",
+          balance: "Balance after",
+        },
+        manual: "By hand",
+      },
+    },
     columns: {
       photo: "Photo",
       ref: "Ref",

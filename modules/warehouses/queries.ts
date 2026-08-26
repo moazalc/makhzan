@@ -4,6 +4,8 @@ import {
   getWarehouse,
   listWarehouseOptions,
   listStockLevels,
+  listProductStockLevels,
+  resolveMovementSources,
   getWarehouseStockSummary,
   getProductStockBreakdown,
   getProductTotalStock,
@@ -37,6 +39,21 @@ export function getStockLevels(
   params: ListParams & { warehouseId?: string; productId?: string },
 ) {
   return listStockLevels(params);
+}
+
+// One product's stock, warehouse by warehouse — the product detail page's
+// Warehouses tab. Paged sibling of getProductStock (which stays unpaged for the
+// aside card on the Details tab).
+export function getProductStockLevels(params: ListParams & { productId: string }) {
+  return listProductStockLevels(params);
+}
+
+// Where a page of movements came from, resolved in one batch — see the note on
+// resolveMovementSources for why this is not a join.
+export function getMovementSources(
+  rows: { id: string; sourceType: string | null; sourceId: string | null }[],
+) {
+  return resolveMovementSources(rows);
 }
 
 export function getWarehouseSummary(warehouseId: string) {
