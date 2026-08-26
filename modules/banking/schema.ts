@@ -528,12 +528,34 @@ export const partyAdjustmentInputSchema = z.object({
 });
 export type PartyAdjustmentInput = z.infer<typeof partyAdjustmentInputSchema>;
 
+/**
+ * The four things an adjustment can do, as one field.
+ *
+ * The service takes `direction` and `sign` because they are genuinely two
+ * separate facts — WHICH of the party's two balances, and WHICH WAY it moves.
+ * The form asks once, in a sentence, and this decodes it: two dropdowns of
+ * accounting words made a reader work out that "we owe them / decrease" and
+ * "they owe us / increase" are different acts, when the only thing they need to
+ * pick is the one that describes what happened.
+ */
+export const PARTY_ADJUSTMENT_MOVES = {
+  OWES_US_MORE: { direction: "RECEIVABLE", sign: "up" },
+  OWES_US_LESS: { direction: "RECEIVABLE", sign: "down" },
+  WE_OWE_MORE: { direction: "PAYABLE", sign: "up" },
+  WE_OWE_LESS: { direction: "PAYABLE", sign: "down" },
+} as const;
+
+export type PartyAdjustmentMove = keyof typeof PARTY_ADJUSTMENT_MOVES;
+
 export function partyAdjustmentFormToRaw(formData: FormData) {
+  const move = PARTY_ADJUSTMENT_MOVES[formData.get("move") as PartyAdjustmentMove];
   return {
     counterpartyId: formData.get("counterpartyId"),
     currency: formData.get("currency"),
-    direction: formData.get("direction"),
-    sign: formData.get("sign"),
+    // Undefined rather than null when `move` is unrecognized, so the schema
+    // reports the field as missing instead of as the wrong type.
+    direction: move?.direction,
+    sign: move?.sign,
     amount: formData.get("amount"),
     reason: formData.get("reason"),
     date: formData.get("date"),

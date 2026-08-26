@@ -9,7 +9,7 @@ import { dailyRates, getBaseCurrency, rateOn, resolveRate, toBase } from "@/lib/
 import { creditedTotal, invoiceRemaining } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { getSettings } from "@/modules/settings/service";
-import { postTransaction, postCreditEntry } from "@/modules/banking/service";
+import { postTransaction, postCreditEntry, oppositeDirection } from "@/modules/banking/service";
 import { applyMovement } from "@/modules/warehouses/service";
 import { ensureWalkInParty } from "@/modules/third-parties/service";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
@@ -3548,9 +3548,10 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
 
     // آجل leg: the balance comes DOWN by the credited amount. ADJUSTMENT, not
     // SETTLEMENT — no cash was involved, which is what SETTLEMENT records.
-    // `allowNegative`: if the invoice is already settled the balance goes
-    // negative, which is exactly right — the party is now in credit. That credit
-    // is discharged by a refund (cash), either immediately below when the user
+    // `overflow: "CROSS"`: if the invoice is already settled there is nothing
+    // left to credit against, and the remainder opens on the OPPOSITE side —
+    // the party is now our creditor, which is exactly right. That credit is
+    // discharged by a refund (cash), either immediately below when the user
     // said so, or later via `refundCreditNote` — or simply carried against their
     // next document.
     if (total.greaterThan(0)) {
@@ -3560,7 +3561,7 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
         direction: isSale ? "RECEIVABLE" : "PAYABLE",
         type: "ADJUSTMENT",
         amountDelta: total.negated(),
-        allowNegative: true,
+        overflow: "CROSS",
         sourceType: "CREDIT_NOTE",
         sourceId: note.id,
         description: `Credit note ${number ?? note.ref}`,
@@ -3624,20 +3625,21 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
 // Refunds (استرداد نقدي) — cash moving against a credit note, BOTH directions.
 //
 // A validated credit note reverses part of an invoice on the آجل ledger. When
-// that invoice was already PAID, the reversal pushes the balance NEGATIVE, and
-// that negative is a real debt somebody owes in cash:
+// that invoice was already PAID, there is nothing left on that side to reverse,
+// so the remainder CROSSES to the other side as a positive position — and that
+// position is a real debt somebody owes in cash:
 //
-//   SALE      the customer's RECEIVABLE goes negative → WE owe THEM.
-//             Refunding pays cash OUT (REFUND_OUT), floor-guarded.
-//   PURCHASE  the vendor's PAYABLE goes negative → THEY owe US.
-//             Refunding takes cash IN (REFUND_IN) — we return goods we already
-//             paid for, and the vendor sends the money back.
+//   SALE      the customer's RECEIVABLE runs out, opening a PAYABLE → WE owe
+//             THEM. Refunding pays cash OUT (REFUND_OUT), floor-guarded.
+//   PURCHASE  the vendor's PAYABLE runs out, opening a RECEIVABLE → THEY owe
+//             US. Refunding takes cash IN (REFUND_IN) — we return goods we
+//             already paid for, and the vendor sends the money back.
 //
-// Both then post a SETTLEMENT that lifts the negative balance back toward zero.
-// The only things that differ are the sign of the cash leg and which ledger
-// direction is read, so the two share every line below rather than being
-// written twice — the purchase half used to simply not exist, which is why
-// returning goods on a paid vendor invoice left the money nowhere.
+// Both then post an ordinary SETTLEMENT against that crossed position. The only
+// things that differ are the sign of the cash leg and which ledger direction is
+// read, so the two share every line below rather than being written twice — the
+// purchase half used to simply not exist, which is why returning goods on a paid
+// vendor invoice left the money nowhere.
 //
 // Capped by BOTH the credit still outstanding on the ledger AND this note's own
 // unrefunded total, so neither an over-refund nor a double refund is possible.
@@ -3649,9 +3651,14 @@ function refundDirection(noteDirection: "SALE" | "PURCHASE") {
   return noteDirection === "SALE" ? ("RECEIVABLE" as const) : ("PAYABLE" as const);
 }
 
-// The credit currently outstanding in a currency: the NEGATIVE part of the
-// balance, as a positive number (0 when the party is square or still owes).
-// Whose credit it is depends on `direction` — see the header.
+// The credit currently outstanding in a currency (0 when the party is square or
+// still owes us). `direction` names the side the ORIGINAL invoice sat on, so the
+// credit that reverses it lives on the OPPOSITE side: a credit note against a
+// paid sale leaves us owing the customer, which is a PAYABLE.
+//
+// This used to read the negative part of `direction`'s own balance. Buckets no
+// longer go negative — `postCreditEntry` crosses the overflow instead — so the
+// figure is now simply the other bucket's balance, read as it stands.
 async function openCreditOf(
   tx: Prisma.TransactionClient,
   counterpartyId: string,
@@ -3659,11 +3666,17 @@ async function openCreditOf(
   direction: "RECEIVABLE" | "PAYABLE",
 ): Promise<Prisma.Decimal> {
   const bal = await tx.creditBalance.findUnique({
-    where: { counterpartyId_currency_direction: { counterpartyId, currency, direction } },
+    where: {
+      counterpartyId_currency_direction: {
+        counterpartyId,
+        currency,
+        direction: oppositeDirection(direction),
+      },
+    },
     select: { balance: true },
   });
   const balance = bal?.balance ?? ZERO;
-  return balance.lessThan(0) ? balance.negated() : ZERO;
+  return balance.greaterThan(0) ? balance : ZERO;
 }
 
 // How much cash can still move on this credit note right now — the lesser of the
@@ -3778,27 +3791,20 @@ async function postRefund(
     exchangeRate: note.exchangeRate,
   });
 
-  // آجل leg: lift the negative balance back UP toward zero.
+  // آجل leg: pay down the credit we owe them, on the side it actually sits on.
   //
-  // `allowNegative` is required and is NOT a loosening. postCreditEntry's guard
-  // rejects any entry that leaves the balance below zero, which is the right
-  // rule when settling a POSITIVE debt (you cannot pay off more than is owed).
-  // Here the balance starts negative — the party is in credit — and every
-  // partial refund necessarily lands on a still-negative balance: -100 refunded
-  // by 40 leaves -60, which the guard read as an over-settlement and refused.
-  // The result was that a partial refund was impossible, and a full one only
-  // worked by landing exactly on zero.
-  //
-  // What actually bounds this is `maxRefund` above: `amount` can never exceed
-  // the open credit, so balanceAfter is always in [-credit, 0] — it moves toward
-  // zero and cannot overshoot it.
+  // The credit note crossed the overflow to `oppositeDirection(direction)` as a
+  // positive position, so a refund is now an ORDINARY settlement of an ordinary
+  // debt — a negative delta against a positive balance, needing no escape hatch.
+  // `maxRefund` above already caps it at the open credit, and postCreditEntry's
+  // own floor holds independently, so a partial refund simply leaves a smaller
+  // positive balance behind.
   await postCreditEntry(tx, {
     counterpartyId: note.customerId,
     currency: note.currency,
-    direction,
+    direction: oppositeDirection(direction),
     type: "SETTLEMENT",
-    amountDelta: amount,
-    allowNegative: true,
+    amountDelta: amount.negated(),
     cashTxnId: cashTxn.id,
     sourceType: "CREDIT_NOTE_REFUND",
     sourceId: noteId,

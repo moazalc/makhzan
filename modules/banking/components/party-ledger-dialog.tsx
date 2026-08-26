@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { PARTY_ADJUSTMENT_MOVES, type PartyAdjustmentMove } from "../schema";
 import {
   getSettleableAction,
   postManualTransactionAction,
@@ -53,6 +54,13 @@ import {
 
 type Kind = "RECEIVE" | "PAY" | "OPENING" | "ADJUSTMENT";
 
+// Listed from the shared map so the options and the decoder can never disagree
+// about which four moves exist. Ordered "in our favour" first, matching how the
+// rest of the app reads a party (receivable before payable).
+const PARTY_ADJUSTMENT_MOVE_KEYS = Object.keys(
+  PARTY_ADJUSTMENT_MOVES,
+) as PartyAdjustmentMove[];
+
 export type AccountOption = {
   id: string;
   ref: string;
@@ -83,12 +91,14 @@ export function PartyLedgerDialog({
   // second neither toasts nor closes.
   const [runId, setRunId] = useState(0);
 
-  // Ordered so the kind the dialog opens on sits at the top of the list. A
-  // receipt is the everyday act — the reason this screen exists — while an
+  // Ordered so the kind the dialog opens on sits at the top of the list.
+  // ADJUSTMENT leads: it is the one kind that touches nothing but this party's
+  // balance, so it is the safe thing to land on when the dialog opens. A
+  // receipt moves real cash and should be a deliberate second choice; an
   // opening balance is posted once per party and never again.
   const kinds: Kind[] = [
-    ...(canManualEntry ? (["RECEIVE", "PAY", "OPENING"] as Kind[]) : []),
     ...(canAdjust ? (["ADJUSTMENT"] as Kind[]) : []),
+    ...(canManualEntry ? (["RECEIVE", "PAY", "OPENING"] as Kind[]) : []),
   ];
   const [kind, setKind] = useState<Kind>(kinds[0] ?? "ADJUSTMENT");
 
@@ -445,17 +455,30 @@ function PartyAdjustmentForm({ partyId, onDone }: { partyId: string; onDone: () 
       <p className="text-sm text-muted-foreground">{t.adjustBody}</p>
 
       <AmountAndDate prefix="pa" max={today} err={err} t={t} />
-      <CurrencyAndDirection prefix="pa" err={err} t={t} />
 
-      <div className="space-y-2">
-        {/* Named for the BALANCE, not for cash: no money moves here, so
-            "money in / money out" would be a lie about what happened. */}
-        <Label htmlFor="pa-sign">{t.sign}</Label>
-        <Select id="pa-sign" name="sign" defaultValue="up">
-          <option value="up">{t.signUp}</option>
-          <option value="down">{t.signDown}</option>
-        </Select>
-        {err("sign") && <p className="text-sm text-destructive">{err("sign")}</p>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <CurrencyField prefix="pa" err={err} t={t} />
+        <div className="space-y-2">
+          {/* ONE question, not two. A party has two balances and this moves one
+              of them either way — four outcomes, which used to be a direction
+              dropdown times a sign dropdown, in accounting words. Said as four
+              sentences instead, nobody has to multiply them out. Decoded back
+              into direction + sign by `partyAdjustmentFormToRaw`.
+
+              Named for the BALANCE, never for cash: no money moves here, so
+              "money in / money out" would be a lie about what happened. */}
+          <Label htmlFor="pa-move">{t.move}</Label>
+          <Select id="pa-move" name="move" defaultValue="OWES_US_MORE">
+            {PARTY_ADJUSTMENT_MOVE_KEYS.map((key) => (
+              <option key={key} value={key}>
+                {t.moves[key]}
+              </option>
+            ))}
+          </Select>
+          {(err("direction") || err("sign")) && (
+            <p className="text-sm text-destructive">{err("direction") ?? err("sign")}</p>
+          )}
+        </div>
       </div>
 
       <div className="space-y-2">
@@ -512,6 +535,35 @@ function AmountAndDate({
   );
 }
 
+function CurrencyField({
+  prefix,
+  err,
+  t,
+}: {
+  prefix: string;
+  err: (field: string) => string | undefined;
+  t: T;
+}) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={`${prefix}-currency`}>{t.currency}</Label>
+      <Select id={`${prefix}-currency`} name="currency" defaultValue="LYD">
+        {CURRENCIES.map((c) => (
+          <option key={c.code} value={c.code}>
+            {c.code}
+          </option>
+        ))}
+      </Select>
+      {err("currency") && <p className="text-sm text-destructive">{err("currency")}</p>}
+    </div>
+  );
+}
+
+/**
+ * Opening balances keep a direction picker of their own: an opening states a
+ * position that exists BEFORE anything in this system, so which side it sits on
+ * is the whole content of the entry and there is no "decrease" to pair it with.
+ */
 function CurrencyAndDirection({
   prefix,
   err,
@@ -523,17 +575,7 @@ function CurrencyAndDirection({
 }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <div className="space-y-2">
-        <Label htmlFor={`${prefix}-currency`}>{t.currency}</Label>
-        <Select id={`${prefix}-currency`} name="currency" defaultValue="LYD">
-          {CURRENCIES.map((c) => (
-            <option key={c.code} value={c.code}>
-              {c.code}
-            </option>
-          ))}
-        </Select>
-        {err("currency") && <p className="text-sm text-destructive">{err("currency")}</p>}
-      </div>
+      <CurrencyField prefix={prefix} err={err} t={t} />
       <div className="space-y-2">
         {/* An obligation is a POSITION: the amount is a magnitude and this is
             which way it is owed. Never a sign on the amount. */}

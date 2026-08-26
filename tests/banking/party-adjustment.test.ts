@@ -29,6 +29,20 @@ const balanceOf = (counterpartyId: string) =>
     },
   });
 
+/** What we owe THEM — where an over-receipt lands, rather than as a negative. */
+const owedToThem = async (counterpartyId: string) => {
+  const row = await prisma.creditBalance.findUnique({
+    where: {
+      counterpartyId_currency_direction: {
+        counterpartyId,
+        currency: "LYD",
+        direction: "PAYABLE",
+      },
+    },
+  });
+  return row?.balance ?? dec(0);
+};
+
 describe("party adjustments", () => {
   beforeEach(async () => {
     await resetDb();
@@ -222,8 +236,9 @@ describe("credit on account", () => {
     const row = await prisma.bankAccount.findUniqueOrThrow({ where: { id: acc.id } });
     expect(row.balance.equals(dec(800))).toBe(true);
 
-    // ...and the obligation is negative: we are holding their money.
-    expect((await balanceOf(party.id)).balance.equals(dec(-800))).toBe(true);
+    // ...and it landed as a PAYABLE: we are holding their money, said on the
+    // side that means that, rather than as a negative receivable.
+    expect((await owedToThem(party.id)).equals(dec(800))).toBe(true);
   });
 
   it("settles what is owed and puts only the excess into credit", async () => {
@@ -246,7 +261,9 @@ describe("credit on account", () => {
       acceptCredit: true,
     });
 
-    expect((await balanceOf(party.id)).balance.equals(dec(-700))).toBe(true);
+    // The 500 they owed is cleared, and only the 700 excess crosses over.
+    expect((await balanceOf(party.id)).balance.equals(dec(0))).toBe(true);
+    expect((await owedToThem(party.id)).equals(dec(700))).toBe(true);
   });
 
   // Acknowledging credit must NOT become a way past the invoice guard — that is

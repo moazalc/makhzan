@@ -219,52 +219,83 @@ export type PostCreditArgs = {
   valueDate?: Date | null;
   description?: string | null;
   userId?: string | null;
-  // A credit note may drive the balance NEGATIVE — a customer who returns goods
-  // on a fully-paid invoice is now in credit (we owe them), which is a real
-  // liability, not an error. Only credit notes set this; payments stay guarded so
-  // a settlement can never overshoot what's owed.
-  allowNegative?: boolean;
+  /**
+   * What to do when a movement would take this bucket below zero.
+   *
+   * `"REJECT"` (the default) throws OVER_SETTLEMENT: you cannot settle more
+   * than is owed, and an ACCRUAL — an invoice, an opening position, a manual
+   * adjustment — must state which side it belongs to and stay there.
+   *
+   * `"CROSS"` is for SETTLEMENT-shaped movements, where the cash is the fact
+   * and the side is merely a consequence of it. The bucket is taken to exactly
+   * zero and the remainder is posted to the OPPOSITE bucket as a positive
+   * position: a customer who owed 300 and paid 800 leaves RECEIVABLE 0 and
+   * PAYABLE 500, because we are now holding 500 of their money.
+   *
+   * A balance therefore never goes negative. That is not cosmetic — it is what
+   * makes `direction` mean something. While negatives were allowed, "we owe
+   * them 500" could be stored either as PAYABLE 500 or as RECEIVABLE −500, and
+   * the statement coloured the second one green while it said the opposite.
+   *
+   * Netting is NOT what this does. `CROSS` only ever moves the OVERFLOW of a
+   * settlement; it never pays a receivable down out of a payable. Offsetting
+   * two standing positions against each other is مقاصة — a business act, and
+   * `PartySettlement` is where it lives.
+   */
+  overflow?: "REJECT" | "CROSS";
   /** Rate INTO base to freeze on the row; the day's rate when omitted. */
   exchangeRate?: Prisma.Decimal | null;
   /** The entry this one reverses — see the note on PostTxnArgs.reversalOfId. */
   reversalOfId?: string | null;
 };
 
-// Move a counterparty's obligation balance and append the immutable آجل row. An
-// obligation can't drop below zero (you can't settle more than is owed) unless
-// allowNegative — see the flag's note.
-//
-// The balance stays PER CURRENCY (an obligation is a position: a customer who
-// owes $5,000 owes dollars). Only the immutable entry carries a base value, for
-// the measurement questions — "how much did we bill this month".
-export async function postCreditEntry(
+/** The other side of the same party relationship. */
+export function oppositeDirection(direction: CreditDirection): CreditDirection {
+  return direction === "RECEIVABLE" ? "PAYABLE" : "RECEIVABLE";
+}
+
+/** Read one bucket's live balance, zero when it has never moved. */
+async function creditBalanceOf(
+  tx: Prisma.TransactionClient,
+  counterpartyId: string,
+  currency: Currency,
+  direction: CreditDirection,
+): Promise<Prisma.Decimal> {
+  const existing = await tx.creditBalance.findUnique({
+    where: { counterpartyId_currency_direction: { counterpartyId, currency, direction } },
+    select: { balance: true },
+  });
+  return existing?.balance ?? ZERO;
+}
+
+/**
+ * One bucket, one row — the unconditional write, with no policy in it.
+ *
+ * Split out of `postCreditEntry` so a crossing settlement can call it twice
+ * without the balance read, the guard or the rate lookup happening twice.
+ */
+async function writeCreditRow(
   tx: Prisma.TransactionClient,
   args: PostCreditArgs,
+  direction: CreditDirection,
+  amountDelta: Prisma.Decimal,
+  balanceAfter: Prisma.Decimal,
+  exchangeRate: Prisma.Decimal,
+  reversalOfId: string | null,
 ) {
   const key = {
     counterpartyId_currency_direction: {
       counterpartyId: args.counterpartyId,
       currency: args.currency,
-      direction: args.direction,
+      direction,
     },
   };
-  const existing = await tx.creditBalance.findUnique({
-    where: key,
-    select: { balance: true },
-  });
-  const current = existing?.balance ?? ZERO;
-  const balanceAfter = current.plus(args.amountDelta);
-  if (!args.allowNegative && balanceAfter.lessThan(0)) throw new BankError("OVER_SETTLEMENT");
-
-  const exchangeRate =
-    args.exchangeRate ?? (await rateOn(args.currency, args.valueDate ?? new Date(), tx));
-
   await tx.creditBalance.upsert({
     where: key,
     create: {
       counterpartyId: args.counterpartyId,
       currency: args.currency,
-      direction: args.direction,
+      direction,
       balance: balanceAfter,
     },
     update: { balance: balanceAfter },
@@ -274,21 +305,118 @@ export async function postCreditEntry(
     data: {
       counterpartyId: args.counterpartyId,
       currency: args.currency,
-      direction: args.direction,
+      direction,
       type: args.type,
-      amountDelta: args.amountDelta,
+      amountDelta,
       balanceAfter,
       exchangeRate,
-      amountDeltaBase: toBase(args.amountDelta, exchangeRate),
+      amountDeltaBase: toBase(amountDelta, exchangeRate),
+      // Both halves of a crossing carry the same cash link: one payment funded
+      // them, and the statement must be able to reach it from either row.
       cashTxnId: args.cashTxnId ?? null,
       sourceType: args.sourceType ?? null,
       sourceId: args.sourceId ?? null,
       valueDate: args.valueDate ?? undefined,
       description: args.description ?? null,
       userId: args.userId ?? null,
-      reversalOfId: args.reversalOfId ?? null,
+      reversalOfId,
     },
   });
+}
+
+/**
+ * Move a counterparty's obligation and append the immutable آجل row(s).
+ *
+ * The balance stays PER CURRENCY (an obligation is a position: a customer who
+ * owes $5,000 owes dollars). Only the immutable entry carries a base value, for
+ * the measurement questions — "how much did we bill this month".
+ *
+ * ## A bucket is never negative
+ *
+ * Both buckets hold MAGNITUDES. RECEIVABLE 5,000 is "they owe us 5,000";
+ * PAYABLE 800 is "we owe them 800". Neither ever drops below zero, which is
+ * what lets the statement colour a figure by its direction and be telling the
+ * truth. `overflow` decides what happens at the floor — see its note.
+ *
+ * A `"CROSS"` movement that runs past zero writes TWO rows, not one: the first
+ * lands the original bucket exactly on zero, the second opens the remainder on
+ * the opposite side. Both are real, both are dated the same, and both link back
+ * to the same cash transaction. The one that would be a no-op (the bucket was
+ * already at zero) is skipped rather than written as a zero row.
+ *
+ * Returns the row a caller can hang a document off. For a crossing that is the
+ * row carrying the remainder — the one that states the new position.
+ */
+export async function postCreditEntry(
+  tx: Prisma.TransactionClient,
+  args: PostCreditArgs,
+) {
+  const current = await creditBalanceOf(
+    tx,
+    args.counterpartyId,
+    args.currency,
+    args.direction,
+  );
+  const balanceAfter = current.plus(args.amountDelta);
+  const exchangeRate =
+    args.exchangeRate ?? (await rateOn(args.currency, args.valueDate ?? new Date(), tx));
+
+  if (!balanceAfter.lessThan(0)) {
+    return writeCreditRow(
+      tx,
+      args,
+      args.direction,
+      args.amountDelta,
+      balanceAfter,
+      exchangeRate,
+      args.reversalOfId ?? null,
+    );
+  }
+
+  if (args.overflow !== "CROSS") throw new BankError("OVER_SETTLEMENT");
+
+  // Past the floor. Land this bucket on zero, then open the remainder on the
+  // other side. `current` can only be negative here on data written before
+  // this rule existed; treating it as zero room keeps that case moving toward
+  // a correct position rather than compounding the old one.
+  const room = Prisma.Decimal.max(current, ZERO);
+  const crossed = args.amountDelta.abs().minus(room);
+
+  // The reversal link belongs on the row in the ORIGINAL's own bucket, so the
+  // reversed pair sits on the same side of the ledger. Only if that row is
+  // skipped does it fall through to the crossing row — `reversalOfId` is
+  // @unique and exactly one row may carry it.
+  let reversalOfId = args.reversalOfId ?? null;
+
+  if (room.greaterThan(0)) {
+    await writeCreditRow(
+      tx,
+      args,
+      args.direction,
+      room.negated(),
+      ZERO,
+      exchangeRate,
+      reversalOfId,
+    );
+    reversalOfId = null;
+  }
+
+  const other = oppositeDirection(args.direction);
+  const otherBalance = await creditBalanceOf(
+    tx,
+    args.counterpartyId,
+    args.currency,
+    other,
+  );
+  return writeCreditRow(
+    tx,
+    args,
+    other,
+    crossed,
+    otherBalance.plus(crossed),
+    exchangeRate,
+    reversalOfId,
+  );
 }
 
 // ===========================================================================

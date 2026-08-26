@@ -278,15 +278,15 @@ export async function postManualTransaction(input: ManualTxnInput) {
     //  • Nothing is invoice-backed → the party simply does not owe this much,
     //    and the excess makes them a CREDITOR: a deposit, an advance, or a debt
     //    that was never entered. That is a real position, not an error — credit
-    //    notes already produce it (`validateCreditNote` posts with
-    //    `allowNegative` for exactly this reason) and the statement renders a
-    //    negative balance faithfully. It is allowed, but never silently: the
-    //    form must come back having acknowledged it.
-    let allowNegative = false;
+    //    notes already produce it (`validateCreditNote` crosses for exactly this
+    //    reason) and `postCreditEntry` opens the excess on the opposite side as
+    //    a positive balance. It is allowed, but never silently: the form must
+    //    come back having acknowledged it.
+    let overflow: "REJECT" | "CROSS" = "REJECT";
     if (magnitude.greaterThan(settleable)) {
       if (invoiceBacked.greaterThan(0)) throw new BankError("INVOICE_BACKED");
       if (!input.acceptCredit) throw new BankError("CONFIRM_CREDIT");
-      allowNegative = true;
+      overflow = "CROSS";
     }
 
     const cashTxn = await postTransaction(tx, {
@@ -316,9 +316,11 @@ export async function postManualTransaction(input: ManualTxnInput) {
       valueDate,
       description: input.note ?? null,
       userId,
-      // Set only when the user acknowledged that this takes the party into
-      // credit — see the three-outcome note above.
-      allowNegative,
+      // Set to CROSS only when the user acknowledged that this takes the party
+      // into credit — see the three-outcome note above. The excess then lands
+      // on the opposite side as a real position we owe, rather than as a
+      // negative sitting in a bucket that says the opposite.
+      overflow,
     });
 
     return cashTxn;
@@ -483,13 +485,17 @@ export async function postPartyAdjustment(input: PartyAdjustmentInput) {
 // already links a credit entry to the cash transaction that funded it.
 
 /**
- * `allowNegative` as the ORIGINAL was posted with it (spec §4.9.5).
+ * `allowNegative` on the CASH leg, as the ORIGINAL was posted with it (spec
+ * §4.9.5).
  *
  * Only OPENING rows are written with the guard bypassed, so the flag is
  * recoverable from the type rather than needing a column. The consequence is
  * deliberate on both sides: reversing a receipt whose cash has since been spent
  * is blocked, exactly as `reverseLoan` can be blocked on a borrowed reversal,
  * while a mistyped starting balance stays undoable.
+ *
+ * The آجل leg does NOT use this. A credit reversal always crosses instead —
+ * see the note at its call site.
  */
 const inheritsAllowNegative = (type: string) => type === "OPENING";
 
@@ -590,7 +596,13 @@ export async function reverseManualTransaction(txnId: string, input: ReversalInp
         valueDate,
         description: input.reason,
         userId,
-        allowNegative: inheritsAllowNegative(entry.type),
+        // Always crosses, unlike the cash leg above. A reversal restates a fact
+        // the ledger already carries; refusing it because the balance has moved
+        // on would leave a row known to be wrong standing forever. Crossing is
+        // now a faithful way to say it — undoing an opening of 1,000 against a
+        // balance of 300 leaves them square and us owing 700, which is exactly
+        // what happened.
+        overflow: "CROSS",
         reversalOfId: entry.id,
       });
     }
@@ -646,7 +658,8 @@ export async function reverseCreditEntry(entryId: string, input: ReversalInput) 
       valueDate,
       description: input.reason,
       userId: user?.id ?? null,
-      allowNegative: inheritsAllowNegative(original.type),
+      // See the note on the paired reversal above: a credit reversal crosses.
+      overflow: "CROSS",
       reversalOfId: original.id,
     }),
   );

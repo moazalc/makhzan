@@ -1417,7 +1417,7 @@ const en = {
       submit: "Post",
       success: "Transaction added.",
       badge: "Manual",
-      partyTrigger: "Set opening balance",
+      partyTrigger: "Transaction",
       partyTitle: "Opening balance",
       partyOnce: "One opening balance per counterparty, per currency, per direction. To change one already set, reverse it from the statement first.",
       partySuccess: "Opening balance recorded.",
@@ -1429,8 +1429,16 @@ const en = {
       adjustLimit:
         "This changes a balance only. It can't stand in for a sale — a sale moves stock and cost as well, and this doesn't.",
       adjustSuccess: "Balance adjusted.",
-      signUp: "Increase what is owed",
-      signDown: "Decrease what is owed",
+      // One question instead of a direction dropdown times a sign dropdown.
+      // Each option is a whole sentence about the party, so nobody has to
+      // combine two accounting words to work out what they are picking.
+      move: "What this changes",
+      moves: {
+        OWES_US_MORE: "They owe us more",
+        OWES_US_LESS: "They owe us less",
+        WE_OWE_MORE: "We owe them more",
+        WE_OWE_LESS: "We owe them less",
+      },
       // Shown when a receipt/payment exceeds the balance and nothing is
       // invoice-backed, so the excess would leave the party in credit.
       creditWarning:

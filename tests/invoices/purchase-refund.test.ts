@@ -123,6 +123,21 @@ const payableOf = async (counterpartyId: string) =>
     })
   )?.balance ?? dec(0);
 
+// Where a vendor credit now sits. A credit note against a PAID purchase runs
+// the payable out and crosses the remainder here: the vendor owes US.
+const receivableOf = async (counterpartyId: string) =>
+  (
+    await prisma.creditBalance.findUnique({
+      where: {
+        counterpartyId_currency_direction: {
+          counterpartyId,
+          currency: "LYD",
+          direction: "RECEIVABLE",
+        },
+      },
+    })
+  )?.balance ?? dec(0);
+
 /** A DRAFT purchase credit note for `quantity` units off the invoice. */
 async function draftNote(invoiceId: string, quantity: string, warehouseId?: string) {
   const [line] = await getInvoiceCreditables(invoiceId);
@@ -181,7 +196,8 @@ describe("purchase credit note refunds", () => {
 
     // Nothing moved — the credit is carried against the vendor's next purchase.
     expect((await balanceOf(s.accountId)).equals(afterPayment)).toBe(true);
-    expect((await payableOf(s.vendorId)).equals(dec(-200))).toBe(true);
+    expect((await payableOf(s.vendorId)).equals(dec(0))).toBe(true);
+    expect((await receivableOf(s.vendorId)).equals(dec(200))).toBe(true);
     expect(await getCreditNoteRefundable(note.id)).toBe("200");
 
     // Changing your mind later reaches the same place as settling at validation.
@@ -191,7 +207,7 @@ describe("purchase credit note refunds", () => {
       amount: "200",
     });
     expect((await balanceOf(s.accountId)).equals(afterPayment.plus(dec(200)))).toBe(true);
-    expect((await payableOf(s.vendorId)).equals(dec(0))).toBe(true);
+    expect((await receivableOf(s.vendorId)).equals(dec(0))).toBe(true);
   });
 
   it("refunds partially, and never beyond what the vendor actually owes back", async () => {
@@ -202,11 +218,11 @@ describe("purchase credit note refunds", () => {
     const note = await draftNote(invoice.id, "4", s.warehouseId);
     await validateCreditNote(note.id, { returnToStock: true, warehouseId: s.warehouseId });
 
-    // A partial refund leaves the payable still negative, which is legitimate —
-    // the guard that rejects an over-settlement must not fire on the way there.
+    // A partial refund leaves 80 still standing on the crossed receivable, which
+    // is an ordinary positive balance — nothing here needs an escape hatch.
     await refundCreditNote({ creditNoteId: note.id, accountId: s.accountId, amount: "120" });
     expect((await balanceOf(s.accountId)).equals(afterPayment.plus(dec(120)))).toBe(true);
-    expect((await payableOf(s.vendorId)).equals(dec(-80))).toBe(true);
+    expect((await receivableOf(s.vendorId)).equals(dec(80))).toBe(true);
     expect(await getCreditNoteRefundable(note.id)).toBe("80");
 
     // The remaining 80 is the ceiling; anything above it is refused outright.
