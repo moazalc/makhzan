@@ -191,7 +191,12 @@ export async function restoreProduct(id: string) {
 // reconcileMargin). Typing a price over the calculation restates the margin to
 // match it, which is what keeps "what are we making on this part?" answerable
 // for every product, including the hand-priced ones.
-function toData(input: ProductInput) {
+//
+// Exported for the spreadsheet import (lib/import/commit.ts), which writes
+// products in bulk and so cannot call `createProduct` per row. Sharing THIS is
+// the point: the import inherits the price/margin reconciliation rather than
+// reimplementing it, which is what keeps `reconcileMargin` defined once.
+export function toData(input: ProductInput) {
   const cost = input.costPriceBase != null ? new Prisma.Decimal(input.costPriceBase) : null;
   const price = (v: string | undefined) => (v != null ? new Prisma.Decimal(v) : null);
   const pct = (v: string | undefined) => (v != null ? new Prisma.Decimal(v) : null);

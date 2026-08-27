@@ -45,6 +45,30 @@ export async function nextRef(
   tx: Prisma.TransactionClient,
   key: SequenceKey,
 ): Promise<string> {
+  const [ref] = await reserveRefs(tx, key, 1);
+  return ref;
+}
+
+/**
+ * Allocate and CONSUME a contiguous block of `count` numbers, in ONE locked
+ * round trip. Same contract as `nextRef` — must be called inside a transaction,
+ * takes the counter lock for the rest of it.
+ *
+ * This exists for the spreadsheet import (spec §9.1), which needs two thousand
+ * references at once. Calling `nextRef` two thousand times would be two thousand
+ * locked SELECT/UPDATE pairs inside a single transaction: correct, and slow
+ * enough to turn a two-second commit into a minute-long one.
+ *
+ * `nextRef` is defined in terms of THIS rather than the reverse, so there is one
+ * allocator and not two that can drift apart on period rollover.
+ */
+export async function reserveRefs(
+  tx: Prisma.TransactionClient,
+  key: SequenceKey,
+  count: number,
+): Promise<string[]> {
+  if (count <= 0) return [];
+
   const { fiscalYearStartMonth } = await getSettings();
   const now = new Date();
 
@@ -70,15 +94,19 @@ export async function nextRef(
   // a new fiscal year. Done under the same lock, so exactly one caller resets.
   const period = periodKeyFor(locked.resetPeriod, now, fiscalYearStartMonth);
   const rolledOver = period !== null && period !== locked.periodKey;
-  const value = rolledOver ? 1 : locked.nextValue;
+  const start = rolledOver ? 1 : locked.nextValue;
   const year = fiscalYear(now, fiscalYearStartMonth);
 
+  // One update for the whole block. The lock is held until the transaction
+  // ends, so a concurrent caller waits and then starts past `start + count`.
   await tx.documentSequence.update({
     where: { key },
-    data: { nextValue: value + 1, periodKey: period },
+    data: { nextValue: start + count, periodKey: period },
   });
 
-  return renderRef(locked, value, now, year);
+  return Array.from({ length: count }, (_, offset) =>
+    renderRef(locked, start + offset, now, year),
+  );
 }
 
 /**

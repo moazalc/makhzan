@@ -31,6 +31,11 @@ export const AUDIT_ACTIONS = {
   // bury the fact that it was one press of one button. The products and their
   // before/after prices ride in the row's meta.
   "product.reprice": { en: "Reprice", ar: "تسعير" },
+  // One row per IMPORT, for the same reason as reprice above: a spreadsheet of
+  // eight hundred parts is one decision by one person, and eight hundred audit
+  // rows would bury every other thing that happened that day. The file name and
+  // the counts ride in the row's meta.
+  "product.import": { en: "Import", ar: "استيراد" },
 
   "product-category.create": { en: "Create", ar: "إنشاء" },
   "product-category.update": { en: "Edit", ar: "تعديل" },
