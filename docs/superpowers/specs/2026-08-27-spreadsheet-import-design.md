@@ -2,7 +2,7 @@
 
 **Date:** 2026-08-27
 **Status:** Design
-**Modules:** new `lib/import`, `products`, later `third-parties`, `rbac`, `storage`, `audit`
+**Modules:** new `lib/import`, `products`, `warehouses`, later `third-parties`, `rbac`, `storage`, `audit`
 **Follows:** `2026-08-26-product-detail-tabs-design.md` (decision numbering continues from D39)
 
 ---
@@ -79,7 +79,11 @@ the matcher consumes arbitrary headers against them.
 | D53 | **One audit entry per import**, not per row — `products.import` with `{ created, skipped, failed, manufacturersCreated, fileName }`. Three hundred rows in the audit log would bury the day's real activity. |
 | D54 | Refs are allocated in **one bulk reservation** (`reserveRefs`), a new function in `lib/sequence.ts` that takes the counter lock once and advances it by `n`. Calling `nextRef` three hundred times would be three hundred locked round trips inside one transaction. |
 | D55 | The template's enum columns carry **Excel data validation dropdowns**, so `unit`, `nature`, the four measurement units, `position`, `side` and `boxType` cannot be typed wrong by a user who took the template. |
-| D56 | **Stock quantity is not an importable field.** Stock lives in `StockLevel`/`StockMovement` behind `receiveStock`/`adjustStock`, and inventing a fourth way to move it — one with no warehouse, no reason and no movement row — would put a hole in the ledger the whole warehouses module exists to keep honest. Opening balances are a separate import (§13). |
+| D56 | **Stock quantity IS importable, as an `INITIAL` movement.** A row's quantity writes the same `StockLevel` + `StockMovement` pair the warehouses module writes, using the movement type the schema already reserves for exactly this (`INITIAL // opening balance when a product is first stocked`). Nothing bypasses the ledger. See §9.2 for why the write is bulk rather than per-row `applyMovement`, and D57–D59 for the constraints that make it safe. |
+| D57 | The sheet says *how many*, never *where*. **One warehouse picker on the review screen** applies to the whole file. A warehouse column in the file is not supported in v1 — a shop with stock in three warehouses imports three files, which is honest work rather than a compromise. |
+| D58 | Opening quantities are **`INITIAL`-on-create only**, which is what makes them safe. Every product receiving one was created milliseconds earlier by the same transaction (D46), so there is no existing count to race with and no "is this a receipt or a correction?" ambiguity. That ambiguity is precisely what makes *updating* stock by spreadsheet dangerous, and it stays out of scope (§13). |
+| D59 | A mapped quantity column additionally requires **`stock:adjust`** — receiving goods that really exist — and explicitly **not** `stock:adjust-count`, the guarded permission for asserting a count with no document behind it (D30). An opening balance on a product that did not exist a second ago is a receipt. Someone without stock permissions can still import a catalogue; the quantity column is simply unavailable to them in the mapping screen. |
+| D60 | An imported **`unitCost` rides along with the quantity** onto the `INITIAL` movement, so `costPriceBase` is correct from day one instead of materialising the first time a purchase order is received. Old catalogues almost always carry a cost column; leaving it on the floor would mean every margin reads wrong until the first receipt. |
 
 ---
 
@@ -135,6 +139,15 @@ is not possible.
   §7.
 - **`categoryIds`** — one `Categories` column, comma or `؛`/`;` separated.
   Resolved the same way as manufacturers.
+- **`quantity`** — not a `Product` column at all. It becomes an `INITIAL`
+  movement into the warehouse chosen on the review screen (D56–D58). Offered in
+  the mapping screen only to a user holding `stock:adjust` (D59), and coerced by
+  the same `toNumber` as everything else, so `"١٢"` and `"12 pcs"` both land.
+- **`unitCost`** — likewise not a `Product` column. It rides onto the same
+  `INITIAL` movement (D60) and is distinct from `costPriceBase`, which the file
+  may also carry: `costPriceBase` states what the product costs *now*,
+  `unitCost` states what *this opening quantity* cost. Mapping only the former
+  is normal and leaves the movement's `unitCost` null.
 
 `sellPrice`/`retailPrice`/`costPriceBase`/`bulkMarginPct`/`retailMarginPct` are
 all importable and pass through `reconcileMargin` exactly as the form does — the
@@ -332,10 +345,44 @@ handling `lib/export` already uses for Arabic file names.
 5. `createMany` the products.
 6. `findMany` products by the refs just written → `ref → id`.
 7. `createMany` the `ProductCategoryOnProduct` join rows.
+8. `createMany` the `StockLevel` rows, when a quantity column was mapped (§9.2).
+9. `createMany` the `INITIAL` `StockMovement` rows.
 
 Two round trips more than the minimum, and it is the right trade: `createMany`
 cannot return ids, and generating cuids in application code to avoid step 6 would
 put a second id format in the `Product` table forever.
+
+### 9.2 Why the stock write is bulk, not `applyMovement` per row
+
+`applyMovement` (`modules/warehouses/service.ts:611`) is the right function for
+every caller that exists today, and it is three statements per row: read the
+current `StockLevel`, check the resulting quantity against `allowNegativeStock`,
+upsert the level, then insert the movement. At 2,000 rows that is 6,000 queries
+inside one transaction, which turns a two-second commit into a minute-long one.
+
+It is also, here, three statements whose answers are known before they are asked.
+Because of D46 and D58 the import writes opening balances for products **created
+by the same transaction**:
+
+| What `applyMovement` computes | What it is, here | Why |
+|---|---|---|
+| current quantity | always `0` | the product was created seconds ago; no `StockLevel` row can exist |
+| `qtyAfter` | always `qtyDelta` | follows from the above |
+| the negative-stock check | always passes | an opening quantity is validated positive in the plan |
+| upsert level | always an insert | see the first row |
+
+So the commit writes the same two rows `applyMovement` would write, via
+`createMany`, in two statements total. **This is a bypass of the function, not of
+the ledger** — the `StockLevel` and the immutable `StockMovement` are identical
+in every column, and the movement shows up on the product's Movement tab like any
+other.
+
+That claim is load-bearing enough to be a test rather than a comment.
+`commit.test.ts` asserts equivalence directly: import N products with quantities,
+separately create the same N products and call `applyMovement` N times, and
+compare both tables column for column. If `applyMovement` ever grows a fourth
+responsibility, that test fails and this section gets revisited — which is the
+only safe way to hold a shortcut like this open.
 
 `createProduct` in `modules/products/service.ts` is *not* called per row — it is a
 transaction per product with its own `nextRef`. What the import reuses instead is
@@ -374,6 +421,12 @@ by `count` in a single update, and renders `count` refs. `nextRef` becomes
 | Template download | `data:import` + `products:create` |
 | Upload / parse / plan | `data:import` + `products:create` |
 | Commit | `data:import` + `products:create` |
+| …with a quantity column mapped | the above **+ `stock:adjust`** (D59) |
+
+The quantity field is filtered out of the mapping screen's options for a user
+without `stock:adjust`, so the permission is a missing choice rather than a
+failure at the end of a wizard. The commit re-checks it regardless — a filtered
+`<select>` is a courtesy, not a guard.
 
 Enforced in `lib/import/*`, not in the actions, following the module convention
 that the service is the authoritative guard.
@@ -435,6 +488,16 @@ The manufacturer line expands to a list where each new name can be pointed at an
 existing record (D49). Then the first 20 ready rows as they will be saved, and
 the full error list — row number, column, and the localised reason.
 
+When a quantity column is mapped, one more control sits above the button, and
+Continue is disabled until it is answered (D57):
+
+> Opening quantities go into: **[ المستودع الرئيسي ▾ ]**
+> 294 products · 3,180 pieces will be recorded as opening stock.
+
+The piece total is there because it is the number someone notices is wrong. A
+misread thousands separator turning 1,250 into 1250000 is invisible row by row
+and obvious in a total.
+
 **[Import 294 products]** · **[Download the 11 problem rows]**
 
 The problem-rows download is the user's original columns plus a trailing `Error`
@@ -473,9 +536,13 @@ engine is actually general:
   a different one; it needs a match-key choice, a per-field "blank means leave
   alone" rule, and a diff preview. Nothing here forecloses it: the field registry
   and the plan are where it would land.
-- **Opening stock balances.** D56. A real import of counts belongs to the
-  warehouses module, writes `StockMovement` rows with a reason code, and answers
-  to `stock:adjust-count`. It is a sibling spec.
+- **Updating stock by spreadsheet.** Opening balances on new products are in
+  (D56); re-importing a file to *change* an existing count is not. That is the
+  case where "12" means either "we received 12 more" or "the shelf says 12, fix
+  it", the file cannot say which, and guessing wrong corrupts the ledger
+  silently. It belongs to the warehouses module, needs a `StockAdjustReason`,
+  and answers to `stock:adjust-count`.
+- **A warehouse column in the file.** D57. One picker for the whole file in v1.
 - **Saved mapping profiles.** Dolibarr has them; they earn their keep on a
   recurring supplier feed, not on a one-time migration. Revisit if anyone imports
   the same file shape twice.
@@ -517,6 +584,14 @@ override map applied.
 `start + n`; two concurrent imports do not collide; a failure mid-transaction
 leaves zero products; margins land identically to the same input through
 `createProduct`.
+
+**`stock.test.ts`** — the D56 equivalence claim of §9.2, stated as a test:
+N products imported with quantities produce `StockLevel` and `StockMovement`
+rows identical, column for column, to the same N products created and passed
+through `applyMovement`. Plus: no quantity column mapped writes no stock rows at
+all; a mapped `unitCost` lands on the movement (D60); the commit is rejected
+without `stock:adjust` (D59) and specifically does **not** require
+`stock:adjust-count`.
 
 **`template.test.ts`** — every registry field appears as a header; every enum
 column carries a `dataValidation`; the instructions sheet has one row per field.
