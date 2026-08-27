@@ -51,10 +51,35 @@ describe("sniff", () => {
 
   it("refuses anything else, including an empty buffer", () => {
     expect(sniff(new Uint8Array([]))).toBeNull();
-    expect(sniff(new TextEncoder().encode("<svg xmlns="))).toBeNull();
-    expect(sniff(new TextEncoder().encode("<!DOCTYPE html>"))).toBeNull();
     // A RIFF container that is not WebP (a .wav) shares the first four bytes.
     expect(sniff(new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x41, 0x56, 0x45]))).toBeNull();
+    // A ZIP that is not an OPC package — a .zip, a .jar — is not a workbook.
+    expect(sniff(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4]))).toBeNull();
+  });
+
+  it("identifies a workbook by its OPC part list, not by being a ZIP", () => {
+    const xlsx = new Uint8Array([
+      0x50, 0x4b, 0x03, 0x04,
+      ...new TextEncoder().encode("....[Content_Types].xml"),
+    ]);
+    expect(sniff(xlsx)).toEqual({
+      mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      ext: "xlsx",
+    });
+  });
+
+  it("answers text/csv for anything textual, and lets the namespace decide", () => {
+    // CSV has no signature, so this is the one entry identified by what the
+    // bytes are NOT. It cannot tell a CSV from an SVG or an HTML page and does
+    // not try: NAMESPACE_RULES is what confines `text/csv` to the one place a
+    // spreadsheet is being uploaded, which is why an SVG still cannot be
+    // stored as a logo (see the `put` test below).
+    expect(sniff(new TextEncoder().encode("ref,label\n1,Bolt\n"))).toEqual({
+      mime: "text/csv",
+      ext: "csv",
+    });
+    expect(sniff(new TextEncoder().encode("<svg xmlns="))?.mime).toBe("text/csv");
+    expect(sniff(new TextEncoder().encode("<!DOCTYPE html>"))?.mime).toBe("text/csv");
   });
 });
 
@@ -98,10 +123,35 @@ describe("put", () => {
     const svg = new File([new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>')], "logo.svg", {
       type: "image/svg+xml",
     });
-    // SVG is a document that can carry script. It is not on any allowlist, so
-    // it fails at the sniff — the app has no code path that accepts one.
+    // SVG is a document that can carry script, and no namespace accepts one.
+    //
+    // It is refused one step later than it used to be. Since the import
+    // namespace arrived, `sniff` answers `text/csv` for ANY textual file — CSV
+    // has no signature to recognise — so an SVG now fails the namespace's MIME
+    // list rather than the sniff. Same refusal, and a better message: "only
+    // PNG, JPEG, WebP and PDF are accepted" tells the user what to do, where
+    // "that file couldn't be read" does not.
     await expect(put("org", svg)).rejects.toBeInstanceOf(StorageError);
-    await expect(put("org", svg)).rejects.toMatchObject({ code: "FILE_UNREADABLE" });
+    await expect(put("org", svg)).rejects.toMatchObject({
+      code: "FILE_TYPE_NOT_ALLOWED",
+    });
+  });
+
+  it("takes a CSV into the import namespace and nowhere else", async () => {
+    const csv = () =>
+      new File([new TextEncoder().encode("ref,label\nB-1,Bolt\n")], "catalogue.csv", {
+        type: "text/csv",
+      });
+
+    await expect(put("attachment", csv())).rejects.toMatchObject({
+      code: "FILE_TYPE_NOT_ALLOWED",
+    });
+
+    const stored = await put("import", csv());
+    expect(stored.mime).toBe("text/csv");
+    expect(stored.path).toMatch(/^import\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.csv$/);
+
+    await remove(stored.path);
   });
 
   it("refuses an empty file", async () => {

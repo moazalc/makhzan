@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reconcile } from "../../prisma/storage-sweep";
+import { expired, reconcile } from "../../prisma/storage-sweep";
 
 // ---------------------------------------------------------------------------
 // The orphan sweep decides which files on disk nothing points at, and
@@ -44,5 +44,39 @@ describe("storage sweep reconciliation", () => {
     const { rowsWithoutFile } = reconcile([], [row]);
 
     expect(rowsWithoutFile).toEqual([row]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Import uploads are swept on a different rule, and they have to be: nothing in
+// the database points at one (the wizard is stateless and re-reads the file by
+// path at every step), so by reachability every one of them is an orphan —
+// including the file somebody is halfway through mapping in another tab. Age is
+// the only thing that separates those two.
+// ---------------------------------------------------------------------------
+
+describe("import uploads, swept by age", () => {
+  const now = new Date("2026-08-27T12:00:00Z");
+  const ago = (hours: number) =>
+    new Date(now.getTime() - hours * 60 * 60 * 1000);
+
+  it("leaves a file somebody could still be working on", () => {
+    const files = [
+      { path: "import/2026/08/fresh.xlsx", modified: ago(0.5) },
+      { path: "import/2026/08/lunch.xlsx", modified: ago(6) },
+    ];
+    expect(expired(files, now)).toEqual([]);
+  });
+
+  it("collects one past its day", () => {
+    const stale = { path: "import/2026/08/yesterday.xlsx", modified: ago(25) };
+    const files = [{ path: "import/2026/08/fresh.csv", modified: ago(1) }, stale];
+
+    expect(expired(files, now)).toEqual([stale]);
+  });
+
+  it("expires exactly at the boundary rather than a millisecond later", () => {
+    const files = [{ path: "import/2026/08/edge.xlsx", modified: ago(24) }];
+    expect(expired(files, now)).toHaveLength(1);
   });
 });

@@ -1,5 +1,7 @@
+import "server-only";
 import ExcelJS from "exceljs";
 import type { Locale } from "@/lib/i18n/config";
+import { enforce } from "@/lib/rbac/enforce";
 import type { ImportField, ImportResource } from "./fields";
 
 // ---------------------------------------------------------------------------
@@ -67,6 +69,12 @@ export async function buildTemplate(
   locale: Locale,
   options: TemplateOptions = {},
 ): Promise<Uint8Array> {
+  // Guarded here and not only in the route, per §10: the service is the
+  // authoritative check, and the route's own pair is what turns a denial into
+  // a 403 rather than an exception.
+  await enforce("data:import");
+  await enforce(resource.permission);
+
   const text = HEADINGS[locale];
   const rtl = locale === "ar";
   const fields = resource.fields.filter((field) => !options.exclude?.has(field.key));

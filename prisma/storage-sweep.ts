@@ -36,6 +36,13 @@ import { PrismaClient } from "../lib/generated/prisma/client";
 // Branding files (`org/`) are deliberately not swept: they are columns on
 // Organization, not rows in Attachment, so every one of them would look like an
 // orphan to this script. `clearBranding` already removes the old bytes.
+//
+// `import/` is swept on a DIFFERENT RULE, and it has to be. An uploaded
+// spreadsheet has no row anywhere — the wizard is stateless (spec D48) and
+// re-reads the file from its path at every step — so by reachability every one
+// of them is an orphan, including the one somebody is halfway through mapping.
+// Age is the only thing that distinguishes those two, so `import/` is swept by
+// mtime against IMPORT_FILE_TTL_MS and never by `reconcile`.
 // ---------------------------------------------------------------------------
 
 const STORAGE_ROOT =
@@ -63,6 +70,29 @@ async function walk(dir: string, root: string): Promise<string[]> {
     }
   }
   return found;
+}
+
+/**
+ * How long an uploaded import file lives. Duplicated from lib/storage/config.ts
+ * rather than imported: this script runs under tsx with no bundler and no path
+ * aliases, the way every other file in prisma/ does.
+ */
+const IMPORT_FILE_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Which import uploads are past their life, given each file's mtime.
+ *
+ * Pure and exported for the same reason `reconcile` is: the rule that decides
+ * what gets deleted should be testable without a clock or a disk. The
+ * comparison is `>=` on purpose — a file exactly at the boundary is expired,
+ * because the alternative is a file that survives one sweep for a millisecond.
+ */
+export function expired<T extends { path: string; modified: Date }>(
+  files: readonly T[],
+  now: Date,
+  ttlMs: number = IMPORT_FILE_TTL_MS,
+): T[] {
+  return files.filter((file) => now.getTime() - file.modified.getTime() >= ttlMs);
 }
 
 function formatBytes(bytes: number) {
@@ -167,37 +197,83 @@ async function main() {
     }
 
     // --- files with no row: collectable -------------------------------------
-    console.log("");
-    if (filesWithoutRow.length === 0) {
-      console.log("✓ no orphaned files on disk");
-      return;
-    }
+    await sweepOrphans(root, filesWithoutRow, shouldDelete);
 
-    let bytes = 0;
-    for (const file of filesWithoutRow) {
-      const info = await stat(path.join(root, file)).catch(() => null);
-      if (info) bytes += info.size;
-    }
-
-    console.log(
-      `${filesWithoutRow.length} file(s) with no row, ${formatBytes(bytes)} total:`,
-    );
-    for (const file of filesWithoutRow) console.log(`    ${file}`);
-
-    if (!shouldDelete) {
-      console.log("\n  Re-run with --delete to remove them.");
-      return;
-    }
-
-    let removed = 0;
-    for (const file of filesWithoutRow) {
-      await rm(path.join(root, file), { force: true });
-      removed += 1;
-    }
-    console.log(`\n✓ removed ${removed} file(s), reclaiming ${formatBytes(bytes)}`);
+    // --- import uploads: collectable by age ---------------------------------
+    await sweepImports(root, shouldDelete);
   } finally {
     await prisma.$disconnect();
   }
+}
+
+async function sweepOrphans(
+  root: string,
+  filesWithoutRow: readonly string[],
+  shouldDelete: boolean,
+): Promise<void> {
+  console.log("");
+  if (filesWithoutRow.length === 0) {
+    console.log("✓ no orphaned files on disk");
+    return;
+  }
+
+  let bytes = 0;
+  for (const file of filesWithoutRow) {
+    const info = await stat(path.join(root, file)).catch(() => null);
+    if (info) bytes += info.size;
+  }
+
+  console.log(
+    `${filesWithoutRow.length} file(s) with no row, ${formatBytes(bytes)} total:`,
+  );
+  for (const file of filesWithoutRow) console.log(`    ${file}`);
+
+  if (!shouldDelete) {
+    console.log("\n  Re-run with --delete to remove them.");
+    return;
+  }
+
+  let removed = 0;
+  for (const file of filesWithoutRow) {
+    await rm(path.join(root, file), { force: true });
+    removed += 1;
+  }
+  console.log(`\n✓ removed ${removed} file(s), reclaiming ${formatBytes(bytes)}`);
+}
+
+/**
+ * The `import/` namespace, swept by AGE rather than by reachability.
+ *
+ * Nothing in the database points at these files — that is the design (D48), not
+ * a leak — so `reconcile` would call every one of them an orphan, including the
+ * one somebody is halfway through mapping in another tab. The mtime is the only
+ * thing that tells those apart.
+ */
+async function sweepImports(root: string, shouldDelete: boolean): Promise<void> {
+  const paths = await walk(path.join(root, "import"), root);
+
+  const files: { path: string; modified: Date; size: number }[] = [];
+  for (const file of paths) {
+    const info = await stat(path.join(root, file)).catch(() => null);
+    if (info) files.push({ path: file, modified: info.mtime, size: info.size });
+  }
+
+  const stale = expired(files, new Date());
+
+  console.log("");
+  console.log(`import uploads : ${files.length} on disk, ${stale.length} past 24h`);
+  if (stale.length === 0) return;
+
+  const bytes = stale.reduce((total, file) => total + file.size, 0);
+  for (const file of stale) console.log(`    ${file.path}`);
+
+  if (!shouldDelete) {
+    console.log(`\n  Re-run with --delete to remove them (${formatBytes(bytes)}).`);
+    return;
+  }
+
+  for (const file of stale) await rm(path.join(root, file.path), { force: true });
+  console.log(`\n✓ removed ${stale.length} import upload(s), ${formatBytes(bytes)}`);
 }
 
 // Only when run as a script. `reconcile` is imported by tests, and a module

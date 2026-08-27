@@ -2781,6 +2781,145 @@ const en = {
       UNKNOWN: "Something went wrong. Please try again.",
     },
   },
+  // The spreadsheet import wizard (spec 2026-08-27). Its own section rather
+  // than a corner of `products`, because the field HEADERS deliberately do not
+  // live in this file — a template's header is a file format, and wiring it to
+  // UI copy would silently change the header everyone's saved template is
+  // matched against. What is here is the chrome around them.
+  productsImport: {
+    title: "Import products",
+    subtitle: "Bring an existing catalogue in from a spreadsheet.",
+    nav: "Import",
+    /** Base name of the problem-rows download. */
+    problemFileName: "products-to-fix",
+    steps: {
+      upload: "File",
+      sheet: "Sheet",
+      map: "Columns",
+      review: "Review",
+      done: "Done",
+    },
+    upload: {
+      heading: "Choose your file",
+      dropHint: "Drag a spreadsheet here, or",
+      browse: "Browse…",
+      limit: "Excel or CSV, up to {rows} products.",
+      template: "Download our template",
+      templateHint:
+        "Columns already named, and a dropdown on every field with fixed values.",
+      submit: "Continue",
+      working: "Reading…",
+      change: "Choose a different file",
+    },
+    sheet: {
+      heading: "Which sheet, and where are the column names?",
+      found: "Found {rows} rows in “{sheet}”. Reading column names from row {row}.",
+      sheetLabel: "Sheet",
+      sheetOption: "{name} — {rows} rows",
+      headerLabel: "Column names are in row",
+      headerHint: "Anything above this row is ignored.",
+      preview: "The top of your file",
+      headerBadge: "Column names",
+      apply: "Apply",
+      continue: "Continue",
+    },
+    map: {
+      heading: "Match your columns to ours",
+      intro: "Matched where we could. Change anything that looks wrong.",
+      yourColumn: "Your column",
+      ourField: "Becomes",
+      ignore: "— Ignore this column —",
+      guess: "Guess",
+      unnamed: "Column {n}",
+      noSamples: "(empty)",
+      ignored: "{count} of your columns will be ignored.",
+      missingRequired: "Still needed before you can continue: {fields}",
+      unusedFields: "Nothing in your file fills: {fields}",
+      quantityHint:
+        "An opening quantity becomes a stock movement. You'll choose the warehouse on the next screen.",
+      continue: "Review",
+      back: "Back",
+    },
+    review: {
+      heading: "Check before importing",
+      ready: "{count} products ready",
+      failed: "{count} rows have a problem",
+      empty: "{count} empty rows skipped",
+      newManufacturers: "This will also create {count} new manufacturers",
+      newCategories: "This will also create {count} new categories",
+      mergeHint:
+        "If one of these is something you already have under a different spelling, point it there instead.",
+      createNew: "— Create it —",
+      preview: "The first {count} rows, as they will be saved",
+      auto: "auto",
+      problems: "Rows with a problem",
+      moreProblems: "…and {count} more. Download the file to see them all.",
+      warehouse: "Opening quantities go into",
+      warehousePick: "— Choose a warehouse —",
+      stockLine:
+        "{products} products · {quantity} pieces will be recorded as opening stock.",
+      stockCheck:
+        "Worth a look: a misread thousands separator is invisible row by row and obvious in this total.",
+      commit: "Import {count} products",
+      working: "Importing…",
+      nothing: "There is nothing to import.",
+      download: "Download the {count} problem rows",
+      back: "Back",
+      columns: {
+        row: "Row",
+        ref: "Ref",
+        label: "Name",
+        manufacturer: "Manufacturer",
+        sellPrice: "Bulk price",
+        quantity: "Quantity",
+      },
+    },
+    done: {
+      heading: "Import finished",
+      created: "{count} products created",
+      brands: "{count} manufacturers created",
+      categories: "{count} categories created",
+      stock: "{count} opening stock movements",
+      failed: "{count} rows were not imported",
+      skipped: "{count} empty rows skipped",
+      toProducts: "Go to products",
+      again: "Import another file",
+      download: "Download the problem rows",
+      downloadHint:
+        "Fix them in Excel and drop the file back here — it comes back with its columns already matched.",
+    },
+    // One row's problem, as it reads on screen and in the downloaded file. The
+    // column name is prefixed by the caller, so these are sentences about a
+    // value and never about a field.
+    errors: {
+      REQUIRED: "This is required.",
+      INVALID_NUMBER: "Not a number this can read.",
+      INVALID_OPTION: "Not one of the accepted values.",
+      INVALID_BOOLEAN: "Use yes or no.",
+      INVALID_COUNTRY: "Not a country this recognises.",
+      DUPLICATE_REF: "A product with this reference already exists.",
+      DUPLICATE_BARCODE: "A product with this barcode already exists.",
+      DUPLICATE_IN_FILE: "Another row in this file has the same value.",
+      NEGATIVE_QUANTITY: "An opening quantity can't be negative.",
+      UNKNOWN: "This couldn't be read ({code}).",
+    },
+    // A whole step failing, rather than one row.
+    failures: {
+      FORBIDDEN: "You don't have permission to import.",
+      FILE_REQUIRED: "Choose a file first.",
+      FILE_TOO_LARGE: "That file is too large.",
+      FILE_TYPE_NOT_ALLOWED: "Only Excel (.xlsx) and CSV files are accepted.",
+      FILE_UNREADABLE:
+        "That file couldn't be read. It may be damaged, or in a format the app doesn't accept.",
+      BAD_TOKEN: "That link is no longer valid. Start again from the file.",
+      FILE_GONE:
+        "That upload is gone — files are cleared after a day. Upload it again.",
+      TOO_MANY_ROWS: "That file has too many rows. The limit is {rows} products.",
+      NO_ROWS: "There are no rows under the column names in that sheet.",
+      NO_WAREHOUSE: "Choose which warehouse the opening quantities go into.",
+      UNKNOWN: "Something went wrong. Please try again.",
+    },
+  },
   countrySelect: {
     placeholder: "Select a country",
     searchPlaceholder: "Search countries…",

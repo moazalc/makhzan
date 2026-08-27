@@ -171,6 +171,10 @@ function toProductRaw(values: Record<string, unknown>) {
 }
 
 export async function planImport(args: PlanArgs): Promise<ImportPlan> {
+  // Both keys, on a function that writes nothing (§10). Reading a whole
+  // catalogue out of a file in order to create it is the act `data:import`
+  // gates; the review screen is where somebody sees the result of it.
+  await enforce("data:import");
   await enforce(args.resource.permission);
 
   const fields = new Map(args.resource.fields.map((field) => [field.key, field]));

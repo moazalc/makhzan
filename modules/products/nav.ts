@@ -21,6 +21,15 @@ export const productsNav: ModuleNav = {
     },
     { label: { en: "All", ar: "الكل" }, href: "/products", section: PRODUCTS },
     {
+      // Sits next to "New Product" because it IS the other way to create
+      // products — the one a shop uses once, on its first day, and the one
+      // that decides whether there is a second day.
+      label: { en: "Import", ar: "استيراد" },
+      href: "/products/import",
+      permission: "data:import",
+      section: PRODUCTS,
+    },
+    {
       label: { en: "Pricing", ar: "التسعير" },
       href: "/products/pricing",
       permission: "products:read",

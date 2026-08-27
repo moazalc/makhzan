@@ -14,7 +14,7 @@
 // root is server-only knowledge that has no business being in a client bundle.
 
 /** Storage areas. The first path segment under the storage root. */
-export const NAMESPACES = ["attachment", "thumb", "org", "avatar"] as const;
+export const NAMESPACES = ["attachment", "thumb", "org", "avatar", "import"] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 
 export const MB = 1024 * 1024;
@@ -32,6 +32,15 @@ type NamespaceRule = {
 // cannot be got wrong later.
 export const IMAGE_MIMES = ["image/png", "image/jpeg", "image/webp"] as const;
 export const DOCUMENT_MIMES = [...IMAGE_MIMES, "application/pdf"] as const;
+
+/**
+ * What a spreadsheet import accepts. `text/csv` is what `sniff` answers for any
+ * plain-text file — see the note there — so this list is deliberately reachable
+ * from ONE namespace and no other.
+ */
+export const XLSX_MIME =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+export const SPREADSHEET_MIMES = [XLSX_MIME, "text/csv"] as const;
 
 export const NAMESPACE_RULES: Record<Namespace, NamespaceRule> = {
   // Scans and photos. 10 MB is a phone photo untouched — the upload component
@@ -51,12 +60,38 @@ export const NAMESPACE_RULES: Record<Namespace, NamespaceRule> = {
   // file, so this cap exists to refuse a full-size photo posted at the endpoint
   // directly, not to second-guess one browser's encoder against another's.
   avatar: { maxBytes: 512 * 1024, mimes: IMAGE_MIMES },
+  // A catalogue on its way in (spec §11.1). Transient: the wizard re-reads it
+  // at every step and nothing keeps a row pointing at it, so these are swept by
+  // AGE rather than by reachability — see prisma/storage-sweep.ts.
+  //
+  // 10 MB against a 2,000-row cap is loose by an order of magnitude, and that
+  // is the point: the row cap is the limit the user is told about (D47), and a
+  // byte cap that bit first would refuse a legitimate file for a reason that
+  // has nothing to do with the rule they were given.
+  import: { maxBytes: 10 * MB, mimes: SPREADSHEET_MIMES },
 };
+
+/**
+ * How long an uploaded import file lives. The wizard re-reads it at every step,
+ * so it must outlast a user who walks away mid-mapping; nothing reads it after
+ * the commit, so it must not outlast the day.
+ */
+export const IMPORT_FILE_TTL_MS = 24 * 60 * 60 * 1000;
 
 /** The `accept` attribute for a file input in this namespace. */
 export function acceptFor(namespace: Namespace): string {
   return NAMESPACE_RULES[namespace].mimes.join(",");
 }
+
+/**
+ * The import picker's `accept`, by EXTENSION as well as by type.
+ *
+ * Windows reports a .csv as `application/vnd.ms-excel` when Excel is installed
+ * and as nothing at all when it is not, so a MIME-only accept list greys out
+ * the very files this screen exists to take. The extensions are what the OS
+ * picker actually matches on; the server still sniffs the bytes.
+ */
+export const IMPORT_ACCEPT = [".xlsx", ".xlsm", ".csv", ...SPREADSHEET_MIMES].join(",");
 
 /**
  * The `accept` attribute for an explicit list of types — for a picker that
