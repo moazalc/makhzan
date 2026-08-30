@@ -43,6 +43,7 @@ import type { ListParams } from "@/lib/list-params";
 import type {
   AccountTxnType,
   CreditDirection,
+  Currency,
 } from "@/lib/generated/prisma/client";
 
 // Read functions for Server Components — thin wrappers over the service so pages
@@ -158,7 +159,12 @@ export function getLoanById(id: string) {
 }
 
 export function getCreditBalances(
-  params: ListParams & { counterpartyId?: string; direction?: CreditDirection },
+  params: ListParams & {
+    counterpartyId?: string;
+    direction?: CreditDirection[];
+    currency?: Currency[];
+    outstanding?: boolean;
+  },
 ) {
   return listCreditBalances(params);
 }

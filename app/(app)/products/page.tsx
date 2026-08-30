@@ -10,7 +10,12 @@ import {
 import { DataTable } from "@/components/data-table/data-table";
 import { Page, PageHeader } from "@/components/layout/page";
 import { buttonVariants } from "@/components/ui/button";
-import { getProducts, getCategoryOptions } from "@/modules/products/queries";
+import {
+  getProducts,
+  getCategoryOptions,
+  getProductAvailability,
+} from "@/modules/products/queries";
+import { NO_AVAILABILITY } from "@/modules/products/availability";
 import { PRODUCT_SORTABLE } from "@/modules/products/service";
 import { productColumns } from "@/modules/products/columns";
 import { productFilters } from "@/modules/products/filters";
@@ -43,6 +48,14 @@ export default async function ProductsPage({
     category: filters.category.values[0],
     nature: selectedValues(filters.nature),
   });
+
+  // Stock for the page's rows only, after the page is known — the Available
+  // column and its ⓘ (modules/products/availability.ts).
+  const availability = await getProductAvailability(rows.map((row) => row.id));
+  const listRows = rows.map((row) => ({
+    ...row,
+    availability: availability.get(row.id) ?? NO_AVAILABILITY,
+  }));
 
   const user = await getCurrentUser();
   const canCreate = can(user, "products:create");
@@ -89,7 +102,7 @@ export default async function ProductsPage({
 
       <DataTable
         columns={productColumns}
-        rows={rows}
+        rows={listRows}
         total={total}
         page={params.page}
         pageSize={params.pageSize}

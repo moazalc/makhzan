@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
-import { FileSpreadsheet, Table2, Upload, X } from "lucide-react";
+import { BookOpen, FileSpreadsheet, Table2, Upload, X } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -142,25 +142,39 @@ export function UploadStep({
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         {/* The template is a peer of the drop area, not a footnote under it:
             for a shop starting from nothing it IS the path through this
             screen, and D41 exists because a template and a mapping step are
-            not alternatives. */}
-        <a
-          href={`/api/import/${resource}/template`}
-          className="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
-        >
-          <Table2 className="size-4" aria-hidden />
-          {t.template}
-        </a>
+            not alternatives. The guide sits UNDER it and is a separate file:
+            the template is a sheet you type into, and anything in it that is
+            not your own data is something you have to work around. */}
+        <div className="flex flex-col items-start gap-2">
+          <a
+            href={`/api/import/${resource}/template`}
+            className="inline-flex items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            <Table2 className="size-4" aria-hidden />
+            {t.template}
+          </a>
+          <a
+            href={`/api/import/${resource}/instructions`}
+            className="inline-flex items-center gap-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
+          >
+            <BookOpen className="size-4" aria-hidden />
+            {t.instructions}
+          </a>
+        </div>
 
         <Button type="submit" disabled={!picked || pending}>
           {pending ? t.working : t.submit}
         </Button>
       </div>
 
-      <p className="text-xs text-muted-foreground">{t.templateHint}</p>
+      <div className="space-y-1 text-xs text-muted-foreground">
+        <p>{t.templateHint}</p>
+        <p>{t.instructionsHint}</p>
+      </div>
     </form>
   );
 }

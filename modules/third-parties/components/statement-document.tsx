@@ -23,6 +23,13 @@ import type { PartyStatement, StatementBlock, StatementSummary } from "../statem
  * internal reconciliation; a copy handed to a customer showing the rate we
  * booked every line at invites an argument about a rate that was already agreed
  * when the transaction happened.
+ *
+ * The "Settled via" column and the paperclip are absent here for the same
+ * reason and more strongly: which of OUR accounts a payment landed in, and what
+ * we filed behind it, are facts about us. The customer's copy states that they
+ * paid and when. This table is hand-rolled rather than built from
+ * `statementColumns`, so that exclusion is structural — a column added to the
+ * screen cannot leak onto paper by default.
  */
 export function StatementDocument({
   statement,

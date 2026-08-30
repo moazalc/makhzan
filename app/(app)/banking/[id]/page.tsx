@@ -37,6 +37,10 @@ import {
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
+import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
+import { AttachmentRollup } from "@/modules/attachments/components/attachment-rollup";
+import { getAttachmentsTab } from "@/modules/attachments/tab";
+import { getAccountDocuments } from "@/modules/banking/document-rollup";
 
 export default async function AccountDetailPage({
   params,
@@ -51,7 +55,16 @@ export default async function AccountDetailPage({
   const record = await getAccountById(id);
   if (!record) notFound();
 
-  const tab = raw.tab === "credit" ? "credit" : "transactions";
+  // The account's OWN paperwork — the bank's mandate, its monthly PDF
+  // statement. Counted before the tab is resolved, because whether the tab
+  // exists decides whether `?tab=documents` is honoured.
+  const docs = await getAttachmentsTab("BankAccount", record.id);
+  const tab =
+    raw.tab === "credit"
+      ? "credit"
+      : raw.tab === "documents" && docs.show
+        ? "documents"
+        : "transactions";
 
   const listParams = parseListParams(raw, {
     sortable: TXN_SORTABLE,
@@ -67,10 +80,16 @@ export default async function AccountDetailPage({
   const dict = await getDictionary(locale);
   const t = dict.banking;
 
-  const { rows, total } =
+  // Only the tab being rendered pays for its own query — the documents tab has
+  // no ledger on it, and running the transaction list to throw it away would be
+  // the page's most expensive query spent on nothing.
+  const ledger =
     tab === "credit"
       ? await getAccountCreditSettlements({ ...listParams, accountId: id })
-      : await getTransactions({ ...listParams, accountId: id });
+      : tab === "transactions"
+        ? await getTransactions({ ...listParams, accountId: id })
+        : null;
+  const documents = tab === "documents" ? await getAccountDocuments(record.id, locale) : null;
 
   // Low-balance alert: balance dropped below the soft threshold (الحد الادنى المحدد).
   const lowBalance =
@@ -180,14 +199,44 @@ export default async function AccountDetailPage({
         >
           {t.tabs.credit}
         </PageTab>
+        {/* Mirrors the third-party page: offered only when there is something
+            behind it, which `getAttachmentsTab` decides. */}
+        {docs.show && (
+          <PageTab
+            href={`/banking/${record.id}?tab=documents`}
+            active={tab === "documents"}
+            count={docs.count}
+          >
+            {dict.common.tabs.documents}
+          </PageTab>
+        )}
       </PageTabs>
 
-        {tab === "credit" ? (
+        {tab === "documents" ? (
+          <div className="space-y-6">
+            {/* The account's own paperwork — editable here, because here is
+                where it lives. */}
+            <AttachmentsCard
+              entityType="BankAccount"
+              entityId={record.id}
+              revalidate={`/banking/${record.id}`}
+              title={t.documents.account}
+              chrome="bare"
+            />
+            {/* The paper behind its movements — read-only; each file is managed
+                on the transaction it documents. */}
+            <AttachmentRollup
+              groups={documents ?? []}
+              title={t.documents.transactions}
+              emptyLabel={t.documents.noTransactionDocs}
+            />
+          </div>
+        ) : tab === "credit" ? (
           <DataTable
             columns={accountCreditColumns}
-            rows={rows as CreditEntryRow[]}
+            rows={(ledger?.rows ?? []) as CreditEntryRow[]}
             export={{ resource: "credit-entries", params: { accountId: record.id } }}
-            total={total}
+            total={ledger?.total ?? 0}
             page={listParams.page}
             pageSize={listParams.pageSize}
             sort={listParams.sort}
@@ -200,9 +249,9 @@ export default async function AccountDetailPage({
               showAccount: false,
               canReverse: canManualEntry || canAdjust,
             })}
-            rows={rows as LedgerRow[]}
+            rows={(ledger?.rows ?? []) as LedgerRow[]}
             export={{ resource: "account-transactions", params: { accountId: record.id } }}
-            total={total}
+            total={ledger?.total ?? 0}
             page={listParams.page}
             pageSize={listParams.pageSize}
             sort={listParams.sort}

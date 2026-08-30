@@ -29,6 +29,13 @@ export type StatementUrlParams = {
   direction: CreditDirection | "";
   hideSettled: boolean;
   showRates: boolean;
+  /**
+   * Show the INTERNAL side of each row — which bank account settled it, and
+   * whether a document is filed behind it. Presentation, so it never reaches
+   * `statementQuery`: it changes what the page draws, never which entries the
+   * statement covers.
+   */
+  showLinks: boolean;
 };
 
 export function parseStatementUrl(raw: RawStatementParams): StatementUrlParams {
@@ -45,6 +52,7 @@ export function parseStatementUrl(raw: RawStatementParams): StatementUrlParams {
       raw.direction === "RECEIVABLE" || raw.direction === "PAYABLE" ? raw.direction : "",
     hideSettled: raw.settled === "1",
     showRates: raw.rates === "1",
+    showLinks: raw.links === "1",
   };
 }
 
@@ -79,6 +87,7 @@ export function statementSearchParams(url: StatementUrlParams): URLSearchParams 
   if (url.direction) query.set("direction", url.direction);
   if (url.hideSettled) query.set("settled", "1");
   if (url.showRates) query.set("rates", "1");
+  if (url.showLinks) query.set("links", "1");
   return query;
 }
 

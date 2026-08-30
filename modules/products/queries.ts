@@ -1,6 +1,8 @@
 import "server-only";
 import {
   listProducts,
+  getCategoryNamesFor,
+  getProductAvailability as getProductAvailabilityFor,
   getProduct,
   getProductStats,
   listCategoryTree,
@@ -17,6 +19,16 @@ import type { ListParams } from "@/lib/list-params";
 
 export function getProducts(params: ListProductsParams) {
   return listProducts(params);
+}
+
+/** On-hand / reserved / per-warehouse stock per product id — the list's Available column. */
+export function getProductAvailability(productIds: string[]) {
+  return getProductAvailabilityFor(productIds);
+}
+
+/** Category names per product id — the export's Categories column. */
+export function getProductCategoryNames(productIds: string[]) {
+  return getCategoryNamesFor(productIds);
 }
 
 export function getProductById(id: string) {

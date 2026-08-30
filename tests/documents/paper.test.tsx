@@ -281,6 +281,8 @@ describe("the statement of account", () => {
             balance: dec("250"),
             exchangeRate: dec("1"),
             amountBase: dec("250"),
+            settledVia: null,
+            documentCount: 0,
           },
         ],
       },

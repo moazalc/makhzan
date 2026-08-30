@@ -62,6 +62,31 @@ export const accountFilters: FilterDef[] = [
 
 export const transferFilters: FilterDef[] = [dateFilter];
 
+// الآجل. Direction and currency are what the eye is actually sorting the list
+// by — "who owes me, in dinars" is one question, not three columns to scan —
+// and the outstanding chip hides the settled rows, which stay on file (the
+// balance row is per counterparty/currency/direction and is zeroed, not
+// deleted, when the last obligation is paid off).
+const creditDirectionOptions: FilterOption[] = [
+  { value: "RECEIVABLE", label: { en: "Owed to me", ar: "مستحق لي" } },
+  { value: "PAYABLE", label: { en: "I owe", ar: "مستحق عليّ" } },
+];
+
+export const creditFilters: FilterDef[] = [
+  {
+    id: "direction",
+    type: "multi-select",
+    label: { en: "Direction", ar: "الاتجاه" },
+    options: creditDirectionOptions,
+  },
+  { id: "currency", type: "multi-select", label: { en: "Currency", ar: "العملة" }, options: currencyOptions },
+  {
+    id: "outstanding",
+    type: "boolean",
+    label: { en: "Outstanding only", ar: "المستحق فقط" },
+  },
+];
+
 export const loanFilters: FilterDef[] = [
   { id: "status", type: "multi-select", label: statusLabel, options: loanStatusOptions },
   dateFilter,

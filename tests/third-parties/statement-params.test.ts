@@ -23,6 +23,7 @@ describe("parseStatementUrl", () => {
         direction: "PAYABLE",
         settled: "1",
         rates: "1",
+        links: "1",
       }),
     ).toEqual({
       from: "2026-01-01",
@@ -31,6 +32,7 @@ describe("parseStatementUrl", () => {
       direction: "PAYABLE",
       hideSettled: true,
       showRates: true,
+      showLinks: true,
     });
   });
 
@@ -42,6 +44,7 @@ describe("parseStatementUrl", () => {
       direction: "",
       hideSettled: false,
       showRates: false,
+      showLinks: false,
     });
   });
 

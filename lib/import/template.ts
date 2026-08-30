@@ -5,18 +5,25 @@ import { enforce } from "@/lib/rbac/enforce";
 import type { ImportField, ImportResource } from "./fields";
 
 // ---------------------------------------------------------------------------
-// The template (spec §8).
+// The template (spec §8) and its instructions, as TWO files.
 //
 // The happy path. A shop starting from nothing downloads this, fills it in, and
 // screens 2 and 3 of the wizard become "yes, looks right, Continue" — because
 // the headers already match and the enum columns physically cannot hold a wrong
 // value: Excel's own data validation refuses them before the file is uploaded.
 //
+// The template used to carry a second sheet explaining the columns, and an
+// example row under the header. Both are gone: a file the user is going to fill
+// in and hand back should contain NOTHING but their own data, so the file that
+// comes back is the file that goes in. The explanation is a separate download
+// (`buildInstructions`), which is also what makes it printable and keepable,
+// and the header row is now immediately followed by row 2 — theirs.
+//
 // Generated from the SAME registry the matcher and the validator read, so a
 // field cannot exist in one and not the others.
 // ---------------------------------------------------------------------------
 
-const HEADINGS: Record<Locale, { field: string; needed: string; about: string; values: string; example: string; sheet: string; instructions: string; required: string; optional: string; note: string }> = {
+const HEADINGS: Record<Locale, { field: string; needed: string; about: string; values: string; example: string; sheet: string; instructions: string; required: string; optional: string }> = {
   en: {
     field: "Column",
     needed: "Required?",
@@ -27,7 +34,6 @@ const HEADINGS: Record<Locale, { field: string; needed: string; about: string; v
     instructions: "Instructions",
     required: "Required",
     optional: "Optional",
-    note: "Delete this example row before importing.",
   },
   ar: {
     field: "العمود",
@@ -39,7 +45,6 @@ const HEADINGS: Record<Locale, { field: string; needed: string; about: string; v
     instructions: "التعليمات",
     required: "مطلوب",
     optional: "اختياري",
-    note: "احذف صف المثال قبل الاستيراد.",
   },
 };
 
@@ -49,6 +54,11 @@ export type TemplateOptions = {
   /** Field keys to leave out — the ones this viewer may not map (D59). */
   exclude?: Set<string>;
 };
+
+/** The localized name of the instructions file, for its download header. */
+export function instructionsTitle(locale: Locale): string {
+  return HEADINGS[locale].instructions;
+}
 
 /**
  * Excel's list validation takes a comma-joined literal, and the whole formula
@@ -64,25 +74,33 @@ function listFormula(field: ImportField, locale: Locale): string | null {
   return formula.length <= 255 ? formula : null;
 }
 
+/**
+ * Guarded here and not only in the route, per §10: the service is the
+ * authoritative check, and the route's own pair is what turns a denial into a
+ * 403 rather than an exception.
+ */
+async function guard(resource: ImportResource): Promise<void> {
+  await enforce("data:import");
+  await enforce(resource.permission);
+}
+
+function included(resource: ImportResource, options: TemplateOptions): ImportField[] {
+  return resource.fields.filter((field) => !options.exclude?.has(field.key));
+}
+
+/** The sheet they fill in: a header row, dropdowns, and nothing else. */
 export async function buildTemplate(
   resource: ImportResource,
   locale: Locale,
   options: TemplateOptions = {},
 ): Promise<Uint8Array> {
-  // Guarded here and not only in the route, per §10: the service is the
-  // authoritative check, and the route's own pair is what turns a denial into
-  // a 403 rather than an exception.
-  await enforce("data:import");
-  await enforce(resource.permission);
+  await guard(resource);
 
   const text = HEADINGS[locale];
   const rtl = locale === "ar";
-  const fields = resource.fields.filter((field) => !options.exclude?.has(field.key));
+  const fields = included(resource, options);
 
   const workbook = new ExcelJS.Workbook();
-
-  // --- sheet 1: the one they fill in ---------------------------------------
-
   const data = workbook.addWorksheet((resource.title[locale] || text.sheet).slice(0, 31), {
     views: [{ state: "frozen", ySplit: 1, rightToLeft: rtl }],
   });
@@ -96,15 +114,6 @@ export async function buildTemplate(
   const header = data.addRow(fields.map((field) => field.header[locale]));
   header.font = { bold: true };
   header.commit();
-
-  // One example row, styled so it reads as an example rather than as data. It
-  // is also a REAL row: the test imports it, because an example nobody can
-  // import is a trap rather than a help.
-  const example = data.addRow(fields.map((field) => field.example ?? ""));
-  example.font = { italic: true, color: { argb: "FF888888" } };
-  example.commit();
-
-  data.getCell(1, 1).note = text.note;
 
   // Dropdowns (D55), applied down the sheet rather than to one cell so they
   // are there however many rows the user pastes in.
@@ -121,10 +130,24 @@ export async function buildTemplate(
     }
   });
 
-  // --- sheet 2: what every column means ------------------------------------
+  return new Uint8Array(await workbook.xlsx.writeBuffer());
+}
 
+/** The companion download: what every column means, one row per column. */
+export async function buildInstructions(
+  resource: ImportResource,
+  locale: Locale,
+  options: TemplateOptions = {},
+): Promise<Uint8Array> {
+  await guard(resource);
+
+  const text = HEADINGS[locale];
+  const rtl = locale === "ar";
+  const fields = included(resource, options);
+
+  const workbook = new ExcelJS.Workbook();
   const help = workbook.addWorksheet(text.instructions.slice(0, 31), {
-    views: [{ rightToLeft: rtl }],
+    views: [{ state: "frozen", ySplit: 1, rightToLeft: rtl }],
   });
   help.columns = [
     { width: 26 },

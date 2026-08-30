@@ -124,6 +124,17 @@ export const ATTACHABLE = {
   },
 
   // --- banking ------------------------------------------------------------
+  // The account's own paperwork, as opposed to any one movement's: the bank's
+  // account-opening form, a signed mandate, the monthly PDF statement the bank
+  // sends. Distinct from `AccountTransaction` below, and deliberately so — a
+  // bank statement covering March is not a document about any single deposit,
+  // and filing it against one would bury it.
+  BankAccount: {
+    read: "banking:read",
+    write: "banking:update",
+    label: { en: "Documents", ar: "المستندات" },
+    defaultKind: "DOCUMENT",
+  },
   // The receipt. A نثريات module without one is the hole every accountant
   // complains about.
   Expense: {
@@ -136,6 +147,28 @@ export const ATTACHABLE = {
   AccountTransaction: {
     read: "banking:read",
     write: "banking:update",
+    label: { en: "Documents", ar: "المستندات" },
+    defaultKind: "DOCUMENT",
+  },
+  // A row on the آجل ledger that never touched cash — a party's opening
+  // balance carried in from before go-live, or a تسوية asserting what somebody
+  // owes. These are the two entries in the whole system with NO document behind
+  // them by construction, which is exactly why they need somewhere to keep one:
+  // the signed reconciliation the opening figure was agreed from, the note the
+  // adjustment was authorised by. Same argument `StockMovement` carries below.
+  //
+  // Entries that DO have a cash leg (a receipt, an invoice payment) keep their
+  // paper on that leg's `AccountTransaction` instead — the deposit slip is a
+  // fact about the money, not about the obligation it cleared. Both sources are
+  // merged by `modules/attachments/rollup.ts` wherever a ledger is listed.
+  //
+  // Written under `banking:manual-entry` — the key for putting a hand-written
+  // row on the ledger at all. A تسوية additionally needs `banking:adjust` to
+  // post, but the seats that hold it hold manual-entry too; gating the FILE on
+  // the stricter of the two would mean an adjustment nobody could evidence.
+  CreditEntry: {
+    read: "banking:read",
+    write: "banking:manual-entry",
     label: { en: "Documents", ar: "المستندات" },
     defaultKind: "DOCUMENT",
   },

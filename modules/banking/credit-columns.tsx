@@ -15,13 +15,22 @@ const header = (key: keyof typeof en.banking.credit.columns) => ({
 const dirLabel = (v: CreditBalanceRow["direction"], locale: "en" | "ar") =>
   (locale === "ar" ? ar : en).banking.credit.directions[v];
 
+/**
+ * Where a credit balance goes when you click it: the party's STATEMENT, not
+ * their details. This list is one line per (party, currency, direction), and
+ * the only useful next question about a line is "what is it made of" — which is
+ * the statement tab, and nothing on the details tab answers.
+ */
+export const creditStatementHref = (counterpartyId: string) =>
+  `/third-parties/${counterpartyId}?tab=statement`;
+
 export const creditColumns: Column<CreditBalanceRow>[] = [
   {
     id: "counterparty",
     header: header("counterparty"),
     cell: (row) => (
       <Link
-        href={`/third-parties/${row.counterparty.id}`}
+        href={creditStatementHref(row.counterparty.id)}
         className="font-medium hover:underline"
       >
         {row.counterparty.name}

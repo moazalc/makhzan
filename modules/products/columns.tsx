@@ -4,8 +4,9 @@ import type { Column } from "@/components/data-table/types";
 import { formatMoney, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
-import type { ProductListRow } from "./service";
+import type { ProductRowWithStock } from "./service";
 import { ProductRowActions } from "./components/product-row-actions";
+import { AvailabilityCell } from "./components/availability-cell";
 
 // Column labels reuse the dictionaries so headers stay in one place.
 const header = (key: keyof typeof en.products.columns) => ({
@@ -13,7 +14,7 @@ const header = (key: keyof typeof en.products.columns) => ({
   ar: ar.products.columns[key],
 });
 
-export const productColumns: Column<ProductListRow>[] = [
+export const productColumns: Column<ProductRowWithStock>[] = [
   {
     id: "photo",
     header: header("photo"),
@@ -122,6 +123,23 @@ export const productColumns: Column<ProductListRow>[] = [
     ),
     exportValue: (row) => decimalToNumber(row.retailPrice),
     exportFormat: "money",
+  },
+  {
+    // On hand minus what confirmed orders are holding, with the per-warehouse
+    // breakdown behind the ⓘ — the same figure, and the same tooltip, the order
+    // picker shows, so "available" cannot mean two things in one app.
+    id: "available",
+    header: header("available"),
+    align: "end",
+    cell: (row, { locale }) => (
+      <AvailabilityCell
+        availability={row.availability}
+        unit={row.unit}
+        locale={locale}
+      />
+    ),
+    // No `exportValue` on purpose: the products export is the IMPORT TEMPLATE
+    // (./export-columns.ts), and stock is not a product fact that goes back in.
   },
   {
     id: "actions",

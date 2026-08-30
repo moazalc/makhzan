@@ -65,7 +65,14 @@ export type AttachmentRow = {
   createdAt: Date;
 };
 
-const SELECT = {
+/**
+ * Exported for `rollup.ts` only, which reads the same table for MANY records at
+ * once and must produce byte-identical rows — a file listed on a rollup and the
+ * same file listed on its own record's card have to be the same object, or the
+ * two screens disagree about a document. Not part of the module's public API:
+ * pages call the query wrappers, never Prisma.
+ */
+export const SELECT = {
   id: true,
   entityType: true,
   entityId: true,
@@ -91,7 +98,7 @@ type SelectedRow = Prisma.AttachmentGetPayload<{ select: typeof SELECT }>;
  * app/api/files, so a path in a client component would be both useless and a
  * standing invitation to build a URL out of it.
  */
-function toRow({ thumbPath, uploadedBy, ...rest }: SelectedRow): AttachmentRow {
+export function toRow({ thumbPath, uploadedBy, ...rest }: SelectedRow): AttachmentRow {
   return {
     ...rest,
     hasThumb: thumbPath !== null,

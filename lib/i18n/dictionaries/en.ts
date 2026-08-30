@@ -538,6 +538,10 @@ const en = {
       // what it summarises.
       currentBalance: "Current balance",
       nothingOutstanding: "Nothing outstanding.",
+      // The Documents tab's ledger section — the paper behind the statement,
+      // as opposed to the party's own registration and tax documents above it.
+      ledgerDocuments: "Ledger documents",
+      noLedgerDocuments: "No documents attached to this party's ledger entries yet.",
       discounts: {
         title: "Discounts",
         given: "Given to them",
@@ -573,6 +577,8 @@ const en = {
         balance: "Balance",
         rate: "Rate",
         valueIn: "Value in",
+        settledVia: "Settled via",
+        documents: "{count} document(s)",
       },
       entryType: {
         OPENING: "Opening balance",
@@ -594,6 +600,7 @@ const en = {
         payable: "You owe",
         hideSettled: "Hide settled",
         showRates: "Show exchange rates",
+        showLinks: "Show settlement details",
         reset: "Reset",
         print: "Print",
       },
@@ -682,8 +689,17 @@ const en = {
       carName: "Car",
       sellPrice: "Bulk",
       retailPrice: "Retail",
+      available: "Available",
       created: "Created",
       actions: "Actions",
+    },
+    // The ⓘ beside the Available figure: where the stock actually sits, and
+    // what confirmed orders are already holding.
+    availability: {
+      info: "Stock details",
+      inStock: "In stock",
+      noStock: "Out of stock",
+      reserved: "Reserved",
     },
     status: {
       active: "Active",
@@ -1411,6 +1427,15 @@ const en = {
     },
     actions: { open: "Open", back: "Back", edit: "Edit", archive: "Archive", restore: "Restore" },
     tabs: { transactions: "Transactions", credit: "Credit (الآجل)" },
+    // The Documents tab's two sections. Named apart because they mean different
+    // things: the first is the account's own paperwork, the second is the paper
+    // behind individual movements, and merging them into one "Documents" pile
+    // would lose which is which.
+    documents: {
+      account: "Account documents",
+      transactions: "Transaction documents",
+      noTransactionDocs: "No documents attached to this account's transactions yet.",
+    },
     creditEntryType: {
       OPENING: "Opening balance",
 
@@ -2767,6 +2792,17 @@ const en = {
       body:
         "“{name}” will be removed permanently. This can’t be undone, and an attachment is often the only copy of the paper it came from.",
     },
+    // The grouped list of files behind a ledger — see `attachment-rollup.tsx`.
+    // It says out loud that it is read-only, because the missing delete button
+    // otherwise reads as a bug rather than as a rule.
+    rollupNote:
+      "Files are shown where the movement they document lives. Open a movement to add or remove its files.",
+    // Uploading a document as part of creating a movement, rather than after.
+    attachHint: "Attach a document (optional)",
+    // Shown when the ledger row saved but its file did not — the two are
+    // written separately, and saying so is better than a silent half-success.
+    uploadFailed:
+      "The entry was saved, but its document didn’t upload. You can add it from the Documents tab.",
     errors: {
       REQUIRED: "This field is required.",
       TOO_LONG: "This is too long.",
@@ -2806,7 +2842,10 @@ const en = {
       limit: "Excel or CSV, up to {rows} products.",
       template: "Download our template",
       templateHint:
-        "Columns already named, and a dropdown on every field with fixed values.",
+        "Columns already named, and a dropdown on every field with fixed values. Nothing else in it — fill it in from row 2 down.",
+      instructions: "Download the column guide",
+      instructionsHint:
+        "A separate file explaining every column: what it means, what it accepts, an example.",
       submit: "Continue",
       working: "Reading…",
       change: "Choose a different file",

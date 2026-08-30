@@ -7,12 +7,24 @@ import {
 } from "@/components/data-table/parse-filters";
 import { decimalToNumber } from "@/lib/format";
 import { getBaseCurrency } from "@/lib/fx";
-import type { StockMovementType, InvoiceStatus } from "@/lib/generated/prisma/client";
+import type {
+  StockMovementType,
+  InvoiceStatus,
+  CreditDirection,
+  Currency,
+} from "@/lib/generated/prisma/client";
 import type { AuditResult } from "@/lib/generated/prisma/enums";
 
-import { getProducts, getCategoryOptions } from "@/modules/products/queries";
-import { PRODUCT_SORTABLE, type ProductListRow } from "@/modules/products/service";
-import { productColumns } from "@/modules/products/columns";
+import {
+  getProducts,
+  getCategoryOptions,
+  getProductCategoryNames,
+} from "@/modules/products/queries";
+import { PRODUCT_SORTABLE } from "@/modules/products/service";
+import {
+  productTemplateColumns,
+  type ProductExportRow,
+} from "@/modules/products/export-columns";
 import { productFilters } from "@/modules/products/filters";
 
 import { getThirdParties, getStatement } from "@/modules/third-parties/queries";
@@ -92,7 +104,12 @@ import {
   SETTLEMENT_SORTABLE,
   type SettlementRow,
 } from "@/modules/banking/settlements";
-import { expenseFilters, loanFilters, transferFilters } from "@/modules/banking/filters";
+import {
+  creditFilters,
+  expenseFilters,
+  loanFilters,
+  transferFilters,
+} from "@/modules/banking/filters";
 
 import { getAuditLogs, getAuditFilterOptions } from "@/modules/audit/queries";
 import { AUDIT_SORTABLE, type AuditRow } from "@/modules/audit/service";
@@ -127,24 +144,36 @@ const CURRENCY = { en: "Currency", ar: "العملة" };
 type ReorderRow = PrintableReorderReport["rows"][number];
 
 export const EXPORTABLES: Record<string, AnyExportResource> = {
+  // The one export that is NOT the page's columns: products come back in.
+  // A shop exports its catalogue, edits it in Excel and re-imports it, so the
+  // file is the import template — same columns, same order, same headers — and
+  // the round trip needs no mapping step. See modules/products/export-columns.
   products: defineExport({
     key: "products",
     permission: "products:read",
     title: { en: "Products", ar: "المنتجات" },
     sortable: PRODUCT_SORTABLE,
     defaultSort: { field: "createdAt", dir: "desc" },
-    columns: () => [
-      ...productColumns,
-      exportOnlyColumn<ProductListRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
-    ],
+    columns: () => productTemplateColumns,
     load: async ({ raw, params }) => {
       const filters = parseFilters(raw, productFilters(await getCategoryOptions()));
-      return getProducts({
+      const { rows, total } = await getProducts({
         ...params,
         status: filters.status.values[0] === "archived" ? "archived" : "active",
         category: filters.category.values[0],
         nature: selectedValues(filters.nature),
       });
+
+      // The template has a Categories column and the list query has no join for
+      // it, so it is filled in per chunk — after the page is known, exactly as
+      // the list does for photos.
+      const names = await getProductCategoryNames(rows.map((row) => row.id));
+      const withCategories: ProductExportRow[] = rows.map((row) => ({
+        ...row,
+        categoryNames: names.get(row.id) ?? [],
+      }));
+
+      return { rows: withCategories, total };
     },
   }),
 
@@ -404,7 +433,15 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     title: { en: "Credit balances", ar: "أرصدة الآجل" },
     sortable: [],
     columns: () => creditColumns,
-    load: ({ params }) => getCreditBalances(params),
+    load: ({ raw, params }) => {
+      const filters = parseFilters(raw, creditFilters);
+      return getCreditBalances({
+        ...params,
+        direction: selectedValues<CreditDirection>(filters.direction),
+        currency: selectedValues<Currency>(filters.currency),
+        outstanding: filters.outstanding.values.length > 0,
+      });
+    },
   }),
 
   "credit-entries": defineExport({

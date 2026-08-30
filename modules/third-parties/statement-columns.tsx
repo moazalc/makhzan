@@ -1,10 +1,15 @@
 import Link from "next/link";
+import { Paperclip } from "lucide-react";
 import type { Column } from "@/components/data-table/types";
 import type { Locale } from "@/lib/i18n/config";
 import { formatMoney, formatNumber, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
-import type { StatementLine, StatementExportRow } from "./statement";
+import type {
+  StatementLine,
+  StatementExportRow,
+  StatementSettlement,
+} from "./statement";
 
 /**
  * The statement's columns: date, reference, description, debit, credit, balance —
@@ -48,19 +53,58 @@ function describe(
   return row.description || entryType[locale][row.type] || row.type;
 }
 
+/** The account's own name, Arabic-primary like every other name in the app. */
+function accountName(settlement: StatementSettlement, locale: Locale) {
+  return locale === "ar"
+    ? settlement.accountName
+    : (settlement.accountNameEn ?? settlement.accountName);
+}
+
+/**
+ * The settling movement, as one string — voucher number then account.
+ *
+ * Shared by the screen cell and the export so the spreadsheet says exactly what
+ * the page said. The separator is a middle dot rather than a comma because the
+ * two halves are not a list: one is a reference, the other is a place.
+ */
+function settledVia(settlement: StatementSettlement, locale: Locale) {
+  const name = accountName(settlement, locale);
+  return settlement.ref ? `${settlement.ref} · ${name}` : name;
+}
+
 /**
  * `showRates` adds the frozen rate and base value per row. Off by default: it is
  * genuinely useful internally and pure noise on the copy handed to a customer,
  * which is why it is a toggle rather than a decision made once for everyone.
+ *
+ * `showLinks` does the same for the two INTERNAL facts about a row: which of our
+ * bank accounts the cash landed in, and whether there is paper filed behind it.
+ * The customer needs to see that they paid 3,000 on the 12th; which drawer it
+ * went into is our business, and printing it on the copy they are handed
+ * volunteers our banking arrangements to everyone who ever disputes a balance.
+ *
+ * It is a SECOND toggle rather than a widening of `showRates` on purpose. That
+ * one is documented as an FX-reconciliation aid; somebody chasing a payment and
+ * somebody reconciling a currency want different columns, and folding them
+ * together would mean neither can be had without the other.
+ *
+ * A `partyHref` is required to render the paperclip, because the paperclip is a
+ * LINK — an indicator that says "there is a document" without saying where is
+ * an invitation to go hunting. It points at the party's Documents tab, anchored
+ * on this entry.
  */
 export function statementColumns({
   currency,
   baseCurrency,
   showRates,
+  showLinks = false,
+  partyHref,
 }: {
   currency: string;
   baseCurrency: string;
   showRates: boolean;
+  showLinks?: boolean;
+  partyHref?: string;
 }): Column<StatementLine>[] {
   const columns: Column<StatementLine>[] = [
     {
@@ -88,8 +132,60 @@ export function statementColumns({
     {
       id: "description",
       header: { en: cols.en.description, ar: cols.ar.description },
-      cell: (row, { locale }) => describe(row, locale),
+      // The paperclip rides HERE rather than in a column of its own: a whole
+      // column carrying one icon on a handful of rows is mostly empty cells,
+      // and the description is what the icon is qualifying anyway.
+      cell: (row, { locale }) => {
+        const text = describe(row, locale);
+        if (!showLinks || row.documentCount === 0 || !partyHref) return text;
+        return (
+          <span className="flex items-center gap-1.5">
+            {text}
+            <Link
+              href={`${partyHref}?tab=documents#entry-${row.id}`}
+              title={cols[locale].documents.replace("{count}", String(row.documentCount))}
+              className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground"
+            >
+              <Paperclip className="size-3.5" />
+              {row.documentCount > 1 && (
+                <span className="text-xs tabular-nums">{row.documentCount}</span>
+              )}
+            </Link>
+          </span>
+        );
+      },
     },
+  ];
+
+  // Inserted BEFORE the money columns, and that position is load-bearing. The
+  // footer in `party-statement.tsx` spans its label by counting columns back
+  // from the END (`columns.length - (showRates ? 5 : 3)`), so any column added
+  // ahead of `debit` is absorbed by that span for free — one added after it
+  // would silently shift the totals row one cell out of line with the figures
+  // it is totalling.
+  if (showLinks) {
+    columns.push({
+      id: "settledVia",
+      header: { en: cols.en.settledVia, ar: cols.ar.settledVia },
+      cell: (row, { locale }) => {
+        if (!row.settledVia) return <span className="text-muted-foreground">—</span>;
+        const { ref, accountId } = row.settledVia;
+        return (
+          <span className="flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap">
+            {ref && <span className="font-mono text-sm">{ref}</span>}
+            <Link
+              href={`/banking/${accountId}`}
+              className="text-sm underline-offset-4 hover:underline"
+            >
+              {accountName(row.settledVia, locale)}
+            </Link>
+          </span>
+        );
+      },
+    });
+  }
+
+  columns.push(
     {
       id: "debit",
       header: { en: cols.en.debit, ar: cols.ar.debit },
@@ -102,7 +198,7 @@ export function statementColumns({
       align: "end",
       cell: (row, { locale }) => (row.credit ? formatNumber(row.credit, locale) : null),
     },
-  ];
+  );
 
   if (showRates) {
     columns.push(
@@ -196,6 +292,19 @@ export function statementExportColumns(
         row.isOpening ? openingLabel(locale) : describe(row, locale),
       exportValue: (row, { locale }) =>
         row.isOpening ? openingLabel(locale) : describe(row, locale),
+    },
+    // Unconditional, like the rate columns below and for the same reason: the
+    // toggle exists to keep a PRINTED customer copy clean, and a spreadsheet is
+    // an internal working file with room to spare. It is also the column that
+    // makes the export worth taking — "which account did this land in, a year
+    // ago" is a question you answer by filtering a sheet, not by scrolling a
+    // page.
+    {
+      id: "settledVia",
+      header: { en: cols.en.settledVia, ar: cols.ar.settledVia },
+      cell: (row, { locale }) => (row.settledVia ? settledVia(row.settledVia, locale) : null),
+      exportValue: (row, { locale }) =>
+        row.settledVia ? settledVia(row.settledVia, locale) : null,
     },
     {
       id: "debit",

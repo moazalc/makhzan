@@ -513,6 +513,8 @@ const ar: Dictionary = {
       summary: "الملخّص",
       currentBalance: "الرصيد الحالي",
       nothingOutstanding: "لا توجد مبالغ مستحقة.",
+      ledgerDocuments: "مستندات الحساب",
+      noLedgerDocuments: "لا توجد مستندات مرفقة بقيود هذا الطرف بعد.",
       discounts: {
         title: "الخصومات",
         given: "خصومات ممنوحة لهم",
@@ -546,6 +548,8 @@ const ar: Dictionary = {
         balance: "الرصيد",
         rate: "السعر",
         valueIn: "القيمة بـ",
+        settledVia: "سُدِّد عبر",
+        documents: "{count} مستند",
       },
       entryType: {
         OPENING: "رصيد أول المدة",
@@ -567,6 +571,7 @@ const ar: Dictionary = {
         payable: "مستحق علينا",
         hideSettled: "إخفاء المسدّد",
         showRates: "إظهار أسعار الصرف",
+        showLinks: "إظهار تفاصيل السداد",
         reset: "إعادة تعيين",
         print: "طباعة",
       },
@@ -645,8 +650,15 @@ const ar: Dictionary = {
       carName: "السيارة",
       sellPrice: "الجملة",
       retailPrice: "المفرد",
+      available: "المتاح",
       created: "تاريخ الإنشاء",
       actions: "إجراءات",
+    },
+    availability: {
+      info: "تفاصيل المخزون",
+      inStock: "في المخزون",
+      noStock: "غير متوفر",
+      reserved: "محجوز",
     },
     status: {
       active: "نشط",
@@ -1367,6 +1379,11 @@ const ar: Dictionary = {
       restore: "استعادة",
     },
     tabs: { transactions: "الحركات", credit: "الآجل" },
+    documents: {
+      account: "مستندات الحساب",
+      transactions: "مستندات الحركات",
+      noTransactionDocs: "لا توجد مستندات مرفقة بحركات هذا الحساب بعد.",
+    },
     creditEntryType: {
       OPENING: "رصيد أول المدة",
 
@@ -2709,6 +2726,11 @@ const ar: Dictionary = {
       body:
         "سيتم حذف «{name}» نهائيًا. لا يمكن التراجع، والمرفق غالبًا هو النسخة الوحيدة من الورقة.",
     },
+    rollupNote:
+      "تظهر الملفات عند الحركة التي توثّقها. افتح الحركة لإضافة ملفاتها أو حذفها.",
+    attachHint: "إرفاق مستند (اختياري)",
+    uploadFailed:
+      "تم حفظ القيد، لكن لم يُرفع المستند. يمكنك إضافته من تبويب المستندات.",
     errors: {
       REQUIRED: "هذا الحقل مطلوب.",
       TOO_LONG: "النص طويل جدًا.",
@@ -2741,7 +2763,11 @@ const ar: Dictionary = {
       browse: "استعراض…",
       limit: "إكسل أو CSV، حتى {rows} منتج.",
       template: "نزّل القالب",
-      templateHint: "أعمدة مسمّاة مسبقًا، وقائمة منسدلة لكل حقل ذي قيم محددة.",
+      templateHint:
+        "أعمدة مسمّاة مسبقًا، وقائمة منسدلة لكل حقل ذي قيم محددة. ولا شيء غير ذلك — املأه ابتداءً من الصف الثاني.",
+      instructions: "نزّل دليل الأعمدة",
+      instructionsHint:
+        "ملف منفصل يشرح كل عمود: معناه، والقيم التي يقبلها، ومثال عليه.",
       submit: "متابعة",
       working: "جارٍ القراءة…",
       change: "اختر ملفًا آخر",

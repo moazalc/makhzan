@@ -17,6 +17,7 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { getSettings } from "@/modules/settings/service";
 import { decimalToString } from "@/lib/format";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
+import { countAttachmentsFor } from "@/modules/attachments/rollup";
 import { nextRef, peekRef } from "@/lib/sequence";
 import { dailyRates, rateOn, toBase } from "@/lib/fx";
 import type {
@@ -610,7 +611,18 @@ export type TransactionRow = Prisma.AccountTransactionGetPayload<{
  * computed at read time (see modules/banking/running-balance.ts). The balance
  * column renders `runningBalance`; `balanceAfter` is not read by any UI.
  */
-export type LedgerRow = TransactionRow & { runningBalance: Prisma.Decimal };
+export type LedgerRow = TransactionRow & {
+  runningBalance: Prisma.Decimal;
+  /**
+   * How many files are filed against this row — the paperclip in the ledger.
+   *
+   * Counted for the PAGE, not the row: one grouped query over the twenty-odd
+   * ids on screen, never one per row. Zero is the overwhelmingly common answer,
+   * which is why it is a count rather than the files themselves — the list has
+   * no use for their names and would pay to carry them.
+   */
+  documentCount: number;
+};
 
 export async function listTransactions(
   params: ListParams & { accountId?: string; type?: AccountTxnType },
@@ -647,7 +659,19 @@ export async function listTransactions(
     prisma.accountTransaction.count({ where }),
   ]);
 
-  return { rows: await withRunningBalance(rows), total };
+  const withBalance = await withRunningBalance(rows);
+  const documents = await countAttachmentsFor(
+    "AccountTransaction",
+    withBalance.map((row) => row.id),
+  );
+
+  return {
+    rows: withBalance.map((row) => ({
+      ...row,
+      documentCount: documents.get(row.id) ?? 0,
+    })),
+    total,
+  };
 }
 
 // All cash-ledger rows a single domain doc generated (its payments/legs), for
@@ -1860,12 +1884,23 @@ export type CreditBalanceRow = Prisma.CreditBalanceGetPayload<{
 // The آجل overview: outstanding obligations, non-zero first. Optionally scoped
 // to one counterparty.
 export async function listCreditBalances(
-  params: ListParams & { counterpartyId?: string; direction?: CreditDirection },
+  params: ListParams & {
+    counterpartyId?: string;
+    direction?: CreditDirection[];
+    currency?: Currency[];
+    /** Hide balances that have been settled down to zero. */
+    outstanding?: boolean;
+  },
 ) {
   await enforce("banking:read");
   const where: Prisma.CreditBalanceWhereInput = {};
   if (params.counterpartyId) where.counterpartyId = params.counterpartyId;
-  if (params.direction) where.direction = params.direction;
+  if (params.direction?.length) where.direction = { in: params.direction };
+  if (params.currency?.length) where.currency = { in: params.currency };
+  // A paid-off obligation keeps its row (the unique key is per counterparty,
+  // currency and direction), so "outstanding" is a non-zero balance rather than
+  // the presence of a row.
+  if (params.outstanding) where.balance = { not: 0 };
   const search = searchWhere(params.q, (t) => [
     { name: contains(t) },
     { code: contains(t) },

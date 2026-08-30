@@ -50,7 +50,9 @@ import {
 import { cn } from "@/lib/utils";
 import { EntityActivity } from "@/modules/audit/components/entity-activity";
 import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
+import { AttachmentRollup } from "@/modules/attachments/components/attachment-rollup";
 import { getAttachmentsTab } from "@/modules/attachments/tab";
+import { getPartyLedgerDocuments } from "@/modules/banking/document-rollup";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function ThirdPartyDetailPage({
@@ -84,10 +86,17 @@ export default async function ThirdPartyDetailPage({
   // Only fetched when the control that needs it will actually render.
   const accounts = canManualEntry ? await getAccountOptions() : [];
   const docs = await getAttachmentsTab("ThirdParty", record.id);
+  // The tab now has TWO sections, so it is offered when either has something to
+  // show. `canReadCredit` stands in for the ledger half without counting it:
+  // that count needs the rollup query, and paying for it on every render of the
+  // details tab to decide a badge would be the most expensive thing on the
+  // page. The badge therefore counts the party's OWN files — which is what
+  // `getAttachmentsTab` measures and what the section above the fold shows.
+  const showDocsTab = docs.show || canReadCredit;
   const tab =
     raw.tab === "statement" && canReadCredit
       ? "statement"
-      : raw.tab === "documents" && docs.show
+      : raw.tab === "documents" && showDocsTab
         ? "documents"
         : "details";
 
@@ -130,6 +139,13 @@ export default async function ThirdPartyDetailPage({
   // not see this card.
   const positions =
     tab === "details" && canReadCredit ? await getPartyBalanceSummary(record.id) : null;
+
+  // The آجل ledger's paperwork, for the Documents tab. Same `canReadCredit`
+  // gate as the statement, and only fetched for the tab that renders it.
+  const ledgerDocs =
+    tab === "documents" && canReadCredit
+      ? await getPartyLedgerDocuments(record.id, locale)
+      : null;
 
   return (
     // No summary strip: the figures worth showing are the outstanding balances,
@@ -194,7 +210,7 @@ export default async function ThirdPartyDetailPage({
 
       {/* Only offered when there is a second thing to look at. A viewer without
           banking:read sees the details page exactly as it was. */}
-      {(canReadCredit || docs.show) && (
+      {(canReadCredit || showDocsTab) && (
         <PageTabs>
           <PageTab href={`/third-parties/${record.id}`} active={tab === "details"}>
             {t.tabs.details}
@@ -207,7 +223,7 @@ export default async function ThirdPartyDetailPage({
               {t.tabs.statement}
             </PageTab>
           )}
-          {docs.show && (
+          {showDocsTab && (
             <PageTab
               href={`/third-parties/${record.id}?tab=documents`}
               active={tab === "documents"}
@@ -230,6 +246,8 @@ export default async function ThirdPartyDetailPage({
           <PartyStatementView
             statement={statement}
             showRates={url.showRates}
+            showLinks={url.showLinks}
+            partyHref={`/third-parties/${record.id}`}
             locale={locale}
             dict={dict}
           />
@@ -244,12 +262,34 @@ export default async function ThirdPartyDetailPage({
       )}
 
       {tab === "documents" && (
-        <AttachmentsCard
-          entityType="ThirdParty"
-          entityId={record.id}
-          revalidate={`/third-parties/${record.id}`}
-          chrome="bare"
-        />
+        <div className="space-y-6">
+          {/* The party's own paperwork: commercial registration, tax card, the
+              signed price agreement. */}
+          <AttachmentsCard
+            entityType="ThirdParty"
+            entityId={record.id}
+            revalidate={`/third-parties/${record.id}`}
+            chrome="bare"
+          />
+          {/* The paper behind their ledger — receipts, deposit slips, the
+              reconciliation an opening balance was agreed from.
+
+              Gated on `banking:read`, exactly as the statement tab is, and for
+              the reason that matters here: `?tab=documents` is user-typable,
+              and this section is banking data reached from a page a
+              third-parties-only viewer is entitled to open. Without the gate
+              the Documents tab would be a side door into the credit ledger for
+              someone who cannot see the statement it comes from. The query
+              enforces it too and THROWS, so the check has to happen before the
+              call, not around the render. */}
+          {canReadCredit && (
+            <AttachmentRollup
+              groups={ledgerDocs ?? []}
+              title={t.statement.ledgerDocuments}
+              emptyLabel={t.statement.noLedgerDocuments}
+            />
+          )}
+        </div>
       )}
 
       {tab === "details" && (

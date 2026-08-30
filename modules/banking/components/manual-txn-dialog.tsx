@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Plus } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { toast } from "@/components/ui/toast";
@@ -19,6 +19,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  DeferredAttachmentField,
+  uploadDeferred,
+  useDeferredAttachment,
+} from "@/modules/attachments/components/deferred-attachment";
 import { postManualTransactionAction, type ManualFormState } from "../actions";
 
 // Only the two kinds that are facts about the ACCOUNT. Receipts and payments
@@ -106,14 +111,39 @@ function ManualTxnForm({
     {},
   );
   const handled = useRef(false);
+  const { file, setFile } = useDeferredAttachment();
+  // True while the picked file is being re-encoded and sent, AFTER the entry has
+  // been written. A transition rather than a `useState` flag: React owns the
+  // pending bit, so the effect below never sets state synchronously — and the
+  // dialog stays open through the upload, which is where a failure gets
+  // reported.
+  const [uploading, startUpload] = useTransition();
 
   useEffect(() => {
-    if (state.ok && !handled.current) {
-      handled.current = true;
+    if (!state.ok || handled.current) return;
+    handled.current = true;
+
+    // No document picked: the old path exactly.
+    if (!file || !state.posted) {
       onDone();
       toast.success(t.success);
+      return;
     }
-  }, [state.ok, t.success, onDone]);
+
+    // The entry is already committed. The upload is a second request, and its
+    // failure is reported as what it is — a missing scan, not a lost entry.
+    const posted = state.posted;
+    startUpload(async () => {
+      const stored = await uploadDeferred({
+        posted,
+        file,
+        revalidate: `/banking/${accountId}`,
+      });
+      onDone();
+      if (stored) toast.success(t.success);
+      else toast.error(dict.attachments.uploadFailed);
+    });
+  }, [state.ok, state.posted, file, accountId, t.success, dict.attachments.uploadFailed, onDone]);
 
   const err = (field: string) => {
     const code = state.errors?.[field]?.[0];
@@ -124,6 +154,10 @@ function ManualTxnForm({
   // Ordered to match the default above: the kind the form opens on is also the
   // one at the top of the list, so the select never reads as though it has
   // scrolled past something.
+  // One flag for "the dialog is mid-flight", covering both legs: the entry's
+  // own submit and the upload that follows it.
+  const busy = pending || uploading;
+
   const kinds: Kind[] = [
     ...(canAdjust ? (["ADJUSTMENT"] as Kind[]) : []),
     ...(canManualEntry ? (["OPENING"] as Kind[]) : []),
@@ -217,11 +251,17 @@ function ManualTxnForm({
             <Textarea id="man-note" name="note" rows={2} />
           </div>
 
+          {/* The deposit slip, the transfer confirmation, the photo of the
+              cheque. Optional, and held in React state rather than posted with
+              this form — see `deferred-attachment.tsx` for why it can only be
+              sent once the row exists. */}
+          <DeferredAttachmentField file={file} onPick={setFile} disabled={busy} />
+
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>
               {dict.common.cancel}
             </DialogClose>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={busy}>
               {t.submit}
             </Button>
           </DialogFooter>

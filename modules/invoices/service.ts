@@ -11,6 +11,11 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { getSettings } from "@/modules/settings/service";
 import { postTransaction, postCreditEntry, oppositeDirection } from "@/modules/banking/service";
 import { applyMovement } from "@/modules/warehouses/service";
+import {
+  getAvailabilityFor,
+  NO_AVAILABILITY,
+  type ProductReservation,
+} from "@/modules/products/availability";
 import { ensureWalkInParty } from "@/modules/third-parties/service";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
 import type {
@@ -346,12 +351,9 @@ export const SELLABLE_PAGE_SIZE = 20;
 
 // One reserved chunk on a product: a confirmed order that has it spoken for, so
 // the availability tooltip can name the customer and order holding the stock.
-export type ProductReservation = {
-  orderId: string;
-  orderRef: string;
-  customerName: string;
-  quantity: string;
-};
+// Defined next to the arithmetic that produces it, and re-exported here because
+// the picker types below (and their client components) are its main readers.
+export type { ProductReservation };
 
 // One product row for the order picker — Decimals pre-serialized to strings so
 // the whole shape can cross the RSC/server-action boundary to the client.
@@ -445,62 +447,18 @@ export async function searchSellableProducts(params: {
         taxRate: true,
         currency: true,
         manufacturer: { select: { name: true } },
-        stockLevels: {
-          select: { quantity: true, warehouseId: true, warehouse: { select: { name: true } } },
-        },
       },
     }),
     prisma.product.count({ where }),
   ]);
 
-  // Reservations for just this page's products: CONFIRMED SALE order lines,
-  // aggregated per (product, order) so the tooltip lists each holding order once.
-  const productIds = products.map((p) => p.id);
-  const reservationLines = productIds.length
-    ? await prisma.orderLine.findMany({
-        where: {
-          productId: { in: productIds },
-          order: { status: "CONFIRMED", direction: "SALE" },
-        },
-        select: {
-          productId: true,
-          quantity: true,
-          order: { select: { id: true, ref: true, customer: { select: { name: true } } } },
-        },
-      })
-    : [];
-
-  // product → (order → aggregated reservation)
-  const resByProduct = new Map<
-    string,
-    Map<string, { orderRef: string; customerName: string; quantity: Prisma.Decimal }>
-  >();
-  for (const l of reservationLines) {
-    if (!l.productId) continue;
-    const byOrder = resByProduct.get(l.productId) ?? new Map();
-    const prev = byOrder.get(l.order.id);
-    byOrder.set(l.order.id, {
-      orderRef: l.order.ref,
-      customerName: l.order.customer?.name ?? "—",
-      quantity: (prev?.quantity ?? ZERO).plus(l.quantity),
-    });
-    resByProduct.set(l.productId, byOrder);
-  }
+  // On-hand, reserved and the per-warehouse breakdown for just this page —
+  // one shared helper so the picker and the products list cannot drift on what
+  // "available" means (modules/products/availability.ts).
+  const availability = await getAvailabilityFor(products.map((p) => p.id));
 
   const rows: SellableProductRow[] = products.map((p) => {
-    const onHand = p.stockLevels.reduce((s, l) => s.plus(l.quantity), ZERO);
-    const byOrder = resByProduct.get(p.id);
-    const reservations: ProductReservation[] = byOrder
-      ? [...byOrder.entries()].map(([orderId, r]) => ({
-          orderId,
-          orderRef: r.orderRef,
-          customerName: r.customerName,
-          quantity: decimalToString(r.quantity),
-        }))
-      : [];
-    const reserved = byOrder
-      ? [...byOrder.values()].reduce((s, r) => s.plus(r.quantity), ZERO)
-      : ZERO;
+    const stock = availability.get(p.id) ?? NO_AVAILABILITY;
     return {
       id: p.id,
       ref: p.ref,
@@ -515,18 +473,11 @@ export async function searchSellableProducts(params: {
       sellPrice: decimalToString(p.sellPrice ?? ZERO),
       costPriceBase: decimalToString(p.costPriceBase ?? ZERO),
       taxRate: decimalToString(p.taxRate ?? ZERO),
-      onHand: decimalToString(onHand),
-      reserved: decimalToString(reserved),
-      available: decimalToString(onHand.minus(reserved)),
-      warehouses: p.stockLevels
-        .filter((l) => !l.quantity.isZero())
-        .map((l) => ({
-          id: l.warehouseId,
-          name: l.warehouse.name,
-          quantity: decimalToString(l.quantity),
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-      reservations,
+      onHand: stock.onHand,
+      reserved: stock.reserved,
+      available: stock.available,
+      warehouses: stock.warehouses,
+      reservations: stock.reservations,
     };
   });
 

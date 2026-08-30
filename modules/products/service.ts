@@ -6,6 +6,7 @@ import { contains, matchesSearch, searchWhere } from "@/lib/search";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef, peekRef } from "@/lib/sequence";
 import { getPrimaryImages } from "@/modules/attachments/service";
+import { getAvailabilityFor, type ProductAvailability } from "./availability";
 import type { ProductInput, CategoryInput, ManufacturerInput } from "./schema";
 import { reconcileMargin } from "./pricing";
 
@@ -52,9 +53,55 @@ export type ProductListRow = Prisma.ProductGetPayload<{
 };
 export type ProductDetail = Prisma.ProductGetPayload<{ include: typeof detailInclude }>;
 
+/** A list row with its live stock position — what the list SCREEN renders. */
+export type ProductRowWithStock = ProductListRow & {
+  availability: ProductAvailability;
+};
+
+/**
+ * Live availability for a page of product ids.
+ *
+ * Deliberately NOT folded into `listProducts`: the products export runs the
+ * same query chunk after chunk to build the import template, which has no stock
+ * column, and there is no reason for it to pay two aggregates a chunk. The list
+ * screen asks for it explicitly instead — same rule as `getCategoryNamesFor`.
+ */
+export async function getProductAvailability(productIds: string[]) {
+  await enforce("products:read");
+  return getAvailabilityFor(productIds);
+}
+
 // The authoritative read/write path. Business logic + RBAC live here; queries,
 // actions and pages are thin wrappers. Each function starts with
 // `enforce("products:<action>")` so access can't be bypassed.
+
+/**
+ * The category names of a page of products, keyed by product id.
+ *
+ * A second query rather than a join on `listInclude`: the list SCREEN does not
+ * show categories, and widening every page's query to serve the export would
+ * make the common read pay for the rare one. The export calls this after
+ * `listProducts` has already bounded the row set.
+ */
+export async function getCategoryNamesFor(
+  productIds: string[],
+): Promise<Map<string, string[]>> {
+  await enforce("products:read");
+  const names = new Map<string, string[]>();
+  if (!productIds.length) return names;
+
+  const links = await prisma.productCategoryOnProduct.findMany({
+    where: { productId: { in: productIds } },
+    select: { productId: true, category: { select: { name: true } } },
+  });
+
+  for (const link of links) {
+    const list = names.get(link.productId);
+    if (list) list.push(link.category.name);
+    else names.set(link.productId, [link.category.name]);
+  }
+  return names;
+}
 
 export async function listProducts(params: ListProductsParams) {
   await enforce("products:read");

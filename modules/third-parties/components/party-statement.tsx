@@ -37,11 +37,17 @@ function directionTone(direction: CreditDirection) {
 export function PartyStatementView({
   statement,
   showRates,
+  showLinks = false,
+  partyHref,
   locale,
   dict,
 }: {
   statement: PartyStatement;
   showRates: boolean;
+  /** The internal view: which account settled a row, and the paperclip. */
+  showLinks?: boolean;
+  /** This party's own route — the paperclip links back into its Documents tab. */
+  partyHref?: string;
   locale: Locale;
   dict: Dictionary;
 }) {
@@ -66,6 +72,8 @@ export function PartyStatementView({
           // a table whose first row already carries the real figure.
           showOpening={statement.from !== null}
           showRates={showRates}
+          showLinks={showLinks}
+          partyHref={partyHref}
           baseCurrency={statement.summary.baseCurrency}
           locale={locale}
           t={t}
@@ -80,6 +88,8 @@ function StatementBlockCard({
   block,
   showOpening,
   showRates,
+  showLinks,
+  partyHref,
   baseCurrency,
   locale,
   t,
@@ -87,6 +97,8 @@ function StatementBlockCard({
   block: StatementBlock;
   showOpening: boolean;
   showRates: boolean;
+  showLinks: boolean;
+  partyHref?: string;
   baseCurrency: string;
   locale: Locale;
   t: Dictionary["thirdParties"]["statement"];
@@ -95,9 +107,14 @@ function StatementBlockCard({
     currency: block.currency,
     baseCurrency,
     showRates,
+    showLinks,
+    partyHref,
   });
   // Debit and credit sit at these offsets from the end: balance is last, and the
-  // rate/base pair (when shown) sits between them and credit.
+  // rate/base pair (when shown) sits between them and credit. Counting back from
+  // the END is what makes this survive columns being added on the LEFT — the
+  // "Settled via" column lands there for exactly that reason, and this line
+  // needed no change when it did.
   const leadingSpan = columns.length - (showRates ? 5 : 3);
   const trailingSpan = showRates ? 2 : 0;
 

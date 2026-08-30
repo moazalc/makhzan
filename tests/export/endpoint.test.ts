@@ -170,7 +170,9 @@ describe("GET /api/export/[resource]", () => {
       expect(sheet.views[0]).toMatchObject({ rightToLeft: true, state: "frozen", ySplit: 1 });
 
       const header = sheet.getRow(1);
-      expect(header.getCell(1).value).toBe("المرجع");
+      // The IMPORT TEMPLATE's header, not the page's: the products file is the
+      // one that goes back in.
+      expect(header.getCell(1).value).toBe("الرمز");
       expect(header.font?.bold).toBe(true);
 
       const first = sheet.getRow(2);

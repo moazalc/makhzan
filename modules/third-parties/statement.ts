@@ -8,6 +8,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { getBaseCurrency, rateOnOrNull, money } from "@/lib/fx";
+import { countAttachmentsAcross } from "@/modules/attachments/rollup";
 
 /**
  * Statement of account (كشف حساب) for one third party.
@@ -75,6 +76,28 @@ export function splitDebitCredit(
 // Types
 // ---------------------------------------------------------------------------
 
+/**
+ * Where the cash for a settled line actually landed — the answer to "we know
+ * they paid, but into which account, and when did it clear?".
+ *
+ * A statement is a DEBT ledger: most of its rows are obligations that have not
+ * moved as money. The ones that HAVE carry `CreditEntry.cashTxnId`, and this is
+ * that pointer resolved. Null on everything else, which includes both the
+ * obligation rows (an invoice, an opening balance) and the settlements that
+ * genuinely moved no cash — a حوالة / مقاصة posts both legs with a null
+ * `cashTxnId` on purpose, and reading a bank account onto one would be a lie.
+ *
+ * `ref` is the VOUCHER number (RV-/PV-). It is nullable only because rows
+ * written before vouchers were numbered exist; it is the handle that ties this
+ * line to the piece of paper someone is holding, so it leads the cell.
+ */
+export type StatementSettlement = {
+  ref: string | null;
+  accountId: string;
+  accountName: string;
+  accountNameEn: string | null;
+};
+
 export type StatementLine = {
   id: string;
   valueDate: Date;
@@ -91,6 +114,15 @@ export type StatementLine = {
   /** The rate frozen on this entry, and its base value. Shown only when asked. */
   exchangeRate: Prisma.Decimal;
   amountBase: Prisma.Decimal;
+  /** The cash movement that settled this line, if one did. Shown only when asked. */
+  settledVia: StatementSettlement | null;
+  /**
+   * How many files hang off this line — counting BOTH the entry itself and the
+   * cash transaction that settled it, because a receipt's deposit slip is filed
+   * against the money while an opening balance's reconciliation is filed
+   * against the obligation. Zero for most rows. Shown only when asked.
+   */
+  documentCount: number;
 };
 
 export type StatementBlock = {
@@ -194,6 +226,10 @@ export function flattenStatement(statement: PartyStatement): StatementExportRow[
       balance: block.opening,
       exchangeRate: ZERO,
       amountBase: ZERO,
+      // A position, not a movement: nothing settled it and nothing is filed
+      // against it — the row does not exist on disk.
+      settledVia: null,
+      documentCount: 0,
       isOpening: true,
     };
     return [
@@ -295,6 +331,47 @@ async function resolveRefs(
   return out;
 }
 
+/**
+ * The settling cash transaction for every entry that has one, in ONE query.
+ *
+ * Batched for the same reason `resolveRefs` is: a statement is hundreds of rows
+ * and a per-row join is hundreds of queries. Entries with a null `cashTxnId`
+ * never reach the `in` list, so a statement of nothing but invoices costs
+ * nothing here.
+ *
+ * The account is joined rather than merely its id kept, because the cell has to
+ * NAME it — "which account did this land in" is not answered by a cuid, and
+ * making the column a link the reader must follow to learn the answer would
+ * defeat the point of showing it.
+ */
+async function resolveSettlements(
+  entries: { cashTxnId: string | null }[],
+): Promise<Map<string, StatementSettlement>> {
+  const ids = [...new Set(entries.map((e) => e.cashTxnId).filter((id) => id !== null))];
+  const out = new Map<string, StatementSettlement>();
+  if (ids.length === 0) return out;
+
+  const rows = await prisma.accountTransaction.findMany({
+    where: { id: { in: ids } },
+    select: {
+      id: true,
+      ref: true,
+      accountId: true,
+      account: { select: { name: true, nameEn: true } },
+    },
+  });
+
+  for (const row of rows) {
+    out.set(row.id, {
+      ref: row.ref,
+      accountId: row.accountId,
+      accountName: row.account.name,
+      accountNameEn: row.account.nameEn,
+    });
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // The statement
 // ---------------------------------------------------------------------------
@@ -355,6 +432,27 @@ export async function getPartyStatement(
   });
 
   const refs = await resolveRefs(entries);
+  const settlements = await resolveSettlements(entries);
+
+  // "Is there paper behind this row?" — asked of both tables at once, because
+  // the two halves of a settled line file their documents in different places
+  // (see `StatementLine.documentCount`). Keyed by ENTRY id, which is what the
+  // lines below are keyed by.
+  //
+  // Computed unconditionally rather than behind the toolbar's toggle: it is one
+  // grouped count over ids already in hand, and making it conditional would
+  // mean the screen and the export could disagree about whether a row has
+  // evidence, which is the one thing a statement must never do. Both counts
+  // read under `banking:read`, already enforced at the top of this function.
+  const documents = await countAttachmentsAcross(
+    entries.map((entry) => ({
+      key: entry.id,
+      sources: [
+        { entityType: "CreditEntry" as const, entityId: entry.id },
+        { entityType: "AccountTransaction" as const, entityId: entry.cashTxnId },
+      ],
+    })),
+  );
 
   const blocks: StatementBlock[] = [];
   for (const bucket of buckets) {
@@ -397,6 +495,8 @@ export async function getPartyStatement(
         balance: running,
         exchangeRate: entry.exchangeRate,
         amountBase: entry.amountDeltaBase.abs(),
+        settledVia: entry.cashTxnId ? (settlements.get(entry.cashTxnId) ?? null) : null,
+        documentCount: documents.get(entry.id) ?? 0,
       };
     });
 

@@ -45,14 +45,15 @@ export function StatementToolbar({
     payable: string;
     hideSettled: string;
     showRates: string;
+    showLinks: string;
     reset: string;
     print: string;
   };
 }) {
   const updateUrl = useTableUrl();
-  const { from, to, currency, direction, hideSettled, showRates } = url;
+  const { from, to, currency, direction, hideSettled, showRates, showLinks } = url;
   const anyActive =
-    Boolean(from || to || currency || direction) || hideSettled || showRates;
+    Boolean(from || to || currency || direction) || hideSettled || showRates || showLinks;
 
   return (
     <div className="flex flex-wrap items-end gap-4">
@@ -136,6 +137,20 @@ export function StatementToolbar({
         </Label>
       </div>
 
+      {/* Off by default, like the rates beside it: this reveals which of OUR
+          accounts settled each row, which belongs on the internal view and not
+          on the sheet a customer is handed. */}
+      <div className="flex items-center gap-2 pb-2.5">
+        <Checkbox
+          id="statement-links"
+          checked={showLinks}
+          onCheckedChange={(checked) => updateUrl({ links: checked ? "1" : null })}
+        />
+        <Label htmlFor="statement-links" className="font-normal">
+          {labels.showLinks}
+        </Label>
+      </div>
+
       {anyActive && (
         <button
           type="button"
@@ -147,6 +162,7 @@ export function StatementToolbar({
               direction: null,
               settled: null,
               rates: null,
+              links: null,
             })
           }
           className="flex items-center gap-1 rounded-md px-2 py-1 pb-2.5 text-sm text-muted-foreground hover:text-foreground"

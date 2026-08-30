@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
@@ -21,6 +21,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  DeferredAttachmentField,
+  uploadDeferred,
+  useDeferredAttachment,
+} from "@/modules/attachments/components/deferred-attachment";
 import { PARTY_ADJUSTMENT_MOVES, type PartyAdjustmentMove } from "../schema";
 import {
   getSettleableAction,
@@ -172,16 +177,62 @@ function useErr(state: { errors?: Record<string, string[]> }) {
   };
 }
 
-/** Shared: close + toast exactly once when the action reports success. */
-function useDoneOnce(ok: boolean | undefined, message: string, onDone: () => void) {
+/**
+ * Shared: close + toast exactly once when the action reports success, sending
+ * the optional document afterwards.
+ *
+ * The upload is a SECOND request and it can only happen here, once the action
+ * has come back with the id of the row it wrote — a file has nowhere to hang
+ * until then. All three forms below route through this, so the ordering and the
+ * failure wording are decided in one place rather than three.
+ *
+ * Returns whether that second request is in flight, which the footer disables
+ * on: the entry is committed by then, but a dialog that looks idle while a
+ * photo is still uploading gets closed out from under it.
+ */
+function useDoneOnce({
+  state,
+  message,
+  onDone,
+  file,
+  revalidate,
+}: {
+  state: DialogFormState;
+  message: string;
+  onDone: () => void;
+  file: File | null;
+  revalidate: string;
+}) {
+  const dict = useDict();
   const handled = useRef(false);
+  // A transition rather than a `useState` flag: React owns the pending bit, so
+  // the effect below never sets state synchronously.
+  const [uploading, startUpload] = useTransition();
+
   useEffect(() => {
-    if (ok && !handled.current) {
-      handled.current = true;
+    if (!state.ok || handled.current) return;
+    handled.current = true;
+
+    if (!file || !state.posted) {
       onDone();
       toast.success(message);
+      return;
     }
-  }, [ok, message, onDone]);
+
+    // The ledger row is already written and committed. If the bytes do not make
+    // it, say precisely that — "the entry was saved, but its document didn't
+    // upload" — because the alternative wording sends someone back to re-enter
+    // a transaction that already exists.
+    const posted = state.posted;
+    startUpload(async () => {
+      const stored = await uploadDeferred({ posted, file, revalidate });
+      onDone();
+      if (stored) toast.success(message);
+      else toast.error(dict.attachments.uploadFailed);
+    });
+  }, [state.ok, state.posted, file, message, revalidate, dict.attachments.uploadFailed, onDone]);
+
+  return uploading;
 }
 
 /** The invoices holding a party's debt, linked so the message is actionable. */
@@ -228,7 +279,14 @@ function PartyCashForm({
     {},
   );
   const err = useErr(state);
-  useDoneOnce(state.ok, t.success, onDone);
+  const { file, setFile } = useDeferredAttachment();
+  const uploading = useDoneOnce({
+    state,
+    message: t.success,
+    onDone,
+    file,
+    revalidate: `/third-parties/${partyId}`,
+  });
 
   // How much of this party's debt can be settled by hand, fetched BEFORE the
   // amount is typed. Cached WITH the inputs it was fetched for, so a stale
@@ -349,7 +407,11 @@ function PartyCashForm({
         <Textarea id="pl-note" name="note" rows={2} />
       </div>
 
-      <Footer pending={pending} />
+      {/* The receipt, the signed reconciliation, the note authorising a
+          تسوية. Optional on every kind — see `deferred-attachment.tsx`. */}
+      <DeferredAttachmentField file={file} onPick={setFile} disabled={pending || uploading} />
+
+      <Footer pending={pending || uploading} />
     </form>
   );
 }
@@ -402,7 +464,14 @@ function PartyOpeningForm({ partyId, onDone }: { partyId: string; onDone: () => 
     {},
   );
   const err = useErr(state);
-  useDoneOnce(state.ok, t.partySuccess, onDone);
+  const { file, setFile } = useDeferredAttachment();
+  const uploading = useDoneOnce({
+    state,
+    message: t.partySuccess,
+    onDone,
+    file,
+    revalidate: `/third-parties/${partyId}`,
+  });
 
   return (
     <form action={formAction} className="space-y-4">
@@ -422,7 +491,11 @@ function PartyOpeningForm({ partyId, onDone }: { partyId: string; onDone: () => 
         <Textarea id="po-note" name="note" rows={2} />
       </div>
 
-      <Footer pending={pending} />
+      {/* The receipt, the signed reconciliation, the note authorising a
+          تسوية. Optional on every kind — see `deferred-attachment.tsx`. */}
+      <DeferredAttachmentField file={file} onPick={setFile} disabled={pending || uploading} />
+
+      <Footer pending={pending || uploading} />
     </form>
   );
 }
@@ -438,7 +511,14 @@ function PartyAdjustmentForm({ partyId, onDone }: { partyId: string; onDone: () 
     {},
   );
   const err = useErr(state);
-  useDoneOnce(state.ok, t.adjustSuccess, onDone);
+  const { file, setFile } = useDeferredAttachment();
+  const uploading = useDoneOnce({
+    state,
+    message: t.adjustSuccess,
+    onDone,
+    file,
+    revalidate: `/third-parties/${partyId}`,
+  });
 
   return (
     <form action={formAction} className="space-y-4">
@@ -492,7 +572,11 @@ function PartyAdjustmentForm({ partyId, onDone }: { partyId: string; onDone: () 
           balance and nothing else, so it cannot stand in for a sale. */}
       <p className="text-sm text-muted-foreground">{t.adjustLimit}</p>
 
-      <Footer pending={pending} />
+      {/* The receipt, the signed reconciliation, the note authorising a
+          تسوية. Optional on every kind — see `deferred-attachment.tsx`. */}
+      <DeferredAttachmentField file={file} onPick={setFile} disabled={pending || uploading} />
+
+      <Footer pending={pending || uploading} />
     </form>
   );
 }

@@ -75,6 +75,7 @@ import {
   reverseManualTransaction,
 } from "./manual";
 import { getAccountById } from "./queries";
+import type { AttachableType } from "@/lib/attachments/entities";
 
 export type FormState = { errors?: Record<string, string[]> };
 // Dialog ops return `ok` so the client can close + toast. `created` carries the
@@ -84,6 +85,23 @@ export type DialogFormState = {
   ok?: boolean;
   errors?: Record<string, string[]>;
   created?: { id: string; name: string; nameEn: string | null };
+  /**
+   * The ledger row this action just wrote, addressed the way an attachment is.
+   *
+   * The dialogs let a document be picked alongside the entry, but a file cannot
+   * be stored until the row it hangs off exists — so the upload is a SECOND
+   * request, and this is what tells the client where to send it. The ordering is
+   * deliberate: the ledger row is the part that must not be lost, and a file
+   * uploaded first against a pre-allocated id would be orphaned every time the
+   * post is refused, which for a manual entry is often (INVOICE_BACKED,
+   * OPENING_EXISTS, FUTURE_DATE).
+   *
+   * True atomicity is not on the table either way — the bytes land on disk
+   * outside the database transaction — so the honest design is the one whose
+   * failure mode is a saved entry missing its scan, recoverable from the
+   * Documents tab, rather than a file nothing points at.
+   */
+  posted?: { entityType: AttachableType; entityId: string };
 };
 
 function fieldErrors(error: z.ZodError): Record<string, string[]> {
@@ -573,9 +591,11 @@ export async function postManualTransactionAction(
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
   let accountId: string;
+  let txnId: string;
   try {
     const txn = await postManualTransaction(parsed.data);
     accountId = txn.accountId;
+    txnId = txn.id;
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof BankError) {
@@ -617,7 +637,11 @@ export async function postManualTransactionAction(
   if (parsed.data.kind === "RECEIVE" || parsed.data.kind === "PAY") {
     revalidatePath(`/third-parties/${parsed.data.counterpartyId}`);
   }
-  return { ok: true };
+  // Every kind here writes a cash row, so the document belongs to the MONEY: a
+  // deposit slip is evidence of the transfer, not of the obligation it cleared.
+  // The credit leg a RECEIVE/PAY also writes is reachable from it through
+  // `cashTxnId`, which is how the statement finds this file again.
+  return { ok: true, posted: { entityType: "AccountTransaction", entityId: txnId } };
 }
 
 export async function postPartyAdjustmentAction(
@@ -627,8 +651,10 @@ export async function postPartyAdjustmentAction(
   const parsed = partyAdjustmentInputSchema.safeParse(partyAdjustmentFormToRaw(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let entryId: string;
   try {
-    await postPartyAdjustment(parsed.data);
+    const entry = await postPartyAdjustment(parsed.data);
+    entryId = entry.id;
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof BankError) {
@@ -656,7 +682,9 @@ export async function postPartyAdjustmentAction(
   }
 
   revalidatePath(`/third-parties/${parsed.data.counterpartyId}`);
-  return { ok: true };
+  // No cash leg exists to carry it — a تسوية moves a balance and nothing else —
+  // so the authorisation for it is filed against the entry itself.
+  return { ok: true, posted: { entityType: "CreditEntry", entityId: entryId } };
 }
 
 export async function postPartyOpeningAction(
@@ -666,8 +694,10 @@ export async function postPartyOpeningAction(
   const parsed = partyOpeningInputSchema.safeParse(partyOpeningFormToRaw(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let entryId: string;
   try {
-    await postPartyOpeningBalance(parsed.data);
+    const entry = await postPartyOpeningBalance(parsed.data);
+    entryId = entry.id;
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
@@ -675,7 +705,9 @@ export async function postPartyOpeningAction(
   }
 
   revalidatePath(`/third-parties/${parsed.data.counterpartyId}`);
-  return { ok: true };
+  // The signed reconciliation the starting figure was agreed from — the one
+  // piece of paper standing behind a number nobody can otherwise check.
+  return { ok: true, posted: { entityType: "CreditEntry", entityId: entryId } };
 }
 
 export async function reverseTransactionAction(
