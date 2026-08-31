@@ -96,24 +96,36 @@ component from those two — not from all four.
 
 ---
 
-## An amount in words is missing from the voucher
+## ~~An amount in words is missing from the voucher~~ — CLOSED 2026-08-31
 
-**What.** `voucher-document.tsx` prints the figure numerically and, for a
-non-base account, its frozen base equivalent. It does not print the amount
-spelled out — which a hand-written Libyan سند قبض always carries, and which is
-the field a dispute turns on because digits can be altered and words cannot.
+`lib/number-to-words.ts` now spells the figure out and `voucher-document.tsx`
+prints it under the amount, in both locales. The tests were the deliverable, as
+this entry said: `tests/money/number-to-words.test.ts` pins 33 cases, and each
+refusal test was verified by mutation (remove the guard, watch the test fail)
+rather than by having passed on the first run.
 
-**How we found it.** Building the voucher (2026-08-18).
+Three decisions were taken while closing it, recorded because none is
+re-derivable from the code:
 
-**Why it's still open.** Correct Arabic number-to-words is not a one-liner:
-dual forms, the 3–10 noun-agreement rule, currency subunits (دينار / درهم), and
-a second implementation for English. Getting it subtly wrong produces a document
-that looks authoritative and says the wrong number — worse than not printing it.
+1. **The LYD subunit is قرش, not درهم.** The earlier draft of this entry named
+   درهم; that is the AED subunit. The dinar officially divides into 1000, but
+   the app renders LYD at 2 decimals by product decision and the hundredth is
+   what people actually say — `100.50` reads مائة دينار وخمسون قرشاً.
+2. **فقط closes the line, and لا غير is not printed.** فقط seals the amount so
+   nothing can be appended after it — the same job the traditional لا غير does,
+   which is why that is not also printed, and the same job "only" does on the
+   English side. It sits at the END, not the start (owner's call, and it makes
+   the two locales mirror each other).
+3. **The Arabic grammar is pinned, not assumed.** Dual (ديناران), the 3–10
+   broken plural, the 11–99 singular accusative (تمييز), the singular genitive
+   after round hundreds/thousands, and the construct-state nun-drop (مئتا دينار,
+   not مئتان دينار) each have a named test. Every currency noun we carry is
+   masculine, so the gender-polarity branch was not needed and does not exist —
+   adding a feminine currency noun means adding it.
 
-**To close.** A tested `lib/number-to-words.ts` with an `ar` and an `en` branch,
-driven by the same `Currency` enum the rest of the money layer uses, then one
-line in `voucher-document.tsx` under the figure. The tests are the deliverable,
-not the function.
+**Still unverified.** How the line *looks* on a printed A5 sheet. The markup is
+asserted in `tests/documents/paper.test.tsx`; the paper is not, for the same
+reason the pagination entry above is still open.
 
 ---
 
@@ -278,3 +290,23 @@ missing piece is a schedule model, not a query.
 allocated against installments the way invoice payments are) — at which point
 the dashboard widget is a ten-line query — or drop the setting. Leaving a
 configurable field that governs nothing is the worst of the three.
+
+## Password reset has never been sent through a real SMTP server
+
+**What.** The reset flow (spec §7.1, shipped 2026-08-31) is covered end to end
+by `tests/auth/password-reset.test.ts` — token issue, single use, expiry,
+session revocation, both locales, the audit rows — but every one of those tests
+runs on the **log driver**. `lib/mail/smtp.ts` has never moved a byte.
+
+**Why it's still open.** The suite deliberately never sends mail, and this
+environment has no relay and no browser, so neither the SMTP handshake nor the
+rendered email in a real client has been observed. The parts most likely to be
+wrong are the ones a test cannot reach: TLS on port 587 vs 465, a relay that
+rejects the `From` because it does not match the authenticated user, and the
+Arabic template's rendering in Outlook — whose engine is Word's, not a browser's.
+
+**To close.** On a real install: set `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/
+`SMTP_PASS`, turn `mailEnabled` on with a `mailFromEmail` the relay will accept,
+then run one reset for an `ar` user and one for an `en` user and open both in a
+real client. §7.1's "send test email" button is the tool for this and is not
+built yet — it belongs with the rest of Phase 5.

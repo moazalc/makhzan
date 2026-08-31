@@ -3,6 +3,7 @@ import {
   IBM_Plex_Sans,
   IBM_Plex_Mono,
   IBM_Plex_Sans_Arabic,
+  Noto_Naskh_Arabic,
 } from "next/font/google";
 import "./globals.css";
 import { DirectionProvider } from "@/components/ui/direction";
@@ -34,6 +35,19 @@ const plexArabic = IBM_Plex_Sans_Arabic({
   weight: ["400", "500", "600", "700"],
 });
 
+// Naskh is for PAPER, not for the app. The cash voucher is a سند — a half-sheet
+// somebody signs at a counter — and it is set in a naskh face so it reads as a
+// document rather than as software output (see voucher-document.tsx). Nothing
+// on screen uses this variable, and nothing should: the UI is Plex.
+//
+// `next/font` self-hosts the files at build time, so adding it does not put a
+// runtime dependency on Google in front of an air-gapped install.
+const naskh = Noto_Naskh_Arabic({
+  variable: "--font-naskh",
+  subsets: ["arabic"],
+  weight: ["400", "700"],
+});
+
 export const metadata: Metadata = {
   title: "Makhzan",
   description: "Makhzan ERP",
@@ -53,7 +67,7 @@ export default async function RootLayout({
     <html
       lang={locale}
       dir={dir}
-      className={`${plexSans.variable} ${plexMono.variable} ${plexArabic.variable} h-full antialiased${theme === "dark" ? " dark" : ""}`}
+      className={`${plexSans.variable} ${plexMono.variable} ${plexArabic.variable} ${naskh.variable} h-full antialiased${theme === "dark" ? " dark" : ""}`}
     >
       <body className="min-h-full flex flex-col">
         <DirectionProvider direction={dir}>

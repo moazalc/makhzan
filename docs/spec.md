@@ -2220,6 +2220,29 @@ comparison.
 
 Two distinct channels, one model.
 
+> **Partially shipped 2026-08-31 — the mail transport and self-service password
+> reset only (§7.1).** `lib/mail/` exists with the driver split, the RTL
+> template shell and one template; `sendResetPassword` is wired; the
+> forgot/reset pages are live. Notifications (§7.2–§7.5), the digest, the cron
+> jobs and the "send test email" button are all untouched. The one criterion
+> that could not be met from this environment — a send through a real relay,
+> opened in a real client — is recorded in `docs/gaps.md`.
+>
+> Two things were decided while building it, both departures from what is
+> written below:
+>
+> - **The log driver withholds the body in production.** §7.1 says the driver is
+>   `log` when `!mailEnabled`; that is kept, but in production it now prints the
+>   envelope and drops the message rather than printing a live reset link into a
+>   log file. A misconfigured production install therefore sends nothing and says
+>   so loudly, instead of leaking tokens quietly.
+> - **The two reset audit actions moved off the generic `after` hook.** Neither
+>   endpoint carries a session, so the hook resolved no actor and wrote rows that
+>   recorded that something happened to someone. The request is now audited from
+>   the submitted address (and keeps the address even when no account matches,
+>   like `auth.login.failed`), and the completion from Better Auth's
+>   `onPasswordReset`, which hands over the user whose password changed.
+
 ### 7.1 Mail transport
 
 `pnpm add nodemailer` + `pnpm add -D @types/nodemailer`

@@ -59,6 +59,28 @@ export async function preferredTheme(): Promise<Theme> {
   return (await resolveFallbacks()).theme;
 }
 
+/**
+ * The same resolution for a NAMED user rather than the current viewer, and
+ * without the cookie step — for work that happens outside a request the user
+ * made. Password reset is the first case (spec §7.1): Better Auth hands
+ * `sendResetPassword` a user and no request context, so the only honest source
+ * for the email's language is what that user stored.
+ *
+ * Not cache()d: each call is a different user, and the callers are one-shot.
+ */
+export async function localeForUser(userId: string): Promise<Locale> {
+  const [preference, settings] = await Promise.all([
+    prisma.userPreference
+      .findUnique({ where: { userId }, select: { locale: true } })
+      .catch(() => null),
+    prisma.appSettings
+      .findUnique({ where: { id: "app" }, select: { defaultLocale: true } })
+      .catch(() => null),
+  ]);
+
+  return firstLocale(preference?.locale, settings?.defaultLocale);
+}
+
 function firstLocale(...values: (string | null | undefined)[]): Locale {
   for (const value of values) if (isLocale(value)) return value;
   return defaultLocale;

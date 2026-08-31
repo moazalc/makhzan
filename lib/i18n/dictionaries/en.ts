@@ -119,9 +119,44 @@ const en = {
     showPassword: "Show password",
     hidePassword: "Hide password",
     rememberMe: "Keep me signed in",
-    // Not a link: there is no reset email configured, and a link that goes
-    // nowhere is worse than a sentence that says what to actually do.
+    // Two forms, because the honest answer depends on the install. With mail
+    // configured the link works; without it, a link that goes nowhere is worse
+    // than a sentence saying what to actually do. `login-form.tsx` picks.
     forgotPassword: "Forgot your password? Ask your administrator to reset it.",
+    forgotPasswordLink: "Forgot your password?",
+  },
+  forgotPassword: {
+    heading: "Reset your password",
+    subtitle: "Enter your email address and we'll send you a link to set a new one.",
+    submit: "Send reset link",
+    sending: "Sending…",
+    // Shown for ANY address, real or not — the page must not become a way to
+    // find out who has an account here.
+    sentHeading: "Check your email",
+    sentBody:
+      "If an account exists for {email}, a link to reset the password is on its way. It expires in an hour.",
+    backToLogin: "Back to sign in",
+    unavailable:
+      "Email isn't configured on this system, so passwords can't be reset here. Ask your administrator.",
+  },
+  resetPassword: {
+    heading: "Choose a new password",
+    subtitle: "Pick something you don't use anywhere else.",
+    newPassword: "New password",
+    confirmPassword: "Confirm password",
+    submit: "Save new password",
+    saving: "Saving…",
+    doneHeading: "Password updated",
+    doneBody: "You can now sign in with your new password.",
+    signIn: "Go to sign in",
+    mismatch: "The two passwords don't match.",
+    tooShort: "Use at least {min} characters.",
+    errors: {
+      invalidToken: "This link has expired or has already been used. Request a new one.",
+      passwordTooShort: "That password is too short.",
+      passwordTooLong: "That password is too long.",
+      unknown: "Something went wrong. Request a new link and try again.",
+    },
   },
   dashboard: {
     title: "Dashboard",
@@ -1573,6 +1608,15 @@ const en = {
       method: "Type",
       amount: "Amount",
       baseEquivalent: "≈ {amount} at {rate}",
+      // --- the pad --------------------------------------------------------
+      // See the Arabic side: these continue a sentence rather than caption a
+      // field, so "The sum of" and not "Amount in words".
+      padSum: "The sum of",
+      padFigures: "In figures",
+      padToAccount: "In cash, to account",
+      padDated: "Dated",
+      padVia: "By",
+      padFx: "Equivalent to {amount} at an agreed rate of {rate}",
       forWhat: "Being",
       settles: "Settles",
       allocated: "Allocated",

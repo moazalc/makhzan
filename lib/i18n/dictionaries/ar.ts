@@ -97,6 +97,38 @@ const ar: Dictionary = {
     hidePassword: "إخفاء كلمة المرور",
     rememberMe: "إبقائي مسجّل الدخول",
     forgotPassword: "نسيت كلمة المرور؟ اطلب من المسؤول إعادة تعيينها.",
+    forgotPasswordLink: "نسيت كلمة المرور؟",
+  },
+  forgotPassword: {
+    heading: "إعادة تعيين كلمة المرور",
+    subtitle: "أدخل بريدك الإلكتروني وسنرسل لك رابطًا لتعيين كلمة مرور جديدة.",
+    submit: "إرسال الرابط",
+    sending: "جارٍ الإرسال…",
+    sentHeading: "تحقّق من بريدك",
+    sentBody:
+      "إذا كان هناك حساب مرتبط بـ {email}، فالرابط في طريقه إليك. تنتهي صلاحيته خلال ساعة.",
+    backToLogin: "العودة إلى تسجيل الدخول",
+    unavailable:
+      "البريد الإلكتروني غير مُعدّ على هذا النظام، لذا لا يمكن إعادة تعيين كلمة المرور هنا. اطلب ذلك من المسؤول.",
+  },
+  resetPassword: {
+    heading: "اختر كلمة مرور جديدة",
+    subtitle: "اختر كلمة مرور لا تستخدمها في مكان آخر.",
+    newPassword: "كلمة المرور الجديدة",
+    confirmPassword: "تأكيد كلمة المرور",
+    submit: "حفظ كلمة المرور",
+    saving: "جارٍ الحفظ…",
+    doneHeading: "تم تحديث كلمة المرور",
+    doneBody: "يمكنك الآن تسجيل الدخول بكلمة المرور الجديدة.",
+    signIn: "الذهاب إلى تسجيل الدخول",
+    mismatch: "كلمتا المرور غير متطابقتين.",
+    tooShort: "استخدم {min} أحرف على الأقل.",
+    errors: {
+      invalidToken: "انتهت صلاحية هذا الرابط أو تم استخدامه من قبل. اطلب رابطًا جديدًا.",
+      passwordTooShort: "كلمة المرور قصيرة جدًا.",
+      passwordTooLong: "كلمة المرور طويلة جدًا.",
+      unknown: "حدث خطأ ما. اطلب رابطًا جديدًا وحاول مرة أخرى.",
+    },
   },
   dashboard: {
     title: "لوحة التحكم",
@@ -1511,6 +1543,16 @@ const ar: Dictionary = {
       method: "النوع",
       amount: "المبلغ",
       baseEquivalent: "≈ {amount} بسعر {rate}",
+      // --- the pad ---------------------------------------------------------
+      // The voucher is set as a form, the way a pre-printed سند pad reads: a
+      // label, then the value written on a dotted rule. These are the labels,
+      // and they are phrased as the sentence they continue — not as captions.
+      padSum: "مبلغاً وقدره",
+      padFigures: "المبلغ رقماً",
+      padToAccount: "نقداً بحساب",
+      padDated: "بتاريخ",
+      padVia: "بواسطة",
+      padFx: "يعادل {amount} بسعر صرف معتمد {rate}",
       forWhat: "وذلك عن",
       settles: "سداداً عن",
       allocated: "إجمالي المخصص",

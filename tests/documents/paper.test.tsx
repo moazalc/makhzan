@@ -398,8 +398,83 @@ describe("the remaining five", () => {
       />,
     );
     expect(html).toContain("<bdi>مؤسسة النور 2000</bdi>");
+    // The amount in words is the anti-tampering field, and lib/number-to-words
+    // being correct is worth nothing if the voucher never calls it.
+    expect(html).toContain("مئتان وخمسون ديناراً فقط");
     expect(html).toContain("<bdi>دفعة على فاتورة INV-0001</bdi>");
-    expect(html).toContain('class="doc-table text-[9pt]"');
+    // Allocations are DATA, not a form field, so they stay on the shared table
+    // even though the rest of the sheet left the shared layout behind.
+    expect(html).toContain("doc-table");
+    // The pad: the amount in words sits on a labelled rule, which is the field
+    // the whole anti-tampering convention is built around.
+    expect(html).toContain('class="voucher-pad voucher-pad-ar flex');
+    expect(html).toContain("مبلغاً وقدره");
+    expect(html).toContain("المبلغ رقماً");
+  });
+
+  // The line this replaced was `≈ LYD 31,950.00 بسعر 9` — four unlabelled facts
+  // in the smallest type on the sheet. It now reads as a sentence.
+  it("states the base equivalent as a sentence, not a glyph", async () => {
+    const dict = await getDictionary("ar");
+    const html = renderToStaticMarkup(
+      <VoucherDocument
+        voucher={{
+          id: "t2",
+          ref: "RV-2026-0042",
+          direction: "IN",
+          type: "INVOICE_PAYMENT_IN",
+          amount: "3550",
+          currency: "USD",
+          valueDate: new Date("2026-08-18T00:00:00Z"),
+          description: null,
+          account: { ref: "A0002", name: "حساب الدولار" },
+          counterparty: { code: "C0001", name: "مؤسسة النور 2000" },
+          base: { amount: "31950", currency: "LYD", rate: "9" },
+          settles: [],
+        }}
+        org={org}
+        locale="ar"
+        dict={dict}
+      />,
+    );
+    expect(html).toContain("بسعر صرف معتمد");
+    expect(html).not.toContain("≈");
+    expect(html).toContain("ثلاثة آلاف وخمسمائة وخمسون دولاراً فقط");
+  });
+
+  it("sets the English voucher on the same form, but not in naskh", async () => {
+    const dict = await getDictionary("en");
+    const html = renderToStaticMarkup(
+      <VoucherDocument
+        voucher={{
+          id: "t3",
+          ref: "PV-2026-0007",
+          direction: "OUT",
+          type: "EXPENSE",
+          amount: "480.25",
+          currency: "LYD",
+          valueDate: new Date("2026-08-18T00:00:00Z"),
+          description: "Customs clearance",
+          account: { ref: "A0001", name: "Main cash box" },
+          counterparty: null,
+          base: null,
+          settles: [],
+        }}
+        org={org}
+        locale="en"
+        dict={dict}
+      />,
+    );
+    // Asserted on the CLASS, not on the string: `.voucher-pad-ar` is always
+    // present in the emitted stylesheet, so a bare toContain proves nothing
+    // about which face this sheet is actually wearing.
+    expect(html).toContain('class="voucher-pad flex');
+    // Naskh has a poor Latin cut; an English pad stays on Plex (owner's call).
+    expect(html).toContain("The sum of");
+    expect(html).toContain("Four hundred eighty dinars and twenty-five piastres only");
+    // A voucher with no counterparty is normal (a bank fee, a correction) and
+    // must still print the field rather than collapsing it.
+    expect(html).toContain("Paid to");
   });
 
   it("renders the payslip", async () => {
