@@ -10,6 +10,7 @@ import { LanguageToggle } from "@/components/language-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
 import { SearchTrigger } from "@/components/palette/search-trigger";
+import { ModuleTabs } from "@/components/layout/module-tabs";
 import { useNav } from "@/components/layout/nav-state";
 import { Button } from "@/components/ui/button";
 import type { Theme } from "@/lib/theme/config";
@@ -75,10 +76,12 @@ export function Topbar({
 
       {/* `min-w-0` so a long organization name yields to the controls beside
           it instead of setting the header's minimum width and pushing the row
-          past the viewport. */}
+          past the viewport, and capped on desktop so it cannot eat the space
+          the module row measures itself into — a fourteen-word company name
+          would otherwise push every module behind the "More" menu. */}
       <Link
         href="/"
-        className="me-1 flex min-w-0 shrink items-center gap-2 text-lg font-semibold tracking-tight md:me-3"
+        className="me-1 flex min-w-0 shrink items-center gap-2 text-lg font-semibold tracking-tight md:me-3 md:max-w-[14rem]"
       >
         {/* The company's logo when it has one, the app's own mark otherwise —
             a self-hosted ERP that still says "Makhzan" in the corner reads to
@@ -113,37 +116,19 @@ export function Topbar({
         </span>
       </Link>
 
-      {/* Desktop only. Below `md` these six links are the phone tab bar
+      {/* Desktop only. Below `md` these links are the phone tab bar
           (components/layout/bottom-nav) — inline they measured ~276px of
-          unshrinkable content, which is most of a 375px viewport. */}
-      <nav className="hidden items-center gap-1 md:flex">
-        {items.map((m) => {
-          const Icon = m.icon;
-          const active = m.id === activeId;
-          return (
-            <Link
-              key={m.id}
-              href={m.href}
-              className={cn(
-                "flex shrink-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground xl:px-3",
-                active && "bg-muted text-foreground",
-              )}
-            >
-              <Icon className="size-4 shrink-0" />
-              {/* `sr-only` rather than `hidden`: an icon-only link still needs
-                  an accessible name, and `hidden` (display:none) takes the
-                  label away from screen readers too. Words return at `xl` —
-                  six labelled links plus the search field measure ~1105px, so
-                  anything earlier put the header into horizontal scroll. */}
-              <span className="sr-only xl:not-sr-only">{m.label[locale]}</span>
-            </Link>
-          );
-        })}
-      </nav>
+          unshrinkable content, which is most of a 375px viewport. Above it the
+          row sizes itself against the space left over here: labels, then icons,
+          then icons plus a "More" menu. See components/layout/module-tabs. */}
+      <ModuleTabs items={items} activeId={activeId} />
 
       {/* gap-1, not gap-2: at wider spacing these read as loose buttons rather
           than one cluster. The search field leads — it is the one control here
-          people reach for by eye rather than by habit. */}
+          people reach for by eye rather than by habit.
+
+          `shrink-0` is load-bearing: this cluster is the fixed pole the module
+          row measures itself against, so it must never be the thing that gives. */}
       <div className="ms-auto flex shrink-0 items-center gap-1">
         <SearchTrigger />
         <ThemeToggle theme={theme} />
