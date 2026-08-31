@@ -13,6 +13,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { CategoryDialog } from "@/modules/banking/components/category-dialog";
+import {
+  TABLE,
+  TABLE_FRAME,
+  TABLE_HEAD,
+  TD,
+  TH,
+  TR,
+} from "@/components/data-table/table-chrome";
 import { cn } from "@/lib/utils";
 import {
   createLandedCostAction,
@@ -203,16 +211,16 @@ export function LandedCostBuilder({
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/60 text-muted-foreground">
+      <div className={TABLE_FRAME}>
+        <table className={TABLE}>
+          <thead className={TABLE_HEAD}>
             <tr>
-              <th className="px-3 py-2 text-start font-medium">{t.cols.label}</th>
-              <th className="px-3 py-2 text-start font-medium">{t.cols.category}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.amount}</th>
-              <th className="px-3 py-2 text-start font-medium">{t.cols.currency}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.rate}</th>
-              <th className="px-3 py-2 text-end font-medium">
+              <th className={TH}>{t.cols.label}</th>
+              <th className={TH}>{t.cols.category}</th>
+              <th className={cn(TH, "text-end")}>{t.cols.amount}</th>
+              <th className={TH}>{t.cols.currency}</th>
+              <th className={cn(TH, "text-end")}>{t.cols.rate}</th>
+              <th className={cn(TH, "text-end")}>
                 {t.cols.converted} ({baseCurrency})
               </th>
               <th className="w-10" />
@@ -225,8 +233,8 @@ export function LandedCostBuilder({
               // be set to something meaningless.
               const same = r.currency === baseCurrency;
               return (
-                <tr key={i} className="border-t border-foreground/5">
-                  <td className="px-2 py-1.5">
+                <tr key={i} className={TR}>
+                  <td className={TD}>
                     <Input
                       value={r.label}
                       onChange={(e) => patch(i, { label: e.target.value })}
@@ -234,7 +242,7 @@ export function LandedCostBuilder({
                       placeholder={t.labelHint}
                     />
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className={TD}>
                     <Select
                       value={r.categoryId}
                       onChange={(e) => patch(i, { categoryId: e.target.value })}
@@ -247,7 +255,7 @@ export function LandedCostBuilder({
                       ))}
                     </Select>
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className={TD}>
                     <Input
                       value={r.amount}
                       onChange={(e) => patch(i, { amount: e.target.value })}
@@ -256,7 +264,7 @@ export function LandedCostBuilder({
                       autoComplete="off"
                     />
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className={TD}>
                     <Select
                       value={r.currency}
                       onChange={(e) =>
@@ -275,7 +283,7 @@ export function LandedCostBuilder({
                       ))}
                     </Select>
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className={TD}>
                     <Input
                       value={same ? "1" : r.exchangeRate}
                       onChange={(e) => patch(i, { exchangeRate: e.target.value })}
@@ -285,10 +293,10 @@ export function LandedCostBuilder({
                       autoComplete="off"
                     />
                   </td>
-                  <td className="px-3 py-1.5 text-end tabular-nums">
+                  <td className={cn(TD, "text-end tabular-nums")}>
                     {formatMoney(num(r.amount) * num(r.exchangeRate), baseCurrency, locale)}
                   </td>
-                  <td className="px-2 py-1.5">
+                  <td className={TD}>
                     <Button
                       type="button"
                       size="icon"

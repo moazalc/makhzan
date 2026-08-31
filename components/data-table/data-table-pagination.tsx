@@ -19,6 +19,7 @@ export function DataTablePagination({
   total,
   pageSizeOptions,
   labels,
+  onChange,
 }: {
   page: number;
   pageCount: number;
@@ -26,7 +27,19 @@ export function DataTablePagination({
   total: number;
   pageSizeOptions: number[];
   labels: PaginationLabels;
+  /**
+   * Controlled mode: paginate in local state instead of in the URL.
+   *
+   * The default (omitted) is the URL, which is right for a list whose rows come
+   * a page at a time from the server. It is wrong for a table holding UNSAVED
+   * input — the reprice screen — where a navigation would re-render the page
+   * and a margin someone typed on page 1 would have to survive it. There the
+   * whole set is already on the client and paging is only ever a rendering
+   * window, so the page number stays in React state and never touches the URL.
+   */
+  onChange?: (next: { page: number; pageSize: number }) => void;
 }) {
+  // Called unconditionally (hooks rule); ignored in controlled mode.
   const updateUrl = useTableUrl();
 
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -34,11 +47,13 @@ export function DataTablePagination({
 
   function goTo(next: number) {
     const clamped = Math.min(Math.max(next, 1), pageCount);
+    if (onChange) return onChange({ page: clamped, pageSize });
     // page 1 is the default — drop the param to keep URLs clean.
     updateUrl({ page: clamped === 1 ? null : clamped });
   }
 
   function changePageSize(size: number) {
+    if (onChange) return onChange({ page: 1, pageSize: size });
     updateUrl({ pageSize: size, page: null });
   }
 

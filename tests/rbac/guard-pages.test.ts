@@ -26,6 +26,13 @@ const EXEMPT = new Set([
   "page.tsx", // the dashboard — its widgets gate themselves per permission
   "profile/page.tsx", // your own account
   "settings/page.tsx", // the hub; each card is permission-filtered in place
+  // The Documents list. `guardPage` takes permission keys and this page has
+  // none to give: an attachment borrows the permission of the record it hangs
+  // off (lib/attachments/entities.ts), so a `documents:read` key would be a
+  // door through every wall in the app. The list narrows itself to the record
+  // types the viewer can already read instead, which makes the empty table —
+  // not a 403 — the correct rendering for someone with no access at all.
+  "documents/page.tsx",
 ]);
 
 function pagesUnder(dir: string, prefix = ""): string[] {

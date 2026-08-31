@@ -14,6 +14,7 @@ import { thirdPartiesNav } from "@/modules/third-parties/nav";
 import { productsNav } from "@/modules/products/nav";
 import { bankingNav } from "@/modules/banking/nav";
 import { invoicesNav } from "@/modules/invoices/nav";
+import { documentsNav } from "@/modules/documents/nav";
 import { settingsNav } from "@/modules/settings/nav";
 
 export type LocalizedLabel = Record<Locale, string>;
@@ -80,6 +81,9 @@ export const modules: ModuleNav[] = [
   productsNav,
   bankingNav,
   invoicesNav,
+  // Cross-cutting: it owns no records, it is a second way into every other
+  // module's paperwork. After the modules it reads from, before administration.
+  documentsNav,
   // Last: settings is administration, not daily work, so it sits at the end of
   // the topbar regardless of how many modules get added before it.
   settingsNav,

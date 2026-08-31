@@ -13,7 +13,7 @@ import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { payableTone } from "@/modules/invoices/status-tone";
-import { DataTable } from "@/components/data-table/data-table";
+import { StaticTable } from "@/components/data-table/static-table";
 import { Page, PageHeader, PageRef } from "@/components/layout/page";
 import {
   DetailGrid,
@@ -121,15 +121,14 @@ export default async function PayslipDetailPage({
       </SectionCard>
 
       <SectionCard title={t.payments.title} contentClassName="px-0">
-        <DataTable
+        {/* StaticTable: these are the payments ON this payslip — a fixed,
+            already-loaded sub-list. A search box and pager over them would be
+            chrome that cannot do anything. */}
+        <StaticTable
           columns={salaryPaymentColumns}
           rows={payslip.payments}
-          total={payslip.payments.length}
-          page={1}
-          pageSize={payslip.payments.length || 1}
-          sort={null}
-          searchValue=""
           getRowId={(row) => row.id}
+          emptyLabel={dict.dataTable.empty}
         />
       </SectionCard>
     </Page>

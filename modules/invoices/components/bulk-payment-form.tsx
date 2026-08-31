@@ -8,6 +8,14 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import {
+  TABLE,
+  TABLE_FRAME,
+  TABLE_HEAD,
+  TD,
+  TH,
+  TR,
+} from "@/components/data-table/table-chrome";
 import { cn } from "@/lib/utils";
 import {
   loadOpenInvoicesAction,
@@ -155,41 +163,41 @@ export function BulkPaymentForm({
             </Button>
           </div>
 
-          <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/60 text-muted-foreground">
+          <div className={TABLE_FRAME}>
+            <table className={TABLE}>
+              <thead className={TABLE_HEAD}>
                 <tr>
-                  <th className="px-3 py-2 text-start font-medium">{t.cols.document}</th>
-                  <th className="px-3 py-2 text-start font-medium">{t.cols.date}</th>
-                  <th className="px-3 py-2 text-end font-medium">{t.cols.total}</th>
-                  <th className="px-3 py-2 text-end font-medium">{t.cols.paid}</th>
-                  <th className="px-3 py-2 text-end font-medium">{t.cols.remaining}</th>
-                  <th className="px-3 py-2 text-end font-medium">{t.cols.amount}</th>
+                  <th className={TH}>{t.cols.document}</th>
+                  <th className={TH}>{t.cols.date}</th>
+                  <th className={cn(TH, "text-end")}>{t.cols.total}</th>
+                  <th className={cn(TH, "text-end")}>{t.cols.paid}</th>
+                  <th className={cn(TH, "text-end")}>{t.cols.remaining}</th>
+                  <th className={cn(TH, "text-end")}>{t.cols.amount}</th>
                 </tr>
               </thead>
               <tbody>
                 {invoices.map((i) => {
                   const over = overFor(i);
                   return (
-                    <tr key={i.id} className="border-t border-foreground/5">
-                      <td className="px-3 py-2">
+                    <tr key={i.id} className={TR}>
+                      <td className={TD}>
                         <span className="font-mono text-xs">{i.label}</span>
                       </td>
-                      <td className="px-3 py-2 text-muted-foreground">
+                      <td className={cn(TD, "text-muted-foreground")}>
                         {new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
                           dateStyle: "medium",
                         }).format(new Date(i.date))}
                       </td>
-                      <td className="px-3 py-2 text-end tabular-nums">
+                      <td className={cn(TD, "text-end tabular-nums")}>
                         {formatMoney(i.total, i.currency, locale)}
                       </td>
-                      <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
+                      <td className={cn(TD, "text-end tabular-nums text-muted-foreground")}>
                         {formatMoney(i.paid, i.currency, locale)}
                       </td>
-                      <td className="px-3 py-2 text-end tabular-nums font-medium">
+                      <td className={cn(TD, "text-end tabular-nums font-medium")}>
                         {formatMoney(i.remaining, i.currency, locale)}
                       </td>
-                      <td className="px-3 py-2 text-end">
+                      <td className={cn(TD, "text-end")}>
                         <Input
                           type="text"
                           inputMode="decimal"
@@ -210,12 +218,12 @@ export function BulkPaymentForm({
                   );
                 })}
               </tbody>
-              <tfoot className="border-t border-foreground/10 bg-muted/30">
+              <tfoot className="border-t-2 border-border bg-muted/40">
                 <tr>
-                  <td className="px-3 py-2 font-medium" colSpan={5}>
+                  <td className={cn(TD, "font-medium")} colSpan={5}>
                     {t.allocated}
                   </td>
-                  <td className="px-3 py-2 text-end font-semibold tabular-nums">{money(total)}</td>
+                  <td className={cn(TD, "text-end font-semibold tabular-nums")}>{money(total)}</td>
                 </tr>
               </tfoot>
             </table>

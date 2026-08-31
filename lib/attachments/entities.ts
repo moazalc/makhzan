@@ -26,9 +26,44 @@ type Label = Record<Locale, string>;
 /** Mirrors the Prisma `AttachmentKind` enum; declared locally to stay client-safe. */
 export type AttachmentKindKey = "IMAGE" | "DOCUMENT";
 
+/**
+ * Which module a record type belongs to — the axis /documents filters on.
+ *
+ * The values are `ModuleNav.id`s from lib/navigation.ts, deliberately: the
+ * Documents filter builds its options by looking those ids up in the nav
+ * registry, so the module names in the filter are the module names in the
+ * topbar, in both languages, without a second set of translations to keep in
+ * step. A module id that stops existing is a compile error at the lookup.
+ *
+ * Stock lives under `products` because that is where its routes are today
+ * (/products/warehouses/*). If warehouses is ever promoted to a module of its
+ * own, the two `module:` words on StockMovement and StockTransfer are the whole
+ * change on this side.
+ */
+export const ATTACHMENT_MODULES = [
+  "third-parties",
+  "products",
+  "banking",
+  "invoices",
+] as const;
+
+export type AttachmentModule = (typeof ATTACHMENT_MODULES)[number];
+
 type Attachable = {
   read: PermissionKey;
   write: PermissionKey;
+  /** Which module's records these are — see `ATTACHMENT_MODULES`. */
+  module: AttachmentModule;
+  /**
+   * What this KIND OF RECORD is called, for the Documents list's type filter
+   * and its "attached to" column — "Purchase invoice", "Goods receipt".
+   *
+   * Distinct from `label` below, which names the CARD on a record's own page
+   * and is written from that page's point of view: LandedCost's card says
+   * "Shipping documents" and Loan's says "Agreement", neither of which is a
+   * usable answer to "what type of record is this file attached to?".
+   */
+  typeLabel: Label;
   /** What the card is called on the entity's page. */
   label: Label;
   /** What the picker offers first. IMAGE renders a gallery, DOCUMENT a list. */
@@ -65,6 +100,8 @@ export const ATTACHABLE = {
   Product: {
     read: "products:read",
     write: "products:update",
+    module: "products",
+    typeLabel: { en: "Product", ar: "منتج" },
     label: { en: "Documents", ar: "المستندات" },
     defaultKind: "DOCUMENT",
     mimes: ["application/pdf"],
@@ -75,6 +112,8 @@ export const ATTACHABLE = {
   ThirdParty: {
     read: "third-parties:read",
     write: "third-parties:update",
+    module: "third-parties",
+    typeLabel: { en: "Third party", ar: "جهة تعامل" },
     label: { en: "Documents", ar: "المستندات" },
     defaultKind: "DOCUMENT",
   },
@@ -86,6 +125,8 @@ export const ATTACHABLE = {
   Invoice: {
     read: "invoices:read",
     write: "invoices:update",
+    module: "invoices",
+    typeLabel: { en: "Invoice", ar: "فاتورة" },
     label: { en: "Documents", ar: "المستندات" },
     defaultKind: "DOCUMENT",
   },
@@ -94,6 +135,8 @@ export const ATTACHABLE = {
   Order: {
     read: "invoices:read",
     write: "invoices:update",
+    module: "invoices",
+    typeLabel: { en: "Order", ar: "طلب" },
     label: { en: "Documents", ar: "المستندات" },
     defaultKind: "DOCUMENT",
   },
@@ -102,6 +145,8 @@ export const ATTACHABLE = {
   Delivery: {
     read: "invoices:read",
     write: "invoices:update",
+    module: "invoices",
+    typeLabel: { en: "Delivery note", ar: "إذن تسليم" },
     label: { en: "Signed delivery note", ar: "إذن التسليم الموقع" },
     defaultKind: "DOCUMENT",
   },
@@ -110,6 +155,8 @@ export const ATTACHABLE = {
   Receipt: {
     read: "invoices:read",
     write: "invoices:update",
+    module: "invoices",
+    typeLabel: { en: "Goods receipt", ar: "إذن استلام" },
     label: { en: "Documents", ar: "المستندات" },
     defaultKind: "DOCUMENT",
   },
@@ -119,6 +166,8 @@ export const ATTACHABLE = {
   LandedCost: {
     read: "invoices:read",
     write: "invoices:update",
+    module: "invoices",
+    typeLabel: { en: "Landed cost", ar: "تكلفة استيراد" },
     label: { en: "Shipping documents", ar: "مستندات الشحن" },
     defaultKind: "DOCUMENT",
   },
@@ -132,6 +181,8 @@ export const ATTACHABLE = {
   BankAccount: {
     read: "banking:read",
     write: "banking:update",
+    module: "banking",
+    typeLabel: { en: "Account", ar: "حساب" },
     label: { en: "Documents", ar: "المستندات" },
     defaultKind: "DOCUMENT",
   },
@@ -140,6 +191,8 @@ export const ATTACHABLE = {
   Expense: {
     read: "expenses:manage",
     write: "expenses:manage",
+    module: "banking",
+    typeLabel: { en: "Expense", ar: "مصروف" },
     label: { en: "Receipt", ar: "الإيصال" },
     defaultKind: "DOCUMENT",
   },
@@ -147,6 +200,8 @@ export const ATTACHABLE = {
   AccountTransaction: {
     read: "banking:read",
     write: "banking:update",
+    module: "banking",
+    typeLabel: { en: "Account movement", ar: "حركة حساب" },
     label: { en: "Documents", ar: "المستندات" },
     defaultKind: "DOCUMENT",
   },
@@ -169,6 +224,8 @@ export const ATTACHABLE = {
   CreditEntry: {
     read: "banking:read",
     write: "banking:manual-entry",
+    module: "banking",
+    typeLabel: { en: "Credit entry", ar: "قيد آجل" },
     label: { en: "Documents", ar: "المستندات" },
     defaultKind: "DOCUMENT",
   },
@@ -176,6 +233,8 @@ export const ATTACHABLE = {
   PartySettlement: {
     read: "banking:read",
     write: "banking:settle",
+    module: "banking",
+    typeLabel: { en: "Party settlement", ar: "تسوية بين طرفين" },
     label: { en: "Signed agreement", ar: "الاتفاق الموقع" },
     defaultKind: "DOCUMENT",
   },
@@ -184,6 +243,8 @@ export const ATTACHABLE = {
   Loan: {
     read: "loans:manage",
     write: "loans:manage",
+    module: "banking",
+    typeLabel: { en: "Loan", ar: "قرض" },
     label: { en: "Agreement", ar: "العقد" },
     defaultKind: "DOCUMENT",
   },
@@ -191,6 +252,8 @@ export const ATTACHABLE = {
   Employee: {
     read: "salaries:manage",
     write: "salaries:manage",
+    module: "banking",
+    typeLabel: { en: "Employee", ar: "موظف" },
     label: { en: "Documents", ar: "المستندات" },
     defaultKind: "DOCUMENT",
   },
@@ -201,6 +264,8 @@ export const ATTACHABLE = {
   StockMovement: {
     read: "stock:read",
     write: "stock:adjust",
+    module: "products",
+    typeLabel: { en: "Stock movement", ar: "حركة مخزون" },
     label: { en: "Evidence", ar: "الإثبات" },
     defaultKind: "IMAGE",
   },
@@ -208,6 +273,8 @@ export const ATTACHABLE = {
   StockTransfer: {
     read: "stock:read",
     write: "stock:transfer",
+    module: "products",
+    typeLabel: { en: "Stock transfer", ar: "تحويل مخزون" },
     label: { en: "Signed transfer note", ar: "إذن النقل الموقع" },
     defaultKind: "DOCUMENT",
   },
@@ -229,4 +296,38 @@ export function isAttachable(value: string): value is AttachableType {
 
 export function attachableOf(type: AttachableType): Attachable {
   return ATTACHABLE[type];
+}
+
+/** The record types belonging to one module — the Documents module filter. */
+export function typesInModule(module: AttachmentModule): AttachableType[] {
+  return ATTACHABLE_TYPES.filter((type) => ATTACHABLE[type].module === module);
+}
+
+/**
+ * The record types a viewer may see files of, given their own permissions.
+ *
+ * This is what lets /documents exist WITHOUT a `documents:read` key. The header
+ * of this file explains why there is no such key: a file borrows the permission
+ * of the record it hangs off, and a grant that spanned every module would undo
+ * that in one checkbox. A cross-module LIST has the same problem in a sharper
+ * form — it is one query over sixteen entity types at once.
+ *
+ * The answer is to narrow the query to the types the reader is already allowed
+ * to read, and then let the reader see everything the narrowed query returns.
+ * That is sound for exactly the reason modules/attachments/rollup.ts documents:
+ * every row of one `entityType` shares one permission, so a per-TYPE check is a
+ * per-ROW check. Expense receipts are not hidden rows in someone's table, they
+ * are simply not in the `where` — no 403, no partial page, and nothing to leak
+ * through a total or a filter count.
+ *
+ * An empty result means an empty table, which is the same worst case the
+ * settings hub already accepts: a page that shows nothing, never a denial.
+ *
+ * Takes a predicate rather than a user so it stays client-safe and testable —
+ * pass `(key) => can(user, key)` on the server.
+ */
+export function visibleAttachableTypes(
+  can: (key: PermissionKey) => boolean,
+): AttachableType[] {
+  return ATTACHABLE_TYPES.filter((type) => can(ATTACHABLE[type].read));
 }

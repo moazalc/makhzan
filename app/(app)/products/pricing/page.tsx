@@ -42,7 +42,7 @@ export default async function PricingPage({
   const manufacturerId = one(sp.manufacturer) ?? "";
   const driftedOnly = one(sp.drifted) === "1";
 
-  const [baseCurrency, categories, manufacturers, rows] = await Promise.all([
+  const [baseCurrency, categories, manufacturers, candidates] = await Promise.all([
     getBaseCurrency(),
     listCategoryTree(),
     // The manufacturer filter is a dropdown, so it wants the whole list, not
@@ -118,7 +118,22 @@ export default async function PricingPage({
         </div>
       </form>
 
-      <RepriceTable rows={rows} locale={locale} baseCurrency={baseCurrency} showHint={false} />
+      {/* The cap is announced, not hidden. A screen that quietly shows the
+          first thousand parts of a longer list is a screen that lets someone
+          believe they have repriced a catalogue they have only seen a slice
+          of. */}
+      {candidates.truncated && (
+        <Banner tone="caution">
+          {t.truncated.replace("{n}", String(candidates.limit))}
+        </Banner>
+      )}
+
+      <RepriceTable
+        rows={candidates.rows}
+        locale={locale}
+        baseCurrency={baseCurrency}
+        showHint={false}
+      />
     </Page>
   );
 }

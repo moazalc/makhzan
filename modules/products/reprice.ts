@@ -297,6 +297,26 @@ export type RepriceScope = {
 };
 
 /**
+ * The most products one repricing screen will load.
+ *
+ * The screen cannot paginate — every row carries a margin the user may have
+ * typed, and Apply has to submit rows they never scrolled to, so a page of
+ * rows would silently drop the rest. That makes the query unbounded by design,
+ * which is fine at catalogue scale and not fine forever. So it is bounded here
+ * instead, and the page SAYS it was bounded rather than quietly serving a
+ * prefix of the catalogue as if it were all of it.
+ */
+export const MAX_REPRICE_CANDIDATES = 1000;
+
+export type RepriceCandidates = {
+  rows: RepriceRow[];
+  /** The cap was hit — the filter reaches more products than are shown. */
+  truncated: boolean;
+  /** The cap in force, so the page can name it in the warning. */
+  limit: number;
+};
+
+/**
  * The general screen: any selection of products, however filtered.
  *
  * This is the answer to "what about the parts that were not in this container?"
@@ -307,8 +327,16 @@ export type RepriceScope = {
  * Drift is computed per row rather than in SQL because it is Decimal arithmetic
  * against a per-product policy; the catalogue is thousands of rows, not
  * millions, so the honest filter costs less than the query that would avoid it.
+ *
+ * Capped at MAX_REPRICE_CANDIDATES. Note the cap applies to products SCANNED,
+ * not to rows returned: `driftedOnly` narrows after the Decimal comparison, so
+ * a truncated scan can return far fewer rows than the cap. That is why
+ * `truncated` is reported off the scan rather than off `rows.length` — the
+ * warning has to fire even when the visible list looks short.
  */
-export async function getRepriceCandidates(scope: RepriceScope = {}): Promise<RepriceRow[]> {
+export async function getRepriceCandidates(
+  scope: RepriceScope = {},
+): Promise<RepriceCandidates> {
   await enforce("products:read");
   const { defaults, baseCurrency } = await defaultsAndBase();
 
@@ -326,13 +354,23 @@ export async function getRepriceCandidates(scope: RepriceScope = {}): Promise<Re
     ];
   }
 
-  const products = await prisma.product.findMany({
+  // One over the cap, so hitting it is distinguishable from landing exactly on
+  // it — the difference between "there is more" and "that was all of it".
+  const scanned = await prisma.product.findMany({
     where,
     select: productSelect,
     orderBy: { ref: "asc" },
+    take: MAX_REPRICE_CANDIDATES + 1,
   });
+  const truncated = scanned.length > MAX_REPRICE_CANDIDATES;
+  const products = truncated ? scanned.slice(0, MAX_REPRICE_CANDIDATES) : scanned;
+
   const rows = products.map((p) => toRow(p, defaults, baseCurrency, null));
-  return scope.driftedOnly ? rows.filter((r) => r.drifted && r.skip == null) : rows;
+  return {
+    rows: scope.driftedOnly ? rows.filter((r) => r.drifted && r.skip == null) : rows,
+    truncated,
+    limit: MAX_REPRICE_CANDIDATES,
+  };
 }
 
 /**

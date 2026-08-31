@@ -500,8 +500,9 @@ describe("repricing", () => {
       // The safety net for forgetting to press apply.
       expect(await countPriceDrift()).toBe(1);
       const drifted = await getRepriceCandidates({ driftedOnly: true });
-      expect(drifted.map((r) => r.productId)).toEqual([product.id]);
-      expect(drifted[0].suggestedSellPrice).toBe("150"); // 115 x 1.30
+      expect(drifted.truncated).toBe(false);
+      expect(drifted.rows.map((r) => r.productId)).toEqual([product.id]);
+      expect(drifted.rows[0].suggestedSellPrice).toBe("150"); // 115 x 1.30
     });
 
     it("ignores a hand-priced product — being out of step is the point of the lock", async () => {

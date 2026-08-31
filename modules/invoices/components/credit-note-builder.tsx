@@ -12,6 +12,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  TABLE,
+  TABLE_FRAME,
+  TABLE_HEAD,
+  TD,
+  TH,
+  TR,
+} from "@/components/data-table/table-chrome";
 import { cn } from "@/lib/utils";
 import { createCreditNoteAction, type FormState } from "../actions";
 import type { CreditableRow } from "../service";
@@ -134,19 +142,19 @@ export function CreditNoteBuilder({
         <Textarea id="cn-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
 
-      <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/60 text-muted-foreground">
+      <div className={TABLE_FRAME}>
+        <table className={TABLE}>
+          <thead className={TABLE_HEAD}>
             <tr>
-              <th className="px-3 py-2 text-start font-medium">{t.cols.product}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.invoiced}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.credited}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.creditable}</th>
-              <th className="px-3 py-2 text-end font-medium">{t.cols.qty}</th>
+              <th className={TH}>{t.cols.product}</th>
+              <th className={cn(TH, "text-end")}>{t.cols.invoiced}</th>
+              <th className={cn(TH, "text-end")}>{t.cols.credited}</th>
+              <th className={cn(TH, "text-end")}>{t.cols.creditable}</th>
+              <th className={cn(TH, "text-end")}>{t.cols.qty}</th>
               {returnToStock && (
-                <th className="px-3 py-2 text-start font-medium">{t.cols.warehouse}</th>
+                <th className={TH}>{t.cols.warehouse}</th>
               )}
-              <th className="px-3 py-2 text-end font-medium">{t.cols.amount}</th>
+              <th className={cn(TH, "text-end")}>{t.cols.amount}</th>
             </tr>
           </thead>
           <tbody>
@@ -155,19 +163,19 @@ export function CreditNoteBuilder({
               const over = overFor(l);
               const spent = remaining <= 0;
               return (
-                <tr key={l.lineId} className={cn("border-t border-foreground/5", spent && "opacity-50")}>
-                  <td className="px-3 py-2">
+                <tr key={l.lineId} className={cn(TR, spent && "opacity-50")}>
+                  <td className={TD}>
                     {l.description}
                     <span className="ms-2 text-xs text-muted-foreground tabular-nums">
                       {formatMoney(l.unitPrice, currency, locale)}
                     </span>
                   </td>
-                  <td className="px-3 py-2 text-end tabular-nums">{Number(l.invoiced)}</td>
-                  <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
+                  <td className={cn(TD, "text-end tabular-nums")}>{Number(l.invoiced)}</td>
+                  <td className={cn(TD, "text-end tabular-nums text-muted-foreground")}>
                     {Number(l.credited)}
                   </td>
-                  <td className="px-3 py-2 text-end font-medium tabular-nums">{remaining}</td>
-                  <td className="px-3 py-2 text-end">
+                  <td className={cn(TD, "text-end font-medium tabular-nums")}>{remaining}</td>
+                  <td className={cn(TD, "text-end")}>
                     <Input
                       inputMode="decimal"
                       autoComplete="off"
@@ -180,7 +188,7 @@ export function CreditNoteBuilder({
                     {over && <p className="pt-1 text-xs text-destructive">{t.overCredit}</p>}
                   </td>
                   {returnToStock && (
-                    <td className="px-3 py-2">
+                    <td className={TD}>
                       {l.productId ? (
                         <Select
                           disabled={spent || !num(qty[l.lineId])}
@@ -201,19 +209,19 @@ export function CreditNoteBuilder({
                       )}
                     </td>
                   )}
-                  <td className="px-3 py-2 text-end tabular-nums">
+                  <td className={cn(TD, "text-end tabular-nums")}>
                     {formatMoney(lineTotal(l), currency, locale)}
                   </td>
                 </tr>
               );
             })}
           </tbody>
-          <tfoot className="border-t border-foreground/10 bg-muted/30">
+          <tfoot className="border-t-2 border-border bg-muted/40">
             <tr>
-              <td className="px-3 py-2 font-medium" colSpan={returnToStock ? 6 : 5}>
+              <td className={cn(TD, "font-medium")} colSpan={returnToStock ? 6 : 5}>
                 {t.total}
               </td>
-              <td className="px-3 py-2 text-end font-semibold tabular-nums">
+              <td className={cn(TD, "text-end font-semibold tabular-nums")}>
                 {formatMoney(total, currency, locale)}
               </td>
             </tr>

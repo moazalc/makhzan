@@ -83,8 +83,14 @@ model Attachment {
 
   createdAt DateTime @default(now())
 
-  // The only read the app performs: one record's files, newest last (upload
-  // order is meaningful for photos of a shipment).
+  // One record's files, newest last (upload order is meaningful for photos of a
+  // shipment) — the read every Attachments card performs.
   @@index([entityType, entityId, createdAt])
   @@index([uploadedById])
+  // The Documents list (/documents): every file in the app, newest first,
+  // narrowed by a SET of entity types rather than one. The index above leads on
+  // entityType, so it serves the narrowing but cannot also order a result that
+  // spans several types — Postgres would sort the whole matched set. This one
+  // is the ordering, and it is what keeps page 1 cheap once the table is big.
+  @@index([createdAt])
 }

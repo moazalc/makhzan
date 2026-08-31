@@ -855,6 +855,11 @@ const en = {
       shipmentSubtitle: "What this shipment brought in, and what it should now sell for.",
       empty: "Nothing has been received against this invoice yet.",
       noCandidates: "No products match.",
+      // Fires when the filter reaches more products than one screen will
+      // load. It has to name the cap AND the remedy: a truncated list that
+      // only says "too many" leaves the user with no next move.
+      truncated:
+        "Showing the first {n} products. Narrow the filter — by category, manufacturer, or out-of-step only — to reach the rest.",
       apply: "Apply prices",
       applyAll: "Set every row",
       applied: "{n} product(s) repriced.",
@@ -2767,6 +2772,32 @@ const en = {
         PAID: "Paid",
         CANCELLED: "Cancelled",
       },
+    },
+  },
+  documents: {
+    title: "Documents",
+    subtitle:
+      "Every file uploaded anywhere in the app — receipts, contracts, customs papers, signed notes — with the record it was filed against.",
+    // The count and the bytes for the CURRENT filter, so narrowing to one
+    // module answers "how much paper is this costing us" without a report.
+    summary: "{count} files · {size}",
+    summaryOne: "1 file · {size}",
+    // A file whose record has been deleted. The pair is not a foreign key, so
+    // its rows outlive their parent — this list is the only place one shows up.
+    orphan: "Record deleted",
+    open: "Open file",
+    columns: {
+      file: "File",
+      kind: "Kind",
+      entity: "Attached to",
+      module: "Module",
+      size: "Size",
+      uploadedBy: "Uploaded by",
+      at: "Uploaded",
+    },
+    kind: {
+      IMAGE: "Photo",
+      DOCUMENT: "Document",
     },
   },
   attachments: {

@@ -1,6 +1,6 @@
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { DataTable } from "@/components/data-table/data-table";
+import { StaticTable } from "@/components/data-table/static-table";
 import { Page, PageHeader } from "@/components/layout/page";
 import { getExpenseCategories } from "@/modules/banking/queries";
 import { categoryColumns } from "@/modules/banking/category-columns";
@@ -16,7 +16,8 @@ export default async function ExpenseCategoriesPage() {
   const canManage = can(user, "expenses:manage");
 
   const locale = await getLocale();
-  const t = (await getDictionary(locale)).banking.expense.categories;
+  const dict = await getDictionary(locale);
+  const t = dict.banking.expense.categories;
 
   return (
     <Page>
@@ -28,15 +29,14 @@ export default async function ExpenseCategoriesPage() {
         }
       />
 
-      <DataTable
+      {/* StaticTable, not DataTable: `getExpenseCategories` returns the whole
+          list in one go, so a pager over it would be dead chrome and its search
+          box would round-trip to the server for rows already on the page. */}
+      <StaticTable
         columns={categoryColumns}
         rows={rows}
-        total={rows.length}
-        page={1}
-        pageSize={rows.length || 1}
-        sort={null}
-        searchValue=""
         getRowId={(row) => row.id}
+        emptyLabel={dict.dataTable.empty}
       />
     </Page>
   );

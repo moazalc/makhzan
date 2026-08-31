@@ -15,6 +15,17 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  TABLE,
+  TABLE_FRAME,
+  TABLE_HEAD,
+  TD,
+  TD_EMPTY,
+  TH,
+  TR,
+} from "@/components/data-table/table-chrome";
+import { DataTablePagination } from "@/components/data-table/data-table-pagination";
+import { DEFAULT_PAGE_SIZES, pageCount as computePageCount } from "@/lib/list-params";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/lib/i18n/config";
@@ -145,6 +156,28 @@ export function RepriceTable({
     );
   }, [rows, q]);
 
+  // Paging is a RENDERING WINDOW, nothing more — the whole set stays in `rows`
+  // and every draft stays in `draft`. That is what makes it safe here where URL
+  // paging is not: turning the page changes which rows are on screen and
+  // nothing else, so a margin typed on page 1 is still typed, still submitted
+  // by Apply, and still exported. "Set every row" likewise keeps reaching rows
+  // the user has never looked at, which is the whole point of that box.
+  //
+  // 50 rather than the app's usual 20: this is a batch-editing screen, and the
+  // work is "set a margin down a column", which wants a longer column.
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const pageCount = computePageCount(visible.length, pageSize);
+
+  // A search that shortens the list can strand the reader on a page that no
+  // longer exists. Clamped during render rather than in an effect, so the table
+  // never paints an empty page first.
+  const currentPage = Math.min(page, pageCount);
+  const paged = useMemo(
+    () => visible.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    [visible, currentPage, pageSize],
+  );
+
   // Rows that can't be repriced are shown, not hidden: "why didn't this one
   // change?" is a question the screen should answer on its face.
   //
@@ -271,7 +304,10 @@ export function RepriceTable({
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(1);
+            }}
             placeholder={t.searchPlaceholder}
             className="ps-9"
             autoComplete="off"
@@ -323,50 +359,54 @@ export function RepriceTable({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-lg ring-1 ring-foreground/10">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/80 text-muted-foreground">
+      {/* Same chrome as DataTable/StaticTable. This table is hand-rolled
+          because its cells are live inputs and its search filters in memory —
+          but there is no reason for it to LOOK like a different app, and it did
+          (14px rows, no banding) until it was pointed at table-chrome. */}
+      <div className={TABLE_FRAME}>
+        <table className={TABLE}>
+          <thead className={TABLE_HEAD}>
             <tr>
-              <th className="px-3 py-2 text-start font-medium">{pc.ref}</th>
-              <th className="px-3 py-2 text-start font-medium">{t.columns.product}</th>
-              <th className="px-3 py-2 text-start font-medium">{pc.alternativeNumber}</th>
-              <th className="px-3 py-2 text-start font-medium">{pc.oemNumber}</th>
-              <th className="px-3 py-2 text-start font-medium">{t.columns.manufacturer}</th>
+              <th className={TH}>{pc.ref}</th>
+              <th className={TH}>{t.columns.product}</th>
+              <th className={TH}>{pc.alternativeNumber}</th>
+              <th className={TH}>{pc.oemNumber}</th>
+              <th className={TH}>{t.columns.manufacturer}</th>
               {showShipmentCosts && (
                 <>
-                  <th className="px-3 py-2 text-end font-medium">{t.columns.quantity}</th>
+                  <th className={cn(TH, "text-end")}>{t.columns.quantity}</th>
                   {/* The purchase price is the only column NOT in base — it is
                       what the vendor invoiced, in the currency they invoiced it
                       in. Every heading carries its code, because a table mixing
                       dollars and dinars silently is how a $23 part reads as
                       "207" and nobody trusts the screen again. */}
-                  <th className="px-3 py-2 text-end font-medium">
+                  <th className={cn(TH, "text-end")}>
                     <ColHeader label={t.columns.purchasePrice} currency={purchaseCurrency} />
                   </th>
-                  <th className="px-3 py-2 text-end font-medium">
+                  <th className={cn(TH, "text-end")}>
                     <ColHeader label={t.columns.landedCost} currency={baseCurrency} />
                   </th>
                 </>
               )}
-              <th className="px-3 py-2 text-end font-medium">
+              <th className={cn(TH, "text-end")}>
                 <ColHeader label={t.columns.averageCost} currency={baseCurrency} />
               </th>
-              <th className="px-3 py-2 text-end font-medium">
+              <th className={cn(TH, "text-end")}>
                 {t.columns.margin} · {t.columns.bulk}
               </th>
-              <th className="px-3 py-2 text-end font-medium">
+              <th className={cn(TH, "text-end")}>
                 {t.columns.margin} · {t.columns.retail}
               </th>
-              <th className="px-3 py-2 text-end font-medium">
+              <th className={cn(TH, "text-end")}>
                 <ColHeader label={t.columns.bulkPrice} currency={baseCurrency} />
               </th>
-              <th className="px-3 py-2 text-end font-medium">
+              <th className={cn(TH, "text-end")}>
                 <ColHeader label={t.columns.retailPrice} currency={baseCurrency} />
               </th>
             </tr>
           </thead>
           <tbody>
-            {visible.map((row) => {
+            {paged.map((row) => {
               const d = draft[row.productId] ?? seed(row);
               const disabled = row.skip != null;
 
@@ -374,15 +414,17 @@ export function RepriceTable({
                 <tr
                   key={row.productId}
                   className={cn(
-                    "border-t border-foreground/5",
+                    TR,
                     disabled && "bg-muted/30 text-muted-foreground",
                     // Out of step with its own policy — the row that is the
-                    // reason to be on this screen at all.
-                    !disabled && row.drifted && "bg-warning/5",
+                    // reason to be on this screen at all. Deeper than the /5 it
+                    // was: `.data-grid` now bands every other row in muted, and
+                    // a 5% warning tint disappeared against it.
+                    !disabled && row.drifted && "bg-warning/15",
                   )}
                 >
-                  <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{row.ref}</td>
-                  <td className="px-3 py-2">
+                  <td className={cn(TD, "font-mono text-xs text-muted-foreground")}>{row.ref}</td>
+                  <td className={TD}>
                     {/* The ⚠ sits with the NAME rather than out by the greyed
                         boxes: the reader's eye lands on the row at its left
                         edge, and that is where the row has to explain why the
@@ -398,20 +440,20 @@ export function RepriceTable({
                       )}
                     </span>
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                  <td className={cn(TD, "font-mono text-xs text-muted-foreground")}>
                     {row.alternativeNumber ?? "—"}
                   </td>
-                  <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+                  <td className={cn(TD, "font-mono text-xs text-muted-foreground")}>
                     {row.oemNumber ?? "—"}
                   </td>
-                  <td className="px-3 py-2 text-muted-foreground">{brand(row)}</td>
+                  <td className={cn(TD, "text-muted-foreground")}>{brand(row)}</td>
 
                   {showShipmentCosts && (
                     <>
-                      <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
+                      <td className={cn(TD, "text-end tabular-nums text-muted-foreground")}>
                         {row.receivedQuantity ?? "—"}
                       </td>
-                      <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
+                      <td className={cn(TD, "text-end tabular-nums text-muted-foreground")}>
                         {row.purchaseUnitPrice == null
                           ? "—"
                           : formatMoney(
@@ -420,15 +462,15 @@ export function RepriceTable({
                               locale,
                             )}
                       </td>
-                      <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">
+                      <td className={cn(TD, "text-end tabular-nums text-muted-foreground")}>
                         {money(row.landedUnitCost)}
                       </td>
                     </>
                   )}
 
-                  <td className="px-3 py-2 text-end tabular-nums">{money(row.costPriceBase)}</td>
+                  <td className={cn(TD, "text-end tabular-nums")}>{money(row.costPriceBase)}</td>
 
-                  <td className="px-3 py-2 text-end">
+                  <td className={cn(TD, "text-end")}>
                     <NumberCell
                       value={d.bulkMargin}
                       disabled={disabled}
@@ -436,7 +478,7 @@ export function RepriceTable({
                       onChange={(v) => setMargin(row, "bulk", v)}
                     />
                   </td>
-                  <td className="px-3 py-2 text-end">
+                  <td className={cn(TD, "text-end")}>
                     <NumberCell
                       value={d.retailMargin}
                       disabled={disabled}
@@ -448,7 +490,7 @@ export function RepriceTable({
                   {/* The price boxes carry the CURRENT price underneath, so the
                       column can be edited directly without losing sight of what
                       it is replacing. */}
-                  <td className="px-3 py-2 text-end">
+                  <td className={cn(TD, "text-end")}>
                     <NumberCell
                       value={d.bulkPrice}
                       disabled={disabled}
@@ -457,7 +499,7 @@ export function RepriceTable({
                       onChange={(v) => setPrice(row, "bulk", v)}
                     />
                   </td>
-                  <td className="px-3 py-2 text-end">
+                  <td className={cn(TD, "text-end")}>
                     <NumberCell
                       value={d.retailPrice}
                       disabled={disabled}
@@ -469,9 +511,9 @@ export function RepriceTable({
                 </tr>
               );
             })}
-            {visible.length === 0 && (
+            {paged.length === 0 && (
               <tr>
-                <td colSpan={columnCount} className="px-3 py-8 text-center text-muted-foreground">
+                <td colSpan={columnCount} className={TD_EMPTY}>
                   {t.noCandidates}
                 </td>
               </tr>
@@ -479,6 +521,27 @@ export function RepriceTable({
           </tbody>
         </table>
       </div>
+
+      {/* Controlled: the page number lives in state, not the URL. See the
+          `onChange` note on DataTablePagination. Same chrome as every other
+          list in the app, so the screen pages the way the rest of it does. */}
+      <DataTablePagination
+        page={currentPage}
+        pageCount={pageCount}
+        pageSize={pageSize}
+        total={visible.length}
+        pageSizeOptions={[...DEFAULT_PAGE_SIZES]}
+        labels={{
+          rowsPerPage: dict.dataTable.rowsPerPage,
+          of: dict.dataTable.of,
+          previous: dict.dataTable.previous,
+          next: dict.dataTable.next,
+        }}
+        onChange={(next) => {
+          setPage(next.page);
+          setPageSize(next.pageSize);
+        }}
+      />
     </form>
   );
 }
