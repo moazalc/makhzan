@@ -5,6 +5,7 @@ import { getTheme } from "@/lib/theme/theme";
 import { getSidebarState } from "@/lib/nav/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { Sidebar } from "@/components/layout/sidebar";
+import { BottomNav } from "@/components/layout/bottom-nav";
 import { NavProvider } from "@/components/layout/nav-state";
 import { Palette } from "@/components/palette/palette";
 import { getBrandingPaths, getOrganizationName } from "@/modules/organization/service";
@@ -71,8 +72,23 @@ export default async function AppLayout({
             />
             <div className="flex min-h-0 flex-1 overflow-hidden">
               <Sidebar access={access} />
-              <main className="flex-1 overflow-auto p-4 sm:p-6">{children}</main>
+              {/* `min-w-0` is load-bearing, not defensive: a flex child's
+                  automatic minimum size is its content's, so without it a wide
+                  table would set `main`'s width and scroll the whole document
+                  sideways instead of scrolling inside its own frame. */}
+              <main className="min-w-0 flex-1 overflow-auto p-4 sm:p-6">
+                {children}
+                {/* Clears the fixed phone tab bar, which would otherwise cover
+                    the last row of every page. A spacer rather than padding on
+                    `main`: `sm:p-6` sits in a media query and would win over a
+                    base `pb-*`, leaving the 640–768px band overlapped. */}
+                <div
+                  aria-hidden
+                  className="h-[calc(3.5rem+env(safe-area-inset-bottom))] md:hidden"
+                />
+              </main>
             </div>
+            <BottomNav access={access} />
           </div>
         </NavProvider>
       </Palette>

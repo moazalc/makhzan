@@ -34,6 +34,10 @@ function useModifierLabel(): string {
  * Two presentations of the same trigger: a labelled field on desktop, a plain
  * icon once the header runs out of room. Rendered by CSS rather than a media
  * query so the right one is correct during SSR.
+ *
+ * The field costs ~187px and appears at `lg`, not `md`: at 768px the six
+ * module links beside it already use most of the row, and the two together
+ * overflowed the header by ~256px.
  */
 export function SearchTrigger() {
   const dict = useDict();
@@ -47,7 +51,7 @@ export function SearchTrigger() {
         variant="outline"
         onClick={query.toggle}
         aria-label={label}
-        className="relative hidden h-7 w-44 justify-start gap-2 pe-14 ps-2.5 text-sm font-normal text-muted-foreground shadow-none md:inline-flex lg:w-56"
+        className="relative hidden h-7 w-44 shrink-0 justify-start gap-2 pe-14 ps-2.5 text-sm font-normal text-muted-foreground shadow-none lg:inline-flex xl:w-56"
       >
         <Search className="size-4 shrink-0" aria-hidden />
         <span className="truncate">{label}</span>
@@ -64,7 +68,7 @@ export function SearchTrigger() {
         size="icon-sm"
         onClick={query.toggle}
         aria-label={label}
-        className="md:hidden"
+        className="lg:hidden"
       >
         <Search className="size-4" aria-hidden />
       </Button>

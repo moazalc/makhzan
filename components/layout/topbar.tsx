@@ -73,9 +73,12 @@ export function Topbar({
         </>
       )}
 
+      {/* `min-w-0` so a long organization name yields to the controls beside
+          it instead of setting the header's minimum width and pushing the row
+          past the viewport. */}
       <Link
         href="/"
-        className="me-3 flex items-center gap-2 text-lg font-semibold tracking-tight"
+        className="me-1 flex min-w-0 shrink items-center gap-2 text-lg font-semibold tracking-tight md:me-3"
       >
         {/* The company's logo when it has one, the app's own mark otherwise —
             a self-hosted ERP that still says "Makhzan" in the corner reads to
@@ -88,24 +91,32 @@ export function Topbar({
           <img
             src={`/api/files/org/logo?v=${encodeURIComponent(branding.logoPath)}`}
             alt=""
-            className="h-7 w-auto max-w-[7rem] object-contain"
+            className="h-7 w-auto max-w-[7rem] shrink-0 object-contain"
           />
         ) : (
           <span
             aria-hidden
-            className="grid size-6 place-items-center rounded-md bg-primary text-primary-foreground"
+            className="grid size-6 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground"
           >
             <Package className="size-4" />
           </span>
         )}
         {/* Resolved here rather than on the server: the locale is a cookie the
             toggle above flips, and this way the name switches script with it. */}
-        <span className={cn(branding?.logoPath && "sr-only sm:not-sr-only")}>
+        <span
+          className={cn(
+            "truncate",
+            branding?.logoPath && "sr-only sm:not-sr-only",
+          )}
+        >
           {orgName(branding ?? null, locale) ?? dict.common.appName}
         </span>
       </Link>
 
-      <nav className="flex items-center gap-1">
+      {/* Desktop only. Below `md` these six links are the phone tab bar
+          (components/layout/bottom-nav) — inline they measured ~276px of
+          unshrinkable content, which is most of a 375px viewport. */}
+      <nav className="hidden items-center gap-1 md:flex">
         {items.map((m) => {
           const Icon = m.icon;
           const active = m.id === activeId;
@@ -114,12 +125,17 @@ export function Topbar({
               key={m.id}
               href={m.href}
               className={cn(
-                "flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                "flex shrink-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground xl:px-3",
                 active && "bg-muted text-foreground",
               )}
             >
-              <Icon className="size-4" />
-              <span className="hidden sm:inline">{m.label[locale]}</span>
+              <Icon className="size-4 shrink-0" />
+              {/* `sr-only` rather than `hidden`: an icon-only link still needs
+                  an accessible name, and `hidden` (display:none) takes the
+                  label away from screen readers too. Words return at `xl` —
+                  six labelled links plus the search field measure ~1105px, so
+                  anything earlier put the header into horizontal scroll. */}
+              <span className="sr-only xl:not-sr-only">{m.label[locale]}</span>
             </Link>
           );
         })}
@@ -128,7 +144,7 @@ export function Topbar({
       {/* gap-1, not gap-2: at wider spacing these read as loose buttons rather
           than one cluster. The search field leads — it is the one control here
           people reach for by eye rather than by habit. */}
-      <div className="ms-auto flex items-center gap-1">
+      <div className="ms-auto flex shrink-0 items-center gap-1">
         <SearchTrigger />
         <ThemeToggle theme={theme} />
         <LanguageToggle />

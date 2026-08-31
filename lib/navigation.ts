@@ -189,3 +189,57 @@ function scorePage(
   const matches = pathname === path || pathname.startsWith(path + "/");
   return matches ? path.length + 1 : 0;
 }
+
+/* -------------------------------------------------------------------------
+   Phone navigation
+   ------------------------------------------------------------------------- */
+
+/** Modules the phone tab bar shows before it starts folding into "More". */
+export const MOBILE_TAB_SLOTS = 4;
+
+/**
+ * Tab-bar order for phones, by module id.
+ *
+ * Deliberately NOT the registry order above. The topbar can afford to be a
+ * neutral list; a tab bar has four slots and has to spend them on the modules
+ * someone opens standing in a warehouse. So invoices moves up — it is the
+ * module this app exists for — third parties moves down, because a customer is
+ * almost always reached from the document you are already looking at rather
+ * than from the nav, and settings stays last for the reason it is last in the
+ * registry: it is administration, not daily work.
+ *
+ * Ids missing from this list fall in behind it in registry order, so adding a
+ * module doesn't require editing this array — it just won't get a tab until
+ * someone decides it deserves one.
+ */
+const MOBILE_ORDER = ["dashboard", "invoices", "products", "banking"];
+
+/**
+ * The phone tab bar, split into the modules that get their own tab and the
+ * ones that live behind "More". Both lists are already permission-filtered:
+ * `can` is the same predicate the topbar and sidebar use.
+ *
+ * When the user can see few enough modules to fit, `overflow` comes back empty
+ * and the caller renders no "More" tab — a bar with one item behind a menu is
+ * worse than a bar with five items.
+ */
+export function mobileNav(can: (key: string) => boolean = () => true) {
+  const visible = visibleModules(can);
+  const ranked = [...visible].sort((a, b) => rankMobile(a.id) - rankMobile(b.id));
+
+  // Everything fits: spend the "More" slot on a real module instead.
+  if (ranked.length <= MOBILE_TAB_SLOTS + 1) {
+    return { tabs: ranked, overflow: [] as typeof ranked };
+  }
+  return {
+    tabs: ranked.slice(0, MOBILE_TAB_SLOTS),
+    overflow: ranked.slice(MOBILE_TAB_SLOTS),
+  };
+}
+
+function rankMobile(id: string): number {
+  const i = MOBILE_ORDER.indexOf(id);
+  // Unlisted modules sort after every listed one, keeping registry order among
+  // themselves (`sort` is stable, so their relative order is preserved).
+  return i === -1 ? MOBILE_ORDER.length : i;
+}

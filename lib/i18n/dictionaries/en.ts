@@ -33,6 +33,9 @@ const en = {
     archiveBody:
       "It stays on past documents and in reports, but is hidden from lists and can no longer be picked for new ones. You can restore it later.",
     menu: "Menu",
+    // The phone tab bar's landmark name, and the title over the "More" sheet
+    // that holds the modules which did not fit a tab.
+    modules: "Modules",
     // Shared tab names. The Documents tab is deliberately called the same thing
     // on every page that has one — the registry in lib/attachments/entities.ts
     // names each entity's files precisely ("Photos", "Receipt", "Shipping
