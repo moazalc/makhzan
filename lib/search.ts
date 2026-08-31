@@ -1,3 +1,4 @@
+import { foldDigits } from "./dupe-keys";
 // Shared free-text search for list views. Every list turns the URL's `?q=` into
 // a Prisma `where` fragment through this, so the matching rules are identical
 // everywhere instead of being re-hand-rolled per module.
@@ -82,7 +83,20 @@ export const MIN_PHONE_DIGITS = 4;
  * callers compare them end-first. The front of a number says which country and
  * network you dialled through; the back says who you reached.
  */
-export const phoneDigits = (s: string) => s.replace(/\D/g, "").replace(/^0+/, "");
+export const phoneDigits = (s: string) =>
+  foldDigits(s).replace(/\D/g, "").replace(/^0+/, "");
+
+// The same fold, for the half of the comparison that happens in SQL. The
+// STORED number has to be folded too: a phone typed on an Arabic keyboard
+// normalises to '' under a bare '[^0-9]' strip and is then excluded by the
+// `d <> ''` guard, so it can never be found by number no matter what is typed
+// into the search box.
+//
+// Two strings rather than a SQL fragment so callers can pass them as ordinary
+// bind parameters — `translate(col, ${FROM}, ${TO})` — with no raw
+// interpolation anywhere near a query.
+export const ARABIC_DIGITS_FROM = "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹";
+export const ARABIC_DIGITS_TO = "01234567890123456789";
 
 /**
  * The words in a query that are worth resolving as phone numbers, with their
@@ -94,7 +108,14 @@ export const phoneDigits = (s: string) => s.replace(/\D/g, "").replace(/^0+/, ""
  */
 export function phoneSearchTerms(q: string | undefined): { term: string; digits: string }[] {
   return tokenize(q ?? "")
-    .filter((t) => PHONE_TERM.test(t))
-    .map((term) => ({ term, digits: phoneDigits(term) }))
+    // Folded BEFORE the shape test, not after. `PHONE_TERM` uses `\d`, which is
+    // ASCII-only, so `٠٩١٢٣٤٥٦٧٨` would not look like a number at all and would
+    // be searched for as a NAME — a failure one layer earlier than the digit
+    // strip, and invisible behind it.
+    .map((term) => ({ term, folded: foldDigits(term) }))
+    .filter((t) => PHONE_TERM.test(t.folded))
+    // `term` stays the word AS TYPED: callers key their result maps by it and
+    // match those keys back against the original query.
+    .map(({ term, folded }) => ({ term, digits: phoneDigits(folded) }))
     .filter((t) => t.digits.length >= MIN_PHONE_DIGITS);
 }

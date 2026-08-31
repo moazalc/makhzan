@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { DuplicateWarning } from "@/components/ui/duplicate-warning";
 import Link from "next/link";
 import type { ThirdParty } from "@/lib/generated/prisma/client";
 import { useDict } from "@/components/providers/i18n-provider";
@@ -57,6 +58,25 @@ export function ThirdPartyForm({
   return (
     <form action={formAction} className="space-y-6">
       <FormError>{formError}</FormError>
+
+      {/* Above the fields, not down by the Save button: it is the answer to the
+          submit that just happened, and the person's eye is at the top of the
+          form after a failed save. Its "Save anyway" button carries
+          `confirmDuplicate` itself, so the ordinary Save below stays the safe
+          one — pressing it again re-asks rather than forcing the create. */}
+      {state.duplicates && (
+        <DuplicateWarning
+          matches={state.duplicates.map((d) => ({
+            id: d.id,
+            ref: d.code,
+            label: d.name,
+            status: d.status,
+            matchedOn: d.matchedOn,
+          }))}
+          hrefFor={(id) => `/third-parties/${id}`}
+          pending={pending}
+        />
+      )}
 
       <FormSection title={t.sections.identity}>
         <div className="space-y-3">

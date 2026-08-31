@@ -3,7 +3,7 @@ import { prisma, resetDb } from "./helpers/db";
 import { asSuperAdmin } from "./helpers/auth";
 import { listProducts } from "@/modules/products/service";
 import { listThirdParties } from "@/modules/third-parties/service";
-import { searchWhere, tokenize, matchesSearch } from "@/lib/search";
+import { phoneDigits, searchWhere, tokenize, matchesSearch } from "@/lib/search";
 
 // ---------------------------------------------------------------------------
 // The list search bar. Two real bugs it used to have:
@@ -114,6 +114,59 @@ describe("list search", () => {
     expect((await listThirdParties({ ...params, q: "النور بنغازي" })).total).toBe(0);
   });
 
+  // -------------------------------------------------------------------------
+  // Arabic-Indic numerals. An Arabic keyboard produces ٠-٩ (and some produce
+  // the Extended ۰-۹), and a phone number is the one field where that reaches
+  // the database as data rather than as a label — nothing downstream ever
+  // re-reads it as a number.
+  //
+  // Three separate places used to drop them, and each one alone is enough to
+  // make the search silently answer "no such customer":
+  //
+  //   1. PHONE_TERM (`\d`, ASCII only) — the query word is not even recognised
+  //      as a number, so it is searched for as a NAME.
+  //   2. phoneDigits (`\D`) — strips them instead of converting, leaving "".
+  //   3. The stored side, normalised in SQL with '[^0-9]' — a number typed in
+  //      Arabic-Indic digits normalises to '' and is excluded by `d <> ''`.
+  //
+  // Silent in every direction: no error, no empty-state hint, just a customer
+  // who "is not in the system".
+  // -------------------------------------------------------------------------
+
+  it("finds an ASCII-stored number searched for in Arabic-Indic numerals", async () => {
+    await prisma.thirdParty.create({
+      data: {
+        code: "C0010",
+        kind: "COMPANY",
+        isCustomer: true,
+        name: "شركة الفجر",
+        phone: "0912345678",
+      },
+    });
+
+    expect((await listThirdParties({ ...params, q: "٠٩١٢٣٤٥٦٧٨" })).total).toBe(1);
+    // Extended Arabic-Indic, the other keyboard.
+    expect((await listThirdParties({ ...params, q: "۰۹۱۲۳۴۵۶۷۸" })).total).toBe(1);
+    // Still exact: a different number is still a different person.
+    expect((await listThirdParties({ ...params, q: "٠٩١٢٣٤٥٦٧٩" })).total).toBe(0);
+  });
+
+  it("finds a number STORED in Arabic-Indic numerals", async () => {
+    await prisma.thirdParty.create({
+      data: {
+        code: "C0011",
+        kind: "COMPANY",
+        isCustomer: true,
+        name: "شركة الأمل",
+        phone: "٠٩١٢٣٤٥٦٧٨",
+      },
+    });
+
+    expect((await listThirdParties({ ...params, q: "0912345678" })).total).toBe(1);
+    expect((await listThirdParties({ ...params, q: "٠٩١٢٣٤٥٦٧٨" })).total).toBe(1);
+    expect((await listThirdParties({ ...params, q: "0912345679" })).total).toBe(0);
+  });
+
   it("finds a number however either side punctuates it", async () => {
     await prisma.thirdParty.create({
       data: {
@@ -185,5 +238,31 @@ describe("search helpers", () => {
     expect(matchesSearch("7bro مساعد", "فلتر هواء", "7BRO")).toBe(false);
     expect(matchesSearch("", "anything")).toBe(true);
     expect(matchesSearch("x", null, undefined)).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// `phoneDigits` on its own. It is exported, and `phoneSearchTerms` now hands it
+// an already-folded word — so its own fold is unreachable from the only caller
+// in the tree and nothing above would notice if it were removed. Pinned here
+// because the export is what a future caller will reach for, and it should be
+// correct for raw user input rather than only for pre-folded input.
+// ---------------------------------------------------------------------------
+
+describe("phoneDigits", () => {
+  it("converts Arabic-Indic digits rather than stripping them", () => {
+    expect(phoneDigits("٠٩١٢٣٤٥٦٧٨")).toBe("912345678");
+    expect(phoneDigits("۰۹۱۲۳۴۵۶۷۸")).toBe("912345678");
+  });
+
+  it("still drops separators and the leading trunk zero", () => {
+    expect(phoneDigits("+218 91-234 5678")).toBe("218912345678");
+    expect(phoneDigits("091-234 5678")).toBe("912345678");
+  });
+
+  it("mixes the two scripts in one number", () => {
+    // Half-typed on one keyboard, half on the other. Rare, but it is the case
+    // that proves the conversion is per-character rather than all-or-nothing.
+    expect(phoneDigits("09١٢345678")).toBe("912345678");
   });
 });

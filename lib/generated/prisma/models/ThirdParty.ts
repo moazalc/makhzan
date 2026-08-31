@@ -107,6 +107,7 @@ export type ThirdPartyCountAggregateOutputType = {
   currency: number
   notePublic: number
   notePrivate: number
+  dupeKeys: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -196,6 +197,7 @@ export type ThirdPartyCountAggregateInputType = {
   currency?: true
   notePublic?: true
   notePrivate?: true
+  dupeKeys?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -298,6 +300,7 @@ export type ThirdPartyGroupByOutputType = {
   currency: $Enums.Currency | null
   notePublic: string | null
   notePrivate: string | null
+  dupeKeys: string[]
   createdAt: Date
   updatedAt: Date
   _count: ThirdPartyCountAggregateOutputType | null
@@ -348,6 +351,7 @@ export type ThirdPartyWhereInput = {
   currency?: Prisma.EnumCurrencyNullableFilter<"ThirdParty"> | $Enums.Currency | null
   notePublic?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
   notePrivate?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
+  dupeKeys?: Prisma.StringNullableListFilter<"ThirdParty">
   createdAt?: Prisma.DateTimeFilter<"ThirdParty"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"ThirdParty"> | Date | string
   bankTransactions?: Prisma.AccountTransactionListRelationFilter
@@ -385,6 +389,7 @@ export type ThirdPartyOrderByWithRelationInput = {
   currency?: Prisma.SortOrderInput | Prisma.SortOrder
   notePublic?: Prisma.SortOrderInput | Prisma.SortOrder
   notePrivate?: Prisma.SortOrderInput | Prisma.SortOrder
+  dupeKeys?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   bankTransactions?: Prisma.AccountTransactionOrderByRelationAggregateInput
@@ -425,6 +430,7 @@ export type ThirdPartyWhereUniqueInput = Prisma.AtLeast<{
   currency?: Prisma.EnumCurrencyNullableFilter<"ThirdParty"> | $Enums.Currency | null
   notePublic?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
   notePrivate?: Prisma.StringNullableFilter<"ThirdParty"> | string | null
+  dupeKeys?: Prisma.StringNullableListFilter<"ThirdParty">
   createdAt?: Prisma.DateTimeFilter<"ThirdParty"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"ThirdParty"> | Date | string
   bankTransactions?: Prisma.AccountTransactionListRelationFilter
@@ -462,6 +468,7 @@ export type ThirdPartyOrderByWithAggregationInput = {
   currency?: Prisma.SortOrderInput | Prisma.SortOrder
   notePublic?: Prisma.SortOrderInput | Prisma.SortOrder
   notePrivate?: Prisma.SortOrderInput | Prisma.SortOrder
+  dupeKeys?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.ThirdPartyCountOrderByAggregateInput
@@ -497,6 +504,7 @@ export type ThirdPartyScalarWhereWithAggregatesInput = {
   currency?: Prisma.EnumCurrencyNullableWithAggregatesFilter<"ThirdParty"> | $Enums.Currency | null
   notePublic?: Prisma.StringNullableWithAggregatesFilter<"ThirdParty"> | string | null
   notePrivate?: Prisma.StringNullableWithAggregatesFilter<"ThirdParty"> | string | null
+  dupeKeys?: Prisma.StringNullableListFilter<"ThirdParty">
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"ThirdParty"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"ThirdParty"> | Date | string
 }
@@ -526,6 +534,7 @@ export type ThirdPartyCreateInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionCreateNestedManyWithoutCounterpartyInput
@@ -563,6 +572,7 @@ export type ThirdPartyUncheckedCreateInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutCounterpartyInput
@@ -600,6 +610,7 @@ export type ThirdPartyUpdateInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUpdateManyWithoutCounterpartyNestedInput
@@ -637,6 +648,7 @@ export type ThirdPartyUncheckedUpdateInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutCounterpartyNestedInput
@@ -674,6 +686,7 @@ export type ThirdPartyCreateManyInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -703,6 +716,7 @@ export type ThirdPartyUpdateManyMutationInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -732,6 +746,7 @@ export type ThirdPartyUncheckedUpdateManyInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -771,6 +786,7 @@ export type ThirdPartyCountOrderByAggregateInput = {
   currency?: Prisma.SortOrder
   notePublic?: Prisma.SortOrder
   notePrivate?: Prisma.SortOrder
+  dupeKeys?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -947,12 +963,21 @@ export type ThirdPartyUpdateOneRequiredWithoutInvoicesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ThirdPartyUpdateToOneWithWhereWithoutInvoicesInput, Prisma.ThirdPartyUpdateWithoutInvoicesInput>, Prisma.ThirdPartyUncheckedUpdateWithoutInvoicesInput>
 }
 
+export type ThirdPartyCreatedupeKeysInput = {
+  set: string[]
+}
+
 export type EnumThirdPartyKindFieldUpdateOperationsInput = {
   set?: $Enums.ThirdPartyKind
 }
 
 export type EnumThirdPartyStatusFieldUpdateOperationsInput = {
   set?: $Enums.ThirdPartyStatus
+}
+
+export type ThirdPartyUpdatedupeKeysInput = {
+  set?: string[]
+  push?: string | string[]
 }
 
 export type ThirdPartyCreateWithoutBankTransactionsInput = {
@@ -980,6 +1005,7 @@ export type ThirdPartyCreateWithoutBankTransactionsInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   creditBalances?: Prisma.CreditBalanceCreateNestedManyWithoutCounterpartyInput
@@ -1016,6 +1042,7 @@ export type ThirdPartyUncheckedCreateWithoutBankTransactionsInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   creditBalances?: Prisma.CreditBalanceUncheckedCreateNestedManyWithoutCounterpartyInput
@@ -1068,6 +1095,7 @@ export type ThirdPartyUpdateWithoutBankTransactionsInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditBalances?: Prisma.CreditBalanceUpdateManyWithoutCounterpartyNestedInput
@@ -1104,6 +1132,7 @@ export type ThirdPartyUncheckedUpdateWithoutBankTransactionsInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   creditBalances?: Prisma.CreditBalanceUncheckedUpdateManyWithoutCounterpartyNestedInput
@@ -1140,6 +1169,7 @@ export type ThirdPartyCreateWithoutCreditBalancesInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionCreateNestedManyWithoutCounterpartyInput
@@ -1176,6 +1206,7 @@ export type ThirdPartyUncheckedCreateWithoutCreditBalancesInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutCounterpartyInput
@@ -1228,6 +1259,7 @@ export type ThirdPartyUpdateWithoutCreditBalancesInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUpdateManyWithoutCounterpartyNestedInput
@@ -1264,6 +1296,7 @@ export type ThirdPartyUncheckedUpdateWithoutCreditBalancesInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutCounterpartyNestedInput
@@ -1300,6 +1333,7 @@ export type ThirdPartyCreateWithoutCreditEntriesInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionCreateNestedManyWithoutCounterpartyInput
@@ -1336,6 +1370,7 @@ export type ThirdPartyUncheckedCreateWithoutCreditEntriesInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutCounterpartyInput
@@ -1388,6 +1423,7 @@ export type ThirdPartyUpdateWithoutCreditEntriesInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUpdateManyWithoutCounterpartyNestedInput
@@ -1424,6 +1460,7 @@ export type ThirdPartyUncheckedUpdateWithoutCreditEntriesInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutCounterpartyNestedInput
@@ -1460,6 +1497,7 @@ export type ThirdPartyCreateWithoutSettlementsFromInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionCreateNestedManyWithoutCounterpartyInput
@@ -1496,6 +1534,7 @@ export type ThirdPartyUncheckedCreateWithoutSettlementsFromInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutCounterpartyInput
@@ -1537,6 +1576,7 @@ export type ThirdPartyCreateWithoutSettlementsToInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionCreateNestedManyWithoutCounterpartyInput
@@ -1573,6 +1613,7 @@ export type ThirdPartyUncheckedCreateWithoutSettlementsToInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutCounterpartyInput
@@ -1625,6 +1666,7 @@ export type ThirdPartyUpdateWithoutSettlementsFromInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUpdateManyWithoutCounterpartyNestedInput
@@ -1661,6 +1703,7 @@ export type ThirdPartyUncheckedUpdateWithoutSettlementsFromInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutCounterpartyNestedInput
@@ -1708,6 +1751,7 @@ export type ThirdPartyUpdateWithoutSettlementsToInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUpdateManyWithoutCounterpartyNestedInput
@@ -1744,6 +1788,7 @@ export type ThirdPartyUncheckedUpdateWithoutSettlementsToInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutCounterpartyNestedInput
@@ -1780,6 +1825,7 @@ export type ThirdPartyCreateWithoutLoansInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionCreateNestedManyWithoutCounterpartyInput
@@ -1816,6 +1862,7 @@ export type ThirdPartyUncheckedCreateWithoutLoansInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutCounterpartyInput
@@ -1868,6 +1915,7 @@ export type ThirdPartyUpdateWithoutLoansInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUpdateManyWithoutCounterpartyNestedInput
@@ -1904,6 +1952,7 @@ export type ThirdPartyUncheckedUpdateWithoutLoansInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutCounterpartyNestedInput
@@ -1940,6 +1989,7 @@ export type ThirdPartyCreateWithoutOrdersInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionCreateNestedManyWithoutCounterpartyInput
@@ -1976,6 +2026,7 @@ export type ThirdPartyUncheckedCreateWithoutOrdersInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutCounterpartyInput
@@ -2028,6 +2079,7 @@ export type ThirdPartyUpdateWithoutOrdersInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUpdateManyWithoutCounterpartyNestedInput
@@ -2064,6 +2116,7 @@ export type ThirdPartyUncheckedUpdateWithoutOrdersInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutCounterpartyNestedInput
@@ -2100,6 +2153,7 @@ export type ThirdPartyCreateWithoutInvoicesInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionCreateNestedManyWithoutCounterpartyInput
@@ -2136,6 +2190,7 @@ export type ThirdPartyUncheckedCreateWithoutInvoicesInput = {
   currency?: $Enums.Currency | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutCounterpartyInput
@@ -2188,6 +2243,7 @@ export type ThirdPartyUpdateWithoutInvoicesInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUpdateManyWithoutCounterpartyNestedInput
@@ -2224,6 +2280,7 @@ export type ThirdPartyUncheckedUpdateWithoutInvoicesInput = {
   currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bankTransactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutCounterpartyNestedInput
@@ -2354,6 +2411,7 @@ export type ThirdPartySelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   currency?: boolean
   notePublic?: boolean
   notePrivate?: boolean
+  dupeKeys?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   bankTransactions?: boolean | Prisma.ThirdParty$bankTransactionsArgs<ExtArgs>
@@ -2392,6 +2450,7 @@ export type ThirdPartySelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ex
   currency?: boolean
   notePublic?: boolean
   notePrivate?: boolean
+  dupeKeys?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["thirdParty"]>
@@ -2421,6 +2480,7 @@ export type ThirdPartySelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ex
   currency?: boolean
   notePublic?: boolean
   notePrivate?: boolean
+  dupeKeys?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["thirdParty"]>
@@ -2450,11 +2510,12 @@ export type ThirdPartySelectScalar = {
   currency?: boolean
   notePublic?: boolean
   notePrivate?: boolean
+  dupeKeys?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ThirdPartyOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "code" | "kind" | "isCustomer" | "isVendor" | "status" | "isWalkIn" | "name" | "firstName" | "lastName" | "displayName" | "email" | "phone" | "mobile" | "website" | "addressLine1" | "addressLine2" | "city" | "state" | "postalCode" | "country" | "currency" | "notePublic" | "notePrivate" | "createdAt" | "updatedAt", ExtArgs["result"]["thirdParty"]>
+export type ThirdPartyOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "code" | "kind" | "isCustomer" | "isVendor" | "status" | "isWalkIn" | "name" | "firstName" | "lastName" | "displayName" | "email" | "phone" | "mobile" | "website" | "addressLine1" | "addressLine2" | "city" | "state" | "postalCode" | "country" | "currency" | "notePublic" | "notePrivate" | "dupeKeys" | "createdAt" | "updatedAt", ExtArgs["result"]["thirdParty"]>
 export type ThirdPartyInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   bankTransactions?: boolean | Prisma.ThirdParty$bankTransactionsArgs<ExtArgs>
   creditBalances?: boolean | Prisma.ThirdParty$creditBalancesArgs<ExtArgs>
@@ -2506,6 +2567,7 @@ export type $ThirdPartyPayload<ExtArgs extends runtime.Types.Extensions.Internal
     currency: $Enums.Currency | null
     notePublic: string | null
     notePrivate: string | null
+    dupeKeys: string[]
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["thirdParty"]>
@@ -2963,6 +3025,7 @@ export interface ThirdPartyFieldRefs {
   readonly currency: Prisma.FieldRef<"ThirdParty", 'Currency'>
   readonly notePublic: Prisma.FieldRef<"ThirdParty", 'String'>
   readonly notePrivate: Prisma.FieldRef<"ThirdParty", 'String'>
+  readonly dupeKeys: Prisma.FieldRef<"ThirdParty", 'String[]'>
   readonly createdAt: Prisma.FieldRef<"ThirdParty", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"ThirdParty", 'DateTime'>
 }

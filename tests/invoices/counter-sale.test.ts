@@ -364,6 +364,38 @@ describe("counter sale", () => {
       expect((await listInvoices({ ...params, q: "0999999999" })).total).toBe(0);
     });
 
+    it("finds the sale when the number was written in Arabic-Indic numerals", async () => {
+      // The counter runs an Arabic keyboard, so ٠-٩ is what the phone box gets
+      // when nobody switches layouts. Stripped rather than converted, the
+      // stored number normalised to '' and the sale could never be found by
+      // number again — the exact case the receipt is kept for.
+      const setup = await setupSale();
+      await stock(setup.productId, setup.warehouseId, 5);
+      await sellAtCounter({
+        warehouseId: setup.warehouseId,
+        accountId: setup.accountId,
+        currency: "LYD",
+        discountPct: "0",
+        walkInName: "سالم",
+        walkInPhone: "٠٩١٢٣٤٥٦٧٨",
+        lines: [
+          {
+            productId: setup.productId,
+            description: "فلتر",
+            quantity: "1",
+            unitPrice: "80",
+            discountPct: "0",
+            taxRate: "0",
+          },
+        ],
+      });
+
+      const params = { page: 1, pageSize: 20, sort: null };
+      expect((await listInvoices({ ...params, q: "0912345678" })).total).toBe(1);
+      expect((await listInvoices({ ...params, q: "٠٩١٢٣٤٥٦٧٨" })).total).toBe(1);
+      expect((await listInvoices({ ...params, q: "0912345679" })).total).toBe(0);
+    });
+
     it("keeps the walk-in party out of the ordinary customer picker", async () => {
       // Picking it on a normal order is a dead end — validation refuses it —
       // so it must not be offerable there in the first place.

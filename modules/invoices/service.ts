@@ -30,7 +30,14 @@ import type {
   LandedCostInput,
   LandedCostPaymentInput,
 } from "./schema";
-import { MIN_PHONE_DIGITS, contains, phoneSearchTerms, searchWhere } from "@/lib/search";
+import {
+  ARABIC_DIGITS_FROM,
+  ARABIC_DIGITS_TO,
+  MIN_PHONE_DIGITS,
+  contains,
+  phoneSearchTerms,
+  searchWhere,
+} from "@/lib/search";
 
 // Domain error with a short CODE the action layer maps to a localized message,
 // mirroring warehouses' StockError and banking's BankError.
@@ -909,7 +916,11 @@ export async function matchInvoicesByDigits(q: string | undefined): Promise<Map<
         FROM "Invoice" i,
         LATERAL (
           SELECT regexp_replace(
-            regexp_replace(COALESCE(i."walkInPhone", ''), '[^0-9]', '', 'g'), '^0+', ''
+            regexp_replace(
+              -- Same fold as the address book: see lib/search.ts.
+              translate(COALESCE(i."walkInPhone", ''), ${ARABIC_DIGITS_FROM}, ${ARABIC_DIGITS_TO}),
+              '[^0-9]', '', 'g'
+            ), '^0+', ''
           ) AS d
         ) AS norm
         WHERE norm.d <> ''

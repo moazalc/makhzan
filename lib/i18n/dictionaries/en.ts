@@ -1349,6 +1349,21 @@ const en = {
       SELF_DISABLE: "You can't disable your own account.",
     },
   },
+  duplicates: {
+    titleOne: "This looks like a record you already have",
+    titleMany: "This looks like records you already have",
+    description:
+      "Nothing has been saved. Open the matches to check, then either go back and edit what you typed, or save anyway.",
+    saveAnyway: "Save anyway",
+    archived: "Archived",
+    separator: ", ",
+    matchedOn: {
+      name: "same name",
+      phone: "same phone number",
+      email: "same email",
+      code: "same part number",
+    },
+  },
   dataTable: {
     export: {
       label: "Export",

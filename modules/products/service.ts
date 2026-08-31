@@ -9,6 +9,8 @@ import { getPrimaryImages } from "@/modules/attachments/service";
 import { getAvailabilityFor, type ProductAvailability } from "./availability";
 import type { ProductInput, CategoryInput, ManufacturerInput } from "./schema";
 import { reconcileMargin } from "./pricing";
+import { productDupeKeys } from "./dedupe";
+import { matchedKinds, type DupeKind } from "@/lib/dupe-keys";
 
 // Columns the list may be sorted by (see the sort allowlist contract in §8).
 export const PRODUCT_SORTABLE = [
@@ -254,6 +256,11 @@ export function toData(input: ProductInput) {
     alternativeNumber: input.alternativeNumber ?? null,
     oemNumber: input.oemNumber ?? null,
     barcode: input.barcode ?? null,
+    // Derived, never submitted. Rebuilt on every write so an edited part
+    // number cannot leave a stale key matching the number it used to be.
+    // The import shares this function, so imported rows are keyed too — it
+    // does not WARN, but it must not create rows the warning cannot see.
+    dupeKeys: productDupeKeys(input),
     forSale: input.forSale,
     forPurchase: input.forPurchase,
     nature: input.nature ?? null,
@@ -471,4 +478,54 @@ export async function createManufacturer(input: ManufacturerInput) {
 export async function deleteManufacturer(id: string) {
   await enforce("manufacturers:manage");
   return prisma.manufacturer.delete({ where: { id } });
+}
+
+
+// --- Duplicate detection ----------------------------------------------------
+
+/** How many matches a warning shows. A list longer than this is not a warning. */
+const DUPLICATE_LIMIT = 5;
+
+export type ProductDuplicate = {
+  id: string;
+  ref: string;
+  label: string;
+  status: "ACTIVE" | "ARCHIVED";
+  /** Which kinds of field matched, so the warning can say why. */
+  matchedOn: DupeKind[];
+};
+
+/**
+ * Products that look like the one being created. ADVISORY — nothing here
+ * refuses a write, and the caller may ignore the answer. Two genuinely
+ * different parts can share a label (`فلتر زيت` describes hundreds), which is
+ * exactly why this warns rather than blocks.
+ *
+ * Archived products are included: a part somebody archived is still in the
+ * catalogue, and re-creating it loses the cost history attached to the old row.
+ *
+ * No `enforce` — see the note on `findPartyDuplicates`; it runs as part of a
+ * create the caller is already permitted to make.
+ */
+export async function findProductDuplicates(
+  input: ProductInput,
+): Promise<ProductDuplicate[]> {
+  const keys = productDupeKeys(input);
+  if (keys.length === 0) return [];
+
+  const rows = await prisma.product.findMany({
+    where: { dupeKeys: { hasSome: keys } },
+    select: { id: true, ref: true, label: true, status: true, dupeKeys: true },
+    orderBy: { createdAt: "asc" },
+    take: DUPLICATE_LIMIT,
+  });
+
+  const submitted = new Set(keys);
+  return rows.map((row) => ({
+    id: row.id,
+    ref: row.ref,
+    label: row.label,
+    status: row.status,
+    matchedOn: matchedKinds(row.dupeKeys, submitted),
+  }));
 }

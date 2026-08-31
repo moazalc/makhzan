@@ -13,6 +13,8 @@ import {
 } from "./schema";
 import {
   createProduct,
+  findProductDuplicates,
+  type ProductDuplicate,
   updateProduct,
   archiveProduct,
   restoreProduct,
@@ -50,6 +52,17 @@ export type ProductFormState = {
   createdId?: string;
   /** As above, for edits: the form navigates once the photos are applied. */
   savedId?: string;
+  /**
+   * Products that look like the one just submitted. Present ONLY on the first
+   * submit that finds any — the form shows them and resubmits with
+   * `confirmDuplicate`, which creates. Not an error: the submission was valid,
+   * which is why it does not live under `errors`.
+   *
+   * Distinct from `errors._form = ["DUPLICATE"]`, which is the unique-constraint
+   * hit on `ref`/`barcode` — that one is a refusal by the database and there is
+   * no overriding it.
+   */
+  duplicates?: ProductDuplicate[];
 };
 
 function fieldErrors(error: z.ZodError): Record<string, string[]> {
@@ -76,6 +89,17 @@ export async function createProductAction(
 ): Promise<ProductFormState> {
   const parsed = productInputSchema.safeParse(productFormToRaw(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  if (formData.get("confirmDuplicate") !== "1") {
+    let duplicates: ProductDuplicate[] = [];
+    try {
+      duplicates = await findProductDuplicates(parsed.data);
+    } catch (error) {
+      if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+      throw error;
+    }
+    if (duplicates.length > 0) return { duplicates };
+  }
 
   let created;
   try {

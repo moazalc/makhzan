@@ -184,6 +184,7 @@ export type ProductCountAggregateOutputType = {
   boxType: number
   notePublic: number
   notePrivate: number
+  dupeKeys: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -348,6 +349,7 @@ export type ProductCountAggregateInputType = {
   boxType?: true
   notePublic?: true
   notePrivate?: true
+  dupeKeys?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -479,6 +481,7 @@ export type ProductGroupByOutputType = {
   boxType: $Enums.BoxType | null
   notePublic: string | null
   notePrivate: string | null
+  dupeKeys: string[]
   createdAt: Date
   updatedAt: Date
   _count: ProductCountAggregateOutputType | null
@@ -546,6 +549,7 @@ export type ProductWhereInput = {
   boxType?: Prisma.EnumBoxTypeNullableFilter<"Product"> | $Enums.BoxType | null
   notePublic?: Prisma.StringNullableFilter<"Product"> | string | null
   notePrivate?: Prisma.StringNullableFilter<"Product"> | string | null
+  dupeKeys?: Prisma.StringNullableListFilter<"Product">
   createdAt?: Prisma.DateTimeFilter<"Product"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Product"> | Date | string
   manufacturer?: Prisma.XOR<Prisma.ManufacturerNullableScalarRelationFilter, Prisma.ManufacturerWhereInput> | null
@@ -595,6 +599,7 @@ export type ProductOrderByWithRelationInput = {
   boxType?: Prisma.SortOrderInput | Prisma.SortOrder
   notePublic?: Prisma.SortOrderInput | Prisma.SortOrder
   notePrivate?: Prisma.SortOrderInput | Prisma.SortOrder
+  dupeKeys?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   manufacturer?: Prisma.ManufacturerOrderByWithRelationInput
@@ -647,6 +652,7 @@ export type ProductWhereUniqueInput = Prisma.AtLeast<{
   boxType?: Prisma.EnumBoxTypeNullableFilter<"Product"> | $Enums.BoxType | null
   notePublic?: Prisma.StringNullableFilter<"Product"> | string | null
   notePrivate?: Prisma.StringNullableFilter<"Product"> | string | null
+  dupeKeys?: Prisma.StringNullableListFilter<"Product">
   createdAt?: Prisma.DateTimeFilter<"Product"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Product"> | Date | string
   manufacturer?: Prisma.XOR<Prisma.ManufacturerNullableScalarRelationFilter, Prisma.ManufacturerWhereInput> | null
@@ -696,6 +702,7 @@ export type ProductOrderByWithAggregationInput = {
   boxType?: Prisma.SortOrderInput | Prisma.SortOrder
   notePublic?: Prisma.SortOrderInput | Prisma.SortOrder
   notePrivate?: Prisma.SortOrderInput | Prisma.SortOrder
+  dupeKeys?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.ProductCountOrderByAggregateInput
@@ -748,6 +755,7 @@ export type ProductScalarWhereWithAggregatesInput = {
   boxType?: Prisma.EnumBoxTypeNullableWithAggregatesFilter<"Product"> | $Enums.BoxType | null
   notePublic?: Prisma.StringNullableWithAggregatesFilter<"Product"> | string | null
   notePrivate?: Prisma.StringNullableWithAggregatesFilter<"Product"> | string | null
+  dupeKeys?: Prisma.StringNullableListFilter<"Product">
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Product"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Product"> | Date | string
 }
@@ -791,6 +799,7 @@ export type ProductCreateInput = {
   boxType?: $Enums.BoxType | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   manufacturer?: Prisma.ManufacturerCreateNestedOneWithoutProductsInput
@@ -840,6 +849,7 @@ export type ProductUncheckedCreateInput = {
   boxType?: $Enums.BoxType | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   categories?: Prisma.ProductCategoryOnProductUncheckedCreateNestedManyWithoutProductInput
@@ -887,6 +897,7 @@ export type ProductUpdateInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   manufacturer?: Prisma.ManufacturerUpdateOneWithoutProductsNestedInput
@@ -936,6 +947,7 @@ export type ProductUncheckedUpdateInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   categories?: Prisma.ProductCategoryOnProductUncheckedUpdateManyWithoutProductNestedInput
@@ -984,6 +996,7 @@ export type ProductCreateManyInput = {
   boxType?: $Enums.BoxType | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -1027,6 +1040,7 @@ export type ProductUpdateManyMutationInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -1071,8 +1085,17 @@ export type ProductUncheckedUpdateManyInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type StringNullableListFilter<$PrismaModel = never> = {
+  equals?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel> | null
+  has?: string | Prisma.StringFieldRefInput<$PrismaModel> | null
+  hasEvery?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
+  hasSome?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
+  isEmpty?: boolean
 }
 
 export type ProductCountOrderByAggregateInput = {
@@ -1115,6 +1138,7 @@ export type ProductCountOrderByAggregateInput = {
   boxType?: Prisma.SortOrder
   notePublic?: Prisma.SortOrder
   notePrivate?: Prisma.SortOrder
+  dupeKeys?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -1252,6 +1276,10 @@ export type ProductOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
+export type ProductCreatedupeKeysInput = {
+  set: string[]
+}
+
 export type EnumProductStatusFieldUpdateOperationsInput = {
   set?: $Enums.ProductStatus
 }
@@ -1290,6 +1318,11 @@ export type NullableEnumMountSideFieldUpdateOperationsInput = {
 
 export type NullableEnumBoxTypeFieldUpdateOperationsInput = {
   set?: $Enums.BoxType | null
+}
+
+export type ProductUpdatedupeKeysInput = {
+  set?: string[]
+  push?: string | string[]
 }
 
 export type ProductCreateNestedOneWithoutCategoriesInput = {
@@ -1429,6 +1462,7 @@ export type ProductCreateWithoutCategoriesInput = {
   boxType?: $Enums.BoxType | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   manufacturer?: Prisma.ManufacturerCreateNestedOneWithoutProductsInput
@@ -1477,6 +1511,7 @@ export type ProductUncheckedCreateWithoutCategoriesInput = {
   boxType?: $Enums.BoxType | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   stockLevels?: Prisma.StockLevelUncheckedCreateNestedManyWithoutProductInput
@@ -1539,6 +1574,7 @@ export type ProductUpdateWithoutCategoriesInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   manufacturer?: Prisma.ManufacturerUpdateOneWithoutProductsNestedInput
@@ -1587,6 +1623,7 @@ export type ProductUncheckedUpdateWithoutCategoriesInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   stockLevels?: Prisma.StockLevelUncheckedUpdateManyWithoutProductNestedInput
@@ -1633,6 +1670,7 @@ export type ProductCreateWithoutManufacturerInput = {
   boxType?: $Enums.BoxType | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   categories?: Prisma.ProductCategoryOnProductCreateNestedManyWithoutProductInput
@@ -1680,6 +1718,7 @@ export type ProductUncheckedCreateWithoutManufacturerInput = {
   boxType?: $Enums.BoxType | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   categories?: Prisma.ProductCategoryOnProductUncheckedCreateNestedManyWithoutProductInput
@@ -1757,6 +1796,7 @@ export type ProductScalarWhereInput = {
   boxType?: Prisma.EnumBoxTypeNullableFilter<"Product"> | $Enums.BoxType | null
   notePublic?: Prisma.StringNullableFilter<"Product"> | string | null
   notePrivate?: Prisma.StringNullableFilter<"Product"> | string | null
+  dupeKeys?: Prisma.StringNullableListFilter<"Product">
   createdAt?: Prisma.DateTimeFilter<"Product"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Product"> | Date | string
 }
@@ -1800,6 +1840,7 @@ export type ProductCreateWithoutStockLevelsInput = {
   boxType?: $Enums.BoxType | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   manufacturer?: Prisma.ManufacturerCreateNestedOneWithoutProductsInput
@@ -1848,6 +1889,7 @@ export type ProductUncheckedCreateWithoutStockLevelsInput = {
   boxType?: $Enums.BoxType | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   categories?: Prisma.ProductCategoryOnProductUncheckedCreateNestedManyWithoutProductInput
@@ -1910,6 +1952,7 @@ export type ProductUpdateWithoutStockLevelsInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   manufacturer?: Prisma.ManufacturerUpdateOneWithoutProductsNestedInput
@@ -1958,6 +2001,7 @@ export type ProductUncheckedUpdateWithoutStockLevelsInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   categories?: Prisma.ProductCategoryOnProductUncheckedUpdateManyWithoutProductNestedInput
@@ -2004,6 +2048,7 @@ export type ProductCreateWithoutMovementsInput = {
   boxType?: $Enums.BoxType | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   manufacturer?: Prisma.ManufacturerCreateNestedOneWithoutProductsInput
@@ -2052,6 +2097,7 @@ export type ProductUncheckedCreateWithoutMovementsInput = {
   boxType?: $Enums.BoxType | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   categories?: Prisma.ProductCategoryOnProductUncheckedCreateNestedManyWithoutProductInput
@@ -2114,6 +2160,7 @@ export type ProductUpdateWithoutMovementsInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   manufacturer?: Prisma.ManufacturerUpdateOneWithoutProductsNestedInput
@@ -2162,6 +2209,7 @@ export type ProductUncheckedUpdateWithoutMovementsInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   categories?: Prisma.ProductCategoryOnProductUncheckedUpdateManyWithoutProductNestedInput
@@ -2208,6 +2256,7 @@ export type ProductCreateWithoutTransferLinesInput = {
   boxType?: $Enums.BoxType | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   manufacturer?: Prisma.ManufacturerCreateNestedOneWithoutProductsInput
@@ -2256,6 +2305,7 @@ export type ProductUncheckedCreateWithoutTransferLinesInput = {
   boxType?: $Enums.BoxType | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
   categories?: Prisma.ProductCategoryOnProductUncheckedCreateNestedManyWithoutProductInput
@@ -2318,6 +2368,7 @@ export type ProductUpdateWithoutTransferLinesInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   manufacturer?: Prisma.ManufacturerUpdateOneWithoutProductsNestedInput
@@ -2366,6 +2417,7 @@ export type ProductUncheckedUpdateWithoutTransferLinesInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   categories?: Prisma.ProductCategoryOnProductUncheckedUpdateManyWithoutProductNestedInput
@@ -2412,6 +2464,7 @@ export type ProductCreateManyManufacturerInput = {
   boxType?: $Enums.BoxType | null
   notePublic?: string | null
   notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -2455,6 +2508,7 @@ export type ProductUpdateWithoutManufacturerInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   categories?: Prisma.ProductCategoryOnProductUpdateManyWithoutProductNestedInput
@@ -2502,6 +2556,7 @@ export type ProductUncheckedUpdateWithoutManufacturerInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   categories?: Prisma.ProductCategoryOnProductUncheckedUpdateManyWithoutProductNestedInput
@@ -2549,6 +2604,7 @@ export type ProductUncheckedUpdateManyWithoutManufacturerInput = {
   boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
   notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -2651,6 +2707,7 @@ export type ProductSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   boxType?: boolean
   notePublic?: boolean
   notePrivate?: boolean
+  dupeKeys?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   manufacturer?: boolean | Prisma.Product$manufacturerArgs<ExtArgs>
@@ -2701,6 +2758,7 @@ export type ProductSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   boxType?: boolean
   notePublic?: boolean
   notePrivate?: boolean
+  dupeKeys?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   manufacturer?: boolean | Prisma.Product$manufacturerArgs<ExtArgs>
@@ -2746,6 +2804,7 @@ export type ProductSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   boxType?: boolean
   notePublic?: boolean
   notePrivate?: boolean
+  dupeKeys?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   manufacturer?: boolean | Prisma.Product$manufacturerArgs<ExtArgs>
@@ -2791,11 +2850,12 @@ export type ProductSelectScalar = {
   boxType?: boolean
   notePublic?: boolean
   notePrivate?: boolean
+  dupeKeys?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ProductOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "label" | "labelEn" | "description" | "alternativeNumber" | "oemNumber" | "barcode" | "status" | "forSale" | "forPurchase" | "nature" | "manufacturerId" | "country" | "currency" | "sellPrice" | "retailPrice" | "costPriceBase" | "taxRate" | "bulkMarginPct" | "retailMarginPct" | "priceLocked" | "unit" | "minStock" | "maxStock" | "size" | "sizeUnit" | "volume" | "volumeUnit" | "weight" | "weightUnit" | "area" | "areaUnit" | "carName" | "position" | "side" | "boxType" | "notePublic" | "notePrivate" | "createdAt" | "updatedAt", ExtArgs["result"]["product"]>
+export type ProductOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "label" | "labelEn" | "description" | "alternativeNumber" | "oemNumber" | "barcode" | "status" | "forSale" | "forPurchase" | "nature" | "manufacturerId" | "country" | "currency" | "sellPrice" | "retailPrice" | "costPriceBase" | "taxRate" | "bulkMarginPct" | "retailMarginPct" | "priceLocked" | "unit" | "minStock" | "maxStock" | "size" | "sizeUnit" | "volume" | "volumeUnit" | "weight" | "weightUnit" | "area" | "areaUnit" | "carName" | "position" | "side" | "boxType" | "notePublic" | "notePrivate" | "dupeKeys" | "createdAt" | "updatedAt", ExtArgs["result"]["product"]>
 export type ProductInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   manufacturer?: boolean | Prisma.Product$manufacturerArgs<ExtArgs>
   categories?: boolean | Prisma.Product$categoriesArgs<ExtArgs>
@@ -2860,6 +2920,7 @@ export type $ProductPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     boxType: $Enums.BoxType | null
     notePublic: string | null
     notePrivate: string | null
+    dupeKeys: string[]
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["product"]>
@@ -3329,6 +3390,7 @@ export interface ProductFieldRefs {
   readonly boxType: Prisma.FieldRef<"Product", 'BoxType'>
   readonly notePublic: Prisma.FieldRef<"Product", 'String'>
   readonly notePrivate: Prisma.FieldRef<"Product", 'String'>
+  readonly dupeKeys: Prisma.FieldRef<"Product", 'String[]'>
   readonly createdAt: Prisma.FieldRef<"Product", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Product", 'DateTime'>
 }

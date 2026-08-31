@@ -4932,6 +4932,7 @@ export const ProductScalarFieldEnum = {
   boxType: 'boxType',
   notePublic: 'notePublic',
   notePrivate: 'notePrivate',
+  dupeKeys: 'dupeKeys',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -5097,6 +5098,7 @@ export const ThirdPartyScalarFieldEnum = {
   currency: 'currency',
   notePublic: 'notePublic',
   notePrivate: 'notePrivate',
+  dupeKeys: 'dupeKeys',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

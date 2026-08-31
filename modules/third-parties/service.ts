@@ -6,7 +6,16 @@ import { enforce } from "@/lib/rbac/enforce";
 import { command, type CommandCtx } from "@/lib/command";
 import { diff } from "@/lib/audit";
 import type { ThirdPartyInput } from "./schema";
-import { MIN_PHONE_DIGITS, contains, phoneSearchTerms, searchWhere } from "@/lib/search";
+import {
+  ARABIC_DIGITS_FROM,
+  ARABIC_DIGITS_TO,
+  MIN_PHONE_DIGITS,
+  contains,
+  phoneSearchTerms,
+  searchWhere,
+} from "@/lib/search";
+import { matchedKinds, type DupeKind } from "@/lib/dupe-keys";
+import { partyDupeKeys } from "./dedupe";
 
 export class ThirdPartyError extends Error {
   constructor(
@@ -93,7 +102,15 @@ export async function matchPartiesByDigits(q: string | undefined): Promise<Map<s
         LATERAL (
           -- '[^0-9]' rather than '\D': this is a tagged template, and a lone
           -- backslash does not survive one.
-          SELECT regexp_replace(regexp_replace(COALESCE(n.raw, ''), '[^0-9]', '', 'g'), '^0+', '') AS d
+          SELECT regexp_replace(
+            regexp_replace(
+              -- Fold Arabic-Indic digits BEFORE stripping: '[^0-9]' would
+              -- delete them, and a number typed on an Arabic keyboard would
+              -- normalise to '' and be dropped by the d <> '' guard below.
+              translate(COALESCE(n.raw, ''), ${ARABIC_DIGITS_FROM}, ${ARABIC_DIGITS_TO}),
+              '[^0-9]', '', 'g'
+            ), '^0+', ''
+          ) AS d
         ) AS norm
         WHERE norm.d <> ''
           AND (
@@ -209,11 +226,21 @@ export async function getRecentThirdParties(take = 5) {
 const createThirdPartyCmd = command({
   permission: "third-parties:create",
   audit: { action: "third-party.create", entityType: "ThirdParty" },
-  async handler(ctx, input: ThirdPartyInput) {
+  async handler(
+    ctx,
+    { input, duplicateOverride }: { input: ThirdPartyInput; duplicateOverride: string[] },
+  ) {
     const code = await nextCode(ctx.tx);
     const created = await ctx.tx.thirdParty.create({
       data: { code, ...toData(input) },
     });
+
+    // Recorded ONLY when there was something to override. An ordinary create
+    // carries no marker, so "show me the parties somebody knowingly created a
+    // second copy of" is a query rather than a reading exercise.
+    if (duplicateOverride.length > 0) {
+      ctx.audit({ meta: { duplicateOverride } });
+    }
 
     // A creation has no pre-image; recording the row as `after` gives the
     // Activity tab something to show for "created" instead of an empty diff.
@@ -232,8 +259,13 @@ const createThirdPartyCmd = command({
   },
 });
 
-export function createThirdParty(input: ThirdPartyInput) {
-  return createThirdPartyCmd(input);
+/**
+ * @param duplicateOverride ids of the parties that matched and were knowingly
+ * ignored. Empty for an ordinary create; the action fills it in after the
+ * person has seen the warning (see `createThirdPartyAction`).
+ */
+export function createThirdParty(input: ThirdPartyInput, duplicateOverride: string[] = []) {
+  return createThirdPartyCmd({ input, duplicateOverride });
 }
 
 const updateThirdPartyCmd = command({
@@ -321,15 +353,94 @@ async function setStatus(
 
 // Maps validated input to the persisted row. `name` is derived from the person's
 // name for individuals; undefined optionals become explicit null so edits clear.
+// --- Duplicate detection ----------------------------------------------------
+
+/** How many matches a warning shows. A list longer than this is not a warning. */
+const DUPLICATE_LIMIT = 5;
+
+export type PartyDuplicate = {
+  id: string;
+  code: string;
+  name: string;
+  status: "ACTIVE" | "ARCHIVED";
+  /** Which kinds of field matched, so the warning can say why. */
+  matchedOn: DupeKind[];
+};
+
+/**
+ * Parties that look like the one being created. ADVISORY — nothing here
+ * refuses a write, and the caller is free to ignore the answer (see
+ * `createThirdPartyAction`). Two real customers can share a name, and a check
+ * that blocked would be wrong more often than the duplicates it caught.
+ *
+ * Archived parties are included on purpose: re-creating a customer somebody
+ * archived splits their receivable across two accounts, and the fix is to
+ * restore the old row — which nobody can choose without being told it exists.
+ *
+ * No `enforce` here. It runs as part of a create the caller is already
+ * permitted to make, and requiring `third-parties:read` on top would turn a
+ * warning into a hard failure for a create-only role.
+ */
+export async function findPartyDuplicates(
+  input: ThirdPartyInput,
+): Promise<PartyDuplicate[]> {
+  const keys = partyDupeKeys({
+    name: partyNameOf(input),
+    phone: input.phone,
+    mobile: input.mobile,
+    email: input.email,
+  });
+  // Nothing identifying was submitted. Postgres `&&` against an empty array
+  // matches no rows, so this is an optimization rather than a correctness
+  // guard — it saves a query that could only ever return nothing.
+  if (keys.length === 0) return [];
+
+  const rows = await prisma.thirdParty.findMany({
+    // The counter's customer is hidden from the address book everywhere else;
+    // offering it here would invite someone to merge it into a real account.
+    where: { isWalkIn: false, dupeKeys: { hasSome: keys } },
+    select: { id: true, code: true, name: true, status: true, dupeKeys: true },
+    orderBy: { createdAt: "asc" },
+    take: DUPLICATE_LIMIT,
+  });
+
+  const submitted = new Set(keys);
+  return rows.map((row) => ({
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    status: row.status,
+    matchedOn: matchedKinds(row.dupeKeys, submitted),
+  }));
+}
+
+/**
+ * The stored `name` for a submission. An INDIVIDUAL has no name box — the form
+ * asks for first and last — so the column is composed here.
+ *
+ * Exported because the duplicate check has to key the SAME string this writes.
+ * Two copies of this join is how the check quietly stops finding individuals.
+ */
+export function partyNameOf(input: ThirdPartyInput): string {
+  return input.kind === "INDIVIDUAL"
+    ? [input.firstName, input.lastName].filter(Boolean).join(" ")
+    : (input.name ?? "");
+}
+
 function toData(input: ThirdPartyInput) {
-  const name =
-    input.kind === "INDIVIDUAL"
-      ? [input.firstName, input.lastName].filter(Boolean).join(" ")
-      : (input.name ?? "");
+  const name = partyNameOf(input);
 
   return {
     kind: input.kind,
     name,
+    // Derived, never submitted: rebuilt on every write so an edited phone
+    // number cannot leave a stale key behind that matches the old number.
+    dupeKeys: partyDupeKeys({
+      name,
+      phone: input.phone,
+      mobile: input.mobile,
+      email: input.email,
+    }),
     firstName: input.firstName ?? null,
     lastName: input.lastName ?? null,
     displayName: input.displayName ?? null,

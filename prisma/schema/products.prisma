@@ -191,6 +191,14 @@ model Product {
   movements     StockMovement[]
   transferLines StockTransferLine[]
 
+  // DERIVED — normalized comparison keys for duplicate detection, rebuilt from
+  // the labels and the three part numbers on every write by `productDupeKeys`
+  // (./dedupe.ts). Never edited by hand and never shown to anyone: an overlap
+  // against this array IS the duplicate check. One array rather than a column
+  // per field, so adding a field to the match list is a code change plus a
+  // backfill, not a migration.
+  dupeKeys String[]
+
   // audit
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -201,6 +209,8 @@ model Product {
   @@index([oemNumber])
   @@index([carName])
   @@index([manufacturerId])
+  // GIN, because the query is array overlap (`hasSome`) rather than equality.
+  @@index([dupeKeys], type: Gin)
 }
 
 // Hierarchical category tree. A category may nest under a parent; deleting a

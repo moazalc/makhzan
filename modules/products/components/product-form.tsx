@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDict } from "@/components/providers/i18n-provider";
+import { DuplicateWarning } from "@/components/ui/duplicate-warning";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import {
@@ -122,6 +123,15 @@ export function ProductForm({
     event.preventDefault();
     if (pending) return;
     const data = new FormData(event.currentTarget);
+    // `new FormData(form)` does NOT include the submit button that triggered
+    // it — only a native submit does that. The duplicate warning's "Save
+    // anyway" is exactly such a button (it carries `confirmDuplicate=1` as its
+    // own name/value), so without this the override would post identically to
+    // the first attempt and the warning would come back forever.
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    if (submitter instanceof HTMLButtonElement && submitter.name) {
+      data.set(submitter.name, submitter.value);
+    }
 
     setPending(true);
     setPhotoNotice(null);
@@ -243,6 +253,20 @@ export function ProductForm({
   return (
     <form onSubmit={onSubmit} className="space-y-6">
       <FormError>{formError}</FormError>
+
+      {state.duplicates && (
+        <DuplicateWarning
+          matches={state.duplicates.map((d) => ({
+            id: d.id,
+            ref: d.ref,
+            label: d.label,
+            status: d.status,
+            matchedOn: d.matchedOn,
+          }))}
+          hrefFor={(id) => `/products/${id}`}
+          pending={pending}
+        />
+      )}
 
       {/* Identification */}
       <FormSection title={t.sections.identity}>

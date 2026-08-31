@@ -10,10 +10,20 @@ import {
   updateThirdParty,
   archiveThirdParty,
   restoreThirdParty,
+  findPartyDuplicates,
+  type PartyDuplicate,
 } from "./service";
 
 export type ThirdPartyFormState = {
   errors?: Record<string, string[]>;
+  /**
+   * Parties that look like the one just submitted. Present ONLY on the first
+   * submit that finds any — the form shows them and resubmits with
+   * `confirmDuplicate`, which creates. Not an error: the submission was valid
+   * and nothing is wrong with it, which is why it does not live under
+   * `errors` and does not colour the form red.
+   */
+  duplicates?: PartyDuplicate[];
 };
 
 function fieldErrors(error: z.ZodError): Record<string, string[]> {
@@ -35,9 +45,29 @@ export async function createThirdPartyAction(
   const parsed = thirdPartyInputSchema.safeParse(thirdPartyFormToRaw(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  // The check runs on BOTH submits, not only the first. On the confirming
+  // submit its answer is no longer a question — it is the list of rows that
+  // existed and matched at the moment of creation, which is what the audit
+  // row records. Re-running it also means the warning cannot be bypassed by
+  // posting `confirmDuplicate` at a form nobody ever saw the warning for
+  // without that fact being written down.
+  let duplicates: PartyDuplicate[] = [];
+  try {
+    duplicates = await findPartyDuplicates(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    throw error;
+  }
+  if (duplicates.length > 0 && formData.get("confirmDuplicate") !== "1") {
+    return { duplicates };
+  }
+
   let created;
   try {
-    created = await createThirdParty(parsed.data);
+    created = await createThirdParty(
+      parsed.data,
+      duplicates.map((d) => d.id),
+    );
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     throw error;

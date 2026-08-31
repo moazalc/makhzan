@@ -310,3 +310,55 @@ Arabic template's rendering in Outlook — whose engine is Word's, not a browser
 then run one reset for an `ar` user and one for an `en` user and open both in a
 real client. §7.1's "send test email" button is the tool for this and is not
 built yet — it belongs with the rest of Phase 5.
+
+## Duplicate detection stops at the two create forms
+
+**What.** `findPartyDuplicates` / `findProductDuplicates` warn on
+`/third-parties/new` and `/products/new` and nowhere else. Two doors into the
+same tables do not pass through them:
+
+1. **The import wizard.** `modules/products/import.ts` calls the shared
+   `toData`, so imported rows ARE keyed and can be *found* by a later warning —
+   but the import itself never asks. Importing the same price list twice
+   creates every product twice, silently.
+2. **Editing.** Renaming an existing party into the name of another one is not
+   checked at all. Only `create` runs the check.
+
+**How we found it.** Building the feature (2026-08-31) — both were scoped out
+in the design rather than discovered afterwards.
+
+**Why they're still open.** (1) is a different interaction, not a missing call.
+A warning is a conversation with one person about one record; an import is 400
+rows, and the answer has to be a per-row decision made in the wizard's existing
+error/skip table — "12 of these already exist, skip them / create them anyway"
+— which is a screen, not a branch. (2) is genuinely rarer (names are typed once)
+and would fire on every save of an unchanged record unless the check excludes
+the row being edited, which is a parameter the finder does not take.
+
+**To close.** (1) call `findProductDuplicates` per row during the import's dry
+run and surface the matches as a new skip reason alongside the existing ones.
+(2) an `excludeId` on both finders, plus the same panel on the edit forms.
+
+**Blast radius if wrong.** Bounded and visible: a duplicate that the form would
+have caught, created by a route that does not. The keys are still written, so
+nothing has to be re-derived once either door is closed.
+
+---
+
+## Duplicate overrides are audited for parties and not for products
+
+**What.** `createThirdParty` records `meta.duplicateOverride` — the ids that
+matched and were knowingly ignored — so "who deliberately created the second
+شركة النور" is a query. `createProduct` records nothing, because products are
+not on the command envelope yet (spec §8.1) and there is no audit row to put it
+on.
+
+**Why it's still open.** Not a decision about auditing; a consequence of the
+envelope migration being unfinished. Adding a bespoke audit write to
+`createProduct` would be a second way of writing audit rows, which is exactly
+what `lib/command.ts` exists to prevent.
+
+**To close.** Nothing on its own — it closes when products move onto the
+envelope. The one thing to remember at that point: `createProduct` already
+computes the duplicate list in the ACTION and throws it away, so the marker is
+a parameter, not a new query.
