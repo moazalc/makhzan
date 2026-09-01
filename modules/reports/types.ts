@@ -1,0 +1,183 @@
+import type { z } from "zod";
+import type { LucideIcon } from "lucide-react";
+import type { Column } from "@/components/data-table/types";
+import type { FilterDef, ParsedFilters } from "@/components/data-table/filter-types";
+import type { LocalizedLabel } from "@/lib/navigation";
+import type { PermissionKey } from "@/lib/rbac/permissions";
+import type { ComparePreset, ResolvedPeriod } from "@/lib/reports/period";
+
+// ---------------------------------------------------------------------------
+// The report contract. Client-safe: no server-only imports, because the hub,
+// the parameter bar and the chart all read these types.
+//
+// A report declares what it is and what it needs; the engine owns everything
+// around it — the period picker, the dimension selector, the filter bar, the
+// URL round-trip, the chart shape, the export adapter and the print route. That
+// is the whole point: report #7 should cost an hour, and a new SLICE of an
+// existing report should cost a line.
+// ---------------------------------------------------------------------------
+
+/**
+ * The shapes the chart layer knows how to draw.
+ *
+ * A dimension declares which one its slice reads best as (see `DimensionDef`);
+ * the user never picks a chart type from a dropdown. "Profit by 200 customers
+ * as a pie" is a legible-looking illegible chart, and offering it is how it
+ * gets made.
+ */
+export type ChartKind =
+  | "none"
+  | "grouped-bar"
+  | "stacked-bar"
+  | "horizontal-bar"
+  | "line"
+  | "pie";
+
+/**
+ * One way of slicing a report — the knob, made an engine concept.
+ *
+ * Declared as data so the engine can render the selector, keep the URL, label
+ * the grouped column, build the drill-down link and choose the chart shape,
+ * without the report re-implementing any of it. Adding "profit by supplier"
+ * later is one entry in this list.
+ *
+ * The line this does not cross: the list is written in TypeScript, is finite,
+ * and every measure behind it is still computed by the module that owns the
+ * data. Users pick from a menu; they never define a measure, a join or a filter
+ * expression. Making this configurable from the database would turn it into the
+ * query builder the design deliberately refuses.
+ */
+export type DimensionDef = {
+  /** URL value, e.g. `?by=party`. */
+  key: string;
+  label: LocalizedLabel;
+  chart: ChartKind;
+  /**
+   * Cap on rows shown in the chart (not the table). A ranking of 200 customers
+   * is a table; a chart of it is a smear.
+   */
+  chartTopN?: number;
+};
+
+/** What the reader needs in order to trust the figure. */
+export type ReportMeta = {
+  rowCount: number;
+  /** `AppSettings.baseCurrency` — every summed measure is denominated in it. */
+  baseCurrency: string;
+  /**
+   * Line counts behind a margin figure. Rendered as "margin computed on 412 of
+   * 431 lines" whenever `uncosted > 0`, on the screen AND on the print sheet.
+   *
+   * Never a footnote in a dictionary string: it is data, because a partially
+   * known answer that says so beats a complete-looking wrong one, and because
+   * the printed copy is the one that ends up in an argument.
+   */
+  coverage?: { costed: number; uncosted: number };
+  /**
+   * A figure that had to be converted at read time to be shown at all, with the
+   * rate and date it used. Display-only, never persisted (architecture §21).
+   */
+  liveConversion?: { currency: string; rate: string; on: Date }[];
+};
+
+/**
+ * A row shown outside the ranking.
+ *
+ * Exists for the walk-in party: every counter sale books against one shared
+ * customer, so grouped naively by party it is an enormous row sitting above
+ * every real customer and meaning nothing except "the till". It is a real
+ * number and must not vanish, so it is rendered above the table and counted in
+ * the totals — it is simply not a customer, and letting it compete with
+ * customers makes the ranking useless.
+ */
+export type ReportAside<Row> = {
+  label: LocalizedLabel;
+  row: Row;
+};
+
+export type ReportResult<Row> = {
+  rows: Row[];
+  /** The footer row. Null for a report whose columns cannot be summed. */
+  totals?: Row | null;
+  /** The same shape over the comparison window, when one was asked for. */
+  previous?: { rows: Row[]; totals?: Row | null } | null;
+  asides?: ReportAside<Row>[];
+  meta: ReportMeta;
+};
+
+/** Everything a report's `run` is given, parsed from the URL and nothing else. */
+export type ReportParams<Extra> = {
+  period: ResolvedPeriod;
+  /** The comparison window, or null. */
+  previous: ResolvedPeriod | null;
+  compare: ComparePreset;
+  /** The active dimension, or null for a report with one fixed shape. */
+  dimension: DimensionDef | null;
+  filters: ParsedFilters;
+  /** Report-specific parameters, parsed through the report's own schema. */
+  extra: Extra;
+  /** The query as it arrived, so drill-down links can carry the period along. */
+  search: URLSearchParams;
+};
+
+/**
+ * A report definition. Six obligations and no more; three of them optional.
+ *
+ * `run` is the load-bearing one: ONE function, one set of numbers. The screen,
+ * the export and the print route all call it, so there is never a second query
+ * that could disagree with the first.
+ */
+export type ReportDefinition<Row, Extra> = {
+  key: string;
+  /** The report's own subject key. Enforced in `run` and used to hide the hub entry. */
+  permission: PermissionKey;
+  /**
+   * The `:read` of every module this report reaches into. Enforced alongside
+   * `permission`, so a reports grant can never widen what someone already sees.
+   */
+  extraPermissions?: PermissionKey[];
+  title: LocalizedLabel;
+  description: LocalizedLabel;
+  /** Groups the report on the hub. */
+  section: LocalizedLabel;
+  icon?: LucideIcon;
+  /**
+   * Whether a previous-period comparison means anything here. False for a
+   * position (a stock valuation), true for a flow (sales in a month).
+   */
+  compare: boolean;
+  dimensions?: DimensionDef[];
+  defaultDimension?: string;
+  filters?: FilterDef[];
+  /** Report-specific URL parameters. Must supply a default for every field. */
+  extras?: z.ZodType<Extra>;
+  run: (params: ReportParams<Extra>) => Promise<ReportResult<Row>>;
+  columns: (params: ReportParams<Extra>) => Column<Row>[];
+  /** The row identity used by the table and the chart. */
+  rowId?: (row: Row) => string;
+  /** The label a chart puts on a row's axis. */
+  rowLabel?: (row: Row) => string;
+  /** The measures a chart plots, in order. */
+  chartSeries?: (params: ReportParams<Extra>) => {
+    id: string;
+    label: LocalizedLabel;
+    value: (row: Row) => number;
+  }[];
+  /**
+   * A URL into an EXISTING list page with filters pre-applied. Never a detail
+   * view of its own: "which invoices make up this customer's 40,000?" is
+   * answered by /invoices, a page that already paginates and already exports.
+   */
+  drillTo?: (row: Row, params: ReportParams<Extra>) => string | null;
+};
+
+/** The definition with its permissions resolved — what the registry stores. */
+export type CompiledReport<Row = never, Extra = never> = ReportDefinition<Row, Extra> & {
+  /** `permission` followed by `extraPermissions`, deduped. */
+  permissions: PermissionKey[];
+};
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- the registry is
+   heterogeneous by construction: every entry has a different Row and Extra, and
+   the engine only ever touches them through the definition's own callbacks. */
+export type AnyReport = CompiledReport<any, any>;

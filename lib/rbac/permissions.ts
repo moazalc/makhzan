@@ -75,6 +75,22 @@ export const PERMISSIONS = {
   // everyone else, so it starts super-admin-only (isSuperAdmin bypasses) and is
   // handed out deliberately.
   "audit:read": "View the audit log",
+
+  // Reports (Phase 7). Split by SUBJECT rather than a single `reports:read`,
+  // because reports read across module boundaries: one key would let anyone who
+  // may see stock levels also see every customer's margin. Each report enforces
+  // its own key AND the `:read` of every module it reaches into, so a grant here
+  // can never widen what someone can already see.
+  //
+  // `reports:read` gates the hub only and grants nothing on its own — the hub
+  // renders the entries the viewer may actually open, so someone with no report
+  // permissions sees an empty state rather than a denial from a page that denies
+  // nothing (the /settings arrangement).
+  "reports:read": "Open the reports hub",
+  "reports:sales": "Revenue, margin and sales analysis",
+  "reports:receivables": "Aging of money owed to and by us",
+  "reports:inventory": "Stock valuation, dead stock and movement analysis",
+  "reports:financial": "Cash, expenses, and FX gains and losses",
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;

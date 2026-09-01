@@ -1,0 +1,634 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { prisma, resetDb } from "../helpers/db";
+import { asSuperAdmin } from "../helpers/auth";
+import { createAccount } from "@/modules/banking/service";
+import { dec, makeProduct, makeThirdParty, makeWarehouse } from "../helpers/fixtures";
+import { makeValidatedInvoice, makeDraftInvoice } from "../helpers/invoice-flow";
+import {
+  confirmOrder,
+  createCreditNote,
+  createInvoiceFromPO,
+  createPurchaseOrder,
+  deliverInvoice,
+  getOrderReceivables,
+  receivePurchaseOrder,
+  validateCreditNote,
+  validateVendorInvoice,
+  sellAtCounter,
+} from "@/modules/invoices/service";
+import { runSalesMargin } from "@/modules/invoices/reports";
+import type { SalesMarginExtra } from "@/modules/invoices/reports";
+import type { ReportParams } from "@/modules/reports/types";
+import { resolvePeriod, type PeriodSettings } from "@/lib/reports/period";
+
+// ---------------------------------------------------------------------------
+// Sales and margin — the report the whole phase exists to produce, and the only
+// one whose definition the client can disagree with.
+//
+// Every correctness rule in the design gets a test here, because each of them
+// is a way the number can be confidently wrong:
+//
+//   R2  revenue counts VALIDATED documents only, and credit notes subtract in
+//       the period of the NOTE, not of the invoice it credits.
+//   R3  a cost that is not known is NOT zero. Coercing it renders as 100%
+//       margin — the single most dangerous number this module could print.
+//   R4  margin is measured on delivery. Goods that have not left have no cost
+//       of sale, so an undelivered invoice is revenue-to-come, not margin.
+//   R1  measurements are base currency, always.
+// ---------------------------------------------------------------------------
+
+const SETTINGS: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Africa/Tripoli" };
+const on = (day: string) => new Date(`${day}T10:00:00.000Z`);
+
+/** Params for a whole-month window, as the engine would produce them. */
+function params(
+  month: string,
+  over: Partial<ReportParams<SalesMarginExtra>> = {},
+): ReportParams<SalesMarginExtra> {
+  const period = resolvePeriod(
+    { period: "custom", from: `${month}-01`, to: `${month}-28` },
+    SETTINGS,
+    on(`${month}-15`),
+  );
+  return {
+    period,
+    previous: null,
+    compare: "none",
+    dimension: { key: "party", label: { en: "Customer", ar: "الزبون" }, chart: "grouped-bar" },
+    filters: {},
+    extra: { direction: "sale" },
+    search: new URLSearchParams(),
+    ...over,
+  };
+}
+
+const by = (key: string, over: Partial<ReportParams<SalesMarginExtra>> = {}) =>
+  params("2026-05", {
+    dimension: { key, label: { en: key, ar: key }, chart: "grouped-bar" },
+    ...over,
+  });
+
+async function setup() {
+  const [vendor, customer, product, warehouse] = await Promise.all([
+    makeThirdParty(),
+    makeThirdParty(),
+    makeProduct(),
+    makeWarehouse(),
+  ]);
+  return {
+    vendorId: vendor.id,
+    customerId: customer.id,
+    productId: product.id,
+    warehouseId: warehouse.id,
+  };
+}
+type Setup = Awaited<ReturnType<typeof setup>>;
+
+/** Buy and receive, which is the only way stock acquires a cost. */
+async function buyAndReceive(
+  s: Pick<Setup, "vendorId" | "productId" | "warehouseId">,
+  { unitPrice, quantity }: { unitPrice: string; quantity: string },
+) {
+  const order = await createPurchaseOrder({
+    customerId: s.vendorId,
+    currency: "LYD",
+    discountPct: "0",
+    lines: [
+      {
+        productId: s.productId,
+        description: "Part",
+        quantity,
+        unitPrice,
+        discountPct: "0",
+        taxRate: "0",
+      },
+    ],
+  });
+  await confirmOrder(order.id);
+  const invoice = await createInvoiceFromPO(order.id);
+  await validateVendorInvoice(invoice.id, `V-${order.ref}`);
+  const outstanding = (await getOrderReceivables(order.id)).filter((r) => Number(r.remaining) > 0);
+  await receivePurchaseOrder({
+    orderId: order.id,
+    lines: outstanding.map((r) => ({
+      productId: r.productId,
+      warehouseId: s.warehouseId,
+      quantity: r.remaining,
+    })),
+  });
+  return order;
+}
+
+/** Moves a document into the month under test — service calls stamp `now`. */
+async function dateInvoice(invoiceId: string, day: string) {
+  await prisma.invoice.update({ where: { id: invoiceId }, data: { date: on(day) } });
+}
+
+async function sell(
+  s: Pick<Setup, "customerId" | "productId" | "warehouseId">,
+  { quantity, unitPrice, day, deliver = true, currency = "LYD" as const },
+) {
+  const { invoice } = await makeValidatedInvoice(
+    s,
+    [{ quantity, unitPrice }],
+    currency,
+  );
+  if (deliver) {
+    await deliverInvoice({
+      invoiceId: invoice.id,
+      lines: [{ productId: s.productId, warehouseId: s.warehouseId, quantity: String(quantity) }],
+    });
+  }
+  await dateInvoice(invoice.id, day);
+  return invoice;
+}
+
+/**
+ * A counter sale, which is the ONLY way the walk-in party gets an invoice:
+ * `sellAtCounter` invoices, delivers and takes the cash in one transaction, and
+ * the service refuses to leave that shared party holding a balance.
+ */
+async function sellOverCounter(
+  s: Pick<Setup, "productId" | "warehouseId">,
+  { quantity, unitPrice, day }: { quantity: number; unitPrice: number; day: string },
+) {
+  const account = await createAccount({
+    name: `till-${day}`,
+    type: "CASH",
+    currency: "LYD",
+    isDefault: false,
+  });
+  const invoice = await sellAtCounter({
+    warehouseId: s.warehouseId,
+    accountId: account.id,
+    currency: "LYD",
+    discountPct: "0",
+    lines: [
+      {
+        productId: s.productId,
+        description: "Part",
+        quantity: String(quantity),
+        unitPrice: String(unitPrice),
+        discountPct: "0",
+        taxRate: "0",
+      },
+    ],
+  });
+  await dateInvoice(invoice.id, day);
+  return invoice;
+}
+
+const num = (value: string | null) => (value === null ? null : Number(value));
+
+describe("sales margin — R2: only validated sales documents count", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("counts a validated, delivered sale at its base revenue and frozen cost", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+
+    const result = await runSalesMargin(params("2026-05"));
+
+    expect(result.rows).toHaveLength(1);
+    expect(num(result.rows[0].revenueBase)).toBe(1000);
+    expect(num(result.rows[0].cogsBase)).toBe(600);
+    expect(num(result.rows[0].marginBase)).toBe(400);
+    expect(num(result.rows[0].marginPct)).toBe(40);
+    expect(result.rows[0].documents).toBe(1);
+  });
+
+  it("excludes a draft invoice entirely", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    const { invoice } = await makeDraftInvoice(s, [{ quantity: 5, unitPrice: 100 }]);
+    await dateInvoice(invoice.id, "2026-05-10");
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(result.rows).toHaveLength(0);
+    expect(result.meta.rowCount).toBe(0);
+  });
+
+  it("excludes a cancelled invoice", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    const invoice = await sell(s, { quantity: 5, unitPrice: 100, day: "2026-05-10" });
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { status: "CANCELLED" } });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(result.rows).toHaveLength(0);
+  });
+
+  it("excludes purchase documents from the sale direction", async () => {
+    const s = await setup();
+    // A purchase in the same window must not appear as revenue.
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await prisma.invoice.updateMany({
+      where: { direction: "PURCHASE" },
+      data: { date: on("2026-05-05") },
+    });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(result.rows).toHaveLength(0);
+  });
+
+  it("excludes a sale outside the window at both ends", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "200" });
+    await sell(s, { quantity: 1, unitPrice: 100, day: "2026-04-30" });
+    await sell(s, { quantity: 1, unitPrice: 100, day: "2026-05-10" });
+    await sell(s, { quantity: 1, unitPrice: 100, day: "2026-06-01" });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(num(result.rows[0].revenueBase)).toBe(100);
+  });
+});
+
+describe("sales margin — R2: credit notes subtract, in their own period", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  /** Credits `quantity` off an invoice, dated into `day`'s month. */
+  async function credit(
+    invoiceId: string,
+    quantity: number,
+    day: string,
+    warehouseId: string,
+  ) {
+    const lines = await prisma.invoiceLine.findMany({ where: { invoiceId } });
+    const note = await createCreditNote({
+      invoiceId,
+      returnToStock: true,
+      lines: lines.map((l) => ({
+        invoiceLineId: l.id,
+        quantity: String(quantity),
+        warehouseId,
+      })),
+    });
+    await validateCreditNote(note.id);
+    await dateInvoice(note.id, day);
+    return note;
+  }
+
+  it("subtracts a credit note from revenue", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    const invoice = await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    await credit(invoice.id, 2, "2026-05-20", s.warehouseId);
+
+    const result = await runSalesMargin(params("2026-05"));
+    // 1000 sold, 200 returned.
+    expect(num(result.rows[0].revenueBase)).toBe(800);
+  });
+
+  it("books the credit in the NOTE's period, not the invoice's", async () => {
+    // A return in June is June's event. Backdating it into May would restate a
+    // month someone has already read and possibly acted on.
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    const invoice = await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    await credit(invoice.id, 2, "2026-06-05", s.warehouseId);
+
+    const may = await runSalesMargin(params("2026-05"));
+    expect(num(may.rows[0].revenueBase)).toBe(1000);
+
+    const june = await runSalesMargin(params("2026-06"));
+    expect(num(june.rows[0].revenueBase)).toBe(-200);
+  });
+
+  it("reverses the cost of returned goods, not just the revenue", async () => {
+    // Crediting revenue without crediting cost reports a loss on every return.
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    const invoice = await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    await credit(invoice.id, 2, "2026-05-20", s.warehouseId);
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(num(result.rows[0].cogsBase)).toBe(480); // 8 units at 60
+    expect(num(result.rows[0].marginBase)).toBe(320);
+  });
+});
+
+describe("sales margin — R3: unknown cost is never zero", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("leaves margin blank and counts the line as uncosted", async () => {
+    const s = await setup();
+    // Stock with no purchase behind it: an opening count. There is no cost.
+    await prisma.stockLevel.create({
+      data: { productId: s.productId, warehouseId: s.warehouseId, quantity: dec(50) },
+    });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+
+    const result = await runSalesMargin(params("2026-05"));
+
+    expect(num(result.rows[0].revenueBase)).toBe(1000);
+    // NOT 0, and NOT a 100% margin. Blank means "not known".
+    expect(result.rows[0].cogsBase).toBeNull();
+    expect(result.rows[0].marginBase).toBeNull();
+    expect(result.rows[0].marginPct).toBeNull();
+    expect(result.meta.coverage).toEqual({ costed: 0, uncosted: 1 });
+  });
+
+  it("reports the costed part and says how much of the answer it is", async () => {
+    const s = await setup();
+    const uncosted = await makeProduct();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await prisma.stockLevel.create({
+      data: { productId: uncosted.id, warehouseId: s.warehouseId, quantity: dec(50) },
+    });
+
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    await sell(
+      { ...s, productId: uncosted.id },
+      { quantity: 5, unitPrice: 200, day: "2026-05-11" },
+    );
+
+    const result = await runSalesMargin(by("product"));
+
+    expect(result.meta.coverage).toEqual({ costed: 1, uncosted: 1 });
+    const rows = Object.fromEntries(result.rows.map((r) => [r.id, r]));
+    expect(num(rows[s.productId].marginBase)).toBe(400);
+    expect(rows[uncosted.id].marginBase).toBeNull();
+    // Revenue is known for both, and the total revenue is complete.
+    expect(num(result.totals!.revenueBase)).toBe(2000);
+  });
+
+  it("reports no coverage caveat when every line is costed", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(result.meta.coverage).toEqual({ costed: 1, uncosted: 0 });
+  });
+});
+
+describe("sales margin — R4: margin is measured on delivery", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("counts an undelivered invoice as revenue with no cost of sale", async () => {
+    // The goods have not left, so they have no cost of sale yet. This is
+    // revenue-to-come, and pretending otherwise reports margin on stock that
+    // is still on the shelf.
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10", deliver: false });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(num(result.rows[0].revenueBase)).toBe(1000);
+    expect(result.rows[0].cogsBase).toBeNull();
+    expect(result.meta.coverage).toEqual({ costed: 0, uncosted: 1 });
+  });
+
+  it("does not restate an earlier month's margin when the cost moves later", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+
+    // A dearer container lands afterwards and re-averages the product's cost.
+    await buyAndReceive(s, { unitPrice: "140", quantity: "100" });
+
+    const result = await runSalesMargin(params("2026-05"));
+    // Still 600. THIS is what the frozen line cost exists for.
+    expect(num(result.rows[0].cogsBase)).toBe(600);
+  });
+});
+
+describe("sales margin — R1: every measure is base currency", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+    await prisma.exchangeRate.create({
+      data: { currency: "USD", effectiveFrom: on("2020-01-01"), rateToBase: dec("5") },
+    });
+  });
+
+  it("converts a foreign-currency sale at the rate frozen on the document", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    // $200 of goods at rate 5 → 1000 base.
+    await sell(s, { quantity: 10, unitPrice: 20, day: "2026-05-10", currency: "USD" });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(num(result.rows[0].revenueBase)).toBe(1000);
+    expect(num(result.rows[0].cogsBase)).toBe(600);
+  });
+
+  it("sums two currencies into one base total", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "200" });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    await sell(s, { quantity: 10, unitPrice: 20, day: "2026-05-11", currency: "USD" });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(num(result.totals!.revenueBase)).toBe(2000);
+    expect(result.meta.baseCurrency).toBe("LYD");
+  });
+});
+
+describe("sales margin — dimensions", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("groups by party", async () => {
+    const s = await setup();
+    const other = await makeThirdParty();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "200" });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    await sell({ ...s, customerId: other.id }, { quantity: 5, unitPrice: 100, day: "2026-05-11" });
+
+    const result = await runSalesMargin(by("party"));
+    expect(result.rows).toHaveLength(2);
+    // Ranked by revenue, biggest first — the order anyone would act on.
+    expect(result.rows[0].id).toBe(s.customerId);
+    expect(num(result.rows[0].revenueBase)).toBe(1000);
+    expect(num(result.rows[1].revenueBase)).toBe(500);
+  });
+
+  it("groups by product", async () => {
+    const s = await setup();
+    const second = await makeProduct();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await buyAndReceive({ ...s, productId: second.id }, { unitPrice: "10", quantity: "100" });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    await sell({ ...s, productId: second.id }, { quantity: 4, unitPrice: 50, day: "2026-05-11" });
+
+    const result = await runSalesMargin(by("product"));
+    const rows = Object.fromEntries(result.rows.map((r) => [r.id, r]));
+    expect(num(rows[s.productId].revenueBase)).toBe(1000);
+    expect(num(rows[second.id].revenueBase)).toBe(200);
+    expect(num(rows[second.id].cogsBase)).toBe(40);
+  });
+
+  it("groups by month, in the business timezone", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "200" });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    await sell(s, { quantity: 5, unitPrice: 100, day: "2026-06-10" });
+
+    const period = resolvePeriod(
+      { period: "custom", from: "2026-05-01", to: "2026-06-30" },
+      SETTINGS,
+      on("2026-06-15"),
+    );
+    const result = await runSalesMargin({
+      ...params("2026-05"),
+      period,
+      dimension: { key: "month", label: { en: "Month", ar: "الشهر" }, chart: "line" },
+    });
+
+    expect(result.rows).toHaveLength(2);
+    // Chronological, not ranked: a time series read biggest-first is unreadable.
+    expect(result.rows[0].id).toBe("2026-05");
+    expect(result.rows[1].id).toBe("2026-06");
+  });
+
+  it("groups by manufacturer, and keeps products without one visible", async () => {
+    const s = await setup();
+    const maker = await prisma.manufacturer.create({ data: { name: "بوش", nameEn: "Bosch" } });
+    await prisma.product.update({
+      where: { id: s.productId },
+      data: { manufacturerId: maker.id },
+    });
+    const orphan = await makeProduct();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await buyAndReceive({ ...s, productId: orphan.id }, { unitPrice: "10", quantity: "100" });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    await sell({ ...s, productId: orphan.id }, { quantity: 1, unitPrice: 50, day: "2026-05-11" });
+
+    const result = await runSalesMargin(by("manufacturer"));
+    // Two rows: the maker, and one for "no manufacturer". Dropping the second
+    // would make the rows disagree with the total.
+    expect(result.rows).toHaveLength(2);
+    expect(num(result.totals!.revenueBase)).toBe(1050);
+  });
+});
+
+describe("sales margin — the walk-in row is split out of the ranking", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("reports counter sales beside the table, not as a customer in it", async () => {
+    // Every counter sale books against one shared party. Left in the ranking it
+    // is an enormous row labelled with the till, sitting above every real
+    // customer and making the ranking useless.
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "200" });
+    await sell(s, { quantity: 5, unitPrice: 100, day: "2026-05-10" });
+
+    await sellOverCounter(s, { quantity: 10, unitPrice: 100, day: "2026-05-11" });
+
+    const result = await runSalesMargin(by("party"));
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0].id).toBe(s.customerId);
+
+    const aside = result.asides?.[0];
+    expect(aside).toBeDefined();
+    expect(num(aside!.row.revenueBase)).toBe(1000);
+
+    // It is a real number and must not vanish: the total still carries it.
+    expect(num(result.totals!.revenueBase)).toBe(1500);
+  });
+
+  it("keeps the walk-in party inside the ranking on other dimensions", async () => {
+    // By product, the walk-in party is not a row at all — nothing to split.
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await sellOverCounter(s, { quantity: 10, unitPrice: 100, day: "2026-05-11" });
+
+    const result = await runSalesMargin(by("product"));
+    expect(result.rows).toHaveLength(1);
+    expect(result.asides ?? []).toHaveLength(0);
+  });
+});
+
+describe("sales margin — the purchase direction", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("reports spend by vendor and carries no margin", async () => {
+    // You do not earn margin on a supplier. The same report, flipped, answers
+    // the mirror question instead of a second page answering it differently.
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await prisma.invoice.updateMany({
+      where: { direction: "PURCHASE" },
+      data: { date: on("2026-05-04") },
+    });
+
+    const result = await runSalesMargin(
+      by("party", { extra: { direction: "purchase" } }),
+    );
+
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0].id).toBe(s.vendorId);
+    expect(num(result.rows[0].revenueBase)).toBe(6000);
+    expect(result.rows[0].cogsBase).toBeNull();
+    expect(result.rows[0].marginBase).toBeNull();
+  });
+
+  it("excludes sales from the purchase direction", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await prisma.invoice.updateMany({ where: { direction: "PURCHASE" }, data: { date: on("2026-05-04") } });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+
+    const result = await runSalesMargin(by("party", { extra: { direction: "purchase" } }));
+    expect(result.rows).toHaveLength(1);
+    expect(num(result.rows[0].revenueBase)).toBe(6000);
+  });
+});
+
+describe("sales margin — totals", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("sums exactly the rows it shows, plus anything split out beside them", async () => {
+    const s = await setup();
+    const other = await makeThirdParty();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "200" });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    await sell({ ...s, customerId: other.id }, { quantity: 5, unitPrice: 100, day: "2026-05-11" });
+
+    const result = await runSalesMargin(by("party"));
+    const summed = result.rows.reduce((sum, row) => sum + Number(row.revenueBase), 0);
+    expect(num(result.totals!.revenueBase)).toBe(summed);
+    expect(num(result.totals!.marginBase)).toBe(600);
+    expect(result.totals!.documents).toBe(2);
+  });
+
+  it("computes the total margin percentage from the totals, not by averaging rows", async () => {
+    // Averaging two rows' percentages weights a 10-dinar sale the same as a
+    // 10,000-dinar one, which is how a report shows a margin nobody earned.
+    const s = await setup();
+    const other = await makeThirdParty();
+    await buyAndReceive(s, { unitPrice: "50", quantity: "200" });
+    await sell(s, { quantity: 1, unitPrice: 100, day: "2026-05-10" }); // 50% margin
+    await sell({ ...s, customerId: other.id }, { quantity: 100, unitPrice: 55, day: "2026-05-11" }); // ~9%
+
+    const result = await runSalesMargin(by("party"));
+    // Revenue 5600, cost 5050 → 9.82%, not the 29.5% a row average would give.
+    expect(num(result.totals!.marginPct)).toBeCloseTo(9.82, 1);
+  });
+});
