@@ -302,8 +302,31 @@ model DeliveryLine {
   invoiceLineId String? // the invoice line this pick fulfils (for reconciliation)
   quantity      Decimal @db.Decimal(14, 3)
 
+  /// COGS, frozen the moment the goods left, in base currency.
+  ///
+  /// Deliberately a duplicate of the `unitCost` written onto the SALE_OUT
+  /// StockMovement, and the duplicate is the point. The movement ledger is the
+  /// INVENTORY record, keyed by (sourceType, sourceId, productId, warehouseId);
+  /// asking every margin query to reconstruct a line-level cost by joining back
+  /// through a polymorphic sourceType makes the most-read number in reporting
+  /// the most fragile query in reporting. One nullable Decimal here turns sales
+  /// margin into a two-table join: InvoiceLine -> DeliveryLine.
+  ///
+  /// NULL means UNKNOWN, never free. A product never purchased has no cost, and
+  /// coercing that to 0 renders as 100% margin — the single most dangerous
+  /// number a report could print. Reports leave the margin cell blank and count
+  /// the line as uncosted instead.
+  ///
+  /// Written once, in the same transaction as the movement, and never
+  /// recomputed (architecture §20). Deliveries made before this column existed
+  /// keep NULL: the information needed to reconstruct them honestly was never
+  /// stored, and no backfill is attempted.
+  unitCostBase Decimal? @db.Decimal(18, 6)
+
   @@index([deliveryId])
   @@index([productId])
+  /// The join every margin query runs: revenue on InvoiceLine, cost here.
+  @@index([invoiceLineId])
 }
 
 enum ReceiptStatus {

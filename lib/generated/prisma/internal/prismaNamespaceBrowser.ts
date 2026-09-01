@@ -607,7 +607,8 @@ export const DeliveryLineScalarFieldEnum = {
   productId: 'productId',
   warehouseId: 'warehouseId',
   invoiceLineId: 'invoiceLineId',
-  quantity: 'quantity'
+  quantity: 'quantity',
+  unitCostBase: 'unitCostBase'
 } as const
 
 export type DeliveryLineScalarFieldEnum = (typeof DeliveryLineScalarFieldEnum)[keyof typeof DeliveryLineScalarFieldEnum]

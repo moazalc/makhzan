@@ -173,3 +173,87 @@ describe("cost of goods sold is frozen onto the sale movement", () => {
     expect(movement.unitCost).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// The same cost, frozen a second time onto the DELIVERY LINE.
+//
+// Deliberately a duplicate of the movement's `unitCost`, and the duplicate is
+// the point. The movement ledger is the INVENTORY record, keyed by
+// (sourceType, sourceId, productId, warehouseId) — reconstructing a line-level
+// cost from it means every margin query joins back through a polymorphic
+// source, which makes the most-read number in reporting the most fragile query
+// in reporting. One nullable Decimal here turns sales margin into a two-table
+// join: InvoiceLine → DeliveryLine.
+//
+// Frozen at write time and never recomputed, so it obeys architecture §20's
+// rule rather than bending it. Null still means UNKNOWN, never free.
+// ---------------------------------------------------------------------------
+
+const deliveryLines = (productId: string) =>
+  prisma.deliveryLine.findMany({
+    where: { productId },
+    orderBy: { delivery: { deliveredAt: "asc" } },
+  });
+
+describe("cost of goods sold is frozen onto the delivery line", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("records the product's base cost on the delivery line", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { currency: "LYD", unitPrice: "100", quantity: "50" });
+
+    await sellAndDeliver(s, 10, 150);
+
+    const [line] = await deliveryLines(s.productId);
+    expect(line.quantity.equals(dec(10))).toBe(true);
+    expect(line.unitCostBase).not.toBeNull();
+    expect(line.unitCostBase!.equals(dec(100))).toBe(true);
+  });
+
+  it("leaves the cost null for a product that has never been purchased", async () => {
+    const s = await setup();
+    // Stock without a purchase behind it (an opening count) has no cost to
+    // attribute. A margin report must show a blank, never a 100% margin.
+    await prisma.stockLevel.create({
+      data: { productId: s.productId, warehouseId: s.warehouseId, quantity: dec(20) },
+    });
+
+    await sellAndDeliver(s, 5, 150);
+
+    const [line] = await deliveryLines(s.productId);
+    expect(line.unitCostBase).toBeNull();
+  });
+
+  it("a later receipt does not restate the cost of an earlier delivery", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { currency: "LYD", unitPrice: "100", quantity: "100" });
+    await sellAndDeliver(s, 10, 150);
+
+    // A dearer container re-averages the product to 115.79.
+    await buyAndReceive(s, { currency: "LYD", unitPrice: "130", quantity: "100" });
+    await sellAndDeliver(s, 10, 200);
+
+    const lines = await deliveryLines(s.productId);
+    expect(lines).toHaveLength(2);
+    expect(lines[0].unitCostBase!.equals(dec(100))).toBe(true);
+    expect(lines[1].unitCostBase!.equals(dec("115.79"))).toBe(true);
+  });
+
+  it("ties the delivery line back to the invoice line it fulfils", async () => {
+    // The join every margin query depends on: without invoiceLineId the cost
+    // cannot be matched to the revenue it belongs to.
+    const s = await setup();
+    await buyAndReceive(s, { currency: "LYD", unitPrice: "100", quantity: "50" });
+    const invoice = await sellAndDeliver(s, 10, 150);
+
+    const [line] = await deliveryLines(s.productId);
+    expect(line.invoiceLineId).not.toBeNull();
+    const invoiceLine = await prisma.invoiceLine.findUniqueOrThrow({
+      where: { id: line.invoiceLineId! },
+    });
+    expect(invoiceLine.invoiceId).toBe(invoice.id);
+  });
+});

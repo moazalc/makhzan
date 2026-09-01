@@ -1644,6 +1644,11 @@ async function deliverInvoiceTx(
           warehouseId: l.warehouseId,
           invoiceLineId: l.invoiceLineId ?? sourceLine.get(l.productId) ?? null,
           quantity: dec(l.quantity),
+          // The same basis the movement gets, frozen a second time at line
+          // level so margin is InvoiceLine -> DeliveryLine rather than a join
+          // back through the movement ledger's polymorphic source. Null stays
+          // null: unknown cost is not free cost.
+          unitCostBase: unitCostOf.get(l.productId) ?? null,
         })),
       },
     },
