@@ -3097,6 +3097,30 @@ const en = {
       "Margin computed on {costed} of {total} lines. {uncosted} have no recorded cost and are shown blank — not as zero.",
     coverageNone:
       "No line in this period has a recorded cost, so no margin can be computed. Costs are recorded from the day goods are delivered; earlier deliveries were never costed and are not invented here.",
+    aging: {
+      title: "Who owes us",
+      description:
+        "Open invoices by how overdue they are, per party — and the same in reverse for what we owe.",
+      section: "Receivables",
+      columns: {
+        label: "Party",
+        current: "Not due",
+        d1to30: "1–30 days",
+        d31to60: "31–60 days",
+        d61to90: "61–90 days",
+        d90plus: "90+ days",
+        total: "Outstanding",
+        documents: "Invoices",
+      },
+      side: { label: "Side", receivable: "Owed to us", payable: "Owed by us" },
+      currency: { label: "Currency" },
+      // Positions keep their currency, so the reader is told what they are NOT
+      // looking at rather than left to assume this is everything.
+      otherCurrencies:
+        "Also outstanding in: {currencies}. Balances are never added across currencies.",
+      dueDateFallback:
+        "{count} open invoices have no due date and are aged from their invoice date instead.",
+    },
     salesMargin: {
       title: "Sales & margin",
       description:

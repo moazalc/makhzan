@@ -50,3 +50,43 @@ export async function CoverageNote({
     </p>
   );
 }
+
+/**
+ * The notes a POSITION report owes its reader.
+ *
+ * Both exist because a figure that looks complete and is not is worse than one
+ * that says so:
+ *
+ *   * A balance is reported in ONE currency (R1), so the reader is told which
+ *     others have something outstanding. Without it, somebody looking at the
+ *     dinar view has no way to know a dollar debt exists at all.
+ *
+ *   * `dueDate` is nullable and often unset in practice, so those invoices are
+ *     aged from their invoice date. That changes how every bucket should be
+ *     read, which makes it a fact about the report rather than a footnote.
+ */
+export async function PositionNotes({
+  meta,
+  currency,
+  locale,
+}: {
+  meta: ReportMeta;
+  currency: string;
+  locale: Locale;
+}) {
+  const dict = await getDictionary(locale);
+  const t = dict.reports.aging;
+
+  const others = (meta.currencies ?? []).filter((code) => code !== currency);
+  const fallback = meta.agedFromInvoiceDate ?? 0;
+  if (others.length === 0 && fallback === 0) return null;
+
+  return (
+    <div className="space-y-1 text-xs text-muted-foreground">
+      {others.length > 0 && (
+        <p>{t.otherCurrencies.replace("{currencies}", others.join("، "))}</p>
+      )}
+      {fallback > 0 && <p>{t.dueDateFallback.replace("{count}", String(fallback))}</p>}
+    </div>
+  );
+}

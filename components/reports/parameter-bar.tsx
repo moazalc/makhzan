@@ -112,6 +112,20 @@ export async function ParameterBar({ report, params, locale }: BarProps) {
         </Group>
       ) : null}
 
+      {report.controls?.map((control) => (
+        <Group key={control.key} label={control.label[locale]}>
+          {control.options.map((option) => (
+            <Choice
+              key={option.value}
+              href={reportHrefWith(report, params, { [control.key]: option.value })}
+              active={String(params.extra[control.key] ?? "") === option.value}
+            >
+              {option.label[locale]}
+            </Choice>
+          ))}
+        </Group>
+      ))}
+
       {report.compare ? (
         <Group label={t.compare.label}>
           {COMPARE_PRESETS.map((preset) => (

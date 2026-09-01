@@ -9,7 +9,7 @@ import { getSettings } from "@/modules/settings/service";
 import { getReport } from "@/modules/reports/registry";
 import { parseReportParams } from "@/modules/reports/engine";
 import { ParameterBar } from "@/components/reports/parameter-bar";
-import { CoverageNote } from "@/components/reports/coverage-note";
+import { CoverageNote, PositionNotes } from "@/components/reports/coverage-note";
 import { comparisonColumns } from "@/components/reports/comparison-columns";
 import { ExpensePanel } from "@/components/reports/expense-panel";
 import { SavedViewsBar } from "@/components/reports/saved-views-bar";
@@ -135,6 +135,12 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
       />
 
       <CoverageNote coverage={result.meta.coverage} locale={locale} />
+
+      <PositionNotes
+        meta={result.meta}
+        currency={String(parsed.extra.currency ?? parsed.baseCurrency)}
+        locale={locale}
+      />
 
       {result.asides?.map((aside) => (
         <Aside

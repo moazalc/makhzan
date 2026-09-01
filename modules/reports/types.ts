@@ -59,6 +59,24 @@ export type DimensionDef = {
   chartTopN?: number;
 };
 
+/**
+ * A report-specific knob, rendered by the shared parameter bar.
+ *
+ * The general form of what `?direction=` and `?side=` are: a URL parameter with
+ * a finite, code-written set of values. Declaring it here rather than building
+ * a control per report is what keeps the bar one component — and what stops the
+ * next report inventing a third way to render a two-option switch.
+ *
+ * Same line as `DimensionDef`: the options are written in TypeScript and the
+ * reader picks from them. Nothing here lets anyone define a value of their own.
+ */
+export type ReportControl = {
+  /** URL parameter. Must be a field of the report's `extras` schema. */
+  key: string;
+  label: LocalizedLabel;
+  options: { value: string; label: LocalizedLabel }[];
+};
+
 /** What the reader needs in order to trust the figure. */
 export type ReportMeta = {
   rowCount: number;
@@ -78,6 +96,18 @@ export type ReportMeta = {
    * rate and date it used. Display-only, never persisted (architecture §21).
    */
   liveConversion?: { currency: string; rate: string; on: Date }[];
+  /**
+   * Every currency with something outstanding, for a report that reports ONE at
+   * a time (R1). Without it, a reader looking at the dinar view has no way to
+   * know a dollar debt exists at all.
+   */
+  currencies?: string[];
+  /**
+   * Open documents aged from their invoice date because no due date was ever
+   * set. Named on the screen: it changes how the buckets should be read, and
+   * `dueDate` is nullable and often unset in practice.
+   */
+  agedFromInvoiceDate?: number;
 };
 
 /**
@@ -157,6 +187,8 @@ export type ReportMetaDef<Row, Extra> = {
   compare: boolean;
   dimensions?: DimensionDef[];
   defaultDimension?: string;
+  /** Report-specific switches, rendered by the shared parameter bar. */
+  controls?: ReportControl[];
   filters?: FilterDef[];
   /** Report-specific URL parameters. Must supply a default for every field. */
   extras?: z.ZodType<Extra>;

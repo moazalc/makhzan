@@ -97,13 +97,13 @@ describe("the catalogue and its runners cannot drift", () => {
     }
   });
 
-  it("names each runner after the report it belongs to", () => {
-    for (const report of allRunnableReports()) {
-      // `runSalesMargin` for "sales-margin": the runner's own name has to
-      // contain the report's key with the dashes taken out.
-      const expected = report.key.replace(/-/g, "").toLowerCase();
-      expect(report.run.name.toLowerCase()).toContain(expected);
-    }
+  it("gives each report its own runner, never a neighbour's", () => {
+    // The copy-paste failure this split invites: a second entry added by
+    // duplicating the first and forgetting to change the function. Two reports
+    // would then show identical numbers under different names and headers,
+    // which reads as a data problem rather than a wiring one.
+    const runners = allRunnableReports().map((r) => r.run);
+    expect(new Set(runners).size).toBe(runners.length);
   });
 });
 

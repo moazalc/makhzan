@@ -1,14 +1,17 @@
 import { z } from "zod";
-import { TrendingUp } from "lucide-react";
+import { Clock, TrendingUp } from "lucide-react";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import { defineReport, drillDateRange } from "./engine";
 import type { AnyReportMeta, CompiledMeta } from "./types";
+import { CURRENCIES } from "@/lib/currencies";
 // TYPE-ONLY: modules/invoices/reports.ts is `server-only`, and this file ends
 // up in the client bundle through lib/navigation. A value import here would
 // drag Prisma into the topbar.
 import type { SalesMarginExtra, SalesMarginRow } from "@/modules/invoices/reports";
 import { salesMarginColumns } from "@/modules/invoices/sales-margin-columns";
+import type { AgingExtra, AgingRow } from "@/modules/invoices/aging-report";
+import { agingColumns } from "@/modules/invoices/aging-columns";
 
 // ---------------------------------------------------------------------------
 // The report catalogue — the single place that says which reports exist.
@@ -35,6 +38,11 @@ const t = { en: en.reports, ar: ar.reports };
 const label = <K extends keyof typeof en.reports.salesMargin>(key: K) => ({
   en: en.reports.salesMargin[key] as string,
   ar: ar.reports.salesMargin[key] as string,
+});
+
+const agingLabel = <K extends keyof typeof en.reports.aging>(key: K) => ({
+  en: en.reports.aging[key] as string,
+  ar: ar.reports.aging[key] as string,
 });
 
 export const CATALOGUE = {
@@ -75,6 +83,25 @@ export const CATALOGUE = {
       },
     ],
     defaultDimension: "party",
+    controls: [
+      {
+        key: "direction",
+        label: { en: t.en.salesMargin.direction.label, ar: t.ar.salesMargin.direction.label },
+        options: [
+          {
+            value: "sale",
+            label: { en: t.en.salesMargin.direction.sale, ar: t.ar.salesMargin.direction.sale },
+          },
+          {
+            value: "purchase",
+            label: {
+              en: t.en.salesMargin.direction.purchase,
+              ar: t.ar.salesMargin.direction.purchase,
+            },
+          },
+        ],
+      },
+    ],
     extras: z.object({
       // The mirror question, on the same machinery: spend by vendor. One report,
       // because the grouping, period, comparison, drill-down, export and print
@@ -124,6 +151,70 @@ export const CATALOGUE = {
         ? `/invoices/purchases?${search}`
         : `/invoices?${search}`;
     },
+  }),
+
+  "receivables-aging": defineReport<AgingRow, AgingExtra>({
+    key: "receivables-aging",
+    permission: "reports:receivables",
+    extraPermissions: ["invoices:read"],
+    title: agingLabel("title"),
+    description: agingLabel("description"),
+    section: agingLabel("section"),
+    icon: Clock,
+    // A POSITION, not a flow. Comparing what is outstanding today against what
+    // was outstanding last month compares two snapshots and reads as a change
+    // that never happened — so the engine drops the parameter entirely.
+    compare: false,
+    // No dimensions: aging is one shape. Party is the only grouping that means
+    // anything, because the report exists to be worked through party by party.
+    controls: [
+      {
+        key: "side",
+        label: { en: t.en.aging.side.label, ar: t.ar.aging.side.label },
+        options: [
+          {
+            value: "receivable",
+            label: { en: t.en.aging.side.receivable, ar: t.ar.aging.side.receivable },
+          },
+          {
+            value: "payable",
+            label: { en: t.en.aging.side.payable, ar: t.ar.aging.side.payable },
+          },
+        ],
+      },
+      {
+        key: "currency",
+        label: { en: t.en.aging.currency.label, ar: t.ar.aging.currency.label },
+        // One currency at a time, chosen rather than summed. The screen names
+        // the others that have a balance so the reader knows what they are not
+        // looking at.
+        options: CURRENCIES.map((currency) => ({
+          value: currency.code,
+          label: { en: currency.code, ar: currency.code },
+        })),
+      },
+    ],
+    extras: z.object({
+      side: z.enum(["receivable", "payable"]).catch("receivable").default("receivable"),
+      // A position keeps its currency (R1), so ONE is reported at a time and
+      // the reader is told which others have a balance. Summing dinars and
+      // dollars into a single "outstanding" is the bug this prevents.
+      currency: z.string().catch("LYD").default("LYD"),
+    }),
+    columns: agingColumns,
+    rowId: (row) => row.id,
+    rowLabel: (row) => row.label,
+    chartSeries: () => [
+      { id: "current", label: { en: "Not due", ar: "غير مستحق" }, value: (r: AgingRow) => Number(r.current) },
+      { id: "d1to30", label: { en: "1–30", ar: "١–٣٠" }, value: (r: AgingRow) => Number(r.d1to30) },
+      { id: "d31to60", label: { en: "31–60", ar: "٣١–٦٠" }, value: (r: AgingRow) => Number(r.d31to60) },
+      { id: "d61to90", label: { en: "61–90", ar: "٦١–٩٠" }, value: (r: AgingRow) => Number(r.d61to90) },
+      { id: "d90plus", label: { en: "90+", ar: "٩٠+" }, value: (r: AgingRow) => Number(r.d90plus) },
+    ],
+    drillTo: (row, params) =>
+      params.extra.side === "payable"
+        ? `/invoices/purchases?customerId=${row.id}&status=unpaid`
+        : `/invoices?customerId=${row.id}&status=unpaid`,
   }),
 } as const;
 
