@@ -96,6 +96,7 @@ export const ModelName = {
   AppSettings: 'AppSettings',
   DocumentSequence: 'DocumentSequence',
   UserPreference: 'UserPreference',
+  SavedReportView: 'SavedReportView',
   ThirdParty: 'ThirdParty',
   Warehouse: 'Warehouse',
   StockLevel: 'StockLevel',
@@ -926,6 +927,21 @@ export const UserPreferenceScalarFieldEnum = {
 } as const
 
 export type UserPreferenceScalarFieldEnum = (typeof UserPreferenceScalarFieldEnum)[keyof typeof UserPreferenceScalarFieldEnum]
+
+
+export const SavedReportViewScalarFieldEnum = {
+  id: 'id',
+  reportKey: 'reportKey',
+  name: 'name',
+  query: 'query',
+  ownerId: 'ownerId',
+  useCount: 'useCount',
+  lastUsedAt: 'lastUsedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type SavedReportViewScalarFieldEnum = (typeof SavedReportViewScalarFieldEnum)[keyof typeof SavedReportViewScalarFieldEnum]
 
 
 export const ThirdPartyScalarFieldEnum = {

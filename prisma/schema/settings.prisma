@@ -150,3 +150,48 @@ model UserPreference {
 
   updatedAt DateTime @updatedAt
 }
+
+// ---------------------------------------------------------------------------
+// A saved report view: a name and a query string.
+//
+// That is genuinely all it is, and only because a report's ENTIRE state lives
+// in its URL (modules/reports/engine.ts). There is no serialisation format of
+// its own, so there is nothing to migrate when a report gains a parameter — an
+// old view re-parses under the current Zod schema and any dropped key falls
+// back to its default.
+//
+// It ships in the first batch rather than "when someone asks", because the
+// report catalogue beyond the first three is unknown and THIS is how it gets
+// discovered. A view somebody saves and names is a requirement stated in their
+// own words, at the moment they wanted it, without a meeting.
+//
+// `useCount` / `lastUsedAt` are the instrumentation that makes that honest:
+// what people ask for and what they actually open are different lists, and only
+// the second one is a roadmap.
+// ---------------------------------------------------------------------------
+
+model SavedReportView {
+  id String @id @default(cuid())
+
+  /// Must exist in modules/reports/catalogue.ts. Validated in the service on
+  /// both write and read: a view pointing at a removed report is HIDDEN rather
+  /// than deleted, so retiring a report is not silently destructive.
+  reportKey String
+  name      String
+  /// The query string, verbatim, without a leading "?".
+  query     String
+
+  /// Null means shared with everyone who can open the report. A saved view is
+  /// never a permission grant: it inherits its report's keys exactly.
+  ownerId String?
+  owner   User?   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  useCount   Int       @default(0)
+  lastUsedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([reportKey])
+  @@index([ownerId])
+}

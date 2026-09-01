@@ -17,6 +17,9 @@ import type { Locale } from "@/lib/i18n/config";
 type Label = Record<Locale, string>;
 
 export const AUDIT_ACTIONS = {
+  "report-view.create": { en: "Save view", ar: "حفظ عرض" },
+  "report-view.delete": { en: "Delete view", ar: "حذف عرض" },
+
   "third-party.create": { en: "Create", ar: "إنشاء" },
   "third-party.update": { en: "Edit", ar: "تعديل" },
   "third-party.archive": { en: "Archive", ar: "أرشفة" },

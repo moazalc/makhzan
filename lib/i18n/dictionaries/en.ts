@@ -3083,6 +3083,12 @@ const en = {
       previous: "Previous",
     },
     dimension: { label: "Group by" },
+    views: {
+      empty: "No saved views yet.",
+      placeholder: "Name this view…",
+      save: "Save view",
+      remove: "Remove",
+    },
     totals: "Total",
     empty_rows: "Nothing in this period.",
     // The caveat that keeps a margin honest. Rendered on screen AND on the

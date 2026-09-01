@@ -267,6 +267,11 @@ export type DocumentSequence = Prisma.DocumentSequenceModel
  */
 export type UserPreference = Prisma.UserPreferenceModel
 /**
+ * Model SavedReportView
+ * 
+ */
+export type SavedReportView = Prisma.SavedReportViewModel
+/**
  * Model ThirdParty
  * 
  */

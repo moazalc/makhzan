@@ -429,6 +429,7 @@ export const ModelName = {
   AppSettings: 'AppSettings',
   DocumentSequence: 'DocumentSequence',
   UserPreference: 'UserPreference',
+  SavedReportView: 'SavedReportView',
   ThirdParty: 'ThirdParty',
   Warehouse: 'Warehouse',
   StockLevel: 'StockLevel',
@@ -450,7 +451,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "attachment" | "auditLog" | "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "partySettlement" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "paymentAllocation" | "landedCost" | "landedCostLine" | "landedCostPayment" | "exchangeRate" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "role" | "permission" | "rolePermission" | "userRole" | "appSettings" | "documentSequence" | "userPreference" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
+    modelProps: "attachment" | "auditLog" | "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "partySettlement" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "paymentAllocation" | "landedCost" | "landedCostLine" | "landedCostPayment" | "exchangeRate" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "role" | "permission" | "rolePermission" | "userRole" | "appSettings" | "documentSequence" | "userPreference" | "savedReportView" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -3784,6 +3785,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    SavedReportView: {
+      payload: Prisma.$SavedReportViewPayload<ExtArgs>
+      fields: Prisma.SavedReportViewFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SavedReportViewFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedReportViewPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SavedReportViewFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedReportViewPayload>
+        }
+        findFirst: {
+          args: Prisma.SavedReportViewFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedReportViewPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SavedReportViewFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedReportViewPayload>
+        }
+        findMany: {
+          args: Prisma.SavedReportViewFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedReportViewPayload>[]
+        }
+        create: {
+          args: Prisma.SavedReportViewCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedReportViewPayload>
+        }
+        createMany: {
+          args: Prisma.SavedReportViewCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.SavedReportViewCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedReportViewPayload>[]
+        }
+        delete: {
+          args: Prisma.SavedReportViewDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedReportViewPayload>
+        }
+        update: {
+          args: Prisma.SavedReportViewUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedReportViewPayload>
+        }
+        deleteMany: {
+          args: Prisma.SavedReportViewDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SavedReportViewUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.SavedReportViewUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedReportViewPayload>[]
+        }
+        upsert: {
+          args: Prisma.SavedReportViewUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SavedReportViewPayload>
+        }
+        aggregate: {
+          args: Prisma.SavedReportViewAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSavedReportView>
+        }
+        groupBy: {
+          args: Prisma.SavedReportViewGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SavedReportViewGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SavedReportViewCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SavedReportViewCountAggregateOutputType> | number
+        }
+      }
+    }
     ThirdParty: {
       payload: Prisma.$ThirdPartyPayload<ExtArgs>
       fields: Prisma.ThirdPartyFieldRefs
@@ -5075,6 +5150,21 @@ export const UserPreferenceScalarFieldEnum = {
 export type UserPreferenceScalarFieldEnum = (typeof UserPreferenceScalarFieldEnum)[keyof typeof UserPreferenceScalarFieldEnum]
 
 
+export const SavedReportViewScalarFieldEnum = {
+  id: 'id',
+  reportKey: 'reportKey',
+  name: 'name',
+  query: 'query',
+  ownerId: 'ownerId',
+  useCount: 'useCount',
+  lastUsedAt: 'lastUsedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type SavedReportViewScalarFieldEnum = (typeof SavedReportViewScalarFieldEnum)[keyof typeof SavedReportViewScalarFieldEnum]
+
+
 export const ThirdPartyScalarFieldEnum = {
   id: 'id',
   code: 'code',
@@ -5978,6 +6068,7 @@ export type GlobalOmitConfig = {
   appSettings?: Prisma.AppSettingsOmit
   documentSequence?: Prisma.DocumentSequenceOmit
   userPreference?: Prisma.UserPreferenceOmit
+  savedReportView?: Prisma.SavedReportViewOmit
   thirdParty?: Prisma.ThirdPartyOmit
   warehouse?: Prisma.WarehouseOmit
   stockLevel?: Prisma.StockLevelOmit

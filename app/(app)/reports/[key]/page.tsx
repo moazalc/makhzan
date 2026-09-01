@@ -12,6 +12,9 @@ import { ParameterBar } from "@/components/reports/parameter-bar";
 import { CoverageNote } from "@/components/reports/coverage-note";
 import { comparisonColumns } from "@/components/reports/comparison-columns";
 import { ExpensePanel } from "@/components/reports/expense-panel";
+import { SavedViewsBar } from "@/components/reports/saved-views-bar";
+import { listSavedViews } from "@/modules/reports/saved-views";
+import { reportQuery } from "@/modules/reports/engine";
 import { runExpenseSummary } from "@/modules/banking/reports";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
@@ -103,6 +106,17 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
       <PageHeader
         title={report.title[locale]}
         subtitle={`${report.description[locale]} · ${parsed.period.label[locale]}`}
+      />
+
+      <SavedViewsBar
+        reportKey={report.key}
+        views={await listSavedViews(report.key)}
+        // The CANONICAL spelling of the current state, not the raw address
+        // bar: two links to the same view that spell themselves differently
+        // would save as two views, which is exactly the signal this list
+        // exists to carry.
+        currentQuery={reportQuery(report, parsed).toString()}
+        locale={locale}
       />
 
       <ParameterBar

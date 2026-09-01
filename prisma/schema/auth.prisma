@@ -46,6 +46,8 @@ model User {
   attachments Attachment[]
 
   @@map("user")
+
+  savedReportViews SavedReportView[]
 }
 
 model Session {

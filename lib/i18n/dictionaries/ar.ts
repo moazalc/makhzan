@@ -2987,6 +2987,12 @@ const ar: Dictionary = {
       previous: "السابق",
     },
     dimension: { label: "التجميع حسب" },
+    views: {
+      empty: "لا توجد عروض محفوظة بعد.",
+      placeholder: "سمِّ هذا العرض…",
+      save: "حفظ العرض",
+      remove: "إزالة",
+    },
     totals: "الإجمالي",
     empty_rows: "لا شيء في هذه الفترة.",
     coverage:
