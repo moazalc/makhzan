@@ -3021,6 +3021,22 @@ const ar: Dictionary = {
       dueDateFallback:
         "{count} فاتورة مفتوحة بلا تاريخ استحقاق، وتُحتسب أعمارها من تاريخ الفاتورة.",
     },
+    inventory: {
+      title: "قيمة المخزون والراكد",
+      description:
+        "كم يساوي المخزن الآن — وفي العدسة الأخرى، ما ظلّ فيه دون بيع.",
+      section: "المخزون",
+      columns: {
+        label: "المجموعة",
+        quantity: "المتوفر",
+        value: "القيمة",
+        daysSinceSale: "أيام منذ آخر بيع",
+        products: "الأصناف",
+      },
+      lens: { label: "العدسة", value: "التقييم", dead: "المخزون الراكد" },
+      idleDays: { label: "دون بيع منذ" },
+      never: "لم يُبع قط",
+    },
     salesMargin: {
       title: "المبيعات والأرباح",
       description:

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Clock, TrendingUp } from "lucide-react";
+import { Boxes, Clock, TrendingUp } from "lucide-react";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import { defineReport, drillDateRange } from "./engine";
@@ -12,6 +12,8 @@ import type { SalesMarginExtra, SalesMarginRow } from "@/modules/invoices/report
 import { salesMarginColumns } from "@/modules/invoices/sales-margin-columns";
 import type { AgingExtra, AgingRow } from "@/modules/invoices/aging-report";
 import { agingColumns } from "@/modules/invoices/aging-columns";
+import type { InventoryExtra, InventoryRow } from "@/modules/warehouses/reports";
+import { inventoryColumns } from "@/modules/warehouses/inventory-columns";
 
 // ---------------------------------------------------------------------------
 // The report catalogue — the single place that says which reports exist.
@@ -43,6 +45,11 @@ const label = <K extends keyof typeof en.reports.salesMargin>(key: K) => ({
 const agingLabel = <K extends keyof typeof en.reports.aging>(key: K) => ({
   en: en.reports.aging[key] as string,
   ar: ar.reports.aging[key] as string,
+});
+
+const stockLabel = <K extends keyof typeof en.reports.inventory>(key: K) => ({
+  en: en.reports.inventory[key] as string,
+  ar: ar.reports.inventory[key] as string,
 });
 
 export const CATALOGUE = {
@@ -215,6 +222,73 @@ export const CATALOGUE = {
       params.extra.side === "payable"
         ? `/invoices/purchases?customerId=${row.id}&status=unpaid`
         : `/invoices?customerId=${row.id}&status=unpaid`,
+  }),
+
+  "inventory-valuation": defineReport<InventoryRow, InventoryExtra>({
+    key: "inventory-valuation",
+    permission: "reports:inventory",
+    extraPermissions: ["stock:read"],
+    title: stockLabel("title"),
+    description: stockLabel("description"),
+    section: stockLabel("section"),
+    icon: Boxes,
+    // A valuation is a POSITION. Comparing it against last month's compares two
+    // snapshots and reads as a movement that never happened.
+    compare: false,
+    dimensions: [
+      { key: "warehouse", label: { en: "Warehouse", ar: "المخزن" }, chart: "pie" },
+      {
+        key: "product",
+        label: { en: "Product", ar: "الصنف" },
+        chart: "horizontal-bar",
+        chartTopN: 10,
+      },
+      { key: "manufacturer", label: { en: "Brand", ar: "الماركة" }, chart: "pie" },
+    ],
+    defaultDimension: "warehouse",
+    controls: [
+      {
+        key: "lens",
+        label: { en: t.en.inventory.lens.label, ar: t.ar.inventory.lens.label },
+        options: [
+          { value: "value", label: { en: t.en.inventory.lens.value, ar: t.ar.inventory.lens.value } },
+          { value: "dead", label: { en: t.en.inventory.lens.dead, ar: t.ar.inventory.lens.dead } },
+        ],
+      },
+      {
+        key: "idleDays",
+        label: { en: t.en.inventory.idleDays.label, ar: t.ar.inventory.idleDays.label },
+        // A short preset list rather than a free number: the point of the
+        // report is that two people asking "what is not moving" get the same
+        // answer, and an arbitrary threshold each is how they stop.
+        options: [
+          { value: "90", label: { en: "90 days", ar: "٩٠ يوماً" } },
+          { value: "180", label: { en: "180 days", ar: "١٨٠ يوماً" } },
+          { value: "365", label: { en: "1 year", ar: "سنة" } },
+        ],
+      },
+    ],
+    extras: z.object({
+      lens: z.enum(["value", "dead"]).catch("value").default("value"),
+      idleDays: z.coerce.number().int().min(1).max(3650).catch(180).default(180),
+    }),
+    columns: (params) => inventoryColumns(params, params.baseCurrency),
+    rowId: (row) => row.id,
+    rowLabel: (row) => row.label,
+    chartSeries: () => [
+      {
+        id: "valueBase",
+        label: { en: t.en.inventory.columns.value, ar: t.ar.inventory.columns.value },
+        value: (row: InventoryRow) =>
+          // Unknown value plots as a gap, not a zero-height bar: "nobody has
+          // costed this shelf" is not "this shelf is worth nothing".
+          row.valueBase === null ? Number.NaN : Number(row.valueBase),
+      },
+    ],
+    drillTo: (row, params) =>
+      params.dimension?.key === "product"
+        ? `/products/warehouses/movements?productId=${row.id}`
+        : null,
   }),
 } as const;
 

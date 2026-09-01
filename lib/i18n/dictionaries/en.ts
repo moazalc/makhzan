@@ -3121,6 +3121,22 @@ const en = {
       dueDateFallback:
         "{count} open invoices have no due date and are aged from their invoice date instead.",
     },
+    inventory: {
+      title: "Stock value & dead stock",
+      description:
+        "What the warehouse is worth right now — and, on the other lens, what has been sitting in it unsold.",
+      section: "Inventory",
+      columns: {
+        label: "Group",
+        quantity: "On hand",
+        value: "Value",
+        daysSinceSale: "Days since sold",
+        products: "Products",
+      },
+      lens: { label: "Lens", value: "Valuation", dead: "Dead stock" },
+      idleDays: { label: "Unsold for" },
+      never: "Never sold",
+    },
     salesMargin: {
       title: "Sales & margin",
       description:

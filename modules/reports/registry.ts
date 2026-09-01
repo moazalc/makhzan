@@ -2,6 +2,7 @@ import "server-only";
 import { CATALOGUE, type ReportKey } from "./catalogue";
 import { runSalesMargin } from "@/modules/invoices/reports";
 import { runAging } from "@/modules/invoices/aging-report";
+import { runInventory } from "@/modules/warehouses/reports";
 import type { AnyReport, ReportRunner } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -29,6 +30,7 @@ import type { AnyReport, ReportRunner } from "./types";
 const RUNNERS: Record<ReportKey, ReportRunner<any, any>> = {
   "sales-margin": runSalesMargin,
   "receivables-aging": runAging,
+  "inventory-valuation": runInventory,
 };
 
 const ALL: AnyReport[] = Object.values(CATALOGUE).map((meta) => ({
