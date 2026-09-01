@@ -130,6 +130,10 @@ model StockMovement {
   @@index([warehouseId])
   @@index([type])
   @@index([createdAt])
+  /// The dead-stock scan: "when did this product last leave on a SALE_OUT",
+  /// asked once per product on hand. Type first because it is the selective
+  /// half — sales are a fraction of all movements.
+  @@index([type, createdAt])
 }
 
 // A move of one-or-more products between two warehouses (Option A: one source →

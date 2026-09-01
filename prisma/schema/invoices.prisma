@@ -229,6 +229,11 @@ model Invoice {
   @@index([status])
   @@index([date])
   @@index([creditsInvoiceId])
+  /// The reports module's hot path. Every margin, spend and aging query opens
+  /// with the same three predicates in this order — which side of the business,
+  /// which statuses count, and the window — and on a table that grows forever a
+  /// missing composite here is invisible until it is not.
+  @@index([direction, status, date])
 }
 
 // One line on an invoice — the frozen snapshot (copied from the order line).

@@ -715,6 +715,56 @@ Steps 1–4 are the module. Steps 5–8 are the proof that it is one. Step 5 is 
 the point at which this document stops guessing what the client wants, which is
 why the batch-two list (§10) is not committed to before it.
 
+## 15.1 What was built, and where it departed from this document
+
+Implemented 2026-09-01, in the order above. Four departures, each for a reason
+found while building rather than while designing:
+
+1. **`category` is not a dimension.** A product belongs to many categories
+   (`ProductCategoryOnProduct` is many-to-many), so grouping by it would count
+   one sale under each and the rows would not add up to the footer. A report
+   whose rows disagree with its own total is worse than a missing dimension. It
+   needs a decision about which category is the *reporting* one — not a join —
+   and is one entry in `GROUPINGS` plus one in the registry once that decision
+   is made. `manufacturer` covers the same question for the brands an importer
+   actually sorts by.
+
+2. **The catalogue is split in two.** `modules/reports/catalogue.ts` holds
+   metadata and is client-safe; `modules/reports/registry.ts` attaches the
+   `run` functions and is `server-only`. Necessary rather than tidy: the
+   sidebar and topbar are Client Components and reach the catalogue through
+   `lib/navigation`, so a single object importing a `server-only` service drags
+   Prisma into the topbar and fails the production build. `RUNNERS` is keyed by
+   `ReportKey`, so TypeScript refuses a missing or extra runner, and a test
+   catches what types cannot see — a runner wired to the wrong report.
+
+3. **`previous-period` shifts by calendar unit when the window is
+   month-aligned**, and by civil days otherwise (§4). Counting 30 days back
+   from 1 September gives 2–31 August: a window that silently drops a day of
+   trading, so the two figures differ by something invisible in the output.
+   Every month, quarter and year preset takes the calendar path.
+
+4. **Report-specific knobs are declared, not hand-built.** `ReportControl` is
+   the general form of what `?direction=` and `?side=` were going to be — a URL
+   parameter with a finite, code-written option set that the shared parameter
+   bar renders. Same line as §3.1: the options are written in TypeScript and
+   the reader picks from them.
+
+**Verification.** 1,525 tests pass, `tsc --noEmit` is clean over application
+code, and `next build` succeeds with `/reports`, `/reports/[key]` and
+`/reports/[key]/print`.
+
+**Not yet done, and deliberately named rather than quietly skipped:**
+
+- **The print sheet has not been rendered against a long, real dataset in both
+  locales.** `docs/gaps.md`'s print-pagination entry therefore stays open. The
+  component and its markup tests exist; what is missing is a multi-page aging
+  report in `ar` and `en` on real data, which is the thing that actually closes
+  that gap.
+- **No screen has been opened in a browser.** Everything is verified by tests,
+  type-checking and a production build.
+- Second-batch reports (§10) — as designed, they wait on the saved-view list.
+
 ## 16. Assumptions, stated
 
 1. **"Profits" means gross margin, with expenses shown beside it and one

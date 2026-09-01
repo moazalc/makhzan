@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ForbiddenError } from "@/lib/rbac/enforce";
 import { deleteSavedView, saveView, SavedViewError } from "./saved-views";
 
 // Server actions for saved views — the only writes the reports module has.
@@ -19,14 +18,12 @@ export async function saveViewAction(formData: FormData): Promise<void> {
   try {
     await saveView({ reportKey, name, query });
   } catch (error) {
-    // A blank name or a stale report key is a slip, not an incident: the
-    // reader goes back to exactly the view they were looking at. A permission
-    // denial is left to the page guard, which renders the real 403.
-    if (error instanceof SavedViewError) {
-      redirect(query ? `/reports/${reportKey}?${query}` : `/reports/${reportKey}`);
-    }
-    if (error instanceof ForbiddenError) throw error;
-    throw error;
+    // A blank name or a stale report key is a slip, not an incident: the reader
+    // goes back to exactly the view they were looking at. Everything else —
+    // a permission denial above all — propagates, so the page guard can render
+    // a real 403 rather than a silent no-op that looks like the save worked.
+    if (!(error instanceof SavedViewError)) throw error;
+    redirect(query ? `/reports/${reportKey}?${query}` : `/reports/${reportKey}`);
   }
 
   revalidatePath(`/reports/${reportKey}`);
