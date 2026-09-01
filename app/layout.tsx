@@ -10,6 +10,7 @@ import { DirectionProvider } from "@/components/ui/direction";
 import { I18nProvider } from "@/components/providers/i18n-provider";
 import { Toaster } from "@/components/ui/toast";
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getDirection } from "@/lib/i18n/config";
 import { getTheme } from "@/lib/theme/theme";
@@ -59,6 +60,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const locale = await getLocale();
+  const calendar = await getCalendar();
   const dir = getDirection(locale);
   const dict = await getDictionary(locale);
   const theme = await getTheme();
@@ -71,7 +73,7 @@ export default async function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <DirectionProvider direction={dir}>
-          <I18nProvider value={{ locale, dir, dict }}>
+          <I18nProvider value={{ locale, dir, dict, calendar }}>
             <Toaster>{children}</Toaster>
           </I18nProvider>
         </DirectionProvider>

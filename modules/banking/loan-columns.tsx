@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { Column } from "@/components/data-table/types";
+import type { Column, CellContext } from "@/components/data-table/types";
+import { DateText } from "@/components/ui/date-text";
 import { Badge } from "@/components/ui/badge";
 import { formatMoney, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
@@ -16,10 +17,8 @@ const dirLabel = (v: LoanRow["direction"], locale: "en" | "ar") =>
 const statusLabel = (v: LoanRow["status"], locale: "en" | "ar") =>
   (locale === "ar" ? ar : en).banking.loan.loanStatus[v];
 
-function dateCell(d: Date, locale: "en" | "ar") {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-  }).format(d);
+function dateCell(d: Date, ctx: CellContext) {
+  return <DateText value={d} ctx={ctx} />;
 }
 
 export const loanColumns: Column<LoanRow>[] = [
@@ -85,9 +84,9 @@ export const loanColumns: Column<LoanRow>[] = [
     id: "date",
     header: header("date"),
     sortable: true,
-    cell: (row, { locale }) => (
+    cell: (row, { locale, calendar }) => (
       <span className="whitespace-nowrap text-muted-foreground">
-        {dateCell(row.date, locale)}
+        {dateCell(row.date, { locale, calendar })}
       </span>
     ),
     exportValue: (row) => row.date,

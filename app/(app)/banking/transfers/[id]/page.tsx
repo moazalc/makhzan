@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { getTransferById, getSourceTransactions } from "@/modules/banking/queries";
 import { TransferReverseButton } from "@/modules/banking/components/transfer-reverse-button";
 import { LedgerHistory } from "@/modules/banking/components/ledger-history";
@@ -32,6 +33,8 @@ export default async function TransferDetailPage({
   const canReverse = can(user, "banking:transfer");
 
   const locale = await getLocale();
+
+  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.banking.transfer;
   const td = t.detail;
@@ -42,9 +45,7 @@ export default async function TransferDetailPage({
   const isReversal = !!transfer.reversalOfId;
   const isReversed = !!transfer.reversedBy;
 
-  const dateFmt = new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-  }).format(transfer.valueDate);
+  const dateFmt = formatDate(transfer.valueDate, { locale, calendar });
 
   const errorMsg = error
     ? (dict.banking.errors as Record<string, string>)[error as string] ?? (error as string)
@@ -129,7 +130,7 @@ export default async function TransferDetailPage({
 
       {transfer.note && <p className="text-sm text-muted-foreground">{transfer.note}</p>}
 
-      <LedgerHistory rows={ledger} locale={locale} />
+      <LedgerHistory rows={ledger} locale={locale} calendar={calendar} />
     </Page>
   );
 }

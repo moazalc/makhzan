@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { Currency } from "@/lib/generated/prisma/enums";
-import type { Column } from "@/components/data-table/types";
+import type { Column, CellContext } from "@/components/data-table/types";
+import { DateText } from "@/components/ui/date-text";
 import { formatMoney, formatNumber, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
@@ -55,10 +56,8 @@ const unitOf = (row: ProductInvoiceLineRow) => {
   return qty ? num(row.lineSubtotal) / qty : 0;
 };
 
-function dateCell(d: Date, locale: "en" | "ar") {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-  }).format(d);
+function dateCell(d: Date, ctx: CellContext) {
+  return <DateText value={d} ctx={ctx} />;
 }
 
 /**
@@ -161,9 +160,9 @@ export function productInvoiceColumns({
       id: "date",
       header: header("date"),
       sortable: true,
-      cell: (row, { locale }) => (
+      cell: (row, { locale, calendar }) => (
         <span className="whitespace-nowrap text-muted-foreground">
-          {dateCell(row.invoice.date, locale)}
+          {dateCell(row.invoice.date, { locale, calendar })}
         </span>
       ),
       exportValue: (row) => row.invoice.date,

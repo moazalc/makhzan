@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { DocumentToolbar } from "@/components/document/document-toolbar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getLocale } from "@/lib/i18n/locale";
+import { documentCalendar } from "@/lib/preferences";
 import { guardPage } from "@/lib/rbac/guard";
 import { OrderDocument } from "@/modules/invoices/components/order-document";
 import { getPrintableOrder } from "@/modules/invoices/queries";
@@ -24,6 +25,8 @@ export default async function OrderPrintPage({ params }: { params: Promise<{ id:
   if (!data) notFound();
 
   const locale = await getLocale();
+
+  const calendar = await documentCalendar();
   const dict = await getDictionary(locale);
   const isPurchase = data.direction === "PURCHASE";
 
@@ -38,6 +41,7 @@ export default async function OrderPrintPage({ params }: { params: Promise<{ id:
         org={data.org}
         isPurchase={isPurchase}
         locale={locale}
+        calendar={calendar}
         dict={dict}
       />
     </>

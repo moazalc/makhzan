@@ -9,8 +9,9 @@ import {
 import { TotalsBlock } from "@/components/document/totals-block";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
+import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 
 // The printable document, shared by customer invoices and vendor bills. A plain
@@ -78,18 +79,20 @@ export function InvoiceDocument({
   org,
   customer,
   locale,
+  calendar,
   dict,
 }: {
   invoice: Invoice;
   org: DocumentOrg | null;
   customer: Party;
   locale: Locale;
+  calendar: Calendar;
   dict: Dictionary;
 }) {
   const t = dict.invoices.print;
   const money = (v: unknown) => formatMoney(n(v), invoice.currency, locale);
   const date = (d: Date | null) =>
-    d ? new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d) : "—";
+    d ? formatDate(d, { locale, calendar }) : "—";
 
   const isPurchase = invoice.direction === "PURCHASE";
   // A credit note prints as itself, not as the invoice it reverses — the heading

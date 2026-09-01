@@ -2,7 +2,7 @@
 
 import { useActionState, useMemo, useState, useTransition } from "react";
 import { useI18n } from "@/components/providers/i18n-provider";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
@@ -51,7 +51,7 @@ export function BulkPaymentForm({
   parties: PartyOption[];
   accounts: AccountOption[];
 }) {
-  const { dict, locale } = useI18n();
+  const { dict, locale, calendar } = useI18n();
   const t = dict.invoices.bulkPayment;
   const isPurchase = direction === "PURCHASE";
 
@@ -184,9 +184,7 @@ export function BulkPaymentForm({
                         <span className="font-mono text-xs">{i.label}</span>
                       </td>
                       <td className={cn(TD, "text-muted-foreground")}>
-                        {new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-                          dateStyle: "medium",
-                        }).format(new Date(i.date))}
+                        {formatDate(i.date, { locale, calendar })}
                       </td>
                       <td className={cn(TD, "text-end tabular-nums")}>
                         {formatMoney(i.total, i.currency, locale)}

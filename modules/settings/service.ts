@@ -55,6 +55,8 @@ export type AppSettingsView = {
   useCompanyBranding: boolean;
   defaultLocale: string;
   defaultTheme: string;
+  defaultCalendar: string;
+  documentCalendar: string;
   mailEnabled: boolean;
   mailFromName: string | null;
   mailFromEmail: string | null;
@@ -86,6 +88,8 @@ export const DEFAULT_SETTINGS: AppSettingsView = {
   useCompanyBranding: true,
   defaultLocale: "ar",
   defaultTheme: "light",
+  defaultCalendar: "gregorian",
+  documentCalendar: "gregorian",
   mailEnabled: false,
   mailFromName: null,
   mailFromEmail: null,
@@ -130,6 +134,8 @@ export const getSettings = cache(async (): Promise<AppSettingsView> => {
     useCompanyBranding: row.useCompanyBranding,
     defaultLocale: row.defaultLocale,
     defaultTheme: row.defaultTheme,
+    defaultCalendar: row.defaultCalendar,
+    documentCalendar: row.documentCalendar,
     mailEnabled: row.mailEnabled,
     mailFromName: row.mailFromName,
     mailFromEmail: row.mailFromEmail,
@@ -184,6 +190,8 @@ function toData(input: SettingsInput) {
     useCompanyBranding: input.useCompanyBranding,
     defaultLocale: input.defaultLocale,
     defaultTheme: input.defaultTheme,
+    defaultCalendar: input.defaultCalendar,
+    documentCalendar: input.documentCalendar,
     auditRetentionMonths: input.auditRetentionMonths,
   } satisfies Prisma.AppSettingsUncheckedUpdateInput;
 }

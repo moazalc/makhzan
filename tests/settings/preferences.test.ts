@@ -3,6 +3,7 @@ import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin, asAnonymous } from "../helpers/auth";
 import { preferredLocale, preferredTheme } from "@/lib/preferences";
 import { getMyPreferences, updateMyPreferences } from "@/modules/profile/profile-service";
+import { preferencesSchema } from "@/modules/profile/profile-schema";
 
 // ---------------------------------------------------------------------------
 // Per-user preferences (spec §4.4). The behaviour that matters is the FALLBACK
@@ -78,6 +79,7 @@ describe("my preferences", () => {
     await expect(getMyPreferences()).resolves.toEqual({
       locale: null,
       theme: null,
+      calendar: null,
       pageSize: null,
       defaultWarehouseId: null,
       defaultBankAccountId: null,
@@ -88,6 +90,7 @@ describe("my preferences", () => {
     const saved = {
       locale: "ar",
       theme: "dark",
+      calendar: "hijri",
       pageSize: 50,
       defaultWarehouseId: null,
       defaultBankAccountId: null,
@@ -101,5 +104,36 @@ describe("my preferences", () => {
       pageSize: null,
       theme: "dark",
     });
+  });
+});
+
+// --- Schema ----------------------------------------------------------------
+
+describe("preferencesSchema — calendar", () => {
+  const raw = (calendar: string) => ({
+    locale: "",
+    theme: "",
+    calendar,
+    pageSize: "",
+    defaultWarehouseId: "",
+    defaultBankAccountId: "",
+  });
+
+  it("accepts each calendar the app offers", () => {
+    for (const calendar of ["gregorian", "hijri", "dual"]) {
+      const parsed = preferencesSchema.safeParse(raw(calendar));
+      expect(parsed.success).toBe(true);
+      expect(parsed.success && parsed.data.calendar).toBe(calendar);
+    }
+  });
+
+  it("turns the empty choice into 'follow the company', not into a default", () => {
+    const parsed = preferencesSchema.safeParse(raw(""));
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data.calendar).toBeNull();
+  });
+
+  it("rejects a calendar the app does not render", () => {
+    expect(preferencesSchema.safeParse(raw("islamic-tbla")).success).toBe(false);
   });
 });

@@ -10,8 +10,9 @@ import {
   Undo2,
 } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { getBaseCurrency } from "@/lib/fx";
 import { getShipmentPricing } from "@/modules/products/reprice";
 import { RepriceTable } from "@/modules/products/components/reprice-table";
@@ -100,6 +101,8 @@ export default async function VendorInvoiceDetailPage({
   const canUpdate = can(user, "invoices:update");
 
   const locale = await getLocale();
+
+  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.purchases.invoiceDetail;
 
@@ -224,7 +227,7 @@ export default async function VendorInvoiceDetailPage({
   const refundAccounts = showRefund ? await getPaymentAccounts(invoice.currency) : [];
 
   const dateFmt = (d: Date) =>
-    new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
+    formatDate(d, { locale, calendar });
 
   // A tab only exists when it has something in it, and the bar itself only when
   // there is more than one — an invoice with no import costs and no payments is

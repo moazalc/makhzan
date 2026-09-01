@@ -1,5 +1,7 @@
 import Link from "next/link";
-import type { Column } from "@/components/data-table/types";
+import type { Column, CellContext } from "@/components/data-table/types";
+import { DateText } from "@/components/ui/date-text";
+import { formatDate } from "@/lib/format";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import type { Locale } from "@/lib/i18n/config";
@@ -33,20 +35,20 @@ const RESULT_TONE: Record<string, StatusTone> = {
   ERROR: "danger",
 };
 
-export function formatAt(at: Date, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(at);
+export function formatAt(at: Date, ctx: CellContext) {
+  return <DateText value={at} ctx={ctx} timeStyle="short" />;
 }
 
 /** The dialog trigger, shared by the list column and the entity Activity card. */
-export function auditDetailFor(row: AuditRow, locale: Locale) {
+export function auditDetailFor(row: AuditRow, ctx: CellContext) {
+  const { locale } = ctx;
   return (
     <AuditDetail
       action={row.action}
       actionLabel={auditActionLabel(row.action, locale)}
-      at={formatAt(row.at, locale)}
+      // A string, not a <DateText>: the dialog's `at` is a prop, and a title
+      // attribute has nothing to hang off inside one.
+      at={formatDate(row.at, { ...ctx, timeStyle: "short" })}
       entityLabel={row.entityRef ?? row.entityType}
       user={row.userName ?? row.userEmail}
       userId={row.userId}
@@ -67,9 +69,9 @@ export const auditColumns: Column<AuditRow>[] = [
     id: "at",
     header: { en: en.audit.columns.at, ar: ar.audit.columns.at },
     sortable: true,
-    cell: (row, { locale }) => (
+    cell: (row, { locale, calendar }) => (
       <span className="whitespace-nowrap text-xs text-muted-foreground">
-        {formatAt(row.at, locale)}
+        {formatAt(row.at, { locale, calendar })}
       </span>
     ),
     exportValue: (row) => row.at,
@@ -148,7 +150,7 @@ export const auditColumns: Column<AuditRow>[] = [
     align: "end",
     // The detail column is a dialog trigger, so it has no export value; the
     // audit export carries the underlying facts instead (see the registry).
-    cell: (row, { locale }) => auditDetailFor(row, locale),
+    cell: (row, ctx) => auditDetailFor(row, ctx),
   },
 ];
 

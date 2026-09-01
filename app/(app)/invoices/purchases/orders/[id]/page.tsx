@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { getOrderById, getReceivables } from "@/modules/invoices/queries";
 import { PurchaseOrderActions } from "@/modules/invoices/components/purchase-order-actions";
 import { can } from "@/lib/rbac/access";
@@ -36,6 +37,8 @@ export default async function PurchaseOrderDetailPage({
   const canUpdate = can(user, "invoices:update");
 
   const locale = await getLocale();
+
+  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.purchases.orderDetail;
 
@@ -103,7 +106,7 @@ export default async function PurchaseOrderDetailPage({
         <SummaryItem label={t.vendor} value={order.customer.name} />
         <SummaryItem
           label={t.date}
-          value={new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(order.date)}
+          value={formatDate(order.date, { locale, calendar })}
         />
         {docDiscountPct > 0 && (
           <>
@@ -133,9 +136,7 @@ export default async function PurchaseOrderDetailPage({
                 </Link>
                 <span>
                   {r.receivedAt
-                    ? new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-                        dateStyle: "medium",
-                      }).format(r.receivedAt)
+                    ? formatDate(r.receivedAt, { locale, calendar })
                     : "—"}
                 </span>
               </li>

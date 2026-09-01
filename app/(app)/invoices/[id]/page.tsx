@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileText, MoreHorizontal, Pencil, Printer, Truck, Undo2 } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import {
   docDiscountAmountOf,
   getInvoiceDetailById,
@@ -87,6 +88,8 @@ export default async function InvoiceDetailPage({
   const canUpdate = can(user, "invoices:update");
 
   const locale = await getLocale();
+
+  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.invoices.invoiceDetail;
 
@@ -187,7 +190,7 @@ export default async function InvoiceDetailPage({
     isCreditNote && isDraft && canUpdate ? await getPaymentAccounts(invoice.currency) : [];
 
   const dateFmt = (d: Date) =>
-    new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
+    formatDate(d, { locale, calendar });
 
   // The tab bar only exists when there is a second tab to go to, and each tab
   // only when it has something behind it. In practice anyone with

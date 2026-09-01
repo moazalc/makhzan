@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import {
   getPartySettlementById,
   getPartySettlementEntries,
@@ -30,6 +31,8 @@ export default async function SettlementDetailPage({
   ]);
 
   const locale = await getLocale();
+
+  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.banking.settlement;
   const td = t.detail;
@@ -38,9 +41,7 @@ export default async function SettlementDetailPage({
   const crossCurrency = settlement.fromCurrency !== settlement.toCurrency;
   const fromName = settlement.fromParty.displayName ?? settlement.fromParty.name;
   const toName = settlement.toParty.displayName ?? settlement.toParty.name;
-  const dateFmt = new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-  }).format(settlement.valueDate);
+  const dateFmt = formatDate(settlement.valueDate, { locale, calendar });
 
   return (
     <Page>

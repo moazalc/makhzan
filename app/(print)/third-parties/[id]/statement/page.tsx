@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { DocumentToolbar } from "@/components/document/document-toolbar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getLocale } from "@/lib/i18n/locale";
+import { documentCalendar } from "@/lib/preferences";
 import { guardPage } from "@/lib/rbac/guard";
 import { StatementDocument } from "@/modules/third-parties/components/statement-document";
 import { getPrintableStatement } from "@/modules/third-parties/queries";
@@ -40,6 +41,8 @@ export default async function StatementPrintPage({
   if (!data) notFound();
 
   const locale = await getLocale();
+
+  const calendar = await documentCalendar();
   const dict = await getDictionary(locale);
   const t = dict.thirdParties.statement;
 
@@ -59,6 +62,7 @@ export default async function StatementPrintPage({
         party={data.party}
         org={data.org}
         locale={locale}
+        calendar={calendar}
         dict={dict}
       />
     </>

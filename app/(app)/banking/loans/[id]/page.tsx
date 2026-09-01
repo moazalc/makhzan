@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatMoney } from "@/lib/format";
 import {
@@ -36,6 +37,8 @@ export default async function LoanDetailPage({
   const canManage = can(user, "loans:manage");
 
   const locale = await getLocale();
+
+  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.banking.loan;
 
@@ -96,7 +99,7 @@ export default async function LoanDetailPage({
 
       {loan.note && <p className="text-sm text-muted-foreground">{loan.note}</p>}
 
-      <LedgerHistory rows={ledger} locale={locale} />
+      <LedgerHistory rows={ledger} locale={locale} calendar={calendar} />
     </Page>
   );
 }

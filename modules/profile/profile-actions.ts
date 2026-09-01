@@ -6,6 +6,7 @@ import { z } from "zod";
 import { LOCALE_COOKIE } from "@/lib/i18n/config";
 import { StorageError } from "@/lib/storage";
 import { THEME_COOKIE } from "@/lib/theme/config";
+import { CALENDAR_COOKIE } from "@/lib/calendar/config";
 import {
   updateNameSchema,
   updateNameFormToRaw,
@@ -70,6 +71,7 @@ export async function updatePreferencesAction(
   };
   mirror(LOCALE_COOKIE, parsed.data.locale);
   mirror(THEME_COOKIE, parsed.data.theme);
+  mirror(CALENDAR_COOKIE, parsed.data.calendar);
 
   revalidatePath("/", "layout");
   return { ok: true };

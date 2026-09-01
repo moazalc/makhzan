@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { DocumentToolbar } from "@/components/document/document-toolbar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getLocale } from "@/lib/i18n/locale";
+import { documentCalendar } from "@/lib/preferences";
 import { guardPage } from "@/lib/rbac/guard";
 import { getReport } from "@/modules/reports/registry";
 import { getPrintableReport } from "@/modules/reports/print-data";
@@ -39,6 +40,8 @@ export default async function ReportPrintPage({
   if (!printable) notFound();
 
   const locale = await getLocale();
+
+  const calendar = await documentCalendar();
   const dict = await getDictionary(locale);
 
   // Back to the report the print was launched from, parameters and all — not
@@ -51,7 +54,7 @@ export default async function ReportPrintPage({
         backHref={query ? `/reports/${key}?${query}` : `/reports/${key}`}
         labels={{ back: dict.invoices.print.back, print: dict.invoices.print.print }}
       />
-      <ReportDocument printable={printable} locale={locale} dict={dict} />
+      <ReportDocument printable={printable} locale={locale} calendar={calendar} dict={dict} />
     </>
   );
 }

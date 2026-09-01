@@ -1,8 +1,9 @@
 import { DocumentSheet, PartyBlock } from "@/components/document/document-sheet";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
+import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { DocumentOrg, DocumentParty } from "@/components/document/document-sheet";
 import type { PartyStatement, StatementBlock, StatementSummary } from "../statement";
@@ -36,17 +37,19 @@ export function StatementDocument({
   party,
   org,
   locale,
+  calendar,
   dict,
 }: {
   statement: PartyStatement;
   party: DocumentParty & { code: string; displayName: string | null };
   org: DocumentOrg | null;
   locale: Locale;
+  calendar: Calendar;
   dict: Dictionary;
 }) {
   const t = dict.thirdParties.statement;
   const date = (value: Date) =>
-    new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(value);
+    formatDate(value, { locale, calendar });
 
   // With no `from` the statement runs from the beginning, so every opening
   // balance is zero by definition and the period reads as "as at" one date
@@ -90,13 +93,14 @@ export function StatementDocument({
             block={block}
             showOpening={bounded}
             locale={locale}
+            calendar={calendar}
             t={t}
           />
         ))
       )}
 
       {statement.blocks.length > 0 && (
-        <SummarySection summary={statement.summary} locale={locale} t={t} />
+        <SummarySection summary={statement.summary} locale={locale} calendar={calendar} t={t} />
       )}
 
       <DocumentFooter
@@ -119,11 +123,13 @@ function BlockTable({
   block,
   showOpening,
   locale,
+  calendar,
   t,
 }: {
   block: StatementBlock;
   showOpening: boolean;
   locale: Locale;
+  calendar: Calendar;
   t: Dictionary["thirdParties"]["statement"];
 }) {
   const money = (value: Parameters<typeof formatMoney>[0]) =>
@@ -164,9 +170,7 @@ function BlockTable({
             block.lines.map((line) => (
               <tr key={line.id}>
                 <td className="whitespace-nowrap">
-                  {new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-                    dateStyle: "medium",
-                  }).format(line.valueDate)}
+                  {formatDate(line.valueDate, { locale, calendar })}
                 </td>
                 {/* No link on paper — the ref is the whole point, printed plain. */}
                 <td className="doc-code">{line.ref ?? "—"}</td>
@@ -214,10 +218,12 @@ function BlockTable({
 function SummarySection({
   summary,
   locale,
+  calendar,
   t,
 }: {
   summary: StatementSummary;
   locale: Locale;
+  calendar: Calendar;
   t: Dictionary["thirdParties"]["statement"];
 }) {
   const sides = [
@@ -227,9 +233,7 @@ function SummarySection({
 
   if (sides.length === 0) return null;
 
-  const asOf = new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-  }).format(summary.asOf);
+  const asOf = formatDate(summary.asOf, { locale, calendar });
 
   return (
     <section className="mt-2 break-inside-avoid border-t-2 border-black pt-3">

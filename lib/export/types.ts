@@ -15,6 +15,7 @@
 import type { Column } from "@/components/data-table/types";
 import type { ListParams, Sort } from "@/lib/list-params";
 import type { Locale } from "@/lib/i18n/config";
+import type { Calendar } from "@/lib/calendar/config";
 import type { PermissionKey } from "@/lib/rbac/permissions";
 
 export type ExportFormat = "csv" | "xlsx";
@@ -28,7 +29,15 @@ export function isExportFormat(value: string | null): value is ExportFormat {
 /** Everything a cell may hold. Deliberately NOT ReactNode. */
 export type ExportCellValue = string | number | boolean | Date | null;
 
-export type ExportContext = { locale: Locale };
+/**
+ * A spreadsheet's context. Structurally a `CellContext`, because `exportValue`
+ * takes one — but the calendar is PINNED to Gregorian at the one place this is
+ * built (app/api/export/[resource]/route.ts) rather than following the viewer.
+ * A date cell leaves as a real `Date` for Excel to format; a Hijri STRING in a
+ * date column would stop being sortable, filterable or summable the moment it
+ * arrived.
+ */
+export type ExportContext = { locale: Locale; calendar: Calendar };
 
 /** Raw `searchParams`, the same shape the pages receive. */
 export type RawParams = Record<string, string | string[] | undefined>;

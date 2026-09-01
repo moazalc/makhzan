@@ -270,6 +270,8 @@ const ar: Dictionary = {
         useCompanyBranding: "استخدام شعار الشركة واسمها",
         defaultLocale: "اللغة الافتراضية",
         defaultTheme: "المظهر الافتراضي",
+        defaultCalendar: "التقويم الافتراضي",
+        documentCalendar: "التقويم في المستندات المطبوعة",
         auditRetentionMonths: "حفظ سجل التدقيق لمدة (أشهر)",
       },
       hints: {
@@ -286,6 +288,10 @@ const ar: Dictionary = {
         allowOverdraft:
           "عند الإيقاف: تُرفض أي دفعة تنزل بالحساب تحت الحد الأدنى المسموح.",
         defaultLocale: "تُستخدم لمن لم يختر لغة بعد.",
+        defaultCalendar:
+          "ما يراه من لم يختر تقويماً خاصاً به. التواريخ تُخزَّن وتُجمَّع في التقارير بالتقويم الميلادي دائماً — هذا يغيّر طريقة عرضها فقط.",
+        documentCalendar:
+          "ما يقرأه العميل على الفاتورة أو الإيصال. منفصل عن إعداد الشاشة حتى لا يختلف المستند باختلاف من طبعه.",
         auditRetentionMonths:
           "يُحذف الناجح فقط — أما المحاولات المرفوضة والأخطاء فتُحفظ دائماً.",
       },
@@ -305,6 +311,7 @@ const ar: Dictionary = {
       ],
       locales: { ar: "العربية", en: "الإنجليزية" },
       themes: { light: "فاتح", dark: "داكن" },
+      calendars: { gregorian: "ميلادي", hijri: "هجري", dual: "كلاهما" },
       errors: {
         FORBIDDEN: "لا تملك صلاحية تعديل الإعدادات.",
         INVALID_NUMBER: "أدخل رقماً صحيحاً.",
@@ -385,16 +392,20 @@ const ar: Dictionary = {
       fields: {
         locale: "اللغة",
         theme: "المظهر",
+        calendar: "التقويم",
         pageSize: "عدد الصفوف في الصفحة",
         defaultWarehouse: "المخزن الافتراضي",
         defaultAccount: "الحساب الافتراضي",
       },
       hints: {
         pageSize: "اتركه فارغاً لاستخدام الحجم القياسي.",
+        calendar:
+          "طريقة عرض التواريخ لك. حقول اختيار التاريخ والتقارير والتصدير تبقى بالتقويم الميلادي.",
         operationalDefaults: "يُختار مسبقاً في المستندات الجديدة.",
       },
       locales: { ar: "العربية", en: "الإنجليزية" },
       themes: { light: "فاتح", dark: "داكن" },
+      calendars: { gregorian: "ميلادي", hijri: "هجري", dual: "كلاهما" },
       errors: {
         INVALID: "هذه القيمة غير مسموح بها.",
         INVALID_NUMBER: "أدخل رقماً صحيحاً.",

@@ -114,6 +114,7 @@ export async function clearMyAvatar(): Promise<void> {
 export type MyPreferences = {
   locale: string | null;
   theme: string | null;
+  calendar: string | null;
   pageSize: number | null;
   defaultWarehouseId: string | null;
   defaultBankAccountId: string | null;
@@ -122,6 +123,7 @@ export type MyPreferences = {
 const NO_PREFERENCES: MyPreferences = {
   locale: null,
   theme: null,
+  calendar: null,
   pageSize: null,
   defaultWarehouseId: null,
   defaultBankAccountId: null,
@@ -135,6 +137,7 @@ export async function getMyPreferences(): Promise<MyPreferences> {
     select: {
       locale: true,
       theme: true,
+      calendar: true,
       pageSize: true,
       defaultWarehouseId: true,
       defaultBankAccountId: true,

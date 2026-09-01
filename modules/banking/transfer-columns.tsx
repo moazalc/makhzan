@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { Column } from "@/components/data-table/types";
+import type { Column, CellContext } from "@/components/data-table/types";
+import { DateText } from "@/components/ui/date-text";
 import { formatMoney } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
@@ -10,10 +11,8 @@ const header = (key: keyof typeof en.banking.transfer.columns) => ({
   ar: ar.banking.transfer.columns[key],
 });
 
-function dateCell(d: Date, locale: "en" | "ar") {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-  }).format(d);
+function dateCell(d: Date, ctx: CellContext) {
+  return <DateText value={d} ctx={ctx} />;
 }
 
 export const transferColumns: Column<TransferRow>[] = [
@@ -63,9 +62,9 @@ export const transferColumns: Column<TransferRow>[] = [
   {
     id: "date",
     header: header("date"),
-    cell: (row, { locale }) => (
+    cell: (row, { locale, calendar }) => (
       <span className="whitespace-nowrap text-muted-foreground">
-        {dateCell(row.valueDate, locale)}
+        {dateCell(row.valueDate, { locale, calendar })}
       </span>
     ),
   },

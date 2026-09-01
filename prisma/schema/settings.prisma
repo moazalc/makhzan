@@ -64,6 +64,16 @@ model AppSettings {
   defaultLocale String @default("ar")
   defaultTheme  String @default("light")
 
+  // The calendar a user sees when they have expressed no preference of their
+  // own: gregorian | hijri | dual. A DISPLAY choice — no date is ever stored,
+  // grouped or compared in a Hijri calendar (lib/format.ts, lib/calendar).
+  defaultCalendar String @default("gregorian")
+
+  // The calendar on PRINTED documents, which deliberately does not follow the
+  // user. An invoice is the company's paper: if it followed whoever pressed
+  // Print, the same invoice would reprint differently for a different clerk.
+  documentCalendar String @default("gregorian")
+
   // ---- mail (Phase 5) ----
   mailEnabled   Boolean @default(false)
   mailFromName  String?
@@ -136,6 +146,7 @@ model UserPreference {
 
   locale   String? // null = follow AppSettings.defaultLocale
   theme    String?
+  calendar String? // null = follow AppSettings.defaultCalendar
   pageSize Int? // default rows per page in DataTable
 
   // Operational defaults — the big quality-of-life win on data entry, since a

@@ -38,6 +38,8 @@ function form(over: Record<string, string> = {}) {
     loanDueAlertDays: "1",
     defaultLocale: "en",
     defaultTheme: "light",
+    defaultCalendar: "gregorian",
+    documentCalendar: "gregorian",
     auditRetentionMonths: "24",
   };
   for (const [k, v] of Object.entries({ ...base, ...over })) fd.set(k, v);

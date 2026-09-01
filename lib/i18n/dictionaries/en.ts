@@ -298,6 +298,8 @@ const en = {
         useCompanyBranding: "Use the company logo and name",
         defaultLocale: "Default language",
         defaultTheme: "Default theme",
+        defaultCalendar: "Default calendar",
+        documentCalendar: "Calendar on printed documents",
         auditRetentionMonths: "Keep audit history for (months)",
       },
       hints: {
@@ -314,6 +316,10 @@ const en = {
         allowOverdraft:
           "Off: a payment that would take an account below its minimum balance is rejected.",
         defaultLocale: "Used for people who haven't picked a language.",
+        defaultCalendar:
+          "What people see who haven't chosen a calendar of their own. Dates are always stored and reported on the Gregorian calendar — this changes how they are displayed.",
+        documentCalendar:
+          "What a customer reads on an invoice or receipt. Kept separate from the screen setting so a document doesn't change depending on who printed it.",
         auditRetentionMonths:
           "Only successful entries are pruned — denials and errors are kept forever.",
       },
@@ -333,6 +339,7 @@ const en = {
       ],
       locales: { ar: "Arabic", en: "English" },
       themes: { light: "Light", dark: "Dark" },
+      calendars: { gregorian: "Gregorian", hijri: "Hijri", dual: "Both" },
       errors: {
         FORBIDDEN: "You don't have permission to change settings.",
         INVALID_NUMBER: "Enter a valid number.",
@@ -413,16 +420,20 @@ const en = {
       fields: {
         locale: "Language",
         theme: "Appearance",
+        calendar: "Calendar",
         pageSize: "Rows per page",
         defaultWarehouse: "Default warehouse",
         defaultAccount: "Default account",
       },
       hints: {
         pageSize: "Leave empty to use the standard page size.",
+        calendar:
+          "How dates are shown to you. Date pickers, reports and exports stay on the Gregorian calendar.",
         operationalDefaults: "Pre-selected on new documents.",
       },
       locales: { ar: "Arabic", en: "English" },
       themes: { light: "Light", dark: "Dark" },
+      calendars: { gregorian: "Gregorian", hijri: "Hijri", dual: "Both" },
       errors: {
         INVALID: "That value isn't allowed.",
         INVALID_NUMBER: "Enter a valid number.",

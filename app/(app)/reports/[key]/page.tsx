@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
@@ -80,7 +81,7 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
   );
 
   const result: ReportResult<unknown> = await report.run(parsed);
-  const ctx: CellContext = { locale };
+  const ctx: CellContext = { locale, calendar: await getCalendar() };
 
   // A comparison adds one change column per measure the report already declares
   // as headline — so a new measure cannot appear on the chart and go missing

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Monitor } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { formatDate } from "@/lib/format";
 import { useDict, useI18n } from "@/components/providers/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,16 +20,13 @@ import type { MySession } from "../profile-service";
 // both.
 export function SessionsCard({ sessions }: { sessions: MySession[] }) {
   const dict = useDict();
-  const { locale } = useI18n();
+  const { locale, calendar } = useI18n();
   const t = dict.profile.sessions;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
 
-  const when = new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
+  const when = (at: Date) => formatDate(at, { locale, calendar, timeStyle: "short" });
 
   function run(work: () => Promise<unknown>, id: string, message: string) {
     setBusy(id);
@@ -70,7 +68,7 @@ export function SessionsCard({ sessions }: { sessions: MySession[] }) {
                   )}
                 </div>
                 <p className="truncate text-xs text-muted-foreground">
-                  {session.ipAddress ?? t.unknownIp} · {when.format(session.createdAt)}
+                  {session.ipAddress ?? t.unknownIp} · {when(session.createdAt)}
                 </p>
               </div>
             </div>

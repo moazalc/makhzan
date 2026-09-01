@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { defaultLocale, isLocale, type Locale } from "@/lib/i18n/config";
 import { defaultTheme, isTheme, type Theme } from "@/lib/theme/config";
+import { defaultCalendar, isCalendar, type Calendar } from "@/lib/calendar/config";
 
 // ---------------------------------------------------------------------------
 // Locale/theme resolution below the cookie (spec §4.4).
@@ -23,7 +24,7 @@ import { defaultTheme, isTheme, type Theme } from "@/lib/theme/config";
 // columns' worth of duplication is the cheaper trade.
 // ---------------------------------------------------------------------------
 
-type Fallbacks = { locale: Locale; theme: Theme };
+type Fallbacks = { locale: Locale; theme: Theme; calendar: Calendar };
 
 /**
  * cache()d per request: the layout asks for the locale and the theme
@@ -36,18 +37,19 @@ const resolveFallbacks = cache(async (): Promise<Fallbacks> => {
     user
       ? prisma.userPreference.findUnique({
           where: { userId: user.id },
-          select: { locale: true, theme: true },
+          select: { locale: true, theme: true, calendar: true },
         })
       : null,
     prisma.appSettings.findUnique({
       where: { id: "app" },
-      select: { defaultLocale: true, defaultTheme: true },
+      select: { defaultLocale: true, defaultTheme: true, defaultCalendar: true },
     }),
   ]);
 
   return {
     locale: firstLocale(preference?.locale, settings?.defaultLocale),
     theme: firstTheme(preference?.theme, settings?.defaultTheme),
+    calendar: firstCalendar(preference?.calendar, settings?.defaultCalendar),
   };
 });
 
@@ -57,6 +59,10 @@ export async function preferredLocale(): Promise<Locale> {
 
 export async function preferredTheme(): Promise<Theme> {
   return (await resolveFallbacks()).theme;
+}
+
+export async function preferredCalendar(): Promise<Calendar> {
+  return (await resolveFallbacks()).calendar;
 }
 
 /**
@@ -90,3 +96,23 @@ function firstTheme(...values: (string | null | undefined)[]): Theme {
   for (const value of values) if (isTheme(value)) return value;
   return defaultTheme;
 }
+
+function firstCalendar(...values: (string | null | undefined)[]): Calendar {
+  for (const value of values) if (isCalendar(value)) return value;
+  return defaultCalendar;
+}
+
+
+/**
+ * The calendar for PRINTED documents. Company-wide on purpose: an invoice is
+ * the company's paper, and a document that renders differently depending on
+ * which clerk pressed Print is a document two people can disagree about.
+ * Deliberately skips UserPreference — that omission is the feature.
+ */
+export const documentCalendar = cache(async (): Promise<Calendar> => {
+  const settings = await prisma.appSettings.findUnique({
+    where: { id: "app" },
+    select: { documentCalendar: true },
+  });
+  return isCalendar(settings?.documentCalendar) ? settings.documentCalendar : defaultCalendar;
+});

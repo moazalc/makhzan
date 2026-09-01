@@ -1,9 +1,10 @@
 import { DocumentSheet, type DocumentOrg } from "@/components/document/document-sheet";
 import { DocumentFooter } from "@/components/document/document-footer";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { amountInWords } from "@/lib/number-to-words";
 import { orgName } from "@/lib/org-name";
 import type { Locale } from "@/lib/i18n/config";
+import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { PrintableVoucher } from "../service";
 
@@ -151,11 +152,13 @@ export function VoucherDocument({
   voucher,
   org,
   locale,
+  calendar,
   dict,
 }: {
   voucher: PrintableVoucher;
   org: DocumentOrg | null;
   locale: Locale;
+  calendar: Calendar;
   dict: Dictionary;
 }) {
   const t = dict.banking.voucher;
@@ -163,7 +166,7 @@ export function VoucherDocument({
   const money = (value: string, currency = voucher.currency) =>
     formatMoney(Number(value), currency, locale);
   const date = (d: Date) =>
-    new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
+    formatDate(d, { locale, calendar });
 
   return (
     <DocumentSheet size="A5">

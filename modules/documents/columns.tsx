@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FileText } from "lucide-react";
-import type { Column } from "@/components/data-table/types";
+import type { Column, CellContext } from "@/components/data-table/types";
+import { DateText } from "@/components/ui/date-text";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { formatBytes } from "@/lib/storage/config";
@@ -28,11 +29,8 @@ const KIND_TONE: Record<string, StatusTone> = {
   DOCUMENT: "neutral",
 };
 
-function formatUploadedAt(at: Date, locale: Locale): string {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(at);
+function formatUploadedAt(at: Date, ctx: CellContext) {
+  return <DateText value={at} ctx={ctx} timeStyle="short" />;
 }
 
 export const documentColumns: Column<DocumentRow>[] = [
@@ -175,9 +173,9 @@ export const documentColumns: Column<DocumentRow>[] = [
     header: { en: en.documents.columns.at, ar: ar.documents.columns.at },
     sortable: true,
     align: "end",
-    cell: (row, { locale }) => (
+    cell: (row, { locale, calendar }) => (
       <span className="whitespace-nowrap text-xs text-muted-foreground">
-        {formatUploadedAt(row.createdAt, locale)}
+        {formatUploadedAt(row.createdAt, { locale, calendar })}
       </span>
     ),
   },

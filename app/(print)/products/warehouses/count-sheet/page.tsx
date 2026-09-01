@@ -1,6 +1,7 @@
 import { DocumentToolbar } from "@/components/document/document-toolbar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getLocale } from "@/lib/i18n/locale";
+import { documentCalendar } from "@/lib/preferences";
 import { guardPage } from "@/lib/rbac/guard";
 import { CountSheetDocument } from "@/modules/warehouses/components/stock-report-document";
 import { getPrintableCountSheet } from "@/modules/warehouses/queries";
@@ -30,6 +31,8 @@ export default async function CountSheetPrintPage({
   const data = await getPrintableCountSheet(warehouseId);
 
   const locale = await getLocale();
+
+  const calendar = await documentCalendar();
   const dict = await getDictionary(locale);
 
   return (
@@ -43,6 +46,7 @@ export default async function CountSheetPrintPage({
         org={data.org}
         showOnHand={query.system === "1"}
         locale={locale}
+        calendar={calendar}
         dict={dict}
       />
     </>

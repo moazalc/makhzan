@@ -9,7 +9,9 @@ import {
 import { SignatureBlock } from "@/components/document/signature-block";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
+import { formatDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
+import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { PrintableStockDoc } from "../service";
 
@@ -27,18 +29,20 @@ export function StockDocument({
   doc,
   org,
   locale,
+  calendar,
   dict,
 }: {
   doc: PrintableStockDoc;
   org: DocumentOrg | null;
   locale: Locale;
+  calendar: Calendar;
   dict: Dictionary;
 }) {
   const t = dict.invoices.stockDoc;
   const isReceipt = doc.kind === "RECEIPT";
   const date = (d: Date | null) =>
     d
-      ? new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d)
+      ? formatDate(d, { locale, calendar })
       : "—";
   const totalQty = doc.lines.reduce((s, l) => s + Number(l.quantity), 0);
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { countryName } from "@/lib/countries";
 import {
@@ -101,6 +102,8 @@ export default async function ThirdPartyDetailPage({
         : "details";
 
   const locale = await getLocale();
+
+  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.thirdParties;
   const displayName = record.displayName ?? record.name;
@@ -144,7 +147,7 @@ export default async function ThirdPartyDetailPage({
   // gate as the statement, and only fetched for the tab that renders it.
   const ledgerDocs =
     tab === "documents" && canReadCredit
-      ? await getPartyLedgerDocuments(record.id, locale)
+      ? await getPartyLedgerDocuments(record.id, locale, calendar)
       : null;
 
   return (
@@ -249,6 +252,7 @@ export default async function ThirdPartyDetailPage({
             showLinks={url.showLinks}
             partyHref={`/third-parties/${record.id}`}
             locale={locale}
+            calendar={calendar}
             dict={dict}
           />
           {discounts && (
@@ -301,7 +305,7 @@ export default async function ThirdPartyDetailPage({
                 summary={positions}
                 title={t.statement.currentBalance}
                 emptyLabel={t.statement.nothingOutstanding}
-                locale={locale}
+                locale={locale} calendar={calendar}
                 t={t.statement}
               />
             )}

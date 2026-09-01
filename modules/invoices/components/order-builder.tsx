@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, Info } from "lucide-react";
-import { useDict } from "@/components/providers/i18n-provider";
+import { useDict, useCalendar } from "@/components/providers/i18n-provider";
 import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -18,7 +18,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
 import { PriceHistoryTooltip, type PriceHistoryEntry } from "./price-history-tooltip";
@@ -125,6 +125,7 @@ export function OrderBuilder({
   // product is on another search page (or wouldn't be returned by one at all).
   extraProducts?: OrderProduct[];
 }) {
+  const calendar = useCalendar();
   const dict = useDict();
   const t = dict.invoices.form;
   const pc = dict.products.columns; // shared product-column labels (ref/OEM/alt/mfr/car/price)
@@ -539,7 +540,7 @@ export function OrderBuilder({
 
           <DocPopover
             label={t.documentDate}
-            summary={date ? new Date(date).toLocaleDateString(locale) : undefined}
+            summary={date ? formatDate(date, { locale, calendar }) : undefined}
             filled={Boolean(date)}
           >
             <Input
@@ -574,7 +575,7 @@ export function OrderBuilder({
               <div className="space-y-2">
                 <p className="text-xs text-muted-foreground">
                   <span className="font-mono">{lastOrder.ref}</span> ·{" "}
-                  {new Date(lastOrder.date).toLocaleDateString(locale)}
+                  {formatDate(lastOrder.date, { locale, calendar })}
                 </p>
                 <ul className="space-y-0.5 text-sm">
                   {lastOrder.lines.map((l, i) => (

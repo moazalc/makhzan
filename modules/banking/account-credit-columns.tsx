@@ -1,4 +1,5 @@
-import type { Column } from "@/components/data-table/types";
+import type { Column, CellContext } from "@/components/data-table/types";
+import { DateText } from "@/components/ui/date-text";
 import { Badge } from "@/components/ui/badge";
 import { formatMoney, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
@@ -11,19 +12,17 @@ const txnCols = { en: en.banking.txn.columns, ar: ar.banking.txn.columns };
 const entryType = { en: en.banking.creditEntryType, ar: ar.banking.creditEntryType };
 const directions = { en: en.banking.credit.directions, ar: ar.banking.credit.directions };
 
-function dateCell(d: Date, locale: "en" | "ar") {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-  }).format(d);
+function dateCell(d: Date, ctx: CellContext) {
+  return <DateText value={d} ctx={ctx} />;
 }
 
 export const accountCreditColumns: Column<CreditEntryRow>[] = [
   {
     id: "date",
     header: { en: txnCols.en.date, ar: txnCols.ar.date },
-    cell: (row, { locale }) => (
+    cell: (row, { locale, calendar }) => (
       <span className="whitespace-nowrap text-muted-foreground">
-        {dateCell(row.valueDate, locale)}
+        {dateCell(row.valueDate, { locale, calendar })}
       </span>
     ),
     exportValue: (row) => row.valueDate,

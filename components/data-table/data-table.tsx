@@ -1,4 +1,5 @@
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import {
   pageCount as computePageCount,
@@ -71,6 +72,7 @@ export async function DataTable<Row>({
   export: exportProps,
 }: DataTableProps<Row>) {
   const locale = await getLocale();
+  const calendar = await getCalendar();
   const t = (await getDictionary(locale)).dataTable;
   const count = computePageCount(total, pageSize);
 
@@ -135,7 +137,7 @@ export async function DataTable<Row>({
                       col.align === "end" && "text-end tabular-nums",
                     )}
                   >
-                    {col.cell(row, { locale })}
+                    {col.cell(row, { locale, calendar })}
                   </td>
                 ));
                 return href ? (

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import { formatMoney } from "@/lib/format";
@@ -77,6 +78,7 @@ export default async function AccountDetailPage({
   const canManualEntry = can(user, "banking:manual-entry");
   const canAdjust = can(user, "banking:adjust");
   const locale = await getLocale();
+  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.banking;
 
@@ -89,7 +91,7 @@ export default async function AccountDetailPage({
       : tab === "transactions"
         ? await getTransactions({ ...listParams, accountId: id })
         : null;
-  const documents = tab === "documents" ? await getAccountDocuments(record.id, locale) : null;
+  const documents = tab === "documents" ? await getAccountDocuments(record.id, locale, calendar) : null;
 
   // Low-balance alert: balance dropped below the soft threshold (الحد الادنى المحدد).
   const lowBalance =

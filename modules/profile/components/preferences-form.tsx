@@ -68,6 +68,20 @@ export function ProfilePreferencesForm({
         </Field>
 
         <Field
+          id="calendar"
+          label={t.fields.calendar}
+          hint={t.hints.calendar}
+          error={err("calendar")}
+        >
+          <Select id="calendar" name="calendar" defaultValue={initial.calendar ?? ""}>
+            <option value="">{t.inherit}</option>
+            <option value="gregorian">{t.calendars.gregorian}</option>
+            <option value="hijri">{t.calendars.hijri}</option>
+            <option value="dual">{t.calendars.dual}</option>
+          </Select>
+        </Field>
+
+        <Field
           id="pageSize"
           label={t.fields.pageSize}
           hint={t.hints.pageSize}

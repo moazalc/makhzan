@@ -1,4 +1,5 @@
-import type { Column } from "@/components/data-table/types";
+import type { Column, CellContext } from "@/components/data-table/types";
+import { DateText } from "@/components/ui/date-text";
 import { formatMoney } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
@@ -9,8 +10,8 @@ const header = (key: keyof typeof en.banking.payslip.payments.columns) => ({
   ar: ar.banking.payslip.payments.columns[key],
 });
 
-function dateCell(d: Date, locale: "en" | "ar") {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
+function dateCell(d: Date, ctx: CellContext) {
+  return <DateText value={d} ctx={ctx} />;
 }
 
 export const salaryPaymentColumns: Column<SalaryPaymentRow>[] = [
@@ -48,8 +49,8 @@ export const salaryPaymentColumns: Column<SalaryPaymentRow>[] = [
   {
     id: "date",
     header: header("date"),
-    cell: (row, { locale }) => (
-      <span className="whitespace-nowrap text-muted-foreground">{dateCell(row.date, locale)}</span>
+    cell: (row, { locale, calendar }) => (
+      <span className="whitespace-nowrap text-muted-foreground">{dateCell(row.date, { locale, calendar })}</span>
     ),
   },
 ];

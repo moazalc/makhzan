@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import {
   getAllPaymentAccounts,
   getLandedCostById,
@@ -66,6 +67,8 @@ export default async function LandedCostDetailPage({
   const payAccounts = canPay ? await getAllPaymentAccounts() : [];
 
   const locale = await getLocale();
+
+  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.purchases.landedCosts;
   const base = doc.baseCurrency;
@@ -237,9 +240,7 @@ export default async function LandedCostDetailPage({
             {doc.payments.map((p) => (
               <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-3 px-3 py-2 text-sm">
                 <span className="text-muted-foreground">
-                  {new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-                    dateStyle: "medium",
-                  }).format(p.date)}
+                  {formatDate(p.date, { locale, calendar })}
                   {/* Which cost this settled — the whole point of line-scoped
                       payments, and useless if the history doesn't say. */}
                   {p.lineLabel && <span className="ms-2 font-medium">{p.lineLabel}</span>}

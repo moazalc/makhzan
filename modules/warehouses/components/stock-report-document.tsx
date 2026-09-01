@@ -2,7 +2,9 @@ import { DocumentSheet, type DocumentOrg } from "@/components/document/document-
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
 import { SignatureBlock } from "@/components/document/signature-block";
+import { formatDate } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
+import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { PrintableCountSheet, PrintableReorderReport } from "../service";
 
@@ -33,17 +35,19 @@ export function CountSheetDocument({
   org,
   showOnHand,
   locale,
+  calendar,
   dict,
 }: {
   doc: PrintableCountSheet;
   org: DocumentOrg | null;
   showOnHand: boolean;
   locale: Locale;
+  calendar: Calendar;
   dict: Dictionary;
 }) {
   const t = dict.warehouses.countSheet;
   const date = (d: Date) =>
-    new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
+    formatDate(d, { locale, calendar });
 
   return (
     <DocumentSheet flow size="A4L">
@@ -121,18 +125,17 @@ export function ReorderReportDocument({
   doc,
   org,
   locale,
+  calendar,
   dict,
 }: {
   doc: PrintableReorderReport;
   org: DocumentOrg | null;
   locale: Locale;
+  calendar: Calendar;
   dict: Dictionary;
 }) {
   const t = dict.warehouses.reorderReport;
-  const stamp = new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(doc.generatedAt);
+  const stamp = formatDate(doc.generatedAt, { locale, calendar, timeStyle: "short" });
 
   return (
     <DocumentSheet flow size="A4L">

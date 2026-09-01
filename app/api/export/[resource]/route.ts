@@ -79,7 +79,9 @@ export async function GET(
 
   const raw = rawParams(url);
   const locale = await getLocale();
-  const ctx: ExportContext = { locale };
+  // Gregorian, deliberately, whatever the person exporting reads on screen:
+  // a spreadsheet's date column has to stay a DATE (lib/export/types.ts).
+  const ctx: ExportContext = { locale, calendar: "gregorian" };
   const maxRows = resource.maxRows ?? DEFAULT_MAX_ROWS;
 
   const listParams: ListParams = {

@@ -1,4 +1,5 @@
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { cn } from "@/lib/utils";
 import type { Column } from "./types";
 import {
@@ -67,6 +68,7 @@ export async function StaticTable<Row>({
   footer,
 }: StaticTableProps<Row>) {
   const locale = await getLocale();
+  const calendar = await getCalendar();
 
   return (
     <div className={TABLE_FRAME}>
@@ -101,7 +103,7 @@ export async function StaticTable<Row>({
                       col.align === "end" && "text-end tabular-nums",
                     )}
                   >
-                    {col.cell(row, { locale })}
+                    {col.cell(row, { locale, calendar })}
                   </td>
                 ))}
               </tr>

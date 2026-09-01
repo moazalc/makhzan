@@ -10,8 +10,9 @@ import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
 import { SignatureBlock } from "@/components/document/signature-block";
 import { TotalsBlock } from "@/components/document/totals-block";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
+import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { PrintableOrder } from "../service";
 
@@ -34,12 +35,14 @@ export function OrderDocument({
   org,
   isPurchase,
   locale,
+  calendar,
   dict,
 }: {
   doc: PrintableOrder;
   org: DocumentOrg | null;
   isPurchase: boolean;
   locale: Locale;
+  calendar: Calendar;
   dict: Dictionary;
 }) {
   const t = dict.invoices.orderDoc;
@@ -47,7 +50,7 @@ export function OrderDocument({
   const n = (v: string) => Number(v);
   const money = (v: string) => formatMoney(n(v), doc.currency, locale);
   const date = (d: Date) =>
-    new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
+    formatDate(d, { locale, calendar });
 
   const anyTax = doc.lines.some((l) => n(l.taxRate) > 0);
   const anyDiscount = doc.lines.some((l) => n(l.discountPct) > 0);

@@ -1,4 +1,6 @@
+import { formatDate } from "@/lib/format";
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { Page, PageHeader } from "@/components/layout/page";
 import {
@@ -48,9 +50,11 @@ export default async function ProfilePage() {
     can(viewer, "banking:read") ? listAccountOptions() : null,
   ]);
 
-  const memberSince = new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
+  const memberSince = formatDate(profile.createdAt, {
+    locale,
+    calendar: await getCalendar(),
     dateStyle: "long",
-  }).format(profile.createdAt);
+  });
 
   return (
     <Page>

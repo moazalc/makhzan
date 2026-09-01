@@ -69,6 +69,8 @@ export type AppSettingsMinAggregateOutputType = {
   useCompanyBranding: boolean | null
   defaultLocale: string | null
   defaultTheme: string | null
+  defaultCalendar: string | null
+  documentCalendar: string | null
   mailEnabled: boolean | null
   mailFromName: string | null
   mailFromEmail: string | null
@@ -98,6 +100,8 @@ export type AppSettingsMaxAggregateOutputType = {
   useCompanyBranding: boolean | null
   defaultLocale: string | null
   defaultTheme: string | null
+  defaultCalendar: string | null
+  documentCalendar: string | null
   mailEnabled: boolean | null
   mailFromName: string | null
   mailFromEmail: string | null
@@ -127,6 +131,8 @@ export type AppSettingsCountAggregateOutputType = {
   useCompanyBranding: number
   defaultLocale: number
   defaultTheme: number
+  defaultCalendar: number
+  documentCalendar: number
   mailEnabled: number
   mailFromName: number
   mailFromEmail: number
@@ -180,6 +186,8 @@ export type AppSettingsMinAggregateInputType = {
   useCompanyBranding?: true
   defaultLocale?: true
   defaultTheme?: true
+  defaultCalendar?: true
+  documentCalendar?: true
   mailEnabled?: true
   mailFromName?: true
   mailFromEmail?: true
@@ -209,6 +217,8 @@ export type AppSettingsMaxAggregateInputType = {
   useCompanyBranding?: true
   defaultLocale?: true
   defaultTheme?: true
+  defaultCalendar?: true
+  documentCalendar?: true
   mailEnabled?: true
   mailFromName?: true
   mailFromEmail?: true
@@ -238,6 +248,8 @@ export type AppSettingsCountAggregateInputType = {
   useCompanyBranding?: true
   defaultLocale?: true
   defaultTheme?: true
+  defaultCalendar?: true
+  documentCalendar?: true
   mailEnabled?: true
   mailFromName?: true
   mailFromEmail?: true
@@ -354,6 +366,8 @@ export type AppSettingsGroupByOutputType = {
   useCompanyBranding: boolean
   defaultLocale: string
   defaultTheme: string
+  defaultCalendar: string
+  documentCalendar: string
   mailEnabled: boolean
   mailFromName: string | null
   mailFromEmail: string | null
@@ -406,6 +420,8 @@ export type AppSettingsWhereInput = {
   useCompanyBranding?: Prisma.BoolFilter<"AppSettings"> | boolean
   defaultLocale?: Prisma.StringFilter<"AppSettings"> | string
   defaultTheme?: Prisma.StringFilter<"AppSettings"> | string
+  defaultCalendar?: Prisma.StringFilter<"AppSettings"> | string
+  documentCalendar?: Prisma.StringFilter<"AppSettings"> | string
   mailEnabled?: Prisma.BoolFilter<"AppSettings"> | boolean
   mailFromName?: Prisma.StringNullableFilter<"AppSettings"> | string | null
   mailFromEmail?: Prisma.StringNullableFilter<"AppSettings"> | string | null
@@ -435,6 +451,8 @@ export type AppSettingsOrderByWithRelationInput = {
   useCompanyBranding?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
   defaultTheme?: Prisma.SortOrder
+  defaultCalendar?: Prisma.SortOrder
+  documentCalendar?: Prisma.SortOrder
   mailEnabled?: Prisma.SortOrder
   mailFromName?: Prisma.SortOrderInput | Prisma.SortOrder
   mailFromEmail?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -467,6 +485,8 @@ export type AppSettingsWhereUniqueInput = Prisma.AtLeast<{
   useCompanyBranding?: Prisma.BoolFilter<"AppSettings"> | boolean
   defaultLocale?: Prisma.StringFilter<"AppSettings"> | string
   defaultTheme?: Prisma.StringFilter<"AppSettings"> | string
+  defaultCalendar?: Prisma.StringFilter<"AppSettings"> | string
+  documentCalendar?: Prisma.StringFilter<"AppSettings"> | string
   mailEnabled?: Prisma.BoolFilter<"AppSettings"> | boolean
   mailFromName?: Prisma.StringNullableFilter<"AppSettings"> | string | null
   mailFromEmail?: Prisma.StringNullableFilter<"AppSettings"> | string | null
@@ -496,6 +516,8 @@ export type AppSettingsOrderByWithAggregationInput = {
   useCompanyBranding?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
   defaultTheme?: Prisma.SortOrder
+  defaultCalendar?: Prisma.SortOrder
+  documentCalendar?: Prisma.SortOrder
   mailEnabled?: Prisma.SortOrder
   mailFromName?: Prisma.SortOrderInput | Prisma.SortOrder
   mailFromEmail?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -533,6 +555,8 @@ export type AppSettingsScalarWhereWithAggregatesInput = {
   useCompanyBranding?: Prisma.BoolWithAggregatesFilter<"AppSettings"> | boolean
   defaultLocale?: Prisma.StringWithAggregatesFilter<"AppSettings"> | string
   defaultTheme?: Prisma.StringWithAggregatesFilter<"AppSettings"> | string
+  defaultCalendar?: Prisma.StringWithAggregatesFilter<"AppSettings"> | string
+  documentCalendar?: Prisma.StringWithAggregatesFilter<"AppSettings"> | string
   mailEnabled?: Prisma.BoolWithAggregatesFilter<"AppSettings"> | boolean
   mailFromName?: Prisma.StringNullableWithAggregatesFilter<"AppSettings"> | string | null
   mailFromEmail?: Prisma.StringNullableWithAggregatesFilter<"AppSettings"> | string | null
@@ -562,6 +586,8 @@ export type AppSettingsCreateInput = {
   useCompanyBranding?: boolean
   defaultLocale?: string
   defaultTheme?: string
+  defaultCalendar?: string
+  documentCalendar?: string
   mailEnabled?: boolean
   mailFromName?: string | null
   mailFromEmail?: string | null
@@ -591,6 +617,8 @@ export type AppSettingsUncheckedCreateInput = {
   useCompanyBranding?: boolean
   defaultLocale?: string
   defaultTheme?: string
+  defaultCalendar?: string
+  documentCalendar?: string
   mailEnabled?: boolean
   mailFromName?: string | null
   mailFromEmail?: string | null
@@ -620,6 +648,8 @@ export type AppSettingsUpdateInput = {
   useCompanyBranding?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultLocale?: Prisma.StringFieldUpdateOperationsInput | string
   defaultTheme?: Prisma.StringFieldUpdateOperationsInput | string
+  defaultCalendar?: Prisma.StringFieldUpdateOperationsInput | string
+  documentCalendar?: Prisma.StringFieldUpdateOperationsInput | string
   mailEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   mailFromName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mailFromEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -649,6 +679,8 @@ export type AppSettingsUncheckedUpdateInput = {
   useCompanyBranding?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultLocale?: Prisma.StringFieldUpdateOperationsInput | string
   defaultTheme?: Prisma.StringFieldUpdateOperationsInput | string
+  defaultCalendar?: Prisma.StringFieldUpdateOperationsInput | string
+  documentCalendar?: Prisma.StringFieldUpdateOperationsInput | string
   mailEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   mailFromName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mailFromEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -678,6 +710,8 @@ export type AppSettingsCreateManyInput = {
   useCompanyBranding?: boolean
   defaultLocale?: string
   defaultTheme?: string
+  defaultCalendar?: string
+  documentCalendar?: string
   mailEnabled?: boolean
   mailFromName?: string | null
   mailFromEmail?: string | null
@@ -707,6 +741,8 @@ export type AppSettingsUpdateManyMutationInput = {
   useCompanyBranding?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultLocale?: Prisma.StringFieldUpdateOperationsInput | string
   defaultTheme?: Prisma.StringFieldUpdateOperationsInput | string
+  defaultCalendar?: Prisma.StringFieldUpdateOperationsInput | string
+  documentCalendar?: Prisma.StringFieldUpdateOperationsInput | string
   mailEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   mailFromName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mailFromEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -736,6 +772,8 @@ export type AppSettingsUncheckedUpdateManyInput = {
   useCompanyBranding?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultLocale?: Prisma.StringFieldUpdateOperationsInput | string
   defaultTheme?: Prisma.StringFieldUpdateOperationsInput | string
+  defaultCalendar?: Prisma.StringFieldUpdateOperationsInput | string
+  documentCalendar?: Prisma.StringFieldUpdateOperationsInput | string
   mailEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   mailFromName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   mailFromEmail?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -765,6 +803,8 @@ export type AppSettingsCountOrderByAggregateInput = {
   useCompanyBranding?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
   defaultTheme?: Prisma.SortOrder
+  defaultCalendar?: Prisma.SortOrder
+  documentCalendar?: Prisma.SortOrder
   mailEnabled?: Prisma.SortOrder
   mailFromName?: Prisma.SortOrder
   mailFromEmail?: Prisma.SortOrder
@@ -805,6 +845,8 @@ export type AppSettingsMaxOrderByAggregateInput = {
   useCompanyBranding?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
   defaultTheme?: Prisma.SortOrder
+  defaultCalendar?: Prisma.SortOrder
+  documentCalendar?: Prisma.SortOrder
   mailEnabled?: Prisma.SortOrder
   mailFromName?: Prisma.SortOrder
   mailFromEmail?: Prisma.SortOrder
@@ -834,6 +876,8 @@ export type AppSettingsMinOrderByAggregateInput = {
   useCompanyBranding?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
   defaultTheme?: Prisma.SortOrder
+  defaultCalendar?: Prisma.SortOrder
+  documentCalendar?: Prisma.SortOrder
   mailEnabled?: Prisma.SortOrder
   mailFromName?: Prisma.SortOrder
   mailFromEmail?: Prisma.SortOrder
@@ -876,6 +920,8 @@ export type AppSettingsSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   useCompanyBranding?: boolean
   defaultLocale?: boolean
   defaultTheme?: boolean
+  defaultCalendar?: boolean
+  documentCalendar?: boolean
   mailEnabled?: boolean
   mailFromName?: boolean
   mailFromEmail?: boolean
@@ -905,6 +951,8 @@ export type AppSettingsSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   useCompanyBranding?: boolean
   defaultLocale?: boolean
   defaultTheme?: boolean
+  defaultCalendar?: boolean
+  documentCalendar?: boolean
   mailEnabled?: boolean
   mailFromName?: boolean
   mailFromEmail?: boolean
@@ -934,6 +982,8 @@ export type AppSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   useCompanyBranding?: boolean
   defaultLocale?: boolean
   defaultTheme?: boolean
+  defaultCalendar?: boolean
+  documentCalendar?: boolean
   mailEnabled?: boolean
   mailFromName?: boolean
   mailFromEmail?: boolean
@@ -963,6 +1013,8 @@ export type AppSettingsSelectScalar = {
   useCompanyBranding?: boolean
   defaultLocale?: boolean
   defaultTheme?: boolean
+  defaultCalendar?: boolean
+  documentCalendar?: boolean
   mailEnabled?: boolean
   mailFromName?: boolean
   mailFromEmail?: boolean
@@ -971,7 +1023,7 @@ export type AppSettingsSelectScalar = {
   updatedAt?: boolean
 }
 
-export type AppSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseCurrency" | "fiscalYearStartMonth" | "timezone" | "defaultTaxRate" | "defaultBulkMarginPct" | "defaultRetailMarginPct" | "defaultPaymentTermDays" | "invoiceFooterAr" | "invoiceFooterEn" | "showTaxColumn" | "documentPaperSize" | "allowNegativeStock" | "allowOverdraft" | "lowStockAlertEnabled" | "overdueInvoiceAlertDays" | "loanDueAlertDays" | "useCompanyBranding" | "defaultLocale" | "defaultTheme" | "mailEnabled" | "mailFromName" | "mailFromEmail" | "auditRetentionMonths" | "createdAt" | "updatedAt", ExtArgs["result"]["appSettings"]>
+export type AppSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseCurrency" | "fiscalYearStartMonth" | "timezone" | "defaultTaxRate" | "defaultBulkMarginPct" | "defaultRetailMarginPct" | "defaultPaymentTermDays" | "invoiceFooterAr" | "invoiceFooterEn" | "showTaxColumn" | "documentPaperSize" | "allowNegativeStock" | "allowOverdraft" | "lowStockAlertEnabled" | "overdueInvoiceAlertDays" | "loanDueAlertDays" | "useCompanyBranding" | "defaultLocale" | "defaultTheme" | "defaultCalendar" | "documentCalendar" | "mailEnabled" | "mailFromName" | "mailFromEmail" | "auditRetentionMonths" | "createdAt" | "updatedAt", ExtArgs["result"]["appSettings"]>
 
 export type $AppSettingsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "AppSettings"
@@ -997,6 +1049,8 @@ export type $AppSettingsPayload<ExtArgs extends runtime.Types.Extensions.Interna
     useCompanyBranding: boolean
     defaultLocale: string
     defaultTheme: string
+    defaultCalendar: string
+    documentCalendar: string
     mailEnabled: boolean
     mailFromName: string | null
     mailFromEmail: string | null
@@ -1446,6 +1500,8 @@ export interface AppSettingsFieldRefs {
   readonly useCompanyBranding: Prisma.FieldRef<"AppSettings", 'Boolean'>
   readonly defaultLocale: Prisma.FieldRef<"AppSettings", 'String'>
   readonly defaultTheme: Prisma.FieldRef<"AppSettings", 'String'>
+  readonly defaultCalendar: Prisma.FieldRef<"AppSettings", 'String'>
+  readonly documentCalendar: Prisma.FieldRef<"AppSettings", 'String'>
   readonly mailEnabled: Prisma.FieldRef<"AppSettings", 'Boolean'>
   readonly mailFromName: Prisma.FieldRef<"AppSettings", 'String'>
   readonly mailFromEmail: Prisma.FieldRef<"AppSettings", 'String'>

@@ -1,9 +1,16 @@
 import type { ReactNode } from "react";
 import type { Locale } from "@/lib/i18n/config";
+import type { Calendar } from "@/lib/calendar/config";
 
 /** Passed to every cell so renderers can localize without a hook (the table is
- * a Server Component). */
-export type CellContext = { locale: Locale };
+ * a Server Component).
+ *
+ * `calendar` rides along for the same reason `locale` does: dates appear in
+ * dozens of column files, and threading a parameter through each of them is
+ * exactly the churn this context exists to prevent. It governs DISPLAY only —
+ * `exportValue` still hands back a real `Date` (see below), so a spreadsheet
+ * gets a date Excel can sum whatever the viewer prefers to read. */
+export type CellContext = { locale: Locale; calendar: Calendar };
 
 /**
  * A single column in the generic table. `id` doubles as the sort key, so a

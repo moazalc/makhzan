@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { getOrderById } from "@/modules/invoices/queries";
 import { OrderActions } from "@/modules/invoices/components/order-actions";
 import { can } from "@/lib/rbac/access";
@@ -37,6 +38,8 @@ export default async function OrderDetailPage({
   const canUpdate = can(user, "invoices:update");
 
   const locale = await getLocale();
+
+  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.invoices.orderDetail;
 
@@ -93,7 +96,7 @@ export default async function OrderDetailPage({
         <SummaryItem label={t.customer} value={order.customer.name} />
         <SummaryItem
           label={t.date}
-          value={new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(order.date)}
+          value={formatDate(order.date, { locale, calendar })}
         />
         {docDiscountPct > 0 && (
           <>

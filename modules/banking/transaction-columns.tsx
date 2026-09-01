@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Paperclip } from "lucide-react";
-import type { Column } from "@/components/data-table/types";
+import type { Column, CellContext } from "@/components/data-table/types";
+import { DateText } from "@/components/ui/date-text";
 import { formatMoney, decimalToNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -17,10 +18,8 @@ const header = (key: keyof typeof en.banking.txn.columns) => ({
 const typeLabel = (v: LedgerRow["type"], locale: "en" | "ar") =>
   (locale === "ar" ? ar : en).banking.txnType[v];
 
-function dateCell(d: Date, locale: "en" | "ar") {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-  }).format(d);
+function dateCell(d: Date, ctx: CellContext) {
+  return <DateText value={d} ctx={ctx} />;
 }
 
 // `showAccount` on the all-accounts ledger; hidden on a single account's tab.
@@ -79,9 +78,9 @@ export function transactionColumns({
     {
       id: "valueDate",
       header: header("date"),
-      cell: (row, { locale }) => (
+      cell: (row, { locale, calendar }) => (
         <span className="whitespace-nowrap text-muted-foreground">
-          {dateCell(row.valueDate, locale)}
+          {dateCell(row.valueDate, { locale, calendar })}
         </span>
       ),
       exportValue: (row) => row.valueDate,

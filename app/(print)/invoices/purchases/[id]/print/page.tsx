@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { guardPage } from "@/lib/rbac/guard";
 import { getLocale } from "@/lib/i18n/locale";
+import { documentCalendar } from "@/lib/preferences";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getPrintableInvoice } from "@/modules/invoices/queries";
 import { InvoiceDocument } from "@/modules/invoices/components/invoice-document";
@@ -20,6 +21,8 @@ export default async function VendorInvoicePrintPage({
   if (!data || data.invoice.direction !== "PURCHASE") notFound();
 
   const locale = await getLocale();
+
+  const calendar = await documentCalendar();
   const dict = await getDictionary(locale);
 
   return (
@@ -33,6 +36,7 @@ export default async function VendorInvoicePrintPage({
         org={data.org}
         customer={data.invoice.customer}
         locale={locale}
+        calendar={calendar}
         dict={dict}
       />
     </>

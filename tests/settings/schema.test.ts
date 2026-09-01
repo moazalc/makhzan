@@ -40,6 +40,8 @@ function form(over: Record<string, string> = {}) {
     loanDueAlertDays: "1",
     defaultLocale: "en",
     defaultTheme: "light",
+    defaultCalendar: "gregorian",
+    documentCalendar: "gregorian",
     auditRetentionMonths: "24",
   };
   for (const [k, v] of Object.entries({ ...base, ...over })) fd.set(k, v);
@@ -104,5 +106,32 @@ describe("preferences form validation", () => {
     expect(
       errorsFor(form({ defaultBulkMarginPct: "1000" })).defaultBulkMarginPct,
     ).toEqual(["INVALID_NUMBER"]);
+  });
+});
+
+describe("calendar settings", () => {
+  it("accepts every calendar for both the screen default and documents", () => {
+    for (const calendar of ["gregorian", "hijri", "dual"]) {
+      const parsed = settingsInputSchema.safeParse(
+        settingsFormToRaw(form({ defaultCalendar: calendar, documentCalendar: calendar })),
+      );
+      expect(parsed.success).toBe(true);
+    }
+  });
+
+  it("rejects a calendar the renderer does not know", () => {
+    const parsed = settingsInputSchema.safeParse(
+      settingsFormToRaw(form({ defaultCalendar: "coptic" })),
+    );
+    expect(parsed.success).toBe(false);
+  });
+
+  it("keeps the two independent — documents may stay Gregorian while screens go Hijri", () => {
+    const parsed = settingsInputSchema.safeParse(
+      settingsFormToRaw(form({ defaultCalendar: "hijri", documentCalendar: "gregorian" })),
+    );
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data.defaultCalendar).toBe("hijri");
+    expect(parsed.success && parsed.data.documentCalendar).toBe("gregorian");
   });
 });

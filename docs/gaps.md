@@ -362,3 +362,45 @@ what `lib/command.ts` exists to prevent.
 envelope. The one thing to remember at that point: `createProduct` already
 computes the duplicate list in the ACTION and throws it away, so the marker is
 a parameter, not a new query.
+
+## Hijri dates are read-only — every picker is still Gregorian
+
+**What.** `lib/calendar/` renders dates in the Hijri calendar (architecture §23),
+and nothing accepts one. Every `<input type="date">` in the app — invoice date,
+payment date, the report period pickers — is the browser's native Gregorian
+control. A user in Hijri mode reads ١٩ ربيع الأول and types 2026-09-01.
+
+**How we found it.** Building the feature (2026-09-01). Scoped out in the design
+rather than discovered afterwards.
+
+**Why it's still open.** A Hijri picker is conversion-on-write, which is a
+different feature from conversion-on-read and has a failure mode this design does
+not: a wrong conversion on DISPLAY is visibly wrong and fixed by a re-render, and
+a wrong conversion on INPUT is stored and silently wrong forever. It also needs a
+custom control — no browser ships a Hijri date input — which means a calendar
+popover, keyboard handling and RTL layout, none of which exist here yet.
+
+**To close.** A `HijriDateInput` that keeps a Gregorian ISO value in a hidden
+field and displays/parses Hijri, used only where a business date is entered.
+Never on report period pickers, whose boundaries are Gregorian by design. The
+conversion must go through `lib/calendar/config.ts`'s one constant so display and
+input can never disagree about which variant this is.
+
+**Blast radius if wrong.** Bounded today: the pickers are the same Gregorian
+controls everyone has always used, and no stored date is affected either way.
+
+---
+
+## The Hijri variant has not been checked against a Libyan calendar
+
+**What.** `HIJRI_CALENDAR = "islamic-umalqura"` (`lib/calendar/config.ts`) is the
+civil Umm al-Qura calendar. ICU also offers `islamic`, `islamic-civil` and
+`islamic-tbla`, and they disagree by up to a day on some months.
+
+**Why it's still open.** Nobody has held the app's output next to the calendar
+on the office wall. This is a local question, not a technical one, and guessing
+harder does not answer it.
+
+**To close.** Show an Arabic-speaking user a handful of dates spanning a few
+months and ask. Because no Hijri value is ever persisted, changing the constant
+re-renders history and migrates nothing — the whole reason it is one constant.

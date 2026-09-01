@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ThirdParty } from "@/lib/generated/prisma/client";
 import { Badge } from "@/components/ui/badge";
 import type { Column } from "@/components/data-table/types";
+import { DateText } from "@/components/ui/date-text";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { Locale } from "@/lib/i18n/config";
@@ -83,12 +84,12 @@ export const thirdPartyColumns: Column<ThirdParty>[] = [
     },
     sortable: true,
     align: "end",
-    cell: (row, { locale }) => (
-      <span className="whitespace-nowrap text-xs text-muted-foreground">
-        {new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-          dateStyle: "medium",
-        }).format(row.createdAt)}
-      </span>
+    cell: (row, ctx) => (
+      <DateText
+        value={row.createdAt}
+        ctx={ctx}
+        className="whitespace-nowrap text-xs text-muted-foreground"
+      />
     ),
     exportValue: (row) => row.createdAt,
     exportFormat: "date",

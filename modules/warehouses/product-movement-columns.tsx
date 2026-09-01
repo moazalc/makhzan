@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
+import { DateText } from "@/components/ui/date-text";
 import { Badge } from "@/components/ui/badge";
 import { formatNumber, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
@@ -45,13 +46,13 @@ export function productMovementColumns({
       id: "date",
       header: header("date"),
       sortable: true,
-      cell: (row, { locale }) => (
-        <span className="whitespace-nowrap text-xs text-muted-foreground">
-          {new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-            dateStyle: "medium",
-            timeStyle: "short",
-          }).format(row.createdAt)}
-        </span>
+      cell: (row, ctx) => (
+        <DateText
+          value={row.createdAt}
+          ctx={ctx}
+          timeStyle="short"
+          className="whitespace-nowrap text-xs text-muted-foreground"
+        />
       ),
       exportValue: (row) => row.createdAt,
       exportFormat: "datetime",

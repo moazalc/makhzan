@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { DocumentToolbar } from "@/components/document/document-toolbar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getLocale } from "@/lib/i18n/locale";
+import { documentCalendar } from "@/lib/preferences";
 import { guardPage } from "@/lib/rbac/guard";
 import { VoucherDocument } from "@/modules/banking/components/voucher-document";
 import { getPrintableVoucher } from "@/modules/banking/queries";
@@ -27,6 +28,8 @@ export default async function VoucherPrintPage({
   if (!data) notFound();
 
   const locale = await getLocale();
+
+  const calendar = await documentCalendar();
   const dict = await getDictionary(locale);
   // The account id rides in on the query string when the link was clicked from
   // an account's ledger, so Back returns to that tab rather than the index.
@@ -40,7 +43,7 @@ export default async function VoucherPrintPage({
         backHref={backHref}
         labels={{ back: dict.banking.voucher.back, print: dict.banking.voucher.print }}
       />
-      <VoucherDocument voucher={data.voucher} org={data.org} locale={locale} dict={dict} />
+      <VoucherDocument voucher={data.voucher} org={data.org} locale={locale} calendar={calendar} dict={dict} />
     </>
   );
 }

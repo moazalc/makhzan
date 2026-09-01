@@ -29,6 +29,7 @@ const inherit = <T extends string>(values: readonly T[]) =>
 export const preferencesSchema = z.object({
   locale: inherit(["en", "ar"] as const),
   theme: inherit(["light", "dark"] as const),
+  calendar: inherit(["gregorian", "hijri", "dual"] as const),
   pageSize: z
     .string()
     .trim()
@@ -52,6 +53,7 @@ export function preferencesFormToRaw(formData: FormData) {
   return {
     locale: str("locale"),
     theme: str("theme"),
+    calendar: str("calendar"),
     pageSize: str("pageSize"),
     defaultWarehouseId: str("defaultWarehouseId"),
     defaultBankAccountId: str("defaultBankAccountId"),

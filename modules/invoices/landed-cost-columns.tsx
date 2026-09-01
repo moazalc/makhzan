@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Column } from "@/components/data-table/types";
+import { DateText } from "@/components/ui/date-text";
 import { decimalToNumber, formatMoney } from "@/lib/format";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import en from "@/lib/i18n/dictionaries/en";
@@ -45,10 +46,7 @@ export function landedCostColumns(baseCurrency: string): Column<LandedCostListRo
       id: "date",
       header: header("date"),
       sortable: true,
-      cell: (row, { locale }) =>
-        new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(
-          row.date,
-        ),
+      cell: (row, ctx) => <DateText value={row.date} ctx={ctx} />,
       exportValue: (row) => row.date,
       exportFormat: "date",
     },

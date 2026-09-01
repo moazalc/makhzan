@@ -42,6 +42,7 @@ const marginPct = z
 export const LOCALES = ["ar", "en"] as const;
 export const THEMES = ["light", "dark"] as const;
 export const PAPER_SIZES = ["A4", "A5"] as const;
+export const CALENDARS = ["gregorian", "hijri", "dual"] as const;
 
 /**
  * The zones offered in the settings form. A curated list, not the full IANA
@@ -136,6 +137,11 @@ export const settingsInputSchema = z.object({
   // localization defaults
   defaultLocale: z.enum(LOCALES),
   defaultTheme: z.enum(THEMES),
+  // What a user with no preference of their own sees.
+  defaultCalendar: z.enum(CALENDARS),
+  // What a CUSTOMER sees. Independent of the above on purpose: an office can
+  // read Hijri on screen while its invoices stay Gregorian, or the reverse.
+  documentCalendar: z.enum(CALENDARS),
 
   // retention. A floor of 1 month, because 0 would mean "delete the audit log
   // nightly", which is not a retention policy but a cover-up.
@@ -168,6 +174,8 @@ export function settingsFormToRaw(formData: FormData) {
     useCompanyBranding: box("useCompanyBranding"),
     defaultLocale: str("defaultLocale"),
     defaultTheme: str("defaultTheme"),
+    defaultCalendar: str("defaultCalendar"),
+    documentCalendar: str("documentCalendar"),
     auditRetentionMonths: str("auditRetentionMonths"),
   };
 }

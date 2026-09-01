@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { LOCALES, PAPER_SIZES, THEMES, TIMEZONES } from "../schema";
+import { CALENDARS, LOCALES, PAPER_SIZES, THEMES, TIMEZONES } from "../schema";
 import type { SettingsFormState } from "../actions";
 import type { AppSettingsView } from "../service";
 
@@ -347,6 +347,44 @@ export function PreferencesForm({
             {THEMES.map((code) => (
               <option key={code} value={code}>
                 {t.themes[code]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          id="defaultCalendar"
+          label={t.fields.defaultCalendar}
+          hint={t.hints.defaultCalendar}
+          error={err("defaultCalendar")}
+        >
+          <Select
+            id="defaultCalendar"
+            name="defaultCalendar"
+            defaultValue={initial.defaultCalendar}
+            disabled={!canManage}
+          >
+            {CALENDARS.map((code) => (
+              <option key={code} value={code}>
+                {t.calendars[code]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          id="documentCalendar"
+          label={t.fields.documentCalendar}
+          hint={t.hints.documentCalendar}
+          error={err("documentCalendar")}
+        >
+          <Select
+            id="documentCalendar"
+            name="documentCalendar"
+            defaultValue={initial.documentCalendar}
+            disabled={!canManage}
+          >
+            {CALENDARS.map((code) => (
+              <option key={code} value={code}>
+                {t.calendars[code]}
               </option>
             ))}
           </Select>

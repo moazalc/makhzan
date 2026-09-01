@@ -9,8 +9,9 @@ import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
 import { SignatureBlock } from "@/components/document/signature-block";
 import { TotalsBlock } from "@/components/document/totals-block";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
+import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { PrintablePayslip } from "../service";
 
@@ -29,17 +30,19 @@ export function PayslipDocument({
   doc,
   org,
   locale,
+  calendar,
   dict,
 }: {
   doc: PrintablePayslip;
   org: DocumentOrg | null;
   locale: Locale;
+  calendar: Calendar;
   dict: Dictionary;
 }) {
   const t = dict.banking.payslipDoc;
   const money = (v: string) => formatMoney(Number(v), doc.currency, locale);
   const date = (d: Date) =>
-    new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
+    formatDate(d, { locale, calendar });
 
   return (
     <DocumentSheet size="A5">

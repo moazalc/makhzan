@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { LOCALE_COOKIE } from "@/lib/i18n/config";
 import { THEME_COOKIE } from "@/lib/theme/config";
+import { CALENDAR_COOKIE } from "@/lib/calendar/config";
 
 const handler = toNextJsHandler(auth);
 
@@ -66,7 +67,7 @@ async function applyPreferenceCookies(response: Response): Promise<Response> {
 
     const preference = await prisma.userPreference.findUnique({
       where: { userId },
-      select: { locale: true, theme: true },
+      select: { locale: true, theme: true, calendar: true },
     });
     if (!preference) return response;
 
@@ -80,6 +81,7 @@ async function applyPreferenceCookies(response: Response): Promise<Response> {
     };
     set(LOCALE_COOKIE, preference.locale);
     set(THEME_COOKIE, preference.theme);
+    set(CALENDAR_COOKIE, preference.calendar);
 
     return new Response(response.body, {
       status: response.status,

@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Printer } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { getGoodsReceiptById } from "@/modules/invoices/queries";
 import { Badge } from "@/components/ui/badge";
 import { Page, PageHeader, PageRef } from "@/components/layout/page";
@@ -23,12 +24,14 @@ export default async function GoodsReceiptDetailPage({
   if (!receipt) notFound();
 
   const locale = await getLocale();
+
+  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.purchases.receiptDetail;
 
   const dateFmt = (d: Date | null) =>
     d
-      ? new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d)
+      ? formatDate(d, { locale, calendar })
       : "—";
   const totalQty = receipt.lines.reduce((s, l) => s + Number(l.quantity), 0);
 

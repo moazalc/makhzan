@@ -703,6 +703,63 @@ not a validation of the form — the code says so, and
 settlement has neither, so a mistake currently needs a compensating settlement in
 the opposite direction. See `docs/gaps.md`.
 
+## 23. Calendars — Hijri as a display preference (implemented)
+
+`lib/calendar/` + `formatDate`/`formatDateCell` in `lib/format.ts`. A user can
+read the app in the Gregorian calendar, the Hijri one, or both.
+
+**Nothing is stored, grouped or compared in a Hijri calendar.** Every date
+column stays a timestamp; the calendar decides only how one is rendered. That is
+the whole design, and three consequences follow from it: switching the Hijri
+variant is a one-line change with no migration, report periods are unaffected,
+and a stored date can never disagree with itself.
+
+**One chokepoint, because there were thirty-five.** Before this, each column
+file, document and detail page carried its own
+`new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", …)`. That is why a
+calendar preference was a 35-file change rather than a branch, and why the first
+commit here is an extraction. `formatDate` is now to dates what `lib/fx.ts` is
+to money: the only door.
+
+**Three modes, and a rule for narrow columns.** `gregorian` | `hijri` | `dual`.
+Dual inlines both (`Sep 1, 2026 — Rab. I 19, 1448 AH`) on detail pages and on
+paper, where there is room. In a table it would roughly triple the Date column
+and push the money off screen, so `formatDateCell` renders ONE calendar and
+hangs the other off the cell's `title`. The hover always shows the calendar you
+are *not* reading — which is what makes `hijri` mode practical, since the
+Gregorian date is what a row is matched against on a bank statement.
+
+**Resolution mirrors the locale and the theme**, and reuses their plumbing:
+cookie → `UserPreference.calendar` → `AppSettings.defaultCalendar` → Gregorian.
+The cookie is mirrored on save (`profile-actions`) and on sign-in (the Better
+Auth route), exactly as locale and theme are. Client Components read it from
+`I18nProvider` (`useCalendar()`); list cells read it from `CellContext`, which is
+why adding it cost no per-column signature change.
+
+**Paper does not follow the user.** `AppSettings.documentCalendar` is a separate
+setting, resolved by `documentCalendar()` in `lib/preferences.ts`, which
+deliberately never consults `UserPreference`. An invoice is the company's paper:
+if it followed whoever pressed Print, the same invoice would reprint differently
+for a different clerk and two people would have a document to argue about.
+`tests/format/document-calendar.test.ts` sweeps `app/(print)` and fails if a
+print page reaches for `getCalendar()` — the failure is otherwise invisible to
+anyone who only ever prints as themselves.
+
+**Four places stay Gregorian, on purpose:**
+
+| Place | Why |
+|---|---|
+| `lib/reports/period.ts` | It *parses* with `Intl`, and its month grouping is a Gregorian month. A period that changed meaning with a display preference would make two users' exports disagree. |
+| Date inputs | Native `<input type="date">`. A Hijri picker is conversion-on-write, a different feature with a different class of bug. Users in Hijri mode therefore READ Hijri and TYPE Gregorian — the one acknowledged wart. |
+| Exports | `ExportContext` is pinned to `gregorian` at the single place it is built, and `exportValue` still hands back a real `Date`. A Hijri string in a date column stops being sortable, filterable and summable the moment it reaches Excel. |
+| The audit log | One unambiguous clock for forensics. |
+
+**`islamic-umalqura`, in one constant.** The civil Umm al-Qura calendar. The
+other ICU variants (`islamic`, `islamic-civil`, `islamic-tbla`) can land a day
+either side on a given month, and which one a business considers correct is a
+local question. It lives in `lib/calendar/config.ts` alone so the answer can
+change without a migration.
+
 ## 19. Open / upcoming decisions
 
 - **Reporting / analytics module** — not built. Now **unblocked** (all operational modules exist); the dashboard uses on-the-fly grouped queries, and the open question is when hot reports justify materialized views. This is the next major build.

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { DocumentToolbar } from "@/components/document/document-toolbar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getLocale } from "@/lib/i18n/locale";
+import { documentCalendar } from "@/lib/preferences";
 import { guardPage } from "@/lib/rbac/guard";
 import { PayslipDocument } from "@/modules/banking/components/payslip-document";
 import { getPrintablePayslip } from "@/modules/banking/queries";
@@ -15,6 +16,8 @@ export default async function PayslipPrintPage({ params }: { params: Promise<{ i
   if (!data) notFound();
 
   const locale = await getLocale();
+
+  const calendar = await documentCalendar();
   const dict = await getDictionary(locale);
 
   return (
@@ -24,7 +27,7 @@ export default async function PayslipPrintPage({ params }: { params: Promise<{ i
         backHref={`/banking/payslips/${id}`}
         labels={{ back: dict.banking.voucher.back, print: dict.banking.voucher.print }}
       />
-      <PayslipDocument doc={data.doc} org={data.org} locale={locale} dict={dict} />
+      <PayslipDocument doc={data.doc} org={data.org} locale={locale} calendar={calendar} dict={dict} />
     </>
   );
 }

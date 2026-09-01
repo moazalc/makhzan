@@ -1,5 +1,6 @@
 import Link from "next/link";
-import type { Column } from "@/components/data-table/types";
+import type { Column, CellContext } from "@/components/data-table/types";
+import { DateText } from "@/components/ui/date-text";
 import { formatMoney, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
@@ -15,10 +16,8 @@ const header = (key: keyof typeof en.invoices.list.columns) => ({
 const statusLabel = (v: InvoiceRow["status"], locale: "en" | "ar") =>
   (locale === "ar" ? ar : en).invoices.list.status[v];
 
-function dateCell(d: Date, locale: "en" | "ar") {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-  }).format(d);
+function dateCell(d: Date, ctx: CellContext) {
+  return <DateText value={d} ctx={ctx} />;
 }
 
 export const invoiceColumns: Column<InvoiceRow>[] = [
@@ -86,9 +85,9 @@ export const invoiceColumns: Column<InvoiceRow>[] = [
     id: "date",
     header: header("date"),
     sortable: true,
-    cell: (row, { locale }) => (
+    cell: (row, { locale, calendar }) => (
       <span className="whitespace-nowrap text-muted-foreground">
-        {dateCell(row.date, locale)}
+        {dateCell(row.date, { locale, calendar })}
       </span>
     ),
     exportValue: (row) => row.date,

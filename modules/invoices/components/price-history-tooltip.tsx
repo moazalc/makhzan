@@ -7,7 +7,8 @@ import {
   PreviewCardContent,
   PreviewCardTrigger,
 } from "@/components/ui/preview-card";
-import { formatMoney } from "@/lib/format";
+import { useCalendar } from "@/components/providers/i18n-provider";
+import { formatDate, formatMoney } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import type { getPriceHistoryAction } from "@/modules/invoices/actions";
 
@@ -46,6 +47,7 @@ export function PriceHistoryTooltip({
    */
   hrefFor: (invoiceId: string) => string;
 }) {
+  const calendar = useCalendar();
   // Nothing to say yet — no party picked, or the fetch hasn't landed. Showing a
   // dead icon that opens onto "no history" would read as a fact.
   if (!entries) return null;
@@ -79,7 +81,7 @@ export function PriceHistoryTooltip({
                   </span>
                 )}
                 <span className="text-xs text-background/70 tabular-nums">
-                  {new Date(e.date).toLocaleDateString(locale)}
+                  {formatDate(e.date, { locale, calendar })}
                 </span>
                 <Link
                   href={hrefFor(e.invoiceId)}

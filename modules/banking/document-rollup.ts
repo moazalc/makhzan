@@ -1,8 +1,9 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
+import type { Calendar } from "@/lib/calendar/config";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { listAttachmentsFor } from "@/modules/attachments/rollup";
 import type { RollupGroup } from "@/modules/attachments/components/attachment-rollup";
@@ -53,10 +54,8 @@ async function attachedIds(entityType: "AccountTransaction" | "CreditEntry") {
   return rows.map((row) => row.entityId);
 }
 
-function dateLabel(date: Date, locale: Locale) {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-  }).format(date);
+function dateLabel(date: Date, locale: Locale, calendar: Calendar) {
+  return formatDate(date, { locale, calendar });
 }
 
 /**
@@ -70,6 +69,7 @@ function dateLabel(date: Date, locale: Locale) {
 export async function getAccountDocuments(
   accountId: string,
   locale: Locale,
+  calendar: Calendar,
 ): Promise<RollupGroup[]> {
   await enforce("banking:read");
 
@@ -101,9 +101,9 @@ export async function getAccountDocuments(
     // The voucher number is the handle that ties this to the printed slip. Rows
     // written before vouchers were numbered fall back to their date, which is
     // the only other thing anyone could recognise them by.
-    title: txn.ref ?? dateLabel(txn.valueDate, locale),
+    title: txn.ref ?? dateLabel(txn.valueDate, locale, calendar),
     subtitle: [
-      dateLabel(txn.valueDate, locale),
+      dateLabel(txn.valueDate, locale, calendar),
       formatMoney(txn.amountDelta, txn.account.currency, locale),
       txn.description,
     ]
@@ -137,6 +137,7 @@ export async function getAccountDocuments(
 export async function getPartyLedgerDocuments(
   partyId: string,
   locale: Locale,
+  calendar: Calendar,
 ): Promise<RollupGroup[]> {
   await enforce("banking:read");
 
@@ -189,7 +190,7 @@ export async function getPartyLedgerDocuments(
     // has no reference and calling it by its date alone says too little.
     title: entry.cashTxn?.ref ?? typeLabel[entry.type],
     subtitle: [
-      dateLabel(entry.valueDate, locale),
+      dateLabel(entry.valueDate, locale, calendar),
       formatMoney(entry.amountDelta.abs(), entry.currency, locale),
       entry.description,
     ]

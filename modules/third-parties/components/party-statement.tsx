@@ -2,10 +2,11 @@ import type { CreditDirection } from "@/lib/generated/prisma/client";
 import { StaticTable, StaticTableFootCell } from "@/components/data-table/static-table";
 import { SectionCard } from "@/components/layout/detail";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { Locale } from "@/lib/i18n/config";
+import type { Calendar } from "@/lib/calendar/config";
 import { statementColumns } from "../statement-columns";
 import type { PartyStatement, StatementBlock, StatementSummary } from "../statement";
 
@@ -40,6 +41,7 @@ export function PartyStatementView({
   showLinks = false,
   partyHref,
   locale,
+  calendar,
   dict,
 }: {
   statement: PartyStatement;
@@ -49,6 +51,7 @@ export function PartyStatementView({
   /** This party's own route — the paperclip links back into its Documents tab. */
   partyHref?: string;
   locale: Locale;
+  calendar: Calendar;
   dict: Dictionary;
 }) {
   const t = dict.thirdParties.statement;
@@ -79,7 +82,7 @@ export function PartyStatementView({
           t={t}
         />
       ))}
-      <StatementSummaryCard summary={statement.summary} locale={locale} t={t} />
+      <StatementSummaryCard summary={statement.summary} locale={locale} calendar={calendar} t={t} />
     </div>
   );
 }
@@ -234,6 +237,7 @@ export function StatementSummaryCard({
   title,
   emptyLabel,
   locale,
+  calendar,
   t,
 }: {
   summary: StatementSummary;
@@ -247,6 +251,7 @@ export function StatementSummaryCard({
    */
   emptyLabel?: string;
   locale: Locale;
+  calendar: Calendar;
   t: Dictionary["thirdParties"]["statement"];
 }) {
   const sides = [
@@ -254,11 +259,7 @@ export function StatementSummaryCard({
     { key: "PAYABLE" as const, positions: summary.payable, base: summary.payableBase },
   ].filter((side) => side.positions.length > 0);
 
-  const asOf = summary.asOf.toLocaleDateString(locale === "ar" ? "ar" : "en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  const asOf = formatDate(summary.asOf, { locale, calendar });
 
   if (sides.length === 0 && emptyLabel) {
     return (

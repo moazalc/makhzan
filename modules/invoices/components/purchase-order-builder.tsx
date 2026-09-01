@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, Info } from "lucide-react";
-import { useDict } from "@/components/providers/i18n-provider";
+import { useDict, useCalendar } from "@/components/providers/i18n-provider";
 import { PageActions, PageHeader, type PageHeading } from "@/components/layout/page";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -18,7 +18,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
 import {
@@ -105,6 +105,7 @@ export function PurchaseOrderBuilder({
   edit?: EditTarget;
   extraProducts?: PurchaseProduct[]; // products already on the draft — see OrderBuilder
 }) {
+  const calendar = useCalendar();
   const dict = useDict();
   const t = dict.purchases.form;
   const pc = dict.products.columns; // shared product-column labels
@@ -439,7 +440,7 @@ export function PurchaseOrderBuilder({
 
           <DocPopover
             label={t.documentDate}
-            summary={date ? new Date(date).toLocaleDateString(locale) : undefined}
+            summary={date ? formatDate(date, { locale, calendar }) : undefined}
             filled={Boolean(date)}
           >
             <Input

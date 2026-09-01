@@ -2,8 +2,9 @@ import { DocumentSheet } from "@/components/document/document-sheet";
 import { DocumentHeader } from "@/components/document/document-header";
 import type { DocumentOrg } from "@/components/document/document-sheet";
 import type { Column } from "@/components/data-table/types";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
+import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { PrintableReport } from "@/modules/reports/print-data";
 
@@ -31,10 +32,12 @@ import type { PrintableReport } from "@/modules/reports/print-data";
 export function ReportDocument({
   printable,
   locale,
+  calendar,
   dict,
 }: {
   printable: PrintableReport;
   locale: Locale;
+  calendar: Calendar;
   dict: Dictionary;
 }) {
   const { report, params, result, org, generatedAt } = printable;
@@ -42,19 +45,12 @@ export function ReportDocument({
   const columns = report.columns(params) as Column<unknown>[];
   const currency = String(params.extra.currency ?? params.baseCurrency);
 
-  const stamp = new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(generatedAt);
+  const stamp = formatDate(generatedAt, { locale, calendar, timeStyle: "short" });
 
   const render = (column: Column<unknown>, row: unknown): string => {
-    const value = column.exportValue?.(row, { locale }) ?? null;
+    const value = column.exportValue?.(row, { locale, calendar }) ?? null;
     if (value === null || value === undefined || value === "") return "—";
-    if (value instanceof Date) {
-      return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-        dateStyle: "medium",
-      }).format(value);
-    }
+    if (value instanceof Date) return formatDate(value, { locale, calendar });
     if (typeof value === "number") {
       return column.exportFormat === "money"
         ? formatMoney(value, currency, locale)

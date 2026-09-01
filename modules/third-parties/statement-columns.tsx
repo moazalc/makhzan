@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Paperclip } from "lucide-react";
-import type { Column } from "@/components/data-table/types";
+import type { Column, CellContext } from "@/components/data-table/types";
+import { DateText } from "@/components/ui/date-text";
 import type { Locale } from "@/lib/i18n/config";
 import { formatMoney, formatNumber, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
@@ -35,10 +36,8 @@ const directions = {
   ar: ar.thirdParties.statement.direction,
 };
 
-function dateCell(date: Date, locale: Locale) {
-  return new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", {
-    dateStyle: "medium",
-  }).format(date);
+function dateCell(date: Date, ctx: CellContext) {
+  return <DateText value={date} ctx={ctx} />;
 }
 
 /**
@@ -110,9 +109,9 @@ export function statementColumns({
     {
       id: "valueDate",
       header: { en: cols.en.date, ar: cols.ar.date },
-      cell: (row, { locale }) => (
+      cell: (row, { locale, calendar }) => (
         <span className="whitespace-nowrap text-muted-foreground">
-          {dateCell(row.valueDate, locale)}
+          {dateCell(row.valueDate, { locale, calendar })}
         </span>
       ),
     },
@@ -273,7 +272,7 @@ export function statementExportColumns(
     {
       id: "valueDate",
       header: { en: cols.en.date, ar: cols.ar.date },
-      cell: (row, { locale }) => (row.valueDate ? dateCell(row.valueDate, locale) : null),
+      cell: (row, { locale, calendar }) => (row.valueDate ? dateCell(row.valueDate, { locale, calendar }) : null),
       // Null on the synthetic opening row: it is a position, not something that
       // happened on a day.
       exportValue: (row) => row.valueDate,

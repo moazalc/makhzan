@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/lib/i18n/config";
+import type { Calendar } from "@/lib/calendar/config";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { TransactionRow } from "../service";
@@ -18,13 +19,14 @@ import type { TransactionRow } from "../service";
 export function LedgerHistory({
   rows,
   locale,
+  calendar,
 }: {
   rows: TransactionRow[];
   locale: Locale;
+  calendar: Calendar;
 }) {
   const t = (locale === "ar" ? ar : en).banking;
-  const fmtDate = (d: Date) =>
-    new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium" }).format(d);
+  const fmtDate = (d: Date) => formatDate(d, { locale, calendar });
 
   return (
     <section className="space-y-3">
