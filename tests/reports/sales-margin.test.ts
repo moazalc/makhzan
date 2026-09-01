@@ -51,6 +51,7 @@ function params(
     on(`${month}-15`),
   );
   return {
+    baseCurrency: "LYD",
     period,
     previous: null,
     compare: "none",

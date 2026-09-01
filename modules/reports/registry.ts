@@ -1,0 +1,142 @@
+import { z } from "zod";
+import { TrendingUp } from "lucide-react";
+import en from "@/lib/i18n/dictionaries/en";
+import ar from "@/lib/i18n/dictionaries/ar";
+import { defineReport, drillDateRange } from "./engine";
+import type { AnyReport, CompiledReport } from "./types";
+import { runSalesMargin, type SalesMarginExtra, type SalesMarginRow } from "@/modules/invoices/reports";
+import { salesMarginColumns } from "@/modules/invoices/sales-margin-columns";
+
+// ---------------------------------------------------------------------------
+// The report catalogue — the single place that says which reports exist.
+//
+// The same relationship lib/rbac/permissions.ts has with the Permission table
+// and lib/export/registry.ts has with the export routes: this map is
+// authoritative, and the hub, the sidebar, the [key] route, the export adapter
+// and the print route are all generated from it. A new report is one entry
+// here; it can never appear in one of those places and not the others.
+//
+// Each report's `run` lives in the module that OWNS the data — invoices,
+// warehouses, banking — and is imported. modules/reports/ owns the engine, and
+// must never become a second place where invoice semantics are decided.
+// ---------------------------------------------------------------------------
+
+const t = { en: en.reports, ar: ar.reports };
+
+const label = <K extends keyof typeof en.reports.salesMargin>(key: K) => ({
+  en: en.reports.salesMargin[key] as string,
+  ar: ar.reports.salesMargin[key] as string,
+});
+
+export const REPORTS = {
+  "sales-margin": defineReport<SalesMarginRow, SalesMarginExtra>({
+    key: "sales-margin",
+    permission: "reports:sales",
+    // Reads invoice data, so it also demands the invoices module's own :read.
+    // A reports grant can never widen what someone can already see.
+    extraPermissions: ["invoices:read"],
+    title: label("title"),
+    description: label("description"),
+    section: label("section"),
+    icon: TrendingUp,
+    // A flow, so previous-period and previous-year both mean something.
+    compare: true,
+    dimensions: [
+      {
+        key: "party",
+        label: { en: t.en.salesMargin.columns.label, ar: t.ar.salesMargin.columns.label },
+        chart: "grouped-bar",
+        chartTopN: 10,
+      },
+      {
+        key: "product",
+        label: { en: "Product", ar: "الصنف" },
+        chart: "horizontal-bar",
+        chartTopN: 10,
+      },
+      {
+        key: "manufacturer",
+        label: { en: "Brand", ar: "الماركة" },
+        chart: "pie",
+      },
+      {
+        key: "month",
+        label: { en: "Month", ar: "الشهر" },
+        chart: "line",
+      },
+    ],
+    defaultDimension: "party",
+    extras: z.object({
+      // The mirror question, on the same machinery: spend by vendor. One report,
+      // because the grouping, period, comparison, drill-down, export and print
+      // are identical, and duplicating them is how two pages come to disagree.
+      direction: z.enum(["sale", "purchase"]).catch("sale").default("sale"),
+    }),
+    run: runSalesMargin,
+    columns: (params) => salesMarginColumns(params, params.baseCurrency),
+    rowId: (row) => row.id,
+    rowLabel: (row) => row.label,
+    chartSeries: (params) =>
+      params.extra.direction === "purchase"
+        ? [
+            {
+              id: "revenueBase",
+              label: { en: t.en.salesMargin.columns.spend, ar: t.ar.salesMargin.columns.spend },
+              value: (row: SalesMarginRow) => Number(row.revenueBase),
+            },
+          ]
+        : [
+            {
+              id: "revenueBase",
+              label: { en: t.en.salesMargin.columns.revenue, ar: t.ar.salesMargin.columns.revenue },
+              value: (row: SalesMarginRow) => Number(row.revenueBase),
+            },
+            {
+              id: "marginBase",
+              label: { en: t.en.salesMargin.columns.margin, ar: t.ar.salesMargin.columns.margin },
+              // A blank margin plots as nothing rather than as zero: a bar at
+              // the baseline reads as "we made nothing", which is a different
+              // and wrong claim from "we do not know".
+              value: (row: SalesMarginRow) =>
+                row.marginBase === null ? Number.NaN : Number(row.marginBase),
+            },
+          ],
+    /**
+     * Into the invoice list that already exists, filtered to this row and this
+     * period. Never a detail view of its own — /invoices already paginates,
+     * already exports and already knows how to render an invoice.
+     */
+    drillTo: (row, params) => {
+      const range = drillDateRange(params);
+      const search = new URLSearchParams(range);
+      if (params.dimension?.key === "party") search.set("customerId", row.id);
+      else if (params.dimension?.key === "product") search.set("productId", row.id);
+      else return null;
+      return params.extra.direction === "purchase"
+        ? `/invoices/purchases?${search}`
+        : `/invoices?${search}`;
+    },
+  }),
+} as const;
+
+export type ReportKey = keyof typeof REPORTS;
+
+const ALL = Object.values(REPORTS) as unknown as AnyReport[];
+
+export function getReport(key: string): AnyReport | null {
+  return ALL.find((report) => report.key === key) ?? null;
+}
+
+/**
+ * The reports a viewer may actually open.
+ *
+ * Filters on EVERY permission a report needs, not just its `reports:` key, so
+ * the hub never advertises a report whose page would then deny the viewer.
+ */
+export function visibleReports(can: (key: string) => boolean): AnyReport[] {
+  return ALL.filter((report) => report.permissions.every((key) => can(key)));
+}
+
+export const allReports = (): AnyReport[] => ALL;
+
+export type { CompiledReport };

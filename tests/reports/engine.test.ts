@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { defineReport, parseReportParams, reportHref } from "@/modules/reports/engine";
-import type { PeriodSettings } from "@/lib/reports/period";
+import { defineReport, parseReportParams, reportHref, reportHrefWith } from "@/modules/reports/engine";
+import type { ReportSettings } from "@/modules/reports/engine";
 
 // ---------------------------------------------------------------------------
 // The reports engine: the part that turns a URL into resolved parameters, and a
@@ -17,7 +17,11 @@ import type { PeriodSettings } from "@/lib/reports/period";
 // saved view a row holding nothing but a name and a query string.
 // ---------------------------------------------------------------------------
 
-const SETTINGS: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Africa/Tripoli" };
+const SETTINGS: ReportSettings = {
+  fiscalYearStartMonth: 1,
+  timezone: "Africa/Tripoli",
+  baseCurrency: "LYD",
+};
 const NOW = new Date("2026-09-15T09:00:00.000Z");
 
 type Row = { id: string; label: string; value: number };
@@ -164,12 +168,41 @@ describe("reportHref — the URL is the whole state", () => {
     expect(reportHref(sliceable, parse(""))).toContain("/reports/fixture-sliceable");
   });
 
+  it("serialises the same state the same way, however it was reached", () => {
+    // Parameter ORDER is semantically irrelevant to a server and completely
+    // relevant to a saved-view list: two links to the same view that spell
+    // themselves differently show up as two views, which is exactly the signal
+    // that list exists to carry.
+    const viaOne = reportHrefWith(sliceable, parse("by=product"), { period: "last-month" });
+    const viaTwo = reportHrefWith(sliceable, parse("period=last-month"), { by: "product" });
+    expect(viaOne).toBe(viaTwo);
+  });
+
   it("omits defaults so a plain link stays readable", () => {
     // A shared link full of &compare=none&direction=sale is noise, and it makes
     // two identical views look like different ones in a saved-view list.
     const href = reportHref(sliceable, parse(""));
     expect(href).not.toContain("compare=");
     expect(href).not.toContain("direction=sale");
+  });
+});
+
+describe("parseReportParams — base currency", () => {
+  it("carries the books' currency into every report's parameters", () => {
+    // Columns format money and cannot reach settings themselves, so the engine
+    // resolves it once. Hardcoding it would render a USD-based business's
+    // figures with a dinar sign on every report at once.
+    expect(parse("").baseCurrency).toBe("LYD");
+  });
+
+  it("carries whatever the books are actually kept in", () => {
+    const params = parseReportParams(
+      sliceable,
+      new URLSearchParams(""),
+      { ...SETTINGS, baseCurrency: "USD" },
+      NOW,
+    );
+    expect(params.baseCurrency).toBe("USD");
   });
 });
 

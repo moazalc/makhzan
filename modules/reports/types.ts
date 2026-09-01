@@ -107,6 +107,15 @@ export type ReportResult<Row> = {
 
 /** Everything a report's `run` is given, parsed from the URL and nothing else. */
 export type ReportParams<Extra> = {
+  /**
+   * The books' currency, resolved once by the engine.
+   *
+   * Here rather than read per report because `columns` is synchronous and
+   * formats money: without it every column file would either hardcode a
+   * currency or take an async detour, and hardcoding renders a USD-based
+   * business's figures with a dinar sign on every report at once.
+   */
+  baseCurrency: string;
   period: ResolvedPeriod;
   /** The comparison window, or null. */
   previous: ResolvedPeriod | null;

@@ -1,0 +1,197 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { ParameterBar } from "@/components/reports/parameter-bar";
+import { CoverageNote } from "@/components/reports/coverage-note";
+import { getReport } from "@/modules/reports/registry";
+import { parseReportParams, type ReportSettings } from "@/modules/reports/engine";
+import { salesMarginColumns } from "@/modules/invoices/sales-margin-columns";
+import type { SalesMarginExtra, SalesMarginRow } from "@/modules/invoices/reports";
+import type { ReportParams } from "@/modules/reports/types";
+
+// ---------------------------------------------------------------------------
+// The reports UI, as MARKUP.
+//
+// These components are pure functions of their props, so no database is needed
+// — and the two claims worth pinning are both invisible to a service test:
+//
+//   1. Every control in the parameter bar is a LINK carrying the whole state.
+//      That is what makes a report bookmarkable, what makes the back button
+//      step through the reader's own exploration, and what makes "save this
+//      view" a name plus an address. The day one of them becomes a client-side
+//      control, the URL stops being the single source of truth and the export
+//      quietly stops matching the screen.
+//
+//   2. A blank margin renders as a dash, never as a zero. A zero here is a 100%
+//      margin on goods whose cost was simply never recorded.
+// ---------------------------------------------------------------------------
+
+const SETTINGS: ReportSettings = {
+  fiscalYearStartMonth: 1,
+  timezone: "Africa/Tripoli",
+  baseCurrency: "LYD",
+};
+const NOW = new Date("2026-09-15T09:00:00.000Z");
+
+const report = getReport("sales-margin")!;
+
+const paramsFor = (query: string) =>
+  parseReportParams(report, new URLSearchParams(query), SETTINGS, NOW);
+
+const render = async (node: Promise<React.ReactNode> | React.ReactNode) =>
+  renderToStaticMarkup((await node) as React.ReactElement);
+
+describe("the parameter bar", () => {
+  it("renders every period preset as a link that carries the state", async () => {
+    const html = await render(
+      ParameterBar({
+        report,
+        locale: "en",
+        params: paramsFor("by=product") as ReportParams<Record<string, unknown>>,
+      }),
+    );
+
+    // Switching period keeps the dimension the reader chose. Losing it is the
+    // classic parameter-bar bug: every control resets every other control.
+    expect(html).toContain('href="/reports/sales-margin?period=last-month&amp;by=product"');
+    expect(html).toContain('href="/reports/sales-margin?period=this-year&amp;by=product"');
+    // this-month is the default, so it is a bare link rather than one carrying
+    // a redundant parameter.
+    expect(html).toContain('href="/reports/sales-margin?by=product"');
+  });
+
+  it("marks the active choice for a screen reader, not only with a colour", async () => {
+    const html = await render(
+      ParameterBar({
+        report,
+        locale: "en",
+        params: paramsFor("period=last-month") as ReportParams<Record<string, unknown>>,
+      }),
+    );
+    expect(html).toMatch(/aria-current="true"[^>]*>Last month|Last month<\/a>/);
+    expect(html).toContain('aria-current="true"');
+  });
+
+  it("offers every dimension the report declares", async () => {
+    const html = await render(
+      ParameterBar({
+        report,
+        locale: "en",
+        params: paramsFor("") as ReportParams<Record<string, unknown>>,
+      }),
+    );
+    for (const dimension of report.dimensions ?? []) {
+      expect(html).toContain(`by=${dimension.key}`);
+    }
+  });
+
+  it("carries the other parameters through the custom-range form", async () => {
+    // Applying a date range must not silently reset the dimension or the
+    // comparison the reader had set.
+    const html = await render(
+      ParameterBar({
+        report,
+        locale: "en",
+        params: paramsFor("by=month&compare=previous-year") as ReportParams<
+          Record<string, unknown>
+        >,
+      }),
+    );
+    expect(html).toContain('<input type="hidden" name="by" value="month"/>');
+    expect(html).toContain('<input type="hidden" name="compare" value="previous-year"/>');
+  });
+
+  it("shows the custom range's INCLUSIVE end date in the field", async () => {
+    // The stored bound is exclusive. Showing 1 April for a March report is how
+    // a reader concludes the report double-counts its own boundary.
+    const html = await render(
+      ParameterBar({
+        report,
+        locale: "en",
+        params: paramsFor("period=custom&from=2026-03-01&to=2026-03-31") as ReportParams<
+          Record<string, unknown>
+        >,
+      }),
+    );
+    expect(html).toContain('value="2026-03-31"');
+    expect(html).not.toContain('value="2026-04-01"');
+  });
+});
+
+describe("the coverage note", () => {
+  it("says how much of the margin is actually computed", async () => {
+    const html = await render(CoverageNote({ locale: "en", coverage: { costed: 412, uncosted: 19 } }));
+    expect(html).toContain("412");
+    expect(html).toContain("431");
+    expect(html).toContain("19");
+  });
+
+  it("says something different when nothing is costed at all", async () => {
+    // "0 of 431" with no explanation reads as a broken report rather than as a
+    // period that predates cost recording.
+    const html = await render(CoverageNote({ locale: "en", coverage: { costed: 0, uncosted: 431 } }));
+    expect(html).not.toContain("0 of");
+    expect(html.length).toBeGreaterThan(0);
+  });
+
+  it("renders nothing when every line is costed", async () => {
+    const html = await render(CoverageNote({ locale: "en", coverage: { costed: 431, uncosted: 0 } }));
+    expect(html).toBe("");
+  });
+
+  it("renders nothing for a report that has no cost to speak of", async () => {
+    const html = await render(CoverageNote({ locale: "en", coverage: undefined }));
+    expect(html).toBe("");
+  });
+});
+
+describe("sales & margin columns", () => {
+  const row = (over: Partial<SalesMarginRow> = {}): SalesMarginRow => ({
+    id: "p1",
+    label: "Ahmed",
+    revenueBase: "1000",
+    cogsBase: "600",
+    marginBase: "400",
+    marginPct: "40",
+    quantity: "10",
+    documents: 1,
+    uncostedLines: 0,
+    ...over,
+  });
+
+  const cells = (params: ReportParams<SalesMarginExtra>, r: SalesMarginRow) =>
+    salesMarginColumns(params, "LYD").map((column) =>
+      renderToStaticMarkup(<>{column.cell(r, { locale: "en" })}</>),
+    );
+
+  it("renders an unknown cost as a dash, never as a zero", async () => {
+    const params = paramsFor("") as unknown as ReportParams<SalesMarginExtra>;
+    const rendered = cells(params, row({ cogsBase: null, marginBase: null, marginPct: null }));
+
+    // A zero here is a 100% margin on goods whose cost was never recorded —
+    // the single most dangerous number this module could print.
+    expect(rendered).toContain("—");
+    expect(rendered.join(" ")).not.toMatch(/\b0\.00\b/);
+  });
+
+  it("names the grouped column after the active dimension", async () => {
+    const params = paramsFor("by=product") as unknown as ReportParams<SalesMarginExtra>;
+    expect(salesMarginColumns(params, "LYD")[0].header.en).toBe("Product");
+  });
+
+  it("drops the margin columns entirely on the purchase side", async () => {
+    // You do not earn margin on a supplier, so the columns are absent rather
+    // than present and full of dashes.
+    const params = paramsFor("direction=purchase") as unknown as ReportParams<SalesMarginExtra>;
+    const ids = salesMarginColumns(params, "LYD").map((c) => c.id);
+    expect(ids).not.toContain("marginBase");
+    expect(ids).not.toContain("cogsBase");
+    expect(salesMarginColumns(params, "LYD")[1].header.en).toBe("Spend");
+  });
+
+  it("gives every column an export value, so nothing is lost in the file", async () => {
+    const params = paramsFor("") as unknown as ReportParams<SalesMarginExtra>;
+    for (const column of salesMarginColumns(params, "LYD")) {
+      expect(column.exportValue).toBeTypeOf("function");
+    }
+  });
+});

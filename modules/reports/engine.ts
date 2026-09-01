@@ -15,6 +15,14 @@ import type {
   ReportParams,
 } from "./types";
 
+/**
+ * The slice of AppSettings every report is resolved against.
+ *
+ * Narrower than AppSettingsView on purpose: this module is client-safe, and a
+ * dependency on the whole settings row would drag the service in behind it.
+ */
+export type ReportSettings = PeriodSettings & { baseCurrency: string };
+
 // ---------------------------------------------------------------------------
 // The engine: URL in, resolved parameters out, and the href back.
 //
@@ -121,7 +129,7 @@ function resolveExtras<Extra>(report: AnyReport, search: URLSearchParams): Extra
 export function parseReportParams<Row, Extra>(
   report: CompiledReport<Row, Extra>,
   search: URLSearchParams,
-  settings: PeriodSettings,
+  settings: ReportSettings,
   now: Date,
 ): ReportParams<Extra> {
   const period = resolvePeriod(
@@ -136,6 +144,7 @@ export function parseReportParams<Row, Extra>(
   const compare = resolveCompare(report as AnyReport, search);
 
   return {
+    baseCurrency: settings.baseCurrency,
     period,
     previous: comparisonFor(period, compare, settings),
     compare,
@@ -194,12 +203,37 @@ export function reportQuery<Row, Extra>(
   return search;
 }
 
+/**
+ * Parameter order, fixed.
+ *
+ * Order is meaningless to the server and entirely meaningful to the saved-view
+ * list: two links to the same view that spell themselves differently show up as
+ * two views, which is precisely the signal that list exists to carry. Anything
+ * not named here follows, sorted, so a report's own extras are stable too.
+ */
+const KEY_ORDER = ["period", "from", "to", "compare", "by"];
+
+function canonical(query: URLSearchParams): string {
+  const rank = (key: string) => {
+    const index = KEY_ORDER.indexOf(key);
+    return index === -1 ? KEY_ORDER.length : index;
+  };
+  const entries = [...query.entries()].sort(
+    ([a], [b]) => rank(a) - rank(b) || a.localeCompare(b),
+  );
+  return new URLSearchParams(entries).toString();
+}
+
+const href = (key: string, query: URLSearchParams) => {
+  const rendered = canonical(query);
+  return rendered ? `/reports/${key}?${rendered}` : `/reports/${key}`;
+};
+
 export function reportHref<Row, Extra>(
   report: CompiledReport<Row, Extra>,
   params: ReportParams<Extra>,
 ): string {
-  const query = reportQuery(report, params).toString();
-  return query ? `/reports/${report.key}?${query}` : `/reports/${report.key}`;
+  return href(report.key, reportQuery(report, params));
 }
 
 /**
@@ -217,8 +251,7 @@ export function reportHrefWith<Row, Extra>(
     if (value === null) query.delete(key);
     else query.set(key, value);
   }
-  const rendered = query.toString();
-  return rendered ? `/reports/${report.key}?${rendered}` : `/reports/${report.key}`;
+  return href(report.key, query);
 }
 
 /**

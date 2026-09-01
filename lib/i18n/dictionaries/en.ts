@@ -3055,6 +3055,75 @@ const en = {
       UNKNOWN: "Something went wrong. Please try again.",
     },
   },
+  reports: {
+    title: "Reports",
+    subtitle:
+      "A fixed set of questions, each answered from one query. Pick one, set the period, read the answer.",
+    empty: "No reports are available to you.",
+    open: "Open",
+    period: {
+      label: "Period",
+      "this-month": "This month",
+      "last-month": "Last month",
+      "this-quarter": "This quarter",
+      "this-year": "This year",
+      "fiscal-ytd": "Fiscal year to date",
+      "last-12-months": "Last 12 months",
+      custom: "Custom range",
+      from: "From",
+      to: "To",
+      apply: "Apply",
+    },
+    compare: {
+      label: "Compare with",
+      none: "No comparison",
+      "previous-period": "Previous period",
+      "previous-year": "Same period last year",
+      delta: "Change",
+      previous: "Previous",
+    },
+    dimension: { label: "Group by" },
+    totals: "Total",
+    empty_rows: "Nothing in this period.",
+    // The caveat that keeps a margin honest. Rendered on screen AND on the
+    // print sheet whenever any line behind the figure has no recorded cost.
+    coverage:
+      "Margin computed on {costed} of {total} lines. {uncosted} have no recorded cost and are shown blank — not as zero.",
+    coverageNone:
+      "No line in this period has a recorded cost, so no margin can be computed. Costs are recorded from the day goods are delivered; earlier deliveries were never costed and are not invented here.",
+    salesMargin: {
+      title: "Sales & margin",
+      description:
+        "What you sold, what those goods cost you, and what is left — by customer, product, brand or month.",
+      section: "Sales",
+      columns: {
+        label: "Group",
+        revenue: "Revenue",
+        spend: "Spend",
+        cogs: "Cost of goods",
+        margin: "Gross margin",
+        marginPct: "Margin %",
+        quantity: "Units",
+        documents: "Documents",
+      },
+      direction: { label: "Side", sale: "Sales", purchase: "Purchases" },
+      counterSales: "Counter sales",
+      counterSalesHint:
+        "Every walk-in sale books against one shared customer, so it is shown here rather than competing with named customers in the ranking. It is included in the total.",
+      expenses: {
+        title: "Expenses in this period",
+        empty: "No expenses recorded in this period.",
+        category: "Category",
+        amount: "Amount",
+        count: "Entries",
+        total: "Total expenses",
+        // The one derived line. Never "net profit", in either language.
+        net: "Gross margin less recorded expenses",
+        caveat:
+          "Counts only expenses entered into the system. It makes no accrual, depreciation or provision, and it is not a profit-and-loss statement.",
+      },
+    },
+  },
   countrySelect: {
     placeholder: "Select a country",
     searchPlaceholder: "Search countries…",

@@ -12,9 +12,9 @@ import {
   ArrowUpRight,
   AlertTriangle,
   Clock,
-  PiggyBank,
   Truck,
   type LucideIcon,
+  CoinsIcon,
 } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -103,7 +103,8 @@ export default async function DashboardPage() {
     showStock ? getLowStockProducts(6) : null,
   ]);
 
-  const count = (n: number) => formatNumber(n, locale, { maximumFractionDigits: 0 });
+  const count = (n: number) =>
+    formatNumber(n, locale, { maximumFractionDigits: 0 });
   const money = (v: Prisma.Decimal | string | number, currency: string) =>
     formatMoney(v, currency, locale);
 
@@ -111,7 +112,13 @@ export default async function DashboardPage() {
   type MoneyLine = { currency: string; total: Prisma.Decimal };
   const moneyCards = (
     [
-      cash && { key: "cash", label: d.finance.cash, icon: Wallet, href: "/banking", lines: cash },
+      cash && {
+        key: "cash",
+        label: d.finance.cash,
+        icon: Wallet,
+        href: "/banking",
+        lines: cash,
+      },
       credit && {
         key: "receivable",
         label: d.finance.receivable,
@@ -126,7 +133,13 @@ export default async function DashboardPage() {
         href: "/banking/credit",
         lines: credit.payable,
       },
-    ] as ({ key: string; label: string; icon: LucideIcon; href: string; lines: MoneyLine[] } | null)[]
+    ] as ({
+      key: string;
+      label: string;
+      icon: LucideIcon;
+      href: string;
+      lines: MoneyLine[];
+    } | null)[]
   ).filter(Boolean) as {
     key: string;
     label: string;
@@ -151,33 +164,47 @@ export default async function DashboardPage() {
           .join("  ·  "),
         href: "/invoices",
       },
-      lowStock && lowStock.count > 0 && {
-        key: "lowStock",
-        icon: AlertTriangle,
-        label: d.attention.lowStock,
-        value: count(lowStock.count),
-        detail: d.attention.lowStockDetail,
-        href: "/products/warehouses",
-      },
-      lowAccounts && lowAccounts.length > 0 && {
-        key: "accounts",
-        icon: PiggyBank,
-        label: d.attention.accountsLow,
-        value: count(lowAccounts.length),
-        detail: d.attention.accountsLowDetail,
-        href: "/banking",
-      },
-      openOrders && openOrders.purchase.count + openOrders.sale.count > 0 && {
-        key: "orders",
-        icon: Truck,
-        label: d.attention.openOrders,
-        value: count(openOrders.sale.count + openOrders.purchase.count),
-        detail: d.attention.openOrdersDetail
-          .replace("{sale}", count(openOrders.sale.count))
-          .replace("{purchase}", count(openOrders.purchase.count)),
-        href: "/invoices/orders",
-      },
-    ] as ({ key: string; icon: LucideIcon; label: string; value: string; detail: string; href: string } | false | null)[]
+      lowStock &&
+        lowStock.count > 0 && {
+          key: "lowStock",
+          icon: AlertTriangle,
+          label: d.attention.lowStock,
+          value: count(lowStock.count),
+          detail: d.attention.lowStockDetail,
+          href: "/products/warehouses",
+        },
+      lowAccounts &&
+        lowAccounts.length > 0 && {
+          key: "accounts",
+          icon: CoinsIcon,
+          label: d.attention.accountsLow,
+          value: count(lowAccounts.length),
+          detail: d.attention.accountsLowDetail,
+          href: "/banking",
+        },
+      openOrders &&
+        openOrders.purchase.count + openOrders.sale.count > 0 && {
+          key: "orders",
+          icon: Truck,
+          label: d.attention.openOrders,
+          value: count(openOrders.sale.count + openOrders.purchase.count),
+          detail: d.attention.openOrdersDetail
+            .replace("{sale}", count(openOrders.sale.count))
+            .replace("{purchase}", count(openOrders.purchase.count)),
+          href: "/invoices/orders",
+        },
+    ] as (
+      | {
+          key: string;
+          icon: LucideIcon;
+          label: string;
+          value: string;
+          detail: string;
+          href: string;
+        }
+      | false
+      | null
+    )[]
   ).filter(Boolean) as {
     key: string;
     icon: LucideIcon;
@@ -238,7 +265,8 @@ export default async function DashboardPage() {
     alerts.length > 0 ||
     Boolean(cashFlow) ||
     Boolean(
-      openInvoices && (openInvoices.sale.length > 0 || openInvoices.purchase.length > 0),
+      openInvoices &&
+      (openInvoices.sale.length > 0 || openInvoices.purchase.length > 0),
     ) ||
     agingRows.length > 0 ||
     overdue.length > 0 ||
@@ -263,9 +291,13 @@ export default async function DashboardPage() {
                   <CardContent className="flex items-start gap-3 p-4">
                     <Icon className="mt-0.5 size-5 shrink-0 text-warning" />
                     <div className="min-w-0">
-                      <div className="text-2xl font-semibold tabular-nums">{a.value}</div>
+                      <div className="text-2xl font-semibold tabular-nums">
+                        {a.value}
+                      </div>
                       <div className="text-sm font-medium">{a.label}</div>
-                      <div className="truncate text-xs text-muted-foreground">{a.detail}</div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {a.detail}
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
@@ -295,7 +327,10 @@ export default async function DashboardPage() {
                         </div>
                       ) : (
                         c.lines.map((l) => (
-                          <div key={l.currency} className="text-lg font-semibold tabular-nums">
+                          <div
+                            key={l.currency}
+                            className="text-lg font-semibold tabular-nums"
+                          >
                             {money(l.total, l.currency)}
                           </div>
                         ))
@@ -321,7 +356,9 @@ export default async function DashboardPage() {
                     {money(cashFlow.net, cashFlow.currency)}
                   </div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    <span className="text-success">↑ {money(cashFlow.inflow, cashFlow.currency)}</span>
+                    <span className="text-success">
+                      ↑ {money(cashFlow.inflow, cashFlow.currency)}
+                    </span>
                     {"  ·  "}
                     <span className="text-destructive">
                       ↓ {money(cashFlow.outflow, cashFlow.currency)}
@@ -338,7 +375,8 @@ export default async function DashboardPage() {
         <div className="space-y-6 lg:col-span-2">
           {/* ── Unpaid invoices, per currency, both directions ───────── */}
           {openInvoices &&
-            (openInvoices.sale.length > 0 || openInvoices.purchase.length > 0) && (
+            (openInvoices.sale.length > 0 ||
+              openInvoices.purchase.length > 0) && (
               <Card>
                 <CardHeader className="flex-row items-center justify-between">
                   <CardTitle>{d.openInvoices.title}</CardTitle>
@@ -352,8 +390,14 @@ export default async function DashboardPage() {
                 <CardContent className="grid gap-6 sm:grid-cols-2">
                   {(
                     [
-                      { label: d.openInvoices.sales, buckets: openInvoices.sale },
-                      { label: d.openInvoices.purchases, buckets: openInvoices.purchase },
+                      {
+                        label: d.openInvoices.sales,
+                        buckets: openInvoices.sale,
+                      },
+                      {
+                        label: d.openInvoices.purchases,
+                        buckets: openInvoices.purchase,
+                      },
                     ] as const
                   ).map((group) => (
                     <div key={group.label}>
@@ -361,7 +405,9 @@ export default async function DashboardPage() {
                         {group.label}
                       </div>
                       {group.buckets.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">{d.openInvoices.empty}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {d.openInvoices.empty}
+                        </p>
                       ) : (
                         <ul className="space-y-2">
                           {group.buckets.map((b) => (
@@ -370,7 +416,10 @@ export default async function DashboardPage() {
                                 {money(b.outstanding, b.currency)}
                               </div>
                               <div className="text-xs text-muted-foreground">
-                                {d.openInvoices.invoiceCount.replace("{n}", count(b.count))}
+                                {d.openInvoices.invoiceCount.replace(
+                                  "{n}",
+                                  count(b.count),
+                                )}
                                 {b.overdue > 0 && (
                                   <span className="text-destructive">
                                     {" · "}
@@ -399,11 +448,21 @@ export default async function DashboardPage() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-xs text-muted-foreground">
-                      <th className="pb-2 text-start font-medium">{d.aging.currency}</th>
-                      <th className="pb-2 text-end font-medium">{d.aging.current}</th>
-                      <th className="pb-2 text-end font-medium">{d.aging.d30}</th>
-                      <th className="pb-2 text-end font-medium">{d.aging.d60}</th>
-                      <th className="pb-2 text-end font-medium">{d.aging.d90}</th>
+                      <th className="pb-2 text-start font-medium">
+                        {d.aging.currency}
+                      </th>
+                      <th className="pb-2 text-end font-medium">
+                        {d.aging.current}
+                      </th>
+                      <th className="pb-2 text-end font-medium">
+                        {d.aging.d30}
+                      </th>
+                      <th className="pb-2 text-end font-medium">
+                        {d.aging.d60}
+                      </th>
+                      <th className="pb-2 text-end font-medium">
+                        {d.aging.d90}
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -427,7 +486,10 @@ export default async function DashboardPage() {
                   </tbody>
                 </table>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  {d.aging.graceNote.replace("{days}", count(openInvoices?.graceDays ?? 0))}
+                  {d.aging.graceNote.replace(
+                    "{days}",
+                    count(openInvoices?.graceDays ?? 0),
+                  )}
                 </p>
               </CardContent>
             </Card>
@@ -462,14 +524,19 @@ export default async function DashboardPage() {
                         >
                           <bdi>{inv.party}</bdi>
                         </Link>
-                        <div className="font-mono text-xs text-muted-foreground">{inv.ref}</div>
+                        <div className="font-mono text-xs text-muted-foreground">
+                          {inv.ref}
+                        </div>
                       </div>
                       <div className="whitespace-nowrap text-end">
                         <div className="text-sm font-semibold tabular-nums">
                           {money(inv.balance, inv.currency)}
                         </div>
                         <div className="text-xs text-destructive">
-                          {d.overdueList.daysLate.replace("{n}", count(inv.daysLate))}
+                          {d.overdueList.daysLate.replace(
+                            "{n}",
+                            count(inv.daysLate),
+                          )}
                         </div>
                       </div>
                     </li>
@@ -502,10 +569,17 @@ export default async function DashboardPage() {
                       className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
                     >
                       <div className="min-w-0">
-                        <Link href={`/products/${p.id}`} className="font-medium hover:underline">
-                          <bdi>{locale === "ar" ? p.label : p.labelEn ?? p.label}</bdi>
+                        <Link
+                          href={`/products/${p.id}`}
+                          className="font-medium hover:underline"
+                        >
+                          <bdi>
+                            {locale === "ar" ? p.label : (p.labelEn ?? p.label)}
+                          </bdi>
                         </Link>
-                        <div className="font-mono text-xs text-muted-foreground">{p.ref}</div>
+                        <div className="font-mono text-xs text-muted-foreground">
+                          {p.ref}
+                        </div>
                       </div>
                       <div className="whitespace-nowrap text-end text-xs">
                         <span className="font-semibold tabular-nums text-warning">
@@ -545,7 +619,10 @@ export default async function DashboardPage() {
                     <Link
                       key={a.href}
                       href={a.href}
-                      className={cn(buttonVariants({ variant: "outline" }), "w-full justify-start")}
+                      className={cn(
+                        buttonVariants({ variant: "outline" }),
+                        "w-full justify-start",
+                      )}
                     >
                       <Icon />
                       {a.label}
@@ -561,7 +638,7 @@ export default async function DashboardPage() {
             <Card>
               <CardHeader className="flex-row items-center justify-between">
                 <CardTitle className="flex items-center gap-2">
-                  <PiggyBank className="size-4 text-warning" />
+                  <CoinsIcon className="size-4 text-warning" />
                   {d.accountsLow.title}
                 </CardTitle>
                 <Link
@@ -579,11 +656,17 @@ export default async function DashboardPage() {
                       className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
                     >
                       <div className="min-w-0">
-                        <Link href={`/banking/${a.id}`} className="font-medium hover:underline">
-                          <bdi>{locale === "ar" ? a.name : a.nameEn ?? a.name}</bdi>
+                        <Link
+                          href={`/banking/${a.id}`}
+                          className="font-medium hover:underline"
+                        >
+                          <bdi>
+                            {locale === "ar" ? a.name : (a.nameEn ?? a.name)}
+                          </bdi>
                         </Link>
                         <div className="text-xs text-muted-foreground">
-                          {d.accountsLow.threshold}: {money(a.threshold, a.currency)}
+                          {d.accountsLow.threshold}:{" "}
+                          {money(a.threshold, a.currency)}
                         </div>
                       </div>
                       <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-warning">
@@ -622,7 +705,9 @@ export default async function DashboardPage() {
                           {inv.number ?? inv.ref}
                         </Link>
                         <div className="truncate text-xs text-muted-foreground">
-                          <bdi>{inv.customer.displayName ?? inv.customer.name}</bdi>
+                          <bdi>
+                            {inv.customer.displayName ?? inv.customer.name}
+                          </bdi>
                         </div>
                       </div>
                       <span className="whitespace-nowrap text-xs font-medium tabular-nums">
@@ -645,16 +730,25 @@ export default async function DashboardPage() {
                   {d.stats.total}
                 </span>
                 <span className="tabular-nums">
-                  <Link href="/third-parties" className="font-semibold hover:underline">
+                  <Link
+                    href="/third-parties"
+                    className="font-semibold hover:underline"
+                  >
                     {count(stats.total)}
                   </Link>
                   <span className="text-muted-foreground">
                     {"  ·  "}
-                    <Link href="/third-parties?type=customer" className="hover:underline">
+                    <Link
+                      href="/third-parties?type=customer"
+                      className="hover:underline"
+                    >
                       {count(stats.customers)} {d.stats.customers}
                     </Link>
                     {"  ·  "}
-                    <Link href="/third-parties?type=vendor" className="hover:underline">
+                    <Link
+                      href="/third-parties?type=vendor"
+                      className="hover:underline"
+                    >
                       {count(stats.vendors)} {d.stats.vendors}
                     </Link>
                   </span>
