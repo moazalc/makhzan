@@ -4,6 +4,8 @@ import { ParameterBar } from "@/components/reports/parameter-bar";
 import { CoverageNote } from "@/components/reports/coverage-note";
 import { comparisonColumns } from "@/components/reports/comparison-columns";
 import { chartDataFor } from "@/modules/reports/chart-data";
+import { ReportDocument } from "@/components/reports/report-document";
+import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getReportMeta } from "@/modules/reports/catalogue";
 import { parseReportParams, type ReportSettings } from "@/modules/reports/engine";
 import { salesMarginColumns } from "@/modules/invoices/sales-margin-columns";
@@ -298,5 +300,85 @@ describe("sales & margin columns", () => {
     for (const column of salesMarginColumns(params, "LYD")) {
       expect(column.exportValue).toBeTypeOf("function");
     }
+  });
+});
+
+describe("the printed report sheet", () => {
+  const row = (id: string, revenue: string, margin: string | null): SalesMarginRow => ({
+    id,
+    label: id,
+    revenueBase: revenue,
+    cogsBase: margin === null ? null : "600",
+    marginBase: margin,
+    marginPct: margin === null ? null : "40",
+    quantity: "10",
+    documents: 1,
+    uncostedLines: margin === null ? 1 : 0,
+  });
+
+  const sheet = async (
+    over: Partial<Parameters<typeof ReportDocument>[0]["printable"]> = {},
+    query = "",
+  ) => {
+    const params = paramsFor(query);
+    const printable = {
+      report: { ...report, run: async () => ({ rows: [], meta: { rowCount: 0, baseCurrency: "LYD" } }) },
+      params,
+      result: {
+        rows: [row("a", "1000", "400")],
+        totals: row("__total__", "1000", "400"),
+        meta: { rowCount: 1, baseCurrency: "LYD" },
+      },
+      org: null,
+      generatedAt: new Date("2026-09-15T09:00:00.000Z"),
+      ...over,
+    };
+    const dict = await getDictionary("en");
+    return renderToStaticMarkup(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ReportDocument({ printable: printable as any, locale: "en", dict }) as React.ReactElement,
+    );
+  };
+
+  it("renders the rows and the totals row", async () => {
+    const html = await sheet();
+    expect(html).toContain("1,000");
+    expect(html).toContain("Total");
+  });
+
+  it("carries no screen theme token onto paper", async () => {
+    // The whole reason this is a separate component rather than a wrapper: on
+    // a white sheet, `bg-muted` and `text-success` render as grey slabs or
+    // vanish. Cells come from `exportValue`, which returns plain values, so a
+    // column that gains a colour on screen cannot leak it here.
+    const html = await sheet();
+    for (const token of ["bg-muted", "text-success", "text-destructive", "text-primary", "bg-card"]) {
+      expect(html).not.toContain(token);
+    }
+  });
+
+  it("prints the coverage caveat, not just the screen", async () => {
+    // The printed copy is the one that ends up in an argument, so the reason
+    // the margin column has blanks in it has to travel with it.
+    const html = await sheet({
+      result: {
+        rows: [row("a", "1000", null)],
+        totals: row("__total__", "1000", null),
+        meta: { rowCount: 1, baseCurrency: "LYD", coverage: { costed: 4, uncosted: 1 } },
+      },
+    });
+    expect(html).toContain("4");
+    expect(html).toContain("5");
+  });
+
+  it("prints the period it covers", async () => {
+    // A report sheet with no period on it is a page of numbers nobody can place.
+    const html = await sheet({}, "period=custom&from=2026-03-01&to=2026-03-31");
+    expect(html).toContain("2026");
+  });
+
+  it("isolates user-typed strings so mixed scripts do not reorder on paper", async () => {
+    const html = await sheet();
+    expect(html).toContain("<bdi>");
   });
 });

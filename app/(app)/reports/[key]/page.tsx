@@ -17,6 +17,7 @@ import { ReportChart } from "@/components/reports/report-chart";
 import { chartDataFor } from "@/modules/reports/chart-data";
 import { listSavedViews } from "@/modules/reports/saved-views";
 import { reportQuery } from "@/modules/reports/engine";
+import { ReportActions } from "@/components/reports/report-actions";
 import { runExpenseSummary } from "@/modules/banking/reports";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
@@ -116,6 +117,8 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
         title={report.title[locale]}
         subtitle={`${report.description[locale]} · ${parsed.period.label[locale]}`}
       />
+
+      <ReportActions reportKey={report.key} query={reportQuery(report, parsed).toString()} locale={locale} />
 
       <SavedViewsBar
         reportKey={report.key}

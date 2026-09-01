@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EXPORTABLES } from "@/lib/export/registry";
 import { exportableColumns } from "@/lib/export/types";
 import { PERMISSION_KEYS } from "@/lib/rbac/permissions";
+import { allReports } from "@/modules/reports/catalogue";
 
 // ---------------------------------------------------------------------------
 // Structural checks on the catalog. These are cheap and they catch the two ways
@@ -14,7 +15,11 @@ const entries = Object.entries(EXPORTABLES);
 
 describe("EXPORTABLES", () => {
   it("covers every list page named in the spec", () => {
-    expect(Object.keys(EXPORTABLES).sort()).toEqual(
+    // Report exports are GENERATED, one per catalogue entry (lib/export/
+    // reports.ts), so they are excluded here and asserted below instead.
+    // Listing them by hand would mean editing this test for every new report,
+    // which is exactly the per-report work the reflection exists to remove.
+    expect(Object.keys(EXPORTABLES).filter((key) => !key.startsWith("report-")).sort()).toEqual(
       [
         "account-transactions",
         "audit",
@@ -42,6 +47,11 @@ describe("EXPORTABLES", () => {
         "third-parties",
       ].sort(),
     );
+  });
+
+  it("covers every report in the catalogue, without being told about them", () => {
+    const reported = Object.keys(EXPORTABLES).filter((key) => key.startsWith("report-"));
+    expect(reported.sort()).toEqual(allReports().map((r) => `report-${r.key}`).sort());
   });
 
   it.each(entries)("%s: key matches its map slot", (slot, resource) => {

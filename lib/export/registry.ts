@@ -1,4 +1,5 @@
 import "server-only";
+import { REPORT_EXPORTS } from "./reports";
 import type { Column } from "@/components/data-table/types";
 import {
   parseFilters,
@@ -622,6 +623,11 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       });
     },
   }),
+  // Every report, reflected from the report catalogue. A loop rather than an
+  // entry per report: a report already declares columns, a localized title and
+  // a permission, which is the whole contract. Adding a report gives you its
+  // spreadsheet without a second piece of work that can be forgotten.
+  ...REPORT_EXPORTS,
 };
 
 export function findExportable(key: string): AnyExportResource | null {
