@@ -1,8 +1,17 @@
 # Reports module — design
 
 > Phase 7 in `docs/spec.md` §11. Status: **design, pre-implementation.**
-> Supersedes nothing; `docs/spec.md` §9 deliberately left this unspecified until
-> the platform work underneath it existed. It now does.
+> `docs/spec.md` §9 deliberately left this unspecified until the platform work
+> underneath it existed. It now does.
+>
+> **Revised 2026-09-01.** The first draft assumed the catalogue was known. It is
+> not: the client's stated requirement is the single word *profits*, and the
+> working method is show-and-iterate rather than deliver-and-hope. Six decisions
+> changed as a result — build order (§15), the cost snapshot's urgency (§11),
+> dimensions as an engine concept rather than a per-report `switch` (§3.1),
+> saved views promoted into batch one (§3.4), charts (§6.1), and an expense
+> summary beside margin (§9.1.4). The correctness rules (§5) are unchanged and
+> are still the load-bearing part of this document.
 
 ## 1. What this module is
 
@@ -25,7 +34,27 @@ trusts any of them. The module is the **shared floor** they all stand on:
 - export, print and RBAC falling out of the definition rather than being
   re-plumbed per report.
 
-The measure of success is that report #7 costs an hour, not a day.
+The measure of success is that report #7 costs an hour, not a day — and that a
+new *slice* of an existing report costs a line.
+
+### 1.1 Designing for an unknown catalogue
+
+The requirement is one word. That changes what "good plumbing" means here: the
+module is not only a rendering engine, it is the **instrument by which the
+catalogue gets discovered**. Three properties follow, and they are why §3.1,
+§3.4 and §15 differ from the first draft.
+
+- **Few reports, many knobs.** A question that arrives as "can I see that by
+  supplier instead?" must be answerable by adding a dimension, not a page. Four
+  pages that each group the same numbers differently are four chances to
+  disagree.
+- **Saved views are the requirements document.** When someone saves a view and
+  names it *"profit last month by customer"*, they have written the next ticket
+  in their own words. Reading that list after a month beats guessing (§3.4).
+- **Put the contested number in front of them first.** Margin is the only thing
+  the client has said out loud, and the only report whose definition they can
+  disagree with. Building the easy report first defers the one piece of
+  information the whole phase depends on (§15).
 
 ## 2. What this module is not
 
@@ -44,15 +73,21 @@ it. A builder is a machine for letting *users* invent the eighth, and a wrong
 answer from a builder is not a bug to fix once — it is a permanent liability that
 the business gets reconciled against.
 
+§3.1's dimension registry is the deliberate middle position, and the line it
+does not cross is stated there: **the menu is written in code; the diner picks
+from it and never writes a dish.**
+
 **Not a profit-and-loss statement.** Makhzan is single-entry with no chart of
 accounts (`architecture.md` §13). A true P&L or balance sheet is not buildable
 from this data and must not be approximated under those names. What *is*
 buildable, and is what an importer actually needs, is **gross margin**
 (revenue − frozen COGS) with an **expense summary** beside it. Those are the
 names used throughout. Nothing in this module is labelled "P&L", "income
-statement" or "balance sheet", in either language.
+statement", "net profit" or "balance sheet", in either language. §9.1.4 states
+exactly how far the margin-minus-expenses line may go and how it is labelled.
 
-**Not saved views — yet.** See §14.
+**Not saved views —** they ship in batch one. See §3.4; the deferral in the
+first draft was wrong for the reason §1.1 gives.
 
 ## 3. The report definition
 
@@ -67,28 +102,31 @@ export const REPORTS = {
     // Everything the report needs, parsed from the URL and nothing else.
     params: z.object({
       period: periodSchema,
-      by: z.enum(["customer", "product", "category", "manufacturer", "month"])
-           .default("customer"),
-      categoryId: z.string().optional(),
       compare: compareSchema,
+      direction: z.enum(["sale", "purchase"]).default("sale"),
     }),
+    dimensions: SALES_DIMENSIONS,     // §3.1 — the knobs
+    defaultDimension: "party",
+    filters: salesMarginFilters,      // existing FilterDef[]
     async run(params): Promise<ReportResult<SalesMarginRow>> { /* … */ },
     columns: (params) => salesMarginColumns(params),
-    chart: () => ({ kind: "bar", x: "label", series: ["revenue", "margin"] }),
-    drillTo: (row, params) => `/invoices?customerId=${row.id}&${periodQuery(params)}`,
+    chart: (params) => salesMarginChart(params),
+    drillTo: (row, params) => `/invoices?${dimensionQuery(row, params)}`,
   }),
   // …
 } as const;
 ```
 
-Five obligations, and no more:
+Seven fields, and no more — three of them optional:
 
 | Field | Obligation |
 |---|---|
 | `permission` | A `PermissionKey`. Enforced in `run`, and used to hide the entry on the hub. |
-| `params` | A Zod schema over the **URL** — the report's entire state. Nothing is held in client state, so every report is a shareable, reproducible link, and the export endpoint can rebuild exactly what the screen showed by parsing the same string. |
+| `params` | A Zod schema over the **URL** — the report's entire state. Nothing is held in client state, so every report is a shareable, reproducible link; the export endpoint can rebuild exactly what the screen showed by parsing the same string; and a saved view is that string plus a name (§3.4). |
+| `dimensions` | A `DimensionMap` (§3.1), or omitted for a report with one fixed shape. |
 | `run` | Returns `ReportResult<Row>` — `{ rows, totals, meta }`. One function, one set of numbers. The screen, the export and the print route all call it; there is never a second query that could disagree. |
 | `columns` | The existing `Column<Row>` type from `components/data-table`, so `exportValue` / `exportFormat` already work and `StaticTable` already renders them. |
+| `filters` | Optional. The report's own `FilterDef[]` (§3.2), rendered by the same filter bar every list page uses. |
 | `chart` / `drillTo` | Optional. A report with neither is still a report. |
 
 `ReportResult.meta` carries what the reader needs in order to trust the figure:
@@ -103,6 +141,106 @@ data** — `modules/invoices/reports.ts`, `modules/warehouses/reports.ts`,
 `lib/export/registry.ts`, and for the same reason: the query belongs beside the
 service whose rules it must not contradict, and `modules/reports/` must never
 become a second place where invoice semantics are decided.
+
+### 3.1 Dimensions — the knob, made an engine concept
+
+The first draft gave `sales-margin` a `?by=` parameter handled inside its own
+`run`. Every later report that wanted slicing would have re-invented that: its
+own enum, its own select, its own label lookup, its own drill-down URL builder,
+its own chart-shape decision. Four near-identical implementations, drifting.
+
+A dimension is declared once, as data:
+
+```ts
+type Dimension<Row> = {
+  key: string;                                  // URL value: "party" | "product" | …
+  label: LocalizedLabel;                        // for the selector and column header
+  groupBy: string;                              // the column run() groups on
+  resolveLabels(ids: string[]): Promise<Map<string, string>>;
+  drill(row: Row, params): string;              // filter that reproduces this row
+  chart?: ChartKind;                            // overrides the report's default
+};
+```
+
+The engine reads that map and owns everything around it: the selector in the
+parameter bar, the URL round-trip, the grouped column header, the drill-down
+link, and the choice of chart shape. `run` receives the resolved `Dimension` and
+groups by `dimension.groupBy` — it does not `switch`.
+
+**What this buys.** Adding *profit by supplier*, *by salesperson*, *by
+warehouse*, *by week* is one entry in a map. No new page, no new permission, no
+new export entry, no new print route, no new test file — and no possibility that
+"revenue" means something different on the by-product screen than on the
+by-customer screen, because both call the same `run`.
+
+**The line this does not cross.** The dimension list is written in TypeScript by
+whoever builds the app, is finite, is validated by the Zod schema, and every
+measure is still computed by the module that owns the data under the §5 rules.
+Users choose from a menu; they never define a measure, a join or a filter
+expression. That is what separates this from the builder §2 rejects — and it is
+worth restating whenever someone proposes making the map configurable from the
+database. It must not be.
+
+### 3.2 Filters
+
+Reports reuse the existing `FilterDef` types and `parseFilters` from
+`components/data-table`, so a report's filter bar is the same component, the same
+URL grammar and the same export round-trip that every list page already has.
+Nothing new is built here; it is listed because getting it for free is a reason
+the URL-is-the-state rule earns its keep.
+
+### 3.3 Compare
+
+Declared per report as `compare: true | false`. When the URL carries
+`?compare=previous-period|previous-year`, the engine invokes `run` twice and
+attaches a `previous` block to `ReportResult`; the table gains delta columns and
+the chart a second series. A report opts out — comparing a stock valuation
+against last month's is meaningless, because a valuation is a position, not a
+flow (§4).
+
+### 3.4 Saved views — batch one, not "when someone asks"
+
+```prisma
+model SavedReportView {
+  id        String   @id @default(cuid())
+  reportKey String                       // must exist in REPORTS
+  name      String
+  query     String                       // the URL query string, verbatim
+  ownerId   String?                      // null = shared with everyone
+  owner     User?    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  // Discovery instrumentation. Cheap, and the reason this ships early.
+  useCount   Int       @default(0)
+  lastUsedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([reportKey])
+  @@index([ownerId])
+}
+```
+
+A name and a query string. Because a report's entire state lives in the URL
+(§3), that is genuinely all it is: no serialised filter tree, no versioning
+problem, no migration when a report gains a parameter — an old view simply
+re-parses under the current Zod schema and any dropped key falls to its default.
+
+It is in batch one for the reason §1.1 gives: **it is how the catalogue gets
+discovered.** A saved view named by the person who wanted it is a requirement
+stated in their own words, at the moment they wanted it, without a meeting.
+`useCount` and `lastUsedAt` separate what they asked for from what they actually
+open — the difference between the two is the most useful thing this phase can
+learn.
+
+`reportKey` is validated against `REPORTS` on read; a view pointing at a report
+that no longer exists is hidden rather than deleted, so removing a report is not
+silently destructive. Creating and deleting a view goes through `command()` —
+these are writes, unlike the reports themselves (R8).
+
+**Deliberately not built:** sharing rules beyond "mine / everyone", folders,
+pinning, per-view permissions. If those turn out to be wanted, the list of saved
+views will say so.
 
 ## 4. Periods — the primitive built first
 
@@ -128,11 +266,7 @@ resolvePeriod(
   a sale at 23:30 on the last day of a month lands in neither month, or in both.
 - **Comparison:** `?compare=previous-period|previous-year|none`.
   `previous-period` is the immediately preceding window of equal length;
-  `previous-year` is the same window shifted twelve months. When set, `run` is
-  invoked twice and `ReportResult` carries a `previous` block; the table gains
-  delta columns. A report opts out with `compare: false` in its definition —
-  comparing a stock valuation against last month's is meaningless, because a
-  valuation is a position, not a flow.
+  `previous-year` is the same window shifted twelve months.
 
 **Prerequisite: `AppSettings.timezone`** (string, default `Africa/Tripoli`).
 Period boundaries must be computed in one fixed business timezone, not the
@@ -143,8 +277,9 @@ to any one report.
 
 ## 5. The rules every report obeys
 
-These are the load-bearing part of the module. Each is encoded once — in the
-engine or in the owning module's `reports.ts` — and each has a test.
+These are the load-bearing part of the module, and are unchanged from the first
+draft. Each is encoded once — in the engine or in the owning module's
+`reports.ts` — and each has a test.
 
 **R1 — Measurements are base; positions keep their currency.** Straight from
 `architecture.md` §20.2. Anything summed, compared across parties, or charted is
@@ -196,6 +331,7 @@ not an arithmetic convenience.
 **R8 — Reports are reads.** Plain `enforce()`, no `command()`, and no audit row
 per view — that would dwarf every other row (`docs/spec.md` §3.6). The exception
 that section reserves is already honoured by exports, which write `export.run`.
+Saved-view creation and deletion are writes and do go through `command()` (§3.4).
 
 **R9 — Never convert at read time to make a total.** The one place a report may
 convert live is a clearly-labelled summary line, exactly as the statement of
@@ -208,35 +344,66 @@ rather than throwing or defaulting to 1.
 
 `app/(app)/reports/page.tsx` is a hub **generated from the registry**,
 permission-filtered — the arrangement `/settings` already uses, so a new report
-appears on the hub and in the sidebar from its one registry entry.
+appears on the hub and in the sidebar from its one registry entry. Saved views
+appear on the hub beneath the report they belong to.
 
 `app/(app)/reports/[key]/page.tsx` renders any report: a parameter bar (period
-picker, comparison toggle, and the report's own filters via the existing
-`FilterDef` types), a chart if the definition offers one, `StaticTable` with the
-definition's columns and its `footer` slot for totals (the slot added in §21),
-and a caveat line whenever `meta.coverage` warrants one.
+picker, dimension selector, comparison toggle, and the report's own filters via
+the existing `FilterDef` types), a chart if the definition offers one,
+`StaticTable` with the definition's columns and its `footer` slot for totals, and
+a caveat line whenever `meta.coverage` warrants one.
 
-**Charts, hand-rolled in SVG, server-rendered.** There is no chart library in
-`package.json` and this design does not add one. Four shapes cover every report
-here — grouped bar, line, stacked bar, and a horizontal bar for top-N — each
-roughly 150 lines of `<svg>` in `components/reports/`, rendered on the server
-with no client JavaScript. The reasoning is the same that chose a native
-`<select>` over Base UI's popover and a hand-rolled dictionary over next-intl:
-RTL correctness is not an afterthought here and every mainstream chart library
-treats it as one; a client-side chart library is a large bundle on a page whose
-data is already fully resolved on the server; and printing a canvas-based chart
-is a fight the print layer does not need.
+### 6.1 Charts — shadcn/Recharts, reversing the first draft
 
-**Accepted cost:** no tooltips, no zoom, no pan. A report's precision lives in
-its table; the chart is there to show shape. If real use proves hover values
-necessary, the escape hatch is a `<title>` element per bar — still zero
-JavaScript.
+The first draft hand-rolled four SVG chart shapes and took a dependency on
+nothing. That is reversed. Charts come from the shadcn chart component, which
+wraps Recharts.
 
-**Drill-down is a link, not a modal.** `drillTo(row, params)` returns a URL into
-the *existing* list page with filters pre-applied. "Which invoices make up this
-customer's 40,000?" is answered by `/invoices?customerId=…&dateFrom=…&dateTo=…`,
-a page that already exists, already paginates and already exports. No report ever
-builds its own detail view.
+The first draft's three arguments, re-examined:
+
+1. **"Printing a canvas chart is a fight."** True, and irrelevant — Recharts
+   emits SVG, not canvas. It prints. This argument was simply wrong about the
+   library actually under consideration.
+2. **"A client bundle on a page whose data is server-resolved."** True. Recharts
+   is client-side, so the chart is a `"use client"` island that hydrates after
+   the page. On a reports page, behind a permission, that is an acceptable cost
+   and it is written down here so it is not rediscovered as a surprise.
+3. **"Every chart library treats RTL as an afterthought."** Partly true, and the
+   real cost. shadcn's RTL support (`rtl: true` is already set in
+   `components.json`, and `DirectionProvider` is already wired in
+   `app/layout.tsx`) works by rewriting *CSS logical properties* — `left-*` to
+   `start-*`. Recharts positions marks by computing SVG coordinates, which CSS
+   cannot flip. The upstream complaints are open and known: tooltip on the wrong
+   side, bar order not reversed, y-axis label placement. They are cosmetic —
+   they misplace a label, never a number.
+
+Against that, hand-rolling costs several days, and the first draft accepted **no
+tooltips at all** as the price. A reports module whose charts cannot be hovered
+to read a value is a worse product than one whose Arabic bar chart reads
+left-to-right.
+
+**Decision:** take the dependency. Fix RTL per chart type as it surfaces — axis
+`reversed`, tooltip `position`, category order — and keep those fixes in the
+shared chart components in `components/reports/`, so each is fixed once and
+every report inherits it.
+
+**Shapes:** grouped bar (revenue vs. margin), line (anything by month), stacked
+bar (aging buckets), horizontal bar (top-N), and pie.
+
+**Pie is restricted by rule, not by taste.** A pie is legible only when the
+slices are parts of one whole and there are few of them. It is offered only for
+dimensions with small, bounded cardinality — category, manufacturer, warehouse,
+customer type — and never for party or product, where a top-10 horizontal bar is
+offered instead. The dimension declares which shape it gets (§3.1); the user does
+not pick a chart type from a dropdown, because "profit by 200 customers as a pie"
+is a legible-looking illegible chart.
+
+### 6.2 Drill-down is a link, not a modal
+
+`drillTo(row, params)` returns a URL into the *existing* list page with filters
+pre-applied. "Which invoices make up this customer's 40,000?" is answered by
+`/invoices?customerId=…&dateFrom=…&dateTo=…`, a page that already exists, already
+paginates and already exports. No report ever builds its own detail view.
 
 ## 7. Export and print
 
@@ -246,19 +413,18 @@ report already declares `columns`, a localized `title` and a permission — whic
 is the entire `ExportResource` contract except `sortable`, supplied as an empty
 allowlist because a report's row order is decided by its own `run`, not by a URL
 sort the user can set. The `party-statement` entry proved the non-list case
-works; this generalises it. The export re-parses
-the same URL and calls the same `run`, so the file is exactly what the screen
-showed. Reports are pre-aggregated and small, so the chunked reader is bypassed;
-the 50k cap stays as a backstop.
+works; this generalises it. The export re-parses the same URL and calls the same
+`run`, so the file is exactly what the screen showed. Reports are pre-aggregated
+and small, so the chunked reader is bypassed; the 50k cap stays as a backstop.
 
 **Print** is `app/(print)/reports/[key]/page.tsx`, one route for all of them,
 built on `DocumentSheet` / `DocumentHeader` / `DocumentFooter` and the shared
 `.doc-table` class. It is a separate component from the screen view, not a
-wrapper — the reason §21 gives: the screen carries theme tokens that print as
-grey slabs on white paper. Report tables are the unbounded ones; `docs/gaps.md`
-already names the count sheet and the reorder report as the best test the app has
-for the `.doc-table` pagination rules, and these are better still. Closing that
-gap is part of this phase's verification, not a later cleanup.
+wrapper: the screen carries theme tokens that print as grey slabs on white paper.
+Report tables are the unbounded ones; `docs/gaps.md` already names the count sheet
+and the reorder report as the best test the app has for the `.doc-table`
+pagination rules, and these are better still. Closing that gap is part of this
+phase's verification, not a later cleanup.
 
 ## 8. Permissions
 
@@ -281,14 +447,80 @@ than a denial from a page that denies nothing — again the `/settings`
 arrangement. Every page is `guardPage`d, print routes included, and
 `tests/rbac/guard-pages.test.ts` sweeps them as it does the rest.
 
-## 9. First batch — three reports
+A saved view inherits its report's permission: it is listed and openable only by
+someone who could reach the report directly. A shared view is not a permission
+grant.
 
-Chosen because each answers a question that is asked constantly, each is fully
-computable from data that already exists, and together they exercise every part
-of the engine: period, comparison, per-currency positions, base measurements,
-coverage caveats, drill-down, chart, export and print.
+## 9. First batch
 
-### 9.1 Aging — who owes us, and how late (`receivables-aging`)
+Ordered by what the client has actually asked for, not by what is easiest to
+build. See §15.
+
+### 9.1 Sales and margin (`sales-margin`) — built first
+
+*Permission:* `reports:sales` + `invoices:read`.
+
+The report the whole phase exists to produce, and the only one whose definition
+the client can disagree with. It goes in front of them first, and what they say
+about it decides batch two.
+
+- **Measures, all base:** revenue (R2, net of credit notes), COGS (R3/R4), gross
+  margin, margin %, units, document count.
+- **Coverage caveat** rendered whenever any line lacks a frozen cost (R3). Early
+  on this will be most lines, and that is correct and honest — see §11.3.
+- **Comparison** supported: this is a flow, so previous-period and previous-year
+  both mean something.
+- **Filters:** category, manufacturer, warehouse, customer type.
+- **Drill-down** into `/invoices`, filtered by the row's dimension and the period.
+
+#### 9.1.1 Dimensions
+
+`party`, `product`, `category`, `manufacturer`, `month`. Default `party`.
+
+`party` is the third-party grouping the client asked for by that name. The first
+draft called it `customer`, which named the same thing less accurately: the model
+is one `ThirdParty` carrying `isCustomer` / `isVendor` flags
+(`prisma/schema/third-parties.prisma`), and the same row can be both.
+
+#### 9.1.2 The walk-in row is split out
+
+Every counter sale books against the single `isWalkIn` party. Grouped naively by
+party, that produces one enormous row labelled with the walk-in party's name,
+sitting above every real customer and meaning nothing except "the till".
+
+So `by=party` renders the walk-in party as a **separate line above the table**,
+labelled *counter sales*, excluded from the ranked rows and from the top-N chart,
+and included in the totals. It is a real number and must not vanish; it is simply
+not a customer, and letting it compete with customers makes the ranking useless —
+which is the entire point of grouping by party.
+
+#### 9.1.3 Purchase direction
+
+`?direction=purchase` flips the same report to the buy side: spend by vendor, by
+product, by month. Margin columns are absent there — you do not earn margin on a
+supplier — and the measures become spend, units and document count. One report,
+because the grouping, period, comparison, drill-down, export and print are
+identical, and duplicating them is how two pages come to disagree.
+
+#### 9.1.4 The expense summary beside it
+
+Gross margin alone will draw the question *"where are my expenses?"*, so the same
+period's expenses are shown beside it rather than in a later batch: a compact
+breakdown by `ExpenseCategory` (`prisma/schema/banking.prisma`), in base, over
+the same resolved period, under the same R5 adjustment rule.
+
+One derived line is permitted, and its wording is fixed here:
+**"gross margin less recorded expenses"** — never "net profit", never "profit",
+in either language. It carries a permanent note that it counts only expenses
+entered into the system, and makes no accrual, depreciation or provision. That is
+the honest boundary of what single-entry data supports (§2), and stating it on
+the page is what keeps someone from reconciling a tax return against it.
+
+If the client points at that line and calls it their profit, that is a finding
+worth having early — and it is an argument for better expense discipline, not for
+renaming the line.
+
+### 9.2 Who owes us money (`receivables-aging`)
 
 *Permission:* `reports:receivables` + `invoices:read`.
 
@@ -313,28 +545,6 @@ row — a return is not a debt someone owes us late.
 - **Chart:** stacked bar, one segment per bucket.
 - **No comparison** — aging is a position at a moment.
 
-### 9.2 Sales and margin (`sales-margin`)
-
-*Permission:* `reports:sales` + `invoices:read`.
-
-One report with a dimension knob rather than four near-identical reports:
-`?by=customer|product|category|manufacturer|month`. This is the menu dish with
-knobs — a fixed, validated set of dimensions, which is not a builder.
-
-- **Measures, all base:** revenue (R2, net of credit notes), COGS (R3/R4), gross
-  margin, margin %, units, document count.
-- **Coverage caveat** rendered whenever any line lacks a frozen cost.
-- **Comparison** supported — this is a flow, so previous-period and
-  previous-year both mean something.
-- **Filters:** category, manufacturer, warehouse, customer type.
-- **Chart:** grouped bar (revenue vs. margin) for the categorical dimensions;
-  line for `by=month`.
-- **Drill-down** into `/invoices`, filtered by the row's dimension and the period.
-
-This is the honest version of the old ERP's "profit for third parties" and
-"profit and revenue for products" — the same questions, computed from what the
-goods actually cost when they left the warehouse.
-
 ### 9.3 Stock valuation and dead stock (`inventory-valuation`)
 
 *Permission:* `reports:inventory` + `stock:read`.
@@ -343,59 +553,79 @@ Two lenses on one dataset, one report with a `?lens=value|dead` knob, because th
 second is only ever read as a follow-up to the first.
 
 - **Value:** `StockLevel.qty × Product.costPriceBase`, in base by construction
-  (§20 already removed the mixed-currency bug from `getWarehouseStockSummary`).
-  Grouped by warehouse, category or manufacturer. Products with no cost are
-  listed separately with their quantity and no value — R3 again: an
-  unknown-cost product is not a free one.
+  (`architecture.md` §20 already removed the mixed-currency bug from
+  `getWarehouseStockSummary`). Dimensions: warehouse, category, manufacturer.
+  Products with no cost are listed separately with their quantity and no value —
+  R3 again: an unknown-cost product is not a free one.
 - **Dead stock:** on-hand > 0 and no `SALE_OUT` movement within `?idleDays=`
   (default 180, from a small preset list). Columns: quantity, value at risk, days
   since last sale, days since last receipt. Sorted by value descending, which is
   the order anyone would act on it in.
 - **No comparison** — a valuation is a position. An as-of date is offered
   instead, resolved by replaying movements back from the current `StockLevel`.
-- **Chart:** horizontal top-N bar.
+- **Chart:** horizontal top-N bar; pie when grouped by warehouse or category.
 - **Drill-down** into `/products/warehouses/movements?productId=…`.
 
 ## 10. Second batch — named, not specified
 
-Built after the engine is proven, each one registry entry plus one query: cash
-flow by account and expense breakdown by category (`reports:financial`);
-**realized FX gain/loss**, which `architecture.md` §20 stored
-`PaymentAllocation.fxGainLossBase` for and explicitly said would be "surfaced in
-reporting" — nothing surfaces it today; purchasing analysis (spend by vendor,
-landed-cost burden, purchase price variance); and change reports over `AuditLog`,
-which is why `docs/spec.md` §3.5 fixed the action vocabulary in advance.
+Deliberately left thin, because §3.4 is expected to rewrite this list. What is
+already known to be worth building, each one registry entry plus one query: cash
+flow by account and a fuller expense analysis (`reports:financial`); **realized
+FX gain/loss**, which `architecture.md` §20 stored `PaymentAllocation.fxGainLossBase`
+for and explicitly said would be "surfaced in reporting" — nothing surfaces it
+today; purchasing analysis beyond §9.1.3 (landed-cost burden, purchase price
+variance); and change reports over `AuditLog`, which is why `docs/spec.md` §3.5
+fixed the action vocabulary in advance.
+
+Before any of these is scheduled, read the saved-view list.
 
 ## 11. Prerequisites
 
-Two schema changes land before the first report, plus one deliberate
-non-action:
+### 11.1 `DeliveryLine.unitCostBase` — ships immediately, ahead of everything
 
-1. **`AppSettings.timezone`** (§4). Without it, period boundaries are decided by
-   the container's `TZ`.
+`Decimal?` on `DeliveryLine`, written in `createDelivery` from the same
+`unitCostOf` map that already feeds `applyMovement`, in the same transaction.
 
-2. **`DeliveryLine.unitCostBase`** (`Decimal?`) — the COGS snapshot, written in
-   `createDelivery` from the same `unitCostOf` map that already feeds
-   `applyMovement`, in the same transaction.
+**This is the most time-sensitive line in this document, and it is not blocked on
+any report.** §11.3 refuses to backfill, for good reason — so every delivery that
+happens before this column exists is permanently uncosted, and lands in the
+`uncosted` count of every margin report ever run over that period. The blind
+window is exactly as long as this change is delayed. It should land on its own,
+immediately, whether or not the rest of the phase proceeds on schedule.
 
-   The value exists today on `StockMovement`, so this is a duplicate — and it is
-   the right one. The movement ledger is the *inventory* record, keyed by
-   `(sourceType, sourceId, productId, warehouseId)`; asking every margin query to
-   reconstruct a line-level cost by joining back through a polymorphic
-   `sourceType` makes the most-read number in the module the most fragile query
-   in the module. One nullable Decimal on the line turns sales margin into a
-   two-table join. It is frozen at write time and never recomputed, so it obeys
-   §20's rule rather than bending it.
+The value exists today on `StockMovement`, so this is a duplicate — and it is the
+right one. The movement ledger is the *inventory* record, keyed by
+`(sourceType, sourceId, productId, warehouseId)`; asking every margin query to
+reconstruct a line-level cost by joining back through a polymorphic `sourceType`
+makes the most-read number in the module the most fragile query in the module.
+One nullable Decimal on the line turns sales margin into a two-table join. It is
+frozen at write time and never recomputed, so it obeys `architecture.md` §20's
+rule rather than bending it.
 
-   **This is the decision most worth overruling if you disagree.** The
-   alternative is a `modules/invoices/reports.ts` helper that does the
-   reconstruction once, and everything else in this design still stands.
+**This is the decision most worth overruling if you disagree.** The alternative is
+a `modules/invoices/reports.ts` helper that does the reconstruction once, and
+everything else in this design still stands. But the urgency above applies either
+way: if the reconstruction route is chosen, it must be *proven* to work before
+the deliveries pile up, because discovering it cannot be done leaves the same
+hole with none of the warning.
 
-3. **Backfill is not attempted.** Deliveries made before that column exists keep a
-   null cost and land in the "uncosted" count of every margin report. The
-   information needed to reconstruct them honestly was never stored — the same
-   conclusion §20 reached about pre-rework `costPrice`, and the same refusal to
-   invent a number that would look authoritative.
+### 11.2 `AppSettings.timezone`
+
+String, default `Africa/Tripoli` (§4). Without it, period boundaries are decided
+by the container's `TZ`.
+
+### 11.3 Backfill is not attempted
+
+Deliveries made before §11.1 exists keep a null cost and land in the "uncosted"
+count of every margin report. The information needed to reconstruct them honestly
+was never stored — the same conclusion `architecture.md` §20 reached about
+pre-rework `costPrice`, and the same refusal to invent a number that would look
+authoritative.
+
+**Say this out loud to the client on day one.** The first margin report they see
+will carry a large *"margin computed on 40 of 431 lines"* caveat, and that caveat
+will shrink weekly as newly-costed deliveries accumulate. Explained in advance it
+is a system working correctly; discovered in a meeting it looks broken.
 
 ## 12. Performance
 
@@ -425,12 +655,21 @@ query that needs it, per the `docs/spec.md` §12 checklist.
   both customer and vendor appears at full magnitude on both sides of aging; a
   manual adjustment is absent unless the toggle is set; two currencies never land
   in one total.
+- **Dimensions:** every dimension of every report is exercised — grouped,
+  labelled and drilled — by a table-driven sweep over the `DimensionMap`, so
+  adding a dimension cannot ship without its drill-down URL being asserted. Plus:
+  the walk-in party never appears among ranked `by=party` rows, and is present in
+  the totals (§9.1.2).
 - **One arithmetic fixture per report,** hand-computed and asserted end to end,
-  in the style of §20's worked example and §22's `fxDifferenceBase` of −104.
+  in the style of `architecture.md` §20's worked example and §22's
+  `fxDifferenceBase` of −104.
 - **Round trip:** every report's URL → params → `run` → export loader produces
-  the same figures as the screen, asserted for one report per family.
-- **RBAC:** each report denied without its key, and `guard-pages.test.ts`
-  extended over both new route groups.
+  the same figures as the screen, asserted for one report per family. A saved
+  view's stored query string re-parses to the same params it was created from,
+  including after a parameter is added to that report's schema.
+- **RBAC:** each report denied without its key, saved views invisible without the
+  parent report's key, and `guard-pages.test.ts` extended over both new route
+  groups.
 - **Rendered against real data in both locales,** print sheet included — and this
   phase is where `docs/gaps.md`'s print-pagination entry finally gets its long
   document. A multi-page aging report in `ar` and `en` closes it or proves it
@@ -440,41 +679,53 @@ query that needs it, per the `docs/spec.md` §12 checklist.
 
 | Item | Decision |
 |---|---|
-| Query / pivot builder | **No.** §2. Record it in `docs/spec.md` §10 so it is not re-litigated. |
-| P&L, balance sheet, trial balance | **No.** Not buildable single-entry without a chart of accounts. Gross margin + expense summary are the honest equivalents. |
-| Saved views (`SavedReport`) | **Deferred, not rejected.** Because every report's whole state lives in the URL, saving one is a row holding a name and a query string — a small table and one button, an afternoon's work. Deferred until someone asks; the URL rule is what keeps the seam open. |
-| Scheduled / emailed reports | **Deferred.** Depends on Phase 5's cron and mail. When built, a scheduled report is a saved view plus a recipient — the second reason the saved-view seam matters. |
+| Query / pivot builder | **No.** §2. The dimension registry (§3.1) is the sanctioned middle ground; making it database-configurable turns it into the thing §2 rejects. Record in `docs/spec.md` §10 so it is not re-litigated. |
+| P&L, balance sheet, trial balance, "net profit" | **No.** Not buildable single-entry without a chart of accounts. Gross margin plus an expense summary (§9.1.4) is the honest equivalent, under that name. |
+| Saved views | **Built, batch one.** §3.4. Reversed from the first draft. |
+| Saved-view folders, pinning, per-view permissions | **Deferred.** Mine/everyone is the whole sharing model until the saved-view list argues otherwise. |
+| Scheduled / emailed reports | **Deferred.** Depends on Phase 5's cron and mail. A scheduled report is a saved view plus a recipient, which is now a small addition rather than a prerequisite. |
 | Materialized views | **Deferred with a stated trigger.** §12. |
-| Configurable aging buckets | **No.** §9.1. |
-| Chart library dependency | **No.** §6, with the accepted cost written down. |
+| Configurable aging buckets | **No.** §9.2. |
+| User-selectable chart type | **No.** §6.1 — the dimension decides the shape. |
+| Chart library dependency | **Taken**, reversing the first draft, with the RTL cost written down. §6.1. |
 
 ## 15. Build order
 
-1. `AppSettings.timezone`, `DeliveryLine.unitCostBase`, indexes, permissions,
-   `pnpm db:seed:rbac`.
-2. `lib/reports/period.ts` and its tests. Nothing else until these pass.
-3. The definition type, the registry, the hub, and `[key]/page.tsx` — rendering
-   one trivial report end to end.
-4. **Aging**, which exercises per-currency positions and needs no chart engine.
-5. The SVG chart components, driven by aging's stacked bar.
-6. **Sales margin**, which exercises comparison, coverage caveats and drill-down.
-7. **Inventory valuation and dead stock.**
-8. The export adapter and the print route, over all three.
-9. Verification per the `docs/spec.md` §12 checklist, then a new
-   `architecture.md` section and Phase 7 marked done.
+**Step 0 runs now, independently of everything below.**
 
-Steps 1–3 are the module. Steps 4–7 are the proof that it is one.
+0. **`DeliveryLine.unitCostBase`** (§11.1). Not blocked on the reports module and
+   should not wait for it. Every day of delay is a permanent hole.
+1. `AppSettings.timezone`, indexes, permissions, `pnpm db:seed:rbac`.
+2. `lib/reports/period.ts` and its tests. Nothing else until these pass.
+3. The definition type, the dimension registry, `REPORTS`, the hub, and
+   `[key]/page.tsx` — rendering one trivial report end to end.
+4. `SavedReportView` and the save / open / delete affordance (§3.4).
+5. **Sales and margin** (§9.1), with dimensions, comparison, coverage caveat,
+   walk-in split, purchase direction and the expense summary. **Put this in front
+   of the client and watch.**
+6. The shadcn chart components (§6.1), driven by sales-margin's grouped bar and
+   line.
+7. **Aging** (§9.2), which exercises per-currency positions and the stacked bar.
+8. **Stock valuation and dead stock** (§9.3).
+9. The export adapter and the print route, over all three.
+10. Verification per the `docs/spec.md` §12 checklist, then a new
+    `architecture.md` section and Phase 7 marked done.
+
+Steps 1–4 are the module. Steps 5–8 are the proof that it is one. Step 5 is also
+the point at which this document stops guessing what the client wants, which is
+why the batch-two list (§10) is not committed to before it.
 
 ## 16. Assumptions, stated
 
-Two questions were open when this was written. Both are answered here by
-assumption, and both are cheap to change:
-
-1. **The first batch is the three reports in §9,** in that order. Nothing was
-   named as a constant client request that is missing from it. If something is —
-   most likely a specific figure the previous ERP printed — it belongs in batch
-   one and displaces nothing, because after step 3 every report is additive.
-2. **Aging is document-based, not ledger-based** (§9.1). The ledger version —
+1. **"Profits" means gross margin, with expenses shown beside it and one
+   labelled derived line** (§9.1.4). This is an assumption about a word the
+   client has used and not defined. Step 5 exists to test it. If they mean
+   something else, the fix is almost certainly a dimension, a filter or a column
+   — not a new architecture.
+2. **The catalogue beyond §9 is unknown and is expected to be discovered,** not
+   designed. §3.4 is the instrument; §10 is a placeholder that the saved-view
+   list is expected to overwrite.
+3. **Aging is document-based, not ledger-based** (§9.2). The ledger version —
    FIFO-applying credits against debits to age the remaining balance — is a
    different and more expensive report, and is not built. If obligations that
    never became invoices (opening balances, loans, settlements) need aging too,
