@@ -10,8 +10,13 @@ import { getReport } from "@/modules/reports/registry";
 import { parseReportParams } from "@/modules/reports/engine";
 import { ParameterBar } from "@/components/reports/parameter-bar";
 import { CoverageNote } from "@/components/reports/coverage-note";
+import { comparisonColumns } from "@/components/reports/comparison-columns";
+import { ExpensePanel } from "@/components/reports/expense-panel";
+import { runExpenseSummary } from "@/modules/banking/reports";
+import { can } from "@/lib/rbac/access";
+import { getCurrentUser } from "@/lib/rbac/session";
 import type { CellContext, Column } from "@/components/data-table/types";
-import type { ReportParams, ReportResult } from "@/modules/reports/types";
+import type { AnyReport, ReportParams, ReportResult } from "@/modules/reports/types";
 
 // ---------------------------------------------------------------------------
 // ONE page that renders any report in the registry.
@@ -69,8 +74,29 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
   );
 
   const result: ReportResult<unknown> = await report.run(parsed);
-  const columns: Column<unknown>[] = report.columns(parsed);
   const ctx: CellContext = { locale };
+
+  // A comparison adds one change column per measure the report already declares
+  // as headline — so a new measure cannot appear on the chart and go missing
+  // from the comparison.
+  const columns: Column<unknown>[] = [
+    ...report.columns(parsed),
+    ...(result.previous
+      ? comparisonColumns(
+          report,
+          parsed as ReportParams<Record<string, unknown>>,
+          result.previous.rows,
+        )
+      : []),
+  ];
+
+  // Expenses beside margin, when the report is the margin one and the viewer
+  // may see expenses at all. Guarded rather than assumed: this is the one place
+  // the reports module reads a second module's figures onto the same screen.
+  const expenses =
+    report.key === "sales-margin" && can(await getCurrentUser(), "expenses:manage")
+      ? await runExpenseSummary(parsed.period)
+      : null;
 
   return (
     <Page width="full">
@@ -114,6 +140,14 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
           ) : null
         }
       />
+
+      {expenses && (
+        <ExpensePanel
+          summary={expenses}
+          marginBase={marginOf(result)}
+          locale={locale}
+        />
+      )}
 
       <DrillHint report={report} params={parsed} result={result} locale={locale} />
     </Page>
@@ -170,12 +204,12 @@ function DrillHint({
   result,
   locale,
 }: {
-  report: ReturnType<typeof getReport>;
+  report: AnyReport;
   params: ReportParams<unknown>;
   result: ReportResult<unknown>;
   locale: "en" | "ar";
 }) {
-  if (!report?.drillTo || result.rows.length === 0) return null;
+  if (!report.drillTo || result.rows.length === 0) return null;
 
   const links = result.rows
     .slice(0, 10)
@@ -200,4 +234,16 @@ function DrillHint({
       ))}
     </div>
   );
+}
+
+/**
+ * The period's gross margin, off the totals row.
+ *
+ * Null when the report could not compute one — which the expense panel then
+ * refuses to net against, rather than subtracting expenses from an unknown and
+ * printing the result as if it meant something.
+ */
+function marginOf(result: ReportResult<unknown>): string | null {
+  const totals = result.totals as { marginBase?: string | null } | null | undefined;
+  return totals?.marginBase ?? null;
 }

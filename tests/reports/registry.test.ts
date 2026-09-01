@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { allReports, getReport, visibleReports } from "@/modules/reports/registry";
+import { allReports, visibleReports } from "@/modules/reports/catalogue";
+import { allRunnableReports, getReport } from "@/modules/reports/registry";
 import { PERMISSION_KEYS } from "@/lib/rbac/permissions";
 
 // ---------------------------------------------------------------------------
@@ -77,6 +78,31 @@ describe("the report catalogue", () => {
     for (const report of reports) {
       if (!report.extras) continue;
       expect(() => report.extras!.parse({})).not.toThrow();
+    }
+  });
+});
+
+describe("the catalogue and its runners cannot drift", () => {
+  // The split exists because a report's metadata reaches the CLIENT bundle
+  // (the sidebar reads it through lib/navigation) while its `run` reaches into
+  // a server-only service. TypeScript already refuses a missing or extra
+  // runner; this catches the case it cannot see — a runner wired to the wrong
+  // report, which would silently show one report's numbers under another's
+  // name.
+  it("gives every catalogued report a runner", () => {
+    const runnable = allRunnableReports();
+    expect(runnable.map((r) => r.key).sort()).toEqual(reports.map((r) => r.key).sort());
+    for (const report of runnable) {
+      expect(report.run).toBeTypeOf("function");
+    }
+  });
+
+  it("names each runner after the report it belongs to", () => {
+    for (const report of allRunnableReports()) {
+      // `runSalesMargin` for "sales-margin": the runner's own name has to
+      // contain the report's key with the dashes taken out.
+      const expected = report.key.replace(/-/g, "").toLowerCase();
+      expect(report.run.name.toLowerCase()).toContain(expected);
     }
   });
 });

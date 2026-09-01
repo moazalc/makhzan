@@ -8,10 +8,10 @@ import {
   type PeriodSettings,
 } from "@/lib/reports/period";
 import type {
-  AnyReport,
-  CompiledReport,
+  AnyReportMeta,
+  CompiledMeta,
   DimensionDef,
-  ReportDefinition,
+  ReportMetaDef,
   ReportParams,
 } from "./types";
 
@@ -45,8 +45,8 @@ export type ReportSettings = PeriodSettings & { baseCurrency: string };
  * report whose default grouping is whichever dimension happened to be first.
  */
 export function defineReport<Row, Extra>(
-  definition: ReportDefinition<Row, Extra>,
-): CompiledReport<Row, Extra> {
+  definition: ReportMetaDef<Row, Extra>,
+): CompiledMeta<Row, Extra> {
   const { defaultDimension, dimensions } = definition;
   if (defaultDimension && !dimensions?.some((d) => d.key === defaultDimension)) {
     throw new Error(
@@ -62,11 +62,11 @@ export function defineReport<Row, Extra>(
   };
 }
 
-const firstDimension = (report: AnyReport): DimensionDef | null =>
+const firstDimension = (report: AnyReportMeta): DimensionDef | null =>
   report.dimensions?.[0] ?? null;
 
 /** The dimension the URL asks for, or the report's default. Never an error. */
-function resolveDimension(report: AnyReport, search: URLSearchParams): DimensionDef | null {
+function resolveDimension(report: AnyReportMeta, search: URLSearchParams): DimensionDef | null {
   const dimensions = report.dimensions;
   if (!dimensions?.length) return null;
 
@@ -82,7 +82,7 @@ function resolveDimension(report: AnyReport, search: URLSearchParams): Dimension
   return fallback ?? firstDimension(report);
 }
 
-function resolveCompare(report: AnyReport, search: URLSearchParams): ComparePreset {
+function resolveCompare(report: AnyReportMeta, search: URLSearchParams): ComparePreset {
   // A report that opted out has no meaningful comparison: comparing a stock
   // valuation against last month's compares a position to a position and reads
   // as a change that never happened. The parameter is dropped, not honoured.
@@ -101,7 +101,7 @@ function rawParams(search: URLSearchParams): Record<string, string | string[] | 
   return raw;
 }
 
-function resolveFilters(report: AnyReport, search: URLSearchParams): ParsedFilters {
+function resolveFilters(report: AnyReportMeta, search: URLSearchParams): ParsedFilters {
   return report.filters?.length ? parseFilters(rawParams(search), report.filters) : {};
 }
 
@@ -112,7 +112,7 @@ function resolveFilters(report: AnyReport, search: URLSearchParams): ParsedFilte
  * falls back to it rather than throwing. A report is a read behind a
  * permission; a malformed link should show the default view, not a 500.
  */
-function resolveExtras<Extra>(report: AnyReport, search: URLSearchParams): Extra {
+function resolveExtras<Extra>(report: AnyReportMeta, search: URLSearchParams): Extra {
   if (!report.extras) return {} as Extra;
   const raw = Object.fromEntries(search.entries());
   const parsed = report.extras.safeParse(raw);
@@ -127,7 +127,7 @@ function resolveExtras<Extra>(report: AnyReport, search: URLSearchParams): Extra
  * screen exactly, and what makes the tests table-driven.
  */
 export function parseReportParams<Row, Extra>(
-  report: CompiledReport<Row, Extra>,
+  report: CompiledMeta<Row, Extra>,
   search: URLSearchParams,
   settings: ReportSettings,
   now: Date,
@@ -141,16 +141,16 @@ export function parseReportParams<Row, Extra>(
     settings,
     now,
   );
-  const compare = resolveCompare(report as AnyReport, search);
+  const compare = resolveCompare(report as AnyReportMeta, search);
 
   return {
     baseCurrency: settings.baseCurrency,
     period,
     previous: comparisonFor(period, compare, settings),
     compare,
-    dimension: resolveDimension(report as AnyReport, search),
-    filters: resolveFilters(report as AnyReport, search),
-    extra: resolveExtras<Extra>(report as AnyReport, search),
+    dimension: resolveDimension(report as AnyReportMeta, search),
+    filters: resolveFilters(report as AnyReportMeta, search),
+    extra: resolveExtras<Extra>(report as AnyReportMeta, search),
     search,
   };
 }
@@ -163,7 +163,7 @@ export function parseReportParams<Row, Extra>(
  * which is exactly the signal the saved-view list exists to carry.
  */
 export function reportQuery<Row, Extra>(
-  report: CompiledReport<Row, Extra>,
+  report: CompiledMeta<Row, Extra>,
   params: ReportParams<Extra>,
 ): URLSearchParams {
   const search = new URLSearchParams();
@@ -230,7 +230,7 @@ const href = (key: string, query: URLSearchParams) => {
 };
 
 export function reportHref<Row, Extra>(
-  report: CompiledReport<Row, Extra>,
+  report: CompiledMeta<Row, Extra>,
   params: ReportParams<Extra>,
 ): string {
   return href(report.key, reportQuery(report, params));
@@ -242,7 +242,7 @@ export function reportHref<Row, Extra>(
  * so switching dimension keeps the period the reader had chosen.
  */
 export function reportHrefWith<Row, Extra>(
-  report: CompiledReport<Row, Extra>,
+  report: CompiledMeta<Row, Extra>,
   params: ReportParams<Extra>,
   changes: Record<string, string | null>,
 ): string {

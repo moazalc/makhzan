@@ -2,7 +2,7 @@ import { BarChart3, TrendingUp } from "lucide-react";
 import type { ModuleNav, NavPage } from "@/lib/navigation";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
-import { allReports } from "./registry";
+import { allReports } from "./catalogue";
 
 // The reports module's nav, GENERATED from the registry rather than written out.
 //

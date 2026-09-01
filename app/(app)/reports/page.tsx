@@ -6,8 +6,8 @@ import { viewerChecker } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { guardPage } from "@/lib/rbac/guard";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { visibleReports } from "@/modules/reports/registry";
-import type { AnyReport } from "@/modules/reports/types";
+import { visibleReports } from "@/modules/reports/catalogue";
+import type { AnyReportMeta } from "@/modules/reports/types";
 
 // The reports hub, GENERATED from the registry — the arrangement /settings uses.
 // A new report appears here, in the sidebar and at its own route from one entry
@@ -70,8 +70,8 @@ export default async function ReportsPage() {
   );
 }
 
-function groupBySection(reports: AnyReport[], locale: "en" | "ar") {
-  const groups = new Map<string, AnyReport[]>();
+function groupBySection(reports: AnyReportMeta[], locale: "en" | "ar") {
+  const groups = new Map<string, AnyReportMeta[]>();
   for (const report of reports) {
     const key = report.section[locale];
     const existing = groups.get(key);

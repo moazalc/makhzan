@@ -136,7 +136,7 @@ export type ReportParams<Extra> = {
  * the export and the print route all call it, so there is never a second query
  * that could disagree with the first.
  */
-export type ReportDefinition<Row, Extra> = {
+export type ReportMetaDef<Row, Extra> = {
   key: string;
   /** The report's own subject key. Enforced in `run` and used to hide the hub entry. */
   permission: PermissionKey;
@@ -160,7 +160,6 @@ export type ReportDefinition<Row, Extra> = {
   filters?: FilterDef[];
   /** Report-specific URL parameters. Must supply a default for every field. */
   extras?: z.ZodType<Extra>;
-  run: (params: ReportParams<Extra>) => Promise<ReportResult<Row>>;
   columns: (params: ReportParams<Extra>) => Column<Row>[];
   /** The row identity used by the table and the chart. */
   rowId?: (row: Row) => string;
@@ -180,13 +179,31 @@ export type ReportDefinition<Row, Extra> = {
   drillTo?: (row: Row, params: ReportParams<Extra>) => string | null;
 };
 
-/** The definition with its permissions resolved — what the registry stores. */
-export type CompiledReport<Row = never, Extra = never> = ReportDefinition<Row, Extra> & {
+/**
+ * A report's `run`, which is the only server-only half of a definition.
+ *
+ * Split out because the nav and the hub need a report's metadata in the CLIENT
+ * bundle, and `run` reaches into a `server-only` service. Keeping them in one
+ * object would drag Prisma into the topbar — which fails the build rather than
+ * failing quietly, but only at build time and only once someone tries.
+ */
+export type ReportRunner<Row, Extra> = (
+  params: ReportParams<Extra>,
+) => Promise<ReportResult<Row>>;
+
+/** Metadata plus resolved permissions — what the client-safe catalogue holds. */
+export type CompiledMeta<Row = never, Extra = never> = ReportMetaDef<Row, Extra> & {
   /** `permission` followed by `extraPermissions`, deduped. */
   permissions: PermissionKey[];
 };
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- the registry is
+/** Metadata plus its runner — what the server-side registry holds. */
+export type CompiledReport<Row = never, Extra = never> = CompiledMeta<Row, Extra> & {
+  run: ReportRunner<Row, Extra>;
+};
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- the catalogue is
    heterogeneous by construction: every entry has a different Row and Extra, and
    the engine only ever touches them through the definition's own callbacks. */
+export type AnyReportMeta = CompiledMeta<any, any>;
 export type AnyReport = CompiledReport<any, any>;

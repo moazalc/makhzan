@@ -104,6 +104,25 @@ export async function runSalesMargin(
   await enforce("reports:sales");
   await enforce("invoices:read");
 
+  const current = await runWindow(params, params.period);
+
+  // The comparison runs the SAME function over the other window rather than a
+  // second query shaped like it. Two spellings of one question is how the
+  // change column ends up disagreeing with the columns it is computed from.
+  const previous = params.previous
+    ? await runWindow(params, params.previous)
+    : null;
+
+  return {
+    ...current,
+    previous: previous ? { rows: previous.rows, totals: previous.totals } : null,
+  };
+}
+
+async function runWindow(
+  params: ReportParams<SalesMarginExtra>,
+  window: { from: Date; to: Date },
+): Promise<ReportResult<SalesMarginRow>> {
   const settings = await getSettings();
   const timezone = settings.timezone;
   const isPurchase = params.extra.direction === "purchase";
@@ -152,8 +171,8 @@ export async function runSalesMargin(
       LEFT JOIN "Product" p ON p."id" = il."productId"
       WHERE i."direction" = ${direction}::"InvoiceDirection"
         AND i."status" IN ('VALIDATED', 'PARTIALLY_PAID', 'PAID')
-        AND i."date" >= ${params.period.from}
-        AND i."date" <  ${params.period.to}
+        AND i."date" >= ${window.from}
+        AND i."date" <  ${window.to}
     ),
     priced AS (
       SELECT

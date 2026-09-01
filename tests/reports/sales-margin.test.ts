@@ -19,7 +19,7 @@ import {
 import { runSalesMargin } from "@/modules/invoices/reports";
 import type { SalesMarginExtra } from "@/modules/invoices/reports";
 import type { ReportParams } from "@/modules/reports/types";
-import { resolvePeriod, type PeriodSettings } from "@/lib/reports/period";
+import { comparisonFor, resolvePeriod, type PeriodSettings } from "@/lib/reports/period";
 
 // ---------------------------------------------------------------------------
 // Sales and margin — the report the whole phase exists to produce, and the only
@@ -596,6 +596,65 @@ describe("sales margin — the purchase direction", () => {
     const result = await runSalesMargin(by("party", { extra: { direction: "purchase" } }));
     expect(result.rows).toHaveLength(1);
     expect(num(result.rows[0].revenueBase)).toBe(6000);
+  });
+});
+
+describe("sales margin — comparison", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  /** May, compared against April. */
+  function comparing(): ReportParams<SalesMarginExtra> {
+    const period = resolvePeriod(
+      { period: "custom", from: "2026-05-01", to: "2026-05-31" },
+      SETTINGS,
+      on("2026-05-15"),
+    );
+    return {
+      ...params("2026-05"),
+      period,
+      compare: "previous-period",
+      previous: comparisonFor(period, "previous-period", SETTINGS),
+    };
+  }
+
+  it("runs the same query over the previous window", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "200" });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    await sell(s, { quantity: 4, unitPrice: 100, day: "2026-04-10" });
+
+    const result = await runSalesMargin(comparing());
+
+    expect(num(result.rows[0].revenueBase)).toBe(1000);
+    expect(result.previous).toBeTruthy();
+    expect(num(result.previous!.rows[0].revenueBase)).toBe(400);
+    expect(num(result.previous!.totals!.revenueBase)).toBe(400);
+  });
+
+  it("returns no previous block when no comparison was asked for", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(result.previous ?? null).toBeNull();
+  });
+
+  it("keeps a row that exists in only one of the two windows", async () => {
+    // A customer who bought last month and not this one must not vanish from
+    // the comparison — "down to nothing" is the most useful row on the page.
+    const s = await setup();
+    const lapsed = await makeThirdParty();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "200" });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    await sell({ ...s, customerId: lapsed.id }, { quantity: 5, unitPrice: 100, day: "2026-04-10" });
+
+    const result = await runSalesMargin(comparing());
+    expect(result.rows.map((r) => r.id)).toEqual([s.customerId]);
+    expect(result.previous!.rows.map((r) => r.id)).toContain(lapsed.id);
   });
 });
 

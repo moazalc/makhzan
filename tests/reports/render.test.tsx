@@ -2,7 +2,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ParameterBar } from "@/components/reports/parameter-bar";
 import { CoverageNote } from "@/components/reports/coverage-note";
-import { getReport } from "@/modules/reports/registry";
+import { comparisonColumns } from "@/components/reports/comparison-columns";
+import { getReportMeta } from "@/modules/reports/catalogue";
 import { parseReportParams, type ReportSettings } from "@/modules/reports/engine";
 import { salesMarginColumns } from "@/modules/invoices/sales-margin-columns";
 import type { SalesMarginExtra, SalesMarginRow } from "@/modules/invoices/reports";
@@ -32,7 +33,7 @@ const SETTINGS: ReportSettings = {
 };
 const NOW = new Date("2026-09-15T09:00:00.000Z");
 
-const report = getReport("sales-margin")!;
+const report = getReportMeta("sales-margin")!;
 
 const paramsFor = (query: string) =>
   parseReportParams(report, new URLSearchParams(query), SETTINGS, NOW);
@@ -141,6 +142,56 @@ describe("the coverage note", () => {
   it("renders nothing for a report that has no cost to speak of", async () => {
     const html = await render(CoverageNote({ locale: "en", coverage: undefined }));
     expect(html).toBe("");
+  });
+});
+
+describe("comparison columns", () => {
+  const row = (id: string, revenue: string, margin: string | null): SalesMarginRow => ({
+    id,
+    label: id,
+    revenueBase: revenue,
+    cogsBase: margin === null ? null : "1",
+    marginBase: margin,
+    marginPct: null,
+    quantity: "1",
+    documents: 1,
+    uncostedLines: 0,
+  });
+
+  const build = (previous: SalesMarginRow[]) =>
+    comparisonColumns(
+      report,
+      paramsFor("compare=previous-period") as ReportParams<Record<string, unknown>>,
+      previous,
+    );
+
+  const render1 = (column: ReturnType<typeof build>[number], r: SalesMarginRow) =>
+    renderToStaticMarkup(<>{column.cell(r, { locale: "en" })}</>);
+
+  it("adds one change column per headline measure the report declares", () => {
+    const columns = build([]);
+    expect(columns.map((c) => c.id)).toEqual(["revenueBase__delta", "marginBase__delta"]);
+  });
+
+  it("shows the change against the matching row in the previous window", () => {
+    const columns = build([row("a", "800", "300")]);
+    // 1000 now against 800 then.
+    expect(render1(columns[0], row("a", "1000", "400"))).toContain("200");
+  });
+
+  it("marks a row that has no counterpart last period rather than showing +100%", () => {
+    // A brand-new customer is not "up 100%" — there is nothing to be up from,
+    // and a percentage against zero is a number with no meaning.
+    const rendered = render1(build([])[0], row("new", "1000", "400"));
+    expect(rendered).not.toContain("100%");
+    expect(rendered).toContain("—");
+  });
+
+  it("says nothing about the change when the measure itself is unknown", () => {
+    // A blank margin cannot be compared to anything. Rendering a delta here
+    // would put a number next to a cell that deliberately has none.
+    const columns = build([row("a", "800", "300")]);
+    expect(render1(columns[1], row("a", "1000", null))).toContain("—");
   });
 });
 

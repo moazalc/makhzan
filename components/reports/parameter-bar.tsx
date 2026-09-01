@@ -5,7 +5,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
 import { COMPARE_PRESETS, PERIOD_PRESETS } from "@/lib/reports/period";
 import { reportHrefWith } from "@/modules/reports/engine";
-import type { AnyReport, ReportParams } from "@/modules/reports/types";
+import type { AnyReportMeta, ReportParams } from "@/modules/reports/types";
 
 // ---------------------------------------------------------------------------
 // The parameter bar: period, comparison, dimension, and the report's own knobs.
@@ -21,7 +21,7 @@ import type { AnyReport, ReportParams } from "@/modules/reports/types";
 // ---------------------------------------------------------------------------
 
 type BarProps = {
-  report: AnyReport;
+  report: AnyReportMeta;
   params: ReportParams<Record<string, unknown>>;
   /**
    * Passed in rather than read from the cookie, the way the document
