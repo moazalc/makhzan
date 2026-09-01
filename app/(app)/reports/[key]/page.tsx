@@ -13,6 +13,8 @@ import { CoverageNote } from "@/components/reports/coverage-note";
 import { comparisonColumns } from "@/components/reports/comparison-columns";
 import { ExpensePanel } from "@/components/reports/expense-panel";
 import { SavedViewsBar } from "@/components/reports/saved-views-bar";
+import { ReportChart } from "@/components/reports/report-chart";
+import { chartDataFor } from "@/modules/reports/chart-data";
 import { listSavedViews } from "@/modules/reports/saved-views";
 import { reportQuery } from "@/modules/reports/engine";
 import { runExpenseSummary } from "@/modules/banking/reports";
@@ -101,6 +103,13 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
       ? await runExpenseSummary(parsed.period)
       : null;
 
+  const chart = chartDataFor(
+    report,
+    parsed as ReportParams<Record<string, unknown>>,
+    result.rows,
+    locale,
+  );
+
   return (
     <Page width="full">
       <PageHeader
@@ -136,6 +145,18 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
           ctx={ctx}
         />
       ))}
+
+      {chart.kind !== "none" && (
+        <ReportChart
+          kind={chart.kind as Exclude<typeof chart.kind, "none">}
+          points={chart.points}
+          series={chart.series}
+          // Flipped here rather than by CSS: Recharts computes SVG
+          // coordinates, which no logical property can reverse.
+          rtl={locale === "ar"}
+          locale={locale}
+        />
+      )}
 
       <StaticTable
         columns={columns}

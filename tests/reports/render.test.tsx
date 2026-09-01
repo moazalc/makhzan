@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ParameterBar } from "@/components/reports/parameter-bar";
 import { CoverageNote } from "@/components/reports/coverage-note";
 import { comparisonColumns } from "@/components/reports/comparison-columns";
+import { chartDataFor } from "@/modules/reports/chart-data";
 import { getReportMeta } from "@/modules/reports/catalogue";
 import { parseReportParams, type ReportSettings } from "@/modules/reports/engine";
 import { salesMarginColumns } from "@/modules/invoices/sales-margin-columns";
@@ -142,6 +143,59 @@ describe("the coverage note", () => {
   it("renders nothing for a report that has no cost to speak of", async () => {
     const html = await render(CoverageNote({ locale: "en", coverage: undefined }));
     expect(html).toBe("");
+  });
+});
+
+describe("chartDataFor", () => {
+  const row = (id: string, revenue: string, margin: string | null): SalesMarginRow => ({
+    id,
+    label: id,
+    revenueBase: revenue,
+    cogsBase: margin === null ? null : "1",
+    marginBase: margin,
+    marginPct: null,
+    quantity: "1",
+    documents: 1,
+    uncostedLines: 0,
+  });
+
+  const params = () => paramsFor("") as ReportParams<Record<string, unknown>>;
+
+  it("takes its shape from the dimension, never from the reader", () => {
+    // party is a ranking (grouped bar); month is a series (line); brand is a
+    // small bounded set (pie). Offering a chart-type dropdown instead is how
+    // "profit by 200 customers as a pie" gets made.
+    expect(chartDataFor(report, paramsFor("by=party") as never, []).kind).toBe("grouped-bar");
+    expect(chartDataFor(report, paramsFor("by=month") as never, []).kind).toBe("line");
+    expect(chartDataFor(report, paramsFor("by=manufacturer") as never, []).kind).toBe("pie");
+  });
+
+  it("plots one point per row, with one value per declared measure", () => {
+    const data = chartDataFor(report, params(), [row("a", "1000", "400")]);
+    expect(data.series.map((s) => s.id)).toEqual(["revenueBase", "marginBase"]);
+    expect(data.points[0]).toMatchObject({ id: "a", revenueBase: 1000, marginBase: 400 });
+  });
+
+  it("plots an unknown measure as null, so the chart shows a gap not a zero", () => {
+    // A bar at the baseline claims we earned nothing. That is a different and
+    // wrong statement from "we do not know what this cost".
+    const data = chartDataFor(report, params(), [row("a", "1000", null)]);
+    expect(data.points[0].marginBase).toBeNull();
+    expect(data.points[0].revenueBase).toBe(1000);
+  });
+
+  it("caps a ranking at the dimension's top-N", () => {
+    // A ranking of 200 customers is a table. A chart of it is a smear.
+    const rows = Array.from({ length: 25 }, (_, i) => row(`c${i}`, String(1000 - i), "1"));
+    const data = chartDataFor(report, paramsFor("by=party") as never, rows);
+    expect(data.points).toHaveLength(10);
+    expect(data.points[0].id).toBe("c0");
+  });
+
+  it("does not cap a time series, which would silently crop the period", () => {
+    const rows = Array.from({ length: 18 }, (_, i) => row(`2026-${i}`, "100", "1"));
+    const data = chartDataFor(report, paramsFor("by=month") as never, rows);
+    expect(data.points).toHaveLength(18);
   });
 });
 
