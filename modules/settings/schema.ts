@@ -43,6 +43,57 @@ export const LOCALES = ["ar", "en"] as const;
 export const THEMES = ["light", "dark"] as const;
 export const PAPER_SIZES = ["A4", "A5"] as const;
 
+/**
+ * The zones offered in the settings form. A curated list, not the full IANA
+ * database: this is a single-company app and an owner picking their own clock
+ * from 400 entries is worse than picking from the dozen their business could
+ * plausibly sit in. The validator still accepts any real IANA zone, so a
+ * seeded or hand-set value outside this list keeps working.
+ */
+export const TIMEZONES = [
+  "Africa/Tripoli",
+  "Africa/Tunis",
+  "Africa/Cairo",
+  "Africa/Algiers",
+  "Africa/Casablanca",
+  "Africa/Khartoum",
+  "Asia/Amman",
+  "Asia/Beirut",
+  "Asia/Damascus",
+  "Asia/Dubai",
+  "Asia/Istanbul",
+  "Asia/Riyadh",
+  "Europe/London",
+  "Europe/Paris",
+  "Europe/Rome",
+  "UTC",
+] as const;
+
+/**
+ * An IANA zone name the runtime actually knows.
+ *
+ * Validated by asking Intl rather than by pattern, because the failure mode is
+ * not cosmetic: an unknown zone makes `Intl.DateTimeFormat` throw, so every
+ * report would 500 instead of showing a slightly wrong month. A bare offset
+ * like "+02:00" is rejected for the same reason it is wrong — it carries no
+ * DST history, so it would silently give bad boundaries for any business that
+ * ever changes its clocks.
+ */
+const ianaTimezone = z
+  .string()
+  .trim()
+  .min(1, "REQUIRED")
+  .refine((value) => {
+    try {
+      new Intl.DateTimeFormat("en-GB", { timeZone: value });
+      // Intl accepts a bare "UTC" and some offset spellings; require the
+      // Region/City shape that actually carries rules.
+      return /^[A-Za-z]+\/[A-Za-z0-9_+-]+(\/[A-Za-z0-9_+-]+)?$/.test(value) || value === "UTC";
+    } catch {
+      return false;
+    }
+  }, "INVALID_TIMEZONE");
+
 export const settingsInputSchema = z.object({
   // documents
   fiscalYearStartMonth: z
@@ -50,6 +101,7 @@ export const settingsInputSchema = z.object({
     .trim()
     .regex(/^([1-9]|1[0-2])$/, "OUT_OF_RANGE")
     .transform(Number),
+  timezone: ianaTimezone,
   // Money-shaped, so it stays a string to the boundary and becomes Decimal in
   // the service — same rule as every other amount in the app.
   defaultTaxRate: z
@@ -99,6 +151,7 @@ export function settingsFormToRaw(formData: FormData) {
     (formData.get(key) as string | null) ?? undefined;
   return {
     fiscalYearStartMonth: str("fiscalYearStartMonth"),
+    timezone: str("timezone"),
     defaultTaxRate: str("defaultTaxRate"),
     defaultBulkMarginPct: str("defaultBulkMarginPct"),
     defaultRetailMarginPct: str("defaultRetailMarginPct"),

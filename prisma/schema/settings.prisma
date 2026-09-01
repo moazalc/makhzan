@@ -22,6 +22,12 @@ model AppSettings {
   // frozen base value in history was computed against the old one.
   baseCurrency           Currency @default(LYD)
   fiscalYearStartMonth   Int      @default(1) // 1–12; also drives YEARLY sequence resets
+  // The business's clock. Every reporting period boundary is computed in this
+  // zone rather than the server's: without it "this month" is decided by
+  // whatever TZ the container was started with, and moving the deployment
+  // silently reclassifies every sale near a month boundary. An IANA name, so
+  // it carries its own DST history — a fixed "+02:00" offset would not.
+  timezone               String   @default("Africa/Tripoli")
   defaultTaxRate         Decimal  @default(0) @db.Decimal(6, 3)
   // Fallback pricing policy for products that carry none of their own. Same
   // relationship defaultTaxRate has to Product.taxRate: a starting point, not

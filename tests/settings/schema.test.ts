@@ -24,6 +24,7 @@ function form(over: Record<string, string> = {}) {
   const fd = new FormData();
   const base: Record<string, string> = {
     fiscalYearStartMonth: "1",
+    timezone: "Africa/Tripoli",
     defaultTaxRate: "0",
     defaultBulkMarginPct: "0",
     defaultRetailMarginPct: "0",

@@ -281,6 +281,7 @@ const en = {
       },
       fields: {
         fiscalYearStartMonth: "Fiscal year starts",
+        timezone: "Business timezone",
         defaultTaxRate: "Default tax rate (%)",
         defaultBulkMarginPct: "Default bulk margin (%)",
         defaultRetailMarginPct: "Default retail margin (%)",
@@ -302,6 +303,8 @@ const en = {
       hints: {
         fiscalYearStartMonth:
           "Also decides when yearly document numbers reset to 1.",
+        timezone:
+          "Decides where a day starts and ends in every report. A sale made just before midnight belongs to the day it is here, not on the server.",
         invoiceFooter: "Printed at the bottom of invoices and delivery notes.",
         sessionLanguage: "Changes the language on this device only.",
         useCompanyBranding:

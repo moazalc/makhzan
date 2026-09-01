@@ -36,6 +36,8 @@ export type AppSettingsView = {
    */
   baseCurrency: Currency;
   fiscalYearStartMonth: number;
+  /** IANA zone. Every reporting period boundary is computed in it. */
+  timezone: string;
   defaultTaxRate: string;
   /** Fallback margins for products carrying none of their own (percent OVER cost). */
   defaultBulkMarginPct: string;
@@ -67,6 +69,7 @@ export type AppSettingsView = {
 export const DEFAULT_SETTINGS: AppSettingsView = {
   baseCurrency: DEFAULT_CURRENCY,
   fiscalYearStartMonth: 1,
+  timezone: "Africa/Tripoli",
   defaultTaxRate: "0",
   defaultBulkMarginPct: "0",
   defaultRetailMarginPct: "0",
@@ -110,6 +113,7 @@ export const getSettings = cache(async (): Promise<AppSettingsView> => {
   return {
     baseCurrency: row.baseCurrency,
     fiscalYearStartMonth: row.fiscalYearStartMonth,
+    timezone: row.timezone,
     defaultTaxRate: decimalToString(row.defaultTaxRate),
     defaultBulkMarginPct: decimalToString(row.defaultBulkMarginPct),
     defaultRetailMarginPct: decimalToString(row.defaultRetailMarginPct),
@@ -163,6 +167,7 @@ export function updateSettings(input: SettingsInput) {
 function toData(input: SettingsInput) {
   return {
     fiscalYearStartMonth: input.fiscalYearStartMonth,
+    timezone: input.timezone,
     defaultTaxRate: new Prisma.Decimal(input.defaultTaxRate),
     defaultBulkMarginPct: new Prisma.Decimal(input.defaultBulkMarginPct),
     defaultRetailMarginPct: new Prisma.Decimal(input.defaultRetailMarginPct),

@@ -253,6 +253,7 @@ const ar: Dictionary = {
       },
       fields: {
         fiscalYearStartMonth: "بداية السنة المالية",
+        timezone: "المنطقة الزمنية للنشاط",
         defaultTaxRate: "نسبة الضريبة الافتراضية (%)",
         defaultBulkMarginPct: "نسبة ربح الجملة الافتراضية (%)",
         defaultRetailMarginPct: "نسبة ربح القطاعي الافتراضية (%)",
@@ -274,6 +275,8 @@ const ar: Dictionary = {
       hints: {
         fiscalYearStartMonth:
           "تحدد أيضاً موعد إعادة ترقيم المستندات السنوية إلى ١.",
+        timezone:
+          "تحدد بداية اليوم ونهايته في كل التقارير. البيع قبل منتصف الليل بقليل يُحسب على اليوم هنا، لا على يوم الخادم.",
         invoiceFooter: "يُطبع أسفل الفواتير ومذكرات التسليم.",
         sessionLanguage: "تغيّر اللغة على هذا الجهاز فقط.",
         useCompanyBranding:

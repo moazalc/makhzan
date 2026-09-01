@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { LOCALES, PAPER_SIZES, THEMES } from "../schema";
+import { LOCALES, PAPER_SIZES, THEMES, TIMEZONES } from "../schema";
 import type { SettingsFormState } from "../actions";
 import type { AppSettingsView } from "../service";
 
@@ -77,6 +77,25 @@ export function PreferencesForm({
             {MONTHS.map((m) => (
               <option key={m} value={m}>
                 {t.months[m - 1]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          id="timezone"
+          label={t.fields.timezone}
+          hint={t.hints.timezone}
+          error={err("timezone")}
+        >
+          <Select
+            id="timezone"
+            name="timezone"
+            defaultValue={initial.timezone}
+            disabled={!canManage}
+          >
+            {TIMEZONES.map((zone) => (
+              <option key={zone} value={zone}>
+                {zone.replace("_", " ")}
               </option>
             ))}
           </Select>
