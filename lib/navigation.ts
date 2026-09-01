@@ -82,12 +82,12 @@ export const modules: ModuleNav[] = [
   productsNav,
   bankingNav,
   invoicesNav,
-  // Cross-cutting: it owns no records, it is a second way into every other
-  // module's paperwork. After the modules it reads from, before administration.
-  documentsNav,
   // Reads across every module above and writes to none of them, so it sits
   // after the modules it reads from and before administration.
   reportsNav,
+  // Cross-cutting: it owns no records, it is a second way into every other
+  // module's paperwork. After the modules it reads from, before administration.
+  documentsNav,
   // Last: settings is administration, not daily work, so it sits at the end of
   // the topbar regardless of how many modules get added before it.
   settingsNav,
@@ -233,7 +233,9 @@ const MOBILE_ORDER = ["dashboard", "invoices", "products", "banking"];
  */
 export function mobileNav(can: (key: string) => boolean = () => true) {
   const visible = visibleModules(can);
-  const ranked = [...visible].sort((a, b) => rankMobile(a.id) - rankMobile(b.id));
+  const ranked = [...visible].sort(
+    (a, b) => rankMobile(a.id) - rankMobile(b.id),
+  );
 
   // Everything fits: spend the "More" slot on a real module instead.
   if (ranked.length <= MOBILE_TAB_SLOTS + 1) {

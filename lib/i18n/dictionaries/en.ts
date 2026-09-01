@@ -2821,6 +2821,7 @@ const en = {
       columns: {
         ref: "Ref",
         vendorRef: "Vendor no.",
+        containerNo: "Container",
         vendor: "Vendor",
         total: "Total",
         paid: "Paid",

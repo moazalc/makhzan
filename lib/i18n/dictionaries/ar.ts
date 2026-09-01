@@ -2751,6 +2751,7 @@ const ar: Dictionary = {
       columns: {
         ref: "المرجع",
         vendorRef: "رقم المورّد",
+        containerNo: "الحاوية",
         vendor: "المورّد",
         total: "الإجمالي",
         paid: "المدفوع",

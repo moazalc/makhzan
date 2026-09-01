@@ -21,6 +21,45 @@ function dateCell(d: Date, locale: "en" | "ar") {
   }).format(d);
 }
 
+/** One container on a bill, and the cost documents that named it. */
+export type BillContainer = { no: string; ids: string[] };
+
+/**
+ * The containers a bill arrived in, deduped and in cost-document order.
+ *
+ * A purchase carries `landedCosts[]`, not one landed cost, and each one names
+ * an OPTIONAL container: freight and customs on the same container are two
+ * documents, and a cost can be entered before the container number is known.
+ * So the register's cell is 0..n numbers, not a field. Each keeps the ids of
+ * every document that named it, because that is what decides where it links.
+ */
+export function containerNumbers(row: {
+  landedCosts: { id: string; containerNo: string | null }[];
+}): BillContainer[] {
+  const byNumber = new Map<string, BillContainer>();
+  for (const { id, containerNo } of row.landedCosts) {
+    if (containerNo === null) continue;
+    const seen = byNumber.get(containerNo);
+    if (seen) seen.ids.push(id);
+    else byNumber.set(containerNo, { no: containerNo, ids: [id] });
+  }
+  return [...byNumber.values()];
+}
+
+/**
+ * Where a container number points.
+ *
+ * One cost document is that document. SEVERAL is a shipment with no single
+ * document to open — freight and customs are two bills for one container — so
+ * rather than pick one of them arbitrarily the link opens the landed-cost
+ * register searched by the container, which already matches on `containerNo`,
+ * and the reader sees every cost against it.
+ */
+export function containerHref(container: BillContainer): string {
+  if (container.ids.length === 1) return `/invoices/purchases/landed-costs/${container.ids[0]}`;
+  return `/invoices/purchases/landed-costs?${new URLSearchParams({ q: container.no })}`;
+}
+
 export const vendorInvoiceColumns: Column<InvoiceRow>[] = [
   {
     id: "ref",
@@ -48,6 +87,35 @@ export const vendorInvoiceColumns: Column<InvoiceRow>[] = [
       <span className="font-mono text-xs text-muted-foreground">{row.vendorRef ?? "—"}</span>
     ),
     exportValue: (row) => row.vendorRef,
+  },
+  {
+    id: "containerNo",
+    header: header("containerNo"),
+    // Stacked rather than truncated to a "+n": the register is read down the
+    // shipment column, and showing one of a bill's two containers would read
+    // as a bill with one container. Each is a link, so a multi-container bill
+    // opens the shipment you meant instead of the invoice the row points at —
+    // the row's own navigation already stands aside for an anchor.
+    cell: (row) => {
+      const containers = containerNumbers(row);
+      if (containers.length === 0)
+        return <span className="font-mono text-xs text-muted-foreground">—</span>;
+      return (
+        <span className="flex flex-col items-start gap-0.5 whitespace-nowrap">
+          {containers.map((container) => (
+            <Link
+              key={container.no}
+              href={containerHref(container)}
+              className="font-mono text-xs hover:underline"
+            >
+              {container.no}
+            </Link>
+          ))}
+        </span>
+      );
+    },
+    // A spreadsheet cell cannot stack, so the sheet gets them on one line.
+    exportValue: (row) => containerNumbers(row).map((c) => c.no).join(", "),
   },
   {
     id: "vendor",

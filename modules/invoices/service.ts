@@ -878,6 +878,11 @@ const invoiceInclude = {
     orderBy: { createdAt: "asc" },
   },
   credits: { select: { id: true, ref: true, number: true, vendorRef: true } },
+  // Container numbers for the purchases register, which lists a bill by the
+  // shipment it arrived in. Only the identifier — the costs themselves belong
+  // to the landed-cost list, and nothing here should tempt a caller to total
+  // them. Sales invoices carry no landed costs and simply get an empty array.
+  landedCosts: { select: { id: true, containerNo: true }, orderBy: { createdAt: "asc" } },
 } satisfies Prisma.InvoiceInclude;
 
 export type InvoiceRow = Prisma.InvoiceGetPayload<{ include: typeof invoiceInclude }>;
