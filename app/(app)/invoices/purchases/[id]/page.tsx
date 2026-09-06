@@ -27,6 +27,7 @@ import {
   getAllPaymentAccounts,
   getReceivables,
   getRefundableForCreditNote,
+  getRefundFloorForCreditNote,
   getWarehouseStockForProducts,
 } from "@/modules/invoices/queries";
 import { DataTable } from "@/components/data-table/data-table";
@@ -38,8 +39,10 @@ import { VendorInvoiceValidateDialog } from "@/modules/invoices/components/vendo
 import { PayVendorDialog } from "@/modules/invoices/components/pay-vendor-dialog";
 import { CreditNoteValidateDialog } from "@/modules/invoices/components/credit-note-validate-dialog";
 import { RefundCreditNoteDialog } from "@/modules/invoices/components/refund-credit-note-dialog";
+import { CreditNoteDiscardButton } from "@/modules/invoices/components/credit-note-discard-button";
 import { creditNoteDisplayStatus } from "@/modules/invoices/credit-note-status";
 import { settlementRows } from "@/modules/invoices/settlements";
+import { invoiceRemaining } from "@/lib/invoice-remaining";
 import { InvoiceSettlements } from "@/modules/invoices/components/invoice-settlements";
 import { SettlementRatesToggle } from "@/modules/invoices/components/settlement-rates-toggle";
 import { can } from "@/lib/rbac/access";
@@ -102,6 +105,7 @@ export default async function VendorInvoiceDetailPage({
   const user = await getCurrentUser();
   const canValidate = can(user, "invoices:validate");
   const canUpdate = can(user, "invoices:update");
+  const canDelete = can(user, "invoices:delete");
 
   const locale = await getLocale();
 
@@ -129,17 +133,28 @@ export default async function VendorInvoiceDetailPage({
   const displayStatus = isCreditNote ? creditNoteDisplayStatus(invoice) : invoice.status;
   const validCredits = invoice.creditNotes.filter((c) => c.status === "VALIDATED");
   const credited = validCredits.reduce((s, c) => s + Number(c.total), 0);
+  // Cash already handed back on those notes. It is NOT part of `credited` — the
+  // header states the notes' face value there — but it is part of the balance:
+  // a credit note is a credit the party HOLDS, and refunding it in cash
+  // extinguishes it. Without this term, selling 191, collecting 191, taking the
+  // goods back and refunding the 191 left the invoice reading "191 in credit"
+  // for ever, and the payments tab footing to 382 settled against a 191 total.
+  const creditRefunded = validCredits.reduce((s, c) => s + Number(c.refundedAmount), 0);
 
-  const remaining = validCredits.reduce(
-    (s, c) => s.minus(c.total),
-    invoice.total.minus(invoice.paidAmount),
-  );
+  // The shared arithmetic — total, less paid, less the credit still open on the
+  // notes (their total, less whatever has already been refunded in cash). See
+  // lib/invoice-remaining.
+  const remaining = invoiceRemaining(invoice);
 
   // The header figures per view. In base they are the STORED totals: a payment
   // to the vendor carries the rate of the day it went out, so `paidAmountBase`
   // is not `paidAmount × this invoice's rate` — that gap is the exchange gain or
   // loss, and restating would erase it.
   const creditedBase = validCredits.reduce((s, c) => s + Number(c.totalBase), 0);
+  const creditRefundedBase = validCredits.reduce(
+    (s, c) => s + Number(c.refundedAmountBase),
+    0,
+  );
   const headline = view.showBase
     ? {
         subtotal: invoice.subtotalBase,
@@ -147,7 +162,12 @@ export default async function VendorInvoiceDetailPage({
         total: invoice.totalBase,
         paid: invoice.paidAmountBase,
         credited: creditedBase,
-        remaining: Number(invoice.totalBase) - Number(invoice.paidAmountBase) - creditedBase,
+        creditRefunded: creditRefundedBase,
+        remaining:
+          Number(invoice.totalBase) -
+          Number(invoice.paidAmountBase) -
+          creditedBase +
+          creditRefundedBase,
         // Credit notes only, and the STORED base figure: a refund left at the
         // rate of its own day, which is not this document's rate.
         refunded: invoice.refundedAmountBase,
@@ -158,6 +178,7 @@ export default async function VendorInvoiceDetailPage({
         total: invoice.total,
         paid: invoice.paidAmount,
         credited,
+        creditRefunded,
         remaining,
         refunded: invoice.refundedAmount,
       };
@@ -231,6 +252,9 @@ export default async function VendorInvoiceDetailPage({
   const refundable = canRefund ? await getRefundableForCreditNote(invoice.id) : "0";
   const showRefund = canUpdate && Number(refundable) > 0;
   const refundAccounts = showRefund ? await getPaymentAccounts(invoice.currency) : [];
+  // Bounds the dialog's date picker, so the days the service would refuse can't
+  // be chosen in the first place.
+  const refundFloorDate = showRefund ? await getRefundFloorForCreditNote(invoice.id) : null;
 
   // A tab only exists when it has something in it, and the bar itself only when
   // there is more than one — an invoice with no import costs and no payments is
@@ -250,7 +274,7 @@ export default async function VendorInvoiceDetailPage({
   // balance.
   const settledTotal = isCreditNote
     ? Number(headline.refunded)
-    : Number(headline.paid) + Number(headline.credited);
+    : Number(headline.paid) + Number(headline.credited) - Number(headline.creditRefunded);
   const openTotal = isCreditNote
     ? Number(headline.total) - Number(headline.refunded)
     : Number(headline.remaining);
@@ -462,6 +486,7 @@ export default async function VendorInvoiceDetailPage({
               creditNoteId={invoice.id}
               currency={invoice.currency}
               refundable={refundable}
+              minDate={refundFloorDate}
               accounts={refundAccounts}
               isPurchase
             />
@@ -501,6 +526,12 @@ export default async function VendorInvoiceDetailPage({
                   <FileText />
                   {t.viewOrder}
                 </DropdownMenuItem>
+              )}
+              {/* A draft credit note is the one document here that can simply
+                  be thrown away — and now must be able to be, because it holds
+                  the units it claims until it is validated or discarded. */}
+              {isCreditNote && isDraft && canDelete && (
+                <CreditNoteDiscardButton creditNoteId={invoice.id} />
               )}
             </DropdownMenuContent>
           </DropdownMenu>

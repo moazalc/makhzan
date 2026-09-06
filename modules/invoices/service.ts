@@ -70,6 +70,7 @@ export class InvoiceError extends Error {
       | "NOTHING_TO_CREDIT" // every line is already fully credited
       | "NOT_REFUNDABLE" // not a validated SALE credit note, or no customer credit is owed
       | "OVER_REFUND" // refund exceeds the customer credit this note left owing
+      | "REFUND_BEFORE_SETTLEMENT" // dated before the note, or before the cash it reverses
       | "NO_LINES" // backstop: every pick came through at zero quantity
       | "CREDIT_MISMATCH" // credited qty exceeds what's still creditable on some line
       | "WAREHOUSE_REQUIRED" // a returned-to-stock line must name a warehouse
@@ -81,6 +82,13 @@ export class InvoiceError extends Error {
       | "VENDOR_REQUIRED" // "the vendor paid it" needs a vendor on the invoice
       | "RATE_REQUIRED" // a cross-currency amount arrived without an exchange rate
       | "MIXED_CURRENCIES", // one payment tried to settle invoices in different currencies
+    /**
+     * One piece of context the message needs to be actionable — currently the
+     * earliest date a refund may carry. Without it REFUND_BEFORE_SETTLEMENT
+     * could only say a date was too early, never WHICH date it had to beat,
+     * which is unanswerable when the blocking payment is on another document.
+     */
+    public readonly detail?: string,
   ) {
     super(code);
     this.name = "InvoiceError";
@@ -753,7 +761,7 @@ export async function listOpenInvoices(
       total: true,
       paidAmount: true,
       date: true,
-      creditNotes: { select: { status: true, total: true } },
+      creditNotes: { select: { status: true, total: true, refundedAmount: true } },
     },
   });
   return rows
@@ -892,6 +900,10 @@ const invoiceInclude = {
       // was raised on its own day, so it is not the parent invoice's rate.
       exchangeRate: true,
       refundedAmount: true,
+      // The refund's own frozen base twin, for the same reason `totalBase` is
+      // here: the base view subtracts stored figures rather than re-converting,
+      // so the exchange gain or loss survives the restatement.
+      refundedAmountBase: true,
       date: true,
     },
     orderBy: { createdAt: "asc" },
@@ -1946,7 +1958,7 @@ async function registerPaymentTx(
         number: true,
         exchangeRate: true,
         paidAmountBase: true,
-        creditNotes: { select: { status: true, total: true } },
+        creditNotes: { select: { status: true, total: true, refundedAmount: true } },
       },
     });
     if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
@@ -3325,7 +3337,7 @@ export async function payVendor(input: PaymentInput) {
           vendorRef: true,
           exchangeRate: true,
           paidAmountBase: true,
-          creditNotes: { select: { status: true, total: true } },
+          creditNotes: { select: { status: true, total: true, refundedAmount: true } },
         },
       });
       if (!invoice || invoice.direction !== "PURCHASE") throw new InvoiceError("INVOICE_NOT_FOUND");
@@ -3449,6 +3461,23 @@ export function creditableOf(
 // this module keep working.
 export { creditedTotal, invoiceRemaining };
 
+/**
+ * The notes that HOLD an invoice's units: validated ones, which have credited
+ * them for real, and drafts, which have claimed them.
+ *
+ * Drafts count here and deliberately do NOT count in `assertStillCreditable`.
+ * The two ask different questions. Building a note asks "is anyone else already
+ * claiming this unit", and letting several drafts claim the same one produced
+ * exactly the pile-up this guards against — three drafts for a whole invoice,
+ * each looking legitimate. Validating asks "has this unit actually been credited
+ * yet", and there a sibling draft is irrelevant: it has posted nothing, and
+ * counting it would make two drafts mutually unvalidatable.
+ *
+ * A claim is only safe to make because it can be given up — see
+ * `discardCreditNote`.
+ */
+const OPEN_CREDIT = { in: ["DRAFT", "VALIDATED"] } satisfies Prisma.EnumInvoiceStatusFilter;
+
 export type CreditableRow = {
   lineId: string;
   productId: string | null;
@@ -3468,7 +3497,7 @@ export async function getInvoiceCreditables(invoiceId: string): Promise<Creditab
     where: { id: invoiceId },
     include: {
       lines: true,
-      creditNotes: { where: { status: "VALIDATED" }, include: { lines: true } },
+      creditNotes: { where: { status: OPEN_CREDIT }, include: { lines: true } },
     },
   });
   if (!invoice) return [];
@@ -3489,6 +3518,37 @@ export async function getInvoiceCreditables(invoiceId: string): Promise<Creditab
   });
 }
 
+/**
+ * Throw away a DRAFT credit note.
+ *
+ * The counterpart to a draft reserving quantity: without this, one abandoned
+ * draft would hold its units for ever and the invoice could never be credited
+ * again. Draft-only, and that is the whole safety argument — a draft has posted
+ * nothing, so there is no ledger entry, no stock movement and no number to
+ * strand. A VALIDATED note is corrected, never deleted.
+ */
+export async function discardCreditNote(id: string) {
+  await enforce("invoices:delete");
+  const { note, orphaned } = await prisma.$transaction(async (tx) => {
+    const note = await tx.invoice.findUnique({
+      where: { id },
+      select: { type: true, status: true, direction: true, creditsInvoiceId: true },
+    });
+    if (!note) throw new InvoiceError("INVOICE_NOT_FOUND");
+    if (note.type !== "CREDIT_NOTE") throw new InvoiceError("NOT_CREDITABLE");
+    if (note.status !== "DRAFT") throw new InvoiceError("INVOICE_NOT_DRAFT");
+    // Anything filed against the draft goes with it, explicitly — the rows
+    // cascade, the stored blobs do not. Same treatment deleteLandedCost gives.
+    const orphaned = await deleteAttachmentsFor(tx, "Invoice", id);
+    // InvoiceLine cascades on the FK; deleting the note is enough.
+    await tx.invoice.delete({ where: { id } });
+    return { note, orphaned };
+  });
+  await removeStoredFiles(orphaned);
+  // Where to send the reader next: the invoice it was crediting, on its own side.
+  return { direction: note.direction, invoiceId: note.creditsInvoiceId };
+}
+
 // Build a DRAFT credit note against a validated invoice. No side effects yet —
 // the ledger and stock legs fire at validation, mirroring the invoice flow.
 export async function createCreditNote(input: CreditNoteInput) {
@@ -3499,7 +3559,7 @@ export async function createCreditNote(input: CreditNoteInput) {
       where: { id: input.invoiceId },
       include: {
         lines: true,
-        creditNotes: { where: { status: "VALIDATED" }, include: { lines: true } },
+        creditNotes: { where: { status: OPEN_CREDIT }, include: { lines: true } },
       },
     });
     if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
@@ -3614,6 +3674,51 @@ export type CreditNoteValidateOptions = {
 // money-only credit can still become a real return (and back again) right up to
 // the irreversible step. The builder sets an initial value; the validate dialog
 // shows it again and may flip it.
+/**
+ * Throws unless every line of this DRAFT note is still within what its parent
+ * invoice has left to credit, counting the OTHER validated notes against it.
+ *
+ * Split out rather than inlined because it is the second half of a pair: the
+ * builder's check answers "can this be drafted", this one answers "is it still
+ * true", and they must use the same `creditableOf` arithmetic or they will
+ * disagree about a part-credited line.
+ */
+async function assertStillCreditable(
+  tx: Prisma.TransactionClient,
+  noteId: string,
+  note: { creditsInvoiceId: string | null; lines: { creditsLineId: string | null; quantity: Prisma.Decimal }[] },
+) {
+  // A note with no parent credits nothing, so there is nothing to overrun.
+  if (!note.creditsInvoiceId) return;
+  const parent = await tx.invoice.findUnique({
+    where: { id: note.creditsInvoiceId },
+    include: {
+      lines: true,
+      // This note is still DRAFT so it could not match anyway; excluding it by
+      // id keeps that true if the status check above ever moves.
+      creditNotes: {
+        where: { status: "VALIDATED", id: { not: noteId } },
+        include: { lines: true },
+      },
+    },
+  });
+  if (!parent) return;
+
+  const progress = creditableOf(parent.lines, parent.creditNotes);
+  // Summed per invoice line first: one note may credit the same line twice, and
+  // checking the picks individually would let two halves overrun together.
+  const wanted = new Map<string, Prisma.Decimal>();
+  for (const l of note.lines) {
+    if (!l.creditsLineId) continue;
+    wanted.set(l.creditsLineId, (wanted.get(l.creditsLineId) ?? ZERO).plus(l.quantity));
+  }
+  for (const [lineId, qty] of wanted) {
+    if (qty.greaterThan(progress.get(lineId)?.remaining ?? ZERO)) {
+      throw new InvoiceError("CREDIT_MISMATCH");
+    }
+  }
+}
+
 export async function validateCreditNote(id: string, opts: CreditNoteValidateOptions = {}) {
   await enforce("invoices:validate");
   const user = await getCurrentUser();
@@ -3625,6 +3730,14 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
     if (!note) throw new InvoiceError("INVOICE_NOT_FOUND");
     if (note.type !== "CREDIT_NOTE") throw new InvoiceError("NOT_CREDITABLE");
     if (note.status !== "DRAFT") throw new InvoiceError("INVOICE_NOT_DRAFT");
+    // What is still creditable, RECOMPUTED at the moment the credit becomes
+    // real. `createCreditNote` checks this too, but its answer goes stale the
+    // instant another draft is raised: a draft deliberately does not reserve
+    // quantity (nothing in the system can discard one, so a reservation would
+    // wedge the invoice for good), so two drafts can each claim the same unit
+    // and only one of them may be let through. Without this, three drafts of a
+    // whole invoice validated into three times the credit.
+    await assertStillCreditable(tx, id, note);
     // The sale's invariant, mirrored. Validating a credit note puts the party
     // IN CREDIT until the money is handed back, and a store credit standing
     // against the party every stranger shares is money the next stranger can
@@ -3882,6 +3995,25 @@ export async function getCreditNoteRefundable(id: string): Promise<string> {
   return decimalToString(Prisma.Decimal.min(credit, noteRoom));
 }
 
+/**
+ * The same floor as `refundFloor`, as a `YYYY-MM-DD` string for the refund
+ * dialog's date input — so the picker greys out the days the service would
+ * reject rather than letting one be chosen and bounced.
+ *
+ * Null when there is nothing to bound (not a credit note, or it has no date and
+ * no parent), which the input reads as "no minimum".
+ */
+export async function getCreditNoteRefundFloor(id: string): Promise<string | null> {
+  await enforce("invoices:read");
+  const note = await prisma.invoice.findUnique({
+    where: { id },
+    select: { type: true, date: true, creditsInvoiceId: true },
+  });
+  if (!note || note.type !== "CREDIT_NOTE") return null;
+  const floor = await refundFloor(prisma, note);
+  return floor ? floor.toISOString().slice(0, 10) : null;
+}
+
 // The fields a refund needs off the note. Selected once and shared, so the
 // standalone entry point and the validate-time one can't drift apart.
 const refundNoteSelect = {
@@ -3896,6 +4028,11 @@ const refundNoteSelect = {
   refundedAmount: true,
   refundedAmountBase: true,
   exchangeRate: true,
+  // The note's own date and the invoice it credits, both only so the refund can
+  // be date-checked: cash cannot leave before the credit that justifies it
+  // exists, nor before the cash it is reversing came in. See `refundFloor`.
+  date: true,
+  creditsInvoiceId: true,
 } satisfies Prisma.InvoiceSelect;
 
 type RefundNote = Prisma.InvoiceGetPayload<{ select: typeof refundNoteSelect }>;
@@ -3915,6 +4052,44 @@ type RefundNote = Prisma.InvoiceGetPayload<{ select: typeof refundNoteSelect }>;
  * VALIDATED in this very transaction, so the row on disk still reads DRAFT.
  * Callers gate on status themselves.
  */
+/**
+ * The earliest day a refund on this note may be dated.
+ *
+ * Cash cannot be handed back before the events that justify it: the credit note
+ * itself, and the customer's payments against the invoice it credits. A refund
+ * dated ahead of the receipt it reverses reads, on any statement, as money going
+ * out before it ever came in — which is what the payments tab was showing (a
+ * credit note refunded on the 6th against a payment banked on the 7th).
+ *
+ * Null when there is nothing to be ahead of. Only VALIDATED notes get here, so
+ * the note's own date is always part of it in practice.
+ */
+async function refundFloor(
+  tx: Prisma.TransactionClient,
+  note: { date: Date; creditsInvoiceId: string | null },
+): Promise<Date | null> {
+  const dates: Date[] = [note.date];
+  if (note.creditsInvoiceId) {
+    const paid = await tx.paymentAllocation.findMany({
+      where: { invoiceId: note.creditsInvoiceId },
+      select: { cashTxn: { select: { valueDate: true } } },
+    });
+    for (const a of paid) if (a.cashTxn) dates.push(a.cashTxn.valueDate);
+  }
+  return dates.reduce<Date | null>((max, d) => (!max || d > max ? d : max), null);
+}
+
+/**
+ * Compared by DAY, not by instant. A payment entered without a date is stamped
+ * at the moment it was typed, while a refund dated through the picker arrives at
+ * midnight — so an instant comparison would reject refunding on the very day the
+ * money came in, which is the commonest case there is.
+ */
+function beforeDay(candidate: Date, floor: Date) {
+  const day = (d: Date) => Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  return day(candidate) < day(floor);
+}
+
 async function postRefund(
   tx: Prisma.TransactionClient,
   noteId: string,
@@ -3941,6 +4116,15 @@ async function postRefund(
   if (amount.greaterThan(maxRefund)) throw new InvoiceError("OVER_REFUND");
 
   const valueDate = input.date ? new Date(input.date) : null;
+  // Ordering, checked against the same instant the ledger will actually record:
+  // an undated refund is posted "now", and now can still be earlier than a
+  // forward-dated payment.
+  const floor = await refundFloor(tx, note);
+  if (floor && beforeDay(valueDate ?? new Date(), floor)) {
+    // The floor comes back as the `YYYY-MM-DD` the picker speaks, so the message
+    // names a day the user can actually select.
+    throw new InvoiceError("REFUND_BEFORE_SETTLEMENT", floor.toISOString().slice(0, 10));
+  }
   const label = `Refund ${note.number ?? note.ref}`;
   // Measured at the NOTE's frozen rate: a refund reverses a credit that was
   // itself booked against the invoice's rate, so measuring it at today's rate

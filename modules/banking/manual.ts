@@ -103,7 +103,7 @@ export async function getSettleableAmount(params: {
       // holds no debt hostage. Forgetting these was the defect: a party whose
       // only real debt was an opening balance was told that debt was "held by
       // open invoices", naming an invoice that no longer owed anything.
-      creditNotes: { select: { status: true, total: true } },
+      creditNotes: { select: { status: true, total: true, refundedAmount: true } },
     },
     orderBy: { date: "asc" },
   });

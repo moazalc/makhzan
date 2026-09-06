@@ -40,7 +40,12 @@ export default async function CreditVendorInvoicePage({
     <Page width="full">
 
       <CreditNoteBuilder
-        heading={{ title: t.titlePurchase, subtitle: `{t.subtitlePurchase} · {invoice.vendorRef ?? invoice.ref} · {invoice.customer.name}` }}
+        heading={{
+          title: t.titlePurchase,
+          // Same shape as the sale side: the phrase leads into the vendor's
+          // own reference, then the vendor is named after a separator.
+          subtitle: `${t.subtitlePurchase} ${invoice.vendorRef ?? invoice.ref} · ${invoice.customer.name}`,
+        }}
         invoiceId={invoice.id}
         direction="PURCHASE"
         currency={invoice.currency}

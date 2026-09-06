@@ -24,7 +24,17 @@ import { Prisma } from "@/lib/generated/prisma/client";
 const ZERO = new Prisma.Decimal(0);
 
 /** The shape both modules already select. Structural, so neither owns it. */
-export type CreditNoteLike = { status: string; total: Prisma.Decimal };
+export type CreditNoteLike = {
+  status: string;
+  total: Prisma.Decimal;
+  /**
+   * Cash already handed back against this note. It belongs in the balance
+   * because a credit note is not a permanent reduction of the receivable — it
+   * is a credit the party HOLDS, and paying it out in cash extinguishes it.
+   * See `invoiceRemaining` for what leaving it out used to produce.
+   */
+  refundedAmount: Prisma.Decimal;
+};
 
 export type InvoiceRemainingLike = {
   total: Prisma.Decimal;
@@ -46,7 +56,28 @@ export function creditedTotal(creditNotes: CreditNoteLike[]): Prisma.Decimal {
 }
 
 /**
- * Total, less what has been paid, less what validated credit notes cancelled.
+ * Cash already handed back against an invoice's validated credit notes.
+ *
+ * Separate from `creditedTotal` because the two answer different questions and
+ * one screen asks both: the header states the note's FACE value under
+ * "Credited", while the balance needs the credit that is still OUTSTANDING.
+ * Folding the refund into `creditedTotal` would have made the header understate
+ * what was credited.
+ */
+export function refundedTotal(creditNotes: CreditNoteLike[]): Prisma.Decimal {
+  return creditNotes
+    .filter((c) => c.status === "VALIDATED")
+    .reduce((sum, c) => sum.plus(c.refundedAmount), ZERO);
+}
+
+/**
+ * Total, less what has been paid, less the credit that validated credit notes
+ * still hold open — which is their total less whatever has been REFUNDED.
+ *
+ * The refund term is the one that is easy to forget and was: sell 191, collect
+ * 191, take the goods back, hand the 191 over, and `total − paid − credited`
+ * says the customer is 191 in credit forever. The cash went back; the credit is
+ * gone with it, and the invoice is square.
  *
  * NOT floored at zero. An over-credited invoice legitimately returns a negative
  * number — the party is in credit — and each caller decides what that means for
@@ -56,5 +87,8 @@ export function creditedTotal(creditNotes: CreditNoteLike[]): Prisma.Decimal {
  * three.
  */
 export function invoiceRemaining(invoice: InvoiceRemainingLike): Prisma.Decimal {
-  return invoice.total.minus(invoice.paidAmount).minus(creditedTotal(invoice.creditNotes));
+  return invoice.total
+    .minus(invoice.paidAmount)
+    .minus(creditedTotal(invoice.creditNotes))
+    .plus(refundedTotal(invoice.creditNotes));
 }

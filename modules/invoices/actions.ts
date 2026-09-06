@@ -45,6 +45,7 @@ import {
   searchPurchasableProducts,
   listOpenInvoices,
   createCreditNote,
+  discardCreditNote,
   validateCreditNote,
   refundCreditNote,
   createLandedCost,
@@ -61,6 +62,15 @@ import {
 export type FormState = { errors?: Record<string, string[]> };
 // Dialogs use `ok` so the client can close + toast on success.
 export type DialogFormState = { ok?: boolean; errors?: Record<string, string[]> };
+
+/**
+ * An InvoiceError's code, plus its `detail` when it carries one. The pair rides
+ * in the existing string array so DialogFormState keeps its shape; the dialog
+ * substitutes the second entry into the message's `{date}` token.
+ */
+function invoiceErrorState(error: InvoiceError): DialogFormState {
+  return { errors: { _form: error.detail ? [error.code, error.detail] : [error.code] } };
+}
 
 function fieldErrors(error: z.ZodError): Record<string, string[]> {
   const out: Record<string, string[]> = {};
@@ -457,7 +467,10 @@ export async function validateCreditNoteAction(
     await validateCreditNote(id, { returnToStock, lineWarehouses, refundAccountId });
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
-    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    // Validating can refund in the same breath, so this path raises the dated
+    // refund error too — and it has no date field of its own to blame, which is
+    // exactly why the message has to carry the day it wanted.
+    if (error instanceof InvoiceError) return invoiceErrorState(error);
     if (error instanceof StockError) return { errors: { _form: [error.code] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
@@ -467,6 +480,29 @@ export async function validateCreditNoteAction(
   revalidatePath("/invoices/purchases");
   revalidatePath("/banking");
   return { ok: true };
+}
+
+/**
+ * Throw away a DRAFT credit note and go back to the invoice it was crediting.
+ *
+ * A redirect rather than a dialog state: the page this runs from is the note's
+ * own, and that page no longer exists afterwards.
+ */
+export async function discardCreditNoteAction(id: string) {
+  let target = "/invoices";
+  try {
+    const { direction, invoiceId } = await discardCreditNote(id);
+    const base = direction === "SALE" ? "/invoices" : "/invoices/purchases";
+    target = invoiceId ? `${base}/${invoiceId}` : base;
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return invoiceErrorState(error);
+    throw error;
+  }
+  revalidatePath("/invoices");
+  revalidatePath("/invoices/purchases");
+  revalidatePath(target);
+  redirect(target);
 }
 
 // Refund cash to a customer against a validated credit note. A dialog, so it
@@ -490,7 +526,7 @@ export async function refundCreditNoteAction(
     await refundCreditNote(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
-    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    if (error instanceof InvoiceError) return invoiceErrorState(error);
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
   }

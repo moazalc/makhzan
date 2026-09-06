@@ -129,9 +129,13 @@ export function CreditNoteValidateDialog({
   }, [state.ok, t.validateSuccess]);
 
   const err = (field: string) => {
-    const code = state.errors?.[field]?.[0];
+    const [code, detail] = state.errors?.[field] ?? [];
     if (!code) return undefined;
-    return (dict.invoices.errors as Record<string, string>)[code] ?? code;
+    const message = (dict.invoices.errors as Record<string, string>)[code] ?? code;
+    // One error carries the day it wanted alongside its code, because naming it
+    // is the whole difference between "too early" and something the reader can
+    // act on — the blocking payment usually sits on another document.
+    return detail ? message.replace("{date}", detail) : message;
   };
   const formError = err("_form");
 

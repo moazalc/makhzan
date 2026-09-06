@@ -40,7 +40,14 @@ export default async function CreditCustomerInvoicePage({
     <Page width="full">
 
       <CreditNoteBuilder
-        heading={{ title: t.title, subtitle: `{t.subtitle} · {invoice.number ?? invoice.ref} · {invoice.customer.name}` }}
+        heading={{
+          title: t.title,
+          // The phrase runs INTO the reference ("Credit part or all of
+          // INV-2026-0003"), so only the party name is separated off — both
+          // dictionaries write this subtitle as a sentence expecting the
+          // document to follow it.
+          subtitle: `${t.subtitle} ${invoice.number ?? invoice.ref} · ${invoice.customer.name}`,
+        }}
         invoiceId={invoice.id}
         direction="SALE"
         currency={invoice.currency}

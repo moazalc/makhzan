@@ -37,12 +37,19 @@ export function RefundCreditNoteDialog({
   creditNoteId,
   currency,
   refundable,
+  minDate,
   accounts,
   isPurchase = false,
 }: {
   creditNoteId: string;
   currency: string;
   refundable: string;
+  /**
+   * Earliest day this refund may be dated — the credit note's own date, or a
+   * later payment on the invoice it credits. The service rejects anything below
+   * it; `min` greys those days out in the picker so nobody has to be told.
+   */
+  minDate?: string | null;
   accounts: RefundAccount[];
   isPurchase?: boolean;
 }) {
@@ -72,9 +79,13 @@ export function RefundCreditNoteDialog({
   }, [state.ok, t.refundSuccess]);
 
   const err = (field: string) => {
-    const code = state.errors?.[field]?.[0];
+    const [code, detail] = state.errors?.[field] ?? [];
     if (!code) return undefined;
-    return (dict.invoices.errors as Record<string, string>)[code] ?? code;
+    const message = (dict.invoices.errors as Record<string, string>)[code] ?? code;
+    // One error carries the day it wanted alongside its code, because naming it
+    // is the whole difference between "too early" and something the reader can
+    // act on — the blocking payment usually sits on another document.
+    return detail ? message.replace("{date}", detail) : message;
   };
   const formError = err("_form");
 
@@ -132,7 +143,7 @@ export function RefundCreditNoteDialog({
 
           <div className="space-y-2">
             <Label htmlFor="rf-date">{t.refundDate}</Label>
-            <Input id="rf-date" name="date" type="date" />
+            <Input id="rf-date" name="date" type="date" min={minDate ?? undefined} />
           </div>
 
           <NoteField id="rf-note" />

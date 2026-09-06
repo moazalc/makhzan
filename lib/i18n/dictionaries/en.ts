@@ -2119,6 +2119,9 @@ const en = {
       subtitle: "Credit part or all of",
       subtitlePurchase: "Record a credit the vendor issued against",
       badge: "Credit note",
+      discard: "Discard draft",
+      discardConfirm:
+        "This draft is deleted for good, and the goods it claims become creditable again. Nothing has been posted, so nothing is reversed.",
       credits: "Credits",
       credited: "Credited",
       // "Returns" is the word the warehouse uses, so it's the word the action and
@@ -2520,6 +2523,8 @@ const en = {
         "There is nothing left owing to credit against — the balance is already settled.",
       NOT_REFUNDABLE: "Only a validated credit note owed back to the customer can be refunded.",
       OVER_REFUND: "The refund is more than the credit still owed to the customer.",
+      REFUND_BEFORE_SETTLEMENT:
+        "A refund cannot be dated before {date} — the credit note, or the payment it returns, is dated then.",
     },
   },
   purchases: {

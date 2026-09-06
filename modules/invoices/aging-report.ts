@@ -108,7 +108,7 @@ export async function runAging(
       customer: { select: { name: true, displayName: true } },
       // A credit note reduces the invoice it credits rather than appearing as
       // its own aged row: a return is not a debt somebody owes us late.
-      creditNotes: { select: { status: true, total: true } },
+      creditNotes: { select: { status: true, total: true, refundedAmount: true } },
     },
   });
 

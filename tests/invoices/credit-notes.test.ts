@@ -7,6 +7,7 @@ import { creditNoteDisplayStatus } from "@/modules/invoices/credit-note-status";
 import {
   InvoiceError,
   createCreditNote,
+  discardCreditNote,
   getInvoiceCreditables,
   refundCreditNote,
   registerPayment,
@@ -302,5 +303,172 @@ describe("credit note refund progress", () => {
     expect(settled.status).toBe("VALIDATED");
     expect(settled.refundedAmount.equals(dec(100))).toBe(true);
     expect(creditNoteDisplayStatus(settled)).toBe("PAID");
+  });
+});
+
+describe("stacked draft credit notes cannot over-credit an invoice", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  // Creation now refuses an overlapping draft, so this can no longer be reached
+  // through the API — but it is still the state of every invoice that collected
+  // stacked drafts BEFORE drafts reserved anything, and those drafts are still
+  // sitting there waiting to be validated. Validation is the last line, and it
+  // has to hold on its own: it recomputes what is left rather than trusting the
+  // draft's own arithmetic, which was captured whenever it happened to be built.
+  it("refuses to validate a draft whose units were credited after it was raised", async () => {
+    const setup = await setupSale();
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 2, unitPrice: 55 }]);
+    const line = await firstCreditableLine(invoice.id);
+
+    const first = await createCreditNote({
+      invoiceId: invoice.id,
+      returnToStock: false,
+      lines: [{ invoiceLineId: line.lineId, quantity: "1" }],
+    });
+    const stale = await createCreditNote({
+      invoiceId: invoice.id,
+      returnToStock: false,
+      lines: [{ invoiceLineId: line.lineId, quantity: "1" }],
+    });
+    // Widened behind the guard's back, standing in for a draft raised when
+    // nothing stopped it claiming the whole line.
+    await prisma.invoiceLine.updateMany({
+      where: { invoiceId: stale.id },
+      data: { quantity: dec(2) },
+    });
+
+    await validateCreditNote(first.id, { returnToStock: false });
+
+    await expect(
+      validateCreditNote(stale.id, { returnToStock: false }),
+    ).rejects.toMatchObject({ code: "CREDIT_MISMATCH" });
+
+    // One unit credited, for what was actually sold.
+    const validated = await prisma.invoice.findMany({
+      where: { creditsInvoiceId: invoice.id, status: "VALIDATED" },
+      select: { total: true },
+    });
+    expect(validated.reduce((s, c) => s + Number(c.total), 0)).toBe(55);
+  });
+
+  it("still lets a second note credit the units the first one left", async () => {
+    const setup = await setupSale();
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 3, unitPrice: 55 }]);
+    const line = await firstCreditableLine(invoice.id);
+
+    const first = await createCreditNote({
+      invoiceId: invoice.id,
+      returnToStock: false,
+      lines: [{ invoiceLineId: line.lineId, quantity: "1" }],
+    });
+    const second = await createCreditNote({
+      invoiceId: invoice.id,
+      returnToStock: false,
+      lines: [{ invoiceLineId: line.lineId, quantity: "2" }],
+    });
+
+    // Partial returns arriving separately are ordinary; the guard must only
+    // catch the OVERLAP, never a legitimate second instalment.
+    await validateCreditNote(first.id, { returnToStock: false });
+    await validateCreditNote(second.id, { returnToStock: false });
+
+    expect((await reload(second.id)).status).toBe("VALIDATED");
+  });
+});
+
+describe("discarding a draft credit note", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  // The escape hatch that makes reserving quantity safe. A draft now holds the
+  // units it claims, so without a way to throw one away, one abandoned draft
+  // would block its invoice from ever being credited again.
+  it("frees the units it was holding", async () => {
+    const setup = await setupSale();
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 55 }]);
+    const line = await firstCreditableLine(invoice.id);
+
+    const note = await createCreditNote({
+      invoiceId: invoice.id,
+      returnToStock: false,
+      lines: [{ invoiceLineId: line.lineId, quantity: "1" }],
+    });
+    // Everything is spoken for, so a second one has nothing to credit.
+    await expect(
+      createCreditNote({
+        invoiceId: invoice.id,
+        returnToStock: false,
+        lines: [{ invoiceLineId: line.lineId, quantity: "1" }],
+      }),
+    ).rejects.toBeInstanceOf(InvoiceError);
+
+    await discardCreditNote(note.id);
+
+    expect(await prisma.invoice.findUnique({ where: { id: note.id } })).toBeNull();
+    // Its lines go with it, rather than being left pointing at nothing.
+    expect(await prisma.invoiceLine.count({ where: { invoiceId: note.id } })).toBe(0);
+    // And the unit is creditable again.
+    expect(Number((await firstCreditableLine(invoice.id)).remaining)).toBe(1);
+  });
+
+  it("refuses to discard one that has already been validated", async () => {
+    const setup = await setupSale();
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 55 }]);
+    const line = await firstCreditableLine(invoice.id);
+
+    const note = await createCreditNote({
+      invoiceId: invoice.id,
+      returnToStock: false,
+      lines: [{ invoiceLineId: line.lineId, quantity: "1" }],
+    });
+    await validateCreditNote(note.id, { returnToStock: false });
+
+    // A validated note has posted to the ledger; deleting the row would leave
+    // the credit behind with no document to explain it.
+    await expect(discardCreditNote(note.id)).rejects.toMatchObject({
+      code: "INVOICE_NOT_DRAFT",
+    });
+  });
+});
+
+describe("a draft credit note reserves what it claims", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("leaves the rest of the line creditable", async () => {
+    const setup = await setupSale();
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 3, unitPrice: 55 }]);
+    const line = await firstCreditableLine(invoice.id);
+
+    await createCreditNote({
+      invoiceId: invoice.id,
+      returnToStock: false,
+      lines: [{ invoiceLineId: line.lineId, quantity: "1" }],
+    });
+
+    // Two of the three are still free, and a second draft may take them.
+    expect(Number((await firstCreditableLine(invoice.id)).remaining)).toBe(2);
+    const second = await createCreditNote({
+      invoiceId: invoice.id,
+      returnToStock: false,
+      lines: [{ invoiceLineId: line.lineId, quantity: "2" }],
+    });
+    expect(second.id).toBeTruthy();
+
+    // But not a third unit that nobody has left.
+    await expect(
+      createCreditNote({
+        invoiceId: invoice.id,
+        returnToStock: false,
+        lines: [{ invoiceLineId: line.lineId, quantity: "1" }],
+      }),
+    ).rejects.toBeInstanceOf(InvoiceError);
   });
 });

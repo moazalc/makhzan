@@ -28,6 +28,7 @@ import {
   listOpenInvoices,
   getInvoiceCreditables,
   getCreditNoteRefundable,
+  getCreditNoteRefundFloor,
   listCreditNoteRefunds,
   getLandedCosts,
   getLandedCost,
@@ -230,6 +231,12 @@ export function getCreditables(invoiceId: string) {
 // owed, capped by the note's unrefunded total). "0" when nothing is refundable.
 export function getRefundableForCreditNote(id: string) {
   return getCreditNoteRefundable(id);
+}
+
+// The earliest day a refund on this note may be dated — the note's own date, or
+// a later payment on the invoice it credits. Feeds the date picker's `min`.
+export function getRefundFloorForCreditNote(id: string) {
+  return getCreditNoteRefundFloor(id);
 }
 
 // --- Draft editing ----------------------------------------------------------
