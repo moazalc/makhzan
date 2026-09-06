@@ -28,6 +28,7 @@ import {
   listOpenInvoices,
   getInvoiceCreditables,
   getCreditNoteRefundable,
+  listCreditNoteRefunds,
   getLandedCosts,
   getLandedCost,
   listCostCategoryOptions,
@@ -256,6 +257,11 @@ export function getLandedCostById(id: string) {
 // Shared ExpenseCategory options for the cost-row dropdown.
 export function getCostCategories() {
   return listCostCategoryOptions();
+}
+
+/** The refunds handed back against a credit note, for its settlement tab. */
+export function getCreditNoteRefunds(noteId: string) {
+  return listCreditNoteRefunds(noteId);
 }
 
 // --- Multi-invoice payment --------------------------------------------------

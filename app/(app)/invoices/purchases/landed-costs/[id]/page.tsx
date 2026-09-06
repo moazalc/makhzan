@@ -2,14 +2,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
-import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import {
   getAllPaymentAccounts,
   getLandedCostById,
 } from "@/modules/invoices/queries";
 import { PayLandedCostDialog } from "@/modules/invoices/components/pay-landed-cost-dialog";
+import { landedCostPaymentRows } from "@/modules/invoices/landed-cost-payments";
+import { landedCostPaymentColumns } from "@/modules/invoices/landed-cost-payment-columns";
+import { SettlementRatesToggle } from "@/modules/invoices/components/settlement-rates-toggle";
+import { StaticTable, StaticTableFootCell } from "@/components/data-table/static-table";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
@@ -55,7 +58,25 @@ export default async function LandedCostDetailPage({
   // lading are the reason this page gets opened — so they get a tab instead of a
   // card under two tables.
   const docs = await getAttachmentsTab("LandedCost", id);
-  const tab = raw.tab === "documents" && docs.show ? "documents" : "details";
+  // The settlement history moved out of the details tab: it is a table in its
+  // own right now, and it was the third thing stacked under two others.
+  const payments = landedCostPaymentRows(doc.payments);
+  // A tab only exists when it has something in it — the same rule the invoice
+  // pages follow. An unsettled shipment states "Paid 0" in the summary strip
+  // above, which is the whole of what an empty table would have said.
+  const hasPayments = payments.length > 0;
+  const tab =
+    raw.tab === "payments" && hasPayments
+      ? "payments"
+      : raw.tab === "documents" && docs.show
+        ? "documents"
+        : "details";
+  // The frozen rate column, off by default (`?rates=1`).
+  const showRates = (Array.isArray(raw.rates) ? raw.rates[0] : raw.rates) === "1";
+  const tabHref = (next: "details" | "payments" | "documents") =>
+    `/invoices/purchases/landed-costs/${doc.id}${next === "details" ? "" : `?tab=${next}`}${
+      showRates ? (next === "details" ? "?rates=1" : "&rates=1") : ""
+    }`;
 
   // Paying belongs here as much as on the invoice: this page already answers
   // "has it been paid", and being told "no" with no way to act on it is what
@@ -67,11 +88,13 @@ export default async function LandedCostDetailPage({
   const payAccounts = canPay ? await getAllPaymentAccounts() : [];
 
   const locale = await getLocale();
-
-  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.purchases.landedCosts;
   const base = doc.baseCurrency;
+
+  // Every figure it totals is base-denominated, which is why the base column is
+  // the one the footer sits under (see landedCostPaymentColumns).
+  const paymentColumns = landedCostPaymentColumns({ baseCurrency: base, showRates });
 
   const tone =
     doc.status === "PAID" ? "secondary" : doc.status === "PARTIAL" ? "outline" : "destructive";
@@ -161,21 +184,25 @@ export default async function LandedCostDetailPage({
       </SummaryStrip>
       <p className="text-xs text-muted-foreground">{t.totalIsBase}</p>
 
-      {docs.show && (
+      {(hasPayments || docs.show) && (
         <PageTabs>
-          <PageTab
-            href={`/invoices/purchases/landed-costs/${doc.id}`}
-            active={tab === "details"}
-          >
+          <PageTab href={tabHref("details")} active={tab === "details"}>
             {dict.common.tabs.details}
           </PageTab>
-          <PageTab
-            href={`/invoices/purchases/landed-costs/${doc.id}?tab=documents`}
-            active={tab === "documents"}
-            count={docs.count}
-          >
-            {dict.common.tabs.documents}
-          </PageTab>
+          {hasPayments && (
+            <PageTab href={tabHref("payments")} active={tab === "payments"}>
+              {t.payments}
+            </PageTab>
+          )}
+          {docs.show && (
+            <PageTab
+              href={tabHref("documents")}
+              active={tab === "documents"}
+              count={docs.count}
+            >
+              {dict.common.tabs.documents}
+            </PageTab>
+          )}
         </PageTabs>
       )}
 
@@ -231,46 +258,50 @@ export default async function LandedCostDetailPage({
         </div>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-medium">{t.payments}</h2>
-        {doc.payments.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t.noPayments}</p>
-        ) : (
-          <ul className="divide-y rounded-lg ring-1 ring-foreground/10">
-            {doc.payments.map((p) => (
-              <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-3 px-3 py-2 text-sm">
-                <span className="text-muted-foreground">
-                  {formatDate(p.date, { locale, calendar })}
-                  {/* Which cost this settled — the whole point of line-scoped
-                      payments, and useless if the history doesn't say. */}
-                  {p.lineLabel && <span className="ms-2 font-medium">{p.lineLabel}</span>}
-                  {" · "}
-                  {p.paidBy === "VENDOR"
-                    ? `${t.payMethodVendor} (${p.vendorName})`
-                    : `${t.paidFrom} ${p.accountName}`}
-                </span>
-                <span className="tabular-nums">
-                  {formatMoney(p.lineAmount, p.lineCurrency ?? base, locale)}
-                  {/* Settled out of an account in a different currency: show the
-                      cash that actually left it, or the row explains only half of
-                      itself. */}
-                  {p.paidBy === "CASH" &&
-                    p.cashAmount !== null &&
-                    p.accountCurrency !== null &&
-                    p.accountCurrency !== p.lineCurrency && (
-                      <span className="ms-2 text-xs text-muted-foreground">
-                        ({t.cashLeg}: {formatMoney(p.cashAmount, p.accountCurrency, locale)})
-                      </span>
-                    )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       {doc.note && <p className="text-sm text-muted-foreground">{doc.note}</p>}
         </>
+      )}
+
+      {/* Who settled what, and out of which pocket. A table rather than the
+          stack of lines it used to be: date, cost, payer and figure are four
+          facts that only mean anything read across, and in the old layout each
+          sat in a different place on every row. */}
+      {tab === "payments" && (
+        <section className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-medium">{t.payments}</h2>
+            <SettlementRatesToggle
+              label={dict.invoices.settlement.showRates}
+              checked={showRates}
+            />
+          </div>
+          <StaticTable
+            columns={paymentColumns}
+            rows={payments}
+            getRowId={(p) => p.id}
+            emptyLabel={t.noPayments}
+            footer={
+              <>
+                <tr>
+                  <StaticTableFootCell colSpan={paymentColumns.length - 1}>
+                    {t.paid}
+                  </StaticTableFootCell>
+                  <StaticTableFootCell align="end">
+                    {formatMoney(doc.paidAmount, base, locale)}
+                  </StaticTableFootCell>
+                </tr>
+                <tr>
+                  <StaticTableFootCell colSpan={paymentColumns.length - 1} emphasis>
+                    {t.remaining}
+                  </StaticTableFootCell>
+                  <StaticTableFootCell align="end" emphasis>
+                    {formatMoney(doc.remaining, base, locale)}
+                  </StaticTableFootCell>
+                </tr>
+              </>
+            }
+          />
+        </section>
       )}
 
       {/* Customs declaration, bill of lading, the freight and clearing bills.

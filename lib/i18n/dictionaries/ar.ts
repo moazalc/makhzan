@@ -2279,6 +2279,27 @@ const ar: Dictionary = {
         total: "إجمالي البند",
       },
     },
+    settlement: {
+      title: "التسويات",
+      empty: "لا توجد تسويات بعد",
+      kind: {
+        PAYMENT: "دفعة",
+        CREDIT_NOTE: "إشعار دائن",
+        REFUND: "استرداد",
+      },
+      cols: {
+        date: "التاريخ",
+        type: "النوع",
+        reference: "المرجع",
+        account: "الحساب",
+        amount: "المبلغ",
+        rate: "سعر الصرف",
+        base: "بالعملة الأساسية",
+      },
+      showRates: "إظهار سعر الصرف والقيمة الأساسية",
+      settled: "المسدَّد",
+      remaining: "المتبقي",
+    },
     invoiceDetail: {
       title: "فاتورة",
       customer: "العميل",
@@ -2507,6 +2528,7 @@ const ar: Dictionary = {
       noPayments: "لا توجد دفعات مسجّلة بعد.",
       paidFrom: "من",
       cashLeg: "النقد",
+      paidByVendor: "دفعها المورّد",
       backToInvoice: "العودة إلى الفاتورة",
       totalIsBase: "الإجماليات بالعملة الأساسية؛ وكل بند يوضح ما تم تسعيره به.",
       columns: {

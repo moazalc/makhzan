@@ -1,0 +1,199 @@
+import type { InvoiceStatus } from "@/lib/generated/prisma/client";
+import { creditNoteDisplayStatus } from "./credit-note-status";
+
+/** Anything that renders as a number — a Prisma `Decimal`, a number, a string. */
+type DecimalLike = { toString(): string };
+
+/**
+ * The three ways a document's balance moves after it is validated.
+ *
+ * They used to be two separate lists stacked on the payments tab (and, for a
+ * refund, no list at all — a credit note's page had nothing to show). They are
+ * one table now because the question the tab answers is a single one: how did
+ * this document get from its total to what is still open. Two tables cannot be
+ * footed together, and a refund with nowhere to appear cannot be checked at all.
+ */
+export type SettlementKind = "PAYMENT" | "CREDIT_NOTE" | "REFUND";
+
+/**
+ * One row of the settlement table, already resolved to what the cell renderers
+ * need — no Prisma shapes, no direction logic left to do at render time.
+ *
+ * `amount` and `amountBase` are UNSIGNED. The sign is a display decision that
+ * `sign` carries separately, because the same figure reads `+` on a sale and `−`
+ * on a purchase and neither is the stored value's fault.
+ */
+export type SettlementRow = {
+  id: string;
+  kind: SettlementKind;
+  /**
+   * The BUSINESS date: a cash row's `valueDate`, a credit note's own `date`.
+   * Never `createdAt` — that is when the row was typed, and a payment entered a
+   * week late would date itself to the day of the typing.
+   */
+  date: Date;
+  /** Voucher number (RV-/PV-) or the credit note's own number. */
+  ref: string | null;
+  /** Somebody else's reference for the same movement — a cheque, a transfer. */
+  externalRef: string | null;
+  /** Where `ref` links, when it links anywhere. */
+  href: string | null;
+  /** The bank or cash account the money moved through; null on a credit note. */
+  account: { id: string; name: string; nameEn: string | null } | null;
+  /** Credit-note rows only: the derived refund-progress chip. */
+  status: InvoiceStatus | null;
+  amount: string;
+  amountBase: string;
+  exchangeRate: string;
+  /** How the figure reads against this document. */
+  sign: "+" | "−";
+  /** Green when the movement is in our favour, red when it is not. */
+  tone: "success" | "destructive";
+};
+
+const str = (v: DecimalLike) => v.toString();
+
+/**
+ * Sign and colour, which are NOT the same axis.
+ *
+ * A cash row takes both from the direction the money actually moved: in is `+`
+ * and green, out is `−` and red. A credit note moved no cash — it reduces the
+ * document, so it always reads `−` — but whether that reduction is good news
+ * depends on whose document it is: a customer's return costs us (red), a
+ * vendor's credit saves us (green). Reading the colour off the sign would have
+ * painted a vendor credit red and said the opposite of what happened.
+ */
+function cashTone(cashIn: boolean) {
+  return {
+    sign: (cashIn ? "+" : "−") as "+" | "−",
+    tone: (cashIn ? "success" : "destructive") as "success" | "destructive",
+  };
+}
+
+export type SettlementAllocation = {
+  id: string;
+  amount: DecimalLike;
+  amountBase: DecimalLike;
+  exchangeRate: DecimalLike;
+  createdAt: Date;
+  cashTxn: {
+    ref: string | null;
+    externalRef: string | null;
+    valueDate: Date;
+    account: { id: string; name: string; nameEn: string | null };
+  } | null;
+};
+
+export type SettlementCreditNote = {
+  id: string;
+  ref: string;
+  number: string | null;
+  status: InvoiceStatus;
+  total: DecimalLike;
+  totalBase: DecimalLike;
+  refundedAmount: DecimalLike;
+  exchangeRate: DecimalLike;
+  date: Date;
+};
+
+/**
+ * A refund's cash leg. There is no allocation row behind it — `refundCreditNote`
+ * writes an AccountTransaction and moves `refundedAmount`, nothing more — so
+ * this comes off the ledger by `sourceType`/`sourceId` rather than off a
+ * relation. `amountDelta` is signed at the source and stays authoritative here:
+ * REFUND_OUT on a sale is negative, REFUND_IN on a purchase is positive.
+ */
+export type SettlementRefund = {
+  id: string;
+  ref: string | null;
+  externalRef: string | null;
+  valueDate: Date;
+  amountDelta: DecimalLike;
+  amountDeltaBase: DecimalLike;
+  exchangeRate: DecimalLike;
+  account: { id: string; name: string; nameEn: string | null };
+};
+
+/** Strips the sign the ledger stores, leaving the figure the table displays. */
+function magnitude(value: DecimalLike) {
+  const s = str(value);
+  return s.startsWith("-") ? s.slice(1) : s;
+}
+
+export function settlementRows({
+  direction,
+  allocations = [],
+  creditNotes = [],
+  refunds = [],
+}: {
+  direction: "SALE" | "PURCHASE";
+  allocations?: SettlementAllocation[];
+  creditNotes?: SettlementCreditNote[];
+  refunds?: SettlementRefund[];
+}): SettlementRow[] {
+  const isSale = direction === "SALE";
+  const docHref = (id: string) => (isSale ? `/invoices/${id}` : `/invoices/purchases/${id}`);
+
+  const rows: SettlementRow[] = [
+    ...allocations.map((a) => ({
+      id: a.id,
+      kind: "PAYMENT" as const,
+      // A pre-`cashTxn` allocation is not a thing the schema allows, but the
+      // include is a join and a defensive fallback here is cheaper than a page
+      // that throws on one bad row.
+      date: a.cashTxn?.valueDate ?? a.createdAt,
+      ref: a.cashTxn?.ref ?? null,
+      externalRef: a.cashTxn?.externalRef ?? null,
+      href: null,
+      account: a.cashTxn?.account ?? null,
+      status: null,
+      amount: str(a.amount),
+      amountBase: str(a.amountBase),
+      exchangeRate: str(a.exchangeRate),
+      // Cash on a sale comes IN; on a purchase it goes OUT.
+      ...cashTone(isSale),
+    })),
+    ...creditNotes.map((c) => ({
+      id: c.id,
+      kind: "CREDIT_NOTE" as const,
+      date: c.date,
+      // The permanent number once it has one, the draft handle until then —
+      // same fallback the list uses, so a document is never referred to by an
+      // identifier its paper copy does not carry.
+      ref: c.number ?? c.ref,
+      externalRef: null,
+      href: docHref(c.id),
+      account: null,
+      // Derived, never `c.status`: a credit note's stored status stays
+      // VALIDATED for life, so the raw value would read "Unpaid" here even
+      // after the refund was handed over.
+      status: creditNoteDisplayStatus(c),
+      amount: str(c.total),
+      amountBase: str(c.totalBase),
+      exchangeRate: str(c.exchangeRate),
+      sign: "−" as const,
+      tone: (isSale ? "destructive" : "success") as "success" | "destructive",
+    })),
+    ...refunds.map((r) => ({
+      id: r.id,
+      kind: "REFUND" as const,
+      date: r.valueDate,
+      ref: r.ref,
+      externalRef: r.externalRef,
+      href: null,
+      account: r.account,
+      status: null,
+      amount: magnitude(r.amountDelta),
+      amountBase: magnitude(r.amountDeltaBase),
+      exchangeRate: str(r.exchangeRate),
+      // Off the ledger's own sign, not off the direction: this is the one row
+      // type where the stored figure already knows which way the cash went.
+      ...cashTone(!str(r.amountDelta).startsWith("-")),
+    })),
+  ];
+
+  // Oldest first — the tab reads as a history, and a stable tiebreak on id
+  // keeps two movements booked to the same day from swapping places between
+  // renders.
+  return rows.sort((a, b) => a.date.getTime() - b.date.getTime() || a.id.localeCompare(b.id));
+}

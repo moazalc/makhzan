@@ -10,9 +10,8 @@ import {
   Undo2,
 } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
-import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import { getBaseCurrency } from "@/lib/fx";
 import { getShipmentPricing } from "@/modules/products/reprice";
 import { RepriceTable } from "@/modules/products/components/reprice-table";
@@ -20,6 +19,7 @@ import { invoiceMoneyView, wantsBaseView } from "@/modules/invoices/money-view";
 import { CurrencyToggle } from "@/components/ui/currency-toggle";
 import {
   docDiscountAmountOf,
+  getCreditNoteRefunds,
   getPurchaseInvoiceById,
   getPaymentAccounts,
   getDailyRates,
@@ -39,6 +39,9 @@ import { PayVendorDialog } from "@/modules/invoices/components/pay-vendor-dialog
 import { CreditNoteValidateDialog } from "@/modules/invoices/components/credit-note-validate-dialog";
 import { RefundCreditNoteDialog } from "@/modules/invoices/components/refund-credit-note-dialog";
 import { creditNoteDisplayStatus } from "@/modules/invoices/credit-note-status";
+import { settlementRows } from "@/modules/invoices/settlements";
+import { InvoiceSettlements } from "@/modules/invoices/components/invoice-settlements";
+import { SettlementRatesToggle } from "@/modules/invoices/components/settlement-rates-toggle";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
@@ -102,7 +105,6 @@ export default async function VendorInvoiceDetailPage({
 
   const locale = await getLocale();
 
-  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.purchases.invoiceDetail;
 
@@ -146,6 +148,9 @@ export default async function VendorInvoiceDetailPage({
         paid: invoice.paidAmountBase,
         credited: creditedBase,
         remaining: Number(invoice.totalBase) - Number(invoice.paidAmountBase) - creditedBase,
+        // Credit notes only, and the STORED base figure: a refund left at the
+        // rate of its own day, which is not this document's rate.
+        refunded: invoice.refundedAmountBase,
       }
     : {
         subtotal: invoice.subtotal,
@@ -154,6 +159,7 @@ export default async function VendorInvoiceDetailPage({
         paid: invoice.paidAmount,
         credited,
         remaining,
+        refunded: invoice.refundedAmount,
       };
 
   const isDraft = invoice.status === "DRAFT";
@@ -226,14 +232,33 @@ export default async function VendorInvoiceDetailPage({
   const showRefund = canUpdate && Number(refundable) > 0;
   const refundAccounts = showRefund ? await getPaymentAccounts(invoice.currency) : [];
 
-  const dateFmt = (d: Date) =>
-    formatDate(d, { locale, calendar });
-
   // A tab only exists when it has something in it, and the bar itself only when
   // there is more than one — an invoice with no import costs and no payments is
   // just its line list, and a lone tab would be a control that does nothing.
   const hasLanded = !!landed && landed.rows.length > 0;
-  const hasSettlements = invoice.allocations.length > 0 || invoice.creditNotes.length > 0;
+  // Cash the vendor handed back against THIS document, when it is itself a
+  // credit note — off the ledger, not off a relation (see listCreditNoteRefunds).
+  const refunds = isCreditNote ? await getCreditNoteRefunds(invoice.id) : [];
+  const settlementList = settlementRows({
+    direction: "PURCHASE",
+    allocations: invoice.allocations,
+    creditNotes: invoice.creditNotes,
+    refunds,
+  });
+  // Footed off the SAME figures the header states, never re-summed off the rows:
+  // a draft or cancelled credit note is listed but does not count against the
+  // balance.
+  const settledTotal = isCreditNote
+    ? Number(headline.refunded)
+    : Number(headline.paid) + Number(headline.credited);
+  const openTotal = isCreditNote
+    ? Number(headline.total) - Number(headline.refunded)
+    : Number(headline.remaining);
+  // The rate/base columns, off by default (`?rates=1`) and only offered on a
+  // document that isn't already in base.
+  const showRates =
+    view.crossCurrency && (Array.isArray(sp.rates) ? sp.rates[0] : sp.rates) === "1";
+  const hasSettlements = settlementList.length > 0;
   // Pricing appears once goods have actually landed, because until then no cost
   // has moved and there is nothing to reprice against. Same rule as the other
   // tabs: a tab only exists when it has something in it.
@@ -254,7 +279,9 @@ export default async function VendorInvoiceDetailPage({
   // Carries the currency toggle across a tab switch — without it, a trip to
   // Documents silently drops the reader out of the base-currency view.
   const tabHref = (next: Tab) =>
-    `/invoices/purchases/${invoice.id}?tab=${next}${sp.cur === "base" ? "&cur=base" : ""}`;
+    `/invoices/purchases/${invoice.id}?tab=${next}${sp.cur === "base" ? "&cur=base" : ""}${
+      showRates ? "&rates=1" : ""
+    }`;
 
   // Settled-ness is read off the document-currency figure in both views: it is
   // the same fact either way, and `Decimal.isZero()` beats comparing a float.
@@ -620,34 +647,25 @@ export default async function VendorInvoiceDetailPage({
         </section>
       )}
 
-      {tab === "payments" && invoice.creditNotes.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold">{dict.invoices.creditNote.listTitle}</h2>
-          <ul className="divide-y divide-foreground/5 rounded-lg ring-1 ring-foreground/10">
-            {invoice.creditNotes.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                <Link
-                  href={`/invoices/purchases/${c.id}`}
-                  className="font-mono text-xs hover:underline"
-                >
-                  {c.ref}
-                </Link>
-                <span className="flex items-center gap-3">
-                  {/* Derived, not `c.status` — see the SALE page: a credit note's
-                      stored status never leaves VALIDATED. */}
-                  <StatusBadge
-                    {...paymentDocTone(creditNoteDisplayStatus(c))}
-                    label={dict.purchases.list.status[creditNoteDisplayStatus(c)]}
-                  />
-                  <span className="tabular-nums text-success">
-                    {/* The note's OWN frozen base figure in base view. */}
-                    -{stated(view.showBase ? c.totalBase : c.total)}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {tab === "payments" && (
+        <InvoiceSettlements
+          rows={settlementList}
+          direction="PURCHASE"
+          currency={view.currency}
+          baseCurrency={view.base}
+          showBase={view.showBase}
+          showRates={showRates}
+          settled={settledTotal}
+          remaining={openTotal}
+          ratesToggle={
+            view.crossCurrency && (
+              <SettlementRatesToggle
+                label={dict.invoices.settlement.showRates}
+                checked={showRates}
+              />
+            )
+          }
+        />
       )}
 
       {tab === "landed" && landed && (
@@ -696,22 +714,6 @@ export default async function VendorInvoiceDetailPage({
         </section>
       )}
 
-      {tab === "payments" && invoice.allocations.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold">{t.payments}</h2>
-          <ul className="divide-y divide-foreground/5 rounded-lg ring-1 ring-foreground/10">
-            {invoice.allocations.map((a) => (
-              <li key={a.id} className="flex items-center justify-between px-3 py-2 text-sm">
-                <span className="text-muted-foreground">{dateFmt(a.createdAt)}</span>
-                <span className="tabular-nums text-destructive">
-                  {/* Each allocation's own frozen base amount — never re-converted. */}
-                  −{stated(view.showBase ? a.amountBase : a.amount)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       {/* The vendor's OWN invoice — the scan that belongs beside the
           `vendorRef` transcribed off it. The most-asked-for attachment in the

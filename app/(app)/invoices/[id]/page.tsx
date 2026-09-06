@@ -7,6 +7,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatDate, formatMoney } from "@/lib/format";
 import {
   docDiscountAmountOf,
+  getCreditNoteRefunds,
   getInvoiceDetailById,
   getPaymentAccounts,
   getDailyRates,
@@ -22,6 +23,9 @@ import { parseListParams } from "@/lib/list-params";
 import { searchInvoiceLines } from "@/modules/invoices/line-search";
 import { invoiceLineColumns } from "@/modules/invoices/invoice-line-columns";
 import { creditNoteDisplayStatus } from "@/modules/invoices/credit-note-status";
+import { settlementRows } from "@/modules/invoices/settlements";
+import { InvoiceSettlements } from "@/modules/invoices/components/invoice-settlements";
+import { SettlementRatesToggle } from "@/modules/invoices/components/settlement-rates-toggle";
 import { invoiceMoneyView, wantsBaseView } from "@/modules/invoices/money-view";
 import { getBaseCurrency } from "@/lib/fx";
 import { CurrencyToggle } from "@/components/ui/currency-toggle";
@@ -192,12 +196,35 @@ export default async function InvoiceDetailPage({
   const dateFmt = (d: Date) =>
     formatDate(d, { locale, calendar });
 
+  // Cash handed back against THIS document, when this document is itself a
+  // credit note. Not an allocation and not a relation — see listCreditNoteRefunds.
+  const refunds = isCreditNote ? await getCreditNoteRefunds(invoice.id) : [];
+  const settlements = settlementRows({
+    direction: "SALE",
+    allocations: invoice.allocations,
+    creditNotes: invoice.creditNotes,
+    refunds,
+  });
+  // What the tab foots to, taken from the SAME figures the header states rather
+  // than re-summed off the rows: a draft or cancelled credit note is listed but
+  // does not count against the balance, and summing the table would quietly
+  // include it.
+  const settledTotal = isCreditNote
+    ? Number(headline.refunded)
+    : Number(headline.paid) + Number(headline.credited);
+  const openTotal = isCreditNote
+    ? Number(headline.total) - Number(headline.refunded)
+    : Number(headline.remaining);
+  // The rate/base columns, off by default (`?rates=1`). Only offered on a
+  // document that isn't already in base — there is no second figure to show.
+  const showRates = view.crossCurrency && (Array.isArray(sp.rates) ? sp.rates[0] : sp.rates) === "1";
+
   // The tab bar only exists when there is a second tab to go to, and each tab
   // only when it has something behind it. In practice anyone with
   // `invoices:update` now always sees at least `Items | Documents`, because they
   // can always add a file; a read-only viewer looking at a settlement-free
   // invoice with no files still gets no bar at all.
-  const hasSettlements = invoice.allocations.length > 0 || invoice.creditNotes.length > 0;
+  const hasSettlements = settlements.length > 0;
   const docs = await getAttachmentsTab("Invoice", invoice.id);
   const rawTab = Array.isArray(sp.tab) ? sp.tab[0] : sp.tab;
   const tab: Tab =
@@ -210,7 +237,9 @@ export default async function InvoiceDetailPage({
   // Documents and coming back silently drops the reader out of the base-currency
   // view they had chosen — which matters now that switching tabs is routine.
   const tabHref = (next: Tab) =>
-    `/invoices/${invoice.id}?tab=${next}${sp.cur === "base" ? "&cur=base" : ""}`;
+    `/invoices/${invoice.id}?tab=${next}${sp.cur === "base" ? "&cur=base" : ""}${
+      showRates ? "&rates=1" : ""
+    }`;
 
   // Settled-ness is read off the document-currency figure in both views: it is
   // the same fact either way, and `Decimal.isZero()` beats comparing a float.
@@ -518,53 +547,25 @@ export default async function InvoiceDetailPage({
         />
       )}
 
-      {/* Credit notes raised against this invoice — several is normal when a
-          return arrives in stages. */}
-      {tab === "payments" && invoice.creditNotes.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold">{dict.invoices.creditNote.listTitle}</h2>
-          <ul className="divide-y divide-foreground/5 rounded-lg ring-1 ring-foreground/10">
-            {invoice.creditNotes.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                <Link href={`/invoices/${c.id}`} className="font-mono text-xs hover:underline">
-                  {c.number ?? c.ref}
-                </Link>
-                <span className="flex items-center gap-3">
-                  {/* Derived, not `c.status`: the stored status stays VALIDATED
-                      for the life of a credit note, so the raw value would read
-                      "Unpaid" here even after the refund was handed over. */}
-                  <StatusBadge
-                    {...paymentDocTone(creditNoteDisplayStatus(c))}
-                    label={dict.invoices.list.status[creditNoteDisplayStatus(c)]}
-                  />
-                  <span className="tabular-nums text-destructive">
-                    {/* The note's OWN frozen base figure in base view — it was
-                        raised on its own day, at its own rate. */}
-                    −{stated(view.showBase ? c.totalBase : c.total)}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {tab === "payments" && invoice.allocations.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold">{t.payments}</h2>
-          <ul className="divide-y divide-foreground/5 rounded-lg ring-1 ring-foreground/10">
-            {invoice.allocations.map((a) => (
-              <li key={a.id} className="flex items-center justify-between px-3 py-2 text-sm">
-                <span className="text-muted-foreground">{dateFmt(a.createdAt)}</span>
-                <span className="tabular-nums text-success">
-                  {/* Each allocation's own `amountBase`, frozen at the rate of
-                      the day it was received — never re-converted here. */}
-                  +{stated(view.showBase ? a.amountBase : a.amount)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {tab === "payments" && (
+        <InvoiceSettlements
+          rows={settlements}
+          direction="SALE"
+          currency={view.currency}
+          baseCurrency={view.base}
+          showBase={view.showBase}
+          showRates={showRates}
+          settled={settledTotal}
+          remaining={openTotal}
+          ratesToggle={
+            view.crossCurrency && (
+              <SettlementRatesToggle
+                label={dict.invoices.settlement.showRates}
+                checked={showRates}
+              />
+            )
+          }
+        />
       )}
 
       {/* The customer's stamped copy, and the signed delivery note that came

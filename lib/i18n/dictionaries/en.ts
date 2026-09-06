@@ -2346,6 +2346,33 @@ const en = {
         total: "Line total",
       },
     },
+    // The settlement table on the payments tab, shared by both directions and
+    // by credit notes — every row type that moves a validated document's
+    // balance reads out of this one block.
+    settlement: {
+      title: "Settlements",
+      empty: "Nothing settled yet",
+      kind: {
+        PAYMENT: "Payment",
+        CREDIT_NOTE: "Credit note",
+        REFUND: "Refund",
+      },
+      cols: {
+        date: "Date",
+        type: "Type",
+        reference: "Reference",
+        account: "Account",
+        amount: "Amount",
+        rate: "Rate",
+        base: "In base",
+      },
+      // Off by default: the frozen rate and the base figure are an
+      // FX-reconciliation aid, and two extra number columns on a three-row
+      // table are noise for everyone not doing that job.
+      showRates: "Show rate & base value",
+      settled: "Settled",
+      remaining: "Remaining",
+    },
     invoiceDetail: {
       title: "Invoice",
       customer: "Customer",
@@ -2576,6 +2603,9 @@ const en = {
       noPayments: "No payments recorded yet.",
       paidFrom: "From",
       cashLeg: "Cash",
+      // The row type on the payments table, opposite "Payment": nobody's cash
+      // moved, the vendor settled it and we owe them instead.
+      paidByVendor: "Vendor paid",
       backToInvoice: "Back to the bill",
       totalIsBase: "Totals are in the base currency; each line shows what was quoted.",
       columns: {

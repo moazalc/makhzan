@@ -854,7 +854,23 @@ const invoiceInclude = {
   // partial receipts per order) while the button for it lives on the invoice.
   order: { select: { id: true, ref: true, status: true } },
   delivery: { include: { lines: true } },
-  allocations: true,
+  // The cash leg rides along with every allocation: the settlement table on the
+  // payments tab names the account the money moved through and the voucher it
+  // moved under, and dates the row by `valueDate` — the day the money actually
+  // moved — rather than by when the allocation row was typed.
+  allocations: {
+    include: {
+      cashTxn: {
+        select: {
+          ref: true,
+          externalRef: true,
+          valueDate: true,
+          account: { select: { id: true, name: true, nameEn: true } },
+        },
+      },
+    },
+    orderBy: { createdAt: "asc" },
+  },
   // Credit notes raised against this document, and (when this row IS one) the
   // document it credits — both sides of the link, so a detail page can render
   // whichever it turns out to be.
@@ -872,6 +888,9 @@ const invoiceInclude = {
       // The credit note's own frozen base figure — what the base-currency view
       // of the parent invoice subtracts, rather than re-converting `total`.
       totalBase: true,
+      // The note's own frozen rate, for the settlement table's rate column: it
+      // was raised on its own day, so it is not the parent invoice's rate.
+      exchangeRate: true,
       refundedAmount: true,
       date: true,
     },
@@ -2934,9 +2953,14 @@ export async function getLandedCost(id: string) {
             cashTxn: {
               select: {
                 id: true,
+                // The voucher this went out under, and the bank's or the
+                // cheque's own number — the only handles anyone has on a
+                // payment once the paper leaves the building.
+                ref: true,
+                externalRef: true,
                 valueDate: true,
                 amountDelta: true,
-                account: { select: { id: true, name: true, currency: true } },
+                account: { select: { id: true, name: true, nameEn: true, currency: true } },
               },
             },
             // The other half: a cost the vendor fronted moved onto their آجل
@@ -2998,9 +3022,15 @@ export async function getLandedCost(id: string) {
       date: p.cashTxn?.valueDate ?? p.creditEntry?.valueDate ?? p.createdAt,
       accountId: p.cashTxn?.account.id ?? null,
       accountName: p.cashTxn?.account.name ?? null,
+      accountNameEn: p.cashTxn?.account.nameEn ?? null,
       accountCurrency: p.cashTxn?.account.currency ?? null,
+      /** Voucher and hand-recorded reference. Both null on a vendor row — a
+          credit entry carries no reference of its own. */
+      ref: p.cashTxn?.ref ?? null,
+      externalRef: p.cashTxn?.externalRef ?? null,
       /** What left the account, in the account's currency. Null on a vendor row. */
       cashAmount: p.cashTxn ? decimalToString(p.cashTxn.amountDelta.negated()) : null,
+      vendorId: p.creditEntry?.counterparty.id ?? null,
       vendorName: p.creditEntry?.counterparty.name ?? null,
     })),
   };
@@ -3794,6 +3824,37 @@ async function openCreditOf(
 // outstanding credit on the ledger and the note's unrefunded total. Drives the
 // Refund button's visibility and the dialog's prefilled amount; "0" for anything
 // that can't be refunded (wrong type/status, or the party is square).
+/**
+ * The cash actually handed back against a credit note, for its settlement tab.
+ *
+ * Read off the ledger by `sourceType`/`sourceId` rather than through a relation,
+ * because a refund has none: `refundCreditNote` writes an AccountTransaction and
+ * moves `refundedAmount`, and deliberately creates no PaymentAllocation — a
+ * refund is not an allocation against the note. Which meant, until this tab
+ * existed, that a refund could be recorded and then never seen again on the
+ * document it settled.
+ *
+ * `amountDelta` comes back signed as the ledger stores it (out on a sale, in on
+ * a purchase); the row builder reads the direction off that sign.
+ */
+export async function listCreditNoteRefunds(noteId: string) {
+  await enforce("invoices:read");
+  return prisma.accountTransaction.findMany({
+    where: { sourceType: "CREDIT_NOTE_REFUND", sourceId: noteId },
+    select: {
+      id: true,
+      ref: true,
+      externalRef: true,
+      valueDate: true,
+      amountDelta: true,
+      amountDeltaBase: true,
+      exchangeRate: true,
+      account: { select: { id: true, name: true, nameEn: true } },
+    },
+    orderBy: { valueDate: "asc" },
+  });
+}
+
 export async function getCreditNoteRefundable(id: string): Promise<string> {
   await enforce("invoices:read");
   const note = await prisma.invoice.findUnique({
