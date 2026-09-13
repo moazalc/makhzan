@@ -1,0 +1,12 @@
+# Runs one manual backup for the request the .path unit found.
+[Unit]
+Description=Run a Makhzan backup requested from the app
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/makhzan
+Environment=BACKUP_ROOT=/backups/makhzan
+Environment=BACKUP_REQUESTS_DIR=/opt/makhzan/backup-requests
+ExecStart=/opt/makhzan/deploy/backup-request.sh
+StandardOutput=append:/var/log/makhzan-backup.log
+StandardError=append:/var/log/makhzan-backup.log

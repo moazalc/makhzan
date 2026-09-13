@@ -9,6 +9,7 @@
 #
 #   Docker deployment (default):  ./deploy/backup.sh
 #   Local dev database:           MAKHZAN_BACKUP_MODE=local ./deploy/backup.sh
+#   "Back up now" from the app:   deploy/backup-request.sh (via systemd)
 #
 # Layout under $BACKUP_ROOT — daily dumps, with Sunday/1st-of-month runs
 # hardlinked into weekly/ and monthly/ so retention is a per-directory count
@@ -17,6 +18,13 @@
 #   daily/   makhzan-20260725-020000.dump(+.sha256)   keep 14
 #   weekly/  (hardlink, Sundays)                      keep 8
 #   monthly/ (hardlink, 1st of month)                 keep 12
+#   manual/  "Back up now" from the app               keep 5, never promoted
+#
+# Two status files sit beside the tiers for Settings → Backups in the app
+# (modules/backups/catalog.ts reads them; the app mounts this folder read-only):
+#
+#   running.json   exists only while a run holds the lock
+#   last-run.json  the outcome of the most recent run — success OR failure
 #
 # Every run verifies the dump with `pg_restore --list` before pruning anything.
 # Exits non-zero and logs loudly on any failure: a silent backup failure is
@@ -38,13 +46,70 @@ STORAGE_DIR="${STORAGE_DIR:-$REPO_ROOT/storage}"  # created in spec Phase 4
 KEEP_DAILY="${KEEP_DAILY:-14}"
 KEEP_WEEKLY="${KEEP_WEEKLY:-8}"
 KEEP_MONTHLY="${KEEP_MONTHLY:-12}"
+KEEP_MANUAL="${KEEP_MANUAL:-5}"
 
-STAMP="$(date +%Y%m%d-%H%M%S)"
-DOW="$(date +%u)"   # 1..7, 7 = Sunday
-DOM="$(date +%d)"
+# scheduled = cron: lands in daily/ and is promoted to weekly/monthly.
+# manual    = "Back up now": lands in manual/ and is never promoted, so five
+#             presses in an afternoon cannot age five nightly dumps out of daily/.
+TRIGGER="${MAKHZAN_BACKUP_TRIGGER:-scheduled}"
+REQUESTED_BY="${MAKHZAN_BACKUP_REQUESTED_BY:-}"
+
+# How long a second run waits for the one in progress before giving up.
+LOCK_WAIT="${LOCK_WAIT:-1800}"
+
+# The app container's group (Dockerfile: `addgroup -g 1001 nodejs`). It mounts
+# BACKUP_ROOT read-only to list and download; no other host user may read a dump.
+READER_GID="${BACKUP_READER_GID:-1001}"
+
+HOLDS_LOCK=0
+STARTED_AT="$(date -Is)"
 
 log()  { printf '%s [backup] %s\n' "$(date -Is)" "$*"; }
-fail() { printf '%s [backup] FATAL: %s\n' "$(date -Is)" "$*" >&2; exit 1; }
+fail() {
+  printf '%s [backup] FATAL: %s\n' "$(date -Is)" "$*" >&2
+  # Only the run holding the lock owns the status files. A run that never got
+  # that far must not overwrite what the run in progress is about to report.
+  if [ "$HOLDS_LOCK" = 1 ]; then
+    record_last_run failed "" "" "$*" || true
+  fi
+  exit 1
+}
+
+# --- status files ----------------------------------------------------------
+# A JSON string, or null when empty. Anything shaped like credentials in a URL
+# is scrubbed first: this text ends up on a web page.
+json_str() {
+  [ -n "$1" ] || { printf 'null'; return; }
+  printf '"%s"' "$(printf '%s' "$1" \
+    | sed -e 's#://[^@/[:space:]]*@#://[REDACTED]@#g' -e 's/\\/\\\\/g' -e 's/"/\\"/g' \
+    | tr '\n\r\t' '   ')"
+}
+
+# Written under a temp name and renamed, so the app never reads half a file.
+write_status() {
+  local target="$BACKUP_ROOT/$1"
+  printf '%s\n' "$2" > "$target.tmp"
+  chmod 0644 "$target.tmp"
+  mv -f "$target.tmp" "$target"
+}
+
+# record_last_run <ok|failed> <file> <bytes> <error>
+record_last_run() {
+  write_status last-run.json "$(printf '{"status":"%s","trigger":"%s","requestedBy":%s,"startedAt":"%s","finishedAt":"%s","file":%s,"bytes":%s,"error":%s}' \
+    "$1" "$TRIGGER" "$(json_str "$REQUESTED_BY")" "$STARTED_AT" "$(date -Is)" \
+    "$(json_str "$2")" "${3:-null}" "$(json_str "$4")")"
+}
+
+# Let the app container read the backups, and nobody else. Only meaningful as
+# root (the production cron); a developer's local run skips it.
+share_with_app() {
+  [ "$(id -u)" = 0 ] || return 0
+  chgrp "$READER_GID" "$BACKUP_ROOT" "$BACKUP_ROOT"/{daily,weekly,monthly,manual}
+  chmod 0750 "$BACKUP_ROOT" "$BACKUP_ROOT"/{daily,weekly,monthly,manual}
+  find "$BACKUP_ROOT" -mindepth 2 -maxdepth 2 -type f \
+    \( -name 'makhzan-*' -o -name 'storage-*' \) \
+    -exec chgrp "$READER_GID" {} + -exec chmod 0640 {} +
+}
 
 # DATABASE_URL is a *Prisma* URL and may carry parameters libpq rejects outright
 # ("invalid URI query parameter: schema"). Keep only the query parameters libpq
@@ -70,11 +135,37 @@ sanitize_pg_url() {
 trap 'fail "aborted at line $LINENO (command: ${BASH_COMMAND})"' ERR
 
 # --- preflight -------------------------------------------------------------
-mkdir -p "$BACKUP_ROOT"/{daily,weekly,monthly}
+case "$TRIGGER" in
+  scheduled|manual) ;;
+  *) fail "unknown MAKHZAN_BACKUP_TRIGGER: $TRIGGER (expected scheduled|manual)" ;;
+esac
+
+mkdir -p "$BACKUP_ROOT"/{daily,weekly,monthly,manual}
 
 # Writability is checked explicitly: cron runs as a different user than the one
 # that created the directory more often than anyone expects.
 [ -w "$BACKUP_ROOT/daily" ] || fail "$BACKUP_ROOT/daily is not writable by $(id -un)"
+
+# --- lock ------------------------------------------------------------------
+# One run at a time: the 2 AM cron and a "Back up now" must never interleave
+# their dumps or their prune passes. A second run WAITS rather than failing —
+# whoever pressed the button would rather get their backup late than not at all.
+exec 9>"$BACKUP_ROOT/.lock"
+if ! flock -w "$LOCK_WAIT" 9; then
+  log "another backup still holds the lock after ${LOCK_WAIT}s — giving up"
+  exit 75
+fi
+HOLDS_LOCK=1
+
+# Taken after the lock, so a run that waited is stamped when it actually ran.
+STARTED_AT="$(date -Is)"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+DOW="$(date +%u)"   # 1..7, 7 = Sunday
+DOM="$(date +%d)"
+
+write_status running.json "$(printf '{"trigger":"%s","requestedBy":%s,"startedAt":"%s","pid":%s}' \
+  "$TRIGGER" "$(json_str "$REQUESTED_BY")" "$STARTED_AT" "$$")"
+trap 'rm -f "$BACKUP_ROOT/running.json"' EXIT
 
 case "$MODE" in
   docker)
@@ -111,10 +202,13 @@ esac
 # copied out: a custom-format archive is not reliably verifiable through a pipe
 # (pg_restore wants to seek), and the in-container tools are guaranteed to match
 # the server version.
-DUMP="$BACKUP_ROOT/daily/makhzan-$STAMP.dump"
+TIER_DIR=daily
+if [ "$TRIGGER" = manual ]; then TIER_DIR=manual; fi
+
+DUMP="$BACKUP_ROOT/$TIER_DIR/makhzan-$STAMP.dump"
 PART="$DUMP.part"
 
-log "starting ($MODE mode) → $DUMP"
+log "starting ($MODE mode, $TRIGGER${REQUESTED_BY:+ by $REQUESTED_BY}) → $DUMP"
 
 compose() {
   docker compose --env-file "$ENV_FILE" -f "$REPO_ROOT/docker-compose.yml" "$@"
@@ -153,8 +247,8 @@ log "dump ok — $(numfmt --to=iec "$BYTES" 2>/dev/null || echo "${BYTES}B"), ${
 # --- file storage ----------------------------------------------------------
 # The DB alone is not a full restore once logos/attachments exist (spec §6.3).
 # Skipped silently while the directory doesn't exist yet (pre-Phase 4).
+STORAGE_TAR="$BACKUP_ROOT/$TIER_DIR/storage-$STAMP.tar.gz"
 if [ -d "$STORAGE_DIR" ]; then
-  STORAGE_TAR="$BACKUP_ROOT/daily/storage-$STAMP.tar.gz"
   tar -czf "$STORAGE_TAR.part" -C "$(dirname "$STORAGE_DIR")" "$(basename "$STORAGE_DIR")"
   mv "$STORAGE_TAR.part" "$STORAGE_TAR"
   log "storage archived → $STORAGE_TAR"
@@ -166,7 +260,7 @@ fi
 # Hardlinks: same inode, so a 200 MB dump kept in three tiers costs 200 MB.
 promote() {
   local tier="$1"
-  for f in "$DUMP" "$DUMP.sha256" "$BACKUP_ROOT/daily/storage-$STAMP.tar.gz"; do
+  for f in "$DUMP" "$DUMP.sha256" "$STORAGE_TAR"; do
     [ -f "$f" ] || continue
     ln -f "$f" "$BACKUP_ROOT/$tier/$(basename "$f")" 2>/dev/null \
       || cp "$f" "$BACKUP_ROOT/$tier/$(basename "$f")"   # different filesystem
@@ -174,8 +268,10 @@ promote() {
   log "promoted to $tier"
 }
 
-[ "$DOW" = 7 ]   && promote weekly  || true
-[ "$DOM" = 01 ]  && promote monthly || true
+if [ "$TRIGGER" = scheduled ]; then
+  [ "$DOW" = 7 ]   && promote weekly  || true
+  [ "$DOM" = 01 ]  && promote monthly || true
+fi
 
 # --- prune -----------------------------------------------------------------
 # Only ever prunes AFTER a verified successful dump, so a run of failures can
@@ -206,5 +302,9 @@ prune() {
 prune daily   "$KEEP_DAILY"
 prune weekly  "$KEEP_WEEKLY"
 prune monthly "$KEEP_MONTHLY"
+prune manual  "$KEEP_MANUAL"
+
+share_with_app
+record_last_run ok "$(basename "$DUMP")" "$BYTES" ""
 
 log "done"
