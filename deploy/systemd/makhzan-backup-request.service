@@ -1,12 +1,15 @@
 # Runs one manual backup for the request the .path unit found.
+#
+# A TEMPLATE: deploy/install-backup-watcher.sh fills in the @…@ paths for the
+# checkout it runs from and installs the result. Don't copy this file directly.
 [Unit]
 Description=Run a Makhzan backup requested from the app
 
 [Service]
 Type=oneshot
-WorkingDirectory=/opt/makhzan
-Environment=BACKUP_ROOT=/backups/makhzan
-Environment=BACKUP_REQUESTS_DIR=/opt/makhzan/backup-requests
-ExecStart=/opt/makhzan/deploy/backup-request.sh
+WorkingDirectory=@REPO_ROOT@
+Environment=BACKUP_ROOT=@BACKUP_ROOT@
+Environment=BACKUP_REQUESTS_DIR=@REQUESTS_DIR@
+ExecStart=@REPO_ROOT@/deploy/backup-request.sh
 StandardOutput=append:/var/log/makhzan-backup.log
 StandardError=append:/var/log/makhzan-backup.log

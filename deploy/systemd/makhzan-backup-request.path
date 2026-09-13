@@ -1,10 +1,12 @@
 # Watches for a "Back up now" request dropped by the app.
-# Install: see DEPLOY.md, "Backups folders".
+#
+# A TEMPLATE: deploy/install-backup-watcher.sh fills in the @…@ paths for the
+# checkout it runs from and installs the result. Don't copy this file directly.
 [Unit]
 Description=Watch for a Makhzan "Back up now" request
 
 [Path]
-PathExists=/opt/makhzan/backup-requests/backup-now.json
+PathExists=@REQUESTS_DIR@/backup-now.json
 Unit=makhzan-backup-request.service
 
 [Install]
