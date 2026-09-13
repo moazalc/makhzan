@@ -16,6 +16,7 @@ Day-two operations: backups, restores, migrations, logs, incidents.
 | PostgreSQL database | `pg_dump --format=custom --compress=9 --no-owner` | `$BACKUP_ROOT/{daily,weekly,monthly}/makhzan-<stamp>.dump` |
 | File storage (logos, attachments) | `tar -czf` of `storage/` | `…/storage-<stamp>.tar.gz` |
 | Checksum sidecar | `sha256sum` | `…/makhzan-<stamp>.dump.sha256` |
+| Run status (for the app) | written by `backup.sh` | `$BACKUP_ROOT/last-run.json`, `$BACKUP_ROOT/running.json` (only during a run) |
 
 **Not** backed up (recreate from git/env instead): the container images, `.env.production`
 (**back this up separately and out of band — a database restore is useless without
@@ -32,8 +33,9 @@ Sunday runs and 1st-of-month runs are **hardlinked** into `weekly/` and
 | `daily/` | 14 | every run |
 | `weekly/` | 8 | when the run happens on a Sunday |
 | `monthly/` | 12 | when the run happens on the 1st |
+| `manual/` | 5 | "Back up now" from the app; never promoted |
 
-Override with `KEEP_DAILY` / `KEEP_WEEKLY` / `KEEP_MONTHLY`.
+Override with `KEEP_DAILY` / `KEEP_WEEKLY` / `KEEP_MONTHLY` / `KEEP_MANUAL`.
 
 Pruning only ever happens **after** a dump has been written and verified, so a
 run of consecutive failures can never age out the last good backup.
@@ -58,6 +60,10 @@ Configuration (all optional, shown with defaults):
 | `ENV_FILE` | `<repo>/.env.production` | Where `POSTGRES_USER`/`POSTGRES_DB` are read from |
 | `DB_SERVICE` | `db` | Compose service name of Postgres |
 | `STORAGE_DIR` | `<repo>/storage` | Skipped with a log line if absent (expected before spec Phase 4) |
+| `MAKHZAN_BACKUP_TRIGGER` | `scheduled` | `manual` = lands in `manual/`, no promotion. Set by `backup-request.sh`. |
+| `MAKHZAN_BACKUP_REQUESTED_BY` | *(empty)* | Email shown on the page for a manual run |
+| `LOCK_WAIT` | `1800` | Seconds to wait for a run in progress; exits `75` on timeout without touching status files |
+| `BACKUP_READER_GID` | `1001` | Group that may read backups (the app container). Applied only when run as root. |
 
 **Why the dump runs inside the container:** the in-container `pg_dump` always
 matches the server version. A newer/older host `pg_dump` is the most common
@@ -113,6 +119,32 @@ Read-only by default. Two findings, and they are not the same severity:
 **Run it as part of the drill (§2.2)**, before declaring the restore good. A
 database that came back without its files is a broken financial record, and this
 is the only check that says so.
+
+### 1.7 The Backups page (Settings → Backups)
+
+Visible to users whose role has **`backups:read`**; the seeded Administrator role
+has it after `pnpm db:seed:rbac`. Downloading a backup is **super-admin-only** and
+every download (and every refused attempt) is in the audit log as
+*Backup · Download backup*.
+
+How it works, so you can debug it:
+
+- The app mounts `/backups/makhzan` at `/app/backups` **read-only**. It lists the
+  tiers and reads `last-run.json` / `running.json`. It cannot delete anything.
+- **Back up now** writes `/opt/makhzan/backup-requests/backup-now.json`.
+  `makhzan-backup-request.path` sees it, and `makhzan-backup-request.service`
+  runs `deploy/backup-request.sh`, which deletes the request and runs
+  `backup.sh` as a manual backup. Output goes to `/var/log/makhzan-backup.log`.
+- `backup.sh` holds `$BACKUP_ROOT/.lock` for the whole run, so a manual run and
+  the 2 AM run never overlap; the second one waits.
+
+| Page says | Meaning | Check |
+|---|---|---|
+| Backups aren't connected | The app can't see `/app/backups` | The compose volume, and that `/backups/makhzan` is group 1001 with mode 0750 |
+| Stuck on "Waiting to start…" | Nobody consumed the request | `systemctl status makhzan-backup-request.path`, then `journalctl -u makhzan-backup-request.service` |
+| "This server isn't set up…" | Requests folder missing or not writable | `ls -ld /opt/makhzan/backup-requests` → owner 1001 |
+| The last backup failed | `last-run.json` has `"status":"failed"` | The error is on the page; details in `/var/log/makhzan-backup.log` |
+| No backup in over a day | Newest backup older than 26 h and no failure recorded | The cron line in §1.4 is missing or cron is not running |
 
 ---
 
