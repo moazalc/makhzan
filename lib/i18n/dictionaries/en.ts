@@ -405,6 +405,59 @@ const en = {
       requestId: "Request id",
     },
   },
+  backups: {
+    title: "Backups",
+    subtitle: "Nightly copies of the database and uploaded files.",
+    backUpNow: "Back up now",
+    serverOnly: "Backups are kept on this server only. If the server is lost, so are they.",
+    state: {
+      queued: "Waiting to start…",
+      running: "Backing up…",
+    },
+    outcome: {
+      queued: "Backup requested. It will start in a few seconds.",
+      "already-queued": "A backup is already waiting to start.",
+      running: "A backup is already running.",
+    },
+    errors: {
+      FORBIDDEN: "You don't have permission to start a backup.",
+      REQUESTS_UNAVAILABLE: "This server isn't set up to take backups from the app yet.",
+    },
+    health: {
+      ok: { title: "Backups are up to date", body: "Last backup: {when}." },
+      stale: {
+        title: "No backup in over a day",
+        body: "The last successful backup was {when}. Check the backup job on the server.",
+      },
+      failed: { title: "The last backup failed", body: "{error}" },
+      empty: {
+        title: "No backups yet",
+        body: "The first one appears after the next nightly run, or press Back up now.",
+      },
+      unmounted: {
+        title: "Backups aren't connected",
+        body: "The app can't see the backup folder on this server. See DEPLOY.md, step 2.",
+      },
+    },
+    lastRun: {
+      title: "Last run",
+      result: "Result",
+      finishedAt: "Finished",
+      trigger: "Started by",
+      status: { ok: "Succeeded", failed: "Failed" },
+      triggers: { scheduled: "Nightly schedule", manual: "Back up now" },
+    },
+    table: {
+      title: "Saved backups",
+      takenAt: "Taken",
+      keptAs: "Kept as",
+      database: "Database",
+      files: "Files",
+      checksum: "Checksum",
+      download: "Download",
+    },
+    tiers: { daily: "Daily", weekly: "Weekly", monthly: "Monthly", manual: "Manual" },
+  },
   profile: {
     title: "Profile",
     details: {
