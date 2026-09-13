@@ -24,7 +24,16 @@ function run(script: string, env: Record<string, string>) {
   return new Promise<{ code: number; stderr: string }>((resolve) => {
     execFile(
       script,
-      { env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", ...env } },
+      {
+        // A minimal environment on purpose: the script must work from what the
+        // test passes, not from whatever the developer's shell happens to export.
+        env: {
+          NODE_ENV: "test",
+          PATH: process.env.PATH ?? "",
+          HOME: process.env.HOME ?? "",
+          ...env,
+        },
+      },
       (error, _stdout, stderr) => {
         const code = error ? Number((error as { code?: number }).code ?? 1) : 0;
         resolve({ code, stderr });

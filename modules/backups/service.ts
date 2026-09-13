@@ -130,7 +130,9 @@ export const requestBackupNow = command<Record<string, never>, BackupRequestOutc
       // `wx`: the file's existence IS the queue, so a second press must not
       // overwrite the first — it finds it and says so.
       await writeFile(
-        path.join(backupRequestsDir(), REQUEST_FILE),
+        // turbopackIgnore: the root comes from env at runtime; without this the
+        // build traces the entire project into the standalone output.
+        path.join(/*turbopackIgnore: true*/ backupRequestsDir(), REQUEST_FILE),
         JSON.stringify({ requestedBy: ctx.user.email, requestedAt: new Date().toISOString() }),
         { flag: "wx" },
       );

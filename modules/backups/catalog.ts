@@ -77,7 +77,7 @@ export async function listBackups(root: string): Promise<BackupEntry[]> {
   const byStamp = new Map<string, BackupEntry>();
 
   for (const tier of BACKUP_TIERS) {
-    const dir = path.join(root, tier);
+    const dir = path.join(/*turbopackIgnore: true*/root, tier);
     let names: string[];
     try {
       names = await readdir(dir);
@@ -97,10 +97,10 @@ export async function listBackups(root: string): Promise<BackupEntry[]> {
         continue;
       }
 
-      const dump = await statFile(path.join(dir, name));
+      const dump = await statFile(path.join(/*turbopackIgnore: true*/dir, name));
       if (!dump) continue;
-      const files = await statFile(path.join(dir, partFileName(stamp, "files")));
-      const checksum = await statFile(path.join(dir, `${name}.sha256`));
+      const files = await statFile(path.join(/*turbopackIgnore: true*/dir, partFileName(stamp, "files")));
+      const checksum = await statFile(path.join(/*turbopackIgnore: true*/dir, `${name}.sha256`));
 
       byStamp.set(stamp, {
         stamp,
@@ -130,7 +130,7 @@ export async function findBackupPart(
   const fileName = partFileName(stamp, part);
 
   for (const tier of BACKUP_TIERS) {
-    const full = path.join(root, tier, fileName);
+    const full = path.join(/*turbopackIgnore: true*/root, tier, fileName);
     const info = await statFile(full);
     if (info) return { path: full, size: info.size, fileName };
   }
@@ -157,7 +157,7 @@ function nonEmpty(value: unknown): string | null {
 }
 
 export async function readLastRun(root: string): Promise<LastRun | null> {
-  const raw = await readJson(path.join(root, "last-run.json"));
+  const raw = await readJson(path.join(/*turbopackIgnore: true*/root, "last-run.json"));
   if (!raw) return null;
 
   const startedAt = toDate(raw.startedAt);
@@ -183,11 +183,11 @@ export async function readRunState(
   requestsDir: string,
   now: Date = new Date(),
 ): Promise<RunState> {
-  const running = await readJson(path.join(root, "running.json"));
+  const running = await readJson(path.join(/*turbopackIgnore: true*/root, "running.json"));
   const startedAt = toDate(running?.startedAt);
   if (startedAt && now.getTime() - startedAt.getTime() < RUNNING_STALE_MS) return "running";
 
-  if (await statFile(path.join(requestsDir, REQUEST_FILE))) return "queued";
+  if (await statFile(path.join(/*turbopackIgnore: true*/requestsDir, REQUEST_FILE))) return "queued";
   return "idle";
 }
 
