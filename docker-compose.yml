@@ -48,6 +48,10 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL}
       STORAGE_ROOT: /app/storage
+      # Settings → Backups. The backups are made on the host (deploy/backup.sh),
+      # so both folders come from the host too.
+      BACKUP_ROOT: /app/backups
+      BACKUP_REQUESTS_DIR: /app/backup-requests
     volumes:
       # Uploaded files: logos, stamps, product photos, scanned invoices.
       #
@@ -61,6 +65,13 @@ services:
       # The runner image runs as uid 1001 (see Dockerfile), so the host
       # directory must be owned by it — DEPLOY.md step 2 does this.
       - ./storage:/app/storage
+      # READ-ONLY on purpose: the app lists and downloads backups but can never
+      # delete or overwrite one. Whatever compromises the app must not be able to
+      # take the backups down with the database.
+      - ${MAKHZAN_BACKUP_DIR:-/backups/makhzan}:/app/backups:ro
+      # The one writable backup path. "Back up now" drops a request file here for
+      # deploy/systemd/makhzan-backup-request.path to pick up. Owned by uid 1001.
+      - ./backup-requests:/app/backup-requests
     depends_on:
       db:
         condition: service_healthy

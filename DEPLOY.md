@@ -35,6 +35,31 @@ This directory is **half of your backup**. `deploy/backup.sh` tars it alongside
 the `pg_dump`; restoring the database without it leaves every attachment in the
 app returning "file missing from storage".
 
+### Backups folders
+
+Settings → Backups reads the backup folder **read-only** and drops "Back up now"
+requests into a small folder of its own. Both come from the host:
+
+```bash
+sudo mkdir -p /backups/makhzan /opt/makhzan/backup-requests
+sudo chown 1001:1001 /opt/makhzan/backup-requests
+# The app's group may read backups; no other host user may.
+sudo chgrp 1001 /backups/makhzan && sudo chmod 0750 /backups/makhzan
+```
+
+Then install the watcher that turns a request into a backup:
+
+```bash
+sudo cp deploy/systemd/makhzan-backup-request.path \
+        deploy/systemd/makhzan-backup-request.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now makhzan-backup-request.path
+```
+
+Backups taken before this change are root-only. Run one backup by hand
+(`sudo BACKUP_ROOT=/backups/makhzan ./deploy/backup.sh`) and every existing file
+becomes readable by the app. See docs/runbook.md §1.7.
+
 ## 3. Build and start
 
 ```bash

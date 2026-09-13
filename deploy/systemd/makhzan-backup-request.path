@@ -1,0 +1,11 @@
+# Watches for a "Back up now" request dropped by the app.
+# Install: see DEPLOY.md, "Backups folders".
+[Unit]
+Description=Watch for a Makhzan "Back up now" request
+
+[Path]
+PathExists=/opt/makhzan/backup-requests/backup-now.json
+Unit=makhzan-backup-request.service
+
+[Install]
+WantedBy=multi-user.target

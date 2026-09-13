@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Building2,
+  DatabaseBackup,
   Hash,
   ScrollText,
   Settings,
@@ -127,6 +128,17 @@ export const settingsNav: ModuleNav = {
       icon: ScrollText,
       href: "/settings/audit",
       permission: "audit:read",
+      section: SYSTEM,
+    },
+    {
+      label: { en: "Backups", ar: "النسخ الاحتياطية" },
+      description: {
+        en: "Nightly backups, their status, and a backup on demand.",
+        ar: "النسخ الليلية وحالتها ونسخة عند الطلب.",
+      },
+      icon: DatabaseBackup,
+      href: "/settings/backups",
+      permission: "backups:read",
       section: SYSTEM,
     },
   ],

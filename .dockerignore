@@ -19,6 +19,9 @@ next-env.d.ts
 
 # project-local artifacts not needed in the image
 storage
+# Local backups: without these a developer's dumps would be baked into the image.
+backups
+backup-requests
 graphify-out
 docs
 coverage

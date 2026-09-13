@@ -57,3 +57,7 @@ CLAUDE.md
 
 # Throwaway upload root for the test suite (tests/env.ts).
 tests/.tmp-storage
+
+# Local backups made with deploy/backup.sh (MAKHZAN_BACKUP_MODE=local).
+/backups
+/backup-requests
