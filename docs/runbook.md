@@ -131,7 +131,7 @@ How it works, so you can debug it:
 
 - The app mounts `/backups/makhzan` at `/app/backups` **read-only**. It lists the
   tiers and reads `last-run.json` / `running.json`. It cannot delete anything.
-- **Back up now** writes `/opt/makhzan/backup-requests/backup-now.json`.
+- **Back up now** writes `<checkout>/backup-requests/backup-now.json`.
   `makhzan-backup-request.path` sees it, and `makhzan-backup-request.service`
   runs `deploy/backup-request.sh`, which deletes the request and runs
   `backup.sh` as a manual backup. Output goes to `/var/log/makhzan-backup.log`.
@@ -142,7 +142,7 @@ How it works, so you can debug it:
 |---|---|---|
 | Backups aren't connected | The app can't see `/app/backups` | The compose volume, and that `/backups/makhzan` is group 1001 with mode 0750 |
 | Stuck on "Waiting to start…" | Nobody consumed the request | `systemctl status makhzan-backup-request.path`, then `journalctl -u makhzan-backup-request.service` |
-| "This server isn't set up…" | Requests folder missing or not writable | `ls -ld /opt/makhzan/backup-requests` → owner 1001 |
+| "This server isn't set up…" | Requests folder missing or not writable | `ls -ld <checkout>/backup-requests` → owner 1001 |
 | The last backup failed | `last-run.json` has `"status":"failed"` | The error is on the page; details in `/var/log/makhzan-backup.log` |
 | No backup in over a day | Newest backup older than 26 h and no failure recorded | The cron line in §1.4 is missing or cron is not running |
 
