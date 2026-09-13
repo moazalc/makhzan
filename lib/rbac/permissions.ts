@@ -75,6 +75,12 @@ export const PERMISSIONS = {
   // everyone else, so it starts super-admin-only (isSuperAdmin bypasses) and is
   // handed out deliberately.
   "audit:read": "View the audit log",
+  // Sees every backup's date, size and status, and can press "Back up now" —
+  // which only ever ADDS a copy. Downloading a backup is deliberately not a key
+  // at all: a dump is the entire database, so it stays super-admin-only
+  // (modules/backups/service.ts). Like audit:read, no seeded role but the
+  // Administrator gets this.
+  "backups:read": "View backups and start a backup now",
 
   // Reports (Phase 7). Split by SUBJECT rather than a single `reports:read`,
   // because reports read across module boundaries: one key would let anyone who

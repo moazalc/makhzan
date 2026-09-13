@@ -128,6 +128,13 @@ export const AUDIT_ACTIONS = {
   "auth.password.reset": { en: "Password reset", ar: "استعادة كلمة المرور" },
   "auth.session.revoke": { en: "Session revoked", ar: "إلغاء جلسة" },
 
+  // "Back up now" and a download. The download is the one that matters: a dump
+  // is the whole company's books leaving the server, and who took one is
+  // exactly what an owner will ask later. Scheduled runs are not audited — they
+  // have no actor, and Settings → Backups already shows every one of them.
+  "backup.request": { en: "Back up now", ar: "نسخ احتياطي الآن" },
+  "backup.download": { en: "Download backup", ar: "تنزيل نسخة احتياطية" },
+
   "export.run": { en: "Export", ar: "تصدير" },
   "import.run": { en: "Import", ar: "استيراد" },
 } as const satisfies Record<string, Label>;
@@ -169,6 +176,7 @@ export const AUDIT_MODULE_LABELS: Record<string, Label> = {
   sequence: { en: "Document numbering", ar: "ترقيم المستندات" },
   profile: { en: "Profile", ar: "الملف الشخصي" },
   auth: { en: "Authentication", ar: "الدخول" },
+  backup: { en: "Backup", ar: "نسخة احتياطية" },
   export: { en: "Export", ar: "تصدير" },
   import: { en: "Import", ar: "استيراد" },
 };
