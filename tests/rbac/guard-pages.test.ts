@@ -25,6 +25,7 @@ const PRINT_DIR = path.resolve(import.meta.dirname, "../../app/(print)");
 const EXEMPT = new Set([
   "page.tsx", // the dashboard — its widgets gate themselves per permission
   "profile/page.tsx", // your own account
+  "whats-new/page.tsx", // app updates; every item is filtered to what you may open
   "settings/page.tsx", // the hub; each card is permission-filtered in place
   // The Documents list. `guardPage` takes permission keys and this page has
   // none to give: an attachment borrows the permission of the record it hangs

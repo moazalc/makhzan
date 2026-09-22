@@ -260,6 +260,20 @@ export function PreferencesForm({
           {t.fields.lowStockAlertEnabled}
         </Label>
         <Field
+          id="defaultPaymentTermsDays"
+          label={t.fields.defaultPaymentTermsDays}
+          hint={t.fields.defaultPaymentTermsDaysHint}
+          error={err("defaultPaymentTermsDays")}
+        >
+          <Input
+            id="defaultPaymentTermsDays"
+            name="defaultPaymentTermsDays"
+            inputMode="numeric"
+            defaultValue={String(initial.defaultPaymentTermsDays)}
+            disabled={!canManage}
+          />
+        </Field>
+        <Field
           id="overdueInvoiceAlertDays"
           label={t.fields.overdueInvoiceAlertDays}
           error={err("overdueInvoiceAlertDays")}

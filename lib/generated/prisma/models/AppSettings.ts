@@ -33,6 +33,7 @@ export type AppSettingsAvgAggregateOutputType = {
   defaultRetailMarginPct: runtime.Decimal | null
   defaultPaymentTermDays: number | null
   overdueInvoiceAlertDays: number | null
+  defaultPaymentTermsDays: number | null
   loanDueAlertDays: number | null
   auditRetentionMonths: number | null
 }
@@ -44,6 +45,7 @@ export type AppSettingsSumAggregateOutputType = {
   defaultRetailMarginPct: runtime.Decimal | null
   defaultPaymentTermDays: number | null
   overdueInvoiceAlertDays: number | null
+  defaultPaymentTermsDays: number | null
   loanDueAlertDays: number | null
   auditRetentionMonths: number | null
 }
@@ -65,6 +67,7 @@ export type AppSettingsMinAggregateOutputType = {
   allowOverdraft: boolean | null
   lowStockAlertEnabled: boolean | null
   overdueInvoiceAlertDays: number | null
+  defaultPaymentTermsDays: number | null
   loanDueAlertDays: number | null
   useCompanyBranding: boolean | null
   defaultLocale: string | null
@@ -96,6 +99,7 @@ export type AppSettingsMaxAggregateOutputType = {
   allowOverdraft: boolean | null
   lowStockAlertEnabled: boolean | null
   overdueInvoiceAlertDays: number | null
+  defaultPaymentTermsDays: number | null
   loanDueAlertDays: number | null
   useCompanyBranding: boolean | null
   defaultLocale: string | null
@@ -127,6 +131,7 @@ export type AppSettingsCountAggregateOutputType = {
   allowOverdraft: number
   lowStockAlertEnabled: number
   overdueInvoiceAlertDays: number
+  defaultPaymentTermsDays: number
   loanDueAlertDays: number
   useCompanyBranding: number
   defaultLocale: number
@@ -150,6 +155,7 @@ export type AppSettingsAvgAggregateInputType = {
   defaultRetailMarginPct?: true
   defaultPaymentTermDays?: true
   overdueInvoiceAlertDays?: true
+  defaultPaymentTermsDays?: true
   loanDueAlertDays?: true
   auditRetentionMonths?: true
 }
@@ -161,6 +167,7 @@ export type AppSettingsSumAggregateInputType = {
   defaultRetailMarginPct?: true
   defaultPaymentTermDays?: true
   overdueInvoiceAlertDays?: true
+  defaultPaymentTermsDays?: true
   loanDueAlertDays?: true
   auditRetentionMonths?: true
 }
@@ -182,6 +189,7 @@ export type AppSettingsMinAggregateInputType = {
   allowOverdraft?: true
   lowStockAlertEnabled?: true
   overdueInvoiceAlertDays?: true
+  defaultPaymentTermsDays?: true
   loanDueAlertDays?: true
   useCompanyBranding?: true
   defaultLocale?: true
@@ -213,6 +221,7 @@ export type AppSettingsMaxAggregateInputType = {
   allowOverdraft?: true
   lowStockAlertEnabled?: true
   overdueInvoiceAlertDays?: true
+  defaultPaymentTermsDays?: true
   loanDueAlertDays?: true
   useCompanyBranding?: true
   defaultLocale?: true
@@ -244,6 +253,7 @@ export type AppSettingsCountAggregateInputType = {
   allowOverdraft?: true
   lowStockAlertEnabled?: true
   overdueInvoiceAlertDays?: true
+  defaultPaymentTermsDays?: true
   loanDueAlertDays?: true
   useCompanyBranding?: true
   defaultLocale?: true
@@ -362,6 +372,7 @@ export type AppSettingsGroupByOutputType = {
   allowOverdraft: boolean
   lowStockAlertEnabled: boolean
   overdueInvoiceAlertDays: number
+  defaultPaymentTermsDays: number
   loanDueAlertDays: number
   useCompanyBranding: boolean
   defaultLocale: string
@@ -416,6 +427,7 @@ export type AppSettingsWhereInput = {
   allowOverdraft?: Prisma.BoolFilter<"AppSettings"> | boolean
   lowStockAlertEnabled?: Prisma.BoolFilter<"AppSettings"> | boolean
   overdueInvoiceAlertDays?: Prisma.IntFilter<"AppSettings"> | number
+  defaultPaymentTermsDays?: Prisma.IntFilter<"AppSettings"> | number
   loanDueAlertDays?: Prisma.IntFilter<"AppSettings"> | number
   useCompanyBranding?: Prisma.BoolFilter<"AppSettings"> | boolean
   defaultLocale?: Prisma.StringFilter<"AppSettings"> | string
@@ -447,6 +459,7 @@ export type AppSettingsOrderByWithRelationInput = {
   allowOverdraft?: Prisma.SortOrder
   lowStockAlertEnabled?: Prisma.SortOrder
   overdueInvoiceAlertDays?: Prisma.SortOrder
+  defaultPaymentTermsDays?: Prisma.SortOrder
   loanDueAlertDays?: Prisma.SortOrder
   useCompanyBranding?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
@@ -481,6 +494,7 @@ export type AppSettingsWhereUniqueInput = Prisma.AtLeast<{
   allowOverdraft?: Prisma.BoolFilter<"AppSettings"> | boolean
   lowStockAlertEnabled?: Prisma.BoolFilter<"AppSettings"> | boolean
   overdueInvoiceAlertDays?: Prisma.IntFilter<"AppSettings"> | number
+  defaultPaymentTermsDays?: Prisma.IntFilter<"AppSettings"> | number
   loanDueAlertDays?: Prisma.IntFilter<"AppSettings"> | number
   useCompanyBranding?: Prisma.BoolFilter<"AppSettings"> | boolean
   defaultLocale?: Prisma.StringFilter<"AppSettings"> | string
@@ -512,6 +526,7 @@ export type AppSettingsOrderByWithAggregationInput = {
   allowOverdraft?: Prisma.SortOrder
   lowStockAlertEnabled?: Prisma.SortOrder
   overdueInvoiceAlertDays?: Prisma.SortOrder
+  defaultPaymentTermsDays?: Prisma.SortOrder
   loanDueAlertDays?: Prisma.SortOrder
   useCompanyBranding?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
@@ -551,6 +566,7 @@ export type AppSettingsScalarWhereWithAggregatesInput = {
   allowOverdraft?: Prisma.BoolWithAggregatesFilter<"AppSettings"> | boolean
   lowStockAlertEnabled?: Prisma.BoolWithAggregatesFilter<"AppSettings"> | boolean
   overdueInvoiceAlertDays?: Prisma.IntWithAggregatesFilter<"AppSettings"> | number
+  defaultPaymentTermsDays?: Prisma.IntWithAggregatesFilter<"AppSettings"> | number
   loanDueAlertDays?: Prisma.IntWithAggregatesFilter<"AppSettings"> | number
   useCompanyBranding?: Prisma.BoolWithAggregatesFilter<"AppSettings"> | boolean
   defaultLocale?: Prisma.StringWithAggregatesFilter<"AppSettings"> | string
@@ -582,6 +598,7 @@ export type AppSettingsCreateInput = {
   allowOverdraft?: boolean
   lowStockAlertEnabled?: boolean
   overdueInvoiceAlertDays?: number
+  defaultPaymentTermsDays?: number
   loanDueAlertDays?: number
   useCompanyBranding?: boolean
   defaultLocale?: string
@@ -613,6 +630,7 @@ export type AppSettingsUncheckedCreateInput = {
   allowOverdraft?: boolean
   lowStockAlertEnabled?: boolean
   overdueInvoiceAlertDays?: number
+  defaultPaymentTermsDays?: number
   loanDueAlertDays?: number
   useCompanyBranding?: boolean
   defaultLocale?: string
@@ -644,6 +662,7 @@ export type AppSettingsUpdateInput = {
   allowOverdraft?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lowStockAlertEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   overdueInvoiceAlertDays?: Prisma.IntFieldUpdateOperationsInput | number
+  defaultPaymentTermsDays?: Prisma.IntFieldUpdateOperationsInput | number
   loanDueAlertDays?: Prisma.IntFieldUpdateOperationsInput | number
   useCompanyBranding?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultLocale?: Prisma.StringFieldUpdateOperationsInput | string
@@ -675,6 +694,7 @@ export type AppSettingsUncheckedUpdateInput = {
   allowOverdraft?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lowStockAlertEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   overdueInvoiceAlertDays?: Prisma.IntFieldUpdateOperationsInput | number
+  defaultPaymentTermsDays?: Prisma.IntFieldUpdateOperationsInput | number
   loanDueAlertDays?: Prisma.IntFieldUpdateOperationsInput | number
   useCompanyBranding?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultLocale?: Prisma.StringFieldUpdateOperationsInput | string
@@ -706,6 +726,7 @@ export type AppSettingsCreateManyInput = {
   allowOverdraft?: boolean
   lowStockAlertEnabled?: boolean
   overdueInvoiceAlertDays?: number
+  defaultPaymentTermsDays?: number
   loanDueAlertDays?: number
   useCompanyBranding?: boolean
   defaultLocale?: string
@@ -737,6 +758,7 @@ export type AppSettingsUpdateManyMutationInput = {
   allowOverdraft?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lowStockAlertEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   overdueInvoiceAlertDays?: Prisma.IntFieldUpdateOperationsInput | number
+  defaultPaymentTermsDays?: Prisma.IntFieldUpdateOperationsInput | number
   loanDueAlertDays?: Prisma.IntFieldUpdateOperationsInput | number
   useCompanyBranding?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultLocale?: Prisma.StringFieldUpdateOperationsInput | string
@@ -768,6 +790,7 @@ export type AppSettingsUncheckedUpdateManyInput = {
   allowOverdraft?: Prisma.BoolFieldUpdateOperationsInput | boolean
   lowStockAlertEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   overdueInvoiceAlertDays?: Prisma.IntFieldUpdateOperationsInput | number
+  defaultPaymentTermsDays?: Prisma.IntFieldUpdateOperationsInput | number
   loanDueAlertDays?: Prisma.IntFieldUpdateOperationsInput | number
   useCompanyBranding?: Prisma.BoolFieldUpdateOperationsInput | boolean
   defaultLocale?: Prisma.StringFieldUpdateOperationsInput | string
@@ -799,6 +822,7 @@ export type AppSettingsCountOrderByAggregateInput = {
   allowOverdraft?: Prisma.SortOrder
   lowStockAlertEnabled?: Prisma.SortOrder
   overdueInvoiceAlertDays?: Prisma.SortOrder
+  defaultPaymentTermsDays?: Prisma.SortOrder
   loanDueAlertDays?: Prisma.SortOrder
   useCompanyBranding?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
@@ -820,6 +844,7 @@ export type AppSettingsAvgOrderByAggregateInput = {
   defaultRetailMarginPct?: Prisma.SortOrder
   defaultPaymentTermDays?: Prisma.SortOrder
   overdueInvoiceAlertDays?: Prisma.SortOrder
+  defaultPaymentTermsDays?: Prisma.SortOrder
   loanDueAlertDays?: Prisma.SortOrder
   auditRetentionMonths?: Prisma.SortOrder
 }
@@ -841,6 +866,7 @@ export type AppSettingsMaxOrderByAggregateInput = {
   allowOverdraft?: Prisma.SortOrder
   lowStockAlertEnabled?: Prisma.SortOrder
   overdueInvoiceAlertDays?: Prisma.SortOrder
+  defaultPaymentTermsDays?: Prisma.SortOrder
   loanDueAlertDays?: Prisma.SortOrder
   useCompanyBranding?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
@@ -872,6 +898,7 @@ export type AppSettingsMinOrderByAggregateInput = {
   allowOverdraft?: Prisma.SortOrder
   lowStockAlertEnabled?: Prisma.SortOrder
   overdueInvoiceAlertDays?: Prisma.SortOrder
+  defaultPaymentTermsDays?: Prisma.SortOrder
   loanDueAlertDays?: Prisma.SortOrder
   useCompanyBranding?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
@@ -893,6 +920,7 @@ export type AppSettingsSumOrderByAggregateInput = {
   defaultRetailMarginPct?: Prisma.SortOrder
   defaultPaymentTermDays?: Prisma.SortOrder
   overdueInvoiceAlertDays?: Prisma.SortOrder
+  defaultPaymentTermsDays?: Prisma.SortOrder
   loanDueAlertDays?: Prisma.SortOrder
   auditRetentionMonths?: Prisma.SortOrder
 }
@@ -916,6 +944,7 @@ export type AppSettingsSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   allowOverdraft?: boolean
   lowStockAlertEnabled?: boolean
   overdueInvoiceAlertDays?: boolean
+  defaultPaymentTermsDays?: boolean
   loanDueAlertDays?: boolean
   useCompanyBranding?: boolean
   defaultLocale?: boolean
@@ -947,6 +976,7 @@ export type AppSettingsSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   allowOverdraft?: boolean
   lowStockAlertEnabled?: boolean
   overdueInvoiceAlertDays?: boolean
+  defaultPaymentTermsDays?: boolean
   loanDueAlertDays?: boolean
   useCompanyBranding?: boolean
   defaultLocale?: boolean
@@ -978,6 +1008,7 @@ export type AppSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   allowOverdraft?: boolean
   lowStockAlertEnabled?: boolean
   overdueInvoiceAlertDays?: boolean
+  defaultPaymentTermsDays?: boolean
   loanDueAlertDays?: boolean
   useCompanyBranding?: boolean
   defaultLocale?: boolean
@@ -1009,6 +1040,7 @@ export type AppSettingsSelectScalar = {
   allowOverdraft?: boolean
   lowStockAlertEnabled?: boolean
   overdueInvoiceAlertDays?: boolean
+  defaultPaymentTermsDays?: boolean
   loanDueAlertDays?: boolean
   useCompanyBranding?: boolean
   defaultLocale?: boolean
@@ -1023,7 +1055,7 @@ export type AppSettingsSelectScalar = {
   updatedAt?: boolean
 }
 
-export type AppSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseCurrency" | "fiscalYearStartMonth" | "timezone" | "defaultTaxRate" | "defaultBulkMarginPct" | "defaultRetailMarginPct" | "defaultPaymentTermDays" | "invoiceFooterAr" | "invoiceFooterEn" | "showTaxColumn" | "documentPaperSize" | "allowNegativeStock" | "allowOverdraft" | "lowStockAlertEnabled" | "overdueInvoiceAlertDays" | "loanDueAlertDays" | "useCompanyBranding" | "defaultLocale" | "defaultTheme" | "defaultCalendar" | "documentCalendar" | "mailEnabled" | "mailFromName" | "mailFromEmail" | "auditRetentionMonths" | "createdAt" | "updatedAt", ExtArgs["result"]["appSettings"]>
+export type AppSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseCurrency" | "fiscalYearStartMonth" | "timezone" | "defaultTaxRate" | "defaultBulkMarginPct" | "defaultRetailMarginPct" | "defaultPaymentTermDays" | "invoiceFooterAr" | "invoiceFooterEn" | "showTaxColumn" | "documentPaperSize" | "allowNegativeStock" | "allowOverdraft" | "lowStockAlertEnabled" | "overdueInvoiceAlertDays" | "defaultPaymentTermsDays" | "loanDueAlertDays" | "useCompanyBranding" | "defaultLocale" | "defaultTheme" | "defaultCalendar" | "documentCalendar" | "mailEnabled" | "mailFromName" | "mailFromEmail" | "auditRetentionMonths" | "createdAt" | "updatedAt", ExtArgs["result"]["appSettings"]>
 
 export type $AppSettingsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "AppSettings"
@@ -1045,6 +1077,7 @@ export type $AppSettingsPayload<ExtArgs extends runtime.Types.Extensions.Interna
     allowOverdraft: boolean
     lowStockAlertEnabled: boolean
     overdueInvoiceAlertDays: number
+    defaultPaymentTermsDays: number
     loanDueAlertDays: number
     useCompanyBranding: boolean
     defaultLocale: string
@@ -1496,6 +1529,7 @@ export interface AppSettingsFieldRefs {
   readonly allowOverdraft: Prisma.FieldRef<"AppSettings", 'Boolean'>
   readonly lowStockAlertEnabled: Prisma.FieldRef<"AppSettings", 'Boolean'>
   readonly overdueInvoiceAlertDays: Prisma.FieldRef<"AppSettings", 'Int'>
+  readonly defaultPaymentTermsDays: Prisma.FieldRef<"AppSettings", 'Int'>
   readonly loanDueAlertDays: Prisma.FieldRef<"AppSettings", 'Int'>
   readonly useCompanyBranding: Prisma.FieldRef<"AppSettings", 'Boolean'>
   readonly defaultLocale: Prisma.FieldRef<"AppSettings", 'String'>

@@ -30,6 +30,7 @@ import {
   cancelOrder,
   createInvoiceFromOrder,
   validateInvoice,
+  setInvoiceDueDate,
   sellAtCounter,
   refundAtCounter,
   deliverInvoice,
@@ -252,6 +253,29 @@ export async function createInvoiceFromOrderAction(orderId: string): Promise<voi
 }
 
 // --- Invoice validation -----------------------------------------------------
+
+/** The invoice page's due-date dialog. An empty date clears it. */
+export async function setDueDateAction(
+  id: string,
+  _prev: { error?: string; ok?: boolean },
+  formData: FormData,
+): Promise<{ error?: string; ok?: boolean }> {
+  const raw = String(formData.get("dueDate") ?? "").trim();
+  const date = raw ? new Date(`${raw}T12:00:00.000Z`) : null;
+  if (date && Number.isNaN(date.getTime())) return { error: "INVALID_DATE" };
+  try {
+    await setInvoiceDueDate(id, date);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return { error: "FORBIDDEN" };
+    if (error instanceof InvoiceError) return { error: error.code };
+    throw error;
+  }
+  revalidatePath(`/invoices/${id}`);
+  revalidatePath(`/invoices/purchases/${id}`);
+  revalidatePath("/invoices");
+  revalidatePath("/invoices/purchases");
+  return { ok: true };
+}
 
 export async function validateInvoiceAction(id: string): Promise<void> {
   await validateInvoice(id);

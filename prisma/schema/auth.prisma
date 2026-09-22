@@ -16,6 +16,11 @@ model User {
   /// holding both is a bug waiting for the day someone enables Google sign-in.
   imagePath String?
 
+  /// The newest entry of lib/releases.ts this person has seen — opened the
+  /// What's new page, or dismissed its toast. Null: none yet. An id rather
+  /// than a date because the list lives in the code, not in a table.
+  lastSeenReleaseId String?
+
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   sessions      Session[]

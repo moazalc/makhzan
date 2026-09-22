@@ -8,7 +8,10 @@ import { cn } from "@/lib/utils";
 // code, without a hook:
 //   import { toast } from "@/components/ui/toast";
 //   toast.success("Saved");
-export const toastManager = Toast.createToastManager();
+export const toastManager = Toast.createToastManager<ToastData>();
+
+/** Extra per-toast options — see ToastList. */
+export type ToastData = { closeLabel?: string };
 
 export const toast = {
   success: (title: string, description?: string) =>
@@ -25,7 +28,9 @@ export function Toaster({ children }: { children: React.ReactNode }) {
     <Toast.Provider toastManager={toastManager}>
       {children}
       <Toast.Portal>
-        <Toast.Viewport className="fixed bottom-4 end-4 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 outline-none">
+        {/* Top centre: where the eye already is, and clear of the phone tab bar.
+            `left-1/2` + translate is direction-neutral, so it centres in RTL too. */}
+        <Toast.Viewport className="fixed top-4 left-1/2 z-50 flex w-96 max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col gap-2 outline-none">
           <ToastList />
         </Toast.Viewport>
       </Toast.Portal>
@@ -34,7 +39,7 @@ export function Toaster({ children }: { children: React.ReactNode }) {
 }
 
 function ToastList() {
-  const { toasts } = Toast.useToastManager();
+  const { toasts } = Toast.useToastManager<ToastData>();
   return toasts.map((item) => (
     <Toast.Root
       key={item.id}
@@ -48,6 +53,21 @@ function ToastList() {
     >
       <Toast.Title className="text-sm font-medium" />
       <Toast.Description className="text-sm text-muted-foreground" />
+      {/* Buttons, for a toast that asks for a choice rather than reporting one
+          (What's new). `actionProps` renders the main one; `data.closeLabel` a
+          plain-words close beside it, for people who would not read an ✕. */}
+      {(item.actionProps || item.data?.closeLabel) && (
+        <div className="mt-3 flex gap-2">
+          {item.actionProps && (
+            <Toast.Action className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90" />
+          )}
+          {item.data?.closeLabel && (
+            <Toast.Close className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
+              {item.data.closeLabel}
+            </Toast.Close>
+          )}
+        </div>
+      )}
       <Toast.Close
         aria-label="Close"
         className="absolute end-2 top-2 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"

@@ -6,6 +6,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { StaticTable, StaticTableFootCell } from "@/components/data-table/static-table";
+import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { getSettings } from "@/modules/settings/service";
 import { getReport } from "@/modules/reports/registry";
 import { parseReportParams } from "@/modules/reports/engine";
@@ -23,7 +24,7 @@ import { runExpenseSummary } from "@/modules/banking/reports";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import type { CellContext, Column } from "@/components/data-table/types";
-import type { AnyReport, ReportParams, ReportResult } from "@/modules/reports/types";
+import type { ReportParams, ReportResult } from "@/modules/reports/types";
 
 // ---------------------------------------------------------------------------
 // ONE page that renders any report in the registry.
@@ -86,8 +87,33 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
   // A comparison adds one change column per measure the report already declares
   // as headline — so a new measure cannot appear on the chart and go missing
   // from the comparison.
+  // The drill-down lives on the row itself: its first cell links into the
+  // existing list with the filters applied. It used to be a "Details:" row of
+  // chips under the table, for the first ten rows only.
+  const own = report.columns(parsed);
+  const drill = report.drillTo
+    ? (row: unknown) => report.drillTo!(row, parsed as ReportParams<unknown>)
+    : null;
+  const [lead, ...rest] = own;
+  const linkedLead: Column<unknown> | undefined =
+    lead && drill
+      ? {
+          ...lead,
+          cell: (row, cellCtx) => {
+            const href = drill(row);
+            const body = lead.cell(row, cellCtx);
+            return href ? (
+              <Link href={href} className="font-medium hover:underline">
+                {body}
+              </Link>
+            ) : (
+              body
+            );
+          },
+        }
+      : lead;
   const columns: Column<unknown>[] = [
-    ...report.columns(parsed),
+    ...(linkedLead ? [linkedLead, ...rest] : []),
     ...(result.previous
       ? comparisonColumns(
           report,
@@ -146,6 +172,24 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
         locale={locale}
       />
 
+      {/* The period's totals, read before the chart — the figure most people
+          open a report for sat on the last line of the table. Only the
+          report's own measures; the comparison's change columns stay below. */}
+      {result.totals != null && (
+        <SummaryStrip>
+          {rest
+            .filter((column) => column.align === "end")
+            .slice(0, 4)
+            .map((column) => (
+              <SummaryItem
+                key={column.id}
+                label={column.header[locale]}
+                value={column.cell(result.totals, ctx)}
+              />
+            ))}
+        </SummaryStrip>
+      )}
+
       {result.asides?.map((aside) => (
         <Aside
           key={aside.label.en}
@@ -194,7 +238,6 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
         />
       )}
 
-      <DrillHint report={report} params={parsed} result={result} locale={locale} />
     </Page>
   );
 }
@@ -231,52 +274,6 @@ function Aside({
           </div>
         ))}
       </dl>
-    </div>
-  );
-}
-
-/**
- * The drill-down, offered as links under the table.
- *
- * Into the EXISTING list page with filters pre-applied — never a detail view of
- * this module's own. "Which invoices make up this customer's 40,000?" is
- * answered by /invoices, which already paginates, already exports and already
- * knows what an invoice looks like.
- */
-function DrillHint({
-  report,
-  params,
-  result,
-  locale,
-}: {
-  report: AnyReport;
-  params: ReportParams<unknown>;
-  result: ReportResult<unknown>;
-  locale: "en" | "ar";
-}) {
-  if (!report.drillTo || result.rows.length === 0) return null;
-
-  const links = result.rows
-    .slice(0, 10)
-    .map((row) => ({ row, href: report.drillTo!(row, params) }))
-    .filter((entry): entry is { row: unknown; href: string } => !!entry.href);
-
-  if (links.length === 0) return null;
-
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-muted-foreground">
-        {locale === "ar" ? "التفاصيل:" : "Details:"}
-      </span>
-      {links.map(({ row, href }) => (
-        <Link
-          key={href}
-          href={href}
-          className="rounded-md border px-2 py-1 text-xs hover:bg-accent"
-        >
-          {report.rowLabel?.(row) ?? ""}
-        </Link>
-      ))}
     </div>
   );
 }

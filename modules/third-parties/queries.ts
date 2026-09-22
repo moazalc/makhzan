@@ -4,6 +4,8 @@ import {
   getThirdParty,
   getThirdPartyStats,
   getRecentThirdParties,
+  countThirdPartyViews,
+  listPartyFigures,
   type ListThirdPartiesParams,
 } from "./service";
 import {
@@ -19,6 +21,16 @@ import { getPartyDiscounts, type PartyDiscountsParams } from "./discounts";
 
 export function getThirdParties(params: ListThirdPartiesParams) {
   return listThirdParties(params);
+}
+
+/** Counts beside the address book's chips. */
+export function getThirdPartyViewCounts(params: Pick<ListThirdPartiesParams, "type" | "status">) {
+  return countThirdPartyViews(params);
+}
+
+/** Balances, late invoices and last invoice for the rows on screen. */
+export function getPartyFigures(ids: string[], access: { balances: boolean; invoices: boolean }) {
+  return listPartyFigures(ids, access);
 }
 
 export function getThirdPartyById(id: string) {

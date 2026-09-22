@@ -30,10 +30,13 @@ export type AccountOption = {
 export function TransferForm({
   accounts,
   dailyRates,
+  initialFromId,
 }: {
   accounts: AccountOption[];
   /** Today's rate per currency code, for prefilling. Null where none is on file. */
   dailyRates: Record<string, string | null>;
+  /** The account the transfer leaves from, when opened from that account's page. */
+  initialFromId?: string;
 }) {
   const dict = useDict();
   const t = dict.banking;
@@ -42,8 +45,11 @@ export function TransferForm({
     {},
   );
 
-  const [fromId, setFromId] = useState(accounts[0]?.id ?? "");
-  const [toId, setToId] = useState(accounts[1]?.id ?? accounts[0]?.id ?? "");
+  const initialFrom = accounts.find((a) => a.id === initialFromId)?.id ?? accounts[0]?.id ?? "";
+  const [fromId, setFromId] = useState(initialFrom);
+  const [toId, setToId] = useState(
+    accounts.find((a) => a.id !== initialFrom)?.id ?? accounts[0]?.id ?? "",
+  );
   // Controlled so RateField can show what the transfer actually converts to.
   const [fromAmount, setFromAmount] = useState("");
   const [rate, setRate] = useState("");

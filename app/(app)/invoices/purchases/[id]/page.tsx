@@ -11,7 +11,16 @@ import {
 } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { getCalendar } from "@/lib/calendar/calendar";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
+import { fill } from "@/components/dashboard/format";
+import { getSettings } from "@/modules/settings/service";
+import { getPartyBalanceSummary } from "@/modules/third-parties/queries";
+import { dueState } from "@/modules/invoices/party-aging";
+import { DueDateDialog } from "@/modules/invoices/components/due-date-dialog";
+import { SaleProgress } from "@/modules/invoices/components/sale-progress";
+import { purchaseSteps } from "@/modules/invoices/purchase-progress";
+import { receivingStateOf } from "@/modules/invoices/service";
 import { getBaseCurrency } from "@/lib/fx";
 import { getShipmentPricing } from "@/modules/products/reprice";
 import { RepriceTable } from "@/modules/products/components/reprice-table";
@@ -25,6 +34,7 @@ import {
   getDailyRates,
   getInvoiceLandedCosts,
   getAllPaymentAccounts,
+  getOrderById,
   getReceivables,
   getRefundableForCreditNote,
   getRefundFloorForCreditNote,
@@ -108,6 +118,8 @@ export default async function VendorInvoiceDetailPage({
   const canDelete = can(user, "invoices:delete");
 
   const locale = await getLocale();
+  const calendar = await getCalendar();
+  const dateFmt = (d: Date) => formatDate(d, { locale, calendar });
 
   const dict = await getDictionary(locale);
   const t = dict.purchases.invoiceDetail;
@@ -311,6 +323,62 @@ export default async function VendorInvoiceDetailPage({
   // the same fact either way, and `Decimal.isZero()` beats comparing a float.
   const settled = !isCreditNote && remaining.isZero();
 
+  // --- When it falls due, and how far the purchase has got -----------------
+  // The sale page's rules, pointed the other way: "late" here is a bill WE are
+  // late paying.
+  const settings = await getSettings();
+  const due =
+    isCreditNote || isDraft || settled
+      ? { kind: "none" as const }
+      : dueState(invoice.dueDate?.toISOString() ?? null, settings.overdueInvoiceAlertDays, new Date());
+  const s = dict.invoices.sale;
+  const count = (v: number) => formatNumber(v, locale, { maximumFractionDigits: 0 });
+  const dueNote =
+    due.kind === "late"
+      ? fill(s.daysLate, { n: count(due.days) })
+      : due.kind === "due"
+        ? due.days === 0
+          ? s.dueToday
+          : fill(s.dueIn, { n: count(due.days) })
+        : null;
+  const canMoveDue =
+    canUpdate && !isCreditNote && invoice.status !== "PAID" && invoice.status !== "CANCELLED";
+
+  // Everything else we owe this vendor — the question behind "can this one
+  // wait?". Credit-ledger data, so behind its own grant.
+  const positions =
+    !isCreditNote && can(user, "banking:read") ? await getPartyBalanceSummary(invoice.customerId) : null;
+  const owed = positions?.payable.find((p) => p.currency === invoice.currency) ?? null;
+
+  const order = !isCreditNote && invoice.orderId ? await getOrderById(invoice.orderId) : null;
+  const validReceipts = order?.receipts.filter((r) => r.status === "VALIDATED") ?? [];
+  const steps = isCreditNote
+    ? null
+    : purchaseSteps({
+        order: order ? { id: order.id, ref: order.ref, status: order.status } : null,
+        invoice: {
+          id: invoice.id,
+          label: invoice.vendorRef ?? invoice.ref,
+          status: invoice.status,
+          date: invoice.date,
+          validatedAt: invoice.validatedAt,
+          total: invoice.total.toString(),
+          paid: invoice.paidAmount.toString(),
+          currency: invoice.currency,
+          settled,
+        },
+        receiving: receivables.length
+          ? {
+              state: receivingStateOf(receivables),
+              lastAt: validReceipts.at(-1)?.receivedAt ?? null,
+              receiptId: validReceipts.length === 1 ? validReceipts[0].id : null,
+            }
+          : null,
+        locale,
+        calendar,
+        t: dict.purchases.progress,
+      });
+
   // One status for the whole shipment's costs, so the headline can say whether
   // the freight is still owed without the containers being on screen. Anything
   // short of every container paid is worth seeing from here.
@@ -362,10 +430,11 @@ export default async function VendorInvoiceDetailPage({
   return (
     <Page>
       <PageHeader
+        // The vendor's own number is the title — it is what is printed on the
+        // paper in hand. The vendor moves to the line under it, as a link.
         title={
-          <>
-            {t.title} · {invoice.customer.name}
-          </>
+          invoice.vendorRef ??
+          (isCreditNote ? dict.invoices.creditNote.title : `${t.title} ${invoice.ref}`)
         }
         breadcrumbs={[{ label: invoice.vendorRef ?? invoice.ref }]}
         badge={
@@ -390,14 +459,36 @@ export default async function VendorInvoiceDetailPage({
           </>
         }
         meta={
-          <PageRef>
-            {invoice.ref}
-            {invoice.vendorRef && (
-              <>
-                {" · "}
-                {t.vendorRefLabel}: {invoice.vendorRef}
-              </>
+          <div className="space-y-1">
+          <p className="flex flex-wrap items-center gap-x-2 text-sm">
+            <Link href={`/third-parties/${invoice.customerId}`} className="font-medium hover:underline">
+              {invoice.customer.name}
+            </Link>
+            {owed && (
+              <span className="text-muted-foreground">
+                · {fill(dict.purchases.owesTotal, { amount: formatMoney(owed.balance, owed.currency, locale) })}
+              </span>
             )}
+            {!isCreditNote && !isDraft && (
+              <span className="flex items-center gap-1 text-muted-foreground">
+                ·{" "}
+                {invoice.dueDate ? fill(s.due, { date: dateFmt(invoice.dueDate) }) : s.noDue}
+                {dueNote && (
+                  <span className={cn(due.kind === "late" ? "font-medium text-destructive" : "")}>
+                    ({dueNote})
+                  </span>
+                )}
+                {canMoveDue && (
+                  <DueDateDialog
+                    invoiceId={invoice.id}
+                    current={invoice.dueDate?.toISOString().slice(0, 10) ?? ""}
+                  />
+                )}
+              </span>
+            )}
+          </p>
+          <PageRef>
+            {invoice.ref} · {dateFmt(invoice.date)}
             {invoice.credits && (
               <>
                 {" · "}
@@ -411,6 +502,7 @@ export default async function VendorInvoiceDetailPage({
               </>
             )}
           </PageRef>
+          </div>
         }
         actions={
           <>
@@ -539,6 +631,12 @@ export default async function VendorInvoiceDetailPage({
         }
       />
 
+      {steps && (
+        <div className="rounded-lg border bg-card px-4 py-3">
+          <SaleProgress steps={steps} />
+        </div>
+      )}
+
       {/* Vendor and date live in the header now — the vendor was stated twice.
           What remains is money, and only the three figures anyone opens this
           page for: what it came to, what has gone out, what is still owed. The
@@ -553,8 +651,8 @@ export default async function VendorInvoiceDetailPage({
             <SummaryItem
               label={t.remaining}
               value={stated(headline.remaining)}
-              tone={settled ? "success" : "warning"}
-              hint={settled ? t.fullyPaid : undefined}
+              tone={settled ? "success" : due.kind === "late" ? "danger" : "warning"}
+              hint={settled ? t.fullyPaid : (dueNote ?? undefined)}
             />
           </>
         )}

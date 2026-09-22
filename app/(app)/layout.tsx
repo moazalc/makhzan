@@ -10,6 +10,11 @@ import { NavProvider } from "@/components/layout/nav-state";
 import { Palette } from "@/components/palette/palette";
 import { getBrandingPaths, getOrganizationName } from "@/modules/organization/service";
 import { getSettings } from "@/modules/settings/service";
+import { getWhatsNew } from "@/modules/whats-new/service";
+import { WhatsNewToast } from "@/modules/whats-new/components/whats-new-toast";
+import { getLocale } from "@/lib/i18n/locale";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { fill } from "@/components/dashboard/format";
 
 // The authenticated shell. proxy.ts does the cheap optimistic redirect; this is
 // the authoritative session check. Renders the persistent topbar + contextual
@@ -25,7 +30,7 @@ export default async function AppLayout({
     redirect("/login");
   }
 
-  const [theme, sidebarState, branding, org, settings] = await Promise.all([
+  const [theme, sidebarState, branding, org, settings, whatsNew, locale] = await Promise.all([
     getTheme(),
     getSidebarState(),
     // Ungated, like every other branding read (§6.3 finding 10): the shell is
@@ -35,7 +40,22 @@ export default async function AppLayout({
     getOrganizationName(),
     // Ungated and cache()d, like the branding read beside it.
     getSettings(),
+    getWhatsNew(),
+    getLocale(),
   ]);
+  // One toast however many updates were missed: the newest, or a count.
+  const wn = (await getDictionary(locale)).whatsNew;
+  const newest = whatsNew.unseen[0];
+  const announcement = newest
+    ? {
+        releaseId: newest.id,
+        title:
+          whatsNew.unseen.length === 1
+            ? fill(wn.toastOne, { version: newest.version, title: newest.title[locale] })
+            : fill(wn.toastMany, { n: String(whatsNew.unseen.length), version: newest.version }),
+        description: whatsNew.unseen.length === 1 ? undefined : newest.title[locale],
+      }
+    : null;
   // The switch (§6.3): off means the shell wears Makhzan's own mark even when a
   // logo has been uploaded. Documents are unaffected — see settings.prisma.
   const brand = settings.useCompanyBranding
@@ -46,6 +66,7 @@ export default async function AppLayout({
     name: user.name,
     email: user.email,
     imagePath: user.imagePath,
+    hasNews: whatsNew.unseen.length > 0,
   };
   // Serializable access snapshot for the client nav (Sets don't cross the RSC
   // boundary). Security is enforced server-side; this only shapes the UI.
@@ -63,6 +84,9 @@ export default async function AppLayout({
           a sidebar, and so the topbar's trigger can reach the palette store. */}
       <Palette access={access} theme={theme}>
         <NavProvider initialState={sidebarState}>
+          {announcement && (
+            <WhatsNewToast {...announcement} seeLabel={wn.see} dismissLabel={wn.dismiss} />
+          )}
           <div className="flex min-h-0 flex-1 flex-col">
             <Topbar
               user={account}

@@ -7,13 +7,26 @@ import {
   dateBounds,
 } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
+import { ViewChips, viewHref } from "@/components/data-table/view-chips";
 import { Page, PageHeader } from "@/components/layout/page";
-import { getVendorInvoices } from "@/modules/invoices/queries";
-import { invoiceFilters } from "@/modules/invoices/filters";
+import {
+  getVendorInvoiceViewCounts,
+  getVendorInvoices,
+  getVendorOptions,
+} from "@/modules/invoices/queries";
+import { invoiceFilters, vendorFilter } from "@/modules/invoices/filters";
 import type { InvoiceStatus } from "@/lib/generated/prisma/client";
-import { INVOICE_SORTABLE } from "@/modules/invoices/service";
+import { INVOICE_SORTABLE, INVOICE_VIEWS, type InvoiceView } from "@/modules/invoices/service";
 import { vendorInvoiceColumns } from "@/modules/invoices/vendor-invoice-columns";
+import { dueState } from "@/modules/invoices/party-aging";
+import { getSettings } from "@/modules/settings/service";
 import { guardPage } from "@/lib/rbac/guard";
+
+// ---------------------------------------------------------------------------
+// The vendor invoice register (2026-09-22 redesign), the mirror of the sales
+// one: chips for drafts to validate, bills still to pay and the OVERDUE ones,
+// with counts; a vendor filter; "still to pay" and "due" where "paid" was.
+// ---------------------------------------------------------------------------
 
 export default async function VendorInvoicesPage({
   searchParams,
@@ -26,31 +39,64 @@ export default async function VendorInvoicesPage({
     sortable: INVOICE_SORTABLE,
     defaultSort: { field: "createdAt", dir: "desc" },
   });
+  const rawView = typeof raw.view === "string" ? raw.view : null;
+  const view = INVOICE_VIEWS.includes(rawView as InvoiceView) ? (rawView as InvoiceView) : null;
 
-  const filters = parseFilters(raw, invoiceFilters);
+  const vendors = await getVendorOptions();
+  const filterDefs = [vendorFilter(vendors), ...invoiceFilters];
+  const filters = parseFilters(raw, filterDefs);
   const { from, to } = dateBounds(filters.date);
-  const { rows, total } = await getVendorInvoices({
-    ...params,
-    status: selectedValues<InvoiceStatus>(filters.status),
-    dateFrom: from,
-    dateTo: to,
-    // Set by drill-downs (the sales report's rows); there is no control for it.
-    customerId: typeof raw.customerId === "string" ? raw.customerId : undefined,
-  });
+  // The report drill-downs link here with `customerId`; an archived vendor is
+  // not in the filter's options, but its bills should still be what shows.
+  const customerId =
+    filters.customerId.values[0] ?? (typeof raw.customerId === "string" ? raw.customerId : undefined);
+
+  const [{ rows, total }, counts, settings] = await Promise.all([
+    getVendorInvoices({
+      ...params,
+      status: selectedValues<InvoiceStatus>(filters.status),
+      dateFrom: from,
+      dateTo: to,
+      customerId,
+      view: view ?? undefined,
+    }),
+    getVendorInvoiceViewCounts({ customerId }),
+    getSettings(),
+  ]);
+
+  // Overdue is judged here, against the grace period, so the column and the
+  // chip say the same thing about the same row.
+  const now = new Date();
+  const listRows = rows.map((row) => ({
+    ...row,
+    due:
+      row.status === "VALIDATED" || row.status === "PARTIALLY_PAID"
+        ? dueState(row.dueDate?.toISOString() ?? null, settings.overdueInvoiceAlertDays, now)
+        : undefined,
+  }));
 
   const locale = await getLocale();
   const t = (await getDictionary(locale)).purchases.list;
+  const path = "/invoices/purchases";
+  const chips = [
+    { key: "all", label: t.views.all, href: viewHref(path, raw, null), active: view === null },
+    ...INVOICE_VIEWS.map((v) => ({
+      key: v,
+      label: t.views[v],
+      href: viewHref(path, raw, v),
+      active: view === v,
+      count: counts[v],
+      alert: v === "late",
+    })),
+  ];
 
   return (
     <Page>
-      <PageHeader
-        title={t.title}
-        subtitle={t.subtitle}
-      />
-
+      <PageHeader title={t.title} subtitle={t.subtitle} />
+      <ViewChips chips={chips} />
       <DataTable
         columns={vendorInvoiceColumns}
-        rows={rows}
+        rows={listRows}
         total={total}
         page={params.page}
         pageSize={params.pageSize}
@@ -58,7 +104,7 @@ export default async function VendorInvoicesPage({
         searchValue={params.q}
         getRowId={(row) => row.id}
         getRowHref={(row) => `/invoices/purchases/${row.id}`}
-        filters={invoiceFilters}
+        filters={filterDefs}
         export={{ resource: "purchase-invoices" }}
       />
     </Page>

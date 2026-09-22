@@ -7,6 +7,7 @@ import ar from "@/lib/i18n/dictionaries/ar";
 import type { OrderListRow } from "./service";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { orderTone } from "./status-tone";
+import { cn } from "@/lib/utils";
 
 const header = (key: keyof typeof en.purchases.orders.columns) => ({
   en: en.purchases.orders.columns[key],
@@ -34,7 +35,11 @@ export const purchaseOrderColumns: Column<OrderListRow>[] = [
   {
     id: "vendor",
     header: header("vendor"),
-    cell: (row) => row.customer.name,
+    cell: (row) => (
+      <Link href={`/third-parties/${row.customerId}`} className="hover:underline">
+        {row.customer.name}
+      </Link>
+    ),
   },
   {
     id: "items",
@@ -59,6 +64,40 @@ export const purchaseOrderColumns: Column<OrderListRow>[] = [
         label={statusLabel(row.status, locale)}
       />
     ),
+  },
+  {
+    // How much has come in. Only said once there is something to receive:
+    // a draft or cancelled order is expecting nothing.
+    id: "received",
+    header: header("received"),
+    cell: (row, { locale }) => {
+      if (row.status !== "CONFIRMED" && row.receiving !== "partial" && row.receiving !== "full") {
+        return <span className="text-muted-foreground">—</span>;
+      }
+      const state = row.receiving ?? "none";
+      return (
+        <span
+          className={cn(
+            "whitespace-nowrap text-sm",
+            state === "full" ? "text-success" : state === "partial" ? "text-warning" : "text-muted-foreground",
+          )}
+        >
+          {(locale === "ar" ? ar : en).purchases.orderDetail.progress[state]}
+        </span>
+      );
+    },
+  },
+  {
+    id: "invoice",
+    header: header("invoice"),
+    cell: (row) =>
+      row.invoice ? (
+        <Link href={`/invoices/purchases/${row.invoice.id}`} className="font-mono text-xs hover:underline">
+          {row.invoice.vendorRef ?? row.invoice.ref}
+        </Link>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
   },
   {
     id: "date",

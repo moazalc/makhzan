@@ -61,6 +61,10 @@ model ThirdParty {
   // currency, never a lock — the same vendor can invoice in USD one month and
   // LYD the next, and the document decides.
   currency Currency?
+  // Payment terms in days — this party's own, overriding
+  // AppSettings.defaultPaymentTermsDays. Null means "the default". Applies to
+  // the invoices we send them and the ones they send us alike.
+  paymentTermsDays Int?
 
   // notes
   notePublic  String?

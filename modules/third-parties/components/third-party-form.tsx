@@ -138,6 +138,19 @@ export function ThirdPartyForm({
               defaultValue={initial?.currency ?? ""}
             />
           </Field>
+          <Field
+            id="paymentTermsDays"
+            label={t.fields.paymentTermsDays}
+            hint={t.fields.paymentTermsDaysHint}
+            error={err("paymentTermsDays")}
+          >
+            <Input
+              id="paymentTermsDays"
+              name="paymentTermsDays"
+              inputMode="numeric"
+              defaultValue={initial?.paymentTermsDays?.toString() ?? ""}
+            />
+          </Field>
         </FormGrid>
 
         <div className="space-y-2">
