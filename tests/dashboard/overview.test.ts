@@ -249,6 +249,36 @@ describe("cash flow this month", () => {
     expect(flow.net).toBe("750");
   });
 
+  // A reversal keeps its original's type, so one type can hold rows of both
+  // signs. When the original fell in an EARLIER month, the reversal has nothing
+  // to cancel against this month and is money out in its own right. Netting the
+  // type first used to swallow the real 3000 receipt beside it and file the
+  // whole MANUAL_IN group under "out".
+  it("counts each row by its own sign when a reversal's original is from an earlier month", async () => {
+    const account = await anAccount("0", null);
+    const row = (base: string, valueDate: Date, reversalOfId?: string) =>
+      prisma.accountTransaction.create({
+        data: {
+          accountId: account.id,
+          type: "MANUAL_IN",
+          amountDelta: dec(base),
+          amountDeltaBase: dec(base),
+          balanceAfter: dec("0"),
+          valueDate,
+          reversalOfId,
+        },
+      });
+
+    const lastMonth = await row("7920", daysAgo(40));
+    await row("-7920", new Date(), lastMonth.id);
+    await row("3000", new Date());
+
+    const flow = await getCashFlowThisMonth();
+    expect(flow.inflow).toBe("3000");
+    expect(flow.outflow).toBe("7920");
+    expect(flow.net).toBe("-4920");
+  });
+
   it("ignores what happened before this month", async () => {
     const account = await anAccount("0", null);
     await prisma.accountTransaction.create({

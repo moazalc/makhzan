@@ -2035,9 +2035,15 @@ export async function listAccountsBelowThreshold(take = 6) {
  * inflate each side by the same amount and make the net look honest.
  *
  * Opening balances and adjustments are excluded for a different reason: they are
- * assertions, not events. See spec §4.7 — and note that a reversal keeps its
- * original's type precisely so that a reversed row and its reversal net here
- * without this function knowing reversals exist.
+ * assertions, not events. See spec §4.7.
+ *
+ * Each row lands on the side its own sign says. Classifying a per-TYPE sum
+ * instead is wrong because a reversal keeps its original's type: a MANUAL_IN
+ * group holding this month's +3000 receipt and a −7920 reversal of LAST month's
+ * receipt summed to −4920 and was filed whole under "out", losing the receipt.
+ * A reversal and its original that BOTH fall in the month cancel out and are
+ * left off both sides, so a month in which nothing ultimately happened reads
+ * 0 in / 0 out rather than N in / N out.
  */
 export async function getCashFlowThisMonth() {
   await enforce("banking:read");
@@ -2045,34 +2051,37 @@ export async function getCashFlowThisMonth() {
   const now = new Date();
   const from = new Date(now.getFullYear(), now.getMonth(), 1);
 
-  const rows = await prisma.accountTransaction.groupBy({
-    by: ["type"],
-    where: {
-      valueDate: { gte: from },
-      // Transfers between our own accounts are not income or expenditure.
-      // OPENING and ADJUSTMENT move a balance but are ASSERTIONS rather than
-      // events — a starting position carried in from before go-live, and a
-      // correction with no document behind it. Counting either as a flow would
-      // report a number nobody earned or spent (spec §4.7).
-      //
-      // MANUAL_IN / MANUAL_OUT are deliberately NOT excluded: that is real cash
-      // that really moved, just recorded by hand.
-      type: { notIn: ["TRANSFER_IN", "TRANSFER_OUT", "OPENING", "ADJUSTMENT"] },
-      account: { status: "ACTIVE" },
-    },
-    _sum: { amountDeltaBase: true },
-  });
+  const inWindow = {
+    valueDate: { gte: from },
+    // Transfers between our own accounts are not income or expenditure.
+    // OPENING and ADJUSTMENT move a balance but are ASSERTIONS rather than
+    // events — a starting position carried in from before go-live, and a
+    // correction with no document behind it. Counting either as a flow would
+    // report a number nobody earned or spent (spec §4.7).
+    //
+    // MANUAL_IN / MANUAL_OUT are deliberately NOT excluded: that is real cash
+    // that really moved, just recorded by hand.
+    type: { notIn: ["TRANSFER_IN", "TRANSFER_OUT", "OPENING", "ADJUSTMENT"] },
+    account: { status: "ACTIVE" },
+  } satisfies Prisma.AccountTransactionWhereInput;
 
-  let inflow = new Prisma.Decimal(0);
-  let outflow = new Prisma.Decimal(0);
-  for (const r of rows) {
-    const sum = r._sum.amountDeltaBase ?? new Prisma.Decimal(0);
-    // The sign on the ledger row is the source of truth for direction, exactly
-    // as it is for a voucher: a new transaction type prints on the right side
-    // without this function having to learn about it.
-    if (sum.isNegative()) outflow = outflow.plus(sum.abs());
-    else inflow = inflow.plus(sum);
-  }
+  // Pairs wholly inside the window. The original shares the reversal's type
+  // and account, so it passes the same filter whenever its date does.
+  const pairs = await prisma.accountTransaction.findMany({
+    where: { ...inWindow, reversalOf: { valueDate: { gte: from } } },
+    select: { id: true, reversalOfId: true },
+  });
+  const cancelled = pairs.flatMap((p) => [p.id, p.reversalOfId!]);
+
+  const side = (amountDeltaBase: Prisma.DecimalFilter<"AccountTransaction">) =>
+    prisma.accountTransaction.aggregate({
+      where: { ...inWindow, id: { notIn: cancelled }, amountDeltaBase },
+      _sum: { amountDeltaBase: true },
+    });
+  const [ins, outs] = await Promise.all([side({ gt: 0 }), side({ lt: 0 })]);
+
+  const inflow = ins._sum.amountDeltaBase ?? new Prisma.Decimal(0);
+  const outflow = (outs._sum.amountDeltaBase ?? new Prisma.Decimal(0)).abs();
 
   return {
     from,
