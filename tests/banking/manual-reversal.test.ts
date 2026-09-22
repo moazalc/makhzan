@@ -262,14 +262,10 @@ describe("manual reversal", () => {
 
     await reverseManualTransaction(receipt.id, { reason: "خطأ" });
 
-    // §4.9.7: the reversal keeps the original's type, so the pair nets without
-    // getCashFlowThisMonth knowing reversals exist.
-    //
-    // It nets INSIDE the group, not across the two sides: that function groups
-    // by type and classifies the aggregate's sign, so MANUAL_IN sums to zero and
-    // lands on neither side. The gross figures therefore collapse to 0 rather
-    // than reading 800 in and 800 out — which is the correct outcome for a month
-    // in which nothing ultimately happened.
+    // §4.9.7: a reversal and its original that both fall in the month cancel
+    // and are left off BOTH sides, so the gross figures collapse to 0 rather
+    // than reading 800 in and 800 out — the correct outcome for a month in
+    // which nothing ultimately happened.
     const after = await getCashFlowThisMonth();
     expect(after.net).toBe("0");
     expect(after.inflow).toBe("0");
