@@ -1,5 +1,11 @@
 import "server-only";
 import {
+  countInvoiceViews,
+  countOrderViews,
+  countPurchaseOrderViews,
+  type InvoiceView,
+  type OrderView,
+  type PurchaseOrderView,
   listOrders,
   getOrder,
   listInvoices,
@@ -58,9 +64,20 @@ import type {
 // never touch the data layer directly (architecture §3).
 
 export function getOrders(
-  params: ListParams & { status?: OrderStatus[]; dateFrom?: Date; dateTo?: Date },
+  params: ListParams & {
+    status?: OrderStatus[];
+    dateFrom?: Date;
+    dateTo?: Date;
+    customerId?: string;
+    view?: OrderView;
+  },
 ) {
   return listOrders(params);
+}
+
+/** Counts beside the orders list's chips. */
+export function getOrderViewCounts(params: { customerId?: string } = {}) {
+  return countOrderViews(params);
 }
 
 export function getOrderById(id: string) {
@@ -73,15 +90,26 @@ export function getInvoices(
     dateFrom?: Date;
     dateTo?: Date;
     customerId?: string;
+    view?: InvoiceView;
   },
 ) {
   return listInvoices({ ...params, type: "INVOICE" });
 }
 
+/** Counts beside the invoice list's chips. */
+export function getInvoiceViewCounts(params: { customerId?: string } = {}) {
+  return countInvoiceViews({ ...params, type: "INVOICE" });
+}
+
 // Customer credit notes (إشعارات دائنة) — the same table, scoped to reversals so
 // they read on their own page instead of muddling the invoice register.
 export function getCreditNotes(
-  params: ListParams & { status?: InvoiceStatus[]; dateFrom?: Date; dateTo?: Date },
+  params: ListParams & {
+    status?: InvoiceStatus[];
+    dateFrom?: Date;
+    dateTo?: Date;
+    customerId?: string;
+  },
 ) {
   return listInvoices({ ...params, type: "CREDIT_NOTE" });
 }
@@ -169,9 +197,20 @@ export function getLandedCostVendors() {
 // --- Vendor / purchase side -------------------------------------------------
 
 export function getPurchaseOrders(
-  params: ListParams & { status?: OrderStatus[]; dateFrom?: Date; dateTo?: Date },
+  params: ListParams & {
+    status?: OrderStatus[];
+    dateFrom?: Date;
+    dateTo?: Date;
+    customerId?: string;
+    purchaseView?: PurchaseOrderView;
+  },
 ) {
   return listOrders({ ...params, direction: "PURCHASE" });
+}
+
+/** Counts beside the purchase order list's chips. */
+export function getPurchaseOrderViewCounts(params: { customerId?: string } = {}) {
+  return countPurchaseOrderViews(params);
 }
 
 export function getVendorInvoices(
@@ -180,14 +219,20 @@ export function getVendorInvoices(
     dateFrom?: Date;
     dateTo?: Date;
     customerId?: string;
+    view?: InvoiceView;
   },
 ) {
   return listInvoices({ ...params, direction: "PURCHASE", type: "INVOICE" });
 }
 
+/** Counts beside the vendor invoice list's chips. */
+export function getVendorInvoiceViewCounts(params: { customerId?: string } = {}) {
+  return countInvoiceViews({ ...params, direction: "PURCHASE", type: "INVOICE" });
+}
+
 // Vendor credit notes (إشعارات دائنة من الموردين) — the purchase-side reversals.
 export function getVendorCreditNotes(
-  params: ListParams & { status?: InvoiceStatus[]; dateFrom?: Date; dateTo?: Date },
+  params: ListParams & { status?: InvoiceStatus[]; dateFrom?: Date; dateTo?: Date; customerId?: string },
 ) {
   return listInvoices({ ...params, direction: "PURCHASE", type: "CREDIT_NOTE" });
 }
@@ -217,7 +262,7 @@ export function getReceivables(orderId: string) {
 // --- Stock documents (goods receipts, delivery notes) -----------------------
 
 export function getGoodsReceipts(
-  params: ListParams & { status?: ReceiptStatus[]; dateFrom?: Date; dateTo?: Date },
+  params: ListParams & { status?: ReceiptStatus[]; dateFrom?: Date; dateTo?: Date; customerId?: string },
 ) {
   return listReceipts(params);
 }

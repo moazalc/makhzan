@@ -26,6 +26,9 @@ import {
   listCreditBalances,
   listAccountCreditSettlements,
   type ListAccountsParams,
+  type ExpenseView,
+  accountFlowsThisMonth,
+  getExpenseSummary,
   type ListEmployeesParams,
   getCashFlowThisMonth,
   listAccountsBelowThreshold,
@@ -54,6 +57,11 @@ export function getAccounts(params: ListAccountsParams) {
   return listAccounts(params);
 }
 
+/** Each account's money in and out this month, and when it last moved. */
+export function getAccountFlows(accountIds: string[]) {
+  return accountFlowsThisMonth(accountIds);
+}
+
 export function getAccountById(id: string) {
   return getAccount(id);
 }
@@ -72,7 +80,7 @@ export function getDailyRates() {
 }
 
 export function getTransactions(
-  params: ListParams & { accountId?: string; type?: AccountTxnType },
+  params: ListParams & { accountId?: string; type?: AccountTxnType; direction?: "in" | "out" },
 ) {
   return listTransactions(params);
 }
@@ -101,9 +109,15 @@ export function getExpenses(
     status?: ("UNPAID" | "PARTIAL" | "PAID")[];
     dateFrom?: Date;
     dateTo?: Date;
+    view?: ExpenseView;
   },
 ) {
   return listExpenses(params);
+}
+
+/** Chip counts, spent this month, still to pay — the expense list's headline. */
+export function getExpenseTotals() {
+  return getExpenseSummary();
 }
 
 export function getExpenseById(id: string) {

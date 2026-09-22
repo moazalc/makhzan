@@ -34,7 +34,11 @@ export const orderColumns: Column<OrderListRow>[] = [
   {
     id: "customer",
     header: header("customer"),
-    cell: (row) => row.customer.name,
+    cell: (row) => (
+      <Link href={`/third-parties/${row.customerId}`} className="hover:underline">
+        {row.customer.name}
+      </Link>
+    ),
   },
   {
     id: "items",
@@ -53,12 +57,36 @@ export const orderColumns: Column<OrderListRow>[] = [
   {
     id: "status",
     header: header("status"),
-    cell: (row, { locale }) => (
-      <StatusBadge
-        {...orderTone(row.status)}
-        label={statusLabel(row.status, locale)}
-      />
-    ),
+    cell: (row, { locale }) => {
+      // A confirmed order with no invoice is holding stock and billing
+      // nothing; how long it has sat is the point — the dashboard's rule.
+      const waiting =
+        row.status === "CONFIRMED" && !row.invoice
+          ? Math.max(0, Math.floor((Date.now() - row.date.getTime()) / 86_400_000))
+          : null;
+      return (
+        <span className="flex items-center gap-2 whitespace-nowrap">
+          <StatusBadge {...orderTone(row.status)} label={statusLabel(row.status, locale)} />
+          {waiting !== null && waiting > 0 && (
+            <span className={waiting >= 7 ? "text-sm text-warning" : "text-sm text-muted-foreground"}>
+              {(locale === "ar" ? ar : en).invoices.orders.waiting.replace("{n}", String(waiting))}
+            </span>
+          )}
+        </span>
+      );
+    },
+  },
+  {
+    id: "invoice",
+    header: header("invoice"),
+    cell: (row) =>
+      row.invoice ? (
+        <Link href={`/invoices/${row.invoice.id}`} className="font-mono text-xs hover:underline">
+          {row.invoice.number ?? row.invoice.ref}
+        </Link>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
   },
   {
     id: "date",

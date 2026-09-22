@@ -38,6 +38,7 @@ const input = (over: Partial<Parameters<typeof updateSettings>[0]> = {}) => ({
   allowOverdraft: false,
   lowStockAlertEnabled: true,
   overdueInvoiceAlertDays: 1,
+  defaultPaymentTermsDays: 30,
   loanDueAlertDays: 3,
   defaultLocale: "ar" as const,
   defaultTheme: "light" as const,

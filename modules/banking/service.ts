@@ -461,6 +461,57 @@ export async function listAccounts(params: ListAccountsParams) {
   return { rows, total };
 }
 
+/**
+ * Money in and out of each account since the first of the month, in the
+ * account's own currency, and the day it last moved at all.
+ *
+ * Unlike the dashboard's flow (see getCashFlowThisMonth) this is ONE account's
+ * view, so transfers count: money leaving the safe for the till really did
+ * leave the safe. Openings and adjustments are still left out — assertions,
+ * not events — and a reversal and its original both inside the month cancel,
+ * so a mistake put right reads as nothing rather than as N in and N out.
+ */
+export async function accountFlowsThisMonth(accountIds: string[], now = new Date()) {
+  await enforce("banking:read");
+  const result = new Map<string, { inflow: Prisma.Decimal; outflow: Prisma.Decimal; lastAt: Date | null }>();
+  if (accountIds.length === 0) return result;
+  const from = new Date(now.getFullYear(), now.getMonth(), 1);
+  const inWindow = {
+    accountId: { in: accountIds },
+    valueDate: { gte: from },
+    type: { notIn: ["OPENING", "ADJUSTMENT"] },
+  } satisfies Prisma.AccountTransactionWhereInput;
+
+  const pairs = await prisma.accountTransaction.findMany({
+    where: { ...inWindow, reversalOf: { valueDate: { gte: from } } },
+    select: { id: true, reversalOfId: true },
+  });
+  const cancelled = pairs.flatMap((p) => [p.id, p.reversalOfId!]);
+
+  const side = (amountDelta: Prisma.DecimalFilter<"AccountTransaction">) =>
+    prisma.accountTransaction.groupBy({
+      by: ["accountId"],
+      where: { ...inWindow, id: { notIn: cancelled }, amountDelta },
+      _sum: { amountDelta: true },
+    });
+  const [ins, outs, last] = await Promise.all([
+    side({ gt: 0 }),
+    side({ lt: 0 }),
+    prisma.accountTransaction.groupBy({
+      by: ["accountId"],
+      where: { accountId: { in: accountIds } },
+      _max: { valueDate: true },
+    }),
+  ]);
+
+  const zero = new Prisma.Decimal(0);
+  for (const id of accountIds) result.set(id, { inflow: zero, outflow: zero, lastAt: null });
+  for (const r of ins) result.get(r.accountId)!.inflow = r._sum.amountDelta ?? zero;
+  for (const r of outs) result.get(r.accountId)!.outflow = (r._sum.amountDelta ?? zero).abs();
+  for (const r of last) result.get(r.accountId)!.lastAt = r._max.valueDate;
+  return result;
+}
+
 export async function getAccount(id: string) {
   await enforce("banking:read");
   return prisma.bankAccount.findUnique({ where: { id } });
@@ -625,12 +676,18 @@ export type LedgerRow = TransactionRow & {
 };
 
 export async function listTransactions(
-  params: ListParams & { accountId?: string; type?: AccountTxnType },
+  params: ListParams & {
+    accountId?: string;
+    type?: AccountTxnType;
+    /** Money in or money out only. The running balance still spans every row. */
+    direction?: "in" | "out";
+  },
 ): Promise<{ rows: LedgerRow[]; total: number }> {
   await enforce("banking:read");
   const where: Prisma.AccountTransactionWhereInput = {};
   if (params.accountId) where.accountId = params.accountId;
   if (params.type) where.type = params.type;
+  if (params.direction) where.amountDelta = params.direction === "in" ? { gt: 0 } : { lt: 0 };
   const search = searchWhere(params.q, (t) => [
     // The voucher number first: somebody searching here is usually holding the
     // printed سند and typing what is on it.
@@ -963,12 +1020,15 @@ export async function listExpenses(
     status?: ("UNPAID" | "PARTIAL" | "PAID")[];
     dateFrom?: Date;
     dateTo?: Date;
+    /** A chip on the list. Narrows on top of `status`. */
+    view?: ExpenseView;
   },
 ) {
   await enforce("banking:read");
   const where: Prisma.ExpenseWhereInput = {};
   if (params.categoryId) where.categoryId = params.categoryId;
   if (params.status?.length) where.status = { in: params.status };
+  if (params.view) Object.assign(where, expenseViewWhere(params.view));
   if (params.dateFrom || params.dateTo) {
     where.date = {
       ...(params.dateFrom && { gte: params.dateFrom }),
@@ -996,6 +1056,48 @@ export async function listExpenses(
     prisma.expense.count({ where }),
   ]);
   return { rows, total };
+}
+
+export const EXPENSE_VIEWS = ["unpaid", "paid"] as const;
+export type ExpenseView = (typeof EXPENSE_VIEWS)[number];
+
+/** "Unpaid" is anything with money still to go out — part-paid included. */
+function expenseViewWhere(view: ExpenseView): Prisma.ExpenseWhereInput {
+  return view === "unpaid" ? { status: { in: ["UNPAID", "PARTIAL"] } } : { status: "PAID" };
+}
+
+/**
+ * The expense list's headline: the chip counts, what has been spent since the
+ * first of the month, and what is still to pay — the last two per currency,
+ * since an expense is in its paying account's currency and those never sum.
+ */
+export async function getExpenseSummary(now = new Date()) {
+  await enforce("banking:read");
+  const from = new Date(now.getFullYear(), now.getMonth(), 1);
+  const [unpaid, paid, month, open] = await Promise.all([
+    prisma.expense.count({ where: expenseViewWhere("unpaid") }),
+    prisma.expense.count({ where: expenseViewWhere("paid") }),
+    prisma.expense.groupBy({ by: ["currency"], where: { date: { gte: from } }, _sum: { amount: true } }),
+    prisma.expense.groupBy({
+      by: ["currency"],
+      where: expenseViewWhere("unpaid"),
+      _sum: { amount: true, paidAmount: true },
+    }),
+  ]);
+  const zero = new Prisma.Decimal(0);
+  const byCurrency = <T extends { currency: string }>(rows: T[]) =>
+    [...rows].sort((a, b) => a.currency.localeCompare(b.currency));
+  return {
+    counts: { unpaid, paid } satisfies Record<ExpenseView, number>,
+    spentThisMonth: byCurrency(month).map((r) => ({
+      currency: r.currency,
+      total: decimalToString(r._sum.amount ?? zero),
+    })),
+    toPay: byCurrency(open).map((r) => ({
+      currency: r.currency,
+      total: decimalToString((r._sum.amount ?? zero).minus(r._sum.paidAmount ?? zero)),
+    })),
+  };
 }
 
 // Record a misc expense. Moves NO cash — it starts UNPAID against the chosen

@@ -34,6 +34,26 @@ const dateFilter: FilterDef = {
   label: { en: "Date", ar: "التاريخ" },
 };
 
+/** Who the document is with — built per request from the party list. */
+export function partyFilter(
+  parties: { id: string; name: string }[],
+  label = { en: "Customer", ar: "العميل" },
+): FilterDef {
+  return {
+    // The same param the report drill-downs and the party page already link
+    // with, so every one of those links lands on a filtered list.
+    id: "customerId",
+    type: "select",
+    label,
+    options: parties.map((p) => ({ value: p.id, label: { en: p.name, ar: p.name } })),
+  };
+}
+
+/** The purchase lists' party filter — the same `customerId` param. */
+export function vendorFilter(parties: { id: string; name: string }[]): FilterDef {
+  return partyFilter(parties, { en: "Vendor", ar: "المورّد" });
+}
+
 export const invoiceFilters: FilterDef[] = [
   { id: "status", type: "multi-select", label: statusLabel, options: invoiceStatusOptions },
   dateFilter,

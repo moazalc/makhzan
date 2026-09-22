@@ -51,6 +51,7 @@ export type AppSettingsView = {
   allowOverdraft: boolean;
   lowStockAlertEnabled: boolean;
   overdueInvoiceAlertDays: number;
+  defaultPaymentTermsDays: number;
   loanDueAlertDays: number;
   useCompanyBranding: boolean;
   defaultLocale: string;
@@ -84,6 +85,7 @@ export const DEFAULT_SETTINGS: AppSettingsView = {
   allowOverdraft: false,
   lowStockAlertEnabled: true,
   overdueInvoiceAlertDays: 1,
+  defaultPaymentTermsDays: 30,
   loanDueAlertDays: 3,
   useCompanyBranding: true,
   defaultLocale: "ar",
@@ -130,6 +132,7 @@ export const getSettings = cache(async (): Promise<AppSettingsView> => {
     allowOverdraft: row.allowOverdraft,
     lowStockAlertEnabled: row.lowStockAlertEnabled,
     overdueInvoiceAlertDays: row.overdueInvoiceAlertDays,
+    defaultPaymentTermsDays: row.defaultPaymentTermsDays,
     loanDueAlertDays: row.loanDueAlertDays,
     useCompanyBranding: row.useCompanyBranding,
     defaultLocale: row.defaultLocale,
@@ -186,6 +189,7 @@ function toData(input: SettingsInput) {
     allowOverdraft: input.allowOverdraft,
     lowStockAlertEnabled: input.lowStockAlertEnabled,
     overdueInvoiceAlertDays: input.overdueInvoiceAlertDays,
+    defaultPaymentTermsDays: input.defaultPaymentTermsDays,
     loanDueAlertDays: input.loanDueAlertDays,
     useCompanyBranding: input.useCompanyBranding,
     defaultLocale: input.defaultLocale,

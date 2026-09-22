@@ -30,6 +30,21 @@ export const thirdPartyInputSchema = z
     // A default suggestion for new documents, never a lock — validated against
     // the enum so a typo can't reach the column (it was bare text before 3.5).
     currency: text.optional().pipe(z.enum(CURRENCY_CODES).optional()),
+    // Days to pay. Empty means "the app default", which is not the same as 0
+    // ("due the day it is issued"), so the blank survives as undefined.
+    paymentTermsDays: z
+      .string()
+      .trim()
+      .transform((v) => (v === "" ? undefined : Number(v)))
+      .pipe(
+        z
+          .number({ message: "INVALID_NUMBER" })
+          .int("INVALID_NUMBER")
+          .min(0, "INVALID_NUMBER")
+          .max(365, "INVALID_NUMBER")
+          .optional(),
+      )
+      .optional(),
     notePublic: text.optional(),
     notePrivate: text.optional(),
   })
@@ -74,6 +89,7 @@ export function thirdPartyFormToRaw(formData: FormData) {
     postalCode: str("postalCode"),
     country: str("country"),
     currency: str("currency"),
+    paymentTermsDays: str("paymentTermsDays"),
     notePublic: str("notePublic"),
     notePrivate: str("notePrivate"),
   };

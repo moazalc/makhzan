@@ -8,8 +8,8 @@ import {
 } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
 import { Page, PageHeader } from "@/components/layout/page";
-import { getCreditNotes } from "@/modules/invoices/queries";
-import { creditNoteFilters } from "@/modules/invoices/filters";
+import { getCreditNotes, getCustomerOptions } from "@/modules/invoices/queries";
+import { creditNoteFilters, partyFilter } from "@/modules/invoices/filters";
 import type { InvoiceStatus } from "@/lib/generated/prisma/client";
 import { INVOICE_SORTABLE } from "@/modules/invoices/service";
 import { creditNoteColumns } from "@/modules/invoices/credit-note-columns";
@@ -27,13 +27,15 @@ export default async function CreditNotesPage({
     defaultSort: { field: "createdAt", dir: "desc" },
   });
 
-  const filters = parseFilters(raw, creditNoteFilters);
+  const filterDefs = [partyFilter(await getCustomerOptions()), ...creditNoteFilters];
+  const filters = parseFilters(raw, filterDefs);
   const { from, to } = dateBounds(filters.date);
   const { rows, total } = await getCreditNotes({
     ...params,
     status: selectedValues<InvoiceStatus>(filters.status),
     dateFrom: from,
     dateTo: to,
+    customerId: filters.customerId.values[0],
   });
 
   const locale = await getLocale();
@@ -56,7 +58,7 @@ export default async function CreditNotesPage({
         searchValue={params.q}
         getRowId={(row) => row.id}
         getRowHref={(row) => `/invoices/${row.id}`}
-        filters={creditNoteFilters}
+        filters={filterDefs}
       />
     </Page>
   );

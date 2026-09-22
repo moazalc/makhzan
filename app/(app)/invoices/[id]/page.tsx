@@ -52,6 +52,12 @@ import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
 import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
 import { getAttachmentsTab } from "@/modules/attachments/tab";
+import { getSettings } from "@/modules/settings/service";
+import { getPartyBalanceSummary } from "@/modules/third-parties/queries";
+import { dueState } from "@/modules/invoices/party-aging";
+import { fill } from "@/components/dashboard/format";
+import { SaleProgress, saleSteps } from "@/modules/invoices/components/sale-progress";
+import { DueDateDialog } from "@/modules/invoices/components/due-date-dialog";
 
 const n = (d: { toString(): string }) => Number(d.toString());
 
@@ -269,6 +275,58 @@ export default async function InvoiceDetailPage({
   // the same fact either way, and `Decimal.isZero()` beats comparing a float.
   const settled = !isCreditNote && remaining.isZero();
 
+  // --- When it falls due, and how far the sale has got ----------------------
+  const settings = await getSettings();
+  const now = new Date();
+  const due =
+    isCreditNote || isDraft || settled
+      ? { kind: "none" as const }
+      : dueState(invoice.dueDate?.toISOString() ?? null, settings.overdueInvoiceAlertDays, now);
+  const s = dict.invoices.sale;
+  const count = (v: number) => formatNumber(v, locale, { maximumFractionDigits: 0 });
+  const dueNote =
+    due.kind === "late"
+      ? fill(s.daysLate, { n: count(due.days) })
+      : due.kind === "due"
+        ? due.days === 0
+          ? s.dueToday
+          : fill(s.dueIn, { n: count(due.days) })
+        : null;
+  const canMoveDue =
+    canUpdate && !isCreditNote && invoice.status !== "PAID" && invoice.status !== "CANCELLED";
+
+  // What else this customer owes — the question behind "can I give them more
+  // time on this one?". Credit-ledger data, so behind its own grant.
+  const positions =
+    !isCreditNote && can(user, "banking:read")
+      ? await getPartyBalanceSummary(invoice.customerId)
+      : null;
+  const owed = positions?.receivable.find((p) => p.currency === invoice.currency) ?? null;
+
+  const steps = isCreditNote
+    ? null
+    : saleSteps({
+        order: invoice.order
+          ? { id: invoice.order.id, ref: invoice.order.ref, status: invoice.order.status, date: invoice.date }
+          : null,
+        invoice: {
+          id: invoice.id,
+          label: invoice.number ?? invoice.ref,
+          status: invoice.status,
+          date: invoice.date,
+          validatedAt: invoice.validatedAt,
+          deliveredAt: invoice.delivery?.deliveredAt ?? null,
+          total: invoice.total.toString(),
+          paid: invoice.paidAmount.toString(),
+          currency: invoice.currency,
+          settled,
+        },
+        hasGoods: hasDeliverable,
+        locale,
+        calendar,
+        t: s.progress,
+      });
+
   // The arithmetic behind the headline total. It used to occupy four of the
   // strip's big cells, which gave "Tax 0.00" the same weight as the amount
   // still owed. It reads as one small line instead, in the order it happens.
@@ -318,12 +376,9 @@ export default async function InvoiceDetailPage({
   return (
     <Page>
       <PageHeader
-        title={
-          <>
-            {invoice.number ?? (isCreditNote ? dict.invoices.creditNote.title : t.title)} ·{" "}
-            {invoice.customer.name}
-          </>
-        }
+        // The number is the title; the customer moves to the line under it,
+        // as a link — it used to be plain text in the title, a dead end.
+        title={invoice.number ?? (isCreditNote ? dict.invoices.creditNote.title : `${t.title} ${invoice.ref}`)}
         breadcrumbs={[{ label: invoice.number ?? invoice.ref }]}
         badge={
           <>
@@ -344,14 +399,38 @@ export default async function InvoiceDetailPage({
                   </Badge>
                 )}
               </>
-            ) : invoice.delivery ? (
-              <Badge variant="secondary">{t.delivered}</Badge>
-            ) : (
-              !isDraft && <Badge variant="outline">{t.notDelivered}</Badge>
-            )}
+            ) : null}
           </>
         }
         meta={
+          <div className="space-y-1">
+          <p className="flex flex-wrap items-center gap-x-2 text-sm">
+            <Link href={`/third-parties/${invoice.customerId}`} className="font-medium hover:underline">
+              {invoice.customer.name}
+            </Link>
+            {owed && (
+              <span className="text-muted-foreground">
+                · {fill(s.owesTotal, { amount: formatMoney(owed.balance, owed.currency, locale) })}
+              </span>
+            )}
+            {!isCreditNote && !isDraft && (
+              <span className="flex items-center gap-1 text-muted-foreground">
+                ·{" "}
+                {invoice.dueDate ? fill(s.due, { date: dateFmt(invoice.dueDate) }) : s.noDue}
+                {dueNote && (
+                  <span className={cn(due.kind === "late" ? "font-medium text-destructive" : "")}>
+                    ({dueNote})
+                  </span>
+                )}
+                {canMoveDue && (
+                  <DueDateDialog
+                    invoiceId={invoice.id}
+                    current={invoice.dueDate?.toISOString().slice(0, 10) ?? ""}
+                  />
+                )}
+              </span>
+            )}
+          </p>
           <PageRef>
             {invoice.ref} · {dateFmt(invoice.date)}
             {/* On a credit note, the document it reverses is the thing you
@@ -366,6 +445,7 @@ export default async function InvoiceDetailPage({
               </>
             )}
           </PageRef>
+          </div>
         }
         actions={
           <>
@@ -502,6 +582,12 @@ export default async function InvoiceDetailPage({
           the money, and only the three figures anyone opens this page for: what
           it came to, what has come in, what is still owed. The arithmetic that
           produced them reads underneath, small. */}
+      {steps && (
+        <div className="rounded-lg border bg-card px-4 py-3">
+          <SaleProgress steps={steps} />
+        </div>
+      )}
+
       <SummaryStrip>
         <SummaryItem label={t.total} value={stated(headline.total)} />
         {!isCreditNote && (
@@ -512,8 +598,8 @@ export default async function InvoiceDetailPage({
             <SummaryItem
               label={t.remaining}
               value={stated(headline.remaining)}
-              tone={settled ? "success" : "warning"}
-              hint={settled ? t.fullyPaid : undefined}
+              tone={settled ? "success" : due.kind === "late" ? "danger" : "warning"}
+              hint={settled ? t.fullyPaid : (dueNote ?? undefined)}
             />
           </>
         )}

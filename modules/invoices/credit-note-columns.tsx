@@ -54,7 +54,11 @@ export const creditNoteColumns: Column<InvoiceRow>[] = [
   {
     id: "customer",
     header: salesHeader("customer"),
-    cell: (row) => row.customer.name,
+    cell: (row) => (
+      <Link href={`/third-parties/${row.customerId}`} className="hover:underline">
+        {row.customer.name}
+      </Link>
+    ),
   },
   {
     id: "credits",
@@ -135,7 +139,11 @@ export const vendorCreditNoteColumns: Column<InvoiceRow>[] = [
   {
     id: "vendor",
     header: purchaseHeader("vendor"),
-    cell: (row) => row.customer.name,
+    cell: (row) => (
+      <Link href={`/third-parties/${row.customerId}`} className="hover:underline">
+        {row.customer.name}
+      </Link>
+    ),
   },
   {
     id: "credits",

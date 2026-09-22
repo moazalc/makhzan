@@ -45,6 +45,7 @@ export class InvoiceError extends Error {
   constructor(
     public readonly code:
       | "ORDER_NOT_FOUND"
+      | "DUE_BEFORE_DATE"
       | "ORDER_NOT_DRAFT"
       | "ORDER_NOT_CONFIRMED"
       | "ALREADY_INVOICED"
@@ -788,7 +789,24 @@ export async function listOpenInvoices(
 const orderInclude = {
   customer: { select: { id: true, code: true, name: true } },
   lines: true,
-  invoice: { select: { id: true, ref: true, number: true, status: true } },
+  // Enough of the invoice to say how far the sale has got — invoiced,
+  // delivered, paid — on the order's own page.
+  invoice: {
+    select: {
+      id: true,
+      ref: true,
+      number: true,
+      // A purchase bill is known by the vendor's own number.
+      vendorRef: true,
+      status: true,
+      date: true,
+      validatedAt: true,
+      total: true,
+      paidAmount: true,
+      currency: true,
+      delivery: { select: { ref: true, deliveredAt: true } },
+    },
+  },
   receipts: {
     select: { id: true, ref: true, receivedAt: true, status: true },
     orderBy: { createdAt: "asc" },
@@ -798,7 +816,20 @@ const orderInclude = {
 export type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
 // The list row adds a computed item count and grand total (as a string, so no
 // Decimal has to cross the RSC boundary and be re-summed on the client).
-export type OrderListRow = OrderRow & { itemCount: number; total: string };
+export type OrderListRow = OrderRow & {
+  itemCount: number;
+  total: string;
+  /** Purchase orders only: how much of what was ordered has come in. */
+  receiving?: ReceivingState;
+};
+
+/** How far a purchase order's goods have come in — derived, never stored. */
+export type ReceivingState = "none" | "partial" | "full";
+
+export function receivingStateOf(rows: { received: { toString(): string }; remaining: { toString(): string } }[]): ReceivingState {
+  if (!rows.some((r) => Number(r.received.toString()) > 0)) return "none";
+  return rows.some((r) => Number(r.remaining.toString()) > 0) ? "partial" : "full";
+}
 
 function orderTotal(lines: OrderRow["lines"], docDiscountPct: Prisma.Decimal): Prisma.Decimal {
   return lines.reduce(
@@ -810,17 +841,139 @@ function orderTotal(lines: OrderRow["lines"], docDiscountPct: Prisma.Decimal): P
   );
 }
 
+export const ORDER_VIEWS = ["drafts", "toInvoice", "invoiced", "cancelled"] as const;
+export type OrderView = (typeof ORDER_VIEWS)[number];
+
+/**
+ * The order list's chips. "To invoice" is the dashboard's rule: confirmed, and
+ * no invoice raised from it yet — the stock is held and nothing has been billed.
+ */
+function orderViewWhere(view: OrderView): Prisma.OrderWhereInput {
+  switch (view) {
+    case "drafts":
+      return { status: "DRAFT" };
+    case "toInvoice":
+      return { status: "CONFIRMED", invoice: null };
+    case "invoiced":
+      return { invoice: { isNot: null } };
+    case "cancelled":
+      return { status: "CANCELLED" };
+  }
+}
+
+/** How many orders each chip would show. */
+export async function countOrderViews(params: {
+  direction?: "SALE" | "PURCHASE";
+  customerId?: string;
+}): Promise<Record<OrderView, number>> {
+  await enforce("invoices:read");
+  const base: Prisma.OrderWhereInput = {
+    direction: params.direction ?? "SALE",
+    ...(params.customerId && { customerId: params.customerId }),
+  };
+  const counts = await Promise.all(
+    ORDER_VIEWS.map((view) => prisma.order.count({ where: { ...base, ...orderViewWhere(view) } })),
+  );
+  return Object.fromEntries(ORDER_VIEWS.map((v, i) => [v, counts[i]])) as Record<OrderView, number>;
+}
+
+/**
+ * The purchase order list's chips, in the order a PO moves: a draft to send,
+ * a confirmed order waiting for the vendor's bill, goods still to come in.
+ * Receiving needs a validated bill, so "to bill" comes before "to receive".
+ */
+export const PURCHASE_ORDER_VIEWS = ["drafts", "toBill", "toReceive", "cancelled"] as const;
+export type PurchaseOrderView = (typeof PURCHASE_ORDER_VIEWS)[number];
+
+/**
+ * Confirmed purchase orders with something still to come in: for some product,
+ * more ordered than validated receipts have brought. The same definition as
+ * `receivableOf`, in SQL, so the chip can filter and count in the database.
+ */
+async function ordersToReceive(customerId?: string): Promise<string[]> {
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT o.id
+    FROM "Order" o
+    WHERE o.direction = 'PURCHASE'
+      AND o.status = 'CONFIRMED'
+      AND (${customerId ?? null}::text IS NULL OR o."customerId" = ${customerId ?? null})
+      AND EXISTS (
+        SELECT 1
+        FROM (
+          SELECT ol."productId", SUM(ol.quantity) AS q
+          FROM "OrderLine" ol
+          WHERE ol."orderId" = o.id AND ol."productId" IS NOT NULL
+          GROUP BY ol."productId"
+        ) ord
+        WHERE ord.q > COALESCE((
+          SELECT SUM(rl.quantity)
+          FROM "ReceiptLine" rl
+          JOIN "Receipt" r ON r.id = rl."receiptId"
+          WHERE r."orderId" = o.id AND r.status = 'VALIDATED' AND rl."productId" = ord."productId"
+        ), 0)
+      )
+  `;
+  return rows.map((r) => r.id);
+}
+
+async function purchaseOrderViewWhere(
+  view: PurchaseOrderView,
+  customerId?: string,
+): Promise<Prisma.OrderWhereInput> {
+  switch (view) {
+    case "drafts":
+      return { status: "DRAFT" };
+    case "toBill":
+      return { status: "CONFIRMED", invoice: null };
+    case "toReceive":
+      return { id: { in: await ordersToReceive(customerId) } };
+    case "cancelled":
+      return { status: "CANCELLED" };
+  }
+}
+
+/** How many purchase orders each chip would show. */
+export async function countPurchaseOrderViews(params: {
+  customerId?: string;
+}): Promise<Record<PurchaseOrderView, number>> {
+  await enforce("invoices:read");
+  const base: Prisma.OrderWhereInput = {
+    direction: "PURCHASE",
+    ...(params.customerId && { customerId: params.customerId }),
+  };
+  const counts = await Promise.all(
+    PURCHASE_ORDER_VIEWS.map(async (view) =>
+      prisma.order.count({ where: { ...base, ...(await purchaseOrderViewWhere(view, params.customerId)) } }),
+    ),
+  );
+  return Object.fromEntries(PURCHASE_ORDER_VIEWS.map((v, i) => [v, counts[i]])) as Record<
+    PurchaseOrderView,
+    number
+  >;
+}
+
 export async function listOrders(
   params: ListParams & {
     status?: ("DRAFT" | "CONFIRMED" | "DELIVERED" | "CANCELLED")[];
     direction?: "SALE" | "PURCHASE";
     dateFrom?: Date;
     dateTo?: Date;
+    customerId?: string;
+    /** A chip on the list — see `orderViewWhere`. Narrows on top of `status`. */
+    view?: OrderView;
+    /** The purchase list's chip — see `purchaseOrderViewWhere`. */
+    purchaseView?: PurchaseOrderView;
   },
 ) {
   await enforce("invoices:read");
-  const where: Prisma.OrderWhereInput = { direction: params.direction ?? "SALE" };
+  const direction = params.direction ?? "SALE";
+  const where: Prisma.OrderWhereInput = { direction };
   if (params.status?.length) where.status = { in: params.status };
+  if (params.customerId) where.customerId = params.customerId;
+  if (params.view) Object.assign(where, orderViewWhere(params.view));
+  if (params.purchaseView) {
+    Object.assign(where, await purchaseOrderViewWhere(params.purchaseView, params.customerId));
+  }
   if (params.dateFrom || params.dateTo) {
     where.date = {
       ...(params.dateFrom && { gte: params.dateFrom }),
@@ -846,18 +999,56 @@ export async function listOrders(
     }),
     prisma.order.count({ where }),
   ]);
+  // A purchase order's row says how much of it has come in. One query for the
+  // page's receipts, then the same `receivableOf` the PO page uses.
+  const receipts =
+    direction === "PURCHASE" && raw.length
+      ? await prisma.receipt.findMany({
+          where: { orderId: { in: raw.map((o) => o.id) }, status: "VALIDATED" },
+          select: { orderId: true, lines: { select: { productId: true, quantity: true } } },
+        })
+      : [];
   const rows: OrderListRow[] = raw.map((o) => ({
     ...o,
     itemCount: o.lines.length,
     total: money(orderTotal(o.lines, o.discountPct)).toString(),
+    ...(direction === "PURCHASE" && {
+      receiving: receivingStateOf([
+        ...receivableOf(
+          o.lines,
+          receipts.filter((r) => r.orderId === o.id),
+          o.discountPct,
+        ).values(),
+      ]),
+    }),
   }));
   return { rows, total };
 }
 
 export async function getOrder(id: string) {
   await enforce("invoices:read");
-  return prisma.order.findUnique({ where: { id }, include: orderInclude });
+  const order = await prisma.order.findUnique({ where: { id }, include: orderInclude });
+  if (!order) return null;
+  // Each line's product identity, as the invoice detail stitches it: a line
+  // stores only a description, and a part is found by its ref or alt number.
+  const ids = [...new Set(order.lines.map((l) => l.productId).filter((v): v is string => !!v))];
+  const products = ids.length
+    ? await prisma.product.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, ref: true, alternativeNumber: true, unit: true },
+      })
+    : [];
+  const byId = new Map(products.map((p) => [p.id, p]));
+  return {
+    ...order,
+    lines: order.lines.map((l) => ({
+      ...l,
+      product: l.productId ? (byId.get(l.productId) ?? null) : null,
+    })),
+  };
 }
+
+export type OrderDetail = NonNullable<Awaited<ReturnType<typeof getOrder>>>;
 
 const invoiceInclude = {
   customer: { select: { id: true, code: true, name: true } },
@@ -989,11 +1180,14 @@ export async function listInvoices(
     type?: "INVOICE" | "CREDIT_NOTE";
     /** One party's invoices — the party page's Invoices tab, and report drill-downs. */
     customerId?: string;
+    /** A chip on the list — see `invoiceViewWhere`. Narrows on top of `status`. */
+    view?: InvoiceView;
   },
 ) {
   await enforce("invoices:read");
   const where: Prisma.InvoiceWhereInput = { direction: params.direction ?? "SALE" };
   if (params.status?.length) where.status = { in: params.status };
+  if (params.view) Object.assign(where, await invoiceViewWhere(params.view));
   if (params.type) where.type = params.type;
   if (params.customerId) where.customerId = params.customerId;
   if (params.dateFrom || params.dateTo) {
@@ -1032,6 +1226,51 @@ export async function listInvoices(
     prisma.invoice.count({ where }),
   ]);
   return { rows, total };
+}
+
+export const INVOICE_VIEWS = ["drafts", "unpaid", "late", "paid"] as const;
+export type InvoiceView = (typeof INVOICE_VIEWS)[number];
+
+/**
+ * The invoice list's chips as filters. "Late" is the dashboard's rule exactly
+ * — unpaid, and past its due date by more than the grace period — so the chip
+ * and the dashboard's "collect" list can never disagree about what is late.
+ */
+async function invoiceViewWhere(view: InvoiceView): Promise<Prisma.InvoiceWhereInput> {
+  switch (view) {
+    case "drafts":
+      return { status: "DRAFT" };
+    case "paid":
+      return { status: "PAID" };
+    case "unpaid":
+      return { status: { in: ["VALIDATED", "PARTIALLY_PAID"] } };
+    case "late": {
+      const settings = await getSettings();
+      const cutoff = new Date(Date.now() - settings.overdueInvoiceAlertDays * DAY_MS);
+      return { status: { in: ["VALIDATED", "PARTIALLY_PAID"] }, dueDate: { lt: cutoff } };
+    }
+  }
+}
+
+/** How many invoices each chip would show, for the counts beside them. */
+export async function countInvoiceViews(params: {
+  direction?: "SALE" | "PURCHASE";
+  type?: "INVOICE" | "CREDIT_NOTE";
+  customerId?: string;
+}): Promise<Record<InvoiceView, number>> {
+  await enforce("invoices:read");
+  const base: Prisma.InvoiceWhereInput = {
+    direction: params.direction ?? "SALE",
+    ...(params.type && { type: params.type }),
+    ...(params.customerId && { customerId: params.customerId }),
+  };
+  const entries = await Promise.all(
+    INVOICE_VIEWS.map(async (view) => [
+      view,
+      await prisma.invoice.count({ where: { ...base, ...(await invoiceViewWhere(view)) } }),
+    ] as const),
+  );
+  return Object.fromEntries(entries) as Record<InvoiceView, number>;
 }
 
 export async function getInvoice(id: string) {
@@ -1576,6 +1815,62 @@ export async function validateInvoice(id: string) {
 }
 
 /**
+ * Change when an invoice falls due, or clear it (null: never late). Allowed on
+ * any invoice that can still be owed — a draft, or a validated one not yet
+ * settled — because a due date is an agreement with the customer, not a figure
+ * in the books: moving it posts nothing and restates nothing.
+ */
+export async function setInvoiceDueDate(id: string, dueDate: Date | null) {
+  await enforce("invoices:update");
+  const invoice = await prisma.invoice.findUnique({
+    where: { id },
+    select: { type: true, status: true, date: true },
+  });
+  if (!invoice || invoice.type !== "INVOICE") throw new InvoiceError("INVOICE_NOT_FOUND");
+  if (invoice.status === "PAID" || invoice.status === "CANCELLED") {
+    throw new InvoiceError("INVOICE_NOT_DRAFT");
+  }
+  // Due before it was issued is a typo, not a term.
+  if (dueDate && dueDate.getTime() < invoice.date.getTime() - 86_400_000) {
+    throw new InvoiceError("DUE_BEFORE_DATE");
+  }
+  return prisma.invoice.update({ where: { id }, data: { dueDate } });
+}
+
+/**
+ * When an invoice falls due: its date plus the party's payment terms, or the
+ * app default when the party has none. A due date already set (typed on the
+ * draft) is kept. The walk-in party pays on the spot, so it is due the day it
+ * is made.
+ *
+ * Stamped at validation because that is when the document becomes a debt;
+ * before this, nothing in the app ever set a due date, so no invoice could
+ * ever read as late — the dashboard's "collect" list and every "N days late"
+ * were permanently empty.
+ */
+async function dueDateAtValidation(
+  tx: Prisma.TransactionClient,
+  invoice: { date: Date; dueDate: Date | null; customerId: string },
+  walkIn: boolean,
+): Promise<Date> {
+  if (invoice.dueDate) return invoice.dueDate;
+  if (walkIn) return invoice.date;
+  const [party, settings] = await Promise.all([
+    tx.thirdParty.findUnique({
+      where: { id: invoice.customerId },
+      select: { paymentTermsDays: true },
+    }),
+    tx.appSettings.findUnique({ where: { id: "app" }, select: { defaultPaymentTermsDays: true } }),
+  ]);
+  return addTermDays(invoice.date, party?.paymentTermsDays ?? settings?.defaultPaymentTermsDays ?? 30);
+}
+
+/** `date` plus `days` whole days. */
+export function addTermDays(date: Date, days: number): Date {
+  return new Date(date.getTime() + days * 86_400_000);
+}
+
+/**
  * The body of validation, callable from inside a transaction that is doing
  * more than validating.
  *
@@ -1613,12 +1908,14 @@ async function validateInvoiceTx(
   }
   const total = money(subtotal.plus(taxTotal));
   const number = await nextRef(tx, "invoice.number");
+  const dueDate = await dueDateAtValidation(tx, invoice, Boolean(invoice.customer?.isWalkIn));
 
   const updated = await tx.invoice.update({
     where: { id },
     data: {
       status: "VALIDATED",
       number,
+      dueDate,
       subtotal: money(subtotal),
       taxTotal: money(taxTotal),
       total,
@@ -3314,12 +3611,14 @@ export async function validateVendorInvoice(id: string, vendorRef: string) {
       taxTotal = taxTotal.plus(l.lineTax);
     }
     const total = money(subtotal.plus(taxTotal));
+    const dueDate = await dueDateAtValidation(tx, invoice, false);
 
     const updated = await tx.invoice.update({
       where: { id },
       data: {
         status: "VALIDATED",
         vendorRef: ref,
+        dueDate,
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total,
@@ -4304,11 +4603,14 @@ export async function listReceipts(
     status?: ("DRAFT" | "VALIDATED")[];
     dateFrom?: Date;
     dateTo?: Date;
+    /** One vendor's receipts — the vendor on the purchase order received. */
+    customerId?: string;
   },
 ) {
   await enforce("invoices:read");
   const where: Prisma.ReceiptWhereInput = {};
   if (params.status?.length) where.status = { in: params.status };
+  if (params.customerId) where.order = { customerId: params.customerId };
   if (params.dateFrom || params.dateTo) {
     where.receivedAt = {
       ...(params.dateFrom && { gte: params.dateFrom }),

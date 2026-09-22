@@ -37,6 +37,7 @@ function form(over: Record<string, string> = {}) {
     allowOverdraft: "on",
     lowStockAlertEnabled: "on",
     overdueInvoiceAlertDays: "1",
+    defaultPaymentTermsDays: "30",
     loanDueAlertDays: "1",
     defaultLocale: "en",
     defaultTheme: "light",

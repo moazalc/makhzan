@@ -9,6 +9,7 @@ import { useI18n } from "@/components/providers/i18n-provider";
 import { LanguageToggle } from "@/components/language-toggle";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
+import { WhatsNewButton } from "@/modules/whats-new/components/whats-new-button";
 import { SearchTrigger } from "@/components/palette/search-trigger";
 import { ModuleTabs } from "@/components/layout/module-tabs";
 import { useNav } from "@/components/layout/nav-state";
@@ -23,7 +24,7 @@ export function Topbar({
   theme,
   branding,
 }: {
-  user: { id: string; name: string; email: string; imagePath: string | null };
+  user: { id: string; name: string; email: string; imagePath: string | null; hasNews?: boolean };
   access: AccessSnapshot;
   theme: Theme;
   /**
@@ -131,6 +132,7 @@ export function Topbar({
           row measures itself against, so it must never be the thing that gives. */}
       <div className="ms-auto flex shrink-0 items-center gap-1">
         <SearchTrigger />
+        <WhatsNewButton hasNews={!!user.hasNews} />
         <ThemeToggle theme={theme} />
         <LanguageToggle />
         <UserMenu user={user} />

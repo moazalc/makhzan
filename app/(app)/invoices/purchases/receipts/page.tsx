@@ -8,8 +8,8 @@ import {
 } from "@/components/data-table/parse-filters";
 import { DataTable } from "@/components/data-table/data-table";
 import { Page, PageHeader } from "@/components/layout/page";
-import { getGoodsReceipts } from "@/modules/invoices/queries";
-import { receiptFilters } from "@/modules/invoices/filters";
+import { getGoodsReceipts, getVendorOptions } from "@/modules/invoices/queries";
+import { receiptFilters, vendorFilter } from "@/modules/invoices/filters";
 import type { ReceiptStatus } from "@/lib/generated/prisma/client";
 import { RECEIPT_SORTABLE } from "@/modules/invoices/service";
 import { receiptColumns } from "@/modules/invoices/receipt-columns";
@@ -29,13 +29,15 @@ export default async function GoodsReceiptsPage({
     defaultSort: { field: "createdAt", dir: "desc" },
   });
 
-  const filters = parseFilters(raw, receiptFilters);
+  const filterDefs = [vendorFilter(await getVendorOptions()), ...receiptFilters];
+  const filters = parseFilters(raw, filterDefs);
   const { from, to } = dateBounds(filters.date);
   const { rows, total } = await getGoodsReceipts({
     ...params,
     status: selectedValues<ReceiptStatus>(filters.status),
     dateFrom: from,
     dateTo: to,
+    customerId: filters.customerId.values[0],
   });
 
   const locale = await getLocale();
@@ -58,7 +60,7 @@ export default async function GoodsReceiptsPage({
         searchValue={params.q}
         getRowId={(row) => row.id}
         getRowHref={(row) => `/invoices/purchases/receipts/${row.id}`}
-        filters={receiptFilters}
+        filters={filterDefs}
       />
     </Page>
   );

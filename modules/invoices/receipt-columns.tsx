@@ -45,7 +45,11 @@ export const receiptColumns: Column<ReceiptListRow>[] = [
   {
     id: "vendor",
     header: header("vendor"),
-    cell: (row) => row.order.customer.name,
+    cell: (row) => (
+      <Link href={`/third-parties/${row.order.customer.id}`} className="hover:underline">
+        {row.order.customer.name}
+      </Link>
+    ),
   },
   {
     id: "items",

@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil } from "lucide-react";
+import { ArrowLeftRight, Pencil } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
-import { formatMoney } from "@/lib/format";
+import { formatDate, formatMoney } from "@/lib/format";
+import { fill } from "@/components/dashboard/format";
+import { CopyChip } from "@/modules/products/components/copy-chip";
+import { ViewChips } from "@/components/data-table/view-chips";
 import {
+  getAccountFlows,
   getAccountById,
   getTransactions,
   getAccountCreditSettlements,
@@ -67,6 +71,10 @@ export default async function AccountDetailPage({
         ? "documents"
         : "transactions";
 
+  // Money in / money out on the ledger. The running balance is still worked
+  // out over every row (see running-balance.ts), so it stays true.
+  const dir = raw.dir === "in" || raw.dir === "out" ? raw.dir : undefined;
+
   const listParams = parseListParams(raw, {
     sortable: TXN_SORTABLE,
     defaultSort: { field: "valueDate", dir: "desc" },
@@ -77,6 +85,7 @@ export default async function AccountDetailPage({
   const canArchive = can(user, "banking:archive");
   const canManualEntry = can(user, "banking:manual-entry");
   const canAdjust = can(user, "banking:adjust");
+  const canTransfer = can(user, "banking:transfer");
   const locale = await getLocale();
   const calendar = await getCalendar();
   const dict = await getDictionary(locale);
@@ -89,8 +98,10 @@ export default async function AccountDetailPage({
     tab === "credit"
       ? await getAccountCreditSettlements({ ...listParams, accountId: id })
       : tab === "transactions"
-        ? await getTransactions({ ...listParams, accountId: id })
+        ? await getTransactions({ ...listParams, accountId: id, direction: dir })
         : null;
+  const flow = (await getAccountFlows([record.id])).get(record.id);
+  const o = t.overview;
   const documents = tab === "documents" ? await getAccountDocuments(record.id, locale, calendar) : null;
 
   // Low-balance alert: balance dropped below the soft threshold (الحد الادنى المحدد).
@@ -120,12 +131,41 @@ export default async function AccountDetailPage({
           </>
         }
         meta={
-          <PageRef>
-            {record.ref} · {t.accountType[record.type]}
-          </PageRef>
+          <div className="space-y-2">
+            <PageRef>
+              {record.ref} · {t.accountType[record.type]}
+              {record.bankName && <> · {record.bankName}</>}
+            </PageRef>
+            {/* What gets read out over the phone or pasted into a transfer —
+                they used to be visible only inside the edit form. */}
+            {(record.accountNumber || record.iban) && (
+              <div className="flex flex-wrap gap-2">
+                {record.accountNumber && (
+                  <CopyChip
+                    label={o.accountNumber}
+                    value={record.accountNumber}
+                    copyLabel={o.copy}
+                    copiedLabel={o.copied}
+                  />
+                )}
+                {record.iban && (
+                  <CopyChip label={o.iban} value={record.iban} copyLabel={o.copy} copiedLabel={o.copied} />
+                )}
+              </div>
+            )}
+          </div>
         }
         actions={
           <>
+            {canTransfer && !archived && (
+              <Link
+                href={`/banking/transfers/new?from=${record.id}`}
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+              >
+                <ArrowLeftRight />
+                {o.transfer}
+              </Link>
+            )}
             {(canManualEntry || canAdjust) && (
               <ManualTxnDialog
                 accountId={record.id}
@@ -173,17 +213,23 @@ export default async function AccountDetailPage({
           label={t.columns.balance}
           value={formatMoney(record.balance, record.currency, locale)}
           tone={lowBalance ? "danger" : "default"}
+          hint={
+            record.minThreshold != null
+              ? fill(o.alertBelow, { amount: formatMoney(record.minThreshold, record.currency, locale) })
+              : undefined
+          }
         />
-        {record.minThreshold != null && (
-          <SummaryItem
-            label={t.fields.minThreshold}
-            value={formatMoney(record.minThreshold, record.currency, locale)}
-            tone="muted"
-          />
-        )}
+        {/* This account's own flow, so transfers count: money leaving the
+            safe for the till did leave the safe. */}
         <SummaryItem
-          label={t.columns.currency}
-          value={record.currency}
+          label={o.inThisMonth}
+          value={formatMoney(flow?.inflow ?? 0, record.currency, locale)}
+          tone="success"
+        />
+        <SummaryItem label={o.outThisMonth} value={formatMoney(flow?.outflow ?? 0, record.currency, locale)} />
+        <SummaryItem
+          label={o.lastMovement}
+          value={flow?.lastAt ? formatDate(flow.lastAt, { locale, calendar }) : o.never}
           tone="muted"
         />
       </SummaryStrip>
@@ -246,13 +292,25 @@ export default async function AccountDetailPage({
             getRowId={(row) => row.id}
           />
         ) : (
+          <div className="space-y-3">
+          <ViewChips
+            chips={(["all", "in", "out"] as const).map((key) => ({
+              key,
+              label: o.dir[key],
+              href: `/banking/${record.id}${key === "all" ? "" : `?dir=${key}`}`,
+              active: (dir ?? "all") === key,
+            }))}
+          />
           <DataTable
             columns={transactionColumns({
               showAccount: false,
               canReverse: canManualEntry || canAdjust,
             })}
             rows={(ledger?.rows ?? []) as LedgerRow[]}
-            export={{ resource: "account-transactions", params: { accountId: record.id } }}
+            export={{
+              resource: "account-transactions",
+              params: { accountId: record.id, ...(dir && { dir }) },
+            }}
             total={ledger?.total ?? 0}
             page={listParams.page}
             pageSize={listParams.pageSize}
@@ -260,6 +318,7 @@ export default async function AccountDetailPage({
             searchValue={listParams.q}
             getRowId={(row) => row.id}
           />
+          </div>
         )}
     </Page>
   );

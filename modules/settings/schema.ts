@@ -128,6 +128,7 @@ export const settingsInputSchema = z.object({
   // alerts
   lowStockAlertEnabled: flag,
   overdueInvoiceAlertDays: count(365),
+  defaultPaymentTermsDays: count(365),
   loanDueAlertDays: count(365),
 
   // branding. Governs the app SHELL only — printed documents always carry the
@@ -170,6 +171,7 @@ export function settingsFormToRaw(formData: FormData) {
     allowOverdraft: box("allowOverdraft"),
     lowStockAlertEnabled: box("lowStockAlertEnabled"),
     overdueInvoiceAlertDays: str("overdueInvoiceAlertDays"),
+    defaultPaymentTermsDays: str("defaultPaymentTermsDays"),
     loanDueAlertDays: str("loanDueAlertDays"),
     useCompanyBranding: box("useCompanyBranding"),
     defaultLocale: str("defaultLocale"),

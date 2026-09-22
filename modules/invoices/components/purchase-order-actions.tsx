@@ -28,6 +28,21 @@ export function PurchaseOrderActions({
 
   return (
     <div className="flex items-center gap-2">
+      {/* Quiet and first, as on a sale order: cancelling is final, and it was a
+          red button the same size as Confirm, right beside it. */}
+      {(status === "DRAFT" || status === "CONFIRMED") && (
+        <ConfirmAction
+          title={t.cancel}
+          body={t.cancelConfirm}
+          tone="destructive"
+          confirmLabel={t.cancel}
+          action={cancelPurchaseOrderAction.bind(null, orderId)}
+        >
+          <Button type="button" size="sm" variant="ghost">
+            {t.cancel}
+          </Button>
+        </ConfirmAction>
+      )}
       {status === "DRAFT" && (
         <Link
           href={`/invoices/purchases/orders/${orderId}/edit`}
@@ -62,25 +77,12 @@ export function PurchaseOrderActions({
       {invoiceId && (
         <Link
           href={`/invoices/purchases/${invoiceId}`}
-          className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
+          className={cn(buttonVariants({ size: "sm" }))}
         >
           {t.viewInvoice}
         </Link>
       )}
 
-      {(status === "DRAFT" || status === "CONFIRMED") && (
-        <ConfirmAction
-          title={t.cancel}
-          body={t.cancelConfirm}
-          tone="destructive"
-          confirmLabel={t.cancel}
-          action={cancelPurchaseOrderAction.bind(null, orderId)}
-        >
-          <Button type="button" size="sm" variant="destructive">
-            {t.cancel}
-          </Button>
-        </ConfirmAction>
-      )}
     </div>
   );
 }

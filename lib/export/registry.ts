@@ -29,7 +29,7 @@ import {
 } from "@/modules/products/export-columns";
 import { productFilters } from "@/modules/products/filters";
 
-import { getThirdParties, getStatement } from "@/modules/third-parties/queries";
+import { getThirdParties, getStatement, getPartyFigures } from "@/modules/third-parties/queries";
 import { flattenStatement } from "@/modules/third-parties/statement";
 import { statementExportColumns } from "@/modules/third-parties/statement-columns";
 import {
@@ -38,9 +38,19 @@ import {
 } from "@/modules/third-parties/statement-params";
 import {
   THIRD_PARTY_SORTABLE,
+  THIRD_PARTY_VIEWS,
   type ThirdPartyTypeFilter,
+  type ThirdPartyView,
 } from "@/modules/third-parties/service";
-import { thirdPartyColumns } from "@/modules/third-parties/columns";
+import {
+  kindLabel,
+  thirdPartyColumns,
+  type ThirdPartyListRow,
+} from "@/modules/third-parties/columns";
+import en from "@/lib/i18n/dictionaries/en";
+import ar from "@/lib/i18n/dictionaries/ar";
+import { can } from "@/lib/rbac/access";
+import { getCurrentUser } from "@/lib/rbac/session";
 import { thirdPartyFilters } from "@/modules/third-parties/filters";
 
 import {
@@ -66,8 +76,10 @@ import {
 } from "@/modules/invoices/queries";
 import {
   INVOICE_SORTABLE,
+  INVOICE_VIEWS,
   LANDED_COST_SORTABLE,
   type InvoiceRow,
+  type InvoiceView,
 } from "@/modules/invoices/service";
 import { landedCostColumns } from "@/modules/invoices/landed-cost-columns";
 import { invoiceColumns } from "@/modules/invoices/invoice-columns";
@@ -87,6 +99,8 @@ import {
 import {
   TXN_SORTABLE,
   EXPENSE_SORTABLE,
+  EXPENSE_VIEWS,
+  type ExpenseView,
   LOAN_SORTABLE,
   PAYSLIP_SORTABLE,
   type LedgerRow,
@@ -189,14 +203,49 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     title: { en: "Third parties", ar: "الأطراف" },
     sortable: THIRD_PARTY_SORTABLE,
     defaultSort: { field: "createdAt", dir: "desc" },
-    columns: () => thirdPartyColumns,
-    load: ({ raw, params }) => {
+    columns: () => {
+      const header = (key: keyof typeof en.thirdParties.columns) => ({
+        en: en.thirdParties.columns[key],
+        ar: ar.thirdParties.columns[key],
+      });
+      return [
+        ...thirdPartyColumns,
+        // The file keeps what the screen folds under the name.
+        exportOnlyColumn<ThirdPartyListRow>({ id: "code", header: header("code"), exportValue: (row) => row.code }),
+        exportOnlyColumn<ThirdPartyListRow>({
+          id: "kind",
+          header: header("kind"),
+          exportValue: (row, { locale }) => kindLabel(row, locale),
+        }),
+        exportOnlyColumn<ThirdPartyListRow>({ id: "city", header: header("city"), exportValue: (row) => row.city }),
+        exportOnlyColumn<ThirdPartyListRow>({
+          id: "createdAt",
+          header: header("created"),
+          exportValue: (row) => row.createdAt,
+          exportFormat: "date",
+        }),
+      ];
+    },
+    load: async ({ raw, params }) => {
+      // The same filters and chip the screen applied, so the file is the list —
+      // with the same money beside each row, behind the same grants.
       const filters = parseFilters(raw, thirdPartyFilters);
-      return getThirdParties({
+      const user = await getCurrentUser();
+      const access = { balances: can(user, "banking:read"), invoices: can(user, "invoices:read") };
+      const view = typeof raw.view === "string" ? (raw.view as ThirdPartyView) : null;
+      const allowed =
+        view && THIRD_PARTY_VIEWS.includes(view) && (view === "late" ? access.invoices : access.balances);
+      const result = await getThirdParties({
         ...params,
         type: filters.type.values[0] as ThirdPartyTypeFilter,
         status: filters.status.values[0] === "archived" ? "archived" : "active",
+        view: allowed ? view : undefined,
       });
+      const figures = await getPartyFigures(result.rows.map((r) => r.id), access);
+      return {
+        ...result,
+        rows: result.rows.map((row): ThirdPartyListRow => ({ ...row, figures: figures.get(row.id) })),
+      };
     },
   }),
 
@@ -317,16 +366,28 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     defaultSort: { field: "createdAt", dir: "desc" },
     columns: () => [
       ...invoiceColumns,
+      // The screen shows what is still owed; the file keeps what was paid too,
+      // as it always had, for whoever reconciles it.
+      exportOnlyColumn<InvoiceRow>({
+        id: "paid",
+        header: { en: "Paid", ar: "المدفوع" },
+        exportValue: (row) => decimalToNumber(row.paidAmount),
+        exportFormat: "money",
+      }),
       exportOnlyColumn<InvoiceRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
     ],
     load: ({ raw, params }) => {
+      // The same filters and chip the screen applied, so the file is the list.
       const filters = parseFilters(raw, invoiceFilters);
       const { from, to } = dateBounds(filters.date);
+      const view = typeof raw.view === "string" ? raw.view : null;
       return getInvoices({
         ...params,
         status: selectedValues<InvoiceStatus>(filters.status),
         dateFrom: from,
         dateTo: to,
+        customerId: typeof raw.customerId === "string" ? raw.customerId : undefined,
+        view: INVOICE_VIEWS.includes(view as InvoiceView) ? (view as InvoiceView) : undefined,
       });
     },
   }),
@@ -339,16 +400,28 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     defaultSort: { field: "createdAt", dir: "desc" },
     columns: () => [
       ...vendorInvoiceColumns,
+      // As on the sales export: the screen shows what is still to pay, the
+      // file keeps what was paid too.
+      exportOnlyColumn<InvoiceRow>({
+        id: "paid",
+        header: { en: "Paid", ar: "المدفوع" },
+        exportValue: (row) => decimalToNumber(row.paidAmount),
+        exportFormat: "money",
+      }),
       exportOnlyColumn<InvoiceRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
     ],
     load: ({ raw, params }) => {
+      // The same filters and chip the screen applied, so the file is the list.
       const filters = parseFilters(raw, invoiceFilters);
       const { from, to } = dateBounds(filters.date);
+      const view = typeof raw.view === "string" ? raw.view : null;
       return getVendorInvoices({
         ...params,
         status: selectedValues<InvoiceStatus>(filters.status),
         dateFrom: from,
         dateTo: to,
+        customerId: typeof raw.customerId === "string" ? raw.customerId : undefined,
+        view: INVOICE_VIEWS.includes(view as InvoiceView) ? (view as InvoiceView) : undefined,
       });
     },
   }),
@@ -398,7 +471,12 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       }),
     ],
     load: ({ raw, params }) =>
-      getTransactions({ ...params, accountId: requireParam(raw, "accountId") }),
+      getTransactions({
+        ...params,
+        accountId: requireParam(raw, "accountId"),
+        // The in/out chip on the account page, so the file is the list.
+        direction: raw.dir === "in" || raw.dir === "out" ? raw.dir : undefined,
+      }),
   }),
 
   /**
@@ -482,12 +560,15 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     load: async ({ raw, params }) => {
       const filters = parseFilters(raw, expenseFilters(await getExpenseCategories()));
       const { from, to } = dateBounds(filters.date);
+      const view = typeof raw.view === "string" ? raw.view : null;
       return getExpenses({
         ...params,
         categoryId: filters.categoryId.values[0],
         status: selectedValues<"UNPAID" | "PARTIAL" | "PAID">(filters.status),
         dateFrom: from,
         dateTo: to,
+        // The chip on screen, so the file is the list.
+        view: EXPENSE_VIEWS.includes(view as ExpenseView) ? (view as ExpenseView) : undefined,
       });
     },
   }),

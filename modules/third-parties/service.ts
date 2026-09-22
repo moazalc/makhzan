@@ -16,6 +16,7 @@ import {
 } from "@/lib/search";
 import { matchedKinds, type DupeKind } from "@/lib/dupe-keys";
 import { partyDupeKeys } from "./dedupe";
+import { getSettings } from "@/modules/settings/service";
 
 export class ThirdPartyError extends Error {
   constructor(
@@ -72,7 +73,128 @@ export type ThirdPartyStatusFilter = "active" | "archived";
 export type ListThirdPartiesParams = ListParams & {
   type?: ThirdPartyTypeFilter;
   status?: ThirdPartyStatusFilter;
+  /** A chip on the list — see `thirdPartyViewWhere`. Narrows on top of `type`. */
+  view?: ThirdPartyView;
 };
+
+/**
+ * The address book's chips (2026-09-22 redesign): who owes us, who we owe, and
+ * who is LATE paying us — the dashboard's rule for late, unpaid past its due
+ * date by more than the grace period.
+ */
+export const THIRD_PARTY_VIEWS = ["owesUs", "weOwe", "late"] as const;
+export type ThirdPartyView = (typeof THIRD_PARTY_VIEWS)[number];
+
+const DAY_MS = 86_400_000;
+
+async function lateCutoff() {
+  const settings = await getSettings();
+  return new Date(Date.now() - settings.overdueInvoiceAlertDays * DAY_MS);
+}
+
+const lateSaleInvoice = (cutoff: Date): Prisma.InvoiceWhereInput => ({
+  direction: "SALE",
+  type: "INVOICE",
+  status: { in: ["VALIDATED", "PARTIALLY_PAID"] },
+  dueDate: { lt: cutoff },
+});
+
+async function thirdPartyViewWhere(view: ThirdPartyView): Promise<Prisma.ThirdPartyWhereInput> {
+  switch (view) {
+    case "owesUs":
+      return { creditBalances: { some: { direction: "RECEIVABLE", balance: { gt: 0 } } } };
+    case "weOwe":
+      return { creditBalances: { some: { direction: "PAYABLE", balance: { gt: 0 } } } };
+    case "late":
+      return { invoices: { some: lateSaleInvoice(await lateCutoff()) } };
+  }
+}
+
+function baseWhere(params: Pick<ListThirdPartiesParams, "type" | "status">): Prisma.ThirdPartyWhereInput {
+  return {
+    status: params.status === "archived" ? "ARCHIVED" : "ACTIVE",
+    isWalkIn: false,
+    ...(params.type === "customer" && { isCustomer: true }),
+    ...(params.type === "vendor" && { isVendor: true }),
+  };
+}
+
+/** How many parties each chip would show, within the role and status chosen. */
+export async function countThirdPartyViews(
+  params: Pick<ListThirdPartiesParams, "type" | "status">,
+): Promise<Record<ThirdPartyView, number>> {
+  await enforce("third-parties:read");
+  const base = baseWhere(params);
+  const counts = await Promise.all(
+    THIRD_PARTY_VIEWS.map(async (v) => prisma.thirdParty.count({ where: { ...base, ...(await thirdPartyViewWhere(v)) } })),
+  );
+  return Object.fromEntries(THIRD_PARTY_VIEWS.map((v, i) => [v, counts[i]])) as Record<ThirdPartyView, number>;
+}
+
+export type PartyFigures = {
+  /** Open balances per currency — what they owe us, and what we owe them. */
+  receivable: { currency: string; balance: string }[];
+  payable: { currency: string; balance: string }[];
+  /** Their sale invoices past due beyond the grace period. */
+  late: { count: number; oldestDue: Date } | null;
+  /** The last invoice either way, validated or later. */
+  lastInvoiceAt: Date | null;
+};
+
+/**
+ * The money beside each row of the address book, for the rows on screen.
+ * Balances are credit-ledger data and late/last are invoice data, each behind
+ * its own grant — the caller says which it may read, and gets empty figures for
+ * the rest rather than a refusal.
+ */
+export async function listPartyFigures(
+  ids: string[],
+  access: { balances: boolean; invoices: boolean },
+): Promise<Map<string, PartyFigures>> {
+  await enforce("third-parties:read");
+  const out = new Map<string, PartyFigures>(
+    ids.map((id) => [id, { receivable: [], payable: [], late: null, lastInvoiceAt: null }]),
+  );
+  if (ids.length === 0) return out;
+
+  const [balances, late, last] = await Promise.all([
+    access.balances
+      ? prisma.creditBalance.findMany({
+          where: { counterpartyId: { in: ids }, balance: { gt: 0 } },
+          select: { counterpartyId: true, currency: true, direction: true, balance: true },
+          orderBy: { currency: "asc" },
+        })
+      : [],
+    access.invoices
+      ? prisma.invoice.groupBy({
+          by: ["customerId"],
+          where: { customerId: { in: ids }, ...lateSaleInvoice(await lateCutoff()) },
+          _count: { _all: true },
+          _min: { dueDate: true },
+        })
+      : [],
+    access.invoices
+      ? prisma.invoice.groupBy({
+          by: ["customerId"],
+          where: { customerId: { in: ids }, status: { notIn: ["DRAFT", "CANCELLED"] } },
+          _max: { date: true },
+        })
+      : [],
+  ]);
+
+  for (const b of balances) {
+    const row = out.get(b.counterpartyId)!;
+    (b.direction === "RECEIVABLE" ? row.receivable : row.payable).push({
+      currency: b.currency,
+      balance: b.balance.toString(),
+    });
+  }
+  for (const l of late) {
+    if (l._min.dueDate) out.get(l.customerId)!.late = { count: l._count._all, oldestDue: l._min.dueDate };
+  }
+  for (const l of last) out.get(l.customerId)!.lastInvoiceAt = l._max.date;
+  return out;
+}
 
 // The authoritative read/write path. Business logic + RBAC live here; queries,
 // actions and pages are thin wrappers over it. Each function starts with
@@ -133,17 +255,12 @@ export async function matchPartiesByDigits(q: string | undefined): Promise<Map<s
 
 export async function listThirdParties(params: ListThirdPartiesParams) {
   await enforce("third-parties:read");
-  const where: Prisma.ThirdPartyWhereInput = {
-    status: params.status === "archived" ? "ARCHIVED" : "ACTIVE",
-    // The counter's customer is a bucket, not a relationship. It has no address
-    // to keep, no balance to read and nothing to open its detail page for, and
-    // sitting at the top of the address book it would only ever be clicked by
-    // mistake. Its sales are found through the invoice list.
-    isWalkIn: false,
-  };
-
-  if (params.type === "customer") where.isCustomer = true;
-  if (params.type === "vendor") where.isVendor = true;
+  // `isWalkIn: false`: the counter's customer is a bucket, not a relationship.
+  // It has no address to keep, no balance to read and nothing to open its
+  // detail page for, and sitting at the top of the address book it would only
+  // ever be clicked by mistake. Its sales are found through the invoice list.
+  const where: Prisma.ThirdPartyWhereInput = baseWhere(params);
+  if (params.view) Object.assign(where, await thirdPartyViewWhere(params.view));
 
   // Phone numbers are free text, so the same mobile lives in the database as
   // "0912345678", "091-234 5678" and "+218 91 234 5678" depending on who typed
@@ -459,6 +576,7 @@ function toData(input: ThirdPartyInput) {
     // Already narrowed to the Currency enum by the schema — no toUpperCase()
     // needed now that a lowercase code is rejected rather than repaired.
     currency: input.currency ?? null,
+    paymentTermsDays: input.paymentTermsDays ?? null,
     notePublic: input.notePublic ?? null,
     notePrivate: input.notePrivate ?? null,
   } satisfies Prisma.ThirdPartyUncheckedCreateInput | Prisma.ThirdPartyUpdateInput;
