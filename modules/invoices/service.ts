@@ -732,6 +732,8 @@ export type OpenInvoiceRow = {
   label: string; // our number on a sale, the vendor's own ref on a purchase
   currency: Currency;
   date: string;
+  /** ISO, or null when no due date was agreed — such an invoice is never late. */
+  dueDate: string | null;
   total: string;
   paid: string;
   remaining: string;
@@ -761,6 +763,7 @@ export async function listOpenInvoices(
       total: true,
       paidAmount: true,
       date: true,
+      dueDate: true,
       creditNotes: { select: { status: true, total: true, refundedAmount: true } },
     },
   });
@@ -772,6 +775,7 @@ export async function listOpenInvoices(
         label: (direction === "PURCHASE" ? r.vendorRef : r.number) ?? r.ref,
         currency: r.currency,
         date: r.date.toISOString(),
+        dueDate: r.dueDate?.toISOString() ?? null,
         total: decimalToString(r.total),
         paid: decimalToString(r.paidAmount),
         // What's genuinely still collectable: credit notes come off the top.
@@ -983,12 +987,15 @@ export async function listInvoices(
     // Ordinary invoices and credit notes share this table; each list scopes to
     // one so credit notes get their own register (see getCreditNotes).
     type?: "INVOICE" | "CREDIT_NOTE";
+    /** One party's invoices — the party page's Invoices tab, and report drill-downs. */
+    customerId?: string;
   },
 ) {
   await enforce("invoices:read");
   const where: Prisma.InvoiceWhereInput = { direction: params.direction ?? "SALE" };
   if (params.status?.length) where.status = { in: params.status };
   if (params.type) where.type = params.type;
+  if (params.customerId) where.customerId = params.customerId;
   if (params.dateFrom || params.dateTo) {
     where.date = {
       ...(params.dateFrom && { gte: params.dateFrom }),
@@ -1128,6 +1135,61 @@ export async function listProductInvoiceLines(
 
   return { rows, total, landedRates: await landedRatesFor(rows.map((r) => r.invoice)) };
 }
+
+/**
+ * The last time this product was BOUGHT: the newest validated vendor invoice
+ * line for it — what we paid, in the currency we paid it in, and to whom.
+ *
+ * The invoice, not the receipt: the receipt knows the goods arrived, the
+ * invoice knows the price. A draft is not a purchase yet and a cancelled one
+ * never was; credit notes are returns, not buying.
+ */
+export async function getLastProductPurchase(productId: string) {
+  await enforce("invoices:read");
+  const line = await prisma.invoiceLine.findFirst({
+    where: {
+      productId,
+      invoice: {
+        direction: "PURCHASE",
+        type: "INVOICE",
+        status: { in: ["VALIDATED", "PARTIALLY_PAID", "PAID"] },
+      },
+    },
+    orderBy: [{ invoice: { date: "desc" } }, { invoice: { createdAt: "desc" } }],
+    select: {
+      quantity: true,
+      unitPrice: true,
+      lineSubtotal: true,
+      invoice: {
+        select: {
+          id: true,
+          ref: true,
+          number: true,
+          date: true,
+          currency: true,
+          customer: { select: { id: true, name: true } },
+        },
+      },
+    },
+  });
+  if (!line) return null;
+  // The EFFECTIVE unit price, as the price history quotes it: net of the
+  // line's discount, which is what was actually paid per unit.
+  const unitNet = line.quantity.isZero()
+    ? line.unitPrice
+    : line.lineSubtotal.dividedBy(line.quantity);
+  return {
+    invoiceId: line.invoice.id,
+    ref: line.invoice.number ?? line.invoice.ref,
+    date: line.invoice.date,
+    currency: line.invoice.currency,
+    unitPrice: unitNet.toDecimalPlaces(2).toString(),
+    quantity: line.quantity.toString(),
+    vendor: line.invoice.customer,
+  };
+}
+
+export type LastProductPurchase = Awaited<ReturnType<typeof getLastProductPurchase>>;
 
 /**
  * The landed-cost multiplier for a PAGE of invoices, in one query.
@@ -4720,6 +4782,89 @@ export async function getOpenOrderSummary() {
     };
   };
   return { sale: side("SALE"), purchase: side("PURCHASE") };
+}
+
+/**
+ * The open orders themselves, oldest first — the rows behind
+ * `getOpenOrderSummary`'s counts, for the dashboard's work list. Oldest first
+ * because an order that has sat for three weeks is the one somebody has to
+ * chase, and it is the same CONFIRMED predicate so the list and the count can
+ * never disagree about what "open" means.
+ */
+export async function listOpenOrders(take = 10) {
+  await enforce("invoices:read");
+  const rows = await prisma.order.findMany({
+    where: { status: "CONFIRMED" },
+    orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+    take,
+    select: {
+      id: true,
+      ref: true,
+      direction: true,
+      date: true,
+      customer: { select: { id: true, name: true, displayName: true } },
+    },
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    ref: r.ref,
+    direction: r.direction,
+    date: r.date,
+    daysWaiting: Math.max(0, Math.floor((Date.now() - r.date.getTime()) / DAY_MS)),
+    party: r.customer.displayName ?? r.customer.name,
+    partyId: r.customer.id,
+  }));
+}
+
+/**
+ * One party's latest documents — invoices (both directions, credit notes
+ * included) and orders — for the party page's timeline. Newest first; the page
+ * merges them with the party's cash movements, which live in banking.
+ */
+export async function listPartyDocuments(partyId: string, take = 8) {
+  await enforce("invoices:read");
+  const [invoices, orders] = await Promise.all([
+    prisma.invoice.findMany({
+      where: { customerId: partyId, status: { not: "DRAFT" } },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      take,
+      select: {
+        id: true,
+        ref: true,
+        number: true,
+        vendorRef: true,
+        type: true,
+        direction: true,
+        status: true,
+        currency: true,
+        total: true,
+        date: true,
+      },
+    }),
+    prisma.order.findMany({
+      where: { customerId: partyId, status: { not: "DRAFT" } },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+      take,
+      select: { id: true, ref: true, direction: true, status: true, currency: true, date: true },
+    }),
+  ]);
+  return { invoices, orders };
+}
+
+/** Date of this party's most recent validated invoice in one direction — "last order". */
+export async function getLastPartyInvoiceDate(partyId: string, direction: "SALE" | "PURCHASE") {
+  await enforce("invoices:read");
+  const row = await prisma.invoice.findFirst({
+    where: {
+      customerId: partyId,
+      direction,
+      type: "INVOICE",
+      status: { in: ["VALIDATED", "PARTIALLY_PAID", "PAID"] },
+    },
+    orderBy: { date: "desc" },
+    select: { date: true },
+  });
+  return row?.date ?? null;
 }
 
 /** The most recently validated invoices (both directions) for the activity feed. */

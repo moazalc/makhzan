@@ -395,6 +395,26 @@ describe("repricing", () => {
       expect(after.retailMarginPct!.equals(dec(40))).toBe(true);
     });
 
+    it("neither writes nor counts an item that would change nothing", async () => {
+      const s = await setup();
+      const product = await makeProduct({
+        sellPrice: dec(130),
+        retailPrice: dec(150),
+        bulkMarginPct: dec(30),
+        retailMarginPct: dec(50),
+      });
+      await buyAndReceive(s, product.id, { unitPrice: "100", quantity: "5" });
+      const before = await reload(product.id);
+
+      const result = await repriceProducts([
+        { productId: product.id, bulkMarginPct: "30", retailMarginPct: "50" },
+      ]);
+
+      // "N repriced" has to mean N prices moved, not N rows were on screen.
+      expect(result.updated).toBe(0);
+      expect((await reload(product.id)).updatedAt).toEqual(before.updatedAt);
+    });
+
     it("writes the app default onto a product when the box was left alone", async () => {
       const s = await setup();
       const product = await makeProduct();

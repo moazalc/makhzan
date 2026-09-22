@@ -4,7 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { countryName } from "@/lib/countries";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
-import type { WarehouseListRow } from "./service";
+import { formatMoney } from "@/lib/format";
+import type { WarehouseFigures, WarehouseListRow } from "./service";
 import { WarehouseRowActions } from "./components/warehouse-row-actions";
 
 const header = (key: keyof typeof en.warehouses.columns) => ({
@@ -14,7 +15,13 @@ const header = (key: keyof typeof en.warehouses.columns) => ({
 
 const defaultLabel = { en: en.warehouses.default, ar: ar.warehouses.default };
 
-export const warehouseColumns: Column<WarehouseListRow>[] = [
+/** A list row, plus its stock figures when the viewer may read stock. */
+export type WarehouseTableRow = WarehouseListRow & {
+  figures: WarehouseFigures | null;
+  baseCurrency: string;
+};
+
+export const warehouseColumns: Column<WarehouseTableRow>[] = [
   {
     id: "ref",
     header: header("ref"),
@@ -54,6 +61,38 @@ export const warehouseColumns: Column<WarehouseListRow>[] = [
     cell: (row) => (
       <span className="tabular-nums">{row._count.stockLevels}</span>
     ),
+  },
+  {
+    id: "value",
+    header: header("value"),
+    align: "end",
+    // So branches can be compared at a glance; a trailing * says some parts
+    // had no cost and the figure is a floor, not the whole.
+    cell: (row, { locale }) =>
+      row.figures ? (
+        <span className="tabular-nums">
+          {formatMoney(row.figures.value, row.baseCurrency, locale)}
+          {row.figures.uncosted > 0 && <span className="text-warning"> *</span>}
+        </span>
+      ) : (
+        "—"
+      ),
+  },
+  {
+    id: "low",
+    header: header("low"),
+    align: "end",
+    cell: (row) =>
+      row.figures && row.figures.belowMin > 0 ? (
+        <Link
+          href={`/products/warehouses/${row.id}?state=low`}
+          className="font-medium text-warning tabular-nums hover:underline"
+        >
+          {row.figures.belowMin}
+        </Link>
+      ) : (
+        <span className="text-muted-foreground tabular-nums">{row.figures ? 0 : "—"}</span>
+      ),
   },
   {
     id: "actions",

@@ -19,9 +19,14 @@ import {
   archiveProduct,
   restoreProduct,
   createCategory,
+  updateCategory,
   deleteCategory,
+  mergeCategory,
   createManufacturer,
+  updateManufacturer,
   deleteManufacturer,
+  mergeManufacturer,
+  CatalogError,
 } from "./service";
 import { repriceProducts } from "./reprice";
 import { repricePayloadSchema } from "./schema";
@@ -261,6 +266,75 @@ export async function deleteManufacturerAction(id: string): Promise<void> {
   await deleteManufacturer(id);
   revalidatePath("/products/manufacturers");
   redirect("/products/manufacturers");
+}
+
+/**
+ * What the category and manufacturer dialogs get back. `ok` closes the dialog;
+ * `error` is a code the dialog names — a duplicate name used to vanish into a
+ * redirect with nothing saved and nothing said.
+ */
+export type CatalogFormState = { ok?: boolean; error?: string };
+
+async function catalogCall(run: () => Promise<unknown>, path: string): Promise<CatalogFormState> {
+  try {
+    await run();
+  } catch (error) {
+    if (error instanceof CatalogError) return { error: error.code };
+    if (error instanceof ForbiddenError) return { error: "FORBIDDEN" };
+    if (isUniqueViolation(error)) return { error: "DUPLICATE_NAME" };
+    throw error;
+  }
+  revalidatePath(path);
+  revalidatePath("/products");
+  return { ok: true };
+}
+
+/** Create (no `id`) or edit a category, from its dialog. */
+export async function saveCategoryAction(
+  _state: CatalogFormState,
+  formData: FormData,
+): Promise<CatalogFormState> {
+  const parsed = categoryInputSchema.safeParse({
+    name: formData.get("name") ?? "",
+    nameEn: formData.get("nameEn") ?? "",
+    parentId: formData.get("parentId") ?? "",
+  });
+  if (!parsed.success || !parsed.data.name) return { error: "REQUIRED" };
+  const id = (formData.get("id") as string | null) || null;
+  return catalogCall(
+    () => (id ? updateCategory(id, parsed.data) : createCategory(parsed.data)),
+    "/products/categories",
+  );
+}
+
+export async function mergeCategoryAction(fromId: string, intoId: string): Promise<CatalogFormState> {
+  return catalogCall(() => mergeCategory(fromId, intoId), "/products/categories");
+}
+
+/** Create (no `id`) or edit a manufacturer, from its dialog. */
+export async function saveManufacturerAction(
+  _state: CatalogFormState,
+  formData: FormData,
+): Promise<CatalogFormState> {
+  const parsed = manufacturerInputSchema.safeParse({
+    name: formData.get("name") ?? "",
+    nameEn: formData.get("nameEn") ?? "",
+    country: formData.get("country") ?? "",
+    note: formData.get("note") ?? "",
+  });
+  if (!parsed.success || !parsed.data.name) return { error: "REQUIRED" };
+  const id = (formData.get("id") as string | null) || null;
+  return catalogCall(
+    () => (id ? updateManufacturer(id, parsed.data) : createManufacturer(parsed.data)),
+    "/products/manufacturers",
+  );
+}
+
+export async function mergeManufacturerAction(
+  fromId: string,
+  intoId: string,
+): Promise<CatalogFormState> {
+  return catalogCall(() => mergeManufacturer(fromId, intoId), "/products/manufacturers");
 }
 
 // --- Repricing ---------------------------------------------------------------

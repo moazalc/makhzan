@@ -19,6 +19,7 @@ import type { AuditResult } from "@/lib/generated/prisma/enums";
 import {
   getProducts,
   getCategoryOptions,
+  getManufacturerOptions,
   getProductCategoryNames,
 } from "@/modules/products/queries";
 import { PRODUCT_SORTABLE } from "@/modules/products/service";
@@ -157,11 +158,15 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     defaultSort: { field: "createdAt", dir: "desc" },
     columns: () => productTemplateColumns,
     load: async ({ raw, params }) => {
-      const filters = parseFilters(raw, productFilters(await getCategoryOptions()));
+      const filters = parseFilters(
+        raw,
+        productFilters(await getCategoryOptions(), await getManufacturerOptions()),
+      );
       const { rows, total } = await getProducts({
         ...params,
         status: filters.status.values[0] === "archived" ? "archived" : "active",
         category: filters.category.values[0],
+        manufacturer: filters.manufacturer.values[0],
         nature: selectedValues(filters.nature),
       });
 

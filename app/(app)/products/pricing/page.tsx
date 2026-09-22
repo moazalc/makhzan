@@ -1,20 +1,14 @@
-import Link from "next/link";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { guardPage } from "@/lib/rbac/guard";
 import { getBaseCurrency } from "@/lib/fx";
-import { getRepriceCandidates } from "@/modules/products/reprice";
+import { countPriceDrift, getRepriceCandidates } from "@/modules/products/reprice";
 import { RepriceTable } from "@/modules/products/components/reprice-table";
+import { PricingFilters } from "@/modules/products/components/pricing-filters";
 import { listCategoryTree, listManufacturers } from "@/modules/products/service";
 import { Page, PageHeader } from "@/components/layout/page";
 import { Banner } from "@/components/ui/banner";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
-import { Field } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import { FormGrid } from "@/components/layout/form";
 
 // ---------------------------------------------------------------------------
 // Repricing, for any selection of products.
@@ -40,9 +34,12 @@ export default async function PricingPage({
 
   const categoryId = one(sp.category) ?? "";
   const manufacturerId = one(sp.manufacturer) ?? "";
-  const driftedOnly = one(sp.drifted) === "1";
+  // Out-of-step parts are why anyone opens this screen, so they are what it
+  // opens on; `?show=all` is the whole catalogue. (`?drifted=1`, the banner's
+  // old link, is the default now and needs no handling.)
+  const view: "drifted" | "all" = one(sp.show) === "all" ? "all" : "drifted";
 
-  const [baseCurrency, categories, manufacturers, candidates] = await Promise.all([
+  const [baseCurrency, categories, manufacturers, candidates, driftCount] = await Promise.all([
     getBaseCurrency(),
     listCategoryTree(),
     // The manufacturer filter is a dropdown, so it wants the whole list, not
@@ -51,72 +48,47 @@ export default async function PricingPage({
     getRepriceCandidates({
       categoryId: categoryId || undefined,
       manufacturerId: manufacturerId || undefined,
-      driftedOnly,
+      driftedOnly: view === "drifted",
     }),
+    countPriceDrift(),
   ]);
 
   return (
     <Page>
       <PageHeader title={t.title} subtitle={t.subtitle} />
 
-      {/* Rendered here rather than by the table, so it sits directly under the
-          heading instead of below the filter bar. */}
       <Banner tone="caution">{t.hints.apply}</Banner>
 
-      {/* A plain GET form: the filter belongs in the URL so a selection can be
-          linked to and come back the same — the drift banner links straight
-          into `?drifted=1`. */}
-      <form method="get" className="space-y-3">
-        {/* Text search is NOT here: it lives in the table itself, where it can
-            filter without a round trip and so without discarding margins the
-            user has already typed. These three change WHICH products are
-            loaded, which is a server question. */}
-        <FormGrid columns={3}>
-          <Field id="category" label={t.allCategories}>
-            <Select id="category" name="category" defaultValue={categoryId}>
-              <option value="">{t.allCategories}</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {"— ".repeat(c.depth)}
-                  {locale === "en" ? (c.nameEn ?? c.name) : c.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field id="manufacturer" label={t.allManufacturers}>
-            <Select id="manufacturer" name="manufacturer" defaultValue={manufacturerId}>
-              <option value="">{t.allManufacturers}</option>
-              {manufacturers.rows.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </FormGrid>
-        <div className="flex flex-wrap items-center gap-4">
-          <Label className="flex items-center gap-2">
-            <Checkbox name="drifted" value="1" defaultChecked={driftedOnly} />
-            <span className="text-sm">{t.driftedOnly}</span>
-            {/* "Out of step" is jargon this app invented; the filter is useless
-                to anyone who has to guess what it means. */}
-            <InfoTooltip label={t.driftedHelp.title}>
-              <p className="font-medium">{t.driftedHelp.title}</p>
-              <p>{t.driftedHelp.body}</p>
-              <p className="text-background/80">{t.driftedHelp.example}</p>
-              <p className="text-background/80">{t.driftedHelp.excluded}</p>
-            </InfoTooltip>
-          </Label>
-          <Button type="submit" variant="secondary" size="sm">
-            {dict.dataTable.searchPlaceholder}
-          </Button>
-          {(categoryId || manufacturerId || driftedOnly) && (
-            <Link href="/products/pricing" className="text-sm text-muted-foreground underline">
-              {dict.dataTable.clear}
-            </Link>
-          )}
-        </div>
-      </form>
+      <PricingFilters
+        view={view}
+        driftCount={driftCount}
+        categoryId={categoryId}
+        manufacturerId={manufacturerId}
+        categories={categories.map((c) => ({
+          id: c.id,
+          depth: c.depth,
+          label: locale === "en" ? (c.nameEn ?? c.name) : c.name,
+        }))}
+        manufacturers={manufacturers.rows.map((m) => ({
+          id: m.id,
+          label: locale === "en" ? (m.nameEn ?? m.name) : m.name,
+        }))}
+        labels={{
+          show: t.show,
+          filters: t.filters,
+          allCategories: t.allCategories,
+          allManufacturers: t.allManufacturers,
+          clear: dict.dataTable.clear,
+        }}
+        help={
+          <InfoTooltip label={t.driftedHelp.title}>
+            <p className="font-medium">{t.driftedHelp.title}</p>
+            <p>{t.driftedHelp.body}</p>
+            <p className="text-background/80">{t.driftedHelp.example}</p>
+            <p className="text-background/80">{t.driftedHelp.excluded}</p>
+          </InfoTooltip>
+        }
+      />
 
       {/* The cap is announced, not hidden. A screen that quietly shows the
           first thousand parts of a longer list is a screen that lets someone
@@ -128,7 +100,11 @@ export default async function PricingPage({
         </Banner>
       )}
 
+      {/* Keyed by the selection: the table holds typed margins in state, and a
+          new set of rows must start from a clean draft rather than inherit the
+          last selection's edits. */}
       <RepriceTable
+        key={`${view}|${categoryId}|${manufacturerId}`}
         rows={candidates.rows}
         locale={locale}
         baseCurrency={baseCurrency}

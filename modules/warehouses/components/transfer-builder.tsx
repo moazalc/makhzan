@@ -58,12 +58,15 @@ export function TransferBuilder({
   warehouses,
   products,
   locale,
+  initialFromId,
 }: {
   /** Page title + crumbs. The builder renders the header itself — see PageHeading. */
   heading: PageHeading;
   warehouses: WarehouseOption[];
   products: TransferProduct[];
   locale: Locale;
+  /** The source warehouse — "Transfer" from a warehouse's page. Ignored unless it is one of `warehouses`. */
+  initialFromId?: string;
 }) {
   const dict = useDict();
   const t = dict.warehouses.transfer;
@@ -77,7 +80,10 @@ export function TransferBuilder({
     {},
   );
 
-  const defaultFrom = warehouses.find((w) => w.isDefault)?.id ?? "";
+  const defaultFrom =
+    (initialFromId && warehouses.some((w) => w.id === initialFromId) ? initialFromId : null) ??
+    warehouses.find((w) => w.isDefault)?.id ??
+    "";
   const [fromId, setFromId] = useState(defaultFrom);
   const [toId, setToId] = useState("");
   const [note, setNote] = useState("");

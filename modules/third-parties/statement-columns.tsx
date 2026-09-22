@@ -2,6 +2,9 @@ import Link from "next/link";
 import { Paperclip } from "lucide-react";
 import type { Column, CellContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
+import { StatusBadge } from "@/components/ui/status-badge";
+import type { CreditDirection } from "@/lib/generated/prisma/client";
+import { LINE_KIND_TONE, lineKind } from "./line-kind";
 import type { Locale } from "@/lib/i18n/config";
 import { formatMoney, formatNumber, decimalToNumber } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
@@ -34,6 +37,14 @@ const entryType = {
 const directions = {
   en: en.thirdParties.statement.direction,
   ar: ar.thirdParties.statement.direction,
+};
+const sideColumns = {
+  en: en.thirdParties.statement.sideColumns,
+  ar: ar.thirdParties.statement.sideColumns,
+};
+const kinds = {
+  en: en.thirdParties.statement.lineKind,
+  ar: ar.thirdParties.statement.lineKind,
 };
 
 function dateCell(date: Date, ctx: CellContext) {
@@ -94,12 +105,19 @@ function settledVia(settlement: StatementSettlement, locale: Locale) {
  */
 export function statementColumns({
   currency,
+  direction,
   baseCurrency,
   showRates,
   showLinks = false,
   partyHref,
 }: {
   currency: string;
+  /**
+   * The block's side. It names the money columns — on what a party owes us a
+   * debit is a CHARGE, on what we owe them it is a PAYMENT — and it is what
+   * tells an invoice from a credit note in the row's badge.
+   */
+  direction: CreditDirection;
   baseCurrency: string;
   showRates: boolean;
   showLinks?: boolean;
@@ -118,13 +136,24 @@ export function statementColumns({
     {
       id: "ref",
       header: { en: cols.en.ref, ar: cols.ar.ref },
-      cell: (row) => {
-        if (!row.ref) return <span className="text-muted-foreground">—</span>;
-        if (!row.href) return <span className="font-mono text-sm">{row.ref}</span>;
-        return (
+      // The badge says what the row IS before the reader has to parse the
+      // description — an invoice, a payment and a credit note otherwise look
+      // identical.
+      cell: (row, { locale }) => {
+        const kind = lineKind(row, direction);
+        const badge = <StatusBadge tone={LINE_KIND_TONE[kind]} label={kinds[locale][kind]} />;
+        const ref = !row.ref ? null : !row.href ? (
+          <span className="font-mono text-sm">{row.ref}</span>
+        ) : (
           <Link href={row.href} className="font-mono text-sm underline-offset-4 hover:underline">
             {row.ref}
           </Link>
+        );
+        return (
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap">
+            {badge}
+            {ref}
+          </span>
         );
       },
     },
@@ -187,13 +216,13 @@ export function statementColumns({
   columns.push(
     {
       id: "debit",
-      header: { en: cols.en.debit, ar: cols.ar.debit },
+      header: { en: sideColumns.en[direction].debit, ar: sideColumns.ar[direction].debit },
       align: "end",
       cell: (row, { locale }) => (row.debit ? formatNumber(row.debit, locale) : null),
     },
     {
       id: "credit",
-      header: { en: cols.en.credit, ar: cols.ar.credit },
+      header: { en: sideColumns.en[direction].credit, ar: sideColumns.ar[direction].credit },
       align: "end",
       cell: (row, { locale }) => (row.credit ? formatNumber(row.credit, locale) : null),
     },

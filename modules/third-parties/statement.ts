@@ -106,6 +106,12 @@ export type StatementLine = {
   /** Link to the source document, when the statement can address one. */
   href: string | null;
   type: CreditEntryType;
+  /**
+   * What produced the entry ("INVOICE", "LOAN", …) — the loose polymorphic
+   * link on CreditEntry. Lets the screen say "Invoice" or "Credit note" where
+   * the entry type alone says only that the balance went up or down.
+   */
+  sourceType: string | null;
   description: string | null;
   debit: Prisma.Decimal | null;
   credit: Prisma.Decimal | null;
@@ -220,6 +226,7 @@ export function flattenStatement(statement: PartyStatement): StatementExportRow[
       ref: null,
       href: null,
       type: "ADJUSTMENT",
+      sourceType: null,
       description: null,
       debit: null,
       credit: null,
@@ -489,6 +496,7 @@ export async function getPartyStatement(
         ref: source?.ref ?? null,
         href: source?.href ?? null,
         type: entry.type,
+        sourceType: entry.sourceType,
         description: entry.description,
         debit,
         credit,

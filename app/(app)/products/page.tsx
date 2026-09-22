@@ -13,6 +13,7 @@ import { buttonVariants } from "@/components/ui/button";
 import {
   getProducts,
   getCategoryOptions,
+  getManufacturerOptions,
   getProductAvailability,
 } from "@/modules/products/queries";
 import { NO_AVAILABILITY } from "@/modules/products/availability";
@@ -32,8 +33,11 @@ export default async function ProductsPage({
 }) {
   await guardPage("products:read");
   const raw = await searchParams;
-  const categories = await getCategoryOptions();
-  const filterDefs = productFilters(categories);
+  const [categories, manufacturers] = await Promise.all([
+    getCategoryOptions(),
+    getManufacturerOptions(),
+  ]);
+  const filterDefs = productFilters(categories, manufacturers);
   const filters = parseFilters(raw, filterDefs);
   const status = filters.status.values[0] === "archived" ? "archived" : "active";
 
@@ -46,6 +50,7 @@ export default async function ProductsPage({
     ...params,
     status,
     category: filters.category.values[0],
+    manufacturer: filters.manufacturer.values[0],
     nature: selectedValues(filters.nature),
   });
 

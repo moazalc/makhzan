@@ -98,19 +98,28 @@ const str = (value: Prisma.Decimal) => value.toDecimalPlaces(2).toString();
  * One function, one set of numbers: the screen, the export and the print route
  * all call this, so there is never a second query that could disagree.
  */
+/**
+ * Narrows a run to one party without widening the URL surface. The report page
+ * never passes it — "by customer" is a dimension there — but the party page's
+ * history card asks the same question about one customer, and must get the
+ * same numbers the report would show for that customer's row.
+ */
+export type SalesMarginScope = { partyId?: string };
+
 export async function runSalesMargin(
   params: ReportParams<SalesMarginExtra>,
+  scope: SalesMarginScope = {},
 ): Promise<ReportResult<SalesMarginRow>> {
   await enforce("reports:sales");
   await enforce("invoices:read");
 
-  const current = await runWindow(params, params.period);
+  const current = await runWindow(params, params.period, scope);
 
   // The comparison runs the SAME function over the other window rather than a
   // second query shaped like it. Two spellings of one question is how the
   // change column ends up disagreeing with the columns it is computed from.
   const previous = params.previous
-    ? await runWindow(params, params.previous)
+    ? await runWindow(params, params.previous, scope)
     : null;
 
   return {
@@ -122,7 +131,9 @@ export async function runSalesMargin(
 async function runWindow(
   params: ReportParams<SalesMarginExtra>,
   window: { from: Date; to: Date },
+  scope: SalesMarginScope,
 ): Promise<ReportResult<SalesMarginRow>> {
+  const partyId = scope.partyId ?? null;
   const settings = await getSettings();
   const timezone = settings.timezone;
   const isPurchase = params.extra.direction === "purchase";
@@ -173,6 +184,7 @@ async function runWindow(
         AND i."status" IN ('VALIDATED', 'PARTIALLY_PAID', 'PAID')
         AND i."date" >= ${window.from}
         AND i."date" <  ${window.to}
+        AND (${partyId}::text IS NULL OR i."customerId" = ${partyId})
     ),
     priced AS (
       SELECT

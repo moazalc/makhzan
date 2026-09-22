@@ -82,7 +82,56 @@ export function PartyStatementView({
           t={t}
         />
       ))}
-      <StatementSummaryCard summary={statement.summary} locale={locale} calendar={calendar} t={t} />
+      <IndicativeTotals summary={statement.summary} locale={locale} calendar={calendar} t={t} />
+    </div>
+  );
+}
+
+/**
+ * The converted total, as a footnote — and only for a party whose balances are
+ * in more than one currency. With one currency the blocks above already state
+ * the figure, and a card restating it "≈" in dinars is a second number for the
+ * same fact. The current position itself lives on the Overview tab.
+ */
+function IndicativeTotals({
+  summary,
+  locale,
+  calendar,
+  t,
+}: {
+  summary: StatementSummary;
+  locale: Locale;
+  calendar: Calendar;
+  t: Dictionary["thirdParties"]["statement"];
+}) {
+  const currencies = new Set(
+    [...summary.receivable, ...summary.payable].map((position) => position.currency),
+  );
+  if (currencies.size < 2) return null;
+  const sides = [
+    { key: "RECEIVABLE" as const, positions: summary.receivable, base: summary.receivableBase },
+    { key: "PAYABLE" as const, positions: summary.payable, base: summary.payableBase },
+  ].filter((side) => side.positions.length > 0);
+
+  return (
+    <div className="space-y-1 rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
+      {sides.map((side) => (
+        <p key={side.key}>
+          <span className={cn("font-medium", directionTone(side.key))}>
+            {t.direction[side.key]}
+          </span>{" "}
+          · {t.indicativeTotal}: ≈{" "}
+          <span className="font-medium tabular-nums text-foreground">
+            {formatMoney(side.base, summary.baseCurrency, locale)}
+          </span>
+        </p>
+      ))}
+      <p className="text-xs">{t.indicativeNote.replace("{date}", formatDate(summary.asOf, { locale, calendar }))}</p>
+      {summary.missingRates.length > 0 && (
+        <p className="text-xs text-warning">
+          {t.missingRates.replace("{currencies}", summary.missingRates.join(", "))}
+        </p>
+      )}
     </div>
   );
 }
@@ -108,6 +157,7 @@ function StatementBlockCard({
 }) {
   const columns = statementColumns({
     currency: block.currency,
+    direction: block.direction,
     baseCurrency,
     showRates,
     showLinks,
@@ -156,19 +206,17 @@ function StatementBlockCard({
         </div>
       }
     >
-      {/* Above the table, not faked as a row inside it: it is a starting
-          position rather than a movement, and a synthetic row would read as
-          sortable and exportable like the real ones. But it has to come FIRST —
-          the balance column is unreadable if you can't see where it started
-          until after the closing figure. */}
-      {showOpening && (
-        <p className="mb-3 font-medium">
-          {t.openingBalance}:{" "}
-          <span className="tabular-nums">
-            {formatMoney(block.opening, block.currency, locale)}
-          </span>
-        </p>
-      )}
+      {/* The period's story in one line, above the rows that prove it:
+          opening + charges − payments = closing. Above the table rather than
+          faked as a row inside it — a starting position is not a movement, and
+          a synthetic row would read as sortable and exportable like the real
+          ones. Which of debit/credit is the CHARGE depends on the side. */}
+      <PeriodStrip
+        block={block}
+        showOpening={showOpening}
+        locale={locale}
+        t={t}
+      />
 
       <StaticTable
         columns={columns}
@@ -204,6 +252,52 @@ function StatementBlockCard({
         }
       />
     </SectionCard>
+  );
+}
+
+export function PeriodStrip({
+  block,
+  showOpening,
+  locale,
+  t,
+}: {
+  block: StatementBlock;
+  showOpening: boolean;
+  locale: Locale;
+  t: Dictionary["thirdParties"]["statement"];
+}) {
+  const receivable = block.direction === "RECEIVABLE";
+  const charges = receivable ? block.totalDebit : block.totalCredit;
+  const payments = receivable ? block.totalCredit : block.totalDebit;
+  const money = (v: Parameters<typeof formatMoney>[0]) => formatMoney(v, block.currency, locale);
+  const cells = [
+    // With no `from`, the opening is zero by definition — see PartyStatementView.
+    ...(showOpening ? [{ key: "opening", label: t.strip.opening, value: money(block.opening) }] : []),
+    { key: "charges", label: t.strip.charges, value: money(charges) },
+    { key: "payments", label: t.strip.payments, value: money(payments) },
+    { key: "closing", label: t.strip.closing, value: money(block.closing), strong: true },
+  ];
+  return (
+    <dl
+      className={cn(
+        "mb-4 grid gap-px overflow-hidden rounded-lg border bg-border",
+        showOpening ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-1 sm:grid-cols-3",
+      )}
+    >
+      {cells.map((cell) => (
+        <div key={cell.key} className="bg-card px-3 py-2">
+          <dt className="text-xs text-muted-foreground">{cell.label}</dt>
+          <dd
+            className={cn(
+              "text-base font-semibold tabular-nums",
+              cell.strong && directionTone(block.direction),
+            )}
+          >
+            {cell.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

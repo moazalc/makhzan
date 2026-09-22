@@ -686,6 +686,29 @@ export async function listSourceTransactions(sourceType: string, sourceId: strin
   });
 }
 
+/**
+ * One party's most recent cash movements, newest first, for the party page:
+ * its timeline, and "last payment" — the newest row whose sign matches the
+ * party's side (money in from a customer, out to a vendor). The sign is the
+ * direction, exactly as it is on a voucher.
+ */
+export async function listPartyCashMovements(partyId: string, take = 8) {
+  await enforce("banking:read");
+  return prisma.accountTransaction.findMany({
+    where: { counterpartyId: partyId },
+    orderBy: [{ valueDate: "desc" }, { createdAt: "desc" }],
+    take,
+    select: {
+      id: true,
+      ref: true,
+      type: true,
+      amountDelta: true,
+      valueDate: true,
+      account: { select: { id: true, name: true, nameEn: true, currency: true } },
+    },
+  });
+}
+
 // ===========================================================================
 // Transfers (cross-currency: explicit manual rate)
 // ===========================================================================

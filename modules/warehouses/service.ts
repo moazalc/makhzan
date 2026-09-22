@@ -87,6 +87,49 @@ export async function listWarehouses(params: ListWarehousesParams) {
   return { rows, total };
 }
 
+/**
+ * The warehouses list's two figures, for a page of warehouses at once: stock
+ * value at average cost (with how many parts had no cost to value), and how
+ * many of the parts held there are below their minimum. Behind `stock:read`,
+ * which the list itself does not need — the page asks only when it may.
+ */
+export async function getWarehouseFigures(warehouseIds: string[]) {
+  await enforce("stock:read");
+  if (warehouseIds.length === 0) return new Map<string, WarehouseFigures>();
+  const [values, below] = await Promise.all([
+    prisma.$queryRaw<{ id: string; value: Prisma.Decimal | null; uncosted: bigint }[]>`
+      SELECT sl."warehouseId" AS id,
+             SUM(sl."quantity" * p."costPriceBase") AS value,
+             COUNT(*) FILTER (WHERE p."costPriceBase" IS NULL) AS uncosted
+      FROM "StockLevel" sl
+      JOIN "Product" p ON p."id" = sl."productId"
+      WHERE sl."warehouseId" IN (${Prisma.join(warehouseIds)})
+        AND sl."quantity" > 0
+      GROUP BY sl."warehouseId"
+    `,
+    productsBelowMinimum(),
+  ]);
+  const lowByWarehouse = below.length
+    ? await prisma.stockLevel.groupBy({
+        by: ["warehouseId"],
+        where: { warehouseId: { in: warehouseIds }, productId: { in: below } },
+        _count: { _all: true },
+      })
+    : [];
+  const out = new Map<string, WarehouseFigures>();
+  for (const id of warehouseIds) {
+    const v = values.find((r) => r.id === id);
+    out.set(id, {
+      value: (v?.value ?? new Prisma.Decimal(0)).toString(),
+      uncosted: Number(v?.uncosted ?? 0),
+      belowMin: lowByWarehouse.find((l) => l.warehouseId === id)?._count._all ?? 0,
+    });
+  }
+  return out;
+}
+
+export type WarehouseFigures = { value: string; uncosted: number; belowMin: number };
+
 export async function getWarehouse(id: string) {
   await enforce("warehouses:read");
   return prisma.warehouse.findUnique({ where: { id } });
@@ -193,12 +236,23 @@ export type StockLevelRow = Prisma.StockLevelGetPayload<{
 // Current on-hand rows, filterable by warehouse and/or product. Zero-quantity
 // rows are kept (they carry history); callers can hide them if desired.
 export async function listStockLevels(
-  params: ListParams & { warehouseId?: string; productId?: string },
+  params: ListParams & {
+    warehouseId?: string;
+    productId?: string;
+    /**
+     * `low`: the part's TOTAL across every warehouse is under its minimum —
+     * the reorder question, which is asked of the business, not of a shelf.
+     * `out`: none left in THIS warehouse.
+     */
+    state?: "low" | "out";
+  },
 ) {
   await enforce("stock:read");
   const where: Prisma.StockLevelWhereInput = {};
   if (params.warehouseId) where.warehouseId = params.warehouseId;
   if (params.productId) where.productId = params.productId;
+  if (params.state === "out") where.quantity = { lte: 0 };
+  if (params.state === "low") where.productId = { in: await productsBelowMinimum(params.warehouseId) };
   const search = searchWhere(params.q, (t) => [
     { label: contains(t) },
     { labelEn: contains(t) },
@@ -238,20 +292,45 @@ export async function listStockLevels(
 // `currency` return field is gone; callers format against the base currency.
 export async function getWarehouseStockSummary(warehouseId: string) {
   await enforce("stock:read");
-  const levels = await prisma.stockLevel.findMany({
-    where: { warehouseId, quantity: { gt: 0 } },
-    select: {
-      quantity: true,
-      product: { select: { costPriceBase: true } },
-    },
-  });
+  const [levels, belowMin, outHere, lastMovement] = await Promise.all([
+    prisma.stockLevel.findMany({
+      where: { warehouseId, quantity: { gt: 0 } },
+      select: {
+        quantity: true,
+        product: { select: { costPriceBase: true } },
+      },
+    }),
+    productsBelowMinimum(warehouseId),
+    prisma.stockLevel.count({
+      where: { warehouseId, quantity: { lte: 0 }, product: { status: "ACTIVE" } },
+    }),
+    prisma.stockMovement.findFirst({
+      where: { warehouseId },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        type: true,
+        qtyDelta: true,
+        createdAt: true,
+        sourceType: true,
+        sourceId: true,
+        product: { select: { id: true, label: true } },
+      },
+    }),
+  ]);
 
   let totalQuantity = new Prisma.Decimal(0);
   let totalCost = new Prisma.Decimal(0);
+  // A part on the shelf with no cost is not worth zero; it is worth an
+  // unknown amount. Counted, so the value is shown as "at least" rather than
+  // as a smaller warehouse than the real one.
+  let uncosted = 0;
   for (const l of levels) {
     totalQuantity = totalQuantity.plus(l.quantity);
     if (l.product.costPriceBase != null) {
       totalCost = totalCost.plus(l.product.costPriceBase.times(l.quantity));
+    } else {
+      uncosted += 1;
     }
   }
 
@@ -259,12 +338,57 @@ export async function getWarehouseStockSummary(warehouseId: string) {
     ? totalCost.dividedBy(totalQuantity)
     : new Prisma.Decimal(0);
 
+  const source = lastMovement
+    ? ((await resolveMovementSources([lastMovement])).get(lastMovement.id) ?? null)
+    : null;
+
   return {
     productCount: levels.length,
     totalQuantity,
     totalCost,
     avgPurchasePrice,
+    uncosted,
+    belowMin: belowMin.length,
+    outHere,
+    lastMovement: lastMovement
+      ? {
+          type: lastMovement.type,
+          qtyDelta: lastMovement.qtyDelta.toString(),
+          createdAt: lastMovement.createdAt,
+          product: lastMovement.product,
+          source,
+        }
+      : null,
   };
+}
+
+/**
+ * Active parts held in `warehouseId` (every warehouse when omitted) whose
+ * TOTAL on hand, across all warehouses, is under their minimum. The same
+ * reading as the dashboard's reorder list: a minimum is set per part, not per
+ * shelf.
+ */
+async function productsBelowMinimum(warehouseId?: string): Promise<string[]> {
+  const rows = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT p."id"
+    FROM "Product" p
+    JOIN (
+      SELECT "productId", SUM("quantity") AS total
+      FROM "StockLevel"
+      GROUP BY "productId"
+    ) t ON t."productId" = p."id"
+    WHERE p."status" = 'ACTIVE'
+      AND p."minStock" > 0
+      AND t.total < p."minStock"
+      AND (
+        ${warehouseId ?? null}::text IS NULL
+        OR EXISTS (
+          SELECT 1 FROM "StockLevel" sl
+          WHERE sl."productId" = p."id" AND sl."warehouseId" = ${warehouseId ?? null}
+        )
+      )
+  `;
+  return rows.map((r) => r.id);
 }
 
 // Total on-hand quantity of a product across every warehouse — the figure the
