@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Pencil } from "lucide-react";
+import { PackagePlus, Pencil, ShoppingCart } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { getCalendar } from "@/lib/calendar/calendar";
 import {
   formatNumber,
   formatMoney,
@@ -10,16 +11,18 @@ import {
   decimalToNumber,
 } from "@/lib/format";
 import { countryName } from "@/lib/countries";
-import { getBaseCurrency } from "@/lib/fx";
+import { getBaseCurrency, currentRateOrNull } from "@/lib/fx";
 import { getProductById } from "@/modules/products/queries";
 import {
   getProductStock,
   getProductStockLevels,
+  getProductMovementPulse,
   getMovements,
   getMovementSources,
   getWarehouseOptions,
 } from "@/modules/warehouses/queries";
-import { getProductInvoiceLines } from "@/modules/invoices/queries";
+import { VELOCITY_DAYS } from "@/modules/warehouses/product-pulse";
+import { getProductInvoiceLines, getProductLastPurchase } from "@/modules/invoices/queries";
 import { invoiceHref } from "@/modules/invoices/href";
 import { wantsBaseView } from "@/modules/invoices/money-view";
 import { CurrencyToggle } from "@/components/ui/currency-toggle";
@@ -42,7 +45,6 @@ import {
 } from "@/components/data-table/parse-filters";
 import { parseListParams } from "@/lib/list-params";
 import { Prisma } from "@/lib/generated/prisma/client";
-import { currentRateOrNull } from "@/lib/fx";
 import type {
   Currency,
   InvoiceDirection,
@@ -50,43 +52,44 @@ import type {
   InvoiceType,
   StockMovementType,
 } from "@/lib/generated/prisma/client";
-import { ProductStockSummary } from "@/modules/warehouses/components/product-stock-summary";
 import { archiveProductAction, restoreProductAction } from "@/modules/products/actions";
+import { effectivePolicy } from "@/modules/products/pricing";
+import { getSettings } from "@/modules/settings/service";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { ConfirmAction } from "@/components/ui/confirm-action";
-import {
-  Page,
-  PageHeader,
-  PageRef,
-  PageTab,
-  PageTabs,
-} from "@/components/layout/page";
-import {
-  DetailColumns,
-  DetailGrid,
-  DetailRow,
-  DetailValue,
-  SectionCard,
-  SummaryItem,
-  SummaryStrip,
-} from "@/components/layout/detail";
+import { Page, PageHeader, PageTab, PageTabs } from "@/components/layout/page";
+import { DetailColumns, SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
 import { AttachmentsCard } from "@/modules/attachments/components/attachments-card";
 import { getAttachmentsTab } from "@/modules/attachments/tab";
 import { listProductPhotos } from "@/modules/products/photos";
+import { NewMenu, type NewAction } from "@/components/dashboard/new-menu";
+import { CopyChip } from "@/modules/products/components/copy-chip";
+import {
+  LastBoughtTile,
+  MovementCard,
+  NotesCard,
+  PhotosCard,
+  PriceTile,
+  SoldTile,
+  SpecsCard,
+  StockTile,
+  TileRow,
+  UnitsCard,
+  priceMargin,
+  type Spec,
+} from "@/modules/products/components/product-overview";
 
 export default async function ProductDetailPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  // Only read for `?tab=`. The page was already dynamic (it resolves a user),
-  // so this does not change how it renders.
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await guardPage("products:read");
@@ -101,68 +104,137 @@ export default async function ProductDetailPage({
   const canArchive = can(user, "products:archive");
   const canReadStock = can(user, "stock:read");
   const canReadInvoices = can(user, "invoices:read");
+  const canCreateOrders = canReadInvoices && can(user, "invoices:create");
   // Correcting a count is its own grant, separate from receiving goods — see
   // the note on `stock:adjust-count` in the permission catalog.
   const canAdjust = can(user, "stock:adjust-count");
 
   // DOCUMENTS only — a datasheet, a supplier's catalogue page. The photos are
-  // not here: they are shown on the Identification panel and edited on the
-  // form, so counting them in this tab would promise files the panel behind it
-  // does not list. The bar is suppressed entirely when there is no second tab
-  // to reach — for a viewer who can neither see a document nor add one, a lone
-  // "Details" tab would be a control that does nothing.
+  // not here: they are shown on the Overview and edited on the form.
   const docs = await getAttachmentsTab("Product", id, "DOCUMENT");
   const photos = await listProductPhotos(id);
 
-  // Five tabs now, three of them gated. A `?tab=` the viewer may not open falls
-  // back to Details rather than 404ing — a link shared with a colleague who has
-  // narrower permissions should land somewhere, not leak which tabs exist.
+  // Four tabs, three of them gated. A `?tab=` the viewer may not open falls
+  // back to the Overview rather than 404ing — a link shared with a colleague
+  // who has narrower permissions should land somewhere, not leak which tabs
+  // exist. The pre-redesign ids still resolve, so old links keep working.
   const tabsAvailable = {
-    details: true,
+    overview: true,
     invoices: canReadInvoices,
-    warehouses: canReadStock,
-    movement: canReadStock,
+    stock: canReadStock,
     documents: docs.show,
   } as const;
   type TabId = keyof typeof tabsAvailable;
-  const requested = typeof raw.tab === "string" ? raw.tab : "details";
+  const LEGACY: Record<string, TabId> = { details: "overview", warehouses: "stock", movement: "stock" };
+  const requestedRaw = typeof raw.tab === "string" ? raw.tab : "overview";
+  const requested = LEGACY[requestedRaw] ?? requestedRaw;
   const tab: TabId =
     requested in tabsAvailable && tabsAvailable[requested as TabId]
       ? (requested as TabId)
-      : "details";
-
-  // Per-warehouse stock breakdown (only when the viewer may read stock).
-  const stock = canReadStock ? await getProductStock(id) : null;
-  const stockBreakdown =
-    stock?.levels.map((l) => ({
-      id: l.warehouse.id,
-      ref: l.warehouse.ref,
-      name: l.warehouse.name,
-      quantity: decimalToString(l.quantity),
-    })) ?? [];
+      : "overview";
+  const stockView =
+    raw.view === "movement" || requestedRaw === "movement" ? "movement" : "warehouses";
 
   const locale = await getLocale();
+  const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.products;
+  const o = t.overview;
   const units = t.units as Record<string, string>;
-  const unitLabel = units[record.unit] ?? "";
-  const enumLabel = (map: Record<string, string>, v: string | null) =>
-    v ? (map[v] ?? v) : null;
+  const unitLabel = enumLabel(t.unit as Record<string, string>, record.unit) ?? "";
+  const now = new Date();
 
-  // "value unit" for a measurement, or null for the empty placeholder.
+  const archived = record.status === "ARCHIVED";
+  const base = `/products/${record.id}`;
+  const stockHref = `${base}?tab=stock`;
+  const movementHref = `${base}?tab=stock&view=movement`;
+
+  // --- Overview data, each behind the grant that shows it ------------------
+  const onOverview = tab === "overview";
+  const [stock, pulse, lastPurchase, rate, settings, pickable] = await Promise.all([
+    canReadStock ? getProductStock(id) : null,
+    canReadStock && onOverview ? getProductMovementPulse(id) : null,
+    canReadInvoices && onOverview ? getProductLastPurchase(id) : null,
+    record.currency === baseCurrency
+      ? new Prisma.Decimal(1)
+      : currentRateOrNull(record.currency),
+    getSettings(),
+    // The Adjust picker offers EVERY active warehouse — a product never stocked
+    // anywhere has no rows at all, and an opening count is exactly the
+    // correction it needs.
+    canAdjust ? getWarehouseOptions() : [],
+  ]);
+  const onHandOf = new Map(
+    stock?.levels.map((l) => [l.warehouse.id, decimalToString(l.quantity)]) ?? [],
+  );
+  const onHand = stock ? decimalToNumber(stock.total) ?? 0 : null;
+
+  const policy = effectivePolicy(record, {
+    bulkMarginPct: new Prisma.Decimal(settings.defaultBulkMarginPct || "0"),
+    retailMarginPct: new Prisma.Decimal(settings.defaultRetailMarginPct || "0"),
+  });
+  // A zero policy is "no policy" — the settings default until someone sets one.
+  const target = (v: Prisma.Decimal) => (v.greaterThan(0) ? v : null);
+
+  // The line under the title: what the part IS, in the words someone at the
+  // counter would use — make, car, which corner, where it was made.
+  const context = [
+    record.manufacturer?.name,
+    record.carName,
+    enumLabel(t.position as Record<string, string>, record.position),
+    enumLabel(t.side as Record<string, string>, record.side),
+    countryName(record.country, locale) || null,
+  ].filter((v): v is string => Boolean(v));
+
+  const identifiers = [
+    { label: o.alt, value: record.alternativeNumber },
+    { label: o.oem, value: record.oemNumber },
+    { label: o.barcode, value: record.barcode },
+  ].filter((i): i is { label: string; value: string } => Boolean(i.value));
+
+  // "value unit" for a measurement, or null when there is none.
   const measure = (value: unknown, unit: string | null) => {
     if (value === null || value === undefined) return null;
     return `${formatNumber(value as number, locale, { maximumFractionDigits: 3 })}${
       unit ? ` ${units[unit] ?? unit}` : ""
     }`;
   };
+  const specs: Spec[] = [
+    { label: t.fields.labelEn, value: record.labelEn },
+    { label: t.fields.description, value: record.description },
+    { label: t.fields.nature, value: enumLabel(t.nature as Record<string, string>, record.nature) },
+    {
+      label: t.fields.categories,
+      value: record.categories.length ? (
+        <span className="flex flex-wrap justify-end gap-1">
+          {record.categories.map((c) => (
+            <Badge key={c.categoryId} variant="outline">
+              {c.category.name}
+            </Badge>
+          ))}
+        </span>
+      ) : null,
+    },
+    { label: t.fields.boxType, value: record.boxType },
+    { label: t.fields.size, value: measure(record.size, record.sizeUnit) },
+    { label: t.fields.volume, value: measure(record.volume, record.volumeUnit) },
+    { label: t.fields.weight, value: measure(record.weight, record.weightUnit) },
+    { label: t.fields.area, value: measure(record.area, record.areaUnit) },
+    { label: t.fields.unit, value: unitLabel || null },
+    {
+      label: t.fields.taxRate,
+      value: record.taxRate != null ? formatNumber(record.taxRate, locale) : null,
+    },
+  ].filter((s) => s.value !== null && s.value !== undefined && s.value !== "");
 
-  const archived = record.status === "ARCHIVED";
-
-  // The one figure a stock page exists to answer, and whether it's a problem.
-  const onHand = stock ? decimalToNumber(stock.total) : null;
-  const minStock = decimalToNumber(record.minStock);
-  const belowMin = onHand !== null && minStock !== null && onHand < minStock;
+  const newActions: NewAction[] = canCreateOrders
+    ? [
+        ...(record.forSale
+          ? [{ href: `/invoices/orders/new?q=${encodeURIComponent(record.ref)}`, icon: ShoppingCart, label: o.newSaleOrder }]
+          : []),
+        { href: `/invoices/purchases/orders/new?q=${encodeURIComponent(record.ref)}`, icon: PackagePlus, label: o.newPurchaseOrder },
+      ]
+    : [];
 
   return (
     <Page>
@@ -176,17 +248,42 @@ export default async function ProductDetailPage({
             strike={archived}
           />
         }
-        meta={<PageRef>{record.ref}</PageRef>}
+        meta={
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              <span className="font-mono">{record.ref}</span>
+              {context.map((c) => (
+                <span key={c}>
+                  {" · "}
+                  <bdi>{c}</bdi>
+                </span>
+              ))}
+            </p>
+            {/* The numbers a part is looked up by, where the eye lands first
+                and one click from the clipboard. */}
+            {identifiers.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {identifiers.map((i) => (
+                  <CopyChip
+                    key={i.label}
+                    label={i.label}
+                    value={i.value}
+                    copyLabel={o.copy}
+                    copiedLabel={o.copied}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        }
         actions={
           <>
-            {canEdit && (
-              <Link
-                href={`/products/${record.id}/edit`}
-                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-              >
-                <Pencil />
-                {t.actions.edit}
-              </Link>
+            {canArchive && archived && (
+              <form action={restoreProductAction.bind(null, record.id)}>
+                <Button type="submit" size="sm">
+                  {t.actions.restore}
+                </Button>
+              </form>
             )}
             {canArchive && !archived && (
               <ConfirmAction
@@ -196,300 +293,224 @@ export default async function ProductDetailPage({
                 body={dict.common.archiveBody}
                 confirmLabel={t.actions.archive}
               >
-                <Button variant="outline" size="sm">
+                <Button variant="ghost" size="sm">
                   {t.actions.archive}
                 </Button>
               </ConfirmAction>
             )}
-            {canArchive && archived && (
-              <form action={restoreProductAction.bind(null, record.id)}>
-                <Button type="submit" size="sm">
-                  {t.actions.restore}
-                </Button>
-              </form>
+            {canEdit && (
+              <Link
+                href={`${base}/edit`}
+                className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
+              >
+                <Pencil />
+                {t.actions.edit}
+              </Link>
             )}
+            {canAdjust && !archived && (
+              <AdjustStockMenu
+                productId={record.id}
+                productLabel={record.label}
+                label={dict.warehouses.actions.adjust}
+                chooseLabel={dict.warehouses.adjust.chooseWarehouse}
+                warehouses={pickable.map((w) => ({
+                  id: w.id,
+                  name: w.name,
+                  // The RAW decimal — the dialog previews the resulting quantity
+                  // and cannot do arithmetic on a formatted number.
+                  quantity: onHandOf.get(w.id) ?? "0",
+                }))}
+              />
+            )}
+            {!archived && <NewMenu label={o.newMenu} actions={newActions} />}
           </>
         }
       />
 
-      {/* The figures the page exists to answer, before any scrolling. */}
-      <SummaryStrip>
-        {stock && (
-          <SummaryItem
-            label={dict.warehouses.stock.title}
-            value={`${formatNumber(onHand ?? 0, locale)}${unitLabel ? ` ${unitLabel}` : ""}`}
-            tone={belowMin ? "warning" : "default"}
-            hint={
-              minStock !== null
-                ? `${t.fields.minStock}: ${formatNumber(minStock, locale)}`
-                : undefined
-            }
-          />
-        )}
-        {/* Each price carries the margin it is standing on, because the two
-            numbers side by side were the whole gap: a price with no stated
-            policy cannot be checked, and "what are we making on this?" had no
-            answer anywhere in the app. */}
-        <SummaryItem
-          label={t.fields.sellPrice}
-          value={formatMoney(record.sellPrice, record.currency, locale)}
-          hint={
-            record.bulkMarginPct
-              ? `${t.fields.bulkMarginPct}: ${formatNumber(Number(record.bulkMarginPct), locale)}`
-              : undefined
-          }
-        />
-        <SummaryItem
-          label={t.fields.retailPrice}
-          value={formatMoney(record.retailPrice, record.currency, locale)}
-          hint={
-            record.retailMarginPct
-              ? `${t.fields.retailMarginPct}: ${formatNumber(Number(record.retailMarginPct), locale)}`
-              : undefined
-          }
-        />
-        {/* Cost is base; price is policy. `record.currency` labels the sell and
-            retail prices only — the cost has one denomination. */}
-        <SummaryItem
-          label={t.fields.costPriceBase}
-          value={formatMoney(record.costPriceBase, baseCurrency, locale)}
-          tone="muted"
-        />
-      </SummaryStrip>
-
-      {/* One available tab is no tab bar — the rule the Documents tab already
-          followed, now asked of the whole set. */}
+      {/* One available tab is no tab bar. */}
       {Object.values(tabsAvailable).filter(Boolean).length > 1 && (
         <PageTabs>
-          <PageTab href={`/products/${record.id}`} active={tab === "details"}>
-            {dict.common.tabs.details}
+          <PageTab href={base} active={tab === "overview"}>
+            {o.tabs.overview}
           </PageTab>
           {tabsAvailable.invoices && (
-            <PageTab
-              href={`/products/${record.id}?tab=invoices`}
-              active={tab === "invoices"}
-            >
+            <PageTab href={`${base}?tab=invoices`} active={tab === "invoices"}>
               {dict.common.tabs.invoices}
             </PageTab>
           )}
-          {tabsAvailable.warehouses && (
-            <PageTab
-              href={`/products/${record.id}?tab=warehouses`}
-              active={tab === "warehouses"}
-            >
-              {dict.common.tabs.warehouses}
-            </PageTab>
-          )}
-          {tabsAvailable.movement && (
-            <PageTab
-              href={`/products/${record.id}?tab=movement`}
-              active={tab === "movement"}
-            >
-              {dict.common.tabs.movement}
+          {tabsAvailable.stock && (
+            <PageTab href={stockHref} active={tab === "stock"}>
+              {o.tabs.stock}
             </PageTab>
           )}
           {tabsAvailable.documents && (
-            <PageTab
-              href={`/products/${record.id}?tab=documents`}
-              active={tab === "documents"}
-              count={docs.count}
-            >
+            <PageTab href={`${base}?tab=documents`} active={tab === "documents"} count={docs.count}>
               {dict.common.tabs.documents}
             </PageTab>
           )}
         </PageTabs>
       )}
 
-      {tab === "details" && (
-      <DetailColumns
-        main={
-          <>
-            <SectionCard title={t.sections.identity}>
-              {/* The pictures ARE identifying data for a spare part — the box
-                  and the label are what someone matches against in the yard —
-                  so they sit at the top of this panel rather than in a tab.
-                  Read-only: photos are edited on the product form, which is the
-                  one place they can be added, and it is one click away. */}
-              {photos.length > 0 && (
-                <ul className="mb-4 flex flex-wrap gap-2">
-                  {photos.map((photo) => (
-                    <li key={photo.id}>
-                      <a
-                        href={`/api/files/${photo.id}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        title={photo.caption ?? photo.originalName}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={`/api/files/${photo.id}?v=thumb`}
-                          alt={photo.caption ?? photo.originalName}
-                          loading="lazy"
-                          className="size-20 rounded-md bg-muted object-cover ring-1 ring-foreground/10"
-                        />
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              <DetailGrid>
-                <DetailValue label={t.fields.labelEn} value={record.labelEn} />
-                <DetailValue
-                  label={t.fields.alternativeNumber}
-                  value={record.alternativeNumber}
-                  mono
-                />
-                <DetailValue label={t.fields.oemNumber} value={record.oemNumber} mono />
-                <DetailValue label={t.fields.barcode} value={record.barcode} mono />
-                <DetailValue label={t.fields.description} value={record.description} />
-              </DetailGrid>
-            </SectionCard>
-
-            <SectionCard title={t.sections.classification}>
-              <DetailGrid>
-                <DetailValue
-                  label={t.fields.nature}
-                  value={enumLabel(t.nature as Record<string, string>, record.nature)}
-                />
-                <DetailValue
-                  label={t.fields.manufacturer}
-                  value={record.manufacturer?.name ?? null}
-                />
-                <DetailValue
-                  label={t.fields.country}
-                  value={countryName(record.country, locale) || null}
-                />
-                <DetailRow label={t.fields.categories}>
-                  {record.categories.length ? (
-                    <span className="flex flex-wrap gap-1">
-                      {record.categories.map((c) => (
-                        <Badge key={c.categoryId} variant="outline">
-                          {c.category.name}
-                        </Badge>
-                      ))}
-                    </span>
-                  ) : (
-                    <span className="text-muted-foreground">{t.noValue}</span>
-                  )}
-                </DetailRow>
-              </DetailGrid>
-            </SectionCard>
-
-            <SectionCard title={t.sections.pricing}>
-              <DetailGrid>
-                <DetailValue label={t.fields.currency} value={record.currency} />
-                <DetailValue
-                  label={t.fields.taxRate}
-                  value={formatNumber(record.taxRate, locale)}
-                />
-                <DetailValue
-                  label={t.fields.unit}
-                  value={enumLabel(t.unit as Record<string, string>, record.unit)}
-                />
-                <DetailValue
-                  label={t.fields.minStock}
-                  value={formatNumber(record.minStock, locale)}
-                />
-                <DetailValue
-                  label={t.fields.maxStock}
-                  value={formatNumber(record.maxStock, locale)}
-                />
-              </DetailGrid>
-            </SectionCard>
-
-            <SectionCard title={t.sections.vehicle}>
-              <DetailGrid>
-                <DetailValue label={t.fields.carName} value={record.carName} />
-                <DetailValue
-                  label={t.fields.position}
-                  value={enumLabel(t.position as Record<string, string>, record.position)}
-                />
-                <DetailValue
-                  label={t.fields.side}
-                  value={enumLabel(t.side as Record<string, string>, record.side)}
-                />
-                <DetailValue label={t.fields.boxType} value={record.boxType} />
-              </DetailGrid>
-            </SectionCard>
-
-            <SectionCard title={t.sections.measurements}>
-              <DetailGrid>
-                <DetailValue
-                  label={t.fields.size}
-                  value={measure(record.size, record.sizeUnit)}
-                />
-                <DetailValue
-                  label={t.fields.volume}
-                  value={measure(record.volume, record.volumeUnit)}
-                />
-                <DetailValue
-                  label={t.fields.weight}
-                  value={measure(record.weight, record.weightUnit)}
-                />
-                <DetailValue
-                  label={t.fields.area}
-                  value={measure(record.area, record.areaUnit)}
-                />
-              </DetailGrid>
-            </SectionCard>
-          </>
-        }
-        aside={
-          <>
-            {stock && (
-              <SectionCard title={dict.warehouses.stock.title}>
-                <ProductStockSummary
-                  total={decimalToString(stock.total)}
-                  unitLabel={unitLabel}
-                  minStock={record.minStock != null ? decimalToString(record.minStock) : null}
-                  breakdown={stockBreakdown}
-                />
-              </SectionCard>
+      {onOverview && (
+        <>
+          <TileRow>
+            {stock && onHand !== null && (
+              <StockTile
+                onHand={onHand}
+                unitLabel={unitLabel}
+                minStock={decimalToNumber(record.minStock)}
+                maxStock={decimalToNumber(record.maxStock)}
+                warehouses={stock.levels.map((l) => ({
+                  id: l.warehouse.id,
+                  name: l.warehouse.name,
+                  quantity: decimalToNumber(l.quantity) ?? 0,
+                }))}
+                href={stockHref}
+                locale={locale}
+                t={o}
+              />
             )}
-
-            {(record.notePublic || record.notePrivate) && (
-              <SectionCard title={t.sections.notes}>
-                <DetailGrid columns={1}>
-                  <DetailValue label={t.fields.notePublic} value={record.notePublic} />
-                  <DetailValue label={t.fields.notePrivate} value={record.notePrivate} />
-                </DetailGrid>
-              </SectionCard>
+            <PriceTile
+              currency={record.currency}
+              retail={{
+                price: record.retailPrice,
+                margin: priceMargin({ price: record.retailPrice, rate, cost: record.costPriceBase }),
+              }}
+              bulk={{
+                price: record.sellPrice,
+                margin: priceMargin({ price: record.sellPrice, rate, cost: record.costPriceBase }),
+              }}
+              targets={{
+                retail: target(policy.retailMarginPct),
+                bulk: target(policy.bulkMarginPct),
+              }}
+              locked={record.priceLocked}
+              href={canEdit ? `${base}/edit` : null}
+              locale={locale}
+              t={o}
+            />
+            {pulse && (
+              <SoldTile
+                pulse={pulse}
+                onHand={onHand}
+                unitLabel={unitLabel}
+                windowDays={VELOCITY_DAYS}
+                href={movementHref}
+                now={now}
+                locale={locale}
+                t={o}
+                agoT={dict.thirdParties.overview.ago}
+              />
             )}
-          </>
-        }
-      />
+            {canReadInvoices && (
+              <LastBoughtTile
+                purchase={lastPurchase}
+                costNow={record.costPriceBase}
+                baseCurrency={baseCurrency}
+                href={lastPurchase ? invoiceHref("PURCHASE", lastPurchase.invoiceId) : null}
+                now={now}
+                locale={locale}
+                t={o}
+                agoT={dict.thirdParties.overview.ago}
+              />
+            )}
+          </TileRow>
+
+          <DetailColumns
+            main={
+              pulse ? (
+                <>
+                  <UnitsCard trend={pulse.trend} href={movementHref} locale={locale} t={o} />
+                  <MovementCard
+                    recent={pulse.recent}
+                    typeLabels={dict.warehouses.movements.types}
+                    href={movementHref}
+                    locale={locale}
+                    calendar={calendar}
+                    t={o}
+                  />
+                </>
+              ) : (
+                // Without stock access there is no movement to show; the specs
+                // take the wide column rather than leave it empty.
+                <SpecsCard specs={specs} t={o} />
+              )
+            }
+            aside={
+              <>
+                <PhotosCard photos={photos} editHref={canEdit ? `${base}/edit` : null} t={o} />
+                {pulse && <SpecsCard specs={specs} t={o} />}
+                <NotesCard
+                  notePublic={record.notePublic}
+                  notePrivate={record.notePrivate}
+                  title={t.sections.notes}
+                  t={o}
+                />
+              </>
+            }
+          />
+        </>
       )}
 
       {tab === "invoices" && (
         <InvoicesTab productId={record.id} raw={raw} baseCurrency={baseCurrency} />
       )}
 
-      {tab === "warehouses" && (
-        <WarehousesTab
-          productId={record.id}
-          raw={raw}
-          baseCurrency={baseCurrency}
-          product={record}
-          canAdjust={canAdjust}
-        />
+      {tab === "stock" && (
+        <div className="space-y-4">
+          {/* Two views of one stock, one table at a time: each table keeps its
+              own page, sort and filters in the URL, which two tables on one
+              page would fight over. */}
+          <div className="flex gap-2">
+            {(
+              [
+                ["warehouses", stockHref, o.byWarehouse],
+                ["movement", movementHref, o.movementLog],
+              ] as const
+            ).map(([view, href, label]) => (
+              <Link
+                key={view}
+                href={href}
+                aria-current={stockView === view ? "page" : undefined}
+                className={cn(
+                  "rounded-full border px-3.5 py-1.5 text-sm transition-colors",
+                  stockView === view
+                    ? "border-foreground bg-foreground text-background"
+                    : "hover:border-ring",
+                )}
+              >
+                {label}
+              </Link>
+            ))}
+          </div>
+          {stockView === "warehouses" ? (
+            <WarehousesTab
+              productId={record.id}
+              raw={raw}
+              baseCurrency={baseCurrency}
+              product={record}
+            />
+          ) : (
+            <MovementTab productId={record.id} raw={raw} />
+          )}
+        </div>
       )}
 
-      {tab === "movement" && <MovementTab productId={record.id} raw={raw} />}
-
-      {/* Photos of the part, the box and the label. Renders itself away for a
-          viewer without `products:read`. */}
       {tab === "documents" && (
         <AttachmentsCard
           entityType="Product"
           entityId={record.id}
           kind="DOCUMENT"
-          revalidate={`/products/${record.id}`}
+          revalidate={base}
           chrome="bare"
         />
       )}
     </Page>
   );
+}
+
+function enumLabel(map: Record<string, string>, v: string | null) {
+  return v ? (map[v] ?? v) : null;
 }
 
 // --- Tabs -------------------------------------------------------------------
@@ -590,13 +611,11 @@ async function WarehousesTab({
   raw,
   baseCurrency,
   product,
-  canAdjust,
 }: {
   productId: string;
   raw: RawParams;
   baseCurrency: string;
   product: ProductRecord;
-  canAdjust: boolean;
 }) {
   const listParams = parseListParams(raw, {
     sortable: PRODUCT_STOCK_SORTABLE,
@@ -613,18 +632,6 @@ async function WarehousesTab({
     ...listParams,
     productId,
   });
-
-  // The Adjust picker offers EVERY active warehouse, not just the ones on this
-  // page of the table — a product that has never been stocked anywhere has no
-  // rows at all, and an opening count is exactly the correction it needs. The
-  // quantities come from the unpaged breakdown so page 2 does not offer a
-  // warehouse a stale figure.
-  const [pickable, breakdown] = canAdjust
-    ? await Promise.all([getWarehouseOptions(), getProductStock(productId)])
-    : [[], null];
-  const onHandOf = new Map(
-    breakdown?.levels.map((l) => [l.warehouse.id, decimalToString(l.quantity)]) ?? [],
-  );
 
   const locale = await getLocale();
   const dict = await getDictionary(locale);
@@ -679,23 +686,6 @@ async function WarehousesTab({
         searchValue={listParams.q}
         getRowId={(row) => row.id}
         getRowHref={(row) => `/products/warehouses/${row.warehouse.id}`}
-        toolbar={
-          canAdjust ? (
-            <AdjustStockMenu
-              productId={productId}
-              productLabel={product.label}
-              label={dict.warehouses.actions.adjust}
-              chooseLabel={dict.warehouses.adjust.chooseWarehouse}
-              warehouses={pickable.map((w) => ({
-                id: w.id,
-                name: w.name,
-                // The RAW decimal — the dialog previews the resulting quantity
-                // and cannot do arithmetic on a formatted number.
-                quantity: onHandOf.get(w.id) ?? "0",
-              }))}
-            />
-          ) : undefined
-        }
       />
 
       {!converted && <p className="text-xs text-muted-foreground">{t.noRate}</p>}

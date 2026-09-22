@@ -11,13 +11,21 @@ import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { getBaseCurrency } from "@/lib/fx";
 
-export default async function NewOrderPage() {
+export default async function NewOrderPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await guardPage("invoices:read", "invoices:create");
+  // Preselected when arriving from a party's page (`?party=`).
+  // `?q=` opens the catalogue on a search — "New order" from a product's page.
+  const { party, q } = await searchParams;
+  const initialQuery = typeof q === "string" && q.trim() ? q.trim() : undefined;
   // Only the first page of the catalog — the builder searches/paginates the rest
   // through a server action rather than shipping thousands of SKUs to the client.
   const [customers, firstPage] = await Promise.all([
     getCustomerOptions(),
-    getSellableProductPage({ page: 1 }),
+    getSellableProductPage({ page: 1, q: initialQuery }),
   ]);
 
   const customerData = customers.map((c) => ({
@@ -41,6 +49,8 @@ export default async function NewOrderPage() {
         locale={locale}
         baseCurrency={await getBaseCurrency()}
         dailyRates={await getDailyRates()}
+        initialCustomerId={typeof party === "string" ? party : undefined}
+        initialQuery={initialQuery}
       />
     </Page>
   );

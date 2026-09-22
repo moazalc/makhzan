@@ -16,7 +16,9 @@ import {
   listLowStockProducts,
   getCountSheetForPrint,
   getReorderReportForPrint,
+  getWarehouseFigures,
 } from "./service";
+import { getProductPulse } from "./product-pulse";
 import type { ListParams } from "@/lib/list-params";
 import type { StockMovementType } from "@/lib/generated/prisma/client";
 
@@ -25,6 +27,11 @@ import type { StockMovementType } from "@/lib/generated/prisma/client";
 
 export function getWarehouses(params: ListWarehousesParams) {
   return listWarehouses(params);
+}
+
+/** Stock value and below-minimum count for a page of warehouses. */
+export function getWarehouseListFigures(warehouseIds: string[]) {
+  return getWarehouseFigures(warehouseIds);
 }
 
 export function getWarehouseById(id: string) {
@@ -36,7 +43,7 @@ export function getWarehouseOptions() {
 }
 
 export function getStockLevels(
-  params: ListParams & { warehouseId?: string; productId?: string },
+  params: ListParams & { warehouseId?: string; productId?: string; state?: "low" | "out" },
 ) {
   return listStockLevels(params);
 }
@@ -58,6 +65,11 @@ export function getMovementSources(
 
 export function getWarehouseSummary(warehouseId: string) {
   return getWarehouseStockSummary(warehouseId);
+}
+
+/** The product page's Overview: units sold per month, lately, and the last few movements. */
+export function getProductMovementPulse(productId: string) {
+  return getProductPulse(productId);
 }
 
 export function getProductStock(productId: string) {

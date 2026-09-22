@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState, useTransition } from "react";
+import { useActionState, useEffect, useMemo, useState, useTransition } from "react";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { formatDate, formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -46,16 +46,23 @@ export function BulkPaymentForm({
   direction,
   parties,
   accounts,
+  initialPartyId,
 }: {
   direction: "SALE" | "PURCHASE";
   parties: PartyOption[];
   accounts: AccountOption[];
+  /** Preselected party — "Receive payment" / "Pay" from a party's page. */
+  initialPartyId?: string;
 }) {
   const { dict, locale, calendar } = useI18n();
   const t = dict.invoices.bulkPayment;
   const isPurchase = direction === "PURCHASE";
 
-  const [partyId, setPartyId] = useState("");
+  // Only a party that is actually in the list — a stale link to an archived
+  // one opens the form empty rather than on a party the select cannot show.
+  const [partyId, setPartyId] = useState(() =>
+    initialPartyId && parties.some((p) => p.id === initialPartyId) ? initialPartyId : "",
+  );
   const [invoices, setInvoices] = useState<OpenInvoiceRow[]>([]);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [accountId, setAccountId] = useState("");
@@ -79,6 +86,16 @@ export function BulkPaymentForm({
       setInvoices(await loadOpenInvoicesAction(id, direction));
     });
   };
+
+  // A preselected party's invoices are loaded once, on arrival — the same load
+  // `pickParty` does when the party is chosen by hand.
+  const [preselected] = useState(partyId);
+  useEffect(() => {
+    if (!preselected) return;
+    startLoading(async () => {
+      setInvoices(await loadOpenInvoicesAction(preselected, direction));
+    });
+  }, [preselected, direction]);
 
   const allocated = useMemo(
     () => invoices.filter((i) => num(amounts[i.id]) > 0),

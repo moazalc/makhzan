@@ -275,6 +275,7 @@ describe("the statement of account", () => {
             ref: "INV-0001",
             href: null,
             type: "ACCRUED" as const,
+            sourceType: "INVOICE",
             description: MIXED,
             debit: dec("250"),
             credit: null,

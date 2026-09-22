@@ -107,6 +107,8 @@ export function OrderBuilder({
   dailyRates,
   edit,
   extraProducts = [],
+  initialCustomerId,
+  initialQuery,
 }: {
   /** Page title + crumbs. The builder renders the header itself — see PageHeading. */
   heading: PageHeading;
@@ -124,6 +126,11 @@ export function OrderBuilder({
   // page, so an existing line still shows its ref and availability even when the
   // product is on another search page (or wouldn't be returned by one at all).
   extraProducts?: OrderProduct[];
+  /** Preselected customer for a new order — "New order" from a party's page. */
+  initialCustomerId?: string;
+  /** The catalogue search to open on — "New order" from a product's page.
+   *  `initialProducts` must already be that search's first page. */
+  initialQuery?: string;
 }) {
   const calendar = useCalendar();
   const dict = useDict();
@@ -139,7 +146,7 @@ export function OrderBuilder({
       : updateOrderAction;
   const [state, formAction, pending] = useActionState<FormState, FormData>(submitAction, {});
 
-  const [customerId, setCustomerId] = useState(edit?.customerId ?? "");
+  const [customerId, setCustomerId] = useState(edit?.customerId ?? initialCustomerId ?? "");
   const [note, setNote] = useState(edit?.note ?? "");
   // Empty means "today", which is what the service defaults to. Kept empty
   // rather than prefilled with today's date so an untouched document is
@@ -158,8 +165,8 @@ export function OrderBuilder({
   const [lastAdded, setLastAdded] = useState<string | null>(null);
 
   // --- Server-side product search + pagination -----------------------------
-  const [q, setQ] = useState(""); // live input
-  const [query, setQuery] = useState(""); // debounced, sent to the server
+  const [q, setQ] = useState(initialQuery ?? ""); // live input
+  const [query, setQuery] = useState(initialQuery ?? ""); // debounced, sent to the server
   const [page, setPage] = useState(1);
   const [products, setProducts] = useState<OrderProduct[]>(initialProducts);
   const [total, setTotal] = useState(initialTotal);

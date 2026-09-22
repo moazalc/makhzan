@@ -20,6 +20,7 @@ const natureOptions: FilterOption[] = [
 
 export function productFilters(
   categories: { id: string; name: string; nameEn: string | null }[],
+  manufacturers: { id: string; name: string; nameEn?: string | null }[] = [],
 ): FilterDef[] {
   return [
     {
@@ -29,6 +30,16 @@ export function productFilters(
       options: categories.map((c) => ({
         value: c.id,
         label: { en: c.nameEn ?? c.name, ar: c.name },
+      })),
+    },
+    // The manufacturers page links its product counts here.
+    {
+      id: "manufacturer",
+      type: "select",
+      label: { en: "Manufacturer", ar: "الشركة المصنعة" },
+      options: manufacturers.map((m) => ({
+        value: m.id,
+        label: { en: m.nameEn ?? m.name, ar: m.name },
       })),
     },
     { id: "nature", type: "multi-select", label: { en: "Nature", ar: "النوع" }, options: natureOptions },

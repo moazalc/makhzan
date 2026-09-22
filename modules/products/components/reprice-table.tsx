@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { Download, FileSpreadsheet, FileText, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, FileSpreadsheet, FileText, Search } from "lucide-react";
 import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -26,11 +26,12 @@ import {
 } from "@/components/data-table/table-chrome";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { DEFAULT_PAGE_SIZES, pageCount as computePageCount } from "@/lib/list-params";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/lib/i18n/config";
 import { repriceAction, type RepriceFormState } from "../actions";
 import type { RepriceRow, SkipReason } from "../reprice";
+import { rowChange, type TierChange } from "../reprice-changes";
 
 // ---------------------------------------------------------------------------
 // The review screen — pricing a shipment, and the general version of it.
@@ -107,9 +108,7 @@ export function RepriceTable({
   exportName = "pricing",
   /**
    * Render the "nothing changes until you apply" banner here. Off when the
-   * PAGE renders it instead — the general screen has a filter bar between its
-   * heading and this table, and the banner belongs under the heading, not
-   * below a row of dropdowns.
+   * PAGE renders it instead.
    */
   showHint = true,
 }: {
@@ -122,9 +121,6 @@ export function RepriceTable({
 }) {
   const dict = useDict();
   const t = dict.products.pricing;
-  const pc = dict.products.columns;
-  // Every row on one shipment shares the order's currency; read off the first
-  // row that has one rather than threaded down as a separate prop.
   const purchaseCurrency = rows.find((r) => r.purchaseCurrency)?.purchaseCurrency ?? baseCurrency;
   const [state, formAction, pending] = useActionState<RepriceFormState, FormData>(
     repriceAction,
@@ -135,56 +131,50 @@ export function RepriceTable({
     Object.fromEntries(rows.map((r) => [r.productId, seed(r)])),
   );
 
-  // Filtering happens HERE rather than in the URL, because the drafted margins
-  // live in this component: a round trip to the server to narrow the list would
-  // throw away every box the user has typed into. A shipment is a few hundred
-  // rows at most, so the whole set is already on the client.
+  // --- What Apply would change, across EVERY loaded row ----------------------
+  // Not just the page on screen and not just what the search box shows: this
+  // is the set that gets submitted, so it is the set that gets counted.
+  const changes = useMemo(
+    () => new Map(rows.map((r) => [r.productId, rowChange(r, draft[r.productId] ?? seed(r))])),
+    [rows, draft],
+  );
+  const changing = useMemo(
+    () => rows.filter((r) => changes.get(r.productId)?.changed),
+    [rows, changes],
+  );
+  const ups = changing.filter((r) => changes.get(r.productId)?.direction === "up").length;
+  const downs = changing.filter((r) => changes.get(r.productId)?.direction === "down").length;
+
   const [q, setQ] = useState("");
+  const [onlyChanges, setOnlyChanges] = useState(false);
   const visible = useMemo(() => {
     const term = q.trim().toLowerCase();
-    if (!term) return rows;
-    return rows.filter((r) =>
-      [
-        r.ref,
-        r.label,
-        r.labelEn,
-        r.alternativeNumber,
-        r.oemNumber,
-        r.manufacturer,
-        r.manufacturerEn,
-      ].some((v) => v?.toLowerCase().includes(term)),
+    return rows.filter(
+      (r) =>
+        (!onlyChanges || changes.get(r.productId)?.changed) &&
+        (!term ||
+          [
+            r.ref,
+            r.label,
+            r.labelEn,
+            r.alternativeNumber,
+            r.oemNumber,
+            r.manufacturer,
+            r.manufacturerEn,
+          ].some((v) => v?.toLowerCase().includes(term))),
     );
-  }, [rows, q]);
+  }, [rows, q, onlyChanges, changes]);
 
-  // Paging is a RENDERING WINDOW, nothing more — the whole set stays in `rows`
-  // and every draft stays in `draft`. That is what makes it safe here where URL
-  // paging is not: turning the page changes which rows are on screen and
-  // nothing else, so a margin typed on page 1 is still typed, still submitted
-  // by Apply, and still exported. "Set every row" likewise keeps reaching rows
-  // the user has never looked at, which is the whole point of that box.
-  //
-  // 50 rather than the app's usual 20: this is a batch-editing screen, and the
-  // work is "set a margin down a column", which wants a longer column.
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const pageCount = computePageCount(visible.length, pageSize);
 
-  // A search that shortens the list can strand the reader on a page that no
-  // longer exists. Clamped during render rather than in an effect, so the table
-  // never paints an empty page first.
   const currentPage = Math.min(page, pageCount);
   const paged = useMemo(
     () => visible.slice((currentPage - 1) * pageSize, currentPage * pageSize),
     [visible, currentPage, pageSize],
   );
 
-  // Rows that can't be repriced are shown, not hidden: "why didn't this one
-  // change?" is a question the screen should answer on its face.
-  //
-  // Off `rows`, not `visible`: a search narrows what you are LOOKING at, not
-  // what you have decided. Submitting only the filtered rows would silently
-  // drop margins typed before the search box was touched.
-  const editable = useMemo(() => rows.filter((r) => r.skip == null), [rows]);
   const costOf = (row: RepriceRow) => {
     const c = Number(row.costPriceBase);
     return row.costPriceBase != null && Number.isFinite(c) && c > 0 ? c : null;
@@ -222,10 +212,13 @@ export function RepriceTable({
       };
     });
 
+  // "All shown" means what the search box leaves on screen — the rows the
+  // reader can see the box applying to — never rows it has filtered away.
   const setAllMargins = (tier: Tier, value: string) =>
     setDraft((prev) => {
       const next = { ...prev };
-      for (const row of editable) {
+      for (const row of visible) {
+        if (row.skip != null) continue;
         const cost = costOf(row);
         const m = num(value);
         next[row.productId] = {
@@ -236,34 +229,29 @@ export function RepriceTable({
       }
       return next;
     });
+  const editableShown = visible.some((r) => r.skip == null);
 
-  // Only the margins are submitted. The price boxes are an input METHOD, not a
-  // second source of truth: the server recomputes the price from the margin it
-  // is given, so a price typed here and the price stored can never drift apart
-  // through a rounding difference the two sides disagree about.
+  // Only the rows that change. Everything else is left exactly as it is —
+  // including its stored margin, which submitting an untouched row used to
+  // overwrite with whatever the screen had inferred.
   const payload = JSON.stringify({
-    items: editable.map((r) => ({
+    items: changing.map((r) => ({
       productId: r.productId,
       bulkMarginPct: draft[r.productId]?.bulkMargin ?? "",
       retailMarginPct: draft[r.productId]?.retailMargin ?? "",
     })),
   });
 
-  // The skip strings name two currencies, and which is which is the whole
-  // point of the message — so they are filled in from the row rather than
-  // written out per reason.
   const fill = (s: string, row: RepriceRow) =>
     s.replaceAll("{currency}", row.currency).replaceAll("{base}", baseCurrency);
   const skipLabel = (row: RepriceRow, reason: SkipReason) => fill(t.skip[reason], row);
+  const count = (n: number) => formatNumber(n, locale, { maximumFractionDigits: 0 });
 
   const money = (v: string | null) => (v == null ? "—" : formatMoney(v, baseCurrency, locale));
   const brand = (row: RepriceRow) =>
-    (locale === "en" ? (row.manufacturerEn ?? row.manufacturer) : row.manufacturer) ?? "—";
+    (locale === "en" ? (row.manufacturerEn ?? row.manufacturer) : row.manufacturer) ?? null;
 
-  // The empty-state cell has to span the whole table, and the table's width
-  // depends on which mode it is in — counted here so the two can't drift apart
-  // the next time a column is added.
-  const columnCount = 10 + (showShipmentCosts ? 3 : 0);
+  const columnCount = 4 + (showShipmentCosts ? 3 : 0);
 
   if (rows.length === 0) {
     return <p className="text-sm text-muted-foreground">{t.noCandidates}</p>;
@@ -273,10 +261,6 @@ export function RepriceTable({
     <form action={formAction} className="space-y-3">
       <input type="hidden" name="payload" value={payload} />
 
-      {/* The standing fact about this screen comes FIRST, under the heading:
-          it explains why nothing has happened yet, which is the question a
-          reader has before they have touched anything — not after, in a footnote
-          under the table where it used to sit. */}
       {showHint && <Banner tone="caution">{t.hints.apply}</Banner>}
 
       {state.error && (
@@ -295,10 +279,6 @@ export function RepriceTable({
         </Banner>
       )}
 
-      {/* One toolbar, in the order the work happens: find the rows, set the
-          margins across them, then take the result out or commit it. Export and
-          Apply sit together at the far end because they are the two things that
-          LEAVE this screen. */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="relative min-w-52 flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -315,37 +295,28 @@ export function RepriceTable({
         </div>
 
         {/* Set-the-whole-column, because a container is thousands of parts and
-            most of them share a margin: one box, then fix the exceptions,
-            rather than typing the same 25 four hundred times. */}
-        {editable.length > 1 && (
+            most of them share a margin: one box, then fix the exceptions. */}
+        {editableShown && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-muted/40 px-3 py-1.5">
             <span className="text-sm whitespace-nowrap text-muted-foreground">{t.applyAll}</span>
-            <div className="flex items-center gap-2">
-              <Label htmlFor="all-bulk" className="text-xs whitespace-nowrap">
-                {t.columns.bulk}
-              </Label>
-              <Input
-                id="all-bulk"
-                inputMode="decimal"
-                className="h-8 w-20 text-end tabular-nums"
-                onChange={(e) => setAllMargins("bulk", e.target.value)}
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <Label htmlFor="all-retail" className="text-xs whitespace-nowrap">
-                {t.columns.retail}
-              </Label>
-              <Input
-                id="all-retail"
-                inputMode="decimal"
-                className="h-8 w-20 text-end tabular-nums"
-                onChange={(e) => setAllMargins("retail", e.target.value)}
-              />
-            </div>
+            {(["bulk", "retail"] as const).map((tier) => (
+              <div key={tier} className="flex items-center gap-2">
+                <Label htmlFor={`all-${tier}`} className="text-xs whitespace-nowrap">
+                  {t.columns[tier]}
+                </Label>
+                <Input
+                  id={`all-${tier}`}
+                  inputMode="decimal"
+                  className="h-8 w-20 text-end tabular-nums"
+                  onChange={(e) => setAllMargins(tier, e.target.value)}
+                />
+                <span className="text-xs text-muted-foreground">%</span>
+              </div>
+            ))}
           </div>
         )}
 
-        <div className="ms-auto flex items-center gap-2">
+        <div className="ms-auto">
           <ExportMenu
             rows={visible}
             draft={draft}
@@ -353,33 +324,20 @@ export function RepriceTable({
             fileName={exportName}
             baseCurrency={baseCurrency}
           />
-          <Button type="submit" disabled={pending || editable.length === 0}>
-            {t.apply}
-          </Button>
         </div>
       </div>
 
-      {/* Same chrome as DataTable/StaticTable. This table is hand-rolled
-          because its cells are live inputs and its search filters in memory —
-          but there is no reason for it to LOOK like a different app, and it did
-          (14px rows, no banding) until it was pointed at table-chrome. */}
       <div className={TABLE_FRAME}>
         <table className={TABLE}>
           <thead className={TABLE_HEAD}>
             <tr>
-              <th className={TH}>{pc.ref}</th>
               <th className={TH}>{t.columns.product}</th>
-              <th className={TH}>{pc.alternativeNumber}</th>
-              <th className={TH}>{pc.oemNumber}</th>
-              <th className={TH}>{t.columns.manufacturer}</th>
               {showShipmentCosts && (
                 <>
                   <th className={cn(TH, "text-end")}>{t.columns.quantity}</th>
                   {/* The purchase price is the only column NOT in base — it is
                       what the vendor invoiced, in the currency they invoiced it
-                      in. Every heading carries its code, because a table mixing
-                      dollars and dinars silently is how a $23 part reads as
-                      "207" and nobody trusts the screen again. */}
+                      in, so its heading carries its code. */}
                   <th className={cn(TH, "text-end")}>
                     <ColHeader label={t.columns.purchasePrice} currency={purchaseCurrency} />
                   </th>
@@ -392,23 +350,20 @@ export function RepriceTable({
                 <ColHeader label={t.columns.averageCost} currency={baseCurrency} />
               </th>
               <th className={cn(TH, "text-end")}>
-                {t.columns.margin} · {t.columns.bulk}
+                <ColHeader label={t.columns.bulk} currency={`${t.columns.margin} → ${baseCurrency}`} />
               </th>
               <th className={cn(TH, "text-end")}>
-                {t.columns.margin} · {t.columns.retail}
-              </th>
-              <th className={cn(TH, "text-end")}>
-                <ColHeader label={t.columns.bulkPrice} currency={baseCurrency} />
-              </th>
-              <th className={cn(TH, "text-end")}>
-                <ColHeader label={t.columns.retailPrice} currency={baseCurrency} />
+                <ColHeader label={t.columns.retail} currency={`${t.columns.margin} → ${baseCurrency}`} />
               </th>
             </tr>
           </thead>
           <tbody>
             {paged.map((row) => {
               const d = draft[row.productId] ?? seed(row);
+              const change = changes.get(row.productId)!;
               const disabled = row.skip != null;
+              const cost = costOf(row);
+              const make = brand(row);
 
               return (
                 <tr
@@ -416,21 +371,17 @@ export function RepriceTable({
                   className={cn(
                     TR,
                     disabled && "bg-muted/30 text-muted-foreground",
-                    // Out of step with its own policy — the row that is the
-                    // reason to be on this screen at all. Deeper than the /5 it
-                    // was: `.data-grid` now bands every other row in muted, and
-                    // a 5% warning tint disappeared against it.
-                    !disabled && row.drifted && "bg-warning/15",
+                    // A row Apply WILL change is the one to look at; tinted
+                    // whether it got there by drift or by an edit.
+                    !disabled && change.changed && "bg-warning/15",
                   )}
                 >
-                  <td className={cn(TD, "font-mono text-xs text-muted-foreground")}>{row.ref}</td>
+                  {/* One cell for who the part is. The alt/OEM/make columns it
+                      replaces were three quarters of the table's width spent on
+                      reading aids. */}
                   <td className={TD}>
-                    {/* The ⚠ sits with the NAME rather than out by the greyed
-                        boxes: the reader's eye lands on the row at its left
-                        edge, and that is where the row has to explain why the
-                        rest of it will not respond. */}
-                    <span className="flex items-center gap-1.5">
-                      <span>{row.label}</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-medium">{row.label}</span>
                       {disabled && (
                         <SkipTooltip
                           reason={row.skip!}
@@ -438,15 +389,22 @@ export function RepriceTable({
                           fill={(s) => fill(s, row)}
                         />
                       )}
-                    </span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                      <span className="font-mono">{row.ref}</span>
+                      {row.alternativeNumber && (
+                        <bdi dir="ltr" className="font-mono">
+                          {row.alternativeNumber}
+                        </bdi>
+                      )}
+                      {row.oemNumber && row.oemNumber !== row.alternativeNumber && (
+                        <bdi dir="ltr" className="font-mono">
+                          {row.oemNumber}
+                        </bdi>
+                      )}
+                      {make && <span>{make}</span>}
+                    </div>
                   </td>
-                  <td className={cn(TD, "font-mono text-xs text-muted-foreground")}>
-                    {row.alternativeNumber ?? "—"}
-                  </td>
-                  <td className={cn(TD, "font-mono text-xs text-muted-foreground")}>
-                    {row.oemNumber ?? "—"}
-                  </td>
-                  <td className={cn(TD, "text-muted-foreground")}>{brand(row)}</td>
 
                   {showShipmentCosts && (
                     <>
@@ -470,51 +428,30 @@ export function RepriceTable({
 
                   <td className={cn(TD, "text-end tabular-nums")}>{money(row.costPriceBase)}</td>
 
-                  <td className={cn(TD, "text-end")}>
-                    <NumberCell
-                      value={d.bulkMargin}
-                      disabled={disabled}
-                      hint={row.usingDefaultBulk ? t.usingDefault : undefined}
-                      onChange={(v) => setMargin(row, "bulk", v)}
-                    />
-                  </td>
-                  <td className={cn(TD, "text-end")}>
-                    <NumberCell
-                      value={d.retailMargin}
-                      disabled={disabled}
-                      hint={row.usingDefaultRetail ? t.usingDefault : undefined}
-                      onChange={(v) => setMargin(row, "retail", v)}
-                    />
-                  </td>
-
-                  {/* The price boxes carry the CURRENT price underneath, so the
-                      column can be edited directly without losing sight of what
-                      it is replacing. */}
-                  <td className={cn(TD, "text-end")}>
-                    <NumberCell
-                      value={d.bulkPrice}
-                      disabled={disabled}
-                      belowLabel={t.currentPrice}
-                      below={money(row.sellPrice)}
-                      onChange={(v) => setPrice(row, "bulk", v)}
-                    />
-                  </td>
-                  <td className={cn(TD, "text-end")}>
-                    <NumberCell
-                      value={d.retailPrice}
-                      disabled={disabled}
-                      belowLabel={t.currentPrice}
-                      below={money(row.retailPrice)}
-                      onChange={(v) => setPrice(row, "retail", v)}
-                    />
-                  </td>
+                  {(["bulk", "retail"] as const).map((tier) => (
+                    <td key={tier} className={cn(TD, "text-end")}>
+                      <TierCell
+                        margin={d[MARGIN_KEY[tier]]}
+                        price={d[PRICE_KEY[tier]]}
+                        current={tier === "bulk" ? row.sellPrice : row.retailPrice}
+                        cost={cost}
+                        change={change[tier]}
+                        disabled={disabled}
+                        usingDefault={tier === "bulk" ? row.usingDefaultBulk : row.usingDefaultRetail}
+                        onMargin={(v) => setMargin(row, tier, v)}
+                        onPrice={(v) => setPrice(row, tier, v)}
+                        money={money}
+                        locale={locale}
+                      />
+                    </td>
+                  ))}
                 </tr>
               );
             })}
             {paged.length === 0 && (
               <tr>
                 <td colSpan={columnCount} className={TD_EMPTY}>
-                  {t.noCandidates}
+                  {onlyChanges ? t.noChanges : t.noCandidates}
                 </td>
               </tr>
             )}
@@ -522,9 +459,6 @@ export function RepriceTable({
         </table>
       </div>
 
-      {/* Controlled: the page number lives in state, not the URL. See the
-          `onChange` note on DataTablePagination. Same chrome as every other
-          list in the app, so the screen pages the way the rest of it does. */}
       <DataTablePagination
         page={currentPage}
         pageCount={pageCount}
@@ -542,7 +476,132 @@ export function RepriceTable({
           setPageSize(next.pageSize);
         }}
       />
+
+      {/* The commit bar. Stuck to the bottom so the count is in view wherever
+          the reader has scrolled to, and it names the number BEFORE the press:
+          the whole failure this replaced was an Apply whose reach nobody could
+          see. */}
+      <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border bg-background/95 px-4 py-3 shadow-sm backdrop-blur">
+        {changing.length === 0 ? (
+          <span className="text-sm text-muted-foreground">{t.noChanges}</span>
+        ) : (
+          <span className="text-sm">
+            <span className="font-semibold">{fillN(t.pending, count(changing.length))}</span>
+            {ups > 0 && (
+              <span className="ms-2 text-success">
+                <ArrowUp className="inline size-3.5" /> {fillN(t.up, count(ups))}
+              </span>
+            )}
+            {downs > 0 && (
+              <span className="ms-2 text-destructive">
+                <ArrowDown className="inline size-3.5" /> {fillN(t.down, count(downs))}
+              </span>
+            )}
+          </span>
+        )}
+        <div className="ms-auto flex items-center gap-2">
+          {(changing.length > 0 || onlyChanges) && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setOnlyChanges((v) => !v);
+                setPage(1);
+              }}
+            >
+              {onlyChanges ? t.showAllRows : t.review}
+            </Button>
+          )}
+          <Button type="submit" disabled={pending || changing.length === 0}>
+            {changing.length > 0 ? fillN(t.applyN, count(changing.length)) : t.apply}
+          </Button>
+        </div>
+      </div>
     </form>
+  );
+}
+
+const fillN = (template: string, n: string) => template.replace("{n}", n);
+
+/**
+ * One price tier of one row: the margin and the price it produces, both
+ * editable, with what the part sells for today — and what that earns — under
+ * them, and an arrow when Apply would move it.
+ */
+function TierCell({
+  margin,
+  price,
+  current,
+  cost,
+  change,
+  disabled,
+  usingDefault,
+  onMargin,
+  onPrice,
+  money,
+  locale,
+}: {
+  margin: string;
+  price: string;
+  current: string | null;
+  cost: number | null;
+  change: TierChange;
+  disabled: boolean;
+  usingDefault: boolean;
+  onMargin: (v: string) => void;
+  onPrice: (v: string) => void;
+  money: (v: string | null) => string;
+  locale: Locale;
+}) {
+  const t = useDict().products.pricing;
+  const now = num(current ?? "");
+  // What today's price earns over cost — the number the reader is deciding
+  // whether to change. Negative is the one that must not be missed.
+  const earning = cost != null && now != null ? ((now - cost) / cost) * 100 : null;
+  const pct = (v: number) => formatNumber(v, locale, { maximumFractionDigits: 1 });
+  const moved = change.changed && change.from !== null && change.to !== null && change.from !== change.to;
+  const up = moved && change.to! > change.from!;
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex items-center gap-1.5">
+        <Input
+          value={margin}
+          disabled={disabled}
+          inputMode="decimal"
+          title={usingDefault ? t.usingDefault : undefined}
+          aria-label={t.columns.margin}
+          className="h-8 w-16 text-end tabular-nums"
+          onChange={(e) => onMargin(e.target.value)}
+        />
+        <span className="text-xs text-muted-foreground">%</span>
+        <span className="text-muted-foreground">→</span>
+        <Input
+          value={price}
+          disabled={disabled}
+          inputMode="decimal"
+          aria-label={t.columns.price}
+          className={cn("h-8 w-20 text-end tabular-nums", moved && "font-semibold")}
+          onChange={(e) => onPrice(e.target.value)}
+        />
+      </div>
+      <span className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+        <span>{t.currentPrice}</span>
+        <span>{money(current)}</span>
+        {earning !== null && (
+          <span className={cn(earning < 0 && "font-medium text-destructive")}>
+            · {earning < 0 ? t.belowCost : `${pct(earning)}%`}
+          </span>
+        )}
+        {moved &&
+          (up ? (
+            <ArrowUp className="size-3.5 text-success" aria-label={t.upLabel} />
+          ) : (
+            <ArrowDown className="size-3.5 text-destructive" aria-label={t.downLabel} />
+          ))}
+      </span>
+    </div>
   );
 }
 
@@ -588,46 +647,6 @@ function ColHeader({ label, currency }: { label: string; currency: string }) {
       <span>{label}</span>
       <span className="text-[10px] font-normal text-muted-foreground">{currency}</span>
     </span>
-  );
-}
-
-function NumberCell({
-  value,
-  disabled,
-  hint,
-  belowLabel,
-  below,
-  onChange,
-}: {
-  value: string;
-  disabled: boolean;
-  /** Tooltip only — e.g. "this came from the app default, not this product". */
-  hint?: string;
-  /** Names the secondary figure. Without it a bare second number under an
-   *  editable box is a riddle: the box said 265 and "8" sat under it with
-   *  nothing to say which was which. */
-  belowLabel?: string;
-  /** Secondary line under the box: what the figure is today. */
-  below?: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <div className="flex flex-col items-end gap-0.5">
-      <Input
-        value={value}
-        disabled={disabled}
-        inputMode="decimal"
-        title={hint}
-        className="w-24 text-end tabular-nums"
-        onChange={(e) => onChange(e.target.value)}
-      />
-      {below && (
-        <span className="flex items-baseline gap-1 text-xs text-muted-foreground">
-          {belowLabel && <span>{belowLabel}</span>}
-          <span className="tabular-nums">{below}</span>
-        </span>
-      )}
-    </div>
   );
 }
 

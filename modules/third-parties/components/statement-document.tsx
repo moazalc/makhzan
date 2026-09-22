@@ -154,8 +154,8 @@ function BlockTable({
             <th className="w-[24mm]">{t.columns.date}</th>
             <th className="w-[28mm]">{t.columns.ref}</th>
             <th>{t.columns.description}</th>
-            <th className="num w-[24mm]">{t.columns.debit}</th>
-            <th className="num w-[24mm]">{t.columns.credit}</th>
+            <th className="num w-[24mm]">{t.sideColumns[block.direction].debit}</th>
+            <th className="num w-[24mm]">{t.sideColumns[block.direction].credit}</th>
             <th className="num w-[30mm]">{t.columns.balance}</th>
           </tr>
         </thead>

@@ -29,6 +29,7 @@ export type ProductStatusFilter = "active" | "archived";
 export type ListProductsParams = ListParams & {
   status?: ProductStatusFilter;
   category?: string;
+  manufacturer?: string;
   nature?: string[];
 };
 
@@ -112,6 +113,7 @@ export async function listProducts(params: ListProductsParams) {
   };
 
   if (params.category) where.categories = { some: { categoryId: params.category } };
+  if (params.manufacturer) where.manufacturerId = params.manufacturer;
   if (params.nature?.length) where.nature = { in: params.nature as ProductNature[] };
 
   const search = searchWhere(params.q, (t) => [
@@ -398,22 +400,81 @@ export async function createCategory(input: CategoryInput) {
   });
 }
 
+/**
+ * A refusal the categories and manufacturers screens name to the user, rather
+ * than a crash or a silent no-op.
+ */
+export class CatalogError extends Error {
+  constructor(
+    public code: "CATEGORY_CYCLE" | "MERGE_SELF" | "DUPLICATE_NAME" | "NOT_FOUND",
+  ) {
+    super(code);
+  }
+}
+
+/** `id` and every category under it. */
+async function categoryAndDescendants(id: string): Promise<Set<string>> {
+  const all = await prisma.productCategory.findMany({ select: { id: true, parentId: true } });
+  const out = new Set([id]);
+  // Repeat until nothing new joins — the tree is small and shallow.
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const c of all) {
+      if (c.parentId && out.has(c.parentId) && !out.has(c.id)) {
+        out.add(c.id);
+        grew = true;
+      }
+    }
+  }
+  return out;
+}
+
 export async function updateCategory(id: string, input: CategoryInput) {
   await enforce("product-categories:manage");
+  const parentId = input.parentId || null;
+  // Under itself or under its own child would cut the branch off the tree —
+  // it would stop appearing anywhere. The old guard caught only the first.
+  if (parentId && (await categoryAndDescendants(id)).has(parentId)) {
+    throw new CatalogError("CATEGORY_CYCLE");
+  }
   return prisma.productCategory.update({
     where: { id },
-    data: {
-      name: input.name ?? "",
-      nameEn: input.nameEn ?? null,
-      // Guard against self-parenting.
-      parentId: input.parentId && input.parentId !== id ? input.parentId : null,
-    },
+    data: { name: input.name ?? "", nameEn: input.nameEn ?? null, parentId },
   });
 }
 
 export async function deleteCategory(id: string) {
   await enforce("product-categories:manage");
   return prisma.productCategory.delete({ where: { id } });
+}
+
+/**
+ * Fold one category into another: every product filed under `fromId` is filed
+ * under `intoId` instead, its sub-categories move under `intoId`, and `fromId`
+ * goes. The alternative to a delete that strips the category off every product
+ * — the usual reason to remove a category is that it duplicates another.
+ */
+export async function mergeCategory(fromId: string, intoId: string) {
+  await enforce("product-categories:manage");
+  if (fromId === intoId) throw new CatalogError("MERGE_SELF");
+  // Into its own sub-category would leave that sub-category parented to a
+  // category that no longer exists.
+  if ((await categoryAndDescendants(fromId)).has(intoId)) throw new CatalogError("CATEGORY_CYCLE");
+
+  return prisma.$transaction(async (tx) => {
+    const links = await tx.productCategoryOnProduct.findMany({
+      where: { categoryId: fromId },
+      select: { productId: true },
+    });
+    // A product already in both keeps its one link to the survivor.
+    await tx.productCategoryOnProduct.createMany({
+      data: links.map((l) => ({ productId: l.productId, categoryId: intoId })),
+      skipDuplicates: true,
+    });
+    await tx.productCategory.updateMany({ where: { parentId: fromId }, data: { parentId: intoId } });
+    await tx.productCategory.delete({ where: { id: fromId } });
+    return { moved: links.length };
+  });
 }
 
 // --- Manufacturers ----------------------------------------------------------
@@ -459,7 +520,7 @@ export async function listManufacturerOptions() {
   await enforce("products:read");
   return prisma.manufacturer.findMany({
     orderBy: { name: "asc" },
-    select: { id: true, name: true },
+    select: { id: true, name: true, nameEn: true },
   });
 }
 
@@ -475,9 +536,47 @@ export async function createManufacturer(input: ManufacturerInput) {
   });
 }
 
+export async function updateManufacturer(id: string, input: ManufacturerInput) {
+  await enforce("manufacturers:manage");
+  try {
+    return await prisma.manufacturer.update({
+      where: { id },
+      data: {
+        name: input.name ?? "",
+        nameEn: input.nameEn ?? null,
+        country: input.country?.toUpperCase() ?? null,
+        note: input.note ?? null,
+      },
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      throw new CatalogError("DUPLICATE_NAME");
+    }
+    throw error;
+  }
+}
+
 export async function deleteManufacturer(id: string) {
   await enforce("manufacturers:manage");
   return prisma.manufacturer.delete({ where: { id } });
+}
+
+/**
+ * Fold one manufacturer into another: its products move to `intoId` and it
+ * goes. What "Bosch" and "BOSCH" typed a year apart actually need — a delete
+ * would leave every one of those products with no make at all.
+ */
+export async function mergeManufacturer(fromId: string, intoId: string) {
+  await enforce("manufacturers:manage");
+  if (fromId === intoId) throw new CatalogError("MERGE_SELF");
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.product.updateMany({
+      where: { manufacturerId: fromId },
+      data: { manufacturerId: intoId },
+    });
+    await tx.manufacturer.delete({ where: { id: fromId } });
+    return { moved: count };
+  });
 }
 
 

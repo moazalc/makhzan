@@ -1,76 +1,32 @@
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { parseListParams } from "@/lib/list-params";
-import { getCategories, getCategoryTree } from "@/modules/products/queries";
-import { categoryColumns } from "@/modules/products/category-columns";
-import { createCategoryAction } from "@/modules/products/actions";
-import { DataTable } from "@/components/data-table/data-table";
+import { getCategoryTree } from "@/modules/products/queries";
 import { Page, PageHeader } from "@/components/layout/page";
-import { SectionCard } from "@/components/layout/detail";
-import { FormGrid, FormSpan } from "@/components/layout/form";
-import { Field } from "@/components/ui/field";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { CategoryParentSelect } from "@/modules/products/components/category-parent-select";
+import { CategoryTree } from "@/modules/products/components/category-tree";
+import { CategoryDialog } from "@/modules/products/components/catalog-dialogs";
 import { guardPage } from "@/lib/rbac/guard";
 
-export default async function ProductCategoriesPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function ProductCategoriesPage() {
   await guardPage("product-categories:manage");
   const locale = await getLocale();
-  const dict = await getDictionary(locale);
-  const t = dict.products.categories;
-
-  // Tree order is preserved (no column sorting) so parents lead their children.
-  const params = parseListParams(await searchParams, { sortable: [] });
-  const [{ rows, total }, tree] = await Promise.all([
-    getCategories(params),
-    getCategoryTree(),
-  ]);
+  const t = (await getDictionary(locale)).products.categories;
+  // The whole tree, unpaged: a catalogue has tens of categories, not
+  // thousands, and a page break inside a tree splits a parent from its children.
+  const tree = await getCategoryTree();
 
   return (
     <Page>
-      <PageHeader title={t.title} subtitle={t.subtitle} />
-
-      <SectionCard title={t.newHeading}>
-        <form action={createCategoryAction}>
-          <FormGrid>
-            <Field id="name" label={t.name}>
-              <Input id="name" name="name" dir="rtl" required />
-            </Field>
-            <Field id="nameEn" label={t.nameEn}>
-              <Input id="nameEn" name="nameEn" dir="ltr" />
-            </Field>
-            <FormSpan>
-              <Field id="parentId" label={t.parent}>
-                <CategoryParentSelect
-                  id="parentId"
-                  name="parentId"
-                  options={tree}
-                  defaultValue=""
-                />
-              </Field>
-            </FormSpan>
-            <FormSpan>
-              <Button type="submit">{t.add}</Button>
-            </FormSpan>
-          </FormGrid>
-        </form>
-      </SectionCard>
-
-      <DataTable
-        columns={categoryColumns}
-        rows={rows}
-        total={total}
-        page={params.page}
-        pageSize={params.pageSize}
-        sort={params.sort}
-        searchValue={params.q}
-        getRowId={(row) => row.id}
+      <PageHeader
+        title={t.title}
+        subtitle={t.subtitle}
+        actions={
+          <CategoryDialog
+            mode={{ kind: "new" }}
+            parents={tree.map((c) => ({ id: c.id, name: c.name, nameEn: c.nameEn, depth: c.depth }))}
+          />
+        }
       />
+      <CategoryTree nodes={tree} canManage />
     </Page>
   );
 }

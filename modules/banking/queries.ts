@@ -7,6 +7,7 @@ import {
   listDailyRates,
   listTransactions,
   listSourceTransactions,
+  listPartyCashMovements,
   listTransfers,
   getTransfer,
   listExpenseCategories,
@@ -216,4 +217,9 @@ export function getPrintableVoucher(id: string) {
 /** The payslip an employee is handed (قسيمة راتب). */
 export function getPrintablePayslip(id: string) {
   return getPayslipForPrint(id);
+}
+
+/** Party page: this party's latest cash movements (timeline, last payment). */
+export function getPartyCashMovements(partyId: string, take?: number) {
+  return listPartyCashMovements(partyId, take);
 }

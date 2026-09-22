@@ -89,6 +89,8 @@ export function PurchaseOrderBuilder({
   dailyRates,
   edit,
   extraProducts = [],
+  initialVendorId,
+  initialQuery,
 }: {
   /** Page title + crumbs. The builder renders the header itself — see PageHeading. */
   heading: PageHeading;
@@ -104,6 +106,11 @@ export function PurchaseOrderBuilder({
   dailyRates: Record<string, string | null>;
   edit?: EditTarget;
   extraProducts?: PurchaseProduct[]; // products already on the draft — see OrderBuilder
+  /** Preselected vendor for a new PO — "New purchase order" from a party's page. */
+  initialVendorId?: string;
+  /** The catalogue search to open on — "New purchase order" from a product's
+   *  page. `initialProducts` must already be that search's first page. */
+  initialQuery?: string;
 }) {
   const calendar = useCalendar();
   const dict = useDict();
@@ -119,7 +126,7 @@ export function PurchaseOrderBuilder({
       : updatePurchaseOrderAction;
   const [state, formAction, pending] = useActionState<FormState, FormData>(submitAction, {});
 
-  const [vendorId, setVendorId] = useState(edit?.customerId ?? "");
+  const [vendorId, setVendorId] = useState(edit?.customerId ?? initialVendorId ?? "");
   const [note, setNote] = useState(edit?.note ?? "");
   // Empty means "today", which is what the service defaults to.
   const [date, setDate] = useState(edit?.date ?? "");
@@ -136,8 +143,8 @@ export function PurchaseOrderBuilder({
   const [lastAdded, setLastAdded] = useState<string | null>(null);
 
   // --- Server-side product search + pagination -----------------------------
-  const [q, setQ] = useState("");
-  const [query, setQuery] = useState("");
+  const [q, setQ] = useState(initialQuery ?? "");
+  const [query, setQuery] = useState(initialQuery ?? "");
   const [page, setPage] = useState(1);
   const [products, setProducts] = useState<PurchaseProduct[]>(initialProducts);
   const [total, setTotal] = useState(initialTotal);

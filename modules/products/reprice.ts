@@ -469,6 +469,19 @@ const repriceProductsCmd = command({
       const retailMarginPct = parsePct(item.retailMarginPct) ?? inForce.retailMarginPct;
       const suggested = suggestPrices(p.costPriceBase, { bulkMarginPct, retailMarginPct });
 
+      // A no-op is not an update. Nothing is written and nothing is counted, so
+      // "N products repriced" means N prices or rules actually moved — it used
+      // to count every row the screen submitted, changed or not.
+      const sameRule = (stored: Prisma.Decimal | null, next: Prisma.Decimal) =>
+        stored != null && stored.equals(next);
+      if (
+        !priceDrift(p, suggested) &&
+        sameRule(p.bulkMarginPct, bulkMarginPct) &&
+        sameRule(p.retailMarginPct, retailMarginPct)
+      ) {
+        continue;
+      }
+
       await ctx.tx.product.update({
         where: { id: p.id },
         data: {

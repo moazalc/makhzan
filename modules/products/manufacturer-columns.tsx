@@ -1,25 +1,32 @@
+import Link from "next/link";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import { countryName } from "@/lib/countries";
 import type { Column } from "@/components/data-table/types";
 import type { ManufacturerListRow } from "./service";
-import { ManufacturerRowActions } from "./components/manufacturer-row-actions";
+import { DeleteOrMergeDialog, ManufacturerDialog } from "./components/catalog-dialogs";
 
 const cols = { en: en.products.manufacturers.columns, ar: ar.products.manufacturers.columns };
 
-export const manufacturerColumns: Column<ManufacturerListRow>[] = [
+/** A list row, plus where it may be merged into (every other make). */
+export type ManufacturerTableRow = ManufacturerListRow & {
+  mergeOptions: { id: string; label: string }[];
+};
+
+export const manufacturerColumns: Column<ManufacturerTableRow>[] = [
   {
     id: "name",
     header: { en: cols.en.name, ar: cols.ar.name },
     sortable: true,
     cell: (row) => (
       <span>
-        {row.name}
+        <span className="font-medium">{row.name}</span>
         {row.nameEn && (
-          <span className="ms-2 text-xs text-muted-foreground" dir="ltr">
+          <span className="ms-2 text-sm text-muted-foreground" dir="ltr">
             {row.nameEn}
           </span>
         )}
+        {row.note && <span className="block text-sm text-muted-foreground">{row.note}</span>}
       </span>
     ),
   },
@@ -35,12 +42,31 @@ export const manufacturerColumns: Column<ManufacturerListRow>[] = [
     id: "products",
     header: { en: cols.en.products, ar: cols.ar.products },
     align: "end",
-    cell: (row) => <span className="tabular-nums">{row._count.products}</span>,
+    // The count is a way in: these are the products, one click away.
+    cell: (row) => (
+      <Link
+        href={`/products?manufacturer=${row.id}`}
+        className="rounded px-2 py-0.5 tabular-nums hover:bg-muted"
+      >
+        {row._count.products}
+      </Link>
+    ),
   },
   {
     id: "actions",
     header: { en: cols.en.actions, ar: cols.ar.actions },
     align: "end",
-    cell: (row) => <ManufacturerRowActions id={row.id} name={row.name} />,
+    cell: (row) => (
+      <div className="flex items-center justify-end">
+        <ManufacturerDialog mode={{ kind: "edit" }} manufacturer={row} />
+        <DeleteOrMergeDialog
+          kind="manufacturer"
+          id={row.id}
+          name={row.name}
+          products={row._count.products}
+          mergeOptions={row.mergeOptions}
+        />
+      </div>
+    ),
   },
 ];

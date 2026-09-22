@@ -9,6 +9,10 @@ import {
   searchSellableProducts,
   getLastOrderForCustomer,
   listUnpaidInvoices,
+  listOpenOrders,
+  listPartyDocuments,
+  getLastPartyInvoiceDate,
+  getLastProductPurchase,
   listWarehouseStockForProducts,
   listPaymentAccounts,
   listDailyRates,
@@ -39,6 +43,7 @@ import {
   listRecentInvoices,
   listProductInvoiceLines,
 } from "./service";
+import { getPartyHistory, getSalesPulse } from "./sales-pulse";
 import type { ListParams } from "@/lib/list-params";
 import type {
   OrderStatus,
@@ -63,7 +68,12 @@ export function getOrderById(id: string) {
 }
 
 export function getInvoices(
-  params: ListParams & { status?: InvoiceStatus[]; dateFrom?: Date; dateTo?: Date },
+  params: ListParams & {
+    status?: InvoiceStatus[];
+    dateFrom?: Date;
+    dateTo?: Date;
+    customerId?: string;
+  },
 ) {
   return listInvoices({ ...params, type: "INVOICE" });
 }
@@ -94,6 +104,11 @@ export function getProductInvoiceLines(
   },
 ) {
   return listProductInvoiceLines(params);
+}
+
+/** The product page's "last bought" tile. */
+export function getProductLastPurchase(productId: string) {
+  return getLastProductPurchase(productId);
 }
 
 // Detail read that stitches each line's product identity on (ref/alt/OEM/…), so
@@ -160,7 +175,12 @@ export function getPurchaseOrders(
 }
 
 export function getVendorInvoices(
-  params: ListParams & { status?: InvoiceStatus[]; dateFrom?: Date; dateTo?: Date },
+  params: ListParams & {
+    status?: InvoiceStatus[];
+    dateFrom?: Date;
+    dateTo?: Date;
+    customerId?: string;
+  },
 ) {
   return listInvoices({ ...params, direction: "PURCHASE", type: "INVOICE" });
 }
@@ -298,4 +318,31 @@ export function getOverdueInvoices(direction?: "SALE" | "PURCHASE", take?: numbe
 /** Dashboard: orders committed but not yet delivered or received. */
 export function getOpenOrders() {
   return getOpenOrderSummary();
+}
+
+/** Dashboard: the open orders themselves, oldest first. */
+export function getOpenOrderList(take?: number) {
+  return listOpenOrders(take);
+}
+
+/** Dashboard: sales and margin this month, vs the same days last month, and 12 months of trend. */
+export function getDashboardSales() {
+  return getSalesPulse();
+}
+
+// --- Party page ---------------------------------------------------------------
+
+/** A party's latest invoices and orders, for its timeline. */
+export function getPartyDocuments(partyId: string, take?: number) {
+  return listPartyDocuments(partyId, take);
+}
+
+/** The date of a party's most recent invoice in one direction. */
+export function getPartyLastInvoiceDate(partyId: string, direction: "SALE" | "PURCHASE") {
+  return getLastPartyInvoiceDate(partyId, direction);
+}
+
+/** 12 months of sales to (or purchases from) one party — the sales report, scoped. */
+export function getPartySalesHistory(partyId: string, direction: "sale" | "purchase") {
+  return getPartyHistory(partyId, direction);
 }

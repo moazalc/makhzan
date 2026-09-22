@@ -34,6 +34,8 @@ export default async function VendorInvoicesPage({
     status: selectedValues<InvoiceStatus>(filters.status),
     dateFrom: from,
     dateTo: to,
+    // Set by drill-downs (the sales report's rows); there is no control for it.
+    customerId: typeof raw.customerId === "string" ? raw.customerId : undefined,
   });
 
   const locale = await getLocale();

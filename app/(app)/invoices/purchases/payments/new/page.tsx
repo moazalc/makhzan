@@ -7,8 +7,14 @@ import { guardPage } from "@/lib/rbac/guard";
 
 // Pay one vendor across several of their open invoices — the mirror of the
 // customer receipt screen, same component.
-export default async function NewVendorPaymentPage() {
+export default async function NewVendorPaymentPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await guardPage("invoices:read", "invoices:update");
+  // Preselected when arriving from a party's page (`?party=`).
+  const { party } = await searchParams;
   const [parties, accounts] = await Promise.all([getVendorOptions(), getAllPaymentAccounts()]);
 
   const locale = await getLocale();
@@ -22,7 +28,12 @@ export default async function NewVendorPaymentPage() {
         subtitle={t.subtitlePurchase}
       />
 
-      <BulkPaymentForm direction="PURCHASE" parties={parties} accounts={accounts} />
+      <BulkPaymentForm
+        direction="PURCHASE"
+        parties={parties}
+        accounts={accounts}
+        initialPartyId={typeof party === "string" ? party : undefined}
+      />
     </Page>
   );
 }

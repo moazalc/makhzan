@@ -12,8 +12,14 @@ import {
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
-export default async function NewTransferPage() {
+export default async function NewTransferPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await guardPage("stock:transfer");
+  // Preselected source when arriving from a warehouse's page (`?from=`).
+  const { from } = await searchParams;
   const [warehouses, products] = await Promise.all([
     getWarehouseOptions(),
     getProductsForTransfer(),
@@ -47,6 +53,7 @@ export default async function NewTransferPage() {
         warehouses={warehouses}
         products={productData}
         locale={locale}
+        initialFromId={typeof from === "string" ? from : undefined}
       />
     </Page>
   );
