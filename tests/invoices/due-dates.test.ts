@@ -13,6 +13,7 @@ import {
   createOrder,
   listInvoices,
   listOrders,
+  plannedDueDate,
   setInvoiceDueDate,
   validateInvoice,
 } from "@/modules/invoices/service";
@@ -66,6 +67,18 @@ describe("due date at validation", () => {
     await prisma.invoice.update({ where: { id: draft.id }, data: { dueDate: agreed } });
     const validated = await validateInvoice(draft.id);
     expect(validated.dueDate?.toISOString()).toBe(agreed.toISOString());
+  });
+
+  it("a draft previews the date validation will stamp, and setting one through the dialog's path wins", async () => {
+    await setDefaultTerms(30);
+    const s = await setupSale();
+    const { invoice: draft } = await makeDraftInvoice(s);
+    const preview = await plannedDueDate({ ...draft, direction: "SALE" });
+    expect(preview.getTime()).toBe(draft.date.getTime() + 30 * DAY);
+
+    const agreed = addTermDays(draft.date, 10);
+    await setInvoiceDueDate(draft.id, agreed);
+    expect((await validateInvoice(draft.id)).dueDate?.toISOString()).toBe(agreed.toISOString());
   });
 });
 

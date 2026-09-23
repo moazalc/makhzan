@@ -115,7 +115,6 @@ export const settingsInputSchema = z.object({
   // may go negative (clearing stock under cost is a decision someone makes).
   defaultBulkMarginPct: marginPct,
   defaultRetailMarginPct: marginPct,
-  defaultPaymentTermDays: count(3650),
   invoiceFooterAr: text.optional(),
   invoiceFooterEn: text.optional(),
   showTaxColumn: flag,
@@ -162,7 +161,6 @@ export function settingsFormToRaw(formData: FormData) {
     defaultTaxRate: str("defaultTaxRate"),
     defaultBulkMarginPct: str("defaultBulkMarginPct"),
     defaultRetailMarginPct: str("defaultRetailMarginPct"),
-    defaultPaymentTermDays: str("defaultPaymentTermDays"),
     invoiceFooterAr: str("invoiceFooterAr"),
     invoiceFooterEn: str("invoiceFooterEn"),
     showTaxColumn: box("showTaxColumn"),

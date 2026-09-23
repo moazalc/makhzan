@@ -19,17 +19,21 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { setDueDateAction } from "../actions";
 
 /**
- * Move an invoice's due date — "he asked for another two weeks". Opened from
- * the due line in the invoice header. The date is an agreement, not a figure in
- * the books, so this posts nothing.
+ * Set or move an invoice's due date — "he asked for another two weeks". Opened
+ * from the due line in the invoice header, on a draft too: a date set there is
+ * kept at validation instead of the one from payment terms. The date is an
+ * agreement, not a figure in the books, so this posts nothing.
  */
 export function DueDateDialog({
   invoiceId,
   /** yyyy-mm-dd, or "" when there is none. */
   current,
+  draft = false,
 }: {
   invoiceId: string;
   current: string;
+  /** On a draft an empty date means "from payment terms", not "never late". */
+  draft?: boolean;
 }) {
   const dict = useDict();
   const t = dict.invoices.sale;
@@ -50,13 +54,13 @@ export function DueDateDialog({
         render={
           <button
             type="button"
-            aria-label={t.changeDue}
             title={t.changeDue}
-            className="rounded p-0.5 text-muted-foreground hover:text-foreground"
+            className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-medium text-primary hover:bg-muted hover:underline"
           />
         }
       >
         <CalendarClock className="size-3.5" />
+        {t.changeDueShort}
       </DialogTrigger>
       <DialogContent className="max-w-sm">
         <DialogHeader>
@@ -64,7 +68,7 @@ export function DueDateDialog({
         </DialogHeader>
         <form key={String(open)} action={formAction} className="space-y-4">
           {state.error && <ErrorBanner>{errors[state.error] ?? state.error}</ErrorBanner>}
-          <Field id="dueDate" label={t.dueDate} hint={t.dueHint}>
+          <Field id="dueDate" label={t.dueDate} hint={draft ? t.dueHintDraft : t.dueHint}>
             <Input id="dueDate" name="dueDate" type="date" defaultValue={current} />
           </Field>
           <DialogFooter>

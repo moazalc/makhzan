@@ -31,7 +31,6 @@ export type AppSettingsAvgAggregateOutputType = {
   defaultTaxRate: runtime.Decimal | null
   defaultBulkMarginPct: runtime.Decimal | null
   defaultRetailMarginPct: runtime.Decimal | null
-  defaultPaymentTermDays: number | null
   overdueInvoiceAlertDays: number | null
   defaultPaymentTermsDays: number | null
   loanDueAlertDays: number | null
@@ -43,7 +42,6 @@ export type AppSettingsSumAggregateOutputType = {
   defaultTaxRate: runtime.Decimal | null
   defaultBulkMarginPct: runtime.Decimal | null
   defaultRetailMarginPct: runtime.Decimal | null
-  defaultPaymentTermDays: number | null
   overdueInvoiceAlertDays: number | null
   defaultPaymentTermsDays: number | null
   loanDueAlertDays: number | null
@@ -58,7 +56,6 @@ export type AppSettingsMinAggregateOutputType = {
   defaultTaxRate: runtime.Decimal | null
   defaultBulkMarginPct: runtime.Decimal | null
   defaultRetailMarginPct: runtime.Decimal | null
-  defaultPaymentTermDays: number | null
   invoiceFooterAr: string | null
   invoiceFooterEn: string | null
   showTaxColumn: boolean | null
@@ -90,7 +87,6 @@ export type AppSettingsMaxAggregateOutputType = {
   defaultTaxRate: runtime.Decimal | null
   defaultBulkMarginPct: runtime.Decimal | null
   defaultRetailMarginPct: runtime.Decimal | null
-  defaultPaymentTermDays: number | null
   invoiceFooterAr: string | null
   invoiceFooterEn: string | null
   showTaxColumn: boolean | null
@@ -122,7 +118,6 @@ export type AppSettingsCountAggregateOutputType = {
   defaultTaxRate: number
   defaultBulkMarginPct: number
   defaultRetailMarginPct: number
-  defaultPaymentTermDays: number
   invoiceFooterAr: number
   invoiceFooterEn: number
   showTaxColumn: number
@@ -153,7 +148,6 @@ export type AppSettingsAvgAggregateInputType = {
   defaultTaxRate?: true
   defaultBulkMarginPct?: true
   defaultRetailMarginPct?: true
-  defaultPaymentTermDays?: true
   overdueInvoiceAlertDays?: true
   defaultPaymentTermsDays?: true
   loanDueAlertDays?: true
@@ -165,7 +159,6 @@ export type AppSettingsSumAggregateInputType = {
   defaultTaxRate?: true
   defaultBulkMarginPct?: true
   defaultRetailMarginPct?: true
-  defaultPaymentTermDays?: true
   overdueInvoiceAlertDays?: true
   defaultPaymentTermsDays?: true
   loanDueAlertDays?: true
@@ -180,7 +173,6 @@ export type AppSettingsMinAggregateInputType = {
   defaultTaxRate?: true
   defaultBulkMarginPct?: true
   defaultRetailMarginPct?: true
-  defaultPaymentTermDays?: true
   invoiceFooterAr?: true
   invoiceFooterEn?: true
   showTaxColumn?: true
@@ -212,7 +204,6 @@ export type AppSettingsMaxAggregateInputType = {
   defaultTaxRate?: true
   defaultBulkMarginPct?: true
   defaultRetailMarginPct?: true
-  defaultPaymentTermDays?: true
   invoiceFooterAr?: true
   invoiceFooterEn?: true
   showTaxColumn?: true
@@ -244,7 +235,6 @@ export type AppSettingsCountAggregateInputType = {
   defaultTaxRate?: true
   defaultBulkMarginPct?: true
   defaultRetailMarginPct?: true
-  defaultPaymentTermDays?: true
   invoiceFooterAr?: true
   invoiceFooterEn?: true
   showTaxColumn?: true
@@ -363,7 +353,6 @@ export type AppSettingsGroupByOutputType = {
   defaultTaxRate: runtime.Decimal
   defaultBulkMarginPct: runtime.Decimal
   defaultRetailMarginPct: runtime.Decimal
-  defaultPaymentTermDays: number
   invoiceFooterAr: string | null
   invoiceFooterEn: string | null
   showTaxColumn: boolean
@@ -418,7 +407,6 @@ export type AppSettingsWhereInput = {
   defaultTaxRate?: Prisma.DecimalFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultBulkMarginPct?: Prisma.DecimalFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultRetailMarginPct?: Prisma.DecimalFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  defaultPaymentTermDays?: Prisma.IntFilter<"AppSettings"> | number
   invoiceFooterAr?: Prisma.StringNullableFilter<"AppSettings"> | string | null
   invoiceFooterEn?: Prisma.StringNullableFilter<"AppSettings"> | string | null
   showTaxColumn?: Prisma.BoolFilter<"AppSettings"> | boolean
@@ -450,7 +438,6 @@ export type AppSettingsOrderByWithRelationInput = {
   defaultTaxRate?: Prisma.SortOrder
   defaultBulkMarginPct?: Prisma.SortOrder
   defaultRetailMarginPct?: Prisma.SortOrder
-  defaultPaymentTermDays?: Prisma.SortOrder
   invoiceFooterAr?: Prisma.SortOrderInput | Prisma.SortOrder
   invoiceFooterEn?: Prisma.SortOrderInput | Prisma.SortOrder
   showTaxColumn?: Prisma.SortOrder
@@ -485,7 +472,6 @@ export type AppSettingsWhereUniqueInput = Prisma.AtLeast<{
   defaultTaxRate?: Prisma.DecimalFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultBulkMarginPct?: Prisma.DecimalFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultRetailMarginPct?: Prisma.DecimalFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  defaultPaymentTermDays?: Prisma.IntFilter<"AppSettings"> | number
   invoiceFooterAr?: Prisma.StringNullableFilter<"AppSettings"> | string | null
   invoiceFooterEn?: Prisma.StringNullableFilter<"AppSettings"> | string | null
   showTaxColumn?: Prisma.BoolFilter<"AppSettings"> | boolean
@@ -517,7 +503,6 @@ export type AppSettingsOrderByWithAggregationInput = {
   defaultTaxRate?: Prisma.SortOrder
   defaultBulkMarginPct?: Prisma.SortOrder
   defaultRetailMarginPct?: Prisma.SortOrder
-  defaultPaymentTermDays?: Prisma.SortOrder
   invoiceFooterAr?: Prisma.SortOrderInput | Prisma.SortOrder
   invoiceFooterEn?: Prisma.SortOrderInput | Prisma.SortOrder
   showTaxColumn?: Prisma.SortOrder
@@ -557,7 +542,6 @@ export type AppSettingsScalarWhereWithAggregatesInput = {
   defaultTaxRate?: Prisma.DecimalWithAggregatesFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultBulkMarginPct?: Prisma.DecimalWithAggregatesFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultRetailMarginPct?: Prisma.DecimalWithAggregatesFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  defaultPaymentTermDays?: Prisma.IntWithAggregatesFilter<"AppSettings"> | number
   invoiceFooterAr?: Prisma.StringNullableWithAggregatesFilter<"AppSettings"> | string | null
   invoiceFooterEn?: Prisma.StringNullableWithAggregatesFilter<"AppSettings"> | string | null
   showTaxColumn?: Prisma.BoolWithAggregatesFilter<"AppSettings"> | boolean
@@ -589,7 +573,6 @@ export type AppSettingsCreateInput = {
   defaultTaxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultBulkMarginPct?: runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultRetailMarginPct?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  defaultPaymentTermDays?: number
   invoiceFooterAr?: string | null
   invoiceFooterEn?: string | null
   showTaxColumn?: boolean
@@ -621,7 +604,6 @@ export type AppSettingsUncheckedCreateInput = {
   defaultTaxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultBulkMarginPct?: runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultRetailMarginPct?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  defaultPaymentTermDays?: number
   invoiceFooterAr?: string | null
   invoiceFooterEn?: string | null
   showTaxColumn?: boolean
@@ -653,7 +635,6 @@ export type AppSettingsUpdateInput = {
   defaultTaxRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultBulkMarginPct?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultRetailMarginPct?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  defaultPaymentTermDays?: Prisma.IntFieldUpdateOperationsInput | number
   invoiceFooterAr?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   invoiceFooterEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   showTaxColumn?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -685,7 +666,6 @@ export type AppSettingsUncheckedUpdateInput = {
   defaultTaxRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultBulkMarginPct?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultRetailMarginPct?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  defaultPaymentTermDays?: Prisma.IntFieldUpdateOperationsInput | number
   invoiceFooterAr?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   invoiceFooterEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   showTaxColumn?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -717,7 +697,6 @@ export type AppSettingsCreateManyInput = {
   defaultTaxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultBulkMarginPct?: runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultRetailMarginPct?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  defaultPaymentTermDays?: number
   invoiceFooterAr?: string | null
   invoiceFooterEn?: string | null
   showTaxColumn?: boolean
@@ -749,7 +728,6 @@ export type AppSettingsUpdateManyMutationInput = {
   defaultTaxRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultBulkMarginPct?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultRetailMarginPct?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  defaultPaymentTermDays?: Prisma.IntFieldUpdateOperationsInput | number
   invoiceFooterAr?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   invoiceFooterEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   showTaxColumn?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -781,7 +759,6 @@ export type AppSettingsUncheckedUpdateManyInput = {
   defaultTaxRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultBulkMarginPct?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   defaultRetailMarginPct?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  defaultPaymentTermDays?: Prisma.IntFieldUpdateOperationsInput | number
   invoiceFooterAr?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   invoiceFooterEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   showTaxColumn?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -813,7 +790,6 @@ export type AppSettingsCountOrderByAggregateInput = {
   defaultTaxRate?: Prisma.SortOrder
   defaultBulkMarginPct?: Prisma.SortOrder
   defaultRetailMarginPct?: Prisma.SortOrder
-  defaultPaymentTermDays?: Prisma.SortOrder
   invoiceFooterAr?: Prisma.SortOrder
   invoiceFooterEn?: Prisma.SortOrder
   showTaxColumn?: Prisma.SortOrder
@@ -842,7 +818,6 @@ export type AppSettingsAvgOrderByAggregateInput = {
   defaultTaxRate?: Prisma.SortOrder
   defaultBulkMarginPct?: Prisma.SortOrder
   defaultRetailMarginPct?: Prisma.SortOrder
-  defaultPaymentTermDays?: Prisma.SortOrder
   overdueInvoiceAlertDays?: Prisma.SortOrder
   defaultPaymentTermsDays?: Prisma.SortOrder
   loanDueAlertDays?: Prisma.SortOrder
@@ -857,7 +832,6 @@ export type AppSettingsMaxOrderByAggregateInput = {
   defaultTaxRate?: Prisma.SortOrder
   defaultBulkMarginPct?: Prisma.SortOrder
   defaultRetailMarginPct?: Prisma.SortOrder
-  defaultPaymentTermDays?: Prisma.SortOrder
   invoiceFooterAr?: Prisma.SortOrder
   invoiceFooterEn?: Prisma.SortOrder
   showTaxColumn?: Prisma.SortOrder
@@ -889,7 +863,6 @@ export type AppSettingsMinOrderByAggregateInput = {
   defaultTaxRate?: Prisma.SortOrder
   defaultBulkMarginPct?: Prisma.SortOrder
   defaultRetailMarginPct?: Prisma.SortOrder
-  defaultPaymentTermDays?: Prisma.SortOrder
   invoiceFooterAr?: Prisma.SortOrder
   invoiceFooterEn?: Prisma.SortOrder
   showTaxColumn?: Prisma.SortOrder
@@ -918,7 +891,6 @@ export type AppSettingsSumOrderByAggregateInput = {
   defaultTaxRate?: Prisma.SortOrder
   defaultBulkMarginPct?: Prisma.SortOrder
   defaultRetailMarginPct?: Prisma.SortOrder
-  defaultPaymentTermDays?: Prisma.SortOrder
   overdueInvoiceAlertDays?: Prisma.SortOrder
   defaultPaymentTermsDays?: Prisma.SortOrder
   loanDueAlertDays?: Prisma.SortOrder
@@ -935,7 +907,6 @@ export type AppSettingsSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   defaultTaxRate?: boolean
   defaultBulkMarginPct?: boolean
   defaultRetailMarginPct?: boolean
-  defaultPaymentTermDays?: boolean
   invoiceFooterAr?: boolean
   invoiceFooterEn?: boolean
   showTaxColumn?: boolean
@@ -967,7 +938,6 @@ export type AppSettingsSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   defaultTaxRate?: boolean
   defaultBulkMarginPct?: boolean
   defaultRetailMarginPct?: boolean
-  defaultPaymentTermDays?: boolean
   invoiceFooterAr?: boolean
   invoiceFooterEn?: boolean
   showTaxColumn?: boolean
@@ -999,7 +969,6 @@ export type AppSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   defaultTaxRate?: boolean
   defaultBulkMarginPct?: boolean
   defaultRetailMarginPct?: boolean
-  defaultPaymentTermDays?: boolean
   invoiceFooterAr?: boolean
   invoiceFooterEn?: boolean
   showTaxColumn?: boolean
@@ -1031,7 +1000,6 @@ export type AppSettingsSelectScalar = {
   defaultTaxRate?: boolean
   defaultBulkMarginPct?: boolean
   defaultRetailMarginPct?: boolean
-  defaultPaymentTermDays?: boolean
   invoiceFooterAr?: boolean
   invoiceFooterEn?: boolean
   showTaxColumn?: boolean
@@ -1055,7 +1023,7 @@ export type AppSettingsSelectScalar = {
   updatedAt?: boolean
 }
 
-export type AppSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseCurrency" | "fiscalYearStartMonth" | "timezone" | "defaultTaxRate" | "defaultBulkMarginPct" | "defaultRetailMarginPct" | "defaultPaymentTermDays" | "invoiceFooterAr" | "invoiceFooterEn" | "showTaxColumn" | "documentPaperSize" | "allowNegativeStock" | "allowOverdraft" | "lowStockAlertEnabled" | "overdueInvoiceAlertDays" | "defaultPaymentTermsDays" | "loanDueAlertDays" | "useCompanyBranding" | "defaultLocale" | "defaultTheme" | "defaultCalendar" | "documentCalendar" | "mailEnabled" | "mailFromName" | "mailFromEmail" | "auditRetentionMonths" | "createdAt" | "updatedAt", ExtArgs["result"]["appSettings"]>
+export type AppSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseCurrency" | "fiscalYearStartMonth" | "timezone" | "defaultTaxRate" | "defaultBulkMarginPct" | "defaultRetailMarginPct" | "invoiceFooterAr" | "invoiceFooterEn" | "showTaxColumn" | "documentPaperSize" | "allowNegativeStock" | "allowOverdraft" | "lowStockAlertEnabled" | "overdueInvoiceAlertDays" | "defaultPaymentTermsDays" | "loanDueAlertDays" | "useCompanyBranding" | "defaultLocale" | "defaultTheme" | "defaultCalendar" | "documentCalendar" | "mailEnabled" | "mailFromName" | "mailFromEmail" | "auditRetentionMonths" | "createdAt" | "updatedAt", ExtArgs["result"]["appSettings"]>
 
 export type $AppSettingsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "AppSettings"
@@ -1068,7 +1036,6 @@ export type $AppSettingsPayload<ExtArgs extends runtime.Types.Extensions.Interna
     defaultTaxRate: runtime.Decimal
     defaultBulkMarginPct: runtime.Decimal
     defaultRetailMarginPct: runtime.Decimal
-    defaultPaymentTermDays: number
     invoiceFooterAr: string | null
     invoiceFooterEn: string | null
     showTaxColumn: boolean
@@ -1520,7 +1487,6 @@ export interface AppSettingsFieldRefs {
   readonly defaultTaxRate: Prisma.FieldRef<"AppSettings", 'Decimal'>
   readonly defaultBulkMarginPct: Prisma.FieldRef<"AppSettings", 'Decimal'>
   readonly defaultRetailMarginPct: Prisma.FieldRef<"AppSettings", 'Decimal'>
-  readonly defaultPaymentTermDays: Prisma.FieldRef<"AppSettings", 'Int'>
   readonly invoiceFooterAr: Prisma.FieldRef<"AppSettings", 'String'>
   readonly invoiceFooterEn: Prisma.FieldRef<"AppSettings", 'String'>
   readonly showTaxColumn: Prisma.FieldRef<"AppSettings", 'Boolean'>

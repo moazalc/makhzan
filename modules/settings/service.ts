@@ -42,7 +42,6 @@ export type AppSettingsView = {
   /** Fallback margins for products carrying none of their own (percent OVER cost). */
   defaultBulkMarginPct: string;
   defaultRetailMarginPct: string;
-  defaultPaymentTermDays: number;
   invoiceFooterAr: string | null;
   invoiceFooterEn: string | null;
   showTaxColumn: boolean;
@@ -76,7 +75,6 @@ export const DEFAULT_SETTINGS: AppSettingsView = {
   defaultTaxRate: "0",
   defaultBulkMarginPct: "0",
   defaultRetailMarginPct: "0",
-  defaultPaymentTermDays: 30,
   invoiceFooterAr: null,
   invoiceFooterEn: null,
   showTaxColumn: true,
@@ -123,7 +121,6 @@ export const getSettings = cache(async (): Promise<AppSettingsView> => {
     defaultTaxRate: decimalToString(row.defaultTaxRate),
     defaultBulkMarginPct: decimalToString(row.defaultBulkMarginPct),
     defaultRetailMarginPct: decimalToString(row.defaultRetailMarginPct),
-    defaultPaymentTermDays: row.defaultPaymentTermDays,
     invoiceFooterAr: row.invoiceFooterAr,
     invoiceFooterEn: row.invoiceFooterEn,
     showTaxColumn: row.showTaxColumn,
@@ -180,7 +177,6 @@ function toData(input: SettingsInput) {
     defaultTaxRate: new Prisma.Decimal(input.defaultTaxRate),
     defaultBulkMarginPct: new Prisma.Decimal(input.defaultBulkMarginPct),
     defaultRetailMarginPct: new Prisma.Decimal(input.defaultRetailMarginPct),
-    defaultPaymentTermDays: input.defaultPaymentTermDays,
     invoiceFooterAr: input.invoiceFooterAr ?? null,
     invoiceFooterEn: input.invoiceFooterEn ?? null,
     showTaxColumn: input.showTaxColumn,

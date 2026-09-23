@@ -160,19 +160,6 @@ export function PreferencesForm({
             disabled={!canManage}
           />
         </Field>
-        <Field
-          id="defaultPaymentTermDays"
-          label={t.fields.defaultPaymentTermDays}
-          error={err("defaultPaymentTermDays")}
-        >
-          <Input
-            id="defaultPaymentTermDays"
-            name="defaultPaymentTermDays"
-            inputMode="numeric"
-            defaultValue={String(initial.defaultPaymentTermDays)}
-            disabled={!canManage}
-          />
-        </Field>
         <Label className="group/field flex items-center gap-2 sm:col-span-2">
           <Checkbox
             name="showTaxColumn"

@@ -26,7 +26,6 @@ function form(over: Record<string, string> = {}) {
     defaultTaxRate: "0",
     defaultBulkMarginPct: "0",
     defaultRetailMarginPct: "0",
-    defaultPaymentTermDays: "30",
     invoiceFooterAr: "",
     invoiceFooterEn: "",
     showTaxColumn: "on",

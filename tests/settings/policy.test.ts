@@ -29,7 +29,6 @@ const input = (over: Partial<Parameters<typeof updateSettings>[0]> = {}) => ({
   defaultTaxRate: "0",
   defaultBulkMarginPct: "0",
   defaultRetailMarginPct: "0",
-  defaultPaymentTermDays: 30,
   invoiceFooterAr: undefined,
   invoiceFooterEn: undefined,
   showTaxColumn: true,
@@ -78,11 +77,11 @@ describe("application settings", () => {
 
   describe("updateSettings", () => {
     it("upserts the singleton and writes one settings.update audit row", async () => {
-      await updateSettings(input({ allowNegativeStock: true, defaultPaymentTermDays: 45 }));
+      await updateSettings(input({ allowNegativeStock: true, defaultPaymentTermsDays: 45 }));
 
       const row = await prisma.appSettings.findUniqueOrThrow({ where: { id: "app" } });
       expect(row.allowNegativeStock).toBe(true);
-      expect(row.defaultPaymentTermDays).toBe(45);
+      expect(row.defaultPaymentTermsDays).toBe(45);
 
       const audit = await prisma.auditLog.findMany({ where: { action: "settings.update" } });
       expect(audit).toHaveLength(1);

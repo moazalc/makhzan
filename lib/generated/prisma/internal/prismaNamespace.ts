@@ -5096,7 +5096,6 @@ export const AppSettingsScalarFieldEnum = {
   defaultTaxRate: 'defaultTaxRate',
   defaultBulkMarginPct: 'defaultBulkMarginPct',
   defaultRetailMarginPct: 'defaultRetailMarginPct',
-  defaultPaymentTermDays: 'defaultPaymentTermDays',
   invoiceFooterAr: 'invoiceFooterAr',
   invoiceFooterEn: 'invoiceFooterEn',
   showTaxColumn: 'showTaxColumn',

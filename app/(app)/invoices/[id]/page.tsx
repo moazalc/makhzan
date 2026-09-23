@@ -58,6 +58,7 @@ import { dueState } from "@/modules/invoices/party-aging";
 import { fill } from "@/components/dashboard/format";
 import { SaleProgress, saleSteps } from "@/modules/invoices/components/sale-progress";
 import { DueDateDialog } from "@/modules/invoices/components/due-date-dialog";
+import { plannedDueDate } from "@/modules/invoices/service";
 
 const n = (d: { toString(): string }) => Number(d.toString());
 
@@ -294,6 +295,12 @@ export default async function InvoiceDetailPage({
         : null;
   const canMoveDue =
     canUpdate && !isCreditNote && invoice.status !== "PAID" && invoice.status !== "CANCELLED";
+  // A draft has no due date until validation stamps one from payment terms —
+  // show that date now, so it can be seen and moved before it becomes a debt.
+  const plannedDue =
+    isDraft && !isCreditNote
+      ? await plannedDueDate({ ...invoice, direction: "SALE" })
+      : null;
 
   // What else this customer owes — the question behind "can I give them more
   // time on this one?". Credit-ledger data, so behind its own grant.
@@ -413,10 +420,14 @@ export default async function InvoiceDetailPage({
                 · {fill(s.owesTotal, { amount: formatMoney(owed.balance, owed.currency, locale) })}
               </span>
             )}
-            {!isCreditNote && !isDraft && (
+            {!isCreditNote && (
               <span className="flex items-center gap-1 text-muted-foreground">
                 ·{" "}
-                {invoice.dueDate ? fill(s.due, { date: dateFmt(invoice.dueDate) }) : s.noDue}
+                {plannedDue && !invoice.dueDate
+                  ? fill(s.dueOnValidation, { date: dateFmt(plannedDue) })
+                  : invoice.dueDate
+                    ? fill(s.due, { date: dateFmt(invoice.dueDate) })
+                    : s.noDue}
                 {dueNote && (
                   <span className={cn(due.kind === "late" ? "font-medium text-destructive" : "")}>
                     ({dueNote})
@@ -426,6 +437,7 @@ export default async function InvoiceDetailPage({
                   <DueDateDialog
                     invoiceId={invoice.id}
                     current={invoice.dueDate?.toISOString().slice(0, 10) ?? ""}
+                    draft={isDraft}
                   />
                 )}
               </span>

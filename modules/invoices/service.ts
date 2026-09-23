@@ -1865,6 +1865,26 @@ async function dueDateAtValidation(
   return addTermDays(invoice.date, party?.paymentTermsDays ?? settings?.defaultPaymentTermsDays ?? 30);
 }
 
+/**
+ * The due date validating this draft would stamp — shown in the draft's header
+ * so the date is visible (and movable) before it becomes a debt. Same rules as
+ * validation itself; only a sale can be to the walk-in party.
+ */
+export async function plannedDueDate(invoice: {
+  date: Date;
+  dueDate: Date | null;
+  customerId: string;
+  direction: "SALE" | "PURCHASE";
+}): Promise<Date> {
+  const walkIn =
+    invoice.direction === "SALE" &&
+    Boolean(
+      (await prisma.thirdParty.findUnique({ where: { id: invoice.customerId }, select: { isWalkIn: true } }))
+        ?.isWalkIn,
+    );
+  return dueDateAtValidation(prisma, invoice, walkIn);
+}
+
 /** `date` plus `days` whole days. */
 export function addTermDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * 86_400_000);
