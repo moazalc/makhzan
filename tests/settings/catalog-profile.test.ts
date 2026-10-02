@@ -2,8 +2,18 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { catalogProfile } from "@/lib/preferences";
-import { applyCatalogProfile, showsVehicleFields, withCatalogHeaders } from "@/lib/catalog-profile";
+import {
+  applyCatalogProfile,
+  showsVehicleFields,
+  withCatalogFields,
+  withCatalogHeaders,
+} from "@/lib/catalog-profile";
 import { productColumns } from "@/modules/products/columns";
+import { productImportFields } from "@/modules/products/import";
+import { productTemplateColumns } from "@/modules/products/export-columns";
+import { findImportable } from "@/lib/import/registry";
+import { matchColumns } from "@/lib/import/match";
+import { matchable } from "@/lib/import/fields";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 
@@ -84,5 +94,37 @@ describe("catalogue profile", () => {
     expect(header("carName")).toEqual({ en: "Fits", ar: "متوافق مع" });
     expect(header("oemNumber")).toEqual({ en: "Part no.", ar: "رقم القطعة" });
     expect(header("label")).toEqual(productColumns.find((c) => c.id === "label")?.header);
+  });
+
+  it("gives a GENERAL install an import template and export with no vehicle in them", async () => {
+    await prisma.appSettings.create({ data: { id: "app", catalogProfile: "GENERAL" } });
+    const resource = await findImportable("products");
+    const keys = resource!.fields.map((f) => f.key);
+    expect(keys).not.toContain("position");
+    expect(keys).not.toContain("side");
+    expect(keys).not.toContain("nature");
+    const carWords = /OEM|\bcars?\b|vehicle|سيار|مركبة/i;
+    for (const field of resource!.fields) {
+      expect(`${field.header.en} ${field.header.ar} ${field.help.en} ${field.help.ar}`).not.toMatch(carWords);
+    }
+    // The export is the template's columns — same wording, so it re-imports.
+    const exported = productTemplateColumns("GENERAL").map((c) => c.header.en);
+    expect(exported).toContain("Compatible with");
+    expect(exported).not.toContain("Front / Rear");
+  });
+
+  it("matches a GENERAL sheet's columns to the right fields", () => {
+    const fields = withCatalogFields(productImportFields, "GENERAL");
+    // "Part no." means the alternative number to a car-parts shop; here it is the MPN.
+    const matched = matchColumns(["Name", "Part no.", "Compatible with", "Alt. code"], matchable(fields));
+    const keyOf = (header: string) => matched.find((m) => m.header === header)?.fieldKey;
+    expect(keyOf("Part no.")).toBe("oemNumber");
+    expect(keyOf("Compatible with")).toBe("carName");
+    expect(keyOf("Alt. code")).toBe("alternativeNumber");
+  });
+
+  it("leaves the car-parts import untouched under AUTOMOTIVE", async () => {
+    expect(withCatalogFields(productImportFields, "AUTOMOTIVE")).toBe(productImportFields);
+    expect((await findImportable("products"))!.fields).toBe(productImportFields);
   });
 });

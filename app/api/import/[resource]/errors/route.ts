@@ -33,7 +33,7 @@ export async function GET(
   context: { params: Promise<{ resource: string }> },
 ) {
   const { resource: key } = await context.params;
-  const resource = findImportable(key);
+  const resource = await findImportable(key);
   if (!resource) {
     return NextResponse.json({ error: "Unknown import resource" }, { status: 404 });
   }

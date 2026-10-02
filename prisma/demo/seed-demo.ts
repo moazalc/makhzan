@@ -64,6 +64,10 @@ const daysAgo = (n: number) => {
   d.setUTCDate(d.getUTCDate() - n);
   return d.toISOString().slice(0, 10);
 };
+// Up to `n` days ago, but never before the 1st of this month. The dashboard's
+// widgets are "this month", and the nightly reset runs on the 1st and 2nd too:
+// without this, a reset early in the month leaves them nearly empty.
+const thisMonth = (n: number) => daysAgo(Math.min(n, new Date().getUTCDate() - 1));
 
 type Spec = {
   key: string;
@@ -402,7 +406,7 @@ async function main() {
     { key: "pb450", qty: 6, from: M }, { key: "mk270", qty: 6, from: S }, { key: "bag", qty: 6, from: S },
   ] });
   // An oil-services company — delivered, half paid so far.
-  await sell({ customerId: oil.id, date: daysAgo(18), paid: { accountId: bank.id, share: 0.5 }, picks: [
+  await sell({ customerId: oil.id, date: thisMonth(18), paid: { accountId: bank.id, share: 0.5 }, picks: [
     { key: "t14", qty: 3, from: M }, { key: "lat7440", qty: 2, from: M }, { key: "hub", qty: 5, from: S }, { key: "chgdell", qty: 4, from: S },
   ] });
   // An accounting office — delivered, nothing paid, and now overdue.
@@ -410,14 +414,14 @@ async function main() {
     { key: "optiplex", qty: 4, from: M }, { key: "p2423", qty: 4, from: M }, { key: "m185", qty: 4, from: S },
   ] });
   // A clinic — order confirmed, waiting to be invoiced (reserves the stock).
-  await sell({ customerId: clinic.id, date: daysAgo(2), invoice: false, picks: [
+  await sell({ customerId: clinic.id, date: thisMonth(2), invoice: false, picks: [
     { key: "eb840", qty: 2, from: M }, { key: "chghp", qty: 2, from: S },
   ] });
   // Individuals on account.
-  await sell({ customerId: khaled.id, date: daysAgo(12), price: "retail", paid: { accountId: drawer.id, share: 1 }, picks: [
+  await sell({ customerId: khaled.id, date: thisMonth(12), price: "retail", paid: { accountId: drawer.id, share: 1 }, picks: [
     { key: "rog", qty: 1, from: S }, { key: "cooler", qty: 1, from: S },
   ] });
-  await sell({ customerId: sara.id, date: daysAgo(6), price: "retail", paid: { accountId: drawer.id, share: 0.4 }, picks: [
+  await sell({ customerId: sara.id, date: thisMonth(6), price: "retail", paid: { accountId: drawer.id, share: 0.4 }, picks: [
     { key: "mba", qty: 1, from: S }, { key: "ssd980", qty: 1, from: S },
   ] });
 
@@ -442,14 +446,14 @@ async function main() {
   await counter(daysAgo(19), [["ideapad", 1], ["bag", 1]], "عبد الله");
   await counter(daysAgo(16), [["ssd980", 2]]);
   await counter(daysAgo(14), [["chgdell", 3]]);
-  await counter(daysAgo(11), [["vivobook", 1], ["m185", 1]]);
-  await counter(daysAgo(9), [["ram16", 2], ["sn580", 1]]);
-  await counter(daysAgo(8), [["chghp", 4], ["batdell", 1]]);
-  await counter(daysAgo(5), [["ideapad", 2]], "يوسف");
-  await counter(daysAgo(4), [["kbhp", 1], ["screen156", 1]]);
-  await counter(daysAgo(3), [["aspire", 1], ["h390", 1]]);
-  await counter(daysAgo(1), [["ram8", 4], ["ssd870", 1], ["m185", 2]]);
-  await counter(daysAgo(0), [["chglen", 2], ["hub", 1]]);
+  await counter(thisMonth(11), [["vivobook", 1], ["m185", 1]]);
+  await counter(thisMonth(9), [["ram16", 2], ["sn580", 1]]);
+  await counter(thisMonth(8), [["chghp", 4], ["batdell", 1]]);
+  await counter(thisMonth(5), [["ideapad", 2]], "يوسف");
+  await counter(thisMonth(4), [["kbhp", 1], ["screen156", 1]]);
+  await counter(thisMonth(3), [["aspire", 1], ["h390", 1]]);
+  await counter(thisMonth(1), [["ram8", 4], ["ssd870", 1], ["m185", 2]]);
+  await counter(thisMonth(0), [["chglen", 2], ["hub", 1]]);
   console.log("6 account sales (paid / part-paid / overdue / open order) + 12 counter sales.");
 
   // --- running costs ---------------------------------------------------------
@@ -461,8 +465,8 @@ async function main() {
     if (paid) await payExpense(row.id, expensePaymentInputSchema.parse({ amount, date }));
   };
   await expense(rent.id, bank.id, "4500", daysAgo(30), true, "Rent — last month");
-  await expense(power.id, drawer.id, "650", daysAgo(15), true);
-  await expense(net.id, drawer.id, "300", daysAgo(2), false, "Due end of month");
+  await expense(power.id, drawer.id, "650", thisMonth(15), true);
+  await expense(net.id, drawer.id, "300", thisMonth(2), false, "Due end of month");
   console.log("3 expenses (2 paid, 1 open).");
 
   console.log("\nDemo data ready. Sign in as admin@makhzan.local.");

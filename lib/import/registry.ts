@@ -1,6 +1,8 @@
 import "server-only";
 import { productImportResource } from "@/modules/products/import";
 import type { ImportResource } from "./fields";
+import { withCatalogFields } from "@/lib/catalog-profile";
+import { catalogProfile } from "@/lib/preferences";
 
 // ---------------------------------------------------------------------------
 // The importable resources (D40), mirroring lib/export/registry.ts.
@@ -16,8 +18,16 @@ const IMPORTABLES: Record<string, ImportResource> = {
   [productImportResource.key]: productImportResource,
 };
 
-export function findImportable(key: string): ImportResource | null {
-  return Object.hasOwn(IMPORTABLES, key) ? IMPORTABLES[key] : null;
+/**
+ * The resource as this install imports it. Products follow the catalogue
+ * profile (lib/catalog-profile.ts): a GENERAL install's template, column
+ * matching and error report never mention a vehicle.
+ */
+export async function findImportable(key: string): Promise<ImportResource | null> {
+  if (!Object.hasOwn(IMPORTABLES, key)) return null;
+  const resource = IMPORTABLES[key];
+  if (resource.key !== productImportResource.key) return resource;
+  return { ...resource, fields: withCatalogFields(resource.fields, await catalogProfile()) };
 }
 
 export const IMPORT_KEYS = Object.keys(IMPORTABLES);

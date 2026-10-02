@@ -23,7 +23,7 @@ export async function importDownload(
   key: string,
   kind: ImportDownloadKind,
 ): Promise<Response> {
-  const resource = findImportable(key);
+  const resource = await findImportable(key);
   if (!resource) {
     return NextResponse.json({ error: "Unknown import resource" }, { status: 404 });
   }

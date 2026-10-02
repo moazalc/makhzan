@@ -169,3 +169,55 @@ export function withCatalogHeaders<C extends { id: string; header: Record<Locale
     return { ...col, header: { en: pick("en"), ar: pick("ar") } };
   });
 }
+
+// The import/export field catalogue (modules/products/import.ts) under GENERAL.
+// Headers match the form's long labels; aliases are REPLACED, not added to,
+// because the car-parts aliases collide with the new wording ("part no" means
+// the alternative number there, and "model" the car).
+const GENERAL_FIELDS: Record<
+  string,
+  { header: Record<Locale, string>; help: Record<Locale, string>; example?: string; aliases: string[] }
+> = {
+  alternativeNumber: {
+    header: { en: GENERAL.en.altLong, ar: GENERAL.ar.altLong },
+    help: { en: "Any other code this item is known by (e.g. a shop code).", ar: "أي رمز آخر يُعرف به الصنف (مثل رمز المحل)." },
+    example: "LT-0042",
+    aliases: ["alt code", "alternative code", "alternative", "alt no", "الرمز البديل", "البديل"],
+  },
+  oemNumber: {
+    header: { en: GENERAL.en.partLong, ar: GENERAL.ar.partLong },
+    help: { en: "The manufacturer's part or model number (MPN).", ar: "رقم القطعة أو الموديل من الشركة المصنعة." },
+    example: "85B71EA",
+    aliases: ["mpn", "part no", "part number", "part#", "pn", "model", "model no", "model number", "oem", "رقم القطعة", "رقم الموديل", "الموديل"],
+  },
+  carName: {
+    header: { en: GENERAL.en.fitsLong, ar: GENERAL.ar.fitsLong },
+    help: { en: "Which devices this item fits.", ar: "الأجهزة التي يناسبها هذا الصنف." },
+    example: "Dell Latitude 5420, HP ProBook 450 G8",
+    aliases: ["compatible with", "compatibility", "fits", "متوافق مع", "التوافق", "يناسب"],
+  },
+  boxType: {
+    header: { en: GENERAL.en.bin, ar: GENERAL.ar.bin },
+    help: { en: "The storage bin, A to Z.", ar: "صندوق التخزين، من A إلى Z." },
+    aliases: ["bin", "storage bin", "box", "shelf", "location", "الرف", "الموقع", "الصندوق"],
+  },
+};
+
+const VEHICLE_ONLY_FIELDS = new Set(["nature", "position", "side"]);
+
+/**
+ * The product import/export fields as this install reads them: GENERAL
+ * relabels the car-worded fields and drops the car-only ones, so the template a
+ * shop downloads — and the export it re-imports — never mentions a vehicle.
+ */
+export function withCatalogFields<
+  F extends { key: string; header: Record<Locale, string>; help: Record<Locale, string>; example?: string; aliases: string[] },
+>(fields: F[], profile: CatalogProfile): F[] {
+  if (profile === "AUTOMOTIVE") return fields;
+  return fields
+    .filter((field) => !VEHICLE_ONLY_FIELDS.has(field.key))
+    .map((field) => {
+      const text = GENERAL_FIELDS[field.key];
+      return text ? { ...field, ...text, example: text.example ?? field.example } : field;
+    });
+}

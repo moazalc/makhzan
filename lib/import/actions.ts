@@ -76,7 +76,7 @@ export async function uploadImportAction(
   formData: FormData,
 ): Promise<UploadState> {
   const key = String(formData.get("resource") ?? "");
-  const resource = findImportable(key);
+  const resource = await findImportable(key);
   if (!resource) return { error: "UNKNOWN" };
 
   const file = formData.get("file");
@@ -175,7 +175,7 @@ export async function planImportAction(request: PlanRequest): Promise<PlanResult
 }
 
 async function derivePlan(request: PlanRequest) {
-  const resource = findImportable(request.resource);
+  const resource = await findImportable(request.resource);
   if (!resource) throw new ImportFileError("BAD_TOKEN");
 
   const session = await openImport({

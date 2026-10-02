@@ -1,4 +1,6 @@
 import "server-only";
+import { withCatalogHeaders } from "@/lib/catalog-profile";
+import { catalogProfile } from "@/lib/preferences";
 import { REPORT_EXPORTS } from "./reports";
 import type { Column } from "@/components/data-table/types";
 import {
@@ -170,7 +172,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     title: { en: "Products", ar: "المنتجات" },
     sortable: PRODUCT_SORTABLE,
     defaultSort: { field: "createdAt", dir: "desc" },
-    columns: () => productTemplateColumns,
+    columns: async () => productTemplateColumns(await catalogProfile()),
     load: async ({ raw, params }) => {
       const filters = parseFilters(
         raw,
@@ -323,7 +325,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     permission: "stock:read",
     title: { en: "Reorder report", ar: "تقرير إعادة الطلب" },
     sortable: [],
-    columns: () => {
+    columns: async () => {
       const col = (
         id: string,
         header: { en: string; ar: string },
@@ -331,7 +333,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         exportFormat?: Column<ReorderRow>["exportFormat"],
       ) => exportOnlyColumn<ReorderRow>({ id, header, exportValue, exportFormat });
 
-      return [
+      const columns = [
         col("ref", { en: "Code", ar: "الرمز" }, (row) => row.ref),
         col("label", { en: "Description", ar: "الوصف" }, (row) => row.label),
         // The numbers a part is known by OUTSIDE this system. They are the
@@ -350,6 +352,8 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         // The column somebody actually types into a purchase order.
         col("shortfall", { en: "To order", ar: "للطلب" }, (row) => Number(row.shortfall), "number"),
       ];
+      // Alt. / OEM headers follow the catalogue profile (lib/catalog-profile.ts).
+      return withCatalogHeaders(columns, await catalogProfile());
     },
     load: async ({ params }) => {
       const { doc } = await getPrintableReorderReport();

@@ -3,6 +3,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { decimalToNumber } from "@/lib/format";
 import type { FieldFormat } from "@/lib/import/fields";
 import { productImportFields } from "./import";
+import { withCatalogFields, type CatalogProfile } from "@/lib/catalog-profile";
 import type { ProductListRow } from "./service";
 
 // ---------------------------------------------------------------------------
@@ -115,7 +116,8 @@ const EXTRACTORS: Record<string, Extract> = {
  * appears in the export too — and a field added WITHOUT a value to write for it
  * fails loudly instead of silently leaving a column out of the round trip.
  */
-export const productTemplateColumns: Column<ProductExportRow>[] = productImportFields
+export const productTemplateColumns = (profile: CatalogProfile = "AUTOMOTIVE"): Column<ProductExportRow>[] =>
+  withCatalogFields(productImportFields, profile)
   .filter((field) => !OPENING_STOCK.has(field.key))
   .map((field) => {
     const exportValue = EXTRACTORS[field.key];

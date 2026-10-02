@@ -53,7 +53,7 @@ export default async function ImportProductsPage({
 }) {
   await guardPage("data:import", "products:create");
 
-  const resource = findImportable(RESOURCE_KEY);
+  const resource = await findImportable(RESOURCE_KEY);
   if (!resource) notFound();
 
   const params = await searchParams;
