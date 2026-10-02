@@ -1,0 +1,69 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { prisma, resetDb } from "../helpers/db";
+import { getDictionary } from "@/lib/i18n/dictionaries";
+import { catalogProfile } from "@/lib/preferences";
+import { applyCatalogProfile, showsVehicleFields, withCatalogHeaders } from "@/lib/catalog-profile";
+import { productColumns } from "@/modules/products/columns";
+import en from "@/lib/i18n/dictionaries/en";
+import ar from "@/lib/i18n/dictionaries/ar";
+
+// ---------------------------------------------------------------------------
+// The catalogue profile (lib/catalog-profile.ts).
+//
+// The behaviour that matters most is the first: an install that never touched
+// the setting — every car-parts install that existed before it — reads the
+// dictionary exactly as written. GENERAL relabels the car wording and nothing
+// else.
+// ---------------------------------------------------------------------------
+
+describe("catalogue profile", () => {
+  beforeEach(async () => {
+    await resetDb();
+  });
+
+  it("defaults to AUTOMOTIVE, with or without a settings row", async () => {
+    expect(await catalogProfile()).toBe("AUTOMOTIVE");
+    await prisma.appSettings.create({ data: { id: "app" } });
+    expect(await catalogProfile()).toBe("AUTOMOTIVE");
+  });
+
+  it("leaves the car-parts dictionary untouched under AUTOMOTIVE", async () => {
+    await prisma.appSettings.create({ data: { id: "app" } });
+    expect(await getDictionary("en")).toBe(en);
+    expect(await getDictionary("ar")).toBe(ar);
+  });
+
+  it("relabels the car fields under GENERAL, in both languages", async () => {
+    await prisma.appSettings.create({ data: { id: "app", catalogProfile: "GENERAL" } });
+    const dict = await getDictionary("en");
+    expect(dict.products.fields.carName).toBe("Compatible with");
+    expect(dict.products.fields.oemNumber).toBe("Part / model no. (MPN)");
+    expect(dict.products.columns.carName).toBe("Fits");
+    expect(dict.purchases.invoiceDetail.cols.car).toBe("Fits");
+    expect(dict.products.sections.vehicle).toBe("Compatibility & storage");
+    // Everything else is the dictionary as written.
+    expect(dict.products.fields.barcode).toBe(en.products.fields.barcode);
+    expect(dict.common).toBe(en.common);
+
+    expect((await getDictionary("ar")).products.fields.carName).toBe("متوافق مع");
+  });
+
+  it("does not mutate the shared dictionaries", () => {
+    applyCatalogProfile(en, "en", "GENERAL");
+    expect(en.products.fields.carName).toBe("Car name");
+  });
+
+  it("hides the vehicle-only fields only under GENERAL", () => {
+    expect(showsVehicleFields("AUTOMOTIVE")).toBe(true);
+    expect(showsVehicleFields("GENERAL")).toBe(false);
+  });
+
+  it("relabels static DataTable headers by column id", () => {
+    expect(withCatalogHeaders(productColumns, "AUTOMOTIVE")).toBe(productColumns);
+    const general = withCatalogHeaders(productColumns, "GENERAL");
+    const header = (id: string) => general.find((c) => c.id === id)?.header;
+    expect(header("carName")).toEqual({ en: "Fits", ar: "متوافق مع" });
+    expect(header("oemNumber")).toEqual({ en: "Part no.", ar: "رقم القطعة" });
+    expect(header("label")).toEqual(productColumns.find((c) => c.id === "label")?.header);
+  });
+});

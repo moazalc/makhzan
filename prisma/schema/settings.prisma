@@ -65,6 +65,13 @@ model AppSettings {
   // carried the company's identity, because that is whose paper it is.
   useCompanyBranding Boolean @default(true)
 
+  // ---- catalogue ----
+  // Which trade the product catalogue speaks. AUTOMOTIVE is the original
+  // car-parts wording (OEM, car name, front/rear, right/left); GENERAL relabels
+  // those columns for any other business and hides the car-only ones. A display
+  // choice only — no data changes. See lib/catalog-profile.ts.
+  catalogProfile CatalogProfile @default(AUTOMOTIVE)
+
   // ---- localization defaults (fallback when a user has no preference) ----
   defaultLocale String @default("ar")
   defaultTheme  String @default("light")
@@ -210,4 +217,9 @@ model SavedReportView {
 
   @@index([reportKey])
   @@index([ownerId])
+}
+
+enum CatalogProfile {
+  AUTOMOTIVE
+  GENERAL
 }

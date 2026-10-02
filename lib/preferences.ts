@@ -5,6 +5,11 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { defaultLocale, isLocale, type Locale } from "@/lib/i18n/config";
 import { defaultTheme, isTheme, type Theme } from "@/lib/theme/config";
 import { defaultCalendar, isCalendar, type Calendar } from "@/lib/calendar/config";
+import {
+  DEFAULT_CATALOG_PROFILE,
+  isCatalogProfile,
+  type CatalogProfile,
+} from "@/lib/catalog-profile";
 
 // ---------------------------------------------------------------------------
 // Locale/theme resolution below the cookie (spec §4.4).
@@ -115,4 +120,18 @@ export const documentCalendar = cache(async (): Promise<Calendar> => {
     select: { documentCalendar: true },
   });
   return isCalendar(settings?.documentCalendar) ? settings.documentCalendar : defaultCalendar;
+});
+
+/**
+ * The install's catalogue profile (lib/catalog-profile.ts). Read straight off
+ * the row like documentCalendar(): getDictionary() consults it on every page —
+ * the sign-in page included — so it can carry no permission check and must not
+ * need a session.
+ */
+export const catalogProfile = cache(async (): Promise<CatalogProfile> => {
+  const settings = await prisma.appSettings.findUnique({
+    where: { id: "app" },
+    select: { catalogProfile: true },
+  });
+  return isCatalogProfile(settings?.catalogProfile) ? settings.catalogProfile : DEFAULT_CATALOG_PROFILE;
 });

@@ -19,6 +19,8 @@ import {
 import { NO_AVAILABILITY } from "@/modules/products/availability";
 import { PRODUCT_SORTABLE } from "@/modules/products/service";
 import { productColumns } from "@/modules/products/columns";
+import { withCatalogHeaders } from "@/lib/catalog-profile";
+import { catalogProfile } from "@/lib/preferences";
 import { productFilters } from "@/modules/products/filters";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
@@ -106,7 +108,7 @@ export default async function ProductsPage({
       )}
 
       <DataTable
-        columns={productColumns}
+        columns={withCatalogHeaders(productColumns, await catalogProfile())}
         rows={listRows}
         total={total}
         page={params.page}

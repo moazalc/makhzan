@@ -8,6 +8,7 @@ import { serializeProductForForm } from "@/modules/products/serialize";
 import { listProductPhotos } from "@/modules/products/photos";
 import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
+import { catalogProfile } from "@/lib/preferences";
 
 export default async function EditProductPage({
   params,
@@ -37,6 +38,7 @@ export default async function EditProductPage({
         ]}
       />
       <ProductForm
+        catalogProfile={await catalogProfile()}
         action={updateProductAction.bind(null, id)}
         initial={serializeProductForForm(record)}
         existingPhotos={photos.map((photo) => ({

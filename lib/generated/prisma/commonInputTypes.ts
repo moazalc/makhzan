@@ -807,6 +807,23 @@ export type EnumBoxTypeNullableWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumBoxTypeNullableFilter<$PrismaModel>
 }
 
+export type EnumCatalogProfileFilter<$PrismaModel = never> = {
+  equals?: $Enums.CatalogProfile | Prisma.EnumCatalogProfileFieldRefInput<$PrismaModel>
+  in?: $Enums.CatalogProfile[] | Prisma.ListEnumCatalogProfileFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CatalogProfile[] | Prisma.ListEnumCatalogProfileFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCatalogProfileFilter<$PrismaModel> | $Enums.CatalogProfile
+}
+
+export type EnumCatalogProfileWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.CatalogProfile | Prisma.EnumCatalogProfileFieldRefInput<$PrismaModel>
+  in?: $Enums.CatalogProfile[] | Prisma.ListEnumCatalogProfileFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CatalogProfile[] | Prisma.ListEnumCatalogProfileFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCatalogProfileWithAggregatesFilter<$PrismaModel> | $Enums.CatalogProfile
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCatalogProfileFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCatalogProfileFilter<$PrismaModel>
+}
+
 export type EnumSequenceResetFilter<$PrismaModel = never> = {
   equals?: $Enums.SequenceReset | Prisma.EnumSequenceResetFieldRefInput<$PrismaModel>
   in?: $Enums.SequenceReset[] | Prisma.ListEnumSequenceResetFieldRefInput<$PrismaModel>
@@ -1713,6 +1730,23 @@ export type NestedEnumBoxTypeNullableWithAggregatesFilter<$PrismaModel = never> 
   _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
   _min?: Prisma.NestedEnumBoxTypeNullableFilter<$PrismaModel>
   _max?: Prisma.NestedEnumBoxTypeNullableFilter<$PrismaModel>
+}
+
+export type NestedEnumCatalogProfileFilter<$PrismaModel = never> = {
+  equals?: $Enums.CatalogProfile | Prisma.EnumCatalogProfileFieldRefInput<$PrismaModel>
+  in?: $Enums.CatalogProfile[] | Prisma.ListEnumCatalogProfileFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CatalogProfile[] | Prisma.ListEnumCatalogProfileFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCatalogProfileFilter<$PrismaModel> | $Enums.CatalogProfile
+}
+
+export type NestedEnumCatalogProfileWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.CatalogProfile | Prisma.EnumCatalogProfileFieldRefInput<$PrismaModel>
+  in?: $Enums.CatalogProfile[] | Prisma.ListEnumCatalogProfileFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CatalogProfile[] | Prisma.ListEnumCatalogProfileFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCatalogProfileWithAggregatesFilter<$PrismaModel> | $Enums.CatalogProfile
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCatalogProfileFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCatalogProfileFilter<$PrismaModel>
 }
 
 export type NestedEnumSequenceResetFilter<$PrismaModel = never> = {

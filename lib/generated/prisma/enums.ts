@@ -331,6 +331,14 @@ export const SequenceReset = {
 export type SequenceReset = (typeof SequenceReset)[keyof typeof SequenceReset]
 
 
+export const CatalogProfile = {
+  AUTOMOTIVE: 'AUTOMOTIVE',
+  GENERAL: 'GENERAL'
+} as const
+
+export type CatalogProfile = (typeof CatalogProfile)[keyof typeof CatalogProfile]
+
+
 export const ThirdPartyKind = {
   COMPANY: 'COMPANY',
   INDIVIDUAL: 'INDIVIDUAL'

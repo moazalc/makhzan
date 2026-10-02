@@ -55,6 +55,7 @@ import type {
 import { archiveProductAction, restoreProductAction } from "@/modules/products/actions";
 import { effectivePolicy } from "@/modules/products/pricing";
 import { getSettings } from "@/modules/settings/service";
+import { showsVehicleFields } from "@/lib/catalog-profile";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
@@ -178,11 +179,13 @@ export default async function ProductDetailPage({
 
   // The line under the title: what the part IS, in the words someone at the
   // counter would use — make, car, which corner, where it was made.
+  // Under the GENERAL profile there is no "corner of the car" to name.
+  const vehicle = showsVehicleFields(settings.catalogProfile);
   const context = [
     record.manufacturer?.name,
     record.carName,
-    enumLabel(t.position as Record<string, string>, record.position),
-    enumLabel(t.side as Record<string, string>, record.side),
+    vehicle ? enumLabel(t.position as Record<string, string>, record.position) : null,
+    vehicle ? enumLabel(t.side as Record<string, string>, record.side) : null,
     countryName(record.country, locale) || null,
   ].filter((v): v is string => Boolean(v));
 
@@ -202,7 +205,10 @@ export default async function ProductDetailPage({
   const specs: Spec[] = [
     { label: t.fields.labelEn, value: record.labelEn },
     { label: t.fields.description, value: record.description },
-    { label: t.fields.nature, value: enumLabel(t.nature as Record<string, string>, record.nature) },
+    {
+      label: t.fields.nature,
+      value: vehicle ? enumLabel(t.nature as Record<string, string>, record.nature) : null,
+    },
     {
       label: t.fields.categories,
       value: record.categories.length ? (

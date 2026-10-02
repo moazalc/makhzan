@@ -67,6 +67,7 @@ export type AppSettingsMinAggregateOutputType = {
   defaultPaymentTermsDays: number | null
   loanDueAlertDays: number | null
   useCompanyBranding: boolean | null
+  catalogProfile: $Enums.CatalogProfile | null
   defaultLocale: string | null
   defaultTheme: string | null
   defaultCalendar: string | null
@@ -98,6 +99,7 @@ export type AppSettingsMaxAggregateOutputType = {
   defaultPaymentTermsDays: number | null
   loanDueAlertDays: number | null
   useCompanyBranding: boolean | null
+  catalogProfile: $Enums.CatalogProfile | null
   defaultLocale: string | null
   defaultTheme: string | null
   defaultCalendar: string | null
@@ -129,6 +131,7 @@ export type AppSettingsCountAggregateOutputType = {
   defaultPaymentTermsDays: number
   loanDueAlertDays: number
   useCompanyBranding: number
+  catalogProfile: number
   defaultLocale: number
   defaultTheme: number
   defaultCalendar: number
@@ -184,6 +187,7 @@ export type AppSettingsMinAggregateInputType = {
   defaultPaymentTermsDays?: true
   loanDueAlertDays?: true
   useCompanyBranding?: true
+  catalogProfile?: true
   defaultLocale?: true
   defaultTheme?: true
   defaultCalendar?: true
@@ -215,6 +219,7 @@ export type AppSettingsMaxAggregateInputType = {
   defaultPaymentTermsDays?: true
   loanDueAlertDays?: true
   useCompanyBranding?: true
+  catalogProfile?: true
   defaultLocale?: true
   defaultTheme?: true
   defaultCalendar?: true
@@ -246,6 +251,7 @@ export type AppSettingsCountAggregateInputType = {
   defaultPaymentTermsDays?: true
   loanDueAlertDays?: true
   useCompanyBranding?: true
+  catalogProfile?: true
   defaultLocale?: true
   defaultTheme?: true
   defaultCalendar?: true
@@ -364,6 +370,7 @@ export type AppSettingsGroupByOutputType = {
   defaultPaymentTermsDays: number
   loanDueAlertDays: number
   useCompanyBranding: boolean
+  catalogProfile: $Enums.CatalogProfile
   defaultLocale: string
   defaultTheme: string
   defaultCalendar: string
@@ -418,6 +425,7 @@ export type AppSettingsWhereInput = {
   defaultPaymentTermsDays?: Prisma.IntFilter<"AppSettings"> | number
   loanDueAlertDays?: Prisma.IntFilter<"AppSettings"> | number
   useCompanyBranding?: Prisma.BoolFilter<"AppSettings"> | boolean
+  catalogProfile?: Prisma.EnumCatalogProfileFilter<"AppSettings"> | $Enums.CatalogProfile
   defaultLocale?: Prisma.StringFilter<"AppSettings"> | string
   defaultTheme?: Prisma.StringFilter<"AppSettings"> | string
   defaultCalendar?: Prisma.StringFilter<"AppSettings"> | string
@@ -449,6 +457,7 @@ export type AppSettingsOrderByWithRelationInput = {
   defaultPaymentTermsDays?: Prisma.SortOrder
   loanDueAlertDays?: Prisma.SortOrder
   useCompanyBranding?: Prisma.SortOrder
+  catalogProfile?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
   defaultTheme?: Prisma.SortOrder
   defaultCalendar?: Prisma.SortOrder
@@ -483,6 +492,7 @@ export type AppSettingsWhereUniqueInput = Prisma.AtLeast<{
   defaultPaymentTermsDays?: Prisma.IntFilter<"AppSettings"> | number
   loanDueAlertDays?: Prisma.IntFilter<"AppSettings"> | number
   useCompanyBranding?: Prisma.BoolFilter<"AppSettings"> | boolean
+  catalogProfile?: Prisma.EnumCatalogProfileFilter<"AppSettings"> | $Enums.CatalogProfile
   defaultLocale?: Prisma.StringFilter<"AppSettings"> | string
   defaultTheme?: Prisma.StringFilter<"AppSettings"> | string
   defaultCalendar?: Prisma.StringFilter<"AppSettings"> | string
@@ -514,6 +524,7 @@ export type AppSettingsOrderByWithAggregationInput = {
   defaultPaymentTermsDays?: Prisma.SortOrder
   loanDueAlertDays?: Prisma.SortOrder
   useCompanyBranding?: Prisma.SortOrder
+  catalogProfile?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
   defaultTheme?: Prisma.SortOrder
   defaultCalendar?: Prisma.SortOrder
@@ -553,6 +564,7 @@ export type AppSettingsScalarWhereWithAggregatesInput = {
   defaultPaymentTermsDays?: Prisma.IntWithAggregatesFilter<"AppSettings"> | number
   loanDueAlertDays?: Prisma.IntWithAggregatesFilter<"AppSettings"> | number
   useCompanyBranding?: Prisma.BoolWithAggregatesFilter<"AppSettings"> | boolean
+  catalogProfile?: Prisma.EnumCatalogProfileWithAggregatesFilter<"AppSettings"> | $Enums.CatalogProfile
   defaultLocale?: Prisma.StringWithAggregatesFilter<"AppSettings"> | string
   defaultTheme?: Prisma.StringWithAggregatesFilter<"AppSettings"> | string
   defaultCalendar?: Prisma.StringWithAggregatesFilter<"AppSettings"> | string
@@ -584,6 +596,7 @@ export type AppSettingsCreateInput = {
   defaultPaymentTermsDays?: number
   loanDueAlertDays?: number
   useCompanyBranding?: boolean
+  catalogProfile?: $Enums.CatalogProfile
   defaultLocale?: string
   defaultTheme?: string
   defaultCalendar?: string
@@ -615,6 +628,7 @@ export type AppSettingsUncheckedCreateInput = {
   defaultPaymentTermsDays?: number
   loanDueAlertDays?: number
   useCompanyBranding?: boolean
+  catalogProfile?: $Enums.CatalogProfile
   defaultLocale?: string
   defaultTheme?: string
   defaultCalendar?: string
@@ -646,6 +660,7 @@ export type AppSettingsUpdateInput = {
   defaultPaymentTermsDays?: Prisma.IntFieldUpdateOperationsInput | number
   loanDueAlertDays?: Prisma.IntFieldUpdateOperationsInput | number
   useCompanyBranding?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  catalogProfile?: Prisma.EnumCatalogProfileFieldUpdateOperationsInput | $Enums.CatalogProfile
   defaultLocale?: Prisma.StringFieldUpdateOperationsInput | string
   defaultTheme?: Prisma.StringFieldUpdateOperationsInput | string
   defaultCalendar?: Prisma.StringFieldUpdateOperationsInput | string
@@ -677,6 +692,7 @@ export type AppSettingsUncheckedUpdateInput = {
   defaultPaymentTermsDays?: Prisma.IntFieldUpdateOperationsInput | number
   loanDueAlertDays?: Prisma.IntFieldUpdateOperationsInput | number
   useCompanyBranding?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  catalogProfile?: Prisma.EnumCatalogProfileFieldUpdateOperationsInput | $Enums.CatalogProfile
   defaultLocale?: Prisma.StringFieldUpdateOperationsInput | string
   defaultTheme?: Prisma.StringFieldUpdateOperationsInput | string
   defaultCalendar?: Prisma.StringFieldUpdateOperationsInput | string
@@ -708,6 +724,7 @@ export type AppSettingsCreateManyInput = {
   defaultPaymentTermsDays?: number
   loanDueAlertDays?: number
   useCompanyBranding?: boolean
+  catalogProfile?: $Enums.CatalogProfile
   defaultLocale?: string
   defaultTheme?: string
   defaultCalendar?: string
@@ -739,6 +756,7 @@ export type AppSettingsUpdateManyMutationInput = {
   defaultPaymentTermsDays?: Prisma.IntFieldUpdateOperationsInput | number
   loanDueAlertDays?: Prisma.IntFieldUpdateOperationsInput | number
   useCompanyBranding?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  catalogProfile?: Prisma.EnumCatalogProfileFieldUpdateOperationsInput | $Enums.CatalogProfile
   defaultLocale?: Prisma.StringFieldUpdateOperationsInput | string
   defaultTheme?: Prisma.StringFieldUpdateOperationsInput | string
   defaultCalendar?: Prisma.StringFieldUpdateOperationsInput | string
@@ -770,6 +788,7 @@ export type AppSettingsUncheckedUpdateManyInput = {
   defaultPaymentTermsDays?: Prisma.IntFieldUpdateOperationsInput | number
   loanDueAlertDays?: Prisma.IntFieldUpdateOperationsInput | number
   useCompanyBranding?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  catalogProfile?: Prisma.EnumCatalogProfileFieldUpdateOperationsInput | $Enums.CatalogProfile
   defaultLocale?: Prisma.StringFieldUpdateOperationsInput | string
   defaultTheme?: Prisma.StringFieldUpdateOperationsInput | string
   defaultCalendar?: Prisma.StringFieldUpdateOperationsInput | string
@@ -801,6 +820,7 @@ export type AppSettingsCountOrderByAggregateInput = {
   defaultPaymentTermsDays?: Prisma.SortOrder
   loanDueAlertDays?: Prisma.SortOrder
   useCompanyBranding?: Prisma.SortOrder
+  catalogProfile?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
   defaultTheme?: Prisma.SortOrder
   defaultCalendar?: Prisma.SortOrder
@@ -843,6 +863,7 @@ export type AppSettingsMaxOrderByAggregateInput = {
   defaultPaymentTermsDays?: Prisma.SortOrder
   loanDueAlertDays?: Prisma.SortOrder
   useCompanyBranding?: Prisma.SortOrder
+  catalogProfile?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
   defaultTheme?: Prisma.SortOrder
   defaultCalendar?: Prisma.SortOrder
@@ -874,6 +895,7 @@ export type AppSettingsMinOrderByAggregateInput = {
   defaultPaymentTermsDays?: Prisma.SortOrder
   loanDueAlertDays?: Prisma.SortOrder
   useCompanyBranding?: Prisma.SortOrder
+  catalogProfile?: Prisma.SortOrder
   defaultLocale?: Prisma.SortOrder
   defaultTheme?: Prisma.SortOrder
   defaultCalendar?: Prisma.SortOrder
@@ -897,6 +919,10 @@ export type AppSettingsSumOrderByAggregateInput = {
   auditRetentionMonths?: Prisma.SortOrder
 }
 
+export type EnumCatalogProfileFieldUpdateOperationsInput = {
+  set?: $Enums.CatalogProfile
+}
+
 
 
 export type AppSettingsSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -918,6 +944,7 @@ export type AppSettingsSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   defaultPaymentTermsDays?: boolean
   loanDueAlertDays?: boolean
   useCompanyBranding?: boolean
+  catalogProfile?: boolean
   defaultLocale?: boolean
   defaultTheme?: boolean
   defaultCalendar?: boolean
@@ -949,6 +976,7 @@ export type AppSettingsSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   defaultPaymentTermsDays?: boolean
   loanDueAlertDays?: boolean
   useCompanyBranding?: boolean
+  catalogProfile?: boolean
   defaultLocale?: boolean
   defaultTheme?: boolean
   defaultCalendar?: boolean
@@ -980,6 +1008,7 @@ export type AppSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   defaultPaymentTermsDays?: boolean
   loanDueAlertDays?: boolean
   useCompanyBranding?: boolean
+  catalogProfile?: boolean
   defaultLocale?: boolean
   defaultTheme?: boolean
   defaultCalendar?: boolean
@@ -1011,6 +1040,7 @@ export type AppSettingsSelectScalar = {
   defaultPaymentTermsDays?: boolean
   loanDueAlertDays?: boolean
   useCompanyBranding?: boolean
+  catalogProfile?: boolean
   defaultLocale?: boolean
   defaultTheme?: boolean
   defaultCalendar?: boolean
@@ -1023,7 +1053,7 @@ export type AppSettingsSelectScalar = {
   updatedAt?: boolean
 }
 
-export type AppSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseCurrency" | "fiscalYearStartMonth" | "timezone" | "defaultTaxRate" | "defaultBulkMarginPct" | "defaultRetailMarginPct" | "invoiceFooterAr" | "invoiceFooterEn" | "showTaxColumn" | "documentPaperSize" | "allowNegativeStock" | "allowOverdraft" | "lowStockAlertEnabled" | "overdueInvoiceAlertDays" | "defaultPaymentTermsDays" | "loanDueAlertDays" | "useCompanyBranding" | "defaultLocale" | "defaultTheme" | "defaultCalendar" | "documentCalendar" | "mailEnabled" | "mailFromName" | "mailFromEmail" | "auditRetentionMonths" | "createdAt" | "updatedAt", ExtArgs["result"]["appSettings"]>
+export type AppSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseCurrency" | "fiscalYearStartMonth" | "timezone" | "defaultTaxRate" | "defaultBulkMarginPct" | "defaultRetailMarginPct" | "invoiceFooterAr" | "invoiceFooterEn" | "showTaxColumn" | "documentPaperSize" | "allowNegativeStock" | "allowOverdraft" | "lowStockAlertEnabled" | "overdueInvoiceAlertDays" | "defaultPaymentTermsDays" | "loanDueAlertDays" | "useCompanyBranding" | "catalogProfile" | "defaultLocale" | "defaultTheme" | "defaultCalendar" | "documentCalendar" | "mailEnabled" | "mailFromName" | "mailFromEmail" | "auditRetentionMonths" | "createdAt" | "updatedAt", ExtArgs["result"]["appSettings"]>
 
 export type $AppSettingsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "AppSettings"
@@ -1047,6 +1077,7 @@ export type $AppSettingsPayload<ExtArgs extends runtime.Types.Extensions.Interna
     defaultPaymentTermsDays: number
     loanDueAlertDays: number
     useCompanyBranding: boolean
+    catalogProfile: $Enums.CatalogProfile
     defaultLocale: string
     defaultTheme: string
     defaultCalendar: string
@@ -1498,6 +1529,7 @@ export interface AppSettingsFieldRefs {
   readonly defaultPaymentTermsDays: Prisma.FieldRef<"AppSettings", 'Int'>
   readonly loanDueAlertDays: Prisma.FieldRef<"AppSettings", 'Int'>
   readonly useCompanyBranding: Prisma.FieldRef<"AppSettings", 'Boolean'>
+  readonly catalogProfile: Prisma.FieldRef<"AppSettings", 'CatalogProfile'>
   readonly defaultLocale: Prisma.FieldRef<"AppSettings", 'String'>
   readonly defaultTheme: Prisma.FieldRef<"AppSettings", 'String'>
   readonly defaultCalendar: Prisma.FieldRef<"AppSettings", 'String'>

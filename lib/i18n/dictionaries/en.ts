@@ -278,6 +278,7 @@ const en = {
         defaultPaymentTermsDaysHint: "An invoice falls due this many days after its date, unless the customer or vendor has terms of their own.",
         loanDueAlertDays: "Loan due alert before (days)",
         useCompanyBranding: "Use the company logo and name",
+        catalogProfile: "Product catalogue for",
         defaultLocale: "Default language",
         defaultTheme: "Default theme",
         defaultCalendar: "Default calendar",
@@ -291,6 +292,8 @@ const en = {
           "Decides where a day starts and ends in every report. A sale made just before midnight belongs to the day it is here, not on the server.",
         invoiceFooter: "Printed at the bottom of invoices and delivery notes.",
         sessionLanguage: "Changes the language on this device only.",
+        catalogProfile:
+          "Car parts shows OEM, car name, front/rear and right/left on products. General business relabels them (part / model no., compatible with) and hides the car-only fields. Nothing stored changes.",
         useCompanyBranding:
           "On, the top bar shows your logo and company name instead of Makhzan's. Printed documents always carry the company's own identity, whichever way this is set.",
         allowNegativeStock:
@@ -322,6 +325,7 @@ const en = {
       locales: { ar: "Arabic", en: "English" },
       themes: { light: "Light", dark: "Dark" },
       calendars: { gregorian: "Gregorian", hijri: "Hijri", dual: "Both" },
+      catalogProfiles: { AUTOMOTIVE: "Car parts", GENERAL: "General business" },
       errors: {
         FORBIDDEN: "You don't have permission to change settings.",
         INVALID_NUMBER: "Enter a valid number.",

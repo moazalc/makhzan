@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select } from "@/components/ui/select";
+import { showsVehicleFields, type CatalogProfile } from "@/lib/catalog-profile";
 import { CurrencySelect } from "@/components/ui/currency-select";
 import { DEFAULT_CURRENCY } from "@/lib/currencies";
 import { CountrySelect } from "@/components/ui/country-select";
@@ -59,6 +60,7 @@ export function ProductForm({
   categories,
   manufacturers,
   existingPhotos = [],
+  catalogProfile = "AUTOMOTIVE",
 }: {
   action: Action;
   initial?: ProductFormValues;
@@ -71,10 +73,17 @@ export function ProductForm({
     originalName: string;
     isPrimary: boolean;
   }[];
+  /**
+   * GENERAL hides Nature, Front/Rear and Right/Left. They still post as hidden
+   * inputs carrying their stored values, so editing a product under the other
+   * profile never blanks them.
+   */
+  catalogProfile?: CatalogProfile;
 }) {
   const dict = useDict();
   const t = dict.products;
   const router = useRouter();
+  const vehicle = showsVehicleFields(catalogProfile);
 
   // NOT `useActionState`. This form runs TWO server round trips in order — save
   // the product, then apply its photos to the id that comes back — and it
@@ -333,14 +342,18 @@ export function ProductForm({
       {/* Classification */}
       <FormSection title={t.sections.classification}>
         <FormGrid>
-          <Field id="nature" label={t.fields.nature}>
-            <Select id="nature" name="nature" defaultValue={initial?.nature ?? ""}>
-              <option value="">{t.none}</option>
-              {PRODUCT_NATURES.map((v) => (
-                <option key={v} value={v}>{label(t.nature as Record<string, string>, v)}</option>
-              ))}
-            </Select>
-          </Field>
+          {vehicle ? (
+            <Field id="nature" label={t.fields.nature}>
+              <Select id="nature" name="nature" defaultValue={initial?.nature ?? ""}>
+                <option value="">{t.none}</option>
+                {PRODUCT_NATURES.map((v) => (
+                  <option key={v} value={v}>{label(t.nature as Record<string, string>, v)}</option>
+                ))}
+              </Select>
+            </Field>
+          ) : (
+            <input type="hidden" name="nature" value={initial?.nature ?? ""} />
+          )}
           <Field id="manufacturerId" label={t.fields.manufacturer}>
             <Select id="manufacturerId" name="manufacturerId" defaultValue={initial?.manufacturerId ?? ""}>
               <option value="">{t.none}</option>
@@ -430,28 +443,37 @@ export function ProductForm({
         </FormGrid>
       </FormSection>
 
-      {/* Vehicle */}
+      {/* Vehicle — "Compatibility & storage" under the GENERAL profile */}
       <FormSection title={t.sections.vehicle}>
         <Field id="carName" label={t.fields.carName}>
           <Input id="carName" name="carName" defaultValue={initial?.carName ?? ""} />
         </Field>
-        <FormGrid columns={3}>
-          <Field id="position" label={t.fields.position}>
-            <Select id="position" name="position" defaultValue={initial?.position ?? ""}>
-              <option value="">{t.none}</option>
-              {MOUNT_POSITIONS.map((v) => (
-                <option key={v} value={v}>{label(t.position as Record<string, string>, v)}</option>
-              ))}
-            </Select>
-          </Field>
-          <Field id="side" label={t.fields.side}>
-            <Select id="side" name="side" defaultValue={initial?.side ?? ""}>
-              <option value="">{t.none}</option>
-              {MOUNT_SIDES.map((v) => (
-                <option key={v} value={v}>{label(t.side as Record<string, string>, v)}</option>
-              ))}
-            </Select>
-          </Field>
+        <FormGrid columns={vehicle ? 3 : 2}>
+          {vehicle ? (
+            <>
+              <Field id="position" label={t.fields.position}>
+                <Select id="position" name="position" defaultValue={initial?.position ?? ""}>
+                  <option value="">{t.none}</option>
+                  {MOUNT_POSITIONS.map((v) => (
+                    <option key={v} value={v}>{label(t.position as Record<string, string>, v)}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field id="side" label={t.fields.side}>
+                <Select id="side" name="side" defaultValue={initial?.side ?? ""}>
+                  <option value="">{t.none}</option>
+                  {MOUNT_SIDES.map((v) => (
+                    <option key={v} value={v}>{label(t.side as Record<string, string>, v)}</option>
+                  ))}
+                </Select>
+              </Field>
+            </>
+          ) : (
+            <>
+              <input type="hidden" name="position" value={initial?.position ?? ""} />
+              <input type="hidden" name="side" value={initial?.side ?? ""} />
+            </>
+          )}
           <Field id="boxType" label={t.fields.boxType}>
             <Select id="boxType" name="boxType" defaultValue={initial?.boxType ?? ""}>
               <option value="">{t.none}</option>

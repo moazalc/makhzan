@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { CALENDARS, LOCALES, PAPER_SIZES, THEMES, TIMEZONES } from "../schema";
+import { CATALOG_PROFILES } from "@/lib/catalog-profile";
 import type { SettingsFormState } from "../actions";
 import type { AppSettingsView } from "../service";
 
@@ -308,6 +309,25 @@ export function PreferencesForm({
             {t.hints.useCompanyBranding}
           </p>
         </div>
+        <Field
+          id="catalogProfile"
+          label={t.fields.catalogProfile}
+          hint={t.hints.catalogProfile}
+          error={err("catalogProfile")}
+        >
+          <Select
+            id="catalogProfile"
+            name="catalogProfile"
+            defaultValue={initial.catalogProfile}
+            disabled={!canManage}
+          >
+            {CATALOG_PROFILES.map((code) => (
+              <option key={code} value={code}>
+                {t.catalogProfiles[code]}
+              </option>
+            ))}
+          </Select>
+        </Field>
       </fieldset>
 
       {/* --- Defaults & retention --- */}

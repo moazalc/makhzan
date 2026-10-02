@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { withCatalogHeaders } from "@/lib/catalog-profile";
+import { catalogProfile } from "@/lib/preferences";
 import { notFound } from "next/navigation";
 import {
   FileText,
@@ -753,7 +755,10 @@ export default async function VendorInvoiceDetailPage({
 
       {tab === "lines" && (
         <DataTable
-          columns={purchaseLineColumns(view, landed ? Number(landed.rate) : 1)}
+          columns={withCatalogHeaders(
+            purchaseLineColumns(view, landed ? Number(landed.rate) : 1),
+            await catalogProfile(),
+          )}
           rows={pageLines}
           total={filteredLines.length}
           page={listParams.page}

@@ -886,6 +886,7 @@ export const AppSettingsScalarFieldEnum = {
   defaultPaymentTermsDays: 'defaultPaymentTermsDays',
   loanDueAlertDays: 'loanDueAlertDays',
   useCompanyBranding: 'useCompanyBranding',
+  catalogProfile: 'catalogProfile',
   defaultLocale: 'defaultLocale',
   defaultTheme: 'defaultTheme',
   defaultCalendar: 'defaultCalendar',

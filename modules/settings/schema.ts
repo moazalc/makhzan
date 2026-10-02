@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CATALOG_PROFILES } from "@/lib/catalog-profile";
 
 // Validation for the application preferences form, shared by the Server Action
 // (authoritative) and the client form. Error messages are short CODES the UI
@@ -134,6 +135,9 @@ export const settingsInputSchema = z.object({
   // company's identity, whatever this says.
   useCompanyBranding: flag,
 
+  // catalogue wording. Display only — see lib/catalog-profile.ts.
+  catalogProfile: z.enum(CATALOG_PROFILES),
+
   // localization defaults
   defaultLocale: z.enum(LOCALES),
   defaultTheme: z.enum(THEMES),
@@ -172,6 +176,7 @@ export function settingsFormToRaw(formData: FormData) {
     defaultPaymentTermsDays: str("defaultPaymentTermsDays"),
     loanDueAlertDays: str("loanDueAlertDays"),
     useCompanyBranding: box("useCompanyBranding"),
+    catalogProfile: str("catalogProfile"),
     defaultLocale: str("defaultLocale"),
     defaultTheme: str("defaultTheme"),
     defaultCalendar: str("defaultCalendar"),

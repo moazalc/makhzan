@@ -5107,6 +5107,7 @@ export const AppSettingsScalarFieldEnum = {
   defaultPaymentTermsDays: 'defaultPaymentTermsDays',
   loanDueAlertDays: 'loanDueAlertDays',
   useCompanyBranding: 'useCompanyBranding',
+  catalogProfile: 'catalogProfile',
   defaultLocale: 'defaultLocale',
   defaultTheme: 'defaultTheme',
   defaultCalendar: 'defaultCalendar',
@@ -5818,6 +5819,20 @@ export type EnumBoxTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaMo
  * Reference to a field of type 'BoxType[]'
  */
 export type ListEnumBoxTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BoxType[]'>
+    
+
+
+/**
+ * Reference to a field of type 'CatalogProfile'
+ */
+export type EnumCatalogProfileFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CatalogProfile'>
+    
+
+
+/**
+ * Reference to a field of type 'CatalogProfile[]'
+ */
+export type ListEnumCatalogProfileFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CatalogProfile[]'>
     
 
 

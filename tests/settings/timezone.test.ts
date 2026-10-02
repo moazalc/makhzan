@@ -40,6 +40,7 @@ function form(over: Record<string, string> = {}) {
     defaultTheme: "light",
     defaultCalendar: "gregorian",
     documentCalendar: "gregorian",
+    catalogProfile: "AUTOMOTIVE",
     auditRetentionMonths: "24",
   };
   for (const [k, v] of Object.entries({ ...base, ...over })) fd.set(k, v);

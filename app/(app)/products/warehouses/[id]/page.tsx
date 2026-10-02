@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { withCatalogHeaders } from "@/lib/catalog-profile";
+import { catalogProfile } from "@/lib/preferences";
 import { notFound } from "next/navigation";
 import { ArrowLeftRight, Pencil, Printer } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
@@ -360,7 +362,10 @@ async function StockTab({
         })}
       </div>
       <DataTable
-        columns={stockColumns({ warehouses, baseCurrency, canAdjust })}
+        columns={withCatalogHeaders(
+          stockColumns({ warehouses, baseCurrency, canAdjust }),
+          await catalogProfile(),
+        )}
         rows={rows}
         total={total}
         page={listParams.page}

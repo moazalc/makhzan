@@ -17,6 +17,7 @@ import { diff } from "@/lib/audit";
 import { decimalToString } from "@/lib/format";
 import { DEFAULT_CURRENCY } from "@/lib/currencies";
 import type { Currency, SequenceReset } from "@/lib/generated/prisma/client";
+import { DEFAULT_CATALOG_PROFILE, type CatalogProfile } from "@/lib/catalog-profile";
 import type { SequenceInput, SettingsInput } from "./schema";
 
 // Application policy (prisma/schema/settings.prisma). Addressed by a fixed id
@@ -53,6 +54,8 @@ export type AppSettingsView = {
   defaultPaymentTermsDays: number;
   loanDueAlertDays: number;
   useCompanyBranding: boolean;
+  /** Which trade the product catalogue speaks (lib/catalog-profile.ts). */
+  catalogProfile: CatalogProfile;
   defaultLocale: string;
   defaultTheme: string;
   defaultCalendar: string;
@@ -86,6 +89,7 @@ export const DEFAULT_SETTINGS: AppSettingsView = {
   defaultPaymentTermsDays: 30,
   loanDueAlertDays: 3,
   useCompanyBranding: true,
+  catalogProfile: DEFAULT_CATALOG_PROFILE,
   defaultLocale: "ar",
   defaultTheme: "light",
   defaultCalendar: "gregorian",
@@ -132,6 +136,7 @@ export const getSettings = cache(async (): Promise<AppSettingsView> => {
     defaultPaymentTermsDays: row.defaultPaymentTermsDays,
     loanDueAlertDays: row.loanDueAlertDays,
     useCompanyBranding: row.useCompanyBranding,
+    catalogProfile: row.catalogProfile,
     defaultLocale: row.defaultLocale,
     defaultTheme: row.defaultTheme,
     defaultCalendar: row.defaultCalendar,
@@ -188,6 +193,7 @@ function toData(input: SettingsInput) {
     defaultPaymentTermsDays: input.defaultPaymentTermsDays,
     loanDueAlertDays: input.loanDueAlertDays,
     useCompanyBranding: input.useCompanyBranding,
+    catalogProfile: input.catalogProfile,
     defaultLocale: input.defaultLocale,
     defaultTheme: input.defaultTheme,
     defaultCalendar: input.defaultCalendar,

@@ -6,6 +6,7 @@ import { getCategoryTree, getManufacturerOptions } from "@/modules/products/quer
 import { peekNextProductRef } from "@/modules/products/service";
 import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
+import { catalogProfile } from "@/lib/preferences";
 
 export default async function NewProductPage() {
   await guardPage("products:create");
@@ -22,6 +23,7 @@ export default async function NewProductPage() {
     <Page>
       <PageHeader title={dict.products.newTitle} />
       <ProductForm
+        catalogProfile={await catalogProfile()}
         action={createProductAction}
         nextRef={nextRef}
         categories={categories}
