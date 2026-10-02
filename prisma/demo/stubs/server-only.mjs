@@ -1,0 +1,2 @@
+// See ../register.mjs.
+export {};

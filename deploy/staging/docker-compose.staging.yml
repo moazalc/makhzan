@@ -1,0 +1,18 @@
+# STAGING ONLY — the client demo at makhzan.maximastaging.com. Used through
+# ./deploy/staging/dc, never directly. Never rename this to
+# docker-compose.override.yml: compose would then apply it to PRODUCTION on its
+# next `docker compose up`.
+#
+# Images are built elsewhere and loaded (`docker save | ssh … docker load`),
+# never built on the VPS: a Next build there competes with production for RAM.
+services:
+  migrate:
+    image: makhzan-staging-migrate
+  app:
+    image: makhzan-staging-app
+    ports: !override
+      - "127.0.0.1:3301:3000"
+  studio:
+    profiles: [studio]
+    ports: !override
+      - "127.0.0.1:5567:5566"

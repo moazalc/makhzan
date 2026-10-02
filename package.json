@@ -18,6 +18,7 @@
     "db:seed:sequences": "tsx prisma/seed-sequences.ts",
     "db:seed:third-parties": "tsx prisma/seed-third-parties.ts",
     "db:seed:products": "tsx prisma/seed-products.ts",
+    "db:seed:demo": "tsx --import ./prisma/demo/register.mjs prisma/demo/seed-demo.ts",
     "storage:sweep": "tsx prisma/storage-sweep.ts",
     "db:backfill:dupe-keys": "tsx prisma/backfill-dupe-keys.ts"
   },

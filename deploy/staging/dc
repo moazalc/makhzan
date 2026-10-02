@@ -1,0 +1,9 @@
+#!/bin/sh
+# docker compose, aimed at the STAGING stack: its own project name (so its own
+# containers and database volume) and its own env file. Every staging command
+# goes through here — e.g. ./deploy/staging/dc ps
+set -eu
+cd "$(dirname "$0")/../.."
+[ -f .env.staging ] || { echo "No .env.staging here — this is not the staging checkout." >&2; exit 1; }
+exec docker compose -p makhzan-staging --env-file .env.staging \
+  -f docker-compose.yml -f deploy/staging/docker-compose.staging.yml "$@"
