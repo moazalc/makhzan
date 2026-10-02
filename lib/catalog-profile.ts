@@ -50,6 +50,8 @@ const GENERAL = {
     fitsLong: "Compatible with",
     bin: "Storage bin",
     section: "Compatibility & storage",
+    search: "Search by name, ref or part no.…",
+    searchAlt: "Search by name, ref, part no. or alternative code…",
   },
   ar: {
     altShort: "الرمز البديل",
@@ -60,6 +62,8 @@ const GENERAL = {
     fitsLong: "متوافق مع",
     bin: "صندوق التخزين",
     section: "التوافق والتخزين",
+    search: "ابحث بالاسم أو المرجع أو رقم القطعة…",
+    searchAlt: "ابحث بالاسم أو المرجع أو رقم القطعة أو الرمز البديل…",
   },
 } as const;
 
@@ -87,6 +91,7 @@ export function applyCatalogProfile(
       },
       overview: { ...dict.products.overview, alt: g.altShort, oem: g.partShort },
       sections: { ...dict.products.sections, vehicle: g.section },
+      pricing: { ...dict.products.pricing, searchPlaceholder: g.searchAlt },
       fields: {
         ...dict.products.fields,
         alternativeNumber: g.altLong,
@@ -112,6 +117,7 @@ export function applyCatalogProfile(
     },
     purchases: {
       ...dict.purchases,
+      form: { ...dict.purchases.form, searchPlaceholder: g.search },
       invoiceDetail: {
         ...dict.purchases.invoiceDetail,
         cols: {
@@ -125,6 +131,7 @@ export function applyCatalogProfile(
     invoices: {
       ...dict.invoices,
       sale: { ...dict.invoices.sale, alt: g.altShort },
+      form: { ...dict.invoices.form, searchPlaceholder: g.search },
     },
   };
 }

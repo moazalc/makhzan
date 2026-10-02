@@ -48,6 +48,25 @@ describe("catalogue profile", () => {
     expect((await getDictionary("ar")).products.fields.carName).toBe("متوافق مع");
   });
 
+  it("leaves no car wording on screen under GENERAL", () => {
+    // Settings explains both profiles by name, so it is allowed to say "car".
+    const allowed = /^settings\.preferences\.|^common\.originalCurrency$/;
+    const carWords = /OEM|\bcars?\b|vehicle|سيار|الأصلي/i;
+    const leaks: string[] = [];
+    const walk = (value: unknown, path: string) => {
+      if (typeof value === "string") {
+        if (carWords.test(value) && !allowed.test(path)) leaks.push(`${path} = ${value}`);
+      } else if (value && typeof value === "object") {
+        for (const [k, v] of Object.entries(value)) walk(v, path ? `${path}.${k}` : k);
+      }
+    };
+    walk(applyCatalogProfile(en, "en", "GENERAL"), "");
+    walk(applyCatalogProfile(ar, "ar", "GENERAL"), "");
+    // Position / side / nature labels stay in the dictionary for the AUTOMOTIVE
+    // screens; under GENERAL those fields are not rendered at all.
+    expect(leaks.filter((l) => !/\.(position|side|nature)\b/.test(l))).toEqual([]);
+  });
+
   it("does not mutate the shared dictionaries", () => {
     applyCatalogProfile(en, "en", "GENERAL");
     expect(en.products.fields.carName).toBe("Car name");
