@@ -10,6 +10,7 @@ import { CURRENCIES } from "@/lib/currencies";
 // drag Prisma into the topbar.
 import type { SalesMarginExtra, SalesMarginRow } from "@/modules/invoices/reports";
 import { salesMarginColumns } from "@/modules/invoices/sales-margin-columns";
+import { invoiceHref } from "@/modules/invoices/href";
 import type { AgingExtra, AgingRow } from "@/modules/invoices/aging-report";
 import { agingColumns } from "@/modules/invoices/aging-columns";
 import type { InventoryExtra, InventoryRow } from "@/modules/warehouses/reports";
@@ -81,6 +82,14 @@ export const CATALOGUE = {
     compare: true,
     dimensions: [
       {
+        // Each sale with its own profit — the question the report is opened
+        // for most. A list, so no chart, and nothing to compare row by row.
+        key: "invoice",
+        label: { en: "Invoice", ar: "الفاتورة" },
+        chart: "none",
+        compareRows: false,
+      },
+      {
         key: "party",
         label: { en: t.en.salesMargin.columns.label, ar: t.ar.salesMargin.columns.label },
         chart: "grouped-bar",
@@ -101,19 +110,25 @@ export const CATALOGUE = {
         key: "day",
         label: { en: "Day", ar: "يومياً" },
         chart: "line",
+        // Last period's buckets are other dates: no row has a counterpart.
+        compareRows: false,
       },
       {
         key: "week",
         label: { en: "Week", ar: "أسبوعياً" },
         chart: "line",
+        // Last period's buckets are other dates: no row has a counterpart.
+        compareRows: false,
       },
       {
         key: "month",
         label: { en: "Month", ar: "شهرياً" },
         chart: "line",
+        // Last period's buckets are other dates: no row has a counterpart.
+        compareRows: false,
       },
     ],
-    defaultDimension: "party",
+    defaultDimension: "invoice",
     controls: [
       {
         key: "direction",
@@ -174,6 +189,8 @@ export const CATALOGUE = {
      */
     drillTo: (row, params) => {
       const key = params.dimension?.key;
+      const direction = params.extra.direction === "purchase" ? "PURCHASE" : "SALE";
+      if (key === "invoice") return row.id ? invoiceHref(direction, row.id) : null;
       const period = drillDateRange(params);
       const search = new URLSearchParams(period);
       if (key === "day" || key === "week" || key === "month") {

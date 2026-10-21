@@ -57,6 +57,11 @@ export type DimensionDef = {
    * is a table; a chart of it is a smear.
    */
   chartTopN?: number;
+  /**
+   * False when a row has no counterpart in another window — a document, a
+   * day — so the comparison's per-row change columns would be all dashes.
+   */
+  compareRows?: boolean;
 };
 
 /**

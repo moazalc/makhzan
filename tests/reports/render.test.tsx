@@ -81,7 +81,7 @@ describe("the parameter bar", () => {
       ParameterBar({
         report,
         locale: "en",
-        params: paramsFor("") as ReportParams<Record<string, unknown>>,
+        params: paramsFor("by=party") as ReportParams<Record<string, unknown>>,
       }),
     );
     for (const dimension of report.dimensions ?? []) {
@@ -163,7 +163,7 @@ describe("chartDataFor", () => {
     uncostedLines: 0,
   });
 
-  const params = () => paramsFor("") as ReportParams<Record<string, unknown>>;
+  const params = () => paramsFor("by=party") as ReportParams<Record<string, unknown>>;
 
   it("takes its shape from the dimension, never from the reader", () => {
     // party is a ranking (grouped bar); month is a series (line); brand is a
@@ -220,7 +220,7 @@ describe("comparison columns", () => {
   const build = (previous: SalesMarginRow[]) =>
     comparisonColumns(
       report,
-      paramsFor("compare=previous-period") as ReportParams<Record<string, unknown>>,
+      paramsFor("by=party&compare=previous-period") as ReportParams<Record<string, unknown>>,
       previous,
     );
 
@@ -275,7 +275,7 @@ describe("sales & margin columns", () => {
     );
 
   it("renders an unknown cost as a dash, never as a zero", async () => {
-    const params = paramsFor("") as unknown as ReportParams<SalesMarginExtra>;
+    const params = paramsFor("by=party") as unknown as ReportParams<SalesMarginExtra>;
     const rendered = cells(params, row({ cogsBase: null, marginBase: null, marginPct: null }));
 
     // A zero here is a 100% margin on goods whose cost was never recorded —
@@ -292,15 +292,43 @@ describe("sales & margin columns", () => {
   it("drops the margin columns entirely on the purchase side", async () => {
     // You do not earn margin on a supplier, so the columns are absent rather
     // than present and full of dashes.
-    const params = paramsFor("direction=purchase") as unknown as ReportParams<SalesMarginExtra>;
+    const params = paramsFor("by=party&direction=purchase") as unknown as ReportParams<SalesMarginExtra>;
     const ids = salesMarginColumns(params, "LYD").map((c) => c.id);
     expect(ids).not.toContain("marginBase");
     expect(ids).not.toContain("cogsBase");
     expect(salesMarginColumns(params, "LYD")[1].header.en).toBe("Spend");
   });
 
-  it("gives every column an export value, so nothing is lost in the file", async () => {
+  it("opens on the by-invoice view: date and party columns, no document count", () => {
     const params = paramsFor("") as unknown as ReportParams<SalesMarginExtra>;
+    expect(params.dimension?.key).toBe("invoice");
+    const ids = salesMarginColumns(params, "LYD").map((c) => c.id);
+    expect(ids.slice(0, 3)).toEqual(["label", "date", "party"]);
+    expect(ids).not.toContain("documents");
+  });
+
+  it("names the invoice a return belongs to", () => {
+    const params = paramsFor("") as unknown as ReportParams<SalesMarginExtra>;
+    const ret = row({
+      label: "CN-2026-0003",
+      revenueBase: "-100",
+      document: { date: "2026-09-10", party: "Ali", isReturn: true, credits: "INV-2026-0040" },
+    });
+    const [label] = cells(params, ret);
+    expect(label).toContain("CN-2026-0003");
+    expect(label).toContain("Return of INV-2026-0040");
+    expect(salesMarginColumns(params, "LYD")[0].exportValue!(ret, { locale: "en", calendar: "gregorian" })).toBe("CN-2026-0003 → INV-2026-0040");
+  });
+
+  it("has no per-row comparison when rows are documents or dates", () => {
+    for (const by of ["invoice", "day", "week", "month"]) {
+      const params = paramsFor(`by=${by}&compare=previous-period`) as ReportParams<Record<string, unknown>>;
+      expect(comparisonColumns(report, params, [])).toEqual([]);
+    }
+  });
+
+  it("gives every column an export value, so nothing is lost in the file", async () => {
+    const params = paramsFor("by=party") as unknown as ReportParams<SalesMarginExtra>;
     for (const column of salesMarginColumns(params, "LYD")) {
       expect(column.exportValue).toBeTypeOf("function");
     }

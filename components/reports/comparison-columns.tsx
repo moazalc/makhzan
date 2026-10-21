@@ -31,7 +31,7 @@ export function comparisonColumns<Row>(
   previousRows: Row[],
 ): Column<Row>[] {
   const series = report.chartSeries?.(params) ?? [];
-  if (series.length === 0) return [];
+  if (series.length === 0 || params.dimension?.compareRows === false) return [];
 
   const rowId = report.rowId ?? (() => "");
   const before = new Map(previousRows.map((row) => [rowId(row), row]));

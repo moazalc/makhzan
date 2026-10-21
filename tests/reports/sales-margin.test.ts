@@ -304,6 +304,35 @@ describe("sales margin — R2: credit notes subtract, in their own period", () =
     expect(num(june.rows[0].revenueBase)).toBe(-200);
   });
 
+  it("by invoice: the sale and its return are two rows, the return naming its invoice", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    const first = await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    const second = await sell(s, { quantity: 1, unitPrice: 100, day: "2026-05-12" });
+    const note = await credit(first.id, 2, "2026-05-20", s.warehouseId);
+
+    const result = await runSalesMargin(
+      params("2026-05", { dimension: { key: "invoice", label: { en: "Invoice", ar: "الفاتورة" }, chart: "none" } }),
+    );
+    const sale = await prisma.invoice.findUniqueOrThrow({ where: { id: first.id } });
+
+    // Newest first: the return (20th), then the second sale (12th), then the first (10th).
+    expect(result.rows.map((r) => r.id)).toEqual([note.id, second.id, first.id]);
+
+    const [ret, , original] = result.rows;
+    expect(num(original.revenueBase)).toBe(1000);
+    expect(num(original.marginBase)).toBe(400);
+    expect(original.document).toMatchObject({ date: "2026-05-10", isReturn: false, credits: null });
+
+    expect(num(ret.revenueBase)).toBe(-200);
+    expect(num(ret.cogsBase)).toBe(-120);
+    expect(ret.document).toMatchObject({ date: "2026-05-20", isReturn: true, credits: sale.number });
+
+    // Same totals as any other view of the same window.
+    const byParty = await runSalesMargin(params("2026-05"));
+    expect(result.totals).toEqual(byParty.totals);
+  });
+
   it("reverses the cost of returned goods, not just the revenue", async () => {
     // Crediting revenue without crediting cost reports a loss on every return.
     const s = await setup();

@@ -55,6 +55,18 @@ export type SalesMarginRow = {
   documents: number;
   /** Lines behind this row whose cost is not known. Drives the row's caveat. */
   uncostedLines: number;
+  /** The "by invoice" grouping only: the document the row IS. */
+  document?: SalesMarginDocument;
+};
+
+export type SalesMarginDocument = {
+  /** yyyy-mm-dd, in the business timezone. */
+  date: string;
+  party: string;
+  /** A credit note — its row is negative, dated on the day of the return. */
+  isReturn: boolean;
+  /** The number of the invoice a credit note returns against. */
+  credits: string | null;
 };
 
 export type SalesMarginExtra = { direction: "sale" | "purchase" };
@@ -75,6 +87,10 @@ export type SalesMarginExtra = { direction: "sale" | "purchase" };
  * a join.
  */
 const GROUPINGS = {
+  // One row per document. A credit note is a document of its own, so a return
+  // is its own negative row on the day it happened (R2) — never folded into
+  // the invoice it returns, which would restate a period already read.
+  invoice: Prisma.raw('i."id"'),
   party: Prisma.raw('i."customerId"'),
   product: Prisma.raw('il."productId"'),
   manufacturer: Prisma.raw('p."manufacturerId"'),
@@ -263,8 +279,16 @@ async function runWindow(
     GROUP BY group_id
   `;
 
-  const labels = await resolveLabels(grouping, rows.map((r) => r.id));
-  const all = rows.map((raw) => toRow(raw, labels));
+  const ids = rows.map((r) => r.id);
+  const documents = grouping === "invoice" ? await resolveDocuments(ids, timezone) : null;
+  const labels = documents
+    ? new Map([...documents].map(([id, d]) => [id, d.label]))
+    : await resolveLabels(grouping, ids);
+  const all = rows.map((raw) => {
+    const row = toRow(raw, labels);
+    const doc = documents?.get(row.id);
+    return doc ? { ...row, document: doc.document } : row;
+  });
 
   // The walk-in party is a real number and must not vanish, but it is not a
   // customer: left in the ranking it sits above everyone with the whole till
@@ -377,6 +401,15 @@ function totalsOf(rows: SalesMarginRow[]): SalesMarginRow | null {
  * except a time series, which is unreadable in any order but chronological.
  */
 function sortRows(rows: SalesMarginRow[], grouping: GroupingKey) {
+  // Documents read like a journal: newest first, the way every list of
+  // invoices in the app reads.
+  if (grouping === "invoice") {
+    rows.sort(
+      (a, b) =>
+        (b.document?.date ?? "").localeCompare(a.document?.date ?? "") || b.label.localeCompare(a.label),
+    );
+    return;
+  }
   if (TIME_GROUPINGS.has(grouping)) {
     rows.sort((a, b) => a.id.localeCompare(b.id));
     return;
@@ -455,4 +488,44 @@ async function resolveLabels(
   });
   for (const m of makers) labels.set(m.id, m.name);
   return labels;
+}
+
+/**
+ * The "by invoice" rows' identity: number, local date, party, and for a credit
+ * note the invoice it returns against. A walk-in sale shows the name given at
+ * the counter when there was one.
+ */
+async function resolveDocuments(
+  ids: (string | null)[],
+  timezone: string,
+): Promise<Map<string, { label: string; document: SalesMarginDocument }>> {
+  const known = ids.filter((id): id is string => !!id);
+  const invoices = await prisma.invoice.findMany({
+    where: { id: { in: known } },
+    select: {
+      id: true,
+      ref: true,
+      number: true,
+      type: true,
+      date: true,
+      walkInName: true,
+      customer: { select: { name: true, displayName: true } },
+      credits: { select: { ref: true, number: true } },
+    },
+  });
+  const localDay = new Intl.DateTimeFormat("en-CA", { timeZone: timezone });
+  return new Map(
+    invoices.map((i) => [
+      i.id,
+      {
+        label: i.number ?? i.ref,
+        document: {
+          date: localDay.format(i.date),
+          party: i.walkInName || i.customer.displayName || i.customer.name,
+          isReturn: i.type === "CREDIT_NOTE",
+          credits: i.credits ? (i.credits.number ?? i.credits.ref) : null,
+        },
+      },
+    ]),
+  );
 }
