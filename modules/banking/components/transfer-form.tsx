@@ -53,6 +53,9 @@ export function TransferForm({
   // Controlled so RateField can show what the transfer actually converts to.
   const [fromAmount, setFromAmount] = useState("");
   const [rate, setRate] = useState("");
+  // Controlled only to survive the form reset React 19 runs after a failed submit.
+  const [date, setDate] = useState("");
+  const [note, setNote] = useState("");
 
   const byId = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
   const fromCur = byId.get(fromId)?.currency;
@@ -154,13 +157,25 @@ export function TransferForm({
       <FormGrid>
         <div className="space-y-2">
           <Label htmlFor="date">{t.transfer.date}</Label>
-          <Input id="date" name="date" type="date" />
+          <Input
+            id="date"
+            name="date"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
         </div>
       </FormGrid>
 
       <div className="space-y-2">
         <Label htmlFor="note">{t.transfer.note}</Label>
-        <Textarea id="note" name="note" rows={2} />
+        <Textarea
+          id="note"
+          name="note"
+          rows={2}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
       </div>
 
       <FormActions>

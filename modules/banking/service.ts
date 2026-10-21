@@ -167,7 +167,11 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
   // `allowOverdraft` is the org-wide policy behind it (spec §4.2). Both are
   // checked lazily, so the settings row is only read on the path that would
   // otherwise reject.
-  if (!args.allowNegative && balanceAfter.lessThan(floor)) {
+  //
+  // Only money LEAVING is checked. Money arriving moves the balance toward the
+  // floor, never away from it, so refusing it would leave an overdrawn account
+  // unable to receive the very transfer that repairs it.
+  if (!args.allowNegative && args.amountDelta.isNegative() && balanceAfter.lessThan(floor)) {
     const settings = await getSettings();
     if (!settings.allowOverdraft) throw new BankError("INSUFFICIENT_FUNDS");
   }
