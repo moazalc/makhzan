@@ -2589,6 +2589,7 @@ const en = {
       potentialProfitHint: "Before tax, at each part's average cost today. The real profit is counted when the invoice is issued.",
       profitUncosted: "{count} line(s) left out — no cost yet",
       profitNoRate: "Set the exchange rate to see it",
+      potentialProfitShort: "at today's average cost",
       add: "Add",
       remove: "Remove",
       submit: "Create order",

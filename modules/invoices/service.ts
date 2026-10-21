@@ -1043,6 +1043,8 @@ export async function getOrder(id: string) {
           carName: true,
           manufacturer: { select: { name: true } },
           unit: true,
+          // Moving-average cost, base currency — the order page's potential profit.
+          costPriceBase: true,
         },
       })
     : [];

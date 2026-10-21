@@ -2516,6 +2516,7 @@ const ar: Dictionary = {
       potentialProfitHint: "قبل الضريبة، بمتوسط تكلفة كل قطعة اليوم. يُحتسب الربح الفعلي عند إصدار الفاتورة.",
       profitUncosted: "{count} بند غير محتسب — بلا تكلفة بعد",
       profitNoRate: "أدخل سعر الصرف لعرضه",
+      potentialProfitShort: "بمتوسط التكلفة اليوم",
       add: "إضافة",
       remove: "حذف",
       submit: "إنشاء الطلب",
