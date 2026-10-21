@@ -2709,7 +2709,7 @@ const ar: Dictionary = {
         status: "الحالة",
         date: "التاريخ",
       },
-      views: { all: "الكل", drafts: "المسودات", unpaid: "غير مدفوعة", late: "متأخرة", paid: "مدفوعة" },
+      views: { all: "الكل", drafts: "المسودات", unpaid: "غير مدفوعة", late: "متأخرة", paid: "مدفوعة", counter: "مبيعات نقدية" },
       status: {
         DRAFT: "مسودة",
         VALIDATED: "غير مدفوعة",

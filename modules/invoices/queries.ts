@@ -85,13 +85,7 @@ export function getOrderById(id: string) {
 }
 
 export function getInvoices(
-  params: ListParams & {
-    status?: InvoiceStatus[];
-    dateFrom?: Date;
-    dateTo?: Date;
-    customerId?: string;
-    view?: InvoiceView;
-  },
+  params: Omit<Parameters<typeof listInvoices>[0], "type" | "direction">,
 ) {
   return listInvoices({ ...params, type: "INVOICE" });
 }

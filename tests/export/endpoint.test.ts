@@ -194,6 +194,31 @@ describe("GET /api/export/[resource]", () => {
     expect(file).not.toContain("deposit-row");
   });
 
+  it("exports the sales invoices following the counter-sales chip", async () => {
+    await asSuperAdmin();
+    const { setupSale, makeValidatedInvoice } = await import("../helpers/invoice-flow");
+    const { sellAtCounter } = await import("@/modules/invoices/service");
+    const { dec } = await import("../helpers/fixtures");
+    const s = await setupSale();
+    const { invoice } = await makeValidatedInvoice(s, [{ quantity: 1, unitPrice: 100 }]);
+    await prisma.stockLevel.create({
+      data: { productId: s.productId, warehouseId: s.warehouseId, quantity: dec(5) },
+    });
+    const counter = await sellAtCounter({
+      warehouseId: s.warehouseId,
+      accountId: s.accountId,
+      currency: "LYD",
+      discountPct: "0",
+      lines: [
+        { productId: s.productId, description: "Part", quantity: "1", unitPrice: "30", discountPct: "0", taxRate: "0" },
+      ],
+    });
+
+    const file = await (await call("invoices", "?format=csv&view=counter")).text();
+    expect(file).toContain(counter.number!);
+    expect(file).not.toContain(invoice.number!);
+  });
+
   it("ignores the page's paging — a file is never one screen", async () => {
     await asSuperAdmin();
     for (let i = 0; i < 3; i++) await makeProduct({ ref: `P-PAGE-${i}` });

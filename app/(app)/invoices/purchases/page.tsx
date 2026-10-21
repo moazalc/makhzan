@@ -40,7 +40,7 @@ export default async function VendorInvoicesPage({
     defaultSort: { field: "createdAt", dir: "desc" },
   });
   const rawView = typeof raw.view === "string" ? raw.view : null;
-  const view = INVOICE_VIEWS.includes(rawView as InvoiceView) ? (rawView as InvoiceView) : null;
+  const view = (INVOICE_VIEWS as readonly string[]).includes(rawView ?? "") ? (rawView as InvoiceView) : null;
 
   const vendors = await getVendorOptions();
   const filterDefs = [vendorFilter(vendors), ...invoiceFilters];

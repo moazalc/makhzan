@@ -87,6 +87,7 @@ import {
 import {
   INVOICE_SORTABLE,
   INVOICE_VIEWS,
+  SALE_INVOICE_VIEWS,
   LANDED_COST_SORTABLE,
   type InvoiceRow,
   type InvoiceView,
@@ -94,11 +95,17 @@ import {
 import { landedCostColumns } from "@/modules/invoices/landed-cost-columns";
 import { invoiceColumns } from "@/modules/invoices/invoice-columns";
 import { vendorInvoiceColumns } from "@/modules/invoices/vendor-invoice-columns";
-import { invoiceFilters, landedCostFilters } from "@/modules/invoices/filters";
+import {
+  invoiceFilters,
+  landedCostFilters,
+  saleInvoiceExtraFilters,
+  saleInvoiceExtraParams,
+} from "@/modules/invoices/filters";
 
 import {
   getTransactions,
   getAccountCounterparties,
+  getAccountOptions,
   getCreditBalances,
   getAccountCreditSettlements,
   getExpenses,
@@ -391,9 +398,14 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       }),
       exportOnlyColumn<InvoiceRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
     ],
-    load: ({ raw, params }) => {
+    load: async ({ raw, params }) => {
       // The same filters and chip the screen applied, so the file is the list.
-      const filters = parseFilters(raw, invoiceFilters);
+      // The account options are data-driven, so the defs are rebuilt as the page
+      // builds them or `parseFilters` would discard a selected account.
+      const filters = parseFilters(raw, [
+        ...invoiceFilters,
+        ...saleInvoiceExtraFilters(await getAccountOptions()),
+      ]);
       const { from, to } = dateBounds(filters.date);
       const view = typeof raw.view === "string" ? raw.view : null;
       return getInvoices({
@@ -402,7 +414,8 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         dateFrom: from,
         dateTo: to,
         customerId: typeof raw.customerId === "string" ? raw.customerId : undefined,
-        view: INVOICE_VIEWS.includes(view as InvoiceView) ? (view as InvoiceView) : undefined,
+        view: (SALE_INVOICE_VIEWS as readonly string[]).includes(view ?? "") ? (view as InvoiceView) : undefined,
+        ...saleInvoiceExtraParams(filters),
       });
     },
   }),
@@ -436,7 +449,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         dateFrom: from,
         dateTo: to,
         customerId: typeof raw.customerId === "string" ? raw.customerId : undefined,
-        view: INVOICE_VIEWS.includes(view as InvoiceView) ? (view as InvoiceView) : undefined,
+        view: (INVOICE_VIEWS as readonly string[]).includes(view ?? "") ? (view as InvoiceView) : undefined,
       });
     },
   }),

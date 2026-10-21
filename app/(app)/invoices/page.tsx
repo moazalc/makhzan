@@ -14,9 +14,16 @@ import {
   getInvoiceViewCounts,
   getInvoices,
 } from "@/modules/invoices/queries";
-import { invoiceFilters, partyFilter } from "@/modules/invoices/filters";
-import type { InvoiceStatus } from "@/lib/generated/prisma/client";
-import { INVOICE_SORTABLE, INVOICE_VIEWS, type InvoiceView } from "@/modules/invoices/service";
+import {
+  invoiceFilters,
+  partyFilter,
+  saleInvoiceExtraFilters,
+  saleInvoiceExtraParams,
+} from "@/modules/invoices/filters";
+import { getAccountOptions } from "@/modules/banking/queries";
+import { formatMoney } from "@/lib/format";
+import type { InvoiceStatus, Prisma } from "@/lib/generated/prisma/client";
+import { INVOICE_SORTABLE, SALE_INVOICE_VIEWS, type InvoiceView } from "@/modules/invoices/service";
 import { invoiceColumns } from "@/modules/invoices/invoice-columns";
 import { dueState } from "@/modules/invoices/party-aging";
 import { getSettings } from "@/modules/settings/service";
@@ -40,15 +47,15 @@ export default async function InvoicesPage({
     defaultSort: { field: "createdAt", dir: "desc" },
   });
   const rawView = typeof raw.view === "string" ? raw.view : null;
-  const view = INVOICE_VIEWS.includes(rawView as InvoiceView) ? (rawView as InvoiceView) : null;
+  const view = (SALE_INVOICE_VIEWS as readonly string[]).includes(rawView ?? "") ? (rawView as InvoiceView) : null;
 
-  const customers = await getCustomerOptions();
-  const filterDefs = [partyFilter(customers), ...invoiceFilters];
+  const [customers, accounts] = await Promise.all([getCustomerOptions(), getAccountOptions()]);
+  const filterDefs = [partyFilter(customers), ...invoiceFilters, ...saleInvoiceExtraFilters(accounts)];
   const filters = parseFilters(raw, filterDefs);
   const { from, to } = dateBounds(filters.date);
   const customerId = filters.customerId.values[0];
 
-  const [{ rows, total }, counts, settings] = await Promise.all([
+  const [{ rows, total, totals }, counts, settings] = await Promise.all([
     getInvoices({
       ...params,
       status: selectedValues<InvoiceStatus>(filters.status),
@@ -56,6 +63,7 @@ export default async function InvoicesPage({
       dateTo: to,
       customerId,
       view: view ?? undefined,
+      ...saleInvoiceExtraParams(filters),
     }),
     getInvoiceViewCounts({ customerId }),
     getSettings(),
@@ -76,7 +84,7 @@ export default async function InvoicesPage({
   const t = (await getDictionary(locale)).invoices.list;
   const chips = [
     { key: "all", label: t.views.all, href: viewHref("/invoices", raw, null), active: view === null },
-    ...INVOICE_VIEWS.map((v) => ({
+    ...SALE_INVOICE_VIEWS.map((v) => ({
       key: v,
       label: t.views[v],
       href: viewHref("/invoices", raw, v),
@@ -102,7 +110,30 @@ export default async function InvoicesPage({
         getRowHref={(row) => `/invoices/${row.id}`}
         filters={filterDefs}
         export={{ resource: "invoices" }}
+        totals={{
+          total: <CurrencyTotals totals={totals} pick="total" locale={locale} />,
+          remaining: <CurrencyTotals totals={totals} pick="remaining" locale={locale} />,
+        }}
       />
     </Page>
+  );
+}
+
+/** One line per currency: a dinar total and a dollar total are not one number. */
+function CurrencyTotals({
+  totals,
+  pick,
+  locale,
+}: {
+  totals: { currency: string; total: Prisma.Decimal; remaining: Prisma.Decimal }[];
+  pick: "total" | "remaining";
+  locale: "en" | "ar";
+}) {
+  return (
+    <span className="flex flex-col items-end gap-0.5 tabular-nums">
+      {totals.map((t) => (
+        <span key={t.currency}>{formatMoney(t[pick], t.currency, locale)}</span>
+      ))}
+    </span>
   );
 }

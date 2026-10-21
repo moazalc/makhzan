@@ -2790,7 +2790,7 @@ const en = {
         status: "Status",
         date: "Date",
       },
-      views: { all: "All", drafts: "Drafts", unpaid: "Unpaid", late: "Late", paid: "Paid" },
+      views: { all: "All", drafts: "Drafts", unpaid: "Unpaid", late: "Late", paid: "Paid", counter: "Counter sales" },
       status: {
         DRAFT: "Draft",
         VALIDATED: "Unpaid",

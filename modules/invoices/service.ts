@@ -1182,6 +1182,10 @@ export async function listInvoices(
     customerId?: string;
     /** A chip on the list — see `invoiceViewWhere`. Narrows on top of `status`. */
     view?: InvoiceView;
+    /** Paid (at least partly) into any of these bank accounts. */
+    accountIds?: string[];
+    /** Has a validated credit note against it, or has none. */
+    returns?: "with" | "without";
   },
 ) {
   await enforce("invoices:read");
@@ -1190,6 +1194,13 @@ export async function listInvoices(
   if (params.view) Object.assign(where, await invoiceViewWhere(params.view));
   if (params.type) where.type = params.type;
   if (params.customerId) where.customerId = params.customerId;
+  if (params.accountIds?.length) {
+    where.allocations = { some: { cashTxn: { accountId: { in: params.accountIds } } } };
+  }
+  if (params.returns) {
+    const returned = { status: "VALIDATED" as const };
+    where.creditNotes = params.returns === "with" ? { some: returned } : { none: returned };
+  }
   if (params.dateFrom || params.dateTo) {
     where.date = {
       ...(params.dateFrom && { gte: params.dateFrom }),
@@ -1215,7 +1226,7 @@ export async function listInvoices(
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
 
-  const [rows, total] = await Promise.all([
+  const [rows, total, totals] = await Promise.all([
     prisma.invoice.findMany({
       where,
       orderBy,
@@ -1224,12 +1235,46 @@ export async function listInvoices(
       include: invoiceInclude,
     }),
     prisma.invoice.count({ where }),
+    invoiceListTotals(where),
   ]);
-  return { rows, total };
+  return { rows, total, totals };
+}
+
+/**
+ * The list's totals row: amount and amount still owed, over EVERY filtered
+ * invoice (not the page), one line per currency — a dinar total and a dollar
+ * total are not one number. "Still owed" is `invoiceRemaining`, the same
+ * figure the column shows, so it needs each invoice's credit notes; read in a
+ * single lean query, which is cheap at this business's volume.
+ *
+ * Cancelled invoices count toward neither; drafts count toward the amount but
+ * owe nothing yet — exactly what their cells show.
+ */
+async function invoiceListTotals(where: Prisma.InvoiceWhereInput) {
+  const rows = await prisma.invoice.findMany({
+    where: { AND: [where, { status: { not: "CANCELLED" } }] },
+    select: {
+      currency: true,
+      status: true,
+      total: true,
+      paidAmount: true,
+      creditNotes: { select: { status: true, total: true, refundedAmount: true } },
+    },
+  });
+  const byCurrency = new Map<Currency, { total: Prisma.Decimal; remaining: Prisma.Decimal }>();
+  for (const row of rows) {
+    const sums = byCurrency.get(row.currency) ?? { total: ZERO, remaining: ZERO };
+    sums.total = sums.total.plus(row.total);
+    if (row.status !== "DRAFT") sums.remaining = sums.remaining.plus(invoiceRemaining(row));
+    byCurrency.set(row.currency, sums);
+  }
+  return [...byCurrency].map(([currency, sums]) => ({ currency, ...sums }));
 }
 
 export const INVOICE_VIEWS = ["drafts", "unpaid", "late", "paid"] as const;
-export type InvoiceView = (typeof INVOICE_VIEWS)[number];
+/** The sales list adds a chip the purchase side has no use for. */
+export const SALE_INVOICE_VIEWS = [...INVOICE_VIEWS, "counter"] as const;
+export type InvoiceView = (typeof SALE_INVOICE_VIEWS)[number];
 
 /**
  * The invoice list's chips as filters. "Late" is the dashboard's rule exactly
@@ -1244,6 +1289,9 @@ async function invoiceViewWhere(view: InvoiceView): Promise<Prisma.InvoiceWhereI
       return { status: "PAID" };
     case "unpaid":
       return { status: { in: ["VALIDATED", "PARTIALLY_PAID"] } };
+    case "counter":
+      // Counter sales: everything sold to the walk-in party.
+      return { customer: { isWalkIn: true } };
     case "late": {
       const settings = await getSettings();
       const cutoff = new Date(Date.now() - settings.overdueInvoiceAlertDays * DAY_MS);
@@ -1264,8 +1312,10 @@ export async function countInvoiceViews(params: {
     ...(params.type && { type: params.type }),
     ...(params.customerId && { customerId: params.customerId }),
   };
+  // The counter-sales chip exists on the sales list only.
+  const views = params.direction === "PURCHASE" ? INVOICE_VIEWS : SALE_INVOICE_VIEWS;
   const entries = await Promise.all(
-    INVOICE_VIEWS.map(async (view) => [
+    views.map(async (view) => [
       view,
       await prisma.invoice.count({ where: { ...base, ...(await invoiceViewWhere(view)) } }),
     ] as const),
