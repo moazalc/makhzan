@@ -61,7 +61,7 @@ export const productInputSchema = z
   .object({
     // ref is optional: empty → auto-generated; a value is used as-is (unique).
     ref: text.optional(),
-    label: text.optional(), // required (Arabic) — checked below
+    label: text.optional(), // this or labelEn is required — checked below
     labelEn: text.optional(),
     description: text.optional(),
     alternativeNumber: text.optional(),
@@ -102,11 +102,15 @@ export const productInputSchema = z
     notePrivate: text.optional(),
     categoryIds: z.array(z.string()).default([]),
   })
+  // A name in EITHER language. Requiring the Arabic one specifically made people
+  // type "1" into it for English-only parts, and "1" is what every list showed.
+  // An English-only product carries its English name as `label` too.
   .superRefine((data, ctx) => {
-    if (!data.label) {
+    if (!data.label && !data.labelEn) {
       ctx.addIssue({ code: "custom", path: ["label"], message: "REQUIRED" });
     }
-  });
+  })
+  .transform((data) => ({ ...data, label: data.label ?? data.labelEn }));
 
 export type ProductInput = z.infer<typeof productInputSchema>;
 

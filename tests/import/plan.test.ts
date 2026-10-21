@@ -72,6 +72,14 @@ describe("planImport — per row", () => {
     expect(row.errors[0]).toMatchObject({ field: "label", code: "REQUIRED" });
   });
 
+  it("accepts a row named only in English, carrying that name as the Arabic one too", async () => {
+    const result = await plan(sheet(["label", "labelEn", "sellPrice"], ["", "Fog lamp", "45"]));
+
+    const row = result.rows[0];
+    if (row.status !== "ready") throw new Error("expected ready");
+    expect(row.input.label).toBe("Fog lamp");
+  });
+
   it("classifies a wholly blank row as empty rather than as an error", async () => {
     // A trailing block of these is normal. Reporting them as failures would
     // turn a clean file into three hundred problems.
