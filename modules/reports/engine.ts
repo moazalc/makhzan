@@ -7,6 +7,8 @@ import {
   type ComparePreset,
   type PeriodSettings,
 } from "@/lib/reports/period";
+import { LEGACY_TIME_KEYS, type ConcreteGrain } from "./time-grain";
+import type { FilterDef } from "@/components/data-table/filter-types";
 import type {
   AnyReportMeta,
   CompiledMeta,
@@ -101,8 +103,27 @@ function rawParams(search: URLSearchParams): Record<string, string | string[] | 
   return raw;
 }
 
-function resolveFilters(report: AnyReportMeta, search: URLSearchParams): ParsedFilters {
-  return report.filters?.length ? parseFilters(rawParams(search), report.filters) : {};
+function resolveFilters(
+  report: AnyReportMeta,
+  search: URLSearchParams,
+  defs: readonly FilterDef[] | undefined = report.filters,
+): ParsedFilters {
+  return defs?.length ? parseFilters(rawParams(search), defs) : {};
+}
+
+/**
+ * Old spellings, rewritten before anything reads them: `?by=day|week|month`
+ * from before "Over time" became one tab. A saved view keeps opening on the
+ * view it was saved as.
+ */
+function upgradeSearch(report: AnyReportMeta, search: URLSearchParams): URLSearchParams {
+  const by = search.get("by") as ConcreteGrain | null;
+  if (!by || !LEGACY_TIME_KEYS.includes(by)) return search;
+  if (!report.dimensions?.some((d) => d.key === "time")) return search;
+  const upgraded = new URLSearchParams(search);
+  upgraded.set("by", "time");
+  if (!upgraded.has("grain")) upgraded.set("grain", by);
+  return upgraded;
 }
 
 /**
@@ -128,10 +149,17 @@ function resolveExtras<Extra>(report: AnyReportMeta, search: URLSearchParams): E
  */
 export function parseReportParams<Row, Extra>(
   report: CompiledMeta<Row, Extra>,
-  search: URLSearchParams,
+  rawSearch: URLSearchParams,
   settings: ReportSettings,
   now: Date,
+  /**
+   * The report's filters with their options filled in. Options that come from
+   * the period's own data (which customers bought) are only known on the
+   * server, after a first parse; values are kept only when they are offered.
+   */
+  filterDefs?: readonly FilterDef[],
 ): ReportParams<Extra> {
+  const search = upgradeSearch(report as AnyReportMeta, rawSearch);
   const period = resolvePeriod(
     {
       period: search.get("period") ?? undefined,
@@ -149,9 +177,10 @@ export function parseReportParams<Row, Extra>(
     previous: comparisonFor(period, compare, settings),
     compare,
     dimension: resolveDimension(report as AnyReportMeta, search),
-    filters: resolveFilters(report as AnyReportMeta, search),
+    filters: resolveFilters(report as AnyReportMeta, search, filterDefs),
     extra: resolveExtras<Extra>(report as AnyReportMeta, search),
     search,
+    q: (search.get("q") ?? "").trim(),
   };
 }
 
@@ -180,9 +209,9 @@ export function reportQuery<Row, Extra>(
     search.set("by", params.dimension.key);
   }
 
-  for (const def of report.filters ?? []) {
-    const value = params.filters[def.id];
+  for (const [id, value] of Object.entries(params.filters)) {
     if (!value) continue;
+    const def = { id };
     if (value.values.length) search.set(def.id, value.values.join(","));
     if (value.from) search.set(`${def.id}From`, value.from);
     if (value.to) search.set(`${def.id}To`, value.to);
@@ -199,6 +228,8 @@ export function reportQuery<Row, Extra>(
       search.set(key, String(value));
     }
   }
+
+  if (params.q) search.set("q", params.q);
 
   return search;
 }
@@ -265,9 +296,13 @@ export function drillDateRange(params: ReportParams<unknown>): {
   dateFrom: string;
   dateTo: string;
 } {
+  // Both bounds are LOCAL midnights, which in UTC can sit on the previous
+  // date (Tripoli's 1 Oct starts at 30 Sep 22:00Z). Reading the date half a
+  // day inside each bound lands on the local date for any zone within ±12h.
+  const HALF_DAY = 43_200_000;
   const day = (date: Date) => date.toISOString().slice(0, 10);
   return {
-    dateFrom: day(params.period.from),
-    dateTo: day(new Date(params.period.to.getTime() - 1)),
+    dateFrom: day(new Date(params.period.from.getTime() + HALF_DAY)),
+    dateTo: day(new Date(params.period.to.getTime() - HALF_DAY)),
   };
 }

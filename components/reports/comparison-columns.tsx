@@ -31,7 +31,7 @@ export function comparisonColumns<Row>(
   previousRows: Row[],
 ): Column<Row>[] {
   const series = report.chartSeries?.(params) ?? [];
-  if (series.length === 0) return [];
+  if (series.length === 0 || params.dimension?.compareRows === false) return [];
 
   const rowId = report.rowId ?? (() => "");
   const before = new Map(previousRows.map((row) => [rowId(row), row]));
@@ -80,7 +80,7 @@ export function comparisonColumns<Row>(
  * additionally null when the previous value was zero: a change from nothing is
  * a fact, but a percentage of nothing is not.
  */
-function change<Row>(
+export function change<Row>(
   read: (row: Row) => number,
   current: Row,
   previous: Row | undefined,

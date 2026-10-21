@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState, useTransition } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "@/components/ui/toast";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { formatDate, formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -8,6 +10,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { PartySelect } from "@/components/ui/party-select";
 import {
   TABLE,
   TABLE_FRAME,
@@ -20,10 +23,14 @@ import { cn } from "@/lib/utils";
 import {
   loadOpenInvoicesAction,
   registerBulkPaymentAction,
-  type FormState,
+  type BulkPaymentState,
 } from "../actions";
 import type { OpenInvoiceRow } from "../service";
 import { accountOptionLabel } from "@/modules/banking/colors";
+import {
+  PaymentPaperworkFields,
+  usePaymentPaperwork,
+} from "@/modules/banking/components/payment-paperwork";
 
 export type PartyOption = { id: string; code: string; name: string };
 export type AccountOption = {
@@ -71,7 +78,20 @@ export function BulkPaymentForm({
   const [loading, startLoading] = useTransition();
 
   const action = registerBulkPaymentAction.bind(null, direction);
-  const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
+  const [state, formAction, pending] = useActionState<BulkPaymentState, FormData>(action, {});
+  const router = useRouter();
+  const paperwork = usePaymentPaperwork();
+  const handled = useRef(false);
+
+  useEffect(() => {
+    if (!state.ok || !state.redirectTo || handled.current) return;
+    handled.current = true;
+    const to = state.redirectTo;
+    paperwork.afterPost(state.posted, (stored) => {
+      if (!stored) toast.error(dict.attachments.uploadFailed);
+      router.push(to);
+    });
+  }, [state, paperwork, router, dict.attachments.uploadFailed]);
 
   const num = (v: string | undefined) => Number(v ?? "") || 0;
 
@@ -110,11 +130,17 @@ export function BulkPaymentForm({
   const mixed = currencies.size > 1;
   const currency = currencies.size === 1 ? [...currencies][0] : undefined;
   const eligible = currency ? accounts.filter((a) => a.currency === currency) : accounts;
+  // What the total is labelled in: the allocated invoices' currency, or — before
+  // anything is allocated — the one currency every open invoice shares. Never a
+  // hardcoded LYD: an all-USD vendor read "LYD 0.00" here. Null when mixed.
+  const openCurrencies = new Set(invoices.map((i) => i.currency));
+  const totalCurrency =
+    currency ?? (!mixed && openCurrencies.size === 1 ? [...openCurrencies][0] : null);
 
   const overFor = (i: OpenInvoiceRow) => num(amounts[i.id]) > Number(i.remaining);
   const anyOver = invoices.some(overFor);
   const canSubmit =
-    !!partyId && allocated.length > 0 && !anyOver && !mixed && !!accountId && !pending;
+    !!partyId && allocated.length > 0 && !anyOver && !mixed && !!accountId && !pending && !paperwork.uploading;
 
   const payAll = () =>
     setAmounts(Object.fromEntries(invoices.map((i) => [i.id, i.remaining])));
@@ -141,7 +167,6 @@ export function BulkPaymentForm({
     [partyId, accountId, date, note, allocated, amounts],
   );
 
-  const money = (v: string | number) => formatMoney(v, currency ?? "LYD", locale);
 
   return (
     <form action={formAction} className="space-y-6">
@@ -153,14 +178,13 @@ export function BulkPaymentForm({
 
       <div className="max-w-sm space-y-2">
         <Label htmlFor="bp-party">{isPurchase ? t.partyVendor : t.party}</Label>
-        <Select id="bp-party" value={partyId} onChange={(e) => pickParty(e.target.value)}>
-          <option value="">{isPurchase ? t.selectPartyVendor : t.selectParty}</option>
-          {parties.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name} ({p.code})
-            </option>
-          ))}
-        </Select>
+        <PartySelect
+          id="bp-party"
+          value={partyId}
+          onChange={pickParty}
+          options={parties}
+          placeholder={isPurchase ? t.selectPartyVendor : t.selectParty}
+        />
       </div>
 
       {!partyId ? (
@@ -238,7 +262,10 @@ export function BulkPaymentForm({
                   <td className={cn(TD, "font-medium")} colSpan={5}>
                     {t.allocated}
                   </td>
-                  <td className={cn(TD, "text-end font-semibold tabular-nums")}>{money(total)}</td>
+                  <td className={cn(TD, "text-end font-semibold tabular-nums")}>
+                    {/* Mixed currencies have no single total; the warning below says why. */}
+                    {totalCurrency ? formatMoney(total, totalCurrency, locale) : "—"}
+                  </td>
                 </tr>
               </tfoot>
             </table>
@@ -291,6 +318,14 @@ export function BulkPaymentForm({
                 onChange={(e) => setNote(e.target.value)}
               />
             </div>
+
+            <PaymentPaperworkFields
+              id="bp"
+              file={paperwork.file}
+              onPickFile={paperwork.setFile}
+              disabled={pending || paperwork.uploading}
+              error={err("externalRef")}
+            />
           </div>
 
           <div className="flex items-center gap-3">

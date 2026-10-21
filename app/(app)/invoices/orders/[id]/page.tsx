@@ -4,13 +4,13 @@ import { Printer } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatDate, formatMoney } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import { getOrderById } from "@/modules/invoices/queries";
+import { OrderLinesTable } from "@/modules/invoices/components/order-lines-table";
 import { getProductAvailability } from "@/modules/products/queries";
 import { OrderActions } from "@/modules/invoices/components/order-actions";
 import { SaleProgress, saleSteps } from "@/modules/invoices/components/sale-progress";
 import { orderLineColumns, orderLineTotal } from "@/modules/invoices/order-line-columns";
-import { StaticTable, StaticTableFootCell } from "@/components/data-table/static-table";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -18,6 +18,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Page, PageHeader, PageRef } from "@/components/layout/page";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
+import { orderProfit } from "@/modules/invoices/order-profit";
 import { orderTone } from "@/modules/invoices/status-tone";
 import { guardPage } from "@/lib/rbac/guard";
 
@@ -34,8 +35,10 @@ const n = (d: { toString(): string }) => Number(d.toString());
 
 export default async function OrderDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await guardPage("invoices:read");
   const { id } = await params;
@@ -53,6 +56,27 @@ export default async function OrderDetailPage({
   const docDiscountPct = n(order.discountPct);
   const gross = order.lines.reduce((sum, l) => sum + orderLineTotal(l, 0), 0);
   const grand = order.lines.reduce((sum, l) => sum + orderLineTotal(l, docDiscountPct), 0);
+
+  // What the order stands to make, as the builder showed it while it was
+  // written: at today's average cost, restated at the order's frozen rate. A
+  // cancelled order stands to make nothing.
+  const rate = n(order.exchangeRate);
+  const profit =
+    order.status === "CANCELLED"
+      ? null
+      : orderProfit(
+          order.lines.map((l) => ({
+            quantity: l.quantity.toString(),
+            unitPrice: l.unitPrice.toString(),
+            discountPct: l.discountPct.toString(),
+          })),
+          docDiscountPct,
+          (i) => {
+            const cost = order.lines[i].product?.costPriceBase;
+            return cost && rate > 0 ? n(cost) / rate : null;
+          },
+        );
+  const tf = dict.invoices.form;
 
   // "Can we fill it?" is a question only while the order is confirmed and not
   // yet invoiced: before, nothing is held; after, the invoice's delivery asks
@@ -151,21 +175,28 @@ export default async function OrderDetailPage({
           </>
         )}
         <SummaryItem label={t.total} value={formatMoney(grand, order.currency, locale)} />
+        {profit && (
+          <SummaryItem
+            label={tf.potentialProfit}
+            value={profit.marginPct === null ? "—" : formatMoney(profit.profit, order.currency, locale)}
+            tone={profit.marginPct === null ? "muted" : profit.profit < 0 ? "danger" : "success"}
+            hint={
+              <>
+                {profit.marginPct !== null && <span>{formatNumber(profit.marginPct, locale, { maximumFractionDigits: 1 })}% · </span>}
+                {profit.uncosted > 0 ? (
+                  <span className="text-warning">
+                    {tf.profitUncosted.replace("{count}", formatNumber(profit.uncosted, locale))}
+                  </span>
+                ) : (
+                  <span>{tf.potentialProfitShort}</span>
+                )}
+              </>
+            }
+          />
+        )}
       </SummaryStrip>
 
-      <StaticTable
-        columns={orderLineColumns({ currency: order.currency, docDiscountPct, available })}
-        rows={order.lines}
-        getRowId={(l) => l.id}
-        footer={
-          <tr>
-            <StaticTableFootCell colSpan={available ? 6 : 5}>{t.total}</StaticTableFootCell>
-            <StaticTableFootCell align="end" emphasis>
-              {formatMoney(grand, order.currency, locale)}
-            </StaticTableFootCell>
-          </tr>
-        }
-      />
+      <OrderLinesTable order={order} columns={orderLineColumns({ currency: order.currency, docDiscountPct, available })} raw={await searchParams} locale={locale} />
     </Page>
   );
 }

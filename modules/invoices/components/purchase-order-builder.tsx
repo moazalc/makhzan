@@ -10,7 +10,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { CurrencySelect } from "@/components/ui/currency-select";
 import { RateField } from "@/components/ui/rate-field";
-import { Select } from "@/components/ui/select";
+import { PartySelect } from "@/components/ui/party-select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
@@ -46,6 +46,11 @@ import {
   Panel,
   SecondaryLine,
   WIDE_COL,
+  PHONE_HIDDEN,
+  PhoneLine,
+  PRICE_COL,
+  QTY_COL,
+  NAME_CELL,
 } from "@/components/builder/workspace";
 import { LineList, LineTotals, type BuilderLine } from "./document-lines";
 
@@ -394,16 +399,13 @@ export function PurchaseOrderBuilder({
             two that need a real editor behind a popover that shows their value. */}
         <DocBar>
           <DocField label={t.vendor} htmlFor="vendor" className="w-full sm:w-72">
-            <Select id="vendor" value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
-              <option value="" disabled>
-                {t.selectVendor}
-              </option>
-              {vendors.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.code} · {v.name} ({v.currency})
-                </option>
-              ))}
-            </Select>
+            <PartySelect
+              id="vendor"
+              value={vendorId}
+              onChange={setVendorId}
+              options={vendors}
+              placeholder={t.selectVendor}
+            />
           </DocField>
 
           <DocField label={dict.money.rates.fields.currency} htmlFor="currency" className="w-32">
@@ -505,15 +507,15 @@ export function PurchaseOrderBuilder({
             >
               <CatalogueTable>
                 <CatalogueHead>
-                  <th className="w-20 text-start">{pc.ref}</th>
+                  <th className={cn(PHONE_HIDDEN, "w-20 text-start")}>{pc.ref}</th>
                   <th className="text-start">{pc.label}</th>
                   <th className={cn(WIDE_COL, "text-start")}>{pc.alternativeNumber}</th>
                   <th className={cn(WIDE_COL, "text-start")}>{pc.oemNumber}</th>
                   <th className={cn(WIDE_COL, "text-start")}>{pc.manufacturer}</th>
                   <th className={cn(WIDE_COL, "text-start")}>{pc.carName}</th>
-                  <th className="w-28 text-end">{t.price}</th>
-                  <th className="w-24 text-end">{t.onHand}</th>
-                  <th className="w-24 text-end">{t.quantity}</th>
+                  <th className={cn(PRICE_COL, "text-end @xl/pane:w-28")}>{t.price}</th>
+                  <th className={cn(PHONE_HIDDEN, "w-24 text-end")}>{t.onHand}</th>
+                  <th className={cn(QTY_COL, "text-end")}>{t.quantity}</th>
                   <th className="w-10" />
                 </CatalogueHead>
                 <CatalogueBody>
@@ -526,8 +528,8 @@ export function PurchaseOrderBuilder({
                       const disabled = !vendorId || qty === "" || invalid;
                       return (
                         <CatalogueRow key={p.id} selected={inLine(p.id)}>
-                          <td className="font-mono text-xs text-muted-foreground">{p.ref}</td>
-                          <td className="min-w-0">
+                          <td className={cn(PHONE_HIDDEN, "font-mono text-xs text-muted-foreground")}>{p.ref}</td>
+                          <td className={NAME_CELL}>
                             <span className="block truncate" title={p.label}>
                               {p.label}
                             </span>
@@ -539,6 +541,12 @@ export function PurchaseOrderBuilder({
                                 p.carName,
                               ]}
                             />
+                            <PhoneLine>
+                              <span className="font-mono">{p.ref}</span>
+                              <span>
+                                {t.onHand} {p.onHand} {unitLabel(p.unit)}
+                              </span>
+                            </PhoneLine>
                           </td>
                           <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}>
                             {p.alternativeNumber ?? "—"}
@@ -579,7 +587,7 @@ export function PurchaseOrderBuilder({
                           {/* No reservations when buying, so this is on-hand
                               rather than the sales side's availability — but the
                               per-warehouse split is worth the same tooltip. */}
-                          <td className="text-end tabular-nums text-muted-foreground">
+                          <td className={cn(PHONE_HIDDEN, "text-end tabular-nums text-muted-foreground")}>
                             <span className="inline-flex items-center justify-end gap-1">
                               <span>
                                 {p.onHand} <span className="text-xs">{unitLabel(p.unit)}</span>

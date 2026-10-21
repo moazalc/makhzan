@@ -19,6 +19,11 @@ import {
   Panel,
   SecondaryLine,
   WIDE_COL,
+  PHONE_HIDDEN,
+  PhoneLine,
+  PRICE_COL,
+  QTY_COL,
+  NAME_CELL,
 } from "@/components/builder/workspace";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -276,15 +281,15 @@ export function TransferBuilder({
           >
             <CatalogueTable>
               <CatalogueHead>
-                <th className="w-20 text-start">{pc.ref}</th>
+                <th className={cn(PHONE_HIDDEN, "w-20 text-start")}>{pc.ref}</th>
                 <th className="text-start">{pc.label}</th>
                 <th className={cn(WIDE_COL, "text-start")}>{pc.alternativeNumber}</th>
                 <th className={cn(WIDE_COL, "text-start")}>{pc.oemNumber}</th>
                 <th className={cn(WIDE_COL, "text-start")}>{pc.manufacturer}</th>
                 <th className={cn(WIDE_COL, "text-start")}>{pc.carName}</th>
-                <th className="w-24 text-end">{pc.retailPrice}</th>
-                <th className="w-24 text-end">{t.available}</th>
-                <th className="w-24 text-end">{t.quantity}</th>
+                <th className={cn(PHONE_HIDDEN, "w-24 text-end")}>{pc.retailPrice}</th>
+                <th className={cn(PRICE_COL, "text-end")}>{t.available}</th>
+                <th className={cn(QTY_COL, "text-end")}>{t.quantity}</th>
                 <th className="w-10" />
               </CatalogueHead>
               <CatalogueBody>
@@ -298,8 +303,8 @@ export function TransferBuilder({
                     const disabled = !fromId || avail <= 0 || qty === "" || invalid;
                     return (
                       <CatalogueRow key={p.id} selected={inLine(p.id)}>
-                        <td className="font-mono text-xs text-muted-foreground">{p.ref}</td>
-                        <td className="min-w-0">
+                        <td className={cn(PHONE_HIDDEN, "font-mono text-xs text-muted-foreground")}>{p.ref}</td>
+                        <td className={NAME_CELL}>
                           <span className="block truncate" title={p.label}>
                             {p.label}
                           </span>
@@ -311,6 +316,10 @@ export function TransferBuilder({
                               p.carName,
                             ]}
                           />
+                          <PhoneLine>
+                            <span className="font-mono">{p.ref}</span>
+                            <span>{formatMoney(p.price, p.currency, locale)}</span>
+                          </PhoneLine>
                         </td>
                         <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}>
                           {p.alternativeNumber ?? "—"}
@@ -324,7 +333,7 @@ export function TransferBuilder({
                         <td className={cn(WIDE_COL, "text-muted-foreground")}>
                           {p.carName ?? "—"}
                         </td>
-                        <td className="text-end tabular-nums">
+                        <td className={cn(PHONE_HIDDEN, "text-end tabular-nums")}>
                           {formatMoney(p.price, p.currency, locale)}
                         </td>
                         <td className="text-end tabular-nums">

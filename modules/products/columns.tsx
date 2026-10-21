@@ -131,6 +131,7 @@ export const productColumns: Column<ProductRowWithStock>[] = [
     id: "available",
     header: header("available"),
     align: "end",
+    sortable: true,
     cell: (row, { locale }) => (
       <AvailabilityCell
         availability={row.availability}

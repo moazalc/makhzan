@@ -27,9 +27,13 @@ describe("EXPORTABLES", () => {
         "credit-entries",
         "expenses",
         "invoices",
+        // An invoice's products tab — scoped to one invoice, sliced in memory.
+        "invoice-lines",
         // Phase 3.5 §3.5.8 — landed costs became a list page of their own.
         "landed-costs",
         "loans",
+        // A sale or purchase order's lines tab.
+        "order-lines",
         // Not a list page: the statement of account is a detail TAB, and the
         // first resource here whose loader slices a computed document rather
         // than calling a paged list service.
@@ -38,6 +42,7 @@ describe("EXPORTABLES", () => {
         "party-settlements",
         "payslips",
         "products",
+        "purchase-invoice-lines",
         "purchase-invoices",
         // Also not a list page: the reorder report is a printable, and the
         // second resource whose loader slices a computed document.

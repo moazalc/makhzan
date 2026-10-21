@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, ChevronDown, ListFilter, X } from "lucide-react";
 import { useI18n } from "@/components/providers/i18n-provider";
@@ -118,6 +119,9 @@ function CountBadge({ children }: { children: React.ReactNode }) {
 
 // Single- and multi-select share one checkbox-list panel; single-select simply
 // replaces the selection instead of toggling.
+/** Option lists longer than this get a box to type into. */
+const SEARCHABLE_FROM = 8;
+
 function OptionsFilter({
   def,
   locale,
@@ -125,11 +129,12 @@ function OptionsFilter({
 }: {
   def: Extract<FilterDef, { type: "select" | "multi-select" }>;
   locale: Locale;
-  t: { clear: string };
+  t: { clear: string; findOption: string };
 }) {
   const searchParams = useSearchParams();
   const updateUrl = useTableUrl();
   const multi = def.type === "multi-select";
+  const [find, setFind] = useState("");
 
   const selected = new Set(
     (searchParams.get(def.id) ?? "").split(",").filter(Boolean),
@@ -161,8 +166,27 @@ function OptionsFilter({
 
   return (
     <FilterChip active={selected.size > 0} label={def.label[locale]} badge={badge}>
-      <ul className="min-w-40 space-y-0.5">
-        {def.options.map((option) => {
+      {/* A long list (a period's customers, its products) is found by typing,
+          not by scrolling. Picked options stay visible whatever is typed. */}
+      {def.options.length > SEARCHABLE_FROM && (
+        <Input
+          value={find}
+          onChange={(e) => setFind(e.target.value)}
+          placeholder={t.findOption}
+          aria-label={t.findOption}
+          className="mb-1 h-8"
+          autoFocus
+        />
+      )}
+      <ul className="max-h-72 min-w-40 space-y-0.5 overflow-y-auto">
+        {def.options
+          .filter(
+            (option) =>
+              !find ||
+              selected.has(option.value) ||
+              option.label[locale].toLocaleLowerCase().includes(find.trim().toLocaleLowerCase()),
+          )
+          .map((option) => {
           const on = selected.has(option.value);
           return (
             <li key={option.value}>

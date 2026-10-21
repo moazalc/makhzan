@@ -1,6 +1,6 @@
 {
   "name": "makhzan",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -19,7 +19,8 @@
     "db:seed:third-parties": "tsx prisma/seed-third-parties.ts",
     "db:seed:products": "tsx prisma/seed-products.ts",
     "storage:sweep": "tsx prisma/storage-sweep.ts",
-    "db:backfill:dupe-keys": "tsx prisma/backfill-dupe-keys.ts"
+    "db:backfill:dupe-keys": "tsx prisma/backfill-dupe-keys.ts",
+    "db:fix:product-names": "tsx prisma/fix-placeholder-product-names.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -52,6 +53,7 @@
     "dotenv": "^17.4.2",
     "eslint": "^9",
     "eslint-config-next": "16.2.10",
+    "happy-dom": "^21.0.4",
     "prisma": "^7.8.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.0",

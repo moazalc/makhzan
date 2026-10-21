@@ -139,10 +139,13 @@ describe("buildInstructions", () => {
     );
   });
 
-  it("marks the required fields", async () => {
+  it("says a name is needed in one language or the other", async () => {
+    // Neither name column is `required` on its own — an English-only row is
+    // valid — so the rule lives in the help text rather than the "needed" cell.
     const sheet = (await instructions()).worksheets[0];
     const labelRow = productImportResource.fields.findIndex((f) => f.key === "label") + 2;
-    expect(String(sheet.getCell(labelRow, 2).value)).toMatch(/required/i);
+    const rowText = [1, 2, 3, 4].map((c) => String(sheet.getCell(labelRow, c).value)).join(" ");
+    expect(rowText).toMatch(/required unless an English name is given/i);
   });
 
   it("keeps the examples, which is where they belong now", async () => {

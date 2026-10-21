@@ -11,6 +11,7 @@ import { DataTableSearch } from "./data-table-search";
 import { DataTableFilters } from "./data-table-filters";
 import { DataTablePagination } from "./data-table-pagination";
 import { DataTableRow } from "./data-table-row";
+import { DataTableColumns, HiddenColumnsStyle } from "./data-table-columns";
 import { DataTableExport, type DataTableExportProps } from "./data-table-export";
 import { SortableHeader } from "./sortable-header";
 import {
@@ -51,6 +52,12 @@ type DataTableProps<Row> = {
    * declaring an `exportValue` (see ./types.ts).
    */
   export?: DataTableExportProps;
+  /**
+   * A totals row under the table, keyed by column id — only the columns that
+   * have a total. The first column reads "Total" unless given. Totals are the
+   * caller's to compute, over the WHOLE filtered list, not just this page.
+   */
+  totals?: Partial<Record<string, React.ReactNode>>;
 };
 
 // The one generic table (architecture §8). Server Component: it renders the
@@ -70,14 +77,22 @@ export async function DataTable<Row>({
   filters,
   toolbar,
   export: exportProps,
+  totals,
 }: DataTableProps<Row>) {
   const locale = await getLocale();
   const calendar = await getCalendar();
   const t = (await getDictionary(locale)).dataTable;
   const count = computePageCount(total, pageSize);
+  // Every column but the first (the row's identity) can be hidden, unless it
+  // has no header to name it in the menu (an actions column).
+  const hideable = columns
+    .slice(1)
+    .map((col) => ({ id: col.id, label: col.header[locale] }))
+    .filter((col) => col.label.trim() !== "");
 
   return (
-    <div className="space-y-4">
+    <div data-slot="data-table" className="space-y-4">
+      <HiddenColumnsStyle />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
           <DataTableSearch
@@ -90,6 +105,7 @@ export async function DataTable<Row>({
           )}
         </div>
         <div className="flex items-center gap-2">
+          {hideable.length > 0 && <DataTableColumns columns={hideable} labels={t.columns} />}
           {exportProps && <DataTableExport {...exportProps} />}
           {toolbar}
         </div>
@@ -102,6 +118,7 @@ export async function DataTable<Row>({
               {columns.map((col) => (
                 <th
                   key={col.id}
+                  data-col={col.id}
                   className={cn(TH, col.align === "end" && "text-end")}
                 >
                   {col.sortable ? (
@@ -132,6 +149,7 @@ export async function DataTable<Row>({
                 const cells = columns.map((col) => (
                   <td
                     key={col.id}
+                    data-col={col.id}
                     className={cn(
                       TD,
                       col.align === "end" && "text-end tabular-nums",
@@ -152,6 +170,25 @@ export async function DataTable<Row>({
               })
             )}
           </tbody>
+          {totals && rows.length > 0 && (
+            <tfoot className="border-t-2 border-border bg-muted/40">
+              <tr>
+                {columns.map((col, i) => (
+                  <td
+                    key={col.id}
+                    data-col={col.id}
+                    className={cn(
+                      TD,
+                      "font-semibold",
+                      col.align === "end" && "text-end tabular-nums",
+                    )}
+                  >
+                    {totals[col.id] ?? (i === 0 ? t.total : null)}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
 

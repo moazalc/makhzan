@@ -112,6 +112,192 @@ describe("GET /api/export/[resource]", () => {
     expect(sorted.indexOf("AAA-1")).toBeLessThan(sorted.indexOf("BBB-2"));
   });
 
+  it("leaves out the columns hidden on screen (?hide=)", async () => {
+    // The file is what the person is looking at: a column they hid is not in it.
+    await asSuperAdmin();
+    cookieLocale = "en";
+    await makeProduct({ ref: "P-1", label: "فلتر", labelEn: "Filter" });
+
+    const all = (await (await call("products", "?format=csv")).text()).split("\n")[0];
+    const hidden = (
+      await (await call("products", "?format=csv&hide=labelEn,barcode")).text()
+    ).split("\n")[0];
+
+    expect(all).toContain("Name (English)");
+    expect(hidden).not.toContain("Name (English)");
+    expect(hidden.split(",").length).toBe(all.split(",").length - 2);
+    cookieLocale = undefined;
+  });
+
+  it("exports one invoice's items, following the brand filter and without tax", async () => {
+    await asSuperAdmin();
+    cookieLocale = "en";
+    const { makeThirdParty } = await import("../helpers/fixtures");
+    const { makeValidatedInvoice } = await import("../helpers/invoice-flow");
+    const customer = await makeThirdParty();
+    const mopar = await prisma.manufacturer.create({ data: { name: "Mopar" } });
+    const depo = await prisma.manufacturer.create({ data: { name: "Depo" } });
+    const kept = await makeProduct({ ref: "P-KEEP", manufacturer: { connect: { id: mopar.id } }, oemNumber: "68262531AH" });
+    const other = await makeProduct({ ref: "P-OTHER", manufacturer: { connect: { id: depo.id } }, oemNumber: "DEPO-1" });
+    const { invoice } = await makeValidatedInvoice(
+      { customerId: customer.id, productId: kept.id },
+      [{ quantity: 2, unitPrice: 100 }],
+    );
+    // A second line, on another brand, so the filter has something to exclude.
+    await prisma.invoiceLine.create({
+      data: {
+        invoiceId: invoice.id,
+        productId: other.id,
+        description: "Other part",
+        quantity: 1,
+        unitPrice: 50,
+        lineSubtotal: 50,
+        lineTax: 0,
+        lineTotal: 50,
+      },
+    });
+
+    const all = await (await call("invoice-lines", `?format=csv&invoiceId=${invoice.id}`)).text();
+    expect(all).toContain("68262531AH");
+    expect(all).toContain("DEPO-1");
+    expect(all.split("\n")[0]).toContain("OEM");
+    expect(all.split("\n")[0]).not.toContain("Tax");
+
+    const mopars = await (
+      await call("invoice-lines", `?format=csv&invoiceId=${invoice.id}&brand=Mopar`)
+    ).text();
+    expect(mopars).toContain("68262531AH");
+    expect(mopars).not.toContain("DEPO-1");
+
+    expect((await call("invoice-lines", "?format=csv")).status).toBe(400);
+    cookieLocale = undefined;
+  });
+
+  it("exports a bank account's movements following its type filter", async () => {
+    await asSuperAdmin();
+    const { createAccount, postTransaction } = await import("@/modules/banking/service");
+    const { dec } = await import("../helpers/fixtures");
+    const account = await createAccount({ name: "Bank", type: "CURRENT", currency: "LYD", isDefault: false });
+    for (const [type, amount, note] of [
+      ["EXPENSE", -120, "rent-row"],
+      ["MANUAL_IN", 500, "deposit-row"],
+    ] as const) {
+      await prisma.$transaction((tx) =>
+        postTransaction(tx, { accountId: account.id, type, amountDelta: dec(amount), description: note, allowNegative: true }),
+      );
+    }
+
+    const file = await (
+      await call("account-transactions", `?format=csv&accountId=${account.id}&type=EXPENSE`)
+    ).text();
+    expect(file).toContain("rent-row");
+    expect(file).not.toContain("deposit-row");
+  });
+
+  it("exports the sales invoices following the counter-sales chip", async () => {
+    await asSuperAdmin();
+    const { setupSale, makeValidatedInvoice } = await import("../helpers/invoice-flow");
+    const { sellAtCounter } = await import("@/modules/invoices/service");
+    const { dec } = await import("../helpers/fixtures");
+    const s = await setupSale();
+    const { invoice } = await makeValidatedInvoice(s, [{ quantity: 1, unitPrice: 100 }]);
+    await prisma.stockLevel.create({
+      data: { productId: s.productId, warehouseId: s.warehouseId, quantity: dec(5) },
+    });
+    const counter = await sellAtCounter({
+      warehouseId: s.warehouseId,
+      accountId: s.accountId,
+      currency: "LYD",
+      discountPct: "0",
+      lines: [
+        { productId: s.productId, description: "Part", quantity: "1", unitPrice: "30", discountPct: "0", taxRate: "0" },
+      ],
+    });
+
+    const file = await (await call("invoices", "?format=csv&view=counter")).text();
+    expect(file).toContain(counter.number!);
+    expect(file).not.toContain(invoice.number!);
+  });
+
+  it("exports the products following the stock filter", async () => {
+    await asSuperAdmin();
+    const { dec, makeWarehouse } = await import("../helpers/fixtures");
+    const warehouse = await makeWarehouse();
+    const stocked = await makeProduct({ ref: "P-STOCKED" });
+    await makeProduct({ ref: "P-EMPTY" });
+    await prisma.stockLevel.create({
+      data: { productId: stocked.id, warehouseId: warehouse.id, quantity: dec(3) },
+    });
+
+    const file = await (await call("products", "?format=csv&stock=out")).text();
+    expect(file).toContain("P-EMPTY");
+    expect(file).not.toContain("P-STOCKED");
+  });
+
+  it("exports a warehouse's stock following its Low / Out chip", async () => {
+    await asSuperAdmin();
+    const { dec, makeWarehouse } = await import("../helpers/fixtures");
+    const warehouse = await makeWarehouse();
+    const plenty = await makeProduct({ ref: "P-PLENTY", minStock: dec(2) });
+    const empty = await makeProduct({ ref: "P-EMPTY", minStock: dec(2) });
+    await prisma.stockLevel.create({ data: { productId: plenty.id, warehouseId: warehouse.id, quantity: dec(10) } });
+    await prisma.stockLevel.create({ data: { productId: empty.id, warehouseId: warehouse.id, quantity: dec(0) } });
+
+    const file = await (
+      await call("stock-levels", `?format=csv&warehouseId=${warehouse.id}&state=out`)
+    ).text();
+    expect(file).toContain("P-EMPTY");
+    expect(file).not.toContain("P-PLENTY");
+  });
+
+  it("exports a purchase invoice's items, sorted as asked", async () => {
+    await asSuperAdmin();
+    const { makeThirdParty } = await import("../helpers/fixtures");
+    const svc = await import("@/modules/invoices/service");
+    const vendor = await makeThirdParty();
+    const cheap = await makeProduct({ ref: "P-CHEAP", oemNumber: "OEM-CHEAP" });
+    const dear = await makeProduct({ ref: "P-DEAR", oemNumber: "OEM-DEAR" });
+    const line = (productId: string, unitPrice: string) => ({
+      productId, description: "Part", quantity: "1", unitPrice, discountPct: "0", taxRate: "0",
+    });
+    const order = await svc.createPurchaseOrder({
+      customerId: vendor.id,
+      currency: "LYD",
+      discountPct: "0",
+      lines: [line(cheap.id, "10"), line(dear.id, "90")],
+    });
+    await svc.confirmOrder(order.id);
+    const invoice = await svc.createInvoiceFromPO(order.id);
+    await svc.validateVendorInvoice(invoice.id, "V-1");
+
+    const file = await (
+      await call("purchase-invoice-lines", `?format=csv&invoiceId=${invoice.id}&sort=totalCost.desc`)
+    ).text();
+    expect(file.indexOf("OEM-DEAR")).toBeGreaterThan(-1);
+    expect(file.indexOf("OEM-DEAR")).toBeLessThan(file.indexOf("OEM-CHEAP"));
+  });
+
+  it("exports an order's lines with OEM numbers, filtered by brand", async () => {
+    await asSuperAdmin();
+    const { makeThirdParty } = await import("../helpers/fixtures");
+    const { createOrder } = await import("@/modules/invoices/service");
+    const customer = await makeThirdParty();
+    const mopar = await prisma.manufacturer.create({ data: { name: "Mopar" } });
+    const a = await makeProduct({ oemNumber: "OEM-MOPAR", manufacturer: { connect: { id: mopar.id } } });
+    const b = await makeProduct({ oemNumber: "OEM-OTHER" });
+    const line = (productId: string) => ({
+      productId, description: "Part", quantity: "2", unitPrice: "10", discountPct: "0", taxRate: "0",
+    });
+    const order = await createOrder({ customerId: customer.id, currency: "LYD", discountPct: "0", lines: [line(a.id), line(b.id)] });
+
+    const all = await (await call("order-lines", `?format=csv&orderId=${order.id}`)).text();
+    expect(all).toContain("OEM-MOPAR");
+    expect(all).toContain("OEM-OTHER");
+    const mopars = await (await call("order-lines", `?format=csv&orderId=${order.id}&brand=Mopar`)).text();
+    expect(mopars).toContain("OEM-MOPAR");
+    expect(mopars).not.toContain("OEM-OTHER");
+  });
+
   it("ignores the page's paging — a file is never one screen", async () => {
     await asSuperAdmin();
     for (let i = 0; i < 3; i++) await makeProduct({ ref: `P-PAGE-${i}` });

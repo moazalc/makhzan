@@ -24,10 +24,10 @@ import {
 // ---------------------------------------------------------------------------
 
 /** Libya: UTC+2 all year, no DST. Local midnight is 22:00Z the day before. */
-const TRIPOLI: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Africa/Tripoli" };
-const TRIPOLI_JULY: PeriodSettings = { fiscalYearStartMonth: 7, timezone: "Africa/Tripoli" };
+const TRIPOLI: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Africa/Tripoli", weekStartDay: 0 };
+const TRIPOLI_JULY: PeriodSettings = { fiscalYearStartMonth: 7, timezone: "Africa/Tripoli", weekStartDay: 0 };
 /** A DST zone, purely to prove the offset math is not hardcoded to +02:00. */
-const BERLIN: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Europe/Berlin" };
+const BERLIN: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Europe/Berlin", weekStartDay: 0 };
 
 const at = (iso: string) => new Date(iso);
 /** The instant a period boundary should be, written as the UTC it maps to. */
@@ -88,6 +88,87 @@ describe("resolvePeriod — presets", () => {
     const p = resolvePeriod({ period: "last-12-months" }, TRIPOLI, now);
     expect(p.from.toISOString()).toBe(utc("2025-09-15T22:00:00.000Z"));
     expect(p.to.toISOString()).toBe(utc("2026-09-15T22:00:00.000Z"));
+  });
+});
+
+describe("resolvePeriod — days and weeks", () => {
+  // Thursday 15 Oct 2026, 11:00 in Tripoli.
+  const now = at("2026-10-15T09:00:00.000Z");
+  const SATURDAY: PeriodSettings = { ...TRIPOLI, weekStartDay: 6 };
+
+  it("today is local midnight to local midnight", () => {
+    const p = resolvePeriod({ period: "today" }, TRIPOLI, now);
+    expect(p.from.toISOString()).toBe(utc("2026-10-14T22:00:00.000Z"));
+    expect(p.to.toISOString()).toBe(utc("2026-10-15T22:00:00.000Z"));
+    expect(p.label.en).toBe("15 Oct 2026");
+  });
+
+  it("today follows the business timezone, not UTC, just after local midnight", () => {
+    // 23:30Z on the 14th is already 01:30 on the 15th in Tripoli.
+    const p = resolvePeriod({ period: "today" }, TRIPOLI, at("2026-10-14T23:30:00.000Z"));
+    expect(p.from.toISOString()).toBe(utc("2026-10-14T22:00:00.000Z"));
+  });
+
+  it("yesterday is the whole previous day", () => {
+    const p = resolvePeriod({ period: "yesterday" }, TRIPOLI, now);
+    expect(p.from.toISOString()).toBe(utc("2026-10-13T22:00:00.000Z"));
+    expect(p.to.toISOString()).toBe(utc("2026-10-14T22:00:00.000Z"));
+  });
+
+  it("this-week is the whole week from the configured start day (Sunday)", () => {
+    const p = resolvePeriod({ period: "this-week" }, TRIPOLI, now);
+    // Sunday 11 Oct → Sunday 18 Oct, exclusive.
+    expect(p.from.toISOString()).toBe(utc("2026-10-10T22:00:00.000Z"));
+    expect(p.to.toISOString()).toBe(utc("2026-10-17T22:00:00.000Z"));
+  });
+
+  it("this-week honours a Saturday start", () => {
+    const p = resolvePeriod({ period: "this-week" }, SATURDAY, now);
+    // Saturday 10 Oct → Saturday 17 Oct, exclusive.
+    expect(p.from.toISOString()).toBe(utc("2026-10-09T22:00:00.000Z"));
+    expect(p.to.toISOString()).toBe(utc("2026-10-16T22:00:00.000Z"));
+  });
+
+  it("on the start day itself, this-week begins today", () => {
+    const sunday = at("2026-10-11T09:00:00.000Z");
+    const p = resolvePeriod({ period: "this-week" }, TRIPOLI, sunday);
+    expect(p.from.toISOString()).toBe(utc("2026-10-10T22:00:00.000Z"));
+  });
+
+  it("last-week is the whole week before this one", () => {
+    const p = resolvePeriod({ period: "last-week" }, TRIPOLI, now);
+    expect(p.from.toISOString()).toBe(utc("2026-10-03T22:00:00.000Z"));
+    expect(p.to.toISOString()).toBe(utc("2026-10-10T22:00:00.000Z"));
+  });
+
+  it("last-7-days is a rolling week ending at the end of today", () => {
+    const p = resolvePeriod({ period: "last-7-days" }, TRIPOLI, now);
+    expect(p.from.toISOString()).toBe(utc("2026-10-08T22:00:00.000Z"));
+    expect(p.to.toISOString()).toBe(utc("2026-10-15T22:00:00.000Z"));
+  });
+
+  it("previous-period of today is yesterday, labelled as one day", () => {
+    const p = resolvePeriod({ period: "today" }, TRIPOLI, now);
+    const prev = comparisonFor(p, "previous-period", TRIPOLI)!;
+    expect(prev.from.toISOString()).toBe(utc("2026-10-13T22:00:00.000Z"));
+    expect(prev.to.toISOString()).toBe(utc("2026-10-14T22:00:00.000Z"));
+    expect(prev.label.en).toBe("14 Oct 2026");
+  });
+
+  it("previous-period of this week is last week", () => {
+    const p = resolvePeriod({ period: "this-week" }, TRIPOLI, now);
+    const prev = comparisonFor(p, "previous-period", TRIPOLI)!;
+    const last = resolvePeriod({ period: "last-week" }, TRIPOLI, now);
+    expect(prev.from.toISOString()).toBe(last.from.toISOString());
+    expect(prev.to.toISOString()).toBe(last.to.toISOString());
+  });
+
+  it("a week that starts on the 1st still compares against the week before", () => {
+    // Sunday 1 Nov 2026 → this week is 1–7 Nov.
+    const p = resolvePeriod({ period: "this-week" }, TRIPOLI, at("2026-11-03T09:00:00.000Z"));
+    const prev = comparisonFor(p, "previous-period", TRIPOLI)!;
+    expect(prev.from.toISOString()).toBe(utc("2026-10-24T22:00:00.000Z"));
+    expect(prev.to.toISOString()).toBe(utc("2026-10-31T22:00:00.000Z"));
   });
 });
 

@@ -1,23 +1,24 @@
-import Link from "next/link";
+import { CalendarDays } from "lucide-react";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { Locale } from "@/lib/i18n/config";
-import { cn } from "@/lib/utils";
-import { COMPARE_PRESETS, PERIOD_PRESETS } from "@/lib/reports/period";
+import { COMPARE_PRESETS, type PeriodPreset } from "@/lib/reports/period";
 import { reportHrefWith } from "@/modules/reports/engine";
 import type { AnyReportMeta, ReportParams } from "@/modules/reports/types";
+import { LinkMenu } from "./link-menu";
+import { Segment } from "./segment-links";
 
 // ---------------------------------------------------------------------------
-// The parameter bar: period, comparison, dimension, and the report's own knobs.
+// The report bar: period, comparison, and the report's own switches, in one
+// slim row above the figures.
 //
 // Every control is a LINK, not a form. The report's whole state lives in the
 // URL, so a control that changes state is a link to the state it changes to —
-// which means the bar works with no client JavaScript, every setting is
-// bookmarkable, the browser's back button steps through the reader's own
-// exploration, and "save this view" is a name plus the address bar.
+// every setting is bookmarkable, the browser's Back button steps through the
+// reader's own exploration, and "save this view" is a name plus the address bar.
 //
-// A client-side control would have to serialise that state a second way and the
-// two spellings would eventually disagree.
+// Long lists (the period's twelve presets, a currency list) open from a button
+// rather than lying flat across the page: the bar has to stay one glance wide.
 // ---------------------------------------------------------------------------
 
 type BarProps = {
@@ -32,117 +33,90 @@ type BarProps = {
   locale: Locale;
 };
 
-function Group({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <div className="flex flex-wrap items-center gap-1">{children}</div>
-    </div>
-  );
-}
+const PERIOD_GROUPS: { key: "days" | "weeks" | "months"; presets: PeriodPreset[] }[] = [
+  { key: "days", presets: ["today", "yesterday"] },
+  { key: "weeks", presets: ["this-week", "last-week", "last-7-days"] },
+  {
+    key: "months",
+    presets: ["this-month", "last-month", "this-quarter", "this-year", "fiscal-ytd", "last-12-months"],
+  },
+];
 
-function Choice({
-  href,
-  active,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      // aria-current, not just a colour: the active period is information, and
-      // a screen reader gets nothing from a background shade.
-      aria-current={active ? "true" : undefined}
-      className={cn(
-        "rounded-md border px-2.5 py-1 text-sm transition-colors",
-        active
-          ? "border-primary bg-primary/10 font-medium text-primary"
-          : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",
-      )}
-    >
-      {children}
-    </Link>
-  );
+/** A switch of up to three options, side by side; more open from a button. */
+const INLINE_OPTIONS = 3;
+
+/** The period menu's links, grouped — each keeps every other parameter. */
+export function periodGroups(
+  report: AnyReportMeta,
+  params: ReportParams<Record<string, unknown>>,
+  t: Dictionary["reports"]["period"],
+) {
+  return PERIOD_GROUPS.map((group) => ({
+    label: t.groups[group.key],
+    items: group.presets.map((p) => ({
+      label: t[p],
+      href: reportHrefWith(report, params, {
+        period: p === "this-month" ? null : p,
+        from: null,
+        to: null,
+      }),
+      active: params.period.preset === p,
+    })),
+  }));
 }
 
 export async function ParameterBar({ report, params, locale }: BarProps) {
   const dict = await getDictionary(locale);
   const t = dict.reports;
+  const preset = params.period.preset;
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border bg-card p-4 sm:flex-row sm:flex-wrap sm:gap-6">
-      <Group label={t.period.label}>
-        {PERIOD_PRESETS.filter((preset) => preset !== "custom").map((preset) => (
-          <Choice
-            key={preset}
-            href={reportHrefWith(report, params, {
-              period: preset === "this-month" ? null : preset,
-              from: null,
-              to: null,
-            })}
-            active={params.period.preset === preset}
-          >
-            {t.period[preset]}
-          </Choice>
-        ))}
-        {/* A custom range has no preset button to press: it is arrived at from
-            the date fields below, and shown here so the reader can see which
-            window they are actually looking at. */}
-        {params.period.preset === "custom" && (
-          <span className="rounded-md border border-primary bg-primary/10 px-2.5 py-1 text-sm font-medium text-primary">
-            {params.period.label[locale]}
-          </span>
-        )}
-      </Group>
-
-      {report.dimensions?.length ? (
-        <Group label={t.dimension.label}>
-          {report.dimensions.map((dimension) => (
-            <Choice
-              key={dimension.key}
-              href={reportHrefWith(report, params, { by: dimension.key })}
-              active={params.dimension?.key === dimension.key}
-            >
-              {dimension.label[locale]}
-            </Choice>
-          ))}
-        </Group>
+    <div className="flex flex-wrap items-center gap-2">
+      {/* A position report (aging, stock) has no period: it is "as of now",
+          which is also why it has no comparison. */}
+      {report.compare ? (
+        <LinkMenu
+          icon={<CalendarDays className="size-4 text-muted-foreground" aria-hidden />}
+          value={preset === "custom" ? params.period.label[locale] : t.period[preset]}
+          groups={periodGroups(report, params, t.period)}
+        >
+          <CustomRange report={report} params={params} t={t.period} />
+        </LinkMenu>
       ) : null}
-
-      {report.controls?.map((control) => (
-        <Group key={control.key} label={control.label[locale]}>
-          {control.options.map((option) => (
-            <Choice
-              key={option.value}
-              href={reportHrefWith(report, params, { [control.key]: option.value })}
-              active={String(params.extra[control.key] ?? "") === option.value}
-            >
-              {option.label[locale]}
-            </Choice>
-          ))}
-        </Group>
-      ))}
 
       {report.compare ? (
-        <Group label={t.compare.label}>
-          {COMPARE_PRESETS.map((preset) => (
-            <Choice
-              key={preset}
-              href={reportHrefWith(report, params, {
-                compare: preset === "none" ? null : preset,
-              })}
-              active={params.compare === preset}
-            >
-              {t.compare[preset]}
-            </Choice>
-          ))}
-        </Group>
+        <LinkMenu
+          label={t.compare.label}
+          value={t.compare[params.compare]}
+          groups={[
+            {
+              items: COMPARE_PRESETS.map((c) => ({
+                label: t.compare[c],
+                href: reportHrefWith(report, params, { compare: c === "none" ? null : c }),
+                active: params.compare === c,
+              })),
+            },
+          ]}
+        />
       ) : null}
 
-      <CustomRange report={report} params={params} t={dict.reports.period} />
+      {report.controls?.map((control) => {
+        const items = control.options.map((option) => ({
+          label: option.label[locale],
+          href: reportHrefWith(report, params, { [control.key]: option.value }),
+          active: String(params.extra[control.key] ?? "") === option.value,
+        }));
+        return items.length <= INLINE_OPTIONS ? (
+          <Segment key={control.key} items={items} />
+        ) : (
+          <LinkMenu
+            key={control.key}
+            label={control.label[locale]}
+            value={items.find((i) => i.active)?.label ?? "—"}
+            groups={[{ items }]}
+          />
+        );
+      })}
     </div>
   );
 }
@@ -158,7 +132,7 @@ export async function ParameterBar({ report, params, locale }: BarProps) {
  * suspend inside a synchronous render, which is exactly what the markup tests
  * cannot do and what the print sheet would trip over too.
  */
-function CustomRange({
+export function CustomRange({
   report,
   params,
   t,
@@ -171,8 +145,8 @@ function CustomRange({
     params.search.get("to") ?? day(new Date(params.period.to.getTime() - 86_400_000));
 
   return (
-    <form action={`/reports/${report.key}`} method="get" className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-muted-foreground">{t.custom}</span>
+    <form action={`/reports/${report.key}`} method="get" className="mt-1 flex flex-col gap-1.5 border-t px-2 pt-2 pb-1">
+      <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{t.custom}</span>
       <div className="flex flex-wrap items-end gap-2">
         {/* Everything the URL already carries has to ride along, or applying a
             date range would silently reset the dimension and the comparison. */}
@@ -211,7 +185,8 @@ function CustomRange({
 
 /** The non-period parameters, so a date submission preserves them. */
 function carried(params: ReportParams<Record<string, unknown>>) {
-  const skip = new Set(["period", "from", "to"]);
+  // A new period starts on the first page.
+  const skip = new Set(["period", "from", "to", "page"]);
   const out: [string, string][] = [];
   for (const [key, value] of params.search.entries()) {
     if (!skip.has(key)) out.push([key, value]);

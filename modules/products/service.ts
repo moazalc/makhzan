@@ -6,7 +6,13 @@ import { contains, matchesSearch, searchWhere } from "@/lib/search";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef, peekRef } from "@/lib/sequence";
 import { getPrimaryImages } from "@/modules/attachments/service";
-import { getAvailabilityFor, type ProductAvailability } from "./availability";
+import {
+  availableQuantities,
+  getAvailabilityFor,
+  matchesStock,
+  type ProductAvailability,
+  type StockFilter,
+} from "./availability";
 import type { ProductInput, CategoryInput, ManufacturerInput } from "./schema";
 import { reconcileMargin } from "./pricing";
 import { productDupeKeys } from "./dedupe";
@@ -19,6 +25,8 @@ export const PRODUCT_SORTABLE = [
   "sellPrice",
   "retailPrice",
   "createdAt",
+  // Not a column: worked out per product (see `listByAvailability`).
+  "available",
 ] as const;
 
 // Manufacturers list (flat) sort allowlist.
@@ -31,6 +39,8 @@ export type ListProductsParams = ListParams & {
   category?: string;
   manufacturer?: string;
   nature?: string[];
+  /** In / out of stock, below minimum, over maximum — by AVAILABLE quantity. */
+  stock?: StockFilter;
 };
 
 // Rows carry the manufacturer name for the list; detail also pulls categories.
@@ -130,20 +140,26 @@ export async function listProducts(params: ListProductsParams) {
   ]);
   if (search) where.AND = search.AND;
 
-  const orderBy: Prisma.ProductOrderByWithRelationInput = params.sort
-    ? { [params.sort.field]: params.sort.dir }
-    : { createdAt: "desc" };
-
-  const [rows, total] = await Promise.all([
-    prisma.product.findMany({
-      where,
-      orderBy,
-      skip: offset(params),
-      take: params.pageSize,
-      include: listInclude,
-    }),
-    prisma.product.count({ where }),
-  ]);
+  const byAvailable = params.sort?.field === "available";
+  const { rows, total } =
+    params.stock || byAvailable
+      ? await listByAvailability(where, params)
+      : await (async () => {
+          const orderBy: Prisma.ProductOrderByWithRelationInput = params.sort
+            ? { [params.sort.field]: params.sort.dir }
+            : { createdAt: "desc" };
+          const [rows, total] = await Promise.all([
+            prisma.product.findMany({
+              where,
+              orderBy,
+              skip: offset(params),
+              take: params.pageSize,
+              include: listInclude,
+            }),
+            prisma.product.count({ where }),
+          ]);
+          return { rows, total };
+        })();
 
   // One query for the whole page's photos, after the page is known — a join
   // could not do it anyway, since attachments are addressed by an
@@ -157,6 +173,32 @@ export async function listProducts(params: ListProductsParams) {
     rows: rows.map((row) => ({ ...row, photo: photos.get(row.id) ?? null })),
     total,
   };
+}
+
+/**
+ * The list when it filters or sorts by AVAILABLE quantity, which is not a
+ * column: every product matching the rest of the filters is read (ids only),
+ * their availability computed in one statement, then filtered, ordered and
+ * paged here. Fine at catalogue scale (hundreds of products); revisit if it
+ * reaches tens of thousands.
+ */
+async function listByAvailability(where: Prisma.ProductWhereInput, params: ListProductsParams) {
+  const matching = await prisma.product.findMany({ where, select: { id: true } });
+  let rows = await availableQuantities(matching.map((p) => p.id));
+  if (params.stock) rows = rows.filter((row) => matchesStock(row, params.stock!));
+
+  const dir = params.sort?.field === "available" && params.sort.dir === "desc" ? -1 : 1;
+  rows.sort((a, b) =>
+    params.sort?.field === "available"
+      ? dir * a.available.comparedTo(b.available) || a.ref.localeCompare(b.ref)
+      : a.ref.localeCompare(b.ref),
+  );
+
+  const start = offset(params);
+  const pageIds = rows.slice(start, start + params.pageSize).map((row) => row.id);
+  const page = await prisma.product.findMany({ where: { id: { in: pageIds } }, include: listInclude });
+  const byId = new Map(page.map((p) => [p.id, p]));
+  return { rows: pageIds.map((id) => byId.get(id)!), total: rows.length };
 }
 
 export async function getProduct(id: string): Promise<ProductDetail | null> {

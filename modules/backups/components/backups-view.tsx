@@ -10,6 +10,8 @@ import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { formatBytes } from "@/lib/storage/config";
 import type { BackupEntry, BackupHealth, LastRun } from "../catalog";
 import type { BackupsOverview } from "../service";
+import { TABLE, TABLE_FRAME, TABLE_HEAD, TD, TH, TR } from "@/components/data-table/table-chrome";
+import { cn } from "@/lib/utils";
 
 type T = Dictionary["backups"];
 
@@ -83,7 +85,6 @@ export function LastRunCard({ lastRun, t, ctx }: { lastRun: LastRun; t: T; ctx: 
   );
 }
 
-const cell = "py-2 pe-4 align-middle";
 
 export function BackupsTable({
   entries,
@@ -104,27 +105,27 @@ export function BackupsTable({
         <CardTitle>{t.table.title}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-muted-foreground">
-              <tr className="border-b">
-                <th className={`${cell} text-start font-medium`}>{t.table.takenAt}</th>
-                <th className={`${cell} text-start font-medium`}>{t.table.keptAs}</th>
-                <th className={`${cell} text-start font-medium`}>{t.table.database}</th>
-                <th className={`${cell} text-start font-medium`}>{t.table.files}</th>
-                <th className={`${cell} text-start font-medium`}>{t.table.checksum}</th>
+        <div className={TABLE_FRAME}>
+          <table className={TABLE}>
+            <thead className={TABLE_HEAD}>
+              <tr>
+                <th className={TH}>{t.table.takenAt}</th>
+                <th className={TH}>{t.table.keptAs}</th>
+                <th className={TH}>{t.table.database}</th>
+                <th className={TH}>{t.table.files}</th>
+                <th className={TH}>{t.table.checksum}</th>
                 {canDownload && (
-                  <th className={`${cell} text-start font-medium`}>{t.table.download}</th>
+                  <th className={TH}>{t.table.download}</th>
                 )}
               </tr>
             </thead>
             <tbody>
               {entries.map((entry) => (
-                <tr key={entry.stamp} className="border-b last:border-0">
-                  <td className={`${cell} whitespace-nowrap`}>
+                <tr key={entry.stamp} className={TR}>
+                  <td className={cn(TD, "whitespace-nowrap")}>
                     <DateText value={entry.takenAt} ctx={ctx} timeStyle="short" />
                   </td>
-                  <td className={cell}>
+                  <td className={TD}>
                     <div className="flex flex-wrap gap-1">
                       {entry.tiers.map((tier) => (
                         <Badge key={tier} variant={tier === "manual" ? "info" : "secondary"}>
@@ -133,13 +134,13 @@ export function BackupsTable({
                       ))}
                     </div>
                   </td>
-                  <td className={`${cell} whitespace-nowrap tabular-nums`}>
+                  <td className={cn(TD, "whitespace-nowrap tabular-nums")}>
                     {formatBytes(entry.dbBytes)}
                   </td>
-                  <td className={`${cell} whitespace-nowrap tabular-nums`}>
+                  <td className={cn(TD, "whitespace-nowrap tabular-nums")}>
                     {entry.filesBytes === null ? "—" : formatBytes(entry.filesBytes)}
                   </td>
-                  <td className={cell}>
+                  <td className={TD}>
                     {entry.hasChecksum ? (
                       <Check className="size-4 text-success" aria-label={t.table.checksum} />
                     ) : (
@@ -147,7 +148,7 @@ export function BackupsTable({
                     )}
                   </td>
                   {canDownload && (
-                    <td className={cell}>
+                    <td className={TD}>
                       <div className="flex gap-2">
                         <a
                           href={`/api/backups/${entry.stamp}?part=db`}

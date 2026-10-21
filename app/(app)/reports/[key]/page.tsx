@@ -1,30 +1,33 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Printer } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { Page, PageHeader } from "@/components/layout/page";
+import { InfoTooltip } from "@/components/ui/info-tooltip";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
-import { StaticTable, StaticTableFootCell } from "@/components/data-table/static-table";
-import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
-import { getSettings } from "@/modules/settings/service";
+import { DataTable } from "@/components/data-table/data-table";
 import { getReport } from "@/modules/reports/registry";
-import { parseReportParams } from "@/modules/reports/engine";
+import { reportQuery } from "@/modules/reports/engine";
+import { resolveReport, runReport, toSearch } from "@/modules/reports/resolve";
+import { parseReportTable, REPORT_PAGE_SIZES, sortReportRows } from "@/modules/reports/table";
 import { ParameterBar } from "@/components/reports/parameter-bar";
+import { ReportCards } from "@/components/reports/report-cards";
+import { ReportTabs, GrainSwitch } from "@/components/reports/report-tabs";
+import { SavedViewsMenu } from "@/components/reports/saved-views-menu";
 import { CoverageNote, PositionNotes } from "@/components/reports/coverage-note";
 import { comparisonColumns } from "@/components/reports/comparison-columns";
-import { ExpensePanel } from "@/components/reports/expense-panel";
-import { SavedViewsBar } from "@/components/reports/saved-views-bar";
 import { ReportChart } from "@/components/reports/report-chart";
 import { chartDataFor } from "@/modules/reports/chart-data";
 import { listSavedViews } from "@/modules/reports/saved-views";
-import { reportQuery } from "@/modules/reports/engine";
-import { ReportActions } from "@/components/reports/report-actions";
 import { runExpenseSummary } from "@/modules/banking/reports";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import type { CellContext, Column } from "@/components/data-table/types";
-import type { ReportParams, ReportResult } from "@/modules/reports/types";
+import type { ReportParams } from "@/modules/reports/types";
 
 // ---------------------------------------------------------------------------
 // ONE page that renders any report in the registry.
@@ -34,25 +37,18 @@ import type { ReportParams, ReportResult } from "@/modules/reports/types";
 // the 31st, another to the last 30 days, and a third quietly counting drafts.
 //
 // The report supplies its numbers and its columns. Everything else on the
-// screen — the period picker, the dimension selector, the comparison, the
-// caveat, the totals row, the drill-down — is the same code for every report,
-// so a new report cannot get any of them subtly wrong.
+// screen — the bar, the cards, the tabs, the filters, the table with its search,
+// columns and export, the drill-down — is the same code for every report, so a
+// new report cannot get any of them subtly wrong.
+//
+// Top to bottom it reads in the order a reader asks: which period, how much,
+// broken down how, and then the rows.
 // ---------------------------------------------------------------------------
 
 type RouteProps = {
   params: Promise<{ key: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
-
-/** Next hands searchParams as a record; the engine speaks URLSearchParams. */
-function toSearch(raw: Record<string, string | string[] | undefined>): URLSearchParams {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(raw)) {
-    if (value === undefined) continue;
-    for (const entry of Array.isArray(value) ? value : [value]) search.append(key, entry);
-  }
-  return search;
-}
 
 export default async function ReportPage({ params: route, searchParams }: RouteProps) {
   const { key } = await route;
@@ -68,28 +64,16 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
 
   const locale = await getLocale();
   const dict = await getDictionary(locale);
-  const settings = await getSettings();
+  const raw = await searchParams;
 
-  const parsed = parseReportParams(
-    report,
-    toSearch(await searchParams),
-    {
-      fiscalYearStartMonth: settings.fiscalYearStartMonth,
-      timezone: settings.timezone,
-      baseCurrency: settings.baseCurrency,
-    },
-    new Date(),
-  );
-
-  const result: ReportResult<unknown> = await report.run(parsed);
+  // URL → parameters (with filter options from the period's data) → numbers.
+  // The export and the print sheet take this same path.
+  const { params: parsed, filters } = await resolveReport(report, toSearch(raw));
+  const result = await runReport(report, parsed);
   const ctx: CellContext = { locale, calendar: await getCalendar() };
 
-  // A comparison adds one change column per measure the report already declares
-  // as headline — so a new measure cannot appear on the chart and go missing
-  // from the comparison.
   // The drill-down lives on the row itself: its first cell links into the
-  // existing list with the filters applied. It used to be a "Details:" row of
-  // chips under the table, for the first ten rows only.
+  // existing list with the filters applied, or straight to the invoice.
   const own = report.columns(parsed);
   const drill = report.drillTo
     ? (row: unknown) => report.drillTo!(row, parsed as ReportParams<unknown>)
@@ -112,22 +96,28 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
           },
         }
       : lead;
+  // Every column with a plain value can be sorted — it sorts by that value.
+  const sortable = (column: Column<unknown>): Column<unknown> =>
+    column.exportValue ? { ...column, sortable: true } : column;
   const columns: Column<unknown>[] = [
-    ...(linkedLead ? [linkedLead, ...rest] : []),
+    ...(linkedLead ? [linkedLead, ...rest] : []).map(sortable),
+    // A comparison adds one change column per headline measure, from the same
+    // declaration the chart reads — a measure cannot be on one and not the other.
     ...(result.previous
-      ? comparisonColumns(
-          report,
-          parsed as ReportParams<Record<string, unknown>>,
-          result.previous.rows,
-        )
+      ? comparisonColumns(report, parsed as ReportParams<Record<string, unknown>>, result.previous.rows)
       : []),
   ];
 
+  const table = parseReportTable(raw, columns);
+  const sorted = sortReportRows(result.rows, columns, table.sort);
+  const start = (table.page - 1) * table.pageSize;
+
   // Expenses beside margin, when the report is the margin one and the viewer
-  // may see expenses at all. Guarded rather than assumed: this is the one place
-  // the reports module reads a second module's figures onto the same screen.
+  // may see expenses at all — as two more cards, not a box at the bottom.
   const expenses =
-    report.key === "sales-margin" && can(await getCurrentUser(), "expenses:manage")
+    report.key === "sales-margin" &&
+    (parsed.extra as { direction?: string }).direction !== "purchase" &&
+    can(await getCurrentUser(), "expenses:manage")
       ? await runExpenseSummary(parsed.period)
       : null;
 
@@ -137,31 +127,57 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
     result.rows,
     locale,
   );
+  const help = report.help?.(parsed) ?? null;
+  const query = reportQuery(report, parsed).toString();
+  const grain = report.dimensions?.some((d) => d.key === "time") && parsed.dimension?.key === "time"
+    ? (parsed.extra as { grain?: string }).grain ?? "auto"
+    : null;
 
   return (
     <Page width="full">
       <PageHeader
         title={report.title[locale]}
-        subtitle={`${report.description[locale]} · ${parsed.period.label[locale]}`}
+        subtitle={[
+          report.compare ? parsed.period.label[locale] : null,
+          result.meta.baseCurrency,
+          dict.reports.rowsShown.replace("{count}", String(result.meta.rowCount)),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        badge={
+          help ? (
+            <InfoTooltip label={help[0][locale]} tone="help">
+              {help.map((paragraph, index) => (
+                <p key={index} className={index === 0 ? "font-medium" : undefined}>
+                  {paragraph[locale]}
+                </p>
+              ))}
+            </InfoTooltip>
+          ) : undefined
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <SavedViewsMenu reportKey={report.key} views={await listSavedViews(report.key)} currentQuery={query} />
+            <Link
+              href={`/reports/${report.key}/print${query ? `?${query}` : ""}`}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              <Printer aria-hidden />
+              {dict.invoices.print.print}
+            </Link>
+          </div>
+        }
       />
 
-      <ReportActions reportKey={report.key} query={reportQuery(report, parsed).toString()} locale={locale} />
+      <ParameterBar report={report} params={parsed as ReportParams<Record<string, unknown>>} locale={locale} />
 
-      <SavedViewsBar
-        reportKey={report.key}
-        views={await listSavedViews(report.key)}
-        // The CANONICAL spelling of the current state, not the raw address
-        // bar: two links to the same view that spell themselves differently
-        // would save as two views, which is exactly the signal this list
-        // exists to carry.
-        currentQuery={reportQuery(report, parsed).toString()}
-        locale={locale}
-      />
-
-      <ParameterBar
+      <ReportCards
         report={report}
         params={parsed as ReportParams<Record<string, unknown>>}
-        locale={locale}
+        columns={columns}
+        result={result}
+        expenses={expenses}
+        ctx={ctx}
       />
 
       <CoverageNote coverage={result.meta.coverage} locale={locale} />
@@ -172,32 +188,10 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
         locale={locale}
       />
 
-      {/* The period's totals, read before the chart — the figure most people
-          open a report for sat on the last line of the table. Only the
-          report's own measures; the comparison's change columns stay below. */}
-      {result.totals != null && (
-        <SummaryStrip>
-          {rest
-            .filter((column) => column.align === "end")
-            .slice(0, 4)
-            .map((column) => (
-              <SummaryItem
-                key={column.id}
-                label={column.header[locale]}
-                value={column.cell(result.totals, ctx)}
-              />
-            ))}
-        </SummaryStrip>
-      )}
+      <ReportTabs report={report} params={parsed as ReportParams<Record<string, unknown>>} locale={locale} />
 
       {result.asides?.map((aside) => (
-        <Aside
-          key={aside.label.en}
-          label={aside.label[locale]}
-          columns={columns}
-          row={aside.row}
-          ctx={ctx}
-        />
+        <Aside key={aside.label.en} label={aside.label[locale]} columns={columns} row={aside.row} ctx={ctx} />
       ))}
 
       {chart.kind !== "none" && (
@@ -212,43 +206,46 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
         />
       )}
 
-      <StaticTable
+      <DataTable
         columns={columns}
-        rows={result.rows}
+        rows={sorted.slice(start, start + table.pageSize)}
+        total={sorted.length}
+        page={table.page}
+        pageSize={table.pageSize}
+        pageSizeOptions={[...REPORT_PAGE_SIZES]}
+        sort={table.sort}
+        searchValue={parsed.q}
         getRowId={(row) => report.rowId?.(row) ?? String(row)}
-        emptyLabel={dict.reports.empty_rows}
-        footer={
-          result.totals ? (
-            <tr>
-              {columns.map((column, index) => (
-                <StaticTableFootCell key={column.id} align={column.align} emphasis>
-                  {index === 0 ? dict.reports.totals : column.cell(result.totals, ctx)}
-                </StaticTableFootCell>
-              ))}
-            </tr>
-          ) : null
+        filters={filters}
+        export={{ resource: `report-${report.key}` }}
+        toolbar={
+          grain ? (
+            <GrainSwitch
+              report={report}
+              params={parsed as ReportParams<Record<string, unknown>>}
+              grain={grain}
+              locale={locale}
+            />
+          ) : undefined
+        }
+        totals={
+          result.totals != null
+            ? Object.fromEntries(
+                columns.map((column, index) => [
+                  column.id,
+                  index === 0 ? dict.reports.totals : column.cell(result.totals, ctx),
+                ]),
+              )
+            : undefined
         }
       />
-
-      {expenses && (
-        <ExpensePanel
-          summary={expenses}
-          marginBase={marginOf(result)}
-          locale={locale}
-        />
-      )}
-
     </Page>
   );
 }
 
 /**
- * A row shown beside the table rather than inside it.
- *
- * Counter sales are the case this exists for: one shared walk-in customer
- * carrying the whole till, which ranked among named customers sits on top of
- * every one of them and makes the ranking — the only reason to group by party —
- * useless. It is a real number, so it stays visible and stays in the total.
+ * A row shown beside the table rather than inside it, for a report that
+ * declares one. (Sales & margin's counter customer is now a marked table row.)
  */
 function Aside({
   label,
@@ -276,16 +273,4 @@ function Aside({
       </dl>
     </div>
   );
-}
-
-/**
- * The period's gross margin, off the totals row.
- *
- * Null when the report could not compute one — which the expense panel then
- * refuses to net against, rather than subtracting expenses from an unknown and
- * printing the result as if it meant something.
- */
-function marginOf(result: ReportResult<unknown>): string | null {
-  const totals = result.totals as { marginBase?: string | null } | null | undefined;
-  return totals?.marginBase ?? null;
 }

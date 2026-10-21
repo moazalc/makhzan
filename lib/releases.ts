@@ -35,6 +35,203 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-10-21-reports-and-payments",
+    version: "1.0.2",
+    date: "2026-10-21",
+    title: {
+      en: "Clearer reports, bank references, and faster orders",
+      ar: "تقارير أوضح، مراجع المصرف، وطلبات أسرع",
+    },
+    items: [
+      {
+        kind: "new",
+        text: {
+          en: "Sales & margin opens on each invoice with its own profit. Returns show as their own rows.",
+          ar: "تقرير المبيعات والهامش يبدأ بكل فاتورة وربحها. المرتجعات تظهر كصفوف مستقلة.",
+        },
+        href: "/reports/sales-margin",
+        permission: "reports:sales",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Reports have a new layout: period menu, figures first, tabs (Invoices, Customers, Products, Brands, Over time) and a full table with search, filters, columns and export.",
+          ar: "للتقارير شكل جديد: قائمة للفترة، الأرقام أولًا، تبويبات (الفواتير، العملاء، الأصناف، الشركات، عبر الزمن) وجدول كامل بالبحث والفلاتر والأعمدة والتصدير.",
+        },
+        href: "/reports/sales-margin",
+        permission: "reports:sales",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Filter sales & margin by customer, product, brand, car, payment status, or counter sales only.",
+          ar: "فلترة المبيعات والهامش حسب العميل أو الصنف أو الشركة أو السيارة أو حالة الدفع أو مبيعات الكاونتر فقط.",
+        },
+        href: "/reports/sales-margin",
+        permission: "reports:sales",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Report periods now include today, yesterday, this week, last week and last 7 days. Choose the first day of the week in Settings (Sunday by default).",
+          ar: "فترات التقارير تشمل الآن اليوم، أمس، هذا الأسبوع، الأسبوع الماضي، آخر 7 أيام. اختر أول يوم في الأسبوع من الإعدادات (الأحد افتراضيًا).",
+        },
+        href: "/reports/sales-margin",
+        permission: "reports:sales",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Every payment form has a Bank ref / SWIFT field and a place for the bank slip. The bank account page shows a paperclip to open it.",
+          ar: "كل نموذج دفع فيه حقل مرجع المصرف / SWIFT ومكان لإيصال المصرف. صفحة الحساب المصرفي تُظهر مشبكًا لفتحه.",
+        },
+        href: "/banking",
+        permission: "banking:read",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Invoices have a fourth card that opens the payment voucher in one click.",
+          ar: "للفاتورة بطاقة رابعة تفتح سند الدفع بنقرة واحدة.",
+        },
+        href: "/invoices",
+        permission: "invoices:read",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "New orders and counter sales show the potential profit and margin under the total, and so does the order page.",
+          ar: "الطلبات الجديدة والبيع النقدي تعرض الربح المتوقع والهامش تحت الإجمالي، وكذلك صفحة الطلب.",
+        },
+        href: "/invoices/orders/new",
+        permission: "invoices:create",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Customers and vendors are picked by typing their code or name, on orders, payments, settlements and loans.",
+          ar: "اختيار العميل أو المورد بكتابة رمزه أو اسمه، في الطلبات والدفعات والتسويات والقروض.",
+        },
+        href: "/invoices/orders/new",
+        permission: "invoices:create",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Tables: show or hide columns, export only what you see, and a totals row. Long filter lists have a search box.",
+          ar: "الجداول: إظهار وإخفاء الأعمدة، تصدير ما تراه فقط، وصف للإجماليات. قوائم الفلاتر الطويلة فيها خانة بحث.",
+        },
+        href: "/invoices",
+        permission: "invoices:read",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Invoices list: a \"Paid to\" column with voucher buttons, filters by account and returns, and a counter-sales button.",
+          ar: "قائمة الفواتير: عمود \"دُفع إلى\" مع أزرار السندات، فلاتر حسب الحساب والمرتجعات، وزر لمبيعات الكاونتر.",
+        },
+        href: "/invoices",
+        permission: "invoices:read",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Invoice and order items show OEM and alternative numbers, with filters, sorting, totals and export.",
+          ar: "بنود الفواتير والطلبات تعرض رقم OEM والرقم البديل، مع الفلاتر والترتيب والإجماليات والتصدير.",
+        },
+        href: "/invoices",
+        permission: "invoices:read",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Products: filter and sort by available stock.",
+          ar: "الأصناف: فلترة وترتيب حسب الكمية المتاحة.",
+        },
+        href: "/products",
+        permission: "products:read",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Bank account page: filters and money in / out totals. Export follows the filters.",
+          ar: "صفحة الحساب المصرفي: فلاتر وإجمالي الداخل والخارج. التصدير يتبع الفلاتر.",
+        },
+        href: "/banking",
+        permission: "banking:read",
+      },
+      {
+        kind: "improved",
+        text: {
+          en: "The new order page works on phones and smaller screens: no more sideways scrolling.",
+          ar: "صفحة الطلب الجديد تعمل على الهاتف والشاشات الصغيرة بدون تمرير جانبي.",
+        },
+        href: "/invoices/orders/new",
+        permission: "invoices:create",
+      },
+      {
+        kind: "improved",
+        text: {
+          en: "Profit counts from the day the invoice is issued, even before it is paid, and returns take it back.",
+          ar: "الربح يُحتسب من يوم إصدار الفاتورة حتى قبل الدفع، والمرتجعات تخصمه.",
+        },
+        href: "/reports/sales-margin",
+        permission: "reports:sales",
+      },
+      {
+        kind: "fixed",
+        text: {
+          en: "Transfers: the from / to accounts no longer reset after an error.",
+          ar: "التحويلات: حسابا \"من\" و\"إلى\" لم يعودا يُمسحان بعد الخطأ.",
+        },
+        href: "/banking/transfers",
+        permission: "banking:read",
+      },
+      {
+        kind: "fixed",
+        text: {
+          en: "The page of a party that is both customer and vendor no longer crashes.",
+          ar: "صفحة الجهة التي هي عميل ومورد معًا لم تعد تتعطل.",
+        },
+        href: "/third-parties",
+        permission: "third-parties:read",
+      },
+      {
+        kind: "fixed",
+        text: {
+          en: "Payment screens showed USD payments in LYD.",
+          ar: "شاشات الدفع كانت تعرض دفعات الدولار بالدينار.",
+        },
+        permission: "invoices:read",
+      },
+      {
+        kind: "fixed",
+        text: {
+          en: "Some products showed \"1\" as their Arabic name.",
+          ar: "بعض الأصناف كانت تظهر باسم عربي \"1\".",
+        },
+        href: "/products",
+        permission: "products:read",
+      },
+      {
+        kind: "fixed",
+        text: {
+          en: "Tall dialogs (like paying landed costs) no longer run off the screen.",
+          ar: "النوافذ الطويلة (مثل دفع تكاليف الاستيراد) لم تعد تخرج عن الشاشة.",
+        },
+      },
+      {
+        kind: "fixed",
+        text: {
+          en: "Warehouse stock export now respects the Low / Out of stock button.",
+          ar: "تصدير مخزون المخزن يحترم الآن زر \"منخفض / نافد\".",
+        },
+        href: "/products/warehouses",
+        permission: "products:read",
+      },
+    ],
+  },
+  {
     id: "2026-09-22-redesign",
     version: "1.0.1",
     date: "2026-09-22",

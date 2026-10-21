@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ParameterBar } from "@/components/reports/parameter-bar";
+import { CustomRange, ParameterBar, periodGroups } from "@/components/reports/parameter-bar";
+import { ReportTabs } from "@/components/reports/report-tabs";
 import { CoverageNote } from "@/components/reports/coverage-note";
 import { comparisonColumns } from "@/components/reports/comparison-columns";
 import { chartDataFor } from "@/modules/reports/chart-data";
@@ -32,6 +33,7 @@ import type { ReportParams } from "@/modules/reports/types";
 const SETTINGS: ReportSettings = {
   fiscalYearStartMonth: 1,
   timezone: "Africa/Tripoli",
+  weekStartDay: 0,
   baseCurrency: "LYD",
 };
 const NOW = new Date("2026-09-15T09:00:00.000Z");
@@ -45,22 +47,32 @@ const render = async (node: Promise<React.ReactNode> | React.ReactNode) =>
   renderToStaticMarkup((await node) as React.ReactElement);
 
 describe("the parameter bar", () => {
-  it("renders every period preset as a link that carries the state", async () => {
-    const html = await render(
-      ParameterBar({
-        report,
-        locale: "en",
-        params: paramsFor("by=product") as ReportParams<Record<string, unknown>>,
-      }),
+  const groups = async (query: string) =>
+    periodGroups(
+      report,
+      paramsFor(query) as ReportParams<Record<string, unknown>>,
+      (await getDictionary("en")).reports.period,
     );
 
-    // Switching period keeps the dimension the reader chose. Losing it is the
+  it("offers every period preset as a link that carries the state", async () => {
+    const hrefs = (await groups("by=product")).flatMap((g) => g.items.map((i) => i.href));
+
+    // Switching period keeps the view the reader chose. Losing it is the
     // classic parameter-bar bug: every control resets every other control.
-    expect(html).toContain('href="/reports/sales-margin?period=last-month&amp;by=product"');
-    expect(html).toContain('href="/reports/sales-margin?period=this-year&amp;by=product"');
+    expect(hrefs).toContain("/reports/sales-margin?period=last-month&by=product");
+    expect(hrefs).toContain("/reports/sales-margin?period=today&by=product");
+    expect(hrefs).toContain("/reports/sales-margin?period=this-week&by=product");
     // this-month is the default, so it is a bare link rather than one carrying
     // a redundant parameter.
-    expect(html).toContain('href="/reports/sales-margin?by=product"');
+    expect(hrefs).toContain("/reports/sales-margin?by=product");
+  });
+
+  it("groups the presets into days, weeks, and months & years", async () => {
+    const g = await groups("");
+    expect(g.map((group) => group.label)).toEqual(["Days", "Weeks", "Months & years"]);
+    expect(g.flatMap((group) => group.items).filter((i) => i.active).map((i) => i.label)).toEqual([
+      "This month",
+    ]);
   });
 
   it("marks the active choice for a screen reader, not only with a colour", async () => {
@@ -68,52 +80,59 @@ describe("the parameter bar", () => {
       ParameterBar({
         report,
         locale: "en",
-        params: paramsFor("period=last-month") as ReportParams<Record<string, unknown>>,
+        params: paramsFor("direction=purchase") as ReportParams<Record<string, unknown>>,
       }),
     );
-    expect(html).toMatch(/aria-current="true"[^>]*>Last month|Last month<\/a>/);
-    expect(html).toContain('aria-current="true"');
+    expect(html).toMatch(/aria-current="true"[^>]*>Purchases</);
   });
 
-  it("offers every dimension the report declares", async () => {
-    const html = await render(
-      ParameterBar({
+  it("offers every view the report declares, as tabs", async () => {
+    const html = renderToStaticMarkup(
+      ReportTabs({
         report,
         locale: "en",
-        params: paramsFor("") as ReportParams<Record<string, unknown>>,
+        params: paramsFor("by=party") as ReportParams<Record<string, unknown>>,
       }),
     );
     for (const dimension of report.dimensions ?? []) {
       expect(html).toContain(`by=${dimension.key}`);
     }
+    expect(html).toMatch(/aria-current="page"[^>]*>Customers</);
+  });
+
+  it("names the party tab for the side it is on", () => {
+    const html = renderToStaticMarkup(
+      ReportTabs({
+        report,
+        locale: "en",
+        params: paramsFor("direction=purchase") as ReportParams<Record<string, unknown>>,
+      }),
+    );
+    expect(html).toContain(">Vendors<");
   });
 
   it("carries the other parameters through the custom-range form", async () => {
-    // Applying a date range must not silently reset the dimension or the
+    // Applying a date range must not silently reset the view or the
     // comparison the reader had set.
-    const html = await render(
-      ParameterBar({
+    const html = renderToStaticMarkup(
+      CustomRange({
         report,
-        locale: "en",
-        params: paramsFor("by=month&compare=previous-year") as ReportParams<
-          Record<string, unknown>
-        >,
+        params: paramsFor("by=product&compare=previous-year") as ReportParams<Record<string, unknown>>,
+        t: (await getDictionary("en")).reports.period,
       }),
     );
-    expect(html).toContain('<input type="hidden" name="by" value="month"/>');
+    expect(html).toContain('<input type="hidden" name="by" value="product"/>');
     expect(html).toContain('<input type="hidden" name="compare" value="previous-year"/>');
   });
 
   it("shows the custom range's INCLUSIVE end date in the field", async () => {
     // The stored bound is exclusive. Showing 1 April for a March report is how
     // a reader concludes the report double-counts its own boundary.
-    const html = await render(
-      ParameterBar({
+    const html = renderToStaticMarkup(
+      CustomRange({
         report,
-        locale: "en",
-        params: paramsFor("period=custom&from=2026-03-01&to=2026-03-31") as ReportParams<
-          Record<string, unknown>
-        >,
+        params: paramsFor("period=custom&from=2026-03-01&to=2026-03-31") as ReportParams<Record<string, unknown>>,
+        t: (await getDictionary("en")).reports.period,
       }),
     );
     expect(html).toContain('value="2026-03-31"');
@@ -153,6 +172,7 @@ describe("chartDataFor", () => {
     id,
     label: id,
     revenueBase: revenue,
+    costedRevenueBase: revenue,
     cogsBase: margin === null ? null : "1",
     marginBase: margin,
     marginPct: null,
@@ -161,7 +181,7 @@ describe("chartDataFor", () => {
     uncostedLines: 0,
   });
 
-  const params = () => paramsFor("") as ReportParams<Record<string, unknown>>;
+  const params = () => paramsFor("by=party") as ReportParams<Record<string, unknown>>;
 
   it("takes its shape from the dimension, never from the reader", () => {
     // party is a ranking (grouped bar); month is a series (line); brand is a
@@ -206,6 +226,7 @@ describe("comparison columns", () => {
     id,
     label: id,
     revenueBase: revenue,
+    costedRevenueBase: revenue,
     cogsBase: margin === null ? null : "1",
     marginBase: margin,
     marginPct: null,
@@ -217,7 +238,7 @@ describe("comparison columns", () => {
   const build = (previous: SalesMarginRow[]) =>
     comparisonColumns(
       report,
-      paramsFor("compare=previous-period") as ReportParams<Record<string, unknown>>,
+      paramsFor("by=party&compare=previous-period") as ReportParams<Record<string, unknown>>,
       previous,
     );
 
@@ -256,6 +277,7 @@ describe("sales & margin columns", () => {
     id: "p1",
     label: "Ahmed",
     revenueBase: "1000",
+    costedRevenueBase: "1000",
     cogsBase: "600",
     marginBase: "400",
     marginPct: "40",
@@ -271,7 +293,7 @@ describe("sales & margin columns", () => {
     );
 
   it("renders an unknown cost as a dash, never as a zero", async () => {
-    const params = paramsFor("") as unknown as ReportParams<SalesMarginExtra>;
+    const params = paramsFor("by=party") as unknown as ReportParams<SalesMarginExtra>;
     const rendered = cells(params, row({ cogsBase: null, marginBase: null, marginPct: null }));
 
     // A zero here is a 100% margin on goods whose cost was never recorded —
@@ -288,15 +310,43 @@ describe("sales & margin columns", () => {
   it("drops the margin columns entirely on the purchase side", async () => {
     // You do not earn margin on a supplier, so the columns are absent rather
     // than present and full of dashes.
-    const params = paramsFor("direction=purchase") as unknown as ReportParams<SalesMarginExtra>;
+    const params = paramsFor("by=party&direction=purchase") as unknown as ReportParams<SalesMarginExtra>;
     const ids = salesMarginColumns(params, "LYD").map((c) => c.id);
     expect(ids).not.toContain("marginBase");
     expect(ids).not.toContain("cogsBase");
     expect(salesMarginColumns(params, "LYD")[1].header.en).toBe("Spend");
   });
 
-  it("gives every column an export value, so nothing is lost in the file", async () => {
+  it("opens on the by-invoice view: date and party columns, no document count", () => {
     const params = paramsFor("") as unknown as ReportParams<SalesMarginExtra>;
+    expect(params.dimension?.key).toBe("invoice");
+    const ids = salesMarginColumns(params, "LYD").map((c) => c.id);
+    expect(ids.slice(0, 3)).toEqual(["label", "date", "party"]);
+    expect(ids).not.toContain("documents");
+  });
+
+  it("names the invoice a return belongs to", () => {
+    const params = paramsFor("") as unknown as ReportParams<SalesMarginExtra>;
+    const ret = row({
+      label: "CN-2026-0003",
+      revenueBase: "-100",
+      document: { date: "2026-09-10", party: "Ali", isReturn: true, credits: "INV-2026-0040" },
+    });
+    const [label] = cells(params, ret);
+    expect(label).toContain("CN-2026-0003");
+    expect(label).toContain("Return of INV-2026-0040");
+    expect(salesMarginColumns(params, "LYD")[0].exportValue!(ret, { locale: "en", calendar: "gregorian" })).toBe("CN-2026-0003 → INV-2026-0040");
+  });
+
+  it("has no per-row comparison when rows are documents or dates", () => {
+    for (const by of ["invoice", "day", "week", "month"]) {
+      const params = paramsFor(`by=${by}&compare=previous-period`) as ReportParams<Record<string, unknown>>;
+      expect(comparisonColumns(report, params, [])).toEqual([]);
+    }
+  });
+
+  it("gives every column an export value, so nothing is lost in the file", async () => {
+    const params = paramsFor("by=party") as unknown as ReportParams<SalesMarginExtra>;
     for (const column of salesMarginColumns(params, "LYD")) {
       expect(column.exportValue).toBeTypeOf("function");
     }
@@ -308,6 +358,7 @@ describe("the printed report sheet", () => {
     id,
     label: id,
     revenueBase: revenue,
+    costedRevenueBase: revenue,
     cogsBase: margin === null ? null : "600",
     marginBase: margin,
     marginPct: margin === null ? null : "40",

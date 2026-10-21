@@ -144,6 +144,45 @@ describe("cash ledger", () => {
       expect((await balanceOf(created.id)).equals(dec(-25))).toBe(true);
     });
 
+    it("accepts money INTO an account that is below its floor", async () => {
+      // The floor stops money leaving; it must never stop money arriving. A
+      // deposit into an overdrawn account moves it TOWARDS the floor, and
+      // refusing it left the account stuck negative ("insufficient balance"
+      // on a transfer IN).
+      const created = await createAccount(account());
+      await prisma.$transaction((tx) =>
+        postTransaction(tx, {
+          accountId: created.id,
+          type: "OPENING",
+          amountDelta: dec(-591),
+          allowNegative: true,
+        }),
+      );
+
+      await prisma.$transaction((tx) =>
+        postTransaction(tx, { accountId: created.id, type: "ADJUSTMENT", amountDelta: dec(1) }),
+      );
+      expect((await balanceOf(created.id)).equals(dec(-590))).toBe(true);
+    });
+
+    it("still blocks taking MORE out of an account already below its floor", async () => {
+      const created = await createAccount(account());
+      await prisma.$transaction((tx) =>
+        postTransaction(tx, {
+          accountId: created.id,
+          type: "OPENING",
+          amountDelta: dec(-10),
+          allowNegative: true,
+        }),
+      );
+
+      await expect(
+        prisma.$transaction((tx) =>
+          postTransaction(tx, { accountId: created.id, type: "ADJUSTMENT", amountDelta: dec(-1) }),
+        ),
+      ).rejects.toThrow(BankError);
+    });
+
     it("rejects a movement against a non-existent account", async () => {
       await expect(
         prisma.$transaction((tx) =>
@@ -212,6 +251,16 @@ describe("cash ledger", () => {
       expect(await prisma.accountTransfer.count()).toBe(0);
       // Only the two OPENING rows survive — no orphaned TRANSFER_IN.
       expect(await prisma.accountTransaction.count()).toBe(2);
+    });
+
+    it("transfers into an overdrawn account", async () => {
+      const from = await createAccount(account({ openingBalance: "770" }));
+      const to = await createAccount(account({ openingBalance: "-591" }));
+
+      await createTransfer({ fromAccountId: from.id, toAccountId: to.id, fromAmount: "1" });
+
+      expect((await balanceOf(from.id)).equals(dec(769))).toBe(true);
+      expect((await balanceOf(to.id)).equals(dec(-590))).toBe(true);
     });
 
     it("refuses a transfer to the same account", async () => {

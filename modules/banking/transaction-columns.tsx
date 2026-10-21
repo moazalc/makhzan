@@ -36,27 +36,29 @@ export function transactionColumns({
       // The paperclip rides on the voucher number rather than taking a column
       // of its own: it qualifies THIS handle ("the paper for RV-0142 is on
       // file"), and a dedicated column would be empty on almost every row.
-      // It is an indicator, not a link — the files are one click away on the
-      // Documents tab, and a per-row link would need a page a transaction does
-      // not have.
+      // It opens the newest file (the bank slip) in a new tab; the rest are on
+      // the Documents tab.
       cell: (row, { locale }) => (
         <span className="flex items-center gap-1.5 whitespace-nowrap">
           <span className="font-mono text-xs text-muted-foreground">
             {row.ref ?? "—"}
           </span>
-          {row.documentCount > 0 && (
-            <span
-              className="inline-flex items-center gap-0.5 text-muted-foreground"
+          {row.documentCount > 0 && row.latestDocumentId && (
+            <a
+              href={`/api/files/${row.latestDocumentId}`}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex items-center gap-0.5 rounded text-muted-foreground hover:text-foreground"
               title={(locale === "ar" ? ar : en).thirdParties.statement.columns.documents.replace(
                 "{count}",
                 String(row.documentCount),
               )}
             >
-              <Paperclip className="size-3" />
+              <Paperclip className="size-3.5" />
               {row.documentCount > 1 && (
                 <span className="text-[10px] tabular-nums">{row.documentCount}</span>
               )}
-            </span>
+            </a>
           )}
         </span>
       ),

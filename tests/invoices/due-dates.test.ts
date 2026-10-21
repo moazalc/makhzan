@@ -132,7 +132,7 @@ describe("list views", () => {
     expect(rows.map((r) => r.id)).toEqual([late.id]);
 
     const counts = await countInvoiceViews({ type: "INVOICE" });
-    expect(counts).toEqual({ drafts: 1, unpaid: 3, late: 1, paid: 0 });
+    expect(counts).toEqual({ drafts: 1, unpaid: 3, late: 1, paid: 0, counter: 0 });
   });
 
   it("'to invoice' is a confirmed order with no invoice yet", async () => {

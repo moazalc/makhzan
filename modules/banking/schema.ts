@@ -79,6 +79,8 @@ export const transferInputSchema = z
     rate: rateOptional, // required by the service when currencies differ
     date: text.optional(),
     note: text.optional(),
+    /** The bank's reference (or SWIFT) for the transfer, on both legs. */
+    externalRef: text.optional(),
   })
   .superRefine((data, ctx) => {
     if (data.fromAccountId && data.fromAccountId === data.toAccountId) {
@@ -159,6 +161,7 @@ export const expensePaymentInputSchema = z.object({
   rate: rateOptional,
   date: text.optional(),
   note: text.optional(),
+  externalRef: text.optional(),
 });
 export type ExpensePaymentInput = z.infer<typeof expensePaymentInputSchema>;
 
@@ -284,6 +287,7 @@ export function transferFormToRaw(fd: FormData) {
     rate: str(fd, "rate"),
     date: str(fd, "date"),
     note: str(fd, "note"),
+    externalRef: str(fd, "externalRef"),
   };
 }
 
@@ -327,6 +331,7 @@ export function expensePaymentFormToRaw(fd: FormData) {
     rate: str(fd, "rate"),
     date: str(fd, "date"),
     note: str(fd, "note"),
+    externalRef: str(fd, "externalRef"),
   };
 }
 

@@ -255,6 +255,13 @@ export function VoucherDocument({
           <PadLine label={t.padVia} light>
             {dict.banking.txnType[voucher.type]}
           </PadLine>
+          {/* The bank's own number for the movement, so the voucher can be
+              matched to the bank's confirmation slip. */}
+          {voucher.externalRef && (
+            <PadLine label={dict.banking.manual.externalRef} light short>
+              <bdi className="font-mono">{voucher.externalRef}</bdi>
+            </PadLine>
+          )}
         </div>
 
         {/* What the cash settled. Allocations are DATA, not a form field, so

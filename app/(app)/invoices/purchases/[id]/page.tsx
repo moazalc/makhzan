@@ -42,7 +42,14 @@ import {
 } from "@/modules/invoices/queries";
 import { DataTable } from "@/components/data-table/data-table";
 import { parseListParams } from "@/lib/list-params";
-import { searchInvoiceLines } from "@/modules/invoices/line-search";
+import { parseFilters } from "@/components/data-table/parse-filters";
+import {
+  PURCHASE_LINE_SORTABLE,
+  filterInvoiceLines,
+  invoiceLineFilters,
+  invoiceLineTotals,
+  sortInvoiceLines,
+} from "@/modules/invoices/line-list";
 import { purchaseLineColumns } from "@/modules/invoices/purchase-line-columns";
 import { PayLandedCostDialog } from "@/modules/invoices/components/pay-landed-cost-dialog";
 import { VendorInvoiceValidateDialog } from "@/modules/invoices/components/vendor-invoice-validate-dialog";
@@ -64,6 +71,8 @@ import { Banner } from "@/components/ui/banner";
 import { StaticTable } from "@/components/data-table/static-table";
 import { invoiceLandedCostColumns } from "@/modules/invoices/landed-cost-columns";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
+import { VoucherSummary } from "@/modules/invoices/components/voucher-summary";
+import { documentVouchers } from "@/modules/invoices/vouchers";
 import { paymentDocTone } from "@/modules/invoices/status-tone";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -107,8 +116,23 @@ export default async function VendorInvoiceDetailPage({
   // scrolled — the whole document (figures, import costs, payments) should sit
   // in one screen, and twenty 52px rows on their own overflow it. A pager
   // button is also a far better instrument here than a scrollbar.
-  const listParams = parseListParams(sp, { sortable: [], pageSizeOptions: LINE_PAGE_SIZES });
-  const filteredLines = searchInvoiceLines(invoice.lines, listParams.q);
+  // Search, brand/car filters, sort and totals — the same in-memory list the
+  // sales invoice's products tab uses (modules/invoices/line-list.ts).
+  const listParams = parseListParams(sp, {
+    sortable: PURCHASE_LINE_SORTABLE,
+    pageSizeOptions: LINE_PAGE_SIZES,
+  });
+  const lineFilterDefs = invoiceLineFilters(invoice.lines);
+  const lineFilters = parseFilters(sp, lineFilterDefs);
+  const filteredLines = sortInvoiceLines(
+    filterInvoiceLines(invoice.lines, {
+      q: listParams.q,
+      brand: lineFilters.brand.values,
+      car: lineFilters.car.values,
+    }),
+    listParams.sort,
+  );
+  const lineTotals = invoiceLineTotals(filteredLines);
   const lineStart = (listParams.page - 1) * listParams.pageSize;
   const pageLines = filteredLines.slice(lineStart, lineStart + listParams.pageSize);
 
@@ -218,6 +242,7 @@ export default async function VendorInvoiceDetailPage({
   // freight bill routinely gets paid out of the dinar account, at a rate typed
   // into the dialog.
   const landed = !isCreditNote ? await getInvoiceLandedCosts(invoice.id) : null;
+  const landedRate = landed ? Number(landed.rate) : 1;
   const canAddLanded = canUpdate && !isDraft && invoice.status !== "CANCELLED" && !!landed && !landed.locked;
   const landedAccounts =
     canUpdate && landed && landed.rows.some((r) => Number(r.remaining) > 0)
@@ -667,6 +692,7 @@ export default async function VendorInvoiceDetailPage({
             />
           </>
         )}
+        <VoucherSummary vouchers={documentVouchers({ allocations: invoice.allocations, refunds })} />
         {/* The multiplier earns a place next to the money because it, not the
             landed total, is what actually reaches Product.costPriceBase. The
             total is in BASE currency while the totals above are in the
@@ -753,15 +779,30 @@ export default async function VendorInvoiceDetailPage({
 
       {tab === "lines" && (
         <DataTable
-          columns={purchaseLineColumns(view, landed ? Number(landed.rate) : 1)}
+          columns={purchaseLineColumns(view, landedRate)}
           rows={pageLines}
           total={filteredLines.length}
           page={listParams.page}
           pageSize={listParams.pageSize}
           pageSizeOptions={[...LINE_PAGE_SIZES]}
-          sort={null}
+          sort={listParams.sort}
           searchValue={listParams.q}
           getRowId={(l) => l.id}
+          filters={lineFilterDefs}
+          export={{ resource: "purchase-invoice-lines", params: { invoiceId: invoice.id } }}
+          totals={{
+            qty: <span className="tabular-nums">{Number(lineTotals.qty.toString())}</span>,
+            totalCost: (
+              <span className="tabular-nums">
+                {formatMoney(view.m(lineTotals.subtotal), view.currency, locale)}
+              </span>
+            ),
+            totalCostMult: (
+              <span className="tabular-nums">
+                {formatMoney(view.m(Number(lineTotals.subtotal.toString()) * landedRate), view.currency, locale)}
+              </span>
+            ),
+          }}
         />
       )}
 

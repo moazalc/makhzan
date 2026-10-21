@@ -28,6 +28,9 @@ model AppSettings {
   // silently reclassifies every sale near a month boundary. An IANA name, so
   // it carries its own DST history — a fixed "+02:00" offset would not.
   timezone               String   @default("Africa/Tripoli")
+  // The day a week begins on, 0 = Sunday … 6 = Saturday. Drives the "this
+  // week" / "last week" report periods and the weekly grouping.
+  weekStartDay           Int      @default(0)
   defaultTaxRate         Decimal  @default(0) @db.Decimal(6, 3)
   // Fallback pricing policy for products that carry none of their own. Same
   // relationship defaultTaxRate has to Product.taxRate: a starting point, not

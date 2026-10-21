@@ -1,7 +1,10 @@
 import type {
   FilterDef,
   FilterOption,
+  ParsedFilters,
 } from "@/components/data-table/filter-types";
+import { selectedValues } from "@/components/data-table/parse-filters";
+import { accountOptionLabel } from "@/modules/banking/colors";
 
 // Filter chips for the invoice-module lists. Option labels mirror the status
 // dictionaries (kept in sync by hand, like column headers) so a chip reads the
@@ -122,3 +125,43 @@ export const productInvoiceFilters: FilterDef[] = [
   { id: "status", type: "multi-select", label: statusLabel, options: invoiceStatusOptions },
   dateFilter,
 ];
+
+// --- The sales invoice list's extra filters (2026-10-21) -----------------------
+
+/** "Paid to account" and "Returns". The account options are every bank account. */
+export function saleInvoiceExtraFilters(
+  accounts: { id: string; name: string; currency: string; color: string | null }[],
+): FilterDef[] {
+  return [
+    {
+      id: "account",
+      type: "multi-select",
+      label: { en: "Paid to account", ar: "مدفوعة إلى حساب" },
+      options: accounts.map((a) => {
+        const label = accountOptionLabel(a);
+        return { value: a.id, label: { en: label, ar: label } };
+      }),
+    },
+    {
+      id: "returns",
+      type: "select",
+      label: { en: "Returns", ar: "المرتجعات" },
+      options: [
+        { value: "with", label: { en: "With returns", ar: "بها مرتجعات" } },
+        { value: "without", label: { en: "Without returns", ar: "بدون مرتجعات" } },
+      ],
+    },
+  ];
+}
+
+/** The extra filters as `getInvoices` arguments — shared by the page and its export. */
+export function saleInvoiceExtraParams(filters: ParsedFilters): {
+  accountIds?: string[];
+  returns?: "with" | "without";
+} {
+  const returns = filters.returns?.values[0];
+  return {
+    accountIds: selectedValues<string>(filters.account),
+    returns: returns === "with" || returns === "without" ? returns : undefined,
+  };
+}

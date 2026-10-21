@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
+import { PartySelect } from "@/components/ui/party-select";
 import { CurrencySelect } from "@/components/ui/currency-select";
 import { cn } from "@/lib/utils";
 import { createLoanAction, type FormState } from "../actions";
@@ -35,6 +36,7 @@ export function LoanForm({
     {},
   );
   const [currency, setCurrency] = useState("LYD");
+  const [counterpartyId, setCounterpartyId] = useState("");
 
   // Only accounts in the chosen currency can carry the cash leg.
   const cashAccounts = accounts.filter((a) => a.currency === currency);
@@ -53,16 +55,14 @@ export function LoanForm({
       <FormGrid>
         <div className="space-y-2">
           <Label htmlFor="counterpartyId">{t.loan.counterparty}</Label>
-          <Select id="counterpartyId" name="counterpartyId" defaultValue="">
-            <option value="" disabled>
-              —
-            </option>
-            {counterparties.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.code} · {c.name}
-              </option>
-            ))}
-          </Select>
+          <PartySelect
+            id="counterpartyId"
+            name="counterpartyId"
+            value={counterpartyId}
+            onChange={setCounterpartyId}
+            options={counterparties}
+            invalid={Boolean(err("counterpartyId"))}
+          />
           {err("counterpartyId") && (
             <p className="text-sm text-destructive">{err("counterpartyId")}</p>
           )}

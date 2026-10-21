@@ -3,7 +3,11 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { getSettings } from "@/modules/settings/service";
+import en from "@/lib/i18n/dictionaries/en";
+import ar from "@/lib/i18n/dictionaries/ar";
 import type { ReportParams, ReportResult } from "@/modules/reports/types";
+import type { FilterDef, ParsedFilters } from "@/components/data-table/filter-types";
+import { resolveGrain, type ConcreteGrain, type Grain } from "@/modules/reports/time-grain";
 
 // ---------------------------------------------------------------------------
 // Sales and margin.
@@ -22,10 +26,16 @@ import type { ReportParams, ReportResult } from "@/modules/reports/types";
 //
 //   R3  A cost that is not known is NOT zero. Coercing it renders as 100%
 //       margin, which is the single most dangerous number this module could
-//       print. Unknown cost leaves the margin blank and increments `uncosted`.
+//       print. An uncosted line keeps its revenue but is left out of margin,
+//       which is then measured on the lines whose cost IS known; `uncosted`
+//       says how many were left out. Only a row with no costed line at all
+//       has a blank margin.
 //
-//   R4  Margin is measured on DELIVERY. Goods that have not left have no cost
-//       of sale, so an undelivered invoice is revenue-to-come, not margin.
+//   R4  Profit counts from the day the invoice is ISSUED (client decision,
+//       2026-10-21). Until the goods leave, the cost is the product's cost
+//       frozen on the line at validation; once delivered, the delivery line's
+//       own frozen cost replaces it. A credit note reverses cost only for goods
+//       that came back to stock — goods that did not are still a cost.
 //
 //   R1  Every measure is base currency. Revenue is net of tax: tax is collected
 //       for the state, not earned.
@@ -37,18 +47,35 @@ export type SalesMarginRow = {
   label: string;
   /** Base, net of tax and net of credit notes. */
   revenueBase: string;
-  /** Base. Null when any line behind this row has no known cost (R3). */
+  /** Base. Cost of the costed lines only; null when no line has a known cost (R3). */
   cogsBase: string | null;
+  /** Revenue of the costed lines minus their cost. */
   marginBase: string | null;
-  /** Margin as a percentage of revenue, or null alongside a null cost. */
+  /** Margin as a percentage of the COSTED revenue, or null alongside a null cost. */
   marginPct: string | null;
+  /** Base. The part of `revenueBase` whose cost is known — what margin is measured on. */
+  costedRevenueBase: string;
   quantity: string;
   documents: number;
   /** Lines behind this row whose cost is not known. Drives the row's caveat. */
   uncostedLines: number;
+  /** The "by invoice" grouping only: the document the row IS. */
+  document?: SalesMarginDocument;
+  /** By customer: this row is the walk-in party — the till, not a customer. */
+  counter?: boolean;
 };
 
-export type SalesMarginExtra = { direction: "sale" | "purchase" };
+export type SalesMarginDocument = {
+  /** yyyy-mm-dd, in the business timezone. */
+  date: string;
+  party: string;
+  /** A credit note — its row is negative, dated on the day of the return. */
+  isReturn: boolean;
+  /** The number of the invoice a credit note returns against. */
+  credits: string | null;
+};
+
+export type SalesMarginExtra = { direction: "sale" | "purchase"; grain?: Grain };
 
 /**
  * The dimensions this report can be sliced by, as SQL.
@@ -66,12 +93,18 @@ export type SalesMarginExtra = { direction: "sale" | "purchase" };
  * a join.
  */
 const GROUPINGS = {
+  // One row per document. A credit note is a document of its own, so a return
+  // is its own negative row on the day it happened (R2) — never folded into
+  // the invoice it returns, which would restate a period already read.
+  invoice: Prisma.raw('i."id"'),
   party: Prisma.raw('i."customerId"'),
   product: Prisma.raw('il."productId"'),
   manufacturer: Prisma.raw('p."manufacturerId"'),
-  // Bucketed in the BUSINESS timezone, so a sale at 23:30 on the 31st lands in
-  // the month it was made in rather than the month the server was in.
-  month: null,
+  // Day, week or month by the report's grain, bucketed in the BUSINESS
+  // timezone, so a sale at 23:30 on the 31st lands in the month it was made in
+  // rather than the month the server was in. Weeks start on the configured week
+  // day and are named by their first day.
+  time: null,
 } as const;
 
 type GroupingKey = keyof typeof GROUPINGS;
@@ -83,6 +116,7 @@ type RawRow = {
   id: string | null;
   revenue: Prisma.Decimal;
   cogs: Prisma.Decimal | null;
+  costed_revenue: Prisma.Decimal | null;
   quantity: Prisma.Decimal;
   documents: bigint;
   uncosted_lines: bigint;
@@ -141,22 +175,29 @@ async function runWindow(
   const grouping: GroupingKey = isGrouping(params.dimension?.key)
     ? (params.dimension!.key as GroupingKey)
     : "party";
+  // From the REPORT's period, not this window: the comparison window must cut
+  // into the same buckets as the one it is compared with.
+  const grain = resolveGrain(params.extra.grain, params.period);
 
+  const localDate = Prisma.sql`(i."date" AT TIME ZONE 'UTC' AT TIME ZONE ${timezone})::date`;
   const groupExpr =
-    grouping === "month"
-      ? Prisma.sql`to_char(i."date" AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}, 'YYYY-MM')`
-      : Prisma.sql`${GROUPINGS[grouping]}::text`;
+    grouping !== "time"
+      ? Prisma.sql`${GROUPINGS[grouping]}::text`
+      : grain === "month"
+        ? Prisma.sql`to_char(${localDate}, 'YYYY-MM')`
+        : grain === "day"
+          ? Prisma.sql`to_char(${localDate}, 'YYYY-MM-DD')`
+          : Prisma.sql`to_char(${localDate} - ((extract(dow FROM ${localDate})::int - ${settings.weekStartDay}::int + 7) % 7), 'YYYY-MM-DD')`;
 
-  // Cost of goods sold, per invoice line, from the snapshot frozen when the
-  // goods left. `bool_or(... IS NULL)` is what keeps R3 honest: a line whose
-  // delivery carried no cost poisons its own group rather than summing to a
-  // smaller-than-real cost, which would read as a larger-than-real margin.
+  // Cost of goods sold, per invoice line (R4): the delivery's frozen cost for
+  // what has left, the cost frozen at validation for what has not. A line
+  // whose delivery carried no cost, or whose undelivered part has no expected
+  // cost, is uncosted (R3) — it keeps its revenue and drops out of margin.
   //
   // A delivery line with a null invoiceLineId cannot be attributed to revenue
   // at all — that happens when one product appears on two lines of the same
   // invoice, where `soleLineByProduct` refuses to guess which line a pick
-  // fulfils. Those lines are simply absent here, so the invoice line they
-  // belong to reads as uncosted, which is exactly what it is.
+  // fulfils. Such a line falls back to its expected cost for the full quantity.
   const rows = await prisma.$queryRaw<RawRow[]>`
     WITH line_costs AS (
       SELECT
@@ -168,6 +209,22 @@ async function runWindow(
       WHERE dl."invoiceLineId" IS NOT NULL
       GROUP BY dl."invoiceLineId"
     ),
+    -- What a whole sale line cost: actual for the delivered part, expected for
+    -- the rest. NULL when either part is unknown.
+    line_cost AS (
+      SELECT
+        il."id" AS line_id,
+        CASE
+          WHEN COALESCE(lc.unknown, false) THEN NULL
+          WHEN il."quantity" > COALESCE(lc.delivered_qty, 0)
+           AND il."expectedUnitCostBase" IS NULL THEN NULL
+          ELSE COALESCE(lc.cost_total, 0)
+             + GREATEST(il."quantity" - COALESCE(lc.delivered_qty, 0), 0)
+               * COALESCE(il."expectedUnitCostBase", 0)
+        END AS cost
+      FROM "InvoiceLine" il
+      LEFT JOIN line_costs lc ON lc.line_id = il."id"
+    ),
     base AS (
       SELECT
         il."id"                                        AS line_id,
@@ -176,7 +233,8 @@ async function runWindow(
         CASE WHEN i."type" = 'CREDIT_NOTE' THEN -1 ELSE 1 END AS sign,
         il."lineSubtotal" * i."exchangeRate"           AS revenue_gross,
         il."quantity"                                  AS qty,
-        il."creditsLineId"                             AS credits_line_id
+        il."creditsLineId"                             AS credits_line_id,
+        i."returnToStock"                              AS return_to_stock
       FROM "InvoiceLine" il
       JOIN "Invoice" i ON i."id" = il."invoiceId"
       LEFT JOIN "Product" p ON p."id" = il."productId"
@@ -185,6 +243,7 @@ async function runWindow(
         AND i."date" >= ${window.from}
         AND i."date" <  ${window.to}
         AND (${partyId}::text IS NULL OR i."customerId" = ${partyId})
+        ${filterSql(params.filters)}
     ),
     priced AS (
       SELECT
@@ -194,28 +253,31 @@ async function runWindow(
         b.sign * b.qty           AS quantity,
         CASE
           WHEN ${isPurchase} THEN NULL
-          -- A credit note reverses the cost of the goods that came back, at the
-          -- unit cost the ORIGINAL line left the warehouse at. Crediting the
-          -- revenue without the cost reports a loss on every return.
+          -- A credit note whose goods did NOT come back (damaged, a price
+          -- credit) reverses revenue only: the goods are gone, their cost stays.
+          WHEN b.credits_line_id IS NOT NULL AND NOT b.return_to_stock THEN 0
+          -- Goods that came back reverse their cost at the unit cost the
+          -- ORIGINAL line carries. Crediting revenue without cost reports a
+          -- loss on every return.
           WHEN b.credits_line_id IS NOT NULL THEN
             CASE
-              WHEN oc.unknown OR oc.delivered_qty IS NULL OR oc.delivered_qty = 0 THEN NULL
-              ELSE -1 * b.qty * (oc.cost_total / oc.delivered_qty)
+              WHEN oc.cost IS NULL OR ol."quantity" = 0 THEN NULL
+              ELSE -1 * b.qty * (oc.cost / ol."quantity")
             END
-          WHEN lc.line_id IS NULL OR lc.unknown THEN NULL
-          ELSE lc.cost_total
+          ELSE c.cost
         END AS cogs
       FROM base b
-      LEFT JOIN line_costs lc ON lc.line_id = b.line_id
-      LEFT JOIN line_costs oc ON oc.line_id = b.credits_line_id
+      LEFT JOIN line_cost c ON c.line_id = b.line_id
+      LEFT JOIN "InvoiceLine" ol ON ol."id" = b.credits_line_id
+      LEFT JOIN line_cost oc ON oc.line_id = b.credits_line_id
     )
     SELECT
       group_id                                          AS id,
       SUM(revenue)                                      AS revenue,
-      -- NULL for the whole group as soon as ONE line is uncosted. Summing the
-      -- known part would understate cost, which overstates margin — the wrong
-      -- direction to be wrong in.
-      CASE WHEN bool_or(cogs IS NULL) THEN NULL ELSE SUM(cogs) END AS cogs,
+      -- Cost and revenue of the COSTED lines only (R3). NULL when there are
+      -- none, so a row with no known cost at all still reads as unknown.
+      SUM(cogs)                                         AS cogs,
+      SUM(revenue) FILTER (WHERE cogs IS NOT NULL)      AS costed_revenue,
       SUM(quantity)                                     AS quantity,
       COUNT(DISTINCT invoice_id)                        AS documents,
       COUNT(*) FILTER (WHERE cogs IS NULL)              AS uncosted_lines,
@@ -224,35 +286,34 @@ async function runWindow(
     GROUP BY group_id
   `;
 
-  const labels = await resolveLabels(grouping, rows.map((r) => r.id));
-  const all = rows.map((raw) => toRow(raw, labels));
+  const ids = rows.map((r) => r.id);
+  const documents = grouping === "invoice" ? await resolveDocuments(ids, timezone) : null;
+  const labels = documents
+    ? new Map([...documents].map(([id, d]) => [id, d.label]))
+    : await resolveLabels(grouping, ids, grain);
+  const all = rows.map((raw) => {
+    const row = toRow(raw, labels);
+    const doc = documents?.get(row.id);
+    return doc ? { ...row, document: doc.document } : row;
+  });
 
   // The walk-in party is a real number and must not vanish, but it is not a
-  // customer: left in the ranking it sits above everyone with the whole till
-  // behind it, and the ranking — the only reason to group by party — becomes
-  // useless. Split out above the table, still inside the totals.
+  // customer: left to compete in the ranking it sits above everyone with the
+  // whole till behind it. It stays a row — marked, pinned first, and left out
+  // of the chart (the catalogue's `inChart`) — so the table still adds up.
   //
   // Only on the party dimension of the sale side: by product it is not a row at
   // all, and on the purchase side the party is a vendor.
   const walkIn = grouping === "party" && !isPurchase ? await walkInPartyId() : null;
-  const ranked = walkIn ? all.filter((row) => row.id !== walkIn) : all;
-  const asides = walkIn
-    ? all
-        .filter((row) => row.id === walkIn)
-        .map((row) => ({
-          label: { en: "Counter sales", ar: "مبيعات نقدية" },
-          row,
-        }))
-    : [];
+  const marked = walkIn ? all.map((row) => (row.id === walkIn ? { ...row, counter: true } : row)) : all;
 
-  sortRows(ranked, grouping);
+  sortRows(marked, grouping);
 
   return {
-    rows: ranked,
+    rows: marked,
     totals: totalsOf(all),
-    asides,
     meta: {
-      rowCount: ranked.length,
+      rowCount: marked.length,
       baseCurrency: settings.baseCurrency,
       coverage: isPurchase
         ? undefined
@@ -271,7 +332,8 @@ function toRow(
   const id = raw.id ?? "";
   const revenue = raw.revenue ?? ZERO;
   const cogs = raw.cogs;
-  const margin = cogs === null ? null : revenue.minus(cogs);
+  const costedRevenue = raw.costed_revenue ?? ZERO;
+  const margin = cogs === null ? null : costedRevenue.minus(cogs);
 
   return {
     id,
@@ -279,7 +341,8 @@ function toRow(
     revenueBase: str(revenue),
     cogsBase: cogs === null ? null : str(cogs),
     marginBase: margin === null ? null : str(margin),
-    marginPct: marginPct(revenue, margin),
+    marginPct: marginPct(costedRevenue, margin),
+    costedRevenueBase: str(costedRevenue),
     quantity: (raw.quantity ?? ZERO).toDecimalPlaces(3).toString(),
     documents: Number(raw.documents),
     uncostedLines: Number(raw.uncosted_lines),
@@ -307,11 +370,12 @@ function totalsOf(rows: SalesMarginRow[]): SalesMarginRow | null {
   if (rows.length === 0) return null;
 
   const revenue = rows.reduce((sum, r) => sum.plus(r.revenueBase), ZERO);
-  const anyUncosted = rows.some((r) => r.cogsBase === null);
-  const cogs = anyUncosted
-    ? null
-    : rows.reduce((sum, r) => sum.plus(r.cogsBase!), ZERO);
-  const margin = cogs === null ? null : revenue.minus(cogs);
+  // Same rule as a row (R3): margin over the costed part, blank only when no
+  // row has any costed line.
+  const costed = rows.filter((r) => r.cogsBase !== null);
+  const cogs = costed.length === 0 ? null : costed.reduce((sum, r) => sum.plus(r.cogsBase!), ZERO);
+  const costedRevenue = costed.reduce((sum, r) => sum.plus(r.costedRevenueBase), ZERO);
+  const margin = cogs === null ? null : costedRevenue.minus(cogs);
 
   return {
     id: "__total__",
@@ -319,7 +383,8 @@ function totalsOf(rows: SalesMarginRow[]): SalesMarginRow | null {
     revenueBase: str(revenue),
     cogsBase: cogs === null ? null : str(cogs),
     marginBase: margin === null ? null : str(margin),
-    marginPct: marginPct(revenue, margin),
+    marginPct: marginPct(costedRevenue, margin),
+    costedRevenueBase: str(costedRevenue),
     quantity: rows
       .reduce((sum, r) => sum.plus(r.quantity), ZERO)
       .toDecimalPlaces(3)
@@ -334,11 +399,22 @@ function totalsOf(rows: SalesMarginRow[]): SalesMarginRow | null {
  * except a time series, which is unreadable in any order but chronological.
  */
 function sortRows(rows: SalesMarginRow[], grouping: GroupingKey) {
-  if (grouping === "month") {
+  // Documents read like a journal: newest first, the way every list of
+  // invoices in the app reads.
+  if (grouping === "invoice") {
+    rows.sort(
+      (a, b) =>
+        (b.document?.date ?? "").localeCompare(a.document?.date ?? "") || b.label.localeCompare(a.label),
+    );
+    return;
+  }
+  if (grouping === "time") {
     rows.sort((a, b) => a.id.localeCompare(b.id));
     return;
   }
-  rows.sort((a, b) => Number(b.revenueBase) - Number(a.revenueBase));
+  // The counter row first: it is not part of the ranking, and pinned it can
+  // never be mistaken for the biggest customer.
+  rows.sort((a, b) => Number(!!b.counter) - Number(!!a.counter) || Number(b.revenueBase) - Number(a.revenueBase));
 }
 
 const sumBig = (rows: RawRow[], pick: (row: RawRow) => bigint) =>
@@ -363,6 +439,7 @@ async function walkInPartyId(): Promise<string | null> {
 async function resolveLabels(
   grouping: GroupingKey,
   ids: (string | null)[],
+  grain: ConcreteGrain,
 ): Promise<Map<string, string>> {
   const known = ids.filter((id): id is string => !!id);
   const labels = new Map<string, string>();
@@ -372,8 +449,19 @@ async function resolveLabels(
   // with the footer.
   labels.set("", "—");
 
-  if (grouping === "month") {
+  if (grouping === "time" && grain !== "week") {
     for (const id of known) labels.set(id, id);
+    return labels;
+  }
+
+  // A week is named by its span, first day to last, so a reader never has to
+  // know which day the business counts a week from.
+  if (grouping === "time") {
+    for (const id of known) {
+      const end = new Date(`${id}T00:00:00Z`);
+      end.setUTCDate(end.getUTCDate() + 6);
+      labels.set(id, `${id} → ${end.toISOString().slice(0, 10)}`);
+    }
     return labels;
   }
 
@@ -401,4 +489,192 @@ async function resolveLabels(
   });
   for (const m of makers) labels.set(m.id, m.name);
   return labels;
+}
+
+/**
+ * The "by invoice" rows' identity: number, local date, party, and for a credit
+ * note the invoice it returns against. A walk-in sale shows the name given at
+ * the counter when there was one.
+ */
+async function resolveDocuments(
+  ids: (string | null)[],
+  timezone: string,
+): Promise<Map<string, { label: string; document: SalesMarginDocument }>> {
+  const known = ids.filter((id): id is string => !!id);
+  const invoices = await prisma.invoice.findMany({
+    where: { id: { in: known } },
+    select: {
+      id: true,
+      ref: true,
+      number: true,
+      type: true,
+      date: true,
+      walkInName: true,
+      customer: { select: { name: true, displayName: true } },
+      credits: { select: { ref: true, number: true } },
+    },
+  });
+  const localDay = new Intl.DateTimeFormat("en-CA", { timeZone: timezone });
+  return new Map(
+    invoices.map((i) => [
+      i.id,
+      {
+        label: i.number ?? i.ref,
+        document: {
+          date: localDay.format(i.date),
+          party: i.walkInName || i.customer.displayName || i.customer.name,
+          isReturn: i.type === "CREDIT_NOTE",
+          credits: i.credits ? (i.credits.number ?? i.credits.ref) : null,
+        },
+      },
+    ]),
+  );
+}
+
+// --- Filters ------------------------------------------------------------------
+
+/**
+ * The payment states a reader filters by, onto invoice statuses. A return has
+ * no paid / unpaid of its own in this sense, so it follows the invoice it
+ * returns against.
+ */
+const PAID_STATUS = { unpaid: "VALIDATED", partial: "PARTIALLY_PAID", paid: "PAID" } as const;
+
+const values = (filters: ParsedFilters, id: string) => filters[id]?.values ?? [];
+
+/**
+ * The report's filters as extra WHERE conditions on the base CTE.
+ *
+ * Every value is a bound parameter, and every value has already been checked
+ * against the options offered (parseFilters keeps nothing else). Product, brand
+ * and car narrow LINES, so an invoice row shows only the matching part of it:
+ * "how much Bosch did we sell" rather than "the invoices that had any Bosch".
+ */
+function filterSql(filters: ParsedFilters): Prisma.Sql {
+  const parts: Prisma.Sql[] = [];
+  const party = values(filters, "party");
+  const product = values(filters, "product");
+  const brand = values(filters, "brand");
+  const car = values(filters, "car");
+  const paid = values(filters, "paid")
+    .map((v) => PAID_STATUS[v as keyof typeof PAID_STATUS])
+    .filter(Boolean);
+  const counter = values(filters, "counter")[0];
+
+  if (party.length) parts.push(Prisma.sql`AND i."customerId" = ANY(${party}::text[])`);
+  if (product.length) parts.push(Prisma.sql`AND il."productId" = ANY(${product}::text[])`);
+  if (brand.length) parts.push(Prisma.sql`AND p."manufacturerId" = ANY(${brand}::text[])`);
+  if (car.length) parts.push(Prisma.sql`AND btrim(p."carName") = ANY(${car}::text[])`);
+  if (paid.length) {
+    parts.push(Prisma.sql`AND COALESCE(
+      (SELECT ci."status"::text FROM "Invoice" ci WHERE ci."id" = i."creditsInvoiceId"),
+      i."status"::text
+    ) = ANY(${paid}::text[])`);
+  }
+  if (counter === "counter" || counter === "named") {
+    parts.push(Prisma.sql`AND ${counter === "counter" ? Prisma.empty : Prisma.sql`NOT`} EXISTS (
+      SELECT 1 FROM "ThirdParty" tp WHERE tp."id" = i."customerId" AND tp."isWalkIn"
+    )`);
+  }
+  return parts.length ? Prisma.join(parts, " ") : Prisma.empty;
+}
+
+const option = (value: string, label: string) => ({ value, label: { en: label, ar: label } });
+
+/**
+ * The filters, with options drawn from the period's own documents: only the
+ * parties, products, brands and cars that actually appear, so every option
+ * returns something and the lists stay short. The other filters are ignored
+ * here — narrowing by brand must not hide the customer you meant to pick next.
+ */
+export async function salesMarginFilters(params: ReportParams<SalesMarginExtra>): Promise<FilterDef[]> {
+  await enforce("reports:sales");
+  await enforce("invoices:read");
+  const isPurchase = params.extra.direction === "purchase";
+  const direction = isPurchase ? "PURCHASE" : "SALE";
+  const { from, to } = params.period;
+
+  const rows = await prisma.$queryRaw<
+    { party_id: string; product_id: string | null; brand_id: string | null; car: string | null }[]
+  >`
+    SELECT DISTINCT i."customerId" AS party_id, il."productId" AS product_id,
+           p."manufacturerId" AS brand_id, NULLIF(btrim(p."carName"), '') AS car
+    FROM "InvoiceLine" il
+    JOIN "Invoice" i ON i."id" = il."invoiceId"
+    LEFT JOIN "Product" p ON p."id" = il."productId"
+    WHERE i."direction" = ${direction}::"InvoiceDirection"
+      AND i."status" IN ('VALIDATED', 'PARTIALLY_PAID', 'PAID')
+      AND i."date" >= ${from}
+      AND i."date" <  ${to}
+  `;
+  const distinct = (pick: (r: (typeof rows)[number]) => string | null) =>
+    [...new Set(rows.map(pick).filter((v): v is string => !!v))];
+
+  const [parties, products, brands] = await Promise.all([
+    prisma.thirdParty.findMany({
+      where: { id: { in: distinct((r) => r.party_id) } },
+      select: { id: true, name: true, displayName: true },
+    }),
+    prisma.product.findMany({
+      where: { id: { in: distinct((r) => r.product_id) } },
+      select: { id: true, ref: true, label: true },
+    }),
+    prisma.manufacturer.findMany({
+      where: { id: { in: distinct((r) => r.brand_id) } },
+      select: { id: true, name: true },
+    }),
+  ]);
+  const byName = (a: { label: { en: string } }, b: { label: { en: string } }) =>
+    a.label.en.localeCompare(b.label.en);
+
+  const t = { en: en.reports.salesMargin.filters, ar: ar.reports.salesMargin.filters };
+  type Key = "customer" | "vendor" | "product" | "brand" | "car" | "paid" | "counter";
+  const label = (k: Key) => ({ en: t.en[k], ar: t.ar[k] });
+  const defs: FilterDef[] = [
+    {
+      id: "party",
+      type: "multi-select",
+      label: label(isPurchase ? "vendor" : "customer"),
+      options: parties.map((p) => option(p.id, p.displayName || p.name)).sort(byName),
+    },
+    {
+      id: "product",
+      type: "multi-select",
+      label: label("product"),
+      options: products.map((p) => option(p.id, `${p.ref} — ${p.label}`)).sort(byName),
+    },
+    {
+      id: "brand",
+      type: "multi-select",
+      label: label("brand"),
+      options: brands.map((b) => option(b.id, b.name)).sort(byName),
+    },
+    {
+      id: "car",
+      type: "multi-select",
+      label: label("car"),
+      options: distinct((r) => r.car).sort((a, b) => a.localeCompare(b)).map((c) => option(c, c)),
+    },
+    {
+      id: "paid",
+      type: "multi-select",
+      label: label("paid"),
+      options: (["unpaid", "partial", "paid"] as const).map((v) => ({
+        value: v,
+        label: { en: t.en.paidOptions[v], ar: t.ar.paidOptions[v] },
+      })),
+    },
+  ];
+  if (!isPurchase) {
+    defs.push({
+      id: "counter",
+      type: "select",
+      label: label("counter"),
+      options: (["counter", "named"] as const).map((v) => ({
+        value: v,
+        label: { en: t.en.counterOptions[v], ar: t.ar.counterOptions[v] },
+      })),
+    });
+  }
+  return defs;
 }

@@ -13,6 +13,7 @@ import {
   validateVendorInvoice,
 } from "@/modules/invoices/service";
 import { findExportable } from "@/lib/export/registry";
+import { resolveReport, runReport } from "@/modules/reports/resolve";
 import { allRunnableReports, getReport } from "@/modules/reports/registry";
 import { parseReportParams } from "@/modules/reports/engine";
 import { ForbiddenError } from "@/lib/rbac/enforce";
@@ -34,6 +35,7 @@ import { ForbiddenError } from "@/lib/rbac/enforce";
 const SETTINGS = {
   fiscalYearStartMonth: 1,
   timezone: "Africa/Tripoli",
+  weekStartDay: 0,
   baseCurrency: "LYD",
 };
 const on = (day: string) => new Date(`${day}T10:00:00.000Z`);
@@ -101,10 +103,9 @@ describe("every report is exportable, from its catalogue entry alone", () => {
     }
   });
 
-  it("allows no URL sort, because a report's row order is its own", () => {
-    // A report ranks its rows deliberately — biggest debt first, most valuable
-    // stock first. A sort the reader could set from the URL would produce a
-    // file ordered differently from the screen it came from.
+  it("parses the sort itself, because a report's columns depend on the view", () => {
+    // The resource cannot list sortable columns up front; `load` parses the
+    // sort against the view's own columns, so the file keeps the screen's order.
     for (const report of allRunnableReports()) {
       expect(findExportable(`report-${report.key}`)!.sortable).toEqual([]);
     }
@@ -181,5 +182,60 @@ describe("exporting a report is gated exactly as the report is", () => {
     await expect(
       resource.load({ raw: raw(), params: { page: 1, pageSize: 100, q: "", sort: null } }),
     ).rejects.toThrow(ForbiddenError);
+  });
+});
+
+describe("the export follows the table: filters, search and sort", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  const load = (over: Record<string, string>) =>
+    findExportable("report-sales-margin")!.load({
+      raw: raw(over),
+      params: { page: 1, pageSize: 1000, q: "", sort: null },
+    });
+
+  it("narrows by a filter and by the search box, as the screen does", async () => {
+    const a = await aSale();
+    const b = await aSale();
+    const ids = async (over: Record<string, string>) =>
+      (await load({ by: "party", ...over })).rows.map((r) => (r as { id: string }).id);
+
+    expect((await ids({})).sort()).toEqual([a.customerId, b.customerId].sort());
+    expect(await ids({ party: b.customerId })).toEqual([b.customerId]);
+    const name = (await prisma.thirdParty.findUniqueOrThrow({ where: { id: a.customerId } })).name;
+    expect(await ids({ q: name })).toEqual([a.customerId]);
+  });
+
+  it("drops a filter value the period does not offer rather than trusting the URL", async () => {
+    const a = await aSale();
+    // An id that exists nowhere in May: kept, it would empty the file.
+    const rows = (await load({ by: "party", party: "not-a-real-id" })).rows;
+    expect(rows.map((r) => (r as { id: string }).id)).toEqual([a.customerId]);
+  });
+
+  it("comes out in the order the screen is sorted in", async () => {
+    await aSale();
+    await aSale();
+    const asc = (await load({ by: "party", sort: "revenueBase.asc" })).rows as { revenueBase: string }[];
+    const desc = (await load({ by: "party", sort: "label.desc" })).rows as { label: string }[];
+    expect(asc).toHaveLength(2);
+    expect(Number(asc[0].revenueBase)).toBeLessThanOrEqual(Number(asc[1].revenueBase));
+    expect(desc[0].label.localeCompare(desc[1].label)).toBeGreaterThanOrEqual(0);
+  });
+
+  it("search recomputes the totals from what is left, so the cards follow the table", async () => {
+    const a = await aSale();
+    await aSale();
+    const report = getReport("sales-margin")!;
+    const name = (await prisma.thirdParty.findUniqueOrThrow({ where: { id: a.customerId } })).name;
+    const search = new URLSearchParams({ ...QUERY, by: "party", q: name });
+    const { params } = await resolveReport(report, search);
+    const result = await runReport(report, params);
+    expect(result.rows).toHaveLength(1);
+    expect(result.totals).toMatchObject({ revenueBase: "1000" });
+    expect(result.meta.rowCount).toBe(1);
   });
 });

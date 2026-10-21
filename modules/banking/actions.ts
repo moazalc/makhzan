@@ -180,14 +180,15 @@ export async function restoreAccountAction(id: string): Promise<void> {
 // --- Transfer ---------------------------------------------------------------
 
 export async function createTransferAction(
-  _prev: FormState,
+  _prev: TransferFormState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<TransferFormState> {
   const parsed = transferInputSchema.safeParse(transferFormToRaw(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let txnIds: string[];
   try {
-    await createTransfer(parsed.data);
+    ({ txnIds } = await createTransfer(parsed.data));
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
@@ -197,8 +198,21 @@ export async function createTransferAction(
 
   revalidatePath("/banking");
   revalidatePath("/banking/transfers");
-  redirect("/banking/transfers");
+  // The form navigates itself once the bank slip (if any) is on both legs — a
+  // server redirect here would leave before the file could be sent.
+  return {
+    ok: true,
+    posted: txnIds.map((entityId) => ({ entityType: "AccountTransaction" as const, entityId })),
+    redirectTo: "/banking/transfers",
+  };
 }
+
+export type TransferFormState = {
+  ok?: boolean;
+  errors?: Record<string, string[]>;
+  posted?: { entityType: AttachableType; entityId: string }[];
+  redirectTo?: string;
+};
 
 // --- Settlement between third parties (حوالة / مقاصة) ------------------------
 
@@ -329,8 +343,9 @@ export async function payExpenseAction(
   const parsed = expensePaymentInputSchema.safeParse(expensePaymentFormToRaw(formData));
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let cashTxnId: string;
   try {
-    await payExpense(id, parsed.data);
+    ({ cashTxnId } = await payExpense(id, parsed.data));
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
@@ -340,7 +355,7 @@ export async function payExpenseAction(
   revalidatePath("/banking");
   revalidatePath("/banking/expenses");
   revalidatePath(`/banking/expenses/${id}`);
-  return { ok: true };
+  return { ok: true, posted: { entityType: "AccountTransaction", entityId: cashTxnId } };
 }
 
 export async function deleteExpenseAction(id: string): Promise<void> {

@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { RateField } from "@/components/ui/rate-field";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
+import { PartySelect } from "@/components/ui/party-select";
 import { CURRENCIES } from "@/lib/currencies";
 import { cn } from "@/lib/utils";
 import { createPartySettlementAction, type FormState } from "../actions";
@@ -228,14 +229,15 @@ function PartyField({
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
-      <Select id={id} name={id} value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{placeholder}</option>
-        {parties.map((party) => (
-          <option key={party.id} value={party.id}>
-            {party.code} — {party.name}
-          </option>
-        ))}
-      </Select>
+      <PartySelect
+        id={id}
+        name={id}
+        value={value}
+        onChange={onChange}
+        options={parties}
+        placeholder={placeholder}
+        invalid={Boolean(error)}
+      />
       {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );

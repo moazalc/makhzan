@@ -6,6 +6,7 @@ import type { Calendar } from "@/lib/calendar/config";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { TransactionRow } from "../service";
+import { TABLE, TABLE_FRAME, TABLE_HEAD, TD, TH, TR } from "@/components/data-table/table-chrome";
 
 // The cash-ledger rows a single doc (expense/loan/transfer) generated, shown on
 // its detail page. A plain table — these lists are short — reusing the same
@@ -36,33 +37,33 @@ export function LedgerHistory({
           {t.txn.empty}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg bg-card ring-1 ring-border">
-          <table className="data-grid w-full text-base">
-            <thead className="bg-muted text-foreground">
+        <div className={TABLE_FRAME}>
+          <table className={TABLE}>
+            <thead className={TABLE_HEAD}>
               <tr>
-                <th className="px-4 py-3 text-start text-base font-semibold">{t.txn.columns.date}</th>
-                <th className="px-4 py-3 text-start text-base font-semibold">{t.txn.columns.type}</th>
-                <th className="px-4 py-3 text-start text-base font-semibold">{t.txn.columns.account}</th>
-                <th className="px-4 py-3 text-end text-base font-semibold">{t.txn.columns.amount}</th>
+                <th className={TH}>{t.txn.columns.date}</th>
+                <th className={TH}>{t.txn.columns.type}</th>
+                <th className={TH}>{t.txn.columns.account}</th>
+                <th className={cn(TH, "text-end")}>{t.txn.columns.amount}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => {
                 const positive = row.amountDelta.greaterThanOrEqualTo(0);
                 return (
-                  <tr key={row.id} className="border-t border-border">
-                    <td className="whitespace-nowrap px-4 py-3.5 text-muted-foreground">
+                  <tr key={row.id} className={TR}>
+                    <td className={cn(TD, "whitespace-nowrap text-muted-foreground")}>
                       {fmtDate(row.valueDate)}
                     </td>
-                    <td className="px-4 py-3.5">{t.txnType[row.type]}</td>
-                    <td className="px-4 py-3.5">
+                    <td className={TD}>{t.txnType[row.type]}</td>
+                    <td className={TD}>
                       <Link href={`/banking/${row.account.id}`} className="hover:underline">
                         {row.account.name}
                       </Link>
                     </td>
                     <td
                       className={cn(
-                        "px-4 py-3.5 text-end tabular-nums font-medium",
+                        TD, "text-end tabular-nums font-medium",
                         positive
                           ? "text-success"
                           : "text-destructive",

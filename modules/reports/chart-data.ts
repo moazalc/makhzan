@@ -45,9 +45,10 @@ export function chartDataFor<Row>(
   const label = report.rowLabel ?? (() => "");
   const id = report.rowId ?? (() => "");
 
+  const charted = report.inChart ? rows.filter((row) => report.inChart!(row)) : rows;
   const capped = UNCAPPED.includes(kind)
-    ? rows
-    : rows.slice(0, params.dimension?.chartTopN ?? DEFAULT_TOP_N);
+    ? charted
+    : charted.slice(0, params.dimension?.chartTopN ?? DEFAULT_TOP_N);
 
   const points: ChartPoint[] = capped.map((row) => {
     const point: ChartPoint = { id: id(row), label: label(row) };

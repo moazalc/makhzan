@@ -13,6 +13,11 @@ const header = (key: keyof typeof en.purchases.invoiceDetail.cols) => ({
 
 const dash = "—";
 const num = (d: { toString(): string }) => Number(d.toString());
+/** Net unit cost (after discount, before tax), from lineSubtotal so it matches to the cent. */
+const unitCost = (l: InvoiceDetailLine) => {
+  const qty = num(l.quantity);
+  return qty ? num(l.lineSubtotal) / qty : 0;
+};
 
 // The purchase invoice's own cost table: product identity so a part is
 // recognisable without opening it, then the cost maths — the plain vendor cost
@@ -38,6 +43,8 @@ export function purchaseLineColumns(
     {
       id: "ref",
       header: header("ref"),
+      sortable: true,
+      exportValue: (l) => l.product?.ref ?? null,
       cell: (l) => (
         <span className="font-mono text-xs text-muted-foreground">
           {l.product?.ref ?? dash}
@@ -47,6 +54,8 @@ export function purchaseLineColumns(
     {
       id: "product",
       header: header("product"),
+      sortable: true,
+      exportValue: (l) => l.description,
       cell: (l) =>
         l.productId ? (
           <Link href={`/products/${l.productId}`} className="hover:underline">
@@ -59,32 +68,46 @@ export function purchaseLineColumns(
     {
       id: "altNumber",
       header: header("altNumber"),
+      sortable: true,
+      exportValue: (l) => l.product?.alternativeNumber ?? null,
       cell: (l) => l.product?.alternativeNumber ?? dash,
     },
     {
       id: "oem",
       header: header("oem"),
+      sortable: true,
+      exportValue: (l) => l.product?.oemNumber ?? null,
       cell: (l) => l.product?.oemNumber ?? dash,
     },
     {
       id: "manufacturer",
       header: header("manufacturer"),
+      sortable: true,
+      exportValue: (l) => l.product?.manufacturer?.name ?? null,
       cell: (l) => l.product?.manufacturer?.name ?? dash,
     },
     {
       id: "car",
       header: header("car"),
+      sortable: true,
+      exportValue: (l) => l.product?.carName ?? null,
       cell: (l) => l.product?.carName ?? dash,
     },
     {
       id: "qty",
       header: header("qty"),
+      sortable: true,
+      exportValue: (l) => num(l.quantity),
+      exportFormat: "number",
       align: "end",
       cell: (l) => <span className="tabular-nums">{num(l.quantity)}</span>,
     },
     {
       id: "cost",
       header: header("cost"),
+      sortable: true,
+      exportValue: (l) => view.m(unitCost(l)),
+      exportFormat: "money",
       align: "end",
       // Net unit cost (after discount, before tax) — the figure the multiplier
       // is applied to. Derived from lineSubtotal so it matches to the cent.
@@ -96,12 +119,18 @@ export function purchaseLineColumns(
     {
       id: "totalCost",
       header: header("totalCost"),
+      sortable: true,
+      exportValue: (l) => view.m(num(l.lineSubtotal)),
+      exportFormat: "money",
       align: "end",
       cell: (l, { locale }) => money(num(l.lineSubtotal), locale),
     },
     {
       id: "costMult",
       header: header("costMult"),
+      sortable: true,
+      exportValue: (l) => view.m(unitCost(l) * rate),
+      exportFormat: "money",
       align: "end",
       cell: (l, { locale }) => {
         const qty = num(l.quantity);
@@ -112,6 +141,9 @@ export function purchaseLineColumns(
     {
       id: "totalCostMult",
       header: header("totalCostMult"),
+      sortable: true,
+      exportValue: (l) => view.m(num(l.lineSubtotal) * rate),
+      exportFormat: "money",
       align: "end",
       cell: (l, { locale }) => money(num(l.lineSubtotal) * rate, locale, true),
     },

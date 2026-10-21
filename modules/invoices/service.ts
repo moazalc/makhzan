@@ -1035,7 +1035,17 @@ export async function getOrder(id: string) {
   const products = ids.length
     ? await prisma.product.findMany({
         where: { id: { in: ids } },
-        select: { id: true, ref: true, alternativeNumber: true, unit: true },
+        select: {
+          id: true,
+          ref: true,
+          alternativeNumber: true,
+          oemNumber: true,
+          carName: true,
+          manufacturer: { select: { name: true } },
+          unit: true,
+          // Moving-average cost, base currency — the order page's potential profit.
+          costPriceBase: true,
+        },
       })
     : [];
   const byId = new Map(products.map((p) => [p.id, p]));
@@ -1182,6 +1192,10 @@ export async function listInvoices(
     customerId?: string;
     /** A chip on the list — see `invoiceViewWhere`. Narrows on top of `status`. */
     view?: InvoiceView;
+    /** Paid (at least partly) into any of these bank accounts. */
+    accountIds?: string[];
+    /** Has a validated credit note against it, or has none. */
+    returns?: "with" | "without";
   },
 ) {
   await enforce("invoices:read");
@@ -1190,6 +1204,13 @@ export async function listInvoices(
   if (params.view) Object.assign(where, await invoiceViewWhere(params.view));
   if (params.type) where.type = params.type;
   if (params.customerId) where.customerId = params.customerId;
+  if (params.accountIds?.length) {
+    where.allocations = { some: { cashTxn: { accountId: { in: params.accountIds } } } };
+  }
+  if (params.returns) {
+    const returned = { status: "VALIDATED" as const };
+    where.creditNotes = params.returns === "with" ? { some: returned } : { none: returned };
+  }
   if (params.dateFrom || params.dateTo) {
     where.date = {
       ...(params.dateFrom && { gte: params.dateFrom }),
@@ -1215,7 +1236,7 @@ export async function listInvoices(
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
 
-  const [rows, total] = await Promise.all([
+  const [rows, total, totals] = await Promise.all([
     prisma.invoice.findMany({
       where,
       orderBy,
@@ -1224,12 +1245,46 @@ export async function listInvoices(
       include: invoiceInclude,
     }),
     prisma.invoice.count({ where }),
+    invoiceListTotals(where),
   ]);
-  return { rows, total };
+  return { rows, total, totals };
+}
+
+/**
+ * The list's totals row: amount and amount still owed, over EVERY filtered
+ * invoice (not the page), one line per currency — a dinar total and a dollar
+ * total are not one number. "Still owed" is `invoiceRemaining`, the same
+ * figure the column shows, so it needs each invoice's credit notes; read in a
+ * single lean query, which is cheap at this business's volume.
+ *
+ * Cancelled invoices count toward neither; drafts count toward the amount but
+ * owe nothing yet — exactly what their cells show.
+ */
+async function invoiceListTotals(where: Prisma.InvoiceWhereInput) {
+  const rows = await prisma.invoice.findMany({
+    where: { AND: [where, { status: { not: "CANCELLED" } }] },
+    select: {
+      currency: true,
+      status: true,
+      total: true,
+      paidAmount: true,
+      creditNotes: { select: { status: true, total: true, refundedAmount: true } },
+    },
+  });
+  const byCurrency = new Map<Currency, { total: Prisma.Decimal; remaining: Prisma.Decimal }>();
+  for (const row of rows) {
+    const sums = byCurrency.get(row.currency) ?? { total: ZERO, remaining: ZERO };
+    sums.total = sums.total.plus(row.total);
+    if (row.status !== "DRAFT") sums.remaining = sums.remaining.plus(invoiceRemaining(row));
+    byCurrency.set(row.currency, sums);
+  }
+  return [...byCurrency].map(([currency, sums]) => ({ currency, ...sums }));
 }
 
 export const INVOICE_VIEWS = ["drafts", "unpaid", "late", "paid"] as const;
-export type InvoiceView = (typeof INVOICE_VIEWS)[number];
+/** The sales list adds a chip the purchase side has no use for. */
+export const SALE_INVOICE_VIEWS = [...INVOICE_VIEWS, "counter"] as const;
+export type InvoiceView = (typeof SALE_INVOICE_VIEWS)[number];
 
 /**
  * The invoice list's chips as filters. "Late" is the dashboard's rule exactly
@@ -1244,6 +1299,9 @@ async function invoiceViewWhere(view: InvoiceView): Promise<Prisma.InvoiceWhereI
       return { status: "PAID" };
     case "unpaid":
       return { status: { in: ["VALIDATED", "PARTIALLY_PAID"] } };
+    case "counter":
+      // Counter sales: everything sold to the walk-in party.
+      return { customer: { isWalkIn: true } };
     case "late": {
       const settings = await getSettings();
       const cutoff = new Date(Date.now() - settings.overdueInvoiceAlertDays * DAY_MS);
@@ -1264,8 +1322,10 @@ export async function countInvoiceViews(params: {
     ...(params.type && { type: params.type }),
     ...(params.customerId && { customerId: params.customerId }),
   };
+  // The counter-sales chip exists on the sales list only.
+  const views = params.direction === "PURCHASE" ? INVOICE_VIEWS : SALE_INVOICE_VIEWS;
   const entries = await Promise.all(
-    INVOICE_VIEWS.map(async (view) => [
+    views.map(async (view) => [
       view,
       await prisma.invoice.count({ where: { ...base, ...(await invoiceViewWhere(view)) } }),
     ] as const),
@@ -1930,6 +1990,26 @@ async function validateInvoiceTx(
   const number = await nextRef(tx, "invoice.number");
   const dueDate = await dueDateAtValidation(tx, invoice, Boolean(invoice.customer?.isWalkIn));
 
+  // Profit counts from the day the invoice is issued, so each line's cost is
+  // frozen now — the product's cost today — and later price moves cannot
+  // restate it. Delivery replaces it with the actual cost of the goods that
+  // left (see modules/invoices/reports.ts).
+  const productIds = [...new Set(invoice.lines.flatMap((l) => (l.productId ? [l.productId] : [])))];
+  if (invoice.direction === "SALE" && productIds.length > 0) {
+    const products = await tx.product.findMany({
+      where: { id: { in: productIds } },
+      select: { id: true, costPriceBase: true },
+    });
+    const costOf = new Map(products.map((p) => [p.id, p.costPriceBase]));
+    for (const line of invoice.lines) {
+      if (!line.productId) continue;
+      await tx.invoiceLine.update({
+        where: { id: line.id },
+        data: { expectedUnitCostBase: costOf.get(line.productId) ?? null },
+      });
+    }
+  }
+
   const updated = await tx.invoice.update({
     where: { id },
     data: {
@@ -2320,6 +2400,7 @@ async function registerPaymentTx(
     sourceType: "INVOICE",
     valueDate,
     description: input.note ?? null,
+    externalRef: input.externalRef ?? null,
     userId,
     exchangeRate: fx.accountToBase,
   });
@@ -3000,6 +3081,8 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
     // checked against the same stale `paidAmount` and could jointly overshoot.
     const seen = new Set<string>();
     let docPaidDelta = ZERO;
+    // The cash rows this payment wrote, so the bank slip can be attached to each.
+    const cashTxnIds: string[] = [];
 
     for (const s of input.settlements) {
       const line = lineById.get(s.landedCostLineId);
@@ -3047,9 +3130,11 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
             (account.currency === line.currency
               ? label
               : `${label} · ${amount.toString()} ${line.currency} @ ${rate.toString()}`),
+          externalRef: input.externalRef ?? null,
           userId: user?.id ?? null,
         });
         cashTxnId = txn.id;
+        cashTxnIds.push(txn.id);
       } else {
         // VENDOR: the obligation moves rather than being discharged. It lands on
         // the vendor of the invoice these costs belong to, in the LINE's
@@ -3098,10 +3183,11 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
     // way into base, so it's clamped rather than allowed to exceed the total and
     // trip OVER_PAYMENT on the last instalment.
     const paidAmount = Prisma.Decimal.min(doc.paidAmount.plus(docPaidDelta), doc.total);
-    return tx.landedCost.update({
+    const updated = await tx.landedCost.update({
       where: { id: doc.id },
       data: { paidAmount: money(paidAmount), status: statusFor(doc.total, money(paidAmount)) },
     });
+    return { ...updated, cashTxnIds };
   });
 }
 
@@ -3699,6 +3785,7 @@ export async function payVendor(input: PaymentInput) {
       sourceType: "INVOICE",
       valueDate,
       description: input.note ?? null,
+      externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
       exchangeRate: fx.accountToBase,
     });
@@ -4475,7 +4562,7 @@ async function postRefund(
   tx: Prisma.TransactionClient,
   noteId: string,
   note: RefundNote,
-  input: { accountId: string; amount: string; date?: string; note?: string },
+  input: { accountId: string; amount: string; date?: string; note?: string; externalRef?: string },
   userId: string | null,
 ) {
   const isSale = note.direction === "SALE";
@@ -4524,6 +4611,7 @@ async function postRefund(
     sourceId: noteId,
     valueDate,
     description: input.note ?? label,
+    externalRef: input.externalRef ?? null,
     userId,
     exchangeRate: note.exchangeRate,
   });
@@ -4550,13 +4638,14 @@ async function postRefund(
     exchangeRate: note.exchangeRate,
   });
 
-  return tx.invoice.update({
+  const updated = await tx.invoice.update({
     where: { id: noteId },
     data: {
       refundedAmount: money(note.refundedAmount.plus(amount)),
       refundedAmountBase: note.refundedAmountBase.plus(refundBase),
     },
   });
+  return { ...updated, cashTxnId: cashTxn.id };
 }
 
 // Settle cash against a validated credit note, either direction. See the section

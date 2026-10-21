@@ -1,3 +1,4 @@
+import { summarizeAging } from "@/modules/reports/summaries";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
@@ -30,7 +31,7 @@ import { resolvePeriod, type PeriodSettings } from "@/lib/reports/period";
 //   the fourth one drifted.
 // ---------------------------------------------------------------------------
 
-const SETTINGS: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Africa/Tripoli" };
+const SETTINGS: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Africa/Tripoli", weekStartDay: 0 };
 const on = (day: string) => new Date(`${day}T10:00:00.000Z`);
 
 /** Aged as at 30 June 2026 — the period's end is the as-of date. */
@@ -49,6 +50,7 @@ function params(over: Partial<ReportParams<AgingExtra>> = {}): ReportParams<Agin
     filters: {},
     extra: { side: "receivable", currency: "LYD" },
     search: new URLSearchParams(),
+    q: "",
     ...over,
   };
 }
@@ -291,5 +293,7 @@ describe("aging — totals", () => {
     expect(result.rows.map((r) => num(r.total))).toEqual([250, 100]);
     expect(num(result.totals!.total)).toBe(350);
     expect(bucketsOf(result.totals!)).toEqual([0, 250, 100, 0, 0]);
+    // The search box's totals, recomputed from rows, agree with the query's.
+    expect(summarizeAging(result.rows)).toEqual(result.totals);
   });
 });

@@ -38,6 +38,8 @@ export type AppSettingsView = {
   fiscalYearStartMonth: number;
   /** IANA zone. Every reporting period boundary is computed in it. */
   timezone: string;
+  /** 0 = Sunday … 6 = Saturday. Where a reporting week begins. */
+  weekStartDay: number;
   defaultTaxRate: string;
   /** Fallback margins for products carrying none of their own (percent OVER cost). */
   defaultBulkMarginPct: string;
@@ -72,6 +74,7 @@ export const DEFAULT_SETTINGS: AppSettingsView = {
   baseCurrency: DEFAULT_CURRENCY,
   fiscalYearStartMonth: 1,
   timezone: "Africa/Tripoli",
+  weekStartDay: 0,
   defaultTaxRate: "0",
   defaultBulkMarginPct: "0",
   defaultRetailMarginPct: "0",
@@ -118,6 +121,7 @@ export const getSettings = cache(async (): Promise<AppSettingsView> => {
     baseCurrency: row.baseCurrency,
     fiscalYearStartMonth: row.fiscalYearStartMonth,
     timezone: row.timezone,
+    weekStartDay: row.weekStartDay,
     defaultTaxRate: decimalToString(row.defaultTaxRate),
     defaultBulkMarginPct: decimalToString(row.defaultBulkMarginPct),
     defaultRetailMarginPct: decimalToString(row.defaultRetailMarginPct),
@@ -174,6 +178,7 @@ function toData(input: SettingsInput) {
   return {
     fiscalYearStartMonth: input.fiscalYearStartMonth,
     timezone: input.timezone,
+    weekStartDay: input.weekStartDay,
     defaultTaxRate: new Prisma.Decimal(input.defaultTaxRate),
     defaultBulkMarginPct: new Prisma.Decimal(input.defaultBulkMarginPct),
     defaultRetailMarginPct: new Prisma.Decimal(input.defaultRetailMarginPct),

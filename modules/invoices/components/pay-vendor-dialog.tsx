@@ -15,11 +15,16 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { AmountField } from "@/components/ui/amount-field";
+import { defaultPaymentAccountId } from "../payment-defaults";
 import { RateField } from "@/components/ui/rate-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NoteField } from "@/components/ui/note-field";
+import {
+  PaymentPaperworkFields,
+  usePaymentPaperwork,
+} from "@/modules/banking/components/payment-paperwork";
 import { Select } from "@/components/ui/select";
 import { payVendorAction, type DialogFormState } from "../actions";
 import { accountOptionLabel } from "@/modules/banking/colors";
@@ -57,7 +62,7 @@ export function PayVendorDialog({
   const action = payVendorAction.bind(null, invoiceId, vendorId);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(remaining);
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const [accountId, setAccountId] = useState(() => defaultPaymentAccountId(accounts, currency));
   const accountCurrency = accounts.find((a) => a.id === accountId)?.currency ?? currency;
   // Invoice currency → account currency, via each one's rate against base.
   const crossRate = (() => {
@@ -70,13 +75,14 @@ export function PayVendorDialog({
   const [rate, setRate] = useState("");
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
+  const paperwork = usePaymentPaperwork();
 
   // Each open starts from the current remaining — an earlier partial payment in
   // this same session may have moved it since the dialog last closed.
   const handleOpenChange = (next: boolean) => {
     if (next) {
       setAmount(remaining);
-      setAccountId(accounts[0]?.id ?? "");
+      setAccountId(defaultPaymentAccountId(accounts, currency));
       setRate("");
     }
     setOpen(next);
@@ -85,11 +91,15 @@ export function PayVendorDialog({
   useEffect(() => {
     if (state.ok && !handled.current) {
       handled.current = true;
-      setOpen(false);
-      toast.success(t.success);
+      // The payment is saved; the bank slip (if one was picked) follows it.
+      paperwork.afterPost(state.posted, (stored) => {
+        setOpen(false);
+        toast.success(t.success);
+        if (!stored) toast.error(dict.attachments.uploadFailed);
+      });
     }
     if (!state.ok) handled.current = false;
-  }, [state.ok, t.success]);
+  }, [state.ok, state.posted, t.success, paperwork, dict.attachments.uploadFailed]);
 
   const err = (field: string) => {
     const code = state.errors?.[field]?.[0];
@@ -117,7 +127,7 @@ export function PayVendorDialog({
           <AmountField
             id="pay-amount"
             name="amount"
-            label={t.amount}
+            label={`${t.amount} (${currency})`}
             full={remaining}
             value={amount}
             onValueChange={setAmount}
@@ -167,11 +177,19 @@ export function PayVendorDialog({
 
           <NoteField id="pv-note" />
 
+          <PaymentPaperworkFields
+            id="pv"
+            file={paperwork.file}
+            onPickFile={paperwork.setFile}
+            disabled={pending || paperwork.uploading}
+            error={err("externalRef")}
+          />
+
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>
               {dict.common.cancel}
             </DialogClose>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending || paperwork.uploading}>
               {t.submit}
             </Button>
           </DialogFooter>

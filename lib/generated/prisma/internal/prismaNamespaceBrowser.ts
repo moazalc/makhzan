@@ -582,7 +582,8 @@ export const InvoiceLineScalarFieldEnum = {
   taxRate: 'taxRate',
   lineSubtotal: 'lineSubtotal',
   lineTax: 'lineTax',
-  lineTotal: 'lineTotal'
+  lineTotal: 'lineTotal',
+  expectedUnitCostBase: 'expectedUnitCostBase'
 } as const
 
 export type InvoiceLineScalarFieldEnum = (typeof InvoiceLineScalarFieldEnum)[keyof typeof InvoiceLineScalarFieldEnum]
@@ -872,6 +873,7 @@ export const AppSettingsScalarFieldEnum = {
   baseCurrency: 'baseCurrency',
   fiscalYearStartMonth: 'fiscalYearStartMonth',
   timezone: 'timezone',
+  weekStartDay: 'weekStartDay',
   defaultTaxRate: 'defaultTaxRate',
   defaultBulkMarginPct: 'defaultBulkMarginPct',
   defaultRetailMarginPct: 'defaultRetailMarginPct',

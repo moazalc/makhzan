@@ -17,7 +17,7 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { getSettings } from "@/modules/settings/service";
 import { decimalToString } from "@/lib/format";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
-import { countAttachmentsFor } from "@/modules/attachments/rollup";
+import { countAttachmentsFor, latestAttachmentFor } from "@/modules/attachments/rollup";
 import { nextRef, peekRef } from "@/lib/sequence";
 import { dailyRates, rateOn, toBase } from "@/lib/fx";
 import type {
@@ -167,7 +167,11 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
   // `allowOverdraft` is the org-wide policy behind it (spec §4.2). Both are
   // checked lazily, so the settings row is only read on the path that would
   // otherwise reject.
-  if (!args.allowNegative && balanceAfter.lessThan(floor)) {
+  //
+  // Only money LEAVING is checked. Money arriving moves the balance toward the
+  // floor, never away from it, so refusing it would leave an overdrawn account
+  // unable to receive the very transfer that repairs it.
+  if (!args.allowNegative && args.amountDelta.isNegative() && balanceAfter.lessThan(floor)) {
     const settings = await getSettings();
     if (!settings.allowOverdraft) throw new BankError("INSUFFICIENT_FUNDS");
   }
@@ -673,20 +677,36 @@ export type LedgerRow = TransactionRow & {
    * no use for their names and would pay to carry them.
    */
   documentCount: number;
+  /** The newest file on the row, which its paperclip opens. Null without one. */
+  latestDocumentId: string | null;
 };
 
 export async function listTransactions(
   params: ListParams & {
     accountId?: string;
     type?: AccountTxnType;
+    /** Any of these types (the account page's type filter). */
+    types?: AccountTxnType[];
+    /** Any of these third parties. */
+    counterpartyIds?: string[];
+    dateFrom?: Date;
+    dateTo?: Date;
     /** Money in or money out only. The running balance still spans every row. */
     direction?: "in" | "out";
   },
-): Promise<{ rows: LedgerRow[]; total: number }> {
+): Promise<{ rows: LedgerRow[]; total: number; totals: { in: Prisma.Decimal; out: Prisma.Decimal } }> {
   await enforce("banking:read");
   const where: Prisma.AccountTransactionWhereInput = {};
   if (params.accountId) where.accountId = params.accountId;
   if (params.type) where.type = params.type;
+  else if (params.types?.length) where.type = { in: params.types };
+  if (params.counterpartyIds?.length) where.counterpartyId = { in: params.counterpartyIds };
+  if (params.dateFrom || params.dateTo) {
+    where.valueDate = {
+      ...(params.dateFrom && { gte: params.dateFrom }),
+      ...(params.dateTo && { lte: params.dateTo }),
+    };
+  }
   if (params.direction) where.amountDelta = params.direction === "in" ? { gt: 0 } : { lt: 0 };
   const search = searchWhere(params.q, (t) => [
     // The voucher number first: somebody searching here is usually holding the
@@ -705,7 +725,13 @@ export async function listTransactions(
   // have a deterministic order or the balance column flickers between loads.
   const dir = params.sort?.dir ?? "desc";
 
-  const [rows, total] = await Promise.all([
+  // Money in and money out over EVERY filtered row — the totals row is about
+  // the list, not the page. Kept apart rather than netted: "800 in, 320 out"
+  // is what someone reconciling a bank statement is checking against.
+  const sumWhere = (sign: "gt" | "lt") => ({
+    AND: [where, { amountDelta: { [sign]: 0 } }],
+  });
+  const [rows, total, sumIn, sumOut] = await Promise.all([
     prisma.accountTransaction.findMany({
       where,
       orderBy: [{ valueDate: dir }, { createdAt: dir }, { id: dir }],
@@ -714,21 +740,39 @@ export async function listTransactions(
       include: txnInclude,
     }),
     prisma.accountTransaction.count({ where }),
+    prisma.accountTransaction.aggregate({ where: sumWhere("gt"), _sum: { amountDelta: true } }),
+    prisma.accountTransaction.aggregate({ where: sumWhere("lt"), _sum: { amountDelta: true } }),
   ]);
 
   const withBalance = await withRunningBalance(rows);
-  const documents = await countAttachmentsFor(
-    "AccountTransaction",
-    withBalance.map((row) => row.id),
-  );
+  const ids = withBalance.map((row) => row.id);
+  const [documents, latest] = await Promise.all([
+    countAttachmentsFor("AccountTransaction", ids),
+    latestAttachmentFor("AccountTransaction", ids),
+  ]);
 
   return {
     rows: withBalance.map((row) => ({
       ...row,
       documentCount: documents.get(row.id) ?? 0,
+      latestDocumentId: latest.get(row.id) ?? null,
     })),
     total,
+    totals: {
+      in: sumIn._sum.amountDelta ?? ZERO,
+      out: (sumOut._sum.amountDelta ?? ZERO).abs(),
+    },
   };
+}
+
+/** The third parties that appear on an account's movements — the options of its party filter. */
+export async function listAccountCounterparties(accountId: string) {
+  await enforce("banking:read");
+  return prisma.thirdParty.findMany({
+    where: { bankTransactions: { some: { accountId } } },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
 }
 
 // All cash-ledger rows a single domain doc generated (its payments/legs), for
@@ -866,7 +910,9 @@ export async function createTransfer(input: TransferInput) {
     });
 
     // OUT of source first, so an insufficient balance aborts before the IN.
-    await postTransaction(tx, {
+    // Both legs carry the bank's reference: it is one movement, seen from
+    // either account's statement.
+    const out = await postTransaction(tx, {
       accountId: input.fromAccountId,
       type: "TRANSFER_OUT",
       amountDelta: fromAmount.negated(),
@@ -874,9 +920,10 @@ export async function createTransfer(input: TransferInput) {
       sourceType: "TRANSFER",
       sourceId: transfer.id,
       valueDate: input.date ? new Date(input.date) : null,
+      externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
     });
-    await postTransaction(tx, {
+    const into = await postTransaction(tx, {
       accountId: input.toAccountId,
       type: "TRANSFER_IN",
       amountDelta: toAmount,
@@ -884,10 +931,11 @@ export async function createTransfer(input: TransferInput) {
       sourceType: "TRANSFER",
       sourceId: transfer.id,
       valueDate: input.date ? new Date(input.date) : null,
+      externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
     });
 
-    return transfer;
+    return { ...transfer, txnIds: [out.id, into.id] };
   });
 }
 
@@ -1214,7 +1262,7 @@ export async function payExpense(id: string, input: ExpensePaymentInput) {
       cashAmount = amount.times(rate).toDecimalPlaces(2);
     }
 
-    await postTransaction(tx, {
+    const cashTxn = await postTransaction(tx, {
       accountId,
       type: "EXPENSE",
       amountDelta: cashAmount.negated(),
@@ -1229,19 +1277,21 @@ export async function payExpense(id: string, input: ExpensePaymentInput) {
         (sameCurrency
           ? expense.note ?? null
           : `${amount.toString()} ${expense.currency} @ ${rate.toString()}`),
+      externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
     });
 
     const paidAmount = expense.paidAmount.plus(amount);
     // `accountId` on the expense stays the intended account (set at creation);
     // the account each payment actually used lives in the ledger history.
-    return tx.expense.update({
+    const updated = await tx.expense.update({
       where: { id: expense.id },
       data: {
         paidAmount,
         status: paidAmount.greaterThanOrEqualTo(expense.amount) ? "PAID" : "PARTIAL",
       },
     });
+    return { ...updated, cashTxnId: cashTxn.id };
   });
 }
 
@@ -2264,6 +2314,8 @@ export type PrintableVoucher = {
   id: string;
   /** The voucher number (RV-/PV-). Null only on rows predating the series. */
   ref: string | null;
+  /** The bank's reference (or SWIFT) for the movement, as transcribed. */
+  externalRef: string | null;
   /** IN = سند قبض (money arrived), OUT = سند صرف (money paid out). */
   direction: "IN" | "OUT";
   type: AccountTxnType;
@@ -2341,6 +2393,7 @@ export async function getVoucherForPrint(id: string) {
   const voucher: PrintableVoucher = {
     id: txn.id,
     ref: txn.ref,
+    externalRef: txn.externalRef,
     direction: txn.amountDelta.isNegative() ? "OUT" : "IN",
     type: txn.type,
     amount: amount.toString(),

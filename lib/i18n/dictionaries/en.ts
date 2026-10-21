@@ -263,6 +263,7 @@ const en = {
       fields: {
         fiscalYearStartMonth: "Fiscal year starts",
         timezone: "Business timezone",
+        weekStartDay: "Week starts on",
         defaultTaxRate: "Default tax rate (%)",
         defaultBulkMarginPct: "Default bulk margin (%)",
         defaultRetailMarginPct: "Default retail margin (%)",
@@ -305,6 +306,7 @@ const en = {
         auditRetentionMonths:
           "Only successful entries are pruned — denials and errors are kept forever.",
       },
+      weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
       months: [
         "January",
         "February",
@@ -1636,11 +1638,17 @@ const en = {
     searchPlaceholder: "Search…",
     clear: "Clear search",
     empty: "No results.",
+    total: "Total",
+    columns: {
+      label: "Columns",
+      showAll: "Show all",
+    },
     rowsPerPage: "Rows per page",
     of: "of",
     previous: "Previous",
     next: "Next",
     filters: {
+      findOption: "Find…",
       reset: "Reset",
       clear: "Clear",
       from: "From",
@@ -1792,7 +1800,7 @@ const en = {
       empty: "No cash movements yet.",
       columns: {
         ref: "Voucher",
-        externalRef: "Reference",
+        externalRef: "Bank ref / SWIFT",
         date: "Date",
         type: "Type",
         counterparty: "Counterparty",
@@ -1850,7 +1858,7 @@ const en = {
       reason: "Reason",
       reasonHint: "Says why this number was asserted. It is the row's whole audit value.",
       date: "Date",
-      externalRef: "Reference",
+      externalRef: "Bank ref / SWIFT",
       externalRefHint: "The other side's number for this — a bank reference, a cheque number. Our own voucher number is issued automatically.",
       note: "Note",
       submit: "Post",
@@ -2577,6 +2585,11 @@ const en = {
       docDiscountHint: "Applied to every line on top of its own discount.",
       docDiscountAmount: "Discount",
       docDiscountTooLarge: "More than the order total.",
+      potentialProfit: "Potential profit",
+      potentialProfitHint: "Before tax, at each part's average cost today. The real profit is counted when the invoice is issued.",
+      profitUncosted: "{count} line(s) left out — no cost yet",
+      profitNoRate: "Set the exchange rate to see it",
+      potentialProfitShort: "at today's average cost",
       add: "Add",
       remove: "Remove",
       submit: "Create order",
@@ -2656,6 +2669,12 @@ const en = {
       settled: "Settled",
       remaining: "Remaining",
     },
+    voucherCard: {
+      one: "Voucher",
+      many: "Vouchers",
+      hint: "Opens the printable voucher",
+      hintMany: "{count} payments — each opens its voucher",
+    },
     invoiceDetail: {
       title: "Invoice",
       customer: "Customer",
@@ -2688,6 +2707,8 @@ const en = {
       cols: {
         ref: "Ref",
         product: "Product",
+        oemNumber: "OEM",
+        alternativeNumber: "Alt. no.",
         qty: "Qty",
         price: "Unit price",
         discount: "Disc %",
@@ -2779,11 +2800,13 @@ const en = {
         total: "Total",
         paid: "Paid",
         remaining: "Still owed",
+        paidTo: "Paid to",
+        voucher: "Voucher {ref}",
         due: "Due",
         status: "Status",
         date: "Date",
       },
-      views: { all: "All", drafts: "Drafts", unpaid: "Unpaid", late: "Late", paid: "Paid" },
+      views: { all: "All", drafts: "Drafts", unpaid: "Unpaid", late: "Late", paid: "Paid", counter: "Counter sales" },
       status: {
         DRAFT: "Draft",
         VALIDATED: "Unpaid",
@@ -3484,7 +3507,13 @@ const en = {
       "this-year": "This year",
       "fiscal-ytd": "Fiscal year to date",
       "last-12-months": "Last 12 months",
+      today: "Today",
+      yesterday: "Yesterday",
+      "this-week": "This week",
+      "last-week": "Last week",
+      "last-7-days": "Last 7 days",
       custom: "Custom range",
+      groups: { days: "Days", weeks: "Weeks", months: "Months & years" },
       from: "From",
       to: "To",
       apply: "Apply",
@@ -3503,15 +3532,17 @@ const en = {
       placeholder: "Name this view…",
       save: "Save view",
       remove: "Remove",
+      label: "Saved views",
     },
     totals: "Total",
+    rowsShown: "{count} rows",
     empty_rows: "Nothing in this period.",
     // The caveat that keeps a margin honest. Rendered on screen AND on the
     // print sheet whenever any line behind the figure has no recorded cost.
     coverage:
-      "Margin computed on {costed} of {total} lines. {uncosted} have no recorded cost and are shown blank — not as zero.",
+      "Profit is calculated on {costed} of {total} lines. {uncosted} have no recorded cost, so their sales count but they are left out of profit.",
     coverageNone:
-      "No line in this period has a recorded cost, so no margin can be computed. Costs are recorded from the day goods are delivered; earlier deliveries were never costed and are not invented here.",
+      "No line in this period has a recorded cost, so no profit can be calculated. A product needs a cost before its sales can show a profit.",
     aging: {
       title: "Who owes us",
       description:
@@ -3554,6 +3585,14 @@ const en = {
     },
     salesMargin: {
       title: "Sales & margin",
+      // The ⓘ beside the title: when a profit figure appears, and what a dash means.
+      profitHelp: {
+        title: "When does profit show?",
+        issued: "Profit shows as soon as the invoice is issued, whether it is paid or not.",
+        cost: "Until the goods are delivered, it uses the product's cost on the day the invoice was issued. After delivery, the real cost replaces it.",
+        returns: "Returns reduce profit in the month of the return.",
+        dash: "A dash (—) means the products have no cost recorded, so their profit can't be calculated.",
+      },
       description:
         "What you sold, what those goods cost you, and what is left — by customer, product, brand or month.",
       section: "Sales",
@@ -3566,7 +3605,30 @@ const en = {
         marginPct: "Margin %",
         quantity: "Units",
         documents: "Documents",
+        date: "Date",
+        customer: "Customer",
+        vendor: "Vendor",
+        returnOf: "Return of {ref}",
+        invoice: "Invoice",
+        product: "Product",
+        brand: "Brand",
+        day: "Day",
+        week: "Week",
+        month: "Month",
       },
+      filters: {
+        customer: "Customer",
+        vendor: "Vendor",
+        product: "Product",
+        brand: "Brand",
+        car: "Car",
+        paid: "Payment status",
+        paidOptions: { unpaid: "Unpaid", partial: "Partly paid", paid: "Paid" },
+        counter: "Counter / named",
+        counterOptions: { counter: "Counter sales only", named: "Named customers only" },
+      },
+      grain: { label: "Group by", auto: "Auto ({grain})" },
+      counterBadge: "Counter",
       direction: { label: "Side", sale: "Sales", purchase: "Purchases" },
       counterSales: "Counter sales",
       counterSalesHint:
@@ -3578,6 +3640,9 @@ const en = {
         amount: "Amount",
         count: "Entries",
         total: "Total expenses",
+        card: "Expenses",
+        netCard: "Margin after expenses",
+        entries: "{count} entries",
         // The one derived line. Never "net profit", in either language.
         net: "Gross margin less recorded expenses",
         caveat:

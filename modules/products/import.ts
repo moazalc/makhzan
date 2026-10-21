@@ -111,17 +111,21 @@ export const productImportFields: ImportField[] = [
     key: "label",
     header: { en: "Name (Arabic)", ar: "الاسم" },
     help: {
-      en: "The product's primary name. Required.",
-      ar: "اسم الصنف الأساسي. حقل مطلوب.",
+      en: "The product's primary name. Required unless an English name is given.",
+      ar: "اسم الصنف الأساسي. مطلوب ما لم يُذكر اسم بالإنجليزية.",
     },
     example: "فلتر زيت",
-    required: true,
+    // Not `required`: a row may be named in English only (the schema then uses
+    // that name for both). A row with neither still fails, per row, as REQUIRED.
     aliases: ["name", "label", "description", "item", "product", "الوصف", "اسم الصنف", "الصنف", "البيان"],
   }),
   textField({
     key: "labelEn",
     header: { en: "Name (English)", ar: "الاسم (إنجليزي)" },
-    help: { en: "Optional second name.", ar: "اسم ثانٍ اختياري." },
+    help: {
+      en: "Optional if the Arabic name is given; otherwise used as the name.",
+      ar: "اختياري إذا ذُكر الاسم العربي، وإلا يُستخدم اسمًا للصنف.",
+    },
     example: "Oil filter",
     aliases: ["name en", "english name", "label en", "الاسم بالانجليزي"],
   }),

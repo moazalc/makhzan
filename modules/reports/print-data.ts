@@ -1,8 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
-import { getSettings } from "@/modules/settings/service";
 import { getReport } from "./registry";
-import { parseReportParams } from "./engine";
+import { resolveReport, runReport, toSearch } from "./resolve";
 import type { AnyReport, ReportParams, ReportResult } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -31,25 +30,9 @@ export async function getPrintableReport(
   const report = getReport(key);
   if (!report) return null;
 
-  const settings = await getSettings();
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(raw)) {
-    if (value === undefined) continue;
-    for (const entry of Array.isArray(value) ? value : [value]) search.append(name, entry);
-  }
+  const { params } = await resolveReport(report, toSearch(raw));
 
-  const params = parseReportParams(
-    report,
-    search,
-    {
-      fiscalYearStartMonth: settings.fiscalYearStartMonth,
-      timezone: settings.timezone,
-      baseCurrency: settings.baseCurrency,
-    },
-    new Date(),
-  );
-
-  const [result, org] = await Promise.all([report.run(params), loadOrg()]);
+  const [result, org] = await Promise.all([runReport(report, params), loadOrg()]);
 
   return {
     report,

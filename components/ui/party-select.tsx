@@ -6,41 +6,51 @@ import { CheckIcon, ChevronDownIcon, XIcon } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { cn } from "@/lib/utils";
 
-// Searchable counterparty picker. A plain <select> over every third party is
-// unnavigable the moment the address book outgrows a screen, which is roughly
-// immediately — so this filters by typing, on the same Base UI Combobox as
+// Searchable counterparty picker — every form that picks a customer, vendor or
+// counterparty. A plain <select> over every third party is unnavigable the
+// moment the address book outgrows a screen, which is roughly immediately — so
+// this filters by typing, on the same Base UI Combobox as
 // components/ui/country-select.tsx.
 //
 // Both the code and the name are searchable: people look a party up by whichever
 // one they happen to be holding.
 //
-// CONTROLLED, and it submits nothing itself — the caller owns the id and renders
-// its own hidden input. That is deliberate: the enclosing dialog needs the
-// selected id anyway to look up how much of that party's debt is settleable.
+// CONTROLLED: the caller owns the id, because every caller reacts to it (the
+// builders load the party's last order, the payment form its open invoices).
+// `name` adds a hidden input for a plain form post.
 
-export type PartyOption = { id: string; code: string; name: string };
+export type PartyOption = { id: string; code: string; name: string; currency?: string };
 
 type Item = { value: string; label: string };
 
 export function PartySelect({
   id,
+  name,
   value,
   onChange,
   options,
+  placeholder,
   disabled,
+  invalid,
   className,
 }: {
   id?: string;
+  name?: string;
   value: string;
   onChange: (partyId: string) => void;
   options: PartyOption[];
+  placeholder?: string;
   disabled?: boolean;
+  invalid?: boolean;
   className?: string;
 }) {
   const t = useDict().banking.manual;
 
   const items = useMemo<Item[]>(
-    () => options.map((o) => ({ value: o.id, label: `${o.code} · ${o.name}` })),
+    () => options.map((o) => ({
+        value: o.id,
+        label: `${o.code} · ${o.name}${o.currency ? ` (${o.currency})` : ""}`,
+      })),
     [options],
   );
   // Base UI matches the selected value by reference, so hand it the actual item
@@ -57,20 +67,25 @@ export function PartySelect({
       onValueChange={(item: Item | null) => onChange(item?.value ?? "")}
       disabled={disabled}
     >
+      {name && <input type="hidden" name={name} value={value} />}
       <div className={cn("relative", className)}>
         <Combobox.Input
           id={id}
-          placeholder={t.partyPlaceholder}
-          className="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent py-1 ps-2.5 pe-14 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 md:text-sm dark:bg-input/30"
+          placeholder={placeholder ?? t.partyPlaceholder}
+          aria-invalid={invalid || undefined}
+          className="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent py-1 ps-2.5 pe-14 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-sm dark:bg-input/30"
         />
         <div className="absolute inset-y-0 end-1.5 flex items-center gap-0.5">
           <Combobox.Clear
+            // Explicit: an unqualified <button> inside a <form> submits it.
+            type="button"
             aria-label={t.partyClear}
             className="flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground"
           >
             <XIcon className="size-3.5" />
           </Combobox.Clear>
           <Combobox.Trigger
+            type="button"
             aria-label={t.partyPlaceholder}
             className="flex size-5 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
           >

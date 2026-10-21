@@ -29,8 +29,14 @@ import {
   Panel,
   SecondaryLine,
   WIDE_COL,
+  PHONE_HIDDEN,
+  PhoneLine,
+  PRICE_COL,
+  QTY_COL,
+  NAME_CELL,
 } from "@/components/builder/workspace";
-import { LineList, LineTotals, type BuilderLine } from "./document-lines";
+import { LineList, LineTotals, PotentialProfit, type BuilderLine } from "./document-lines";
+import { orderProfit } from "../order-profit";
 import { searchProductsAction, sellAtCounterAction, type FormState } from "../actions";
 
 // ---------------------------------------------------------------------------
@@ -270,6 +276,12 @@ export function CounterSaleBuilder({
   const docDiscount = Number(discountPct) || 0;
   const gross = lines.reduce((s, l) => s + lineTotal(l, 0), 0);
   const grandTotal = lines.reduce((s, l) => s + lineTotal(l, docDiscount), 0);
+  // Average cost is held in base; restated at the document's rate, like prices.
+  const costInDoc = rateOf(currency);
+  const profit = orderProfit(lines, docDiscount, (i) => {
+    const p = known.get(lines[i].productId);
+    return p && costInDoc !== null ? Number(p.costPriceBase) / costInDoc : null;
+  });
 
   // The counter is selling off ONE shelf, so "is there enough" is a question
   // about that shelf, not about the company's total holding. Answering it with
@@ -485,15 +497,15 @@ export function CounterSaleBuilder({
           >
             <CatalogueTable>
               <CatalogueHead>
-                <th className="w-20 text-start">{pc.ref}</th>
+                <th className={cn(PHONE_HIDDEN, "w-20 text-start")}>{pc.ref}</th>
                 <th className="text-start">{pc.label}</th>
                 <th className={cn(WIDE_COL, "text-start")}>{pc.alternativeNumber}</th>
                 <th className={cn(WIDE_COL, "text-start")}>{pc.oemNumber}</th>
                 <th className={cn(WIDE_COL, "text-start")}>{pc.manufacturer}</th>
-                <th className="w-24 text-end">{pc.retailPrice}</th>
-                <th className="w-20 text-end">{ob.bulk}</th>
-                <th className="w-24 text-end">{ob.available}</th>
-                <th className="w-24 text-end">{ob.quantity}</th>
+                <th className={cn(PRICE_COL, "text-end")}>{pc.retailPrice}</th>
+                <th className={cn(PHONE_HIDDEN, "w-20 text-end")}>{ob.bulk}</th>
+                <th className={cn(PHONE_HIDDEN, "w-24 text-end")}>{ob.available}</th>
+                <th className={cn(QTY_COL, "text-end")}>{ob.quantity}</th>
               </CatalogueHead>
               <CatalogueBody>
                 {products.length === 0 ? (
@@ -505,14 +517,27 @@ export function CounterSaleBuilder({
                     const disabled = qty === "" || Number(qty) <= 0;
                     return (
                       <CatalogueRow key={p.id} selected={inLine(p.id)}>
-                        <td className="font-mono text-xs text-muted-foreground">{p.ref}</td>
-                        <td className="min-w-0">
+                        <td className={cn(PHONE_HIDDEN, "font-mono text-xs text-muted-foreground")}>{p.ref}</td>
+                        <td className={NAME_CELL}>
                           <span className="block truncate" title={p.label}>
                             {p.label}
                           </span>
                           <SecondaryLine
                             values={[p.alternativeNumber, p.oemNumber, p.manufacturer]}
                           />
+                          <PhoneLine>
+                            <span className="font-mono">{p.ref}</span>
+                            <PriceButton
+                              disabled={disabled}
+                              title={ob.addAtBulk}
+                              onClick={() => addAndResume(p.id, "bulk")}
+                            >
+                              {ob.bulk} {tierLabel(p, "bulk")}
+                            </PriceButton>
+                            <span className={here <= 0 ? "text-destructive" : "text-success"}>
+                              {ob.available} {here}
+                            </span>
+                          </PhoneLine>
                         </td>
                         <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}>
                           {p.alternativeNumber ?? "—"}
@@ -534,7 +559,7 @@ export function CounterSaleBuilder({
                             {tierLabel(p, "retail")}
                           </PriceButton>
                         </td>
-                        <td className="text-end tabular-nums text-muted-foreground">
+                        <td className={cn(PHONE_HIDDEN, "text-end tabular-nums text-muted-foreground")}>
                           <PriceButton
                             disabled={disabled}
                             title={ob.addAtBulk}
@@ -543,7 +568,7 @@ export function CounterSaleBuilder({
                             {tierLabel(p, "bulk")}
                           </PriceButton>
                         </td>
-                        <td className="text-end tabular-nums">
+                        <td className={cn(PHONE_HIDDEN, "text-end tabular-nums")}>
                           <span
                             className={cn(
                               "font-medium",
@@ -587,6 +612,15 @@ export function CounterSaleBuilder({
                 currency={currency}
                 locale={locale}
                 discountError={err("discountPct")}
+                extra={
+                  <PotentialProfit
+                    profit={profit}
+                    currency={currency}
+                    locale={locale}
+                    missingRate={costInDoc === null}
+                    t={ob}
+                  />
+                }
                 t={{
                   linesTotal: ob.linesTotal,
                   docDiscount: ob.docDiscount,

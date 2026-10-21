@@ -7,7 +7,22 @@ import {
   dateBounds,
 } from "@/components/data-table/parse-filters";
 import { decimalToNumber } from "@/lib/format";
+import { Prisma } from "@/lib/generated/prisma/client";
 import { getBaseCurrency } from "@/lib/fx";
+import { getInvoiceDetailById, getInvoiceLandedCosts, getOrderById } from "@/modules/invoices/queries";
+import { invoiceLineColumns } from "@/modules/invoices/invoice-line-columns";
+import { invoiceMoneyView, wantsBaseView } from "@/modules/invoices/money-view";
+import { purchaseLineColumns } from "@/modules/invoices/purchase-line-columns";
+import { orderLineColumns } from "@/modules/invoices/order-line-columns";
+import {
+  ORDER_LINE_SORTABLE,
+  sortOrderLines,
+  PURCHASE_LINE_SORTABLE,
+  INVOICE_LINE_SORTABLE,
+  filterInvoiceLines,
+  invoiceLineFilters,
+  sortInvoiceLines,
+} from "@/modules/invoices/line-list";
 import type {
   StockMovementType,
   InvoiceStatus,
@@ -27,7 +42,7 @@ import {
   productTemplateColumns,
   type ProductExportRow,
 } from "@/modules/products/export-columns";
-import { productFilters } from "@/modules/products/filters";
+import { productFilters, stockFilterValue } from "@/modules/products/filters";
 
 import { getThirdParties, getStatement, getPartyFigures } from "@/modules/third-parties/queries";
 import { flattenStatement } from "@/modules/third-parties/statement";
@@ -77,6 +92,7 @@ import {
 import {
   INVOICE_SORTABLE,
   INVOICE_VIEWS,
+  SALE_INVOICE_VIEWS,
   LANDED_COST_SORTABLE,
   type InvoiceRow,
   type InvoiceView,
@@ -84,10 +100,17 @@ import {
 import { landedCostColumns } from "@/modules/invoices/landed-cost-columns";
 import { invoiceColumns } from "@/modules/invoices/invoice-columns";
 import { vendorInvoiceColumns } from "@/modules/invoices/vendor-invoice-columns";
-import { invoiceFilters, landedCostFilters } from "@/modules/invoices/filters";
+import {
+  invoiceFilters,
+  landedCostFilters,
+  saleInvoiceExtraFilters,
+  saleInvoiceExtraParams,
+} from "@/modules/invoices/filters";
 
 import {
   getTransactions,
+  getAccountCounterparties,
+  getAccountOptions,
   getCreditBalances,
   getAccountCreditSettlements,
   getExpenses,
@@ -125,6 +148,8 @@ import {
   expenseFilters,
   loanFilters,
   transferFilters,
+  accountTransactionFilters,
+  accountTransactionFilterParams,
 } from "@/modules/banking/filters";
 
 import { getAuditLogs, getAuditFilterOptions } from "@/modules/audit/queries";
@@ -136,7 +161,9 @@ import {
   defineExport,
   exportOnlyColumn,
   requireParam,
+  ExportInputError,
   type AnyExportResource,
+  type RawParams,
 } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -182,6 +209,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         category: filters.category.values[0],
         manufacturer: filters.manufacturer.values[0],
         nature: selectedValues(filters.nature),
+        stock: stockFilterValue(filters.stock.values[0]),
       });
 
       // The template has a Categories column and the list query has no join for
@@ -280,7 +308,13 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       }),
     ],
     load: ({ raw, params }) =>
-      getStockLevels({ ...params, warehouseId: requireParam(raw, "warehouseId") }),
+      getStockLevels({
+        ...params,
+        warehouseId: requireParam(raw, "warehouseId"),
+        // The page's Low / Out chip — without it the file was every product
+        // whichever chip the person had picked.
+        state: raw.state === "low" || raw.state === "out" ? raw.state : undefined,
+      }),
   }),
 
   "stock-movements": defineExport({
@@ -376,9 +410,14 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       }),
       exportOnlyColumn<InvoiceRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
     ],
-    load: ({ raw, params }) => {
+    load: async ({ raw, params }) => {
       // The same filters and chip the screen applied, so the file is the list.
-      const filters = parseFilters(raw, invoiceFilters);
+      // The account options are data-driven, so the defs are rebuilt as the page
+      // builds them or `parseFilters` would discard a selected account.
+      const filters = parseFilters(raw, [
+        ...invoiceFilters,
+        ...saleInvoiceExtraFilters(await getAccountOptions()),
+      ]);
       const { from, to } = dateBounds(filters.date);
       const view = typeof raw.view === "string" ? raw.view : null;
       return getInvoices({
@@ -387,7 +426,8 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         dateFrom: from,
         dateTo: to,
         customerId: typeof raw.customerId === "string" ? raw.customerId : undefined,
-        view: INVOICE_VIEWS.includes(view as InvoiceView) ? (view as InvoiceView) : undefined,
+        view: (SALE_INVOICE_VIEWS as readonly string[]).includes(view ?? "") ? (view as InvoiceView) : undefined,
+        ...saleInvoiceExtraParams(filters),
       });
     },
   }),
@@ -421,7 +461,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         dateFrom: from,
         dateTo: to,
         customerId: typeof raw.customerId === "string" ? raw.customerId : undefined,
-        view: INVOICE_VIEWS.includes(view as InvoiceView) ? (view as InvoiceView) : undefined,
+        view: (INVOICE_VIEWS as readonly string[]).includes(view ?? "") ? (view as InvoiceView) : undefined,
       });
     },
   }),
@@ -453,6 +493,109 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     },
   }),
 
+  // An invoice's products tab. The lines come with the document rather than
+  // from a paged query, so the same in-memory filter/sort the page uses runs
+  // here and the chunked reader is served by slicing.
+  "invoice-lines": defineExport({
+    key: "invoice-lines",
+    permission: "invoices:read",
+    title: { en: "Invoice items", ar: "أصناف الفاتورة" },
+    sortable: INVOICE_LINE_SORTABLE,
+    // The invoice only decides the money view (document currency, or base when
+    // the page's toggle is on); without one — the registry's own checks — the
+    // columns are the same, stated in base.
+    columns: async (raw) => {
+      const base = await getBaseCurrency();
+      const id = typeof raw.invoiceId === "string" ? raw.invoiceId : undefined;
+      const invoice = id ? await getInvoiceDetailById(id) : null;
+      const doc = invoice ?? { currency: base, exchangeRate: new Prisma.Decimal(1) };
+      return invoiceLineColumns(invoiceMoneyView(doc, base, wantsBaseView(raw)));
+    },
+    load: async ({ raw, params }) => {
+      const invoice = await invoiceForExport(raw);
+      const filters = parseFilters(raw, invoiceLineFilters(invoice.lines));
+      const rows = sortInvoiceLines(
+        filterInvoiceLines(invoice.lines, {
+          q: params.q,
+          brand: filters.brand.values,
+          car: filters.car.values,
+        }),
+        params.sort,
+      );
+      const start = (params.page - 1) * params.pageSize;
+      return { rows: rows.slice(start, start + params.pageSize), total: rows.length };
+    },
+  }),
+
+  // A purchase invoice's items tab — the same in-memory list as the sales one,
+  // with the landed-cost multiplier the page applies to its cost columns.
+  "purchase-invoice-lines": defineExport({
+    key: "purchase-invoice-lines",
+    permission: "invoices:read",
+    title: { en: "Purchase invoice items", ar: "أصناف فاتورة الشراء" },
+    sortable: PURCHASE_LINE_SORTABLE,
+    columns: async (raw) => {
+      const base = await getBaseCurrency();
+      const id = typeof raw.invoiceId === "string" ? raw.invoiceId : undefined;
+      const invoice = id ? await getInvoiceDetailById(id) : null;
+      const landed = invoice && invoice.type !== "CREDIT_NOTE" ? await getInvoiceLandedCosts(invoice.id) : null;
+      const doc = invoice ?? { currency: base, exchangeRate: new Prisma.Decimal(1) };
+      return purchaseLineColumns(
+        invoiceMoneyView(doc, base, wantsBaseView(raw)),
+        landed ? Number(landed.rate) : 1,
+      );
+    },
+    load: async ({ raw, params }) => {
+      const invoice = await invoiceForExport(raw);
+      const filters = parseFilters(raw, invoiceLineFilters(invoice.lines));
+      const rows = sortInvoiceLines(
+        filterInvoiceLines(invoice.lines, {
+          q: params.q,
+          brand: filters.brand.values,
+          car: filters.car.values,
+        }),
+        params.sort,
+      );
+      const start = (params.page - 1) * params.pageSize;
+      return { rows: rows.slice(start, start + params.pageSize), total: rows.length };
+    },
+  }),
+
+  // A sale or purchase order's lines tab. The order decides the currency, the
+  // document discount folded into each line total, and the cost/price wording.
+  "order-lines": defineExport({
+    key: "order-lines",
+    permission: "invoices:read",
+    title: { en: "Order items", ar: "أصناف الطلب" },
+    sortable: ORDER_LINE_SORTABLE,
+    columns: async (raw) => {
+      const id = typeof raw.orderId === "string" ? raw.orderId : undefined;
+      const order = id ? await getOrderById(id) : null;
+      return orderLineColumns({
+        currency: order?.currency ?? (await getBaseCurrency()),
+        docDiscountPct: order ? Number(order.discountPct.toString()) : 0,
+        purchase: order?.direction === "PURCHASE",
+      });
+    },
+    load: async ({ raw, params }) => {
+      const id = requireParam(raw, "orderId");
+      const order = await getOrderById(id);
+      if (!order) throw new ExportInputError("orderId");
+      const filters = parseFilters(raw, invoiceLineFilters(order.lines));
+      const rows = sortOrderLines(
+        filterInvoiceLines(order.lines, {
+          q: params.q,
+          brand: filters.brand.values,
+          car: filters.car.values,
+        }),
+        params.sort,
+        Number(order.discountPct.toString()),
+      );
+      const start = (params.page - 1) * params.pageSize;
+      return { rows: rows.slice(start, start + params.pageSize), total: rows.length };
+    },
+  }),
+
   // The account column is shown even though the page hides it on a single
   // account's tab: a file that leaves its own scope implicit is a file nobody
   // can reconcile six months later.
@@ -470,12 +613,19 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         exportValue: (row) => row.account.currency,
       }),
     ],
-    load: ({ raw, params }) =>
+    load: async ({ raw, params }) =>
       getTransactions({
         ...params,
         accountId: requireParam(raw, "accountId"),
-        // The in/out chip on the account page, so the file is the list.
+        // The in/out chip and the date/type/party filters on the account page,
+        // rebuilt exactly as the page builds them so the file is the list.
         direction: raw.dir === "in" || raw.dir === "out" ? raw.dir : undefined,
+        ...accountTransactionFilterParams(
+          parseFilters(
+            raw,
+            accountTransactionFilters(await getAccountCounterparties(requireParam(raw, "accountId"))),
+          ),
+        ),
       }),
   }),
 
@@ -721,3 +871,11 @@ export function findExportable(key: string): AnyExportResource | null {
 }
 
 export const EXPORT_KEYS = Object.keys(EXPORTABLES);
+
+/** The invoice an `invoice-lines` export is about — a missing or unknown id is a 400. */
+async function invoiceForExport(raw: RawParams) {
+  const id = requireParam(raw, "invoiceId");
+  const invoice = await getInvoiceDetailById(id);
+  if (!invoice) throw new ExportInputError("invoiceId");
+  return invoice;
+}

@@ -130,6 +130,20 @@ gunzip -c backup-YYYY-MM-DD.sql.gz | \
 docker compose --env-file .env.production run --rm migrate pnpm exec prisma migrate status
 ```
 
+**One-off data fixes — pending**
+
+Run once after deploying the release that ships them, then delete the entry
+from this list. Each prints what it would change unless given `--apply`.
+
+- [ ] **Placeholder Arabic product names** (`fix/tier0-bugs`): products saved
+  with "1" as their Arabic name get their English name instead. 12 products
+  on the 2026-10-21 prod dump.
+
+  ```bash
+  docker compose --env-file .env.production run --rm migrate pnpm db:fix:product-names           # preview
+  docker compose --env-file .env.production run --rm migrate pnpm db:fix:product-names --apply   # apply
+  ```
+
 ## Notes
 
 - Postgres data lives in the `pgdata` Docker volume — it survives

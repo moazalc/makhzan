@@ -20,6 +20,7 @@ import type { ReportSettings } from "@/modules/reports/engine";
 const SETTINGS: ReportSettings = {
   fiscalYearStartMonth: 1,
   timezone: "Africa/Tripoli",
+  weekStartDay: 0,
   baseCurrency: "LYD",
 };
 const NOW = new Date("2026-09-15T09:00:00.000Z");
