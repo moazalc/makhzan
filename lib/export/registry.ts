@@ -9,10 +9,12 @@ import {
 import { decimalToNumber } from "@/lib/format";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { getBaseCurrency } from "@/lib/fx";
-import { getInvoiceDetailById } from "@/modules/invoices/queries";
+import { getInvoiceDetailById, getInvoiceLandedCosts } from "@/modules/invoices/queries";
 import { invoiceLineColumns } from "@/modules/invoices/invoice-line-columns";
 import { invoiceMoneyView, wantsBaseView } from "@/modules/invoices/money-view";
+import { purchaseLineColumns } from "@/modules/invoices/purchase-line-columns";
 import {
+  PURCHASE_LINE_SORTABLE,
   INVOICE_LINE_SORTABLE,
   filterInvoiceLines,
   invoiceLineFilters,
@@ -505,6 +507,40 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       const invoice = id ? await getInvoiceDetailById(id) : null;
       const doc = invoice ?? { currency: base, exchangeRate: new Prisma.Decimal(1) };
       return invoiceLineColumns(invoiceMoneyView(doc, base, wantsBaseView(raw)));
+    },
+    load: async ({ raw, params }) => {
+      const invoice = await invoiceForExport(raw);
+      const filters = parseFilters(raw, invoiceLineFilters(invoice.lines));
+      const rows = sortInvoiceLines(
+        filterInvoiceLines(invoice.lines, {
+          q: params.q,
+          brand: filters.brand.values,
+          car: filters.car.values,
+        }),
+        params.sort,
+      );
+      const start = (params.page - 1) * params.pageSize;
+      return { rows: rows.slice(start, start + params.pageSize), total: rows.length };
+    },
+  }),
+
+  // A purchase invoice's items tab — the same in-memory list as the sales one,
+  // with the landed-cost multiplier the page applies to its cost columns.
+  "purchase-invoice-lines": defineExport({
+    key: "purchase-invoice-lines",
+    permission: "invoices:read",
+    title: { en: "Purchase invoice items", ar: "أصناف فاتورة الشراء" },
+    sortable: PURCHASE_LINE_SORTABLE,
+    columns: async (raw) => {
+      const base = await getBaseCurrency();
+      const id = typeof raw.invoiceId === "string" ? raw.invoiceId : undefined;
+      const invoice = id ? await getInvoiceDetailById(id) : null;
+      const landed = invoice && invoice.type !== "CREDIT_NOTE" ? await getInvoiceLandedCosts(invoice.id) : null;
+      const doc = invoice ?? { currency: base, exchangeRate: new Prisma.Decimal(1) };
+      return purchaseLineColumns(
+        invoiceMoneyView(doc, base, wantsBaseView(raw)),
+        landed ? Number(landed.rate) : 1,
+      );
     },
     load: async ({ raw, params }) => {
       const invoice = await invoiceForExport(raw);

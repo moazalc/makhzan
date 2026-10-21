@@ -63,20 +63,45 @@ export function filterInvoiceLines(
   );
 }
 
-const SORT_VALUE: Record<(typeof INVOICE_LINE_SORTABLE)[number], (l: InvoiceDetailLine) => string | number> = {
+// Sort keys for both line tables. The purchase table names some columns
+// differently (`altNumber`, `oem`, `cost`…); the multiplied-cost columns sort
+// like their plain twins, since the landed multiplier is the same for every line.
+const SORT_VALUE: Record<string, (l: InvoiceDetailLine) => string | number> = {
   ref: (l) => l.product?.ref ?? "",
   product: (l) => l.description,
   oemNumber: (l) => l.product?.oemNumber ?? "",
+  oem: (l) => l.product?.oemNumber ?? "",
   alternativeNumber: (l) => l.product?.alternativeNumber ?? "",
+  altNumber: (l) => l.product?.alternativeNumber ?? "",
+  manufacturer: (l) => l.product?.manufacturer?.name ?? "",
+  car: (l) => l.product?.carName ?? "",
   qty: (l) => Number(l.quantity),
   price: (l) => Number(l.unitPrice),
   discount: (l) => Number(l.discountPct),
   total: (l) => Number(l.lineTotal),
+  cost: (l) => (Number(l.quantity) ? Number(l.lineSubtotal) / Number(l.quantity) : 0),
+  costMult: (l) => (Number(l.quantity) ? Number(l.lineSubtotal) / Number(l.quantity) : 0),
+  totalCost: (l) => Number(l.lineSubtotal),
+  totalCostMult: (l) => Number(l.lineSubtotal),
 };
+
+export const PURCHASE_LINE_SORTABLE = [
+  "ref",
+  "product",
+  "altNumber",
+  "oem",
+  "manufacturer",
+  "car",
+  "qty",
+  "cost",
+  "totalCost",
+  "costMult",
+  "totalCostMult",
+] as const;
 
 /** Invoice order when unsorted — the order the lines were written in. */
 export function sortInvoiceLines(lines: InvoiceDetailLine[], sort: Sort | null): InvoiceDetailLine[] {
-  const value = sort ? SORT_VALUE[sort.field as keyof typeof SORT_VALUE] : undefined;
+  const value = sort ? SORT_VALUE[sort.field] : undefined;
   if (!sort || !value) return lines;
   const dir = sort.dir === "desc" ? -1 : 1;
   return [...lines].sort((a, b) => {
@@ -91,5 +116,7 @@ export function invoiceLineTotals(lines: InvoiceDetailLine[]) {
   return {
     qty: lines.reduce((sum, l) => sum.plus(l.quantity), ZERO),
     total: lines.reduce((sum, l) => sum.plus(l.lineTotal), ZERO),
+    /** Net of tax — the purchase table's cost columns. */
+    subtotal: lines.reduce((sum, l) => sum.plus(l.lineSubtotal), ZERO),
   };
 }

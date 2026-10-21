@@ -40,6 +40,7 @@ describe("EXPORTABLES", () => {
         "party-settlements",
         "payslips",
         "products",
+        "purchase-invoice-lines",
         "purchase-invoices",
         // Also not a list page: the reorder report is a printable, and the
         // second resource whose loader slices a computed document.

@@ -250,6 +250,33 @@ describe("GET /api/export/[resource]", () => {
     expect(file).not.toContain("P-PLENTY");
   });
 
+  it("exports a purchase invoice's items, sorted as asked", async () => {
+    await asSuperAdmin();
+    const { makeThirdParty } = await import("../helpers/fixtures");
+    const svc = await import("@/modules/invoices/service");
+    const vendor = await makeThirdParty();
+    const cheap = await makeProduct({ ref: "P-CHEAP", oemNumber: "OEM-CHEAP" });
+    const dear = await makeProduct({ ref: "P-DEAR", oemNumber: "OEM-DEAR" });
+    const line = (productId: string, unitPrice: string) => ({
+      productId, description: "Part", quantity: "1", unitPrice, discountPct: "0", taxRate: "0",
+    });
+    const order = await svc.createPurchaseOrder({
+      customerId: vendor.id,
+      currency: "LYD",
+      discountPct: "0",
+      lines: [line(cheap.id, "10"), line(dear.id, "90")],
+    });
+    await svc.confirmOrder(order.id);
+    const invoice = await svc.createInvoiceFromPO(order.id);
+    await svc.validateVendorInvoice(invoice.id, "V-1");
+
+    const file = await (
+      await call("purchase-invoice-lines", `?format=csv&invoiceId=${invoice.id}&sort=totalCost.desc`)
+    ).text();
+    expect(file.indexOf("OEM-DEAR")).toBeGreaterThan(-1);
+    expect(file.indexOf("OEM-DEAR")).toBeLessThan(file.indexOf("OEM-CHEAP"));
+  });
+
   it("ignores the page's paging — a file is never one screen", async () => {
     await asSuperAdmin();
     for (let i = 0; i < 3; i++) await makeProduct({ ref: `P-PAGE-${i}` });
