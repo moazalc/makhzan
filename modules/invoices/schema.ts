@@ -173,6 +173,17 @@ export const creditNoteInputSchema = z.object({
 });
 export type CreditNoteInput = z.infer<typeof creditNoteInputSchema>;
 
+// The one-screen return: the same lines, plus its date and whatever cash goes
+// back on the spot. An empty `refundAccountId` or `refundAmount` means none —
+// the rest stays as credit on the party's account.
+export const returnInputSchema = creditNoteInputSchema.extend({
+  date: text.optional(),
+  refundAccountId: text.optional(),
+  refundAmount: text.optional(),
+  externalRef: text.optional(),
+});
+export type ReturnInput = z.infer<typeof returnInputSchema>;
+
 // A cash refund against a validated SALE credit note. `amount` is in the credit
 // note's currency; the service caps it at the customer credit still owed and
 // rejects an account in a different currency.

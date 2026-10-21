@@ -10,7 +10,6 @@ import { BankError } from "@/modules/banking/service";
 import {
   orderInputSchema,
   counterSaleSchema,
-  counterRefundSchema,
   deliveryInputSchema,
   paymentInputSchema,
   vendorInvoiceValidateSchema,
@@ -32,7 +31,6 @@ import {
   validateInvoice,
   setInvoiceDueDate,
   sellAtCounter,
-  refundAtCounter,
   deliverInvoice,
   registerPayment,
   searchSellableProducts,
@@ -365,38 +363,6 @@ export async function sellAtCounterAction(
   // Straight to the receipt: the next thing that happens is that it is handed
   // over, so the print view is the destination, not the invoice detail page.
   redirect(`/invoices/${sold.id}/print`);
-}
-
-// Taking one back. Lands on the credit note so it can be printed for him.
-export async function refundAtCounterAction(
-  _prev: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(String(formData.get("payload") ?? "{}"));
-  } catch {
-    return { errors: { _form: ["INVALID_PAYLOAD"] } };
-  }
-
-  const parsed = counterRefundSchema.safeParse(raw);
-  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
-
-  let note: Awaited<ReturnType<typeof refundAtCounter>>;
-  try {
-    note = await refundAtCounter(parsed.data);
-  } catch (error) {
-    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
-    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
-    if (error instanceof StockError) return { errors: { _form: [error.code] } };
-    if (error instanceof BankError) return { errors: { _form: [error.code] } };
-    throw error;
-  }
-
-  revalidatePath("/invoices");
-  revalidatePath("/banking");
-  revalidatePath("/products/warehouses");
-  redirect(`/invoices/credit-notes/${note.id}`);
 }
 
 // --- Payment ----------------------------------------------------------------

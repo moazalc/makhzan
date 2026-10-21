@@ -26,6 +26,7 @@ import type {
   PaymentInput,
   ReceiptInput,
   CreditNoteInput,
+  ReturnInput,
   RefundInput,
   LandedCostInput,
   LandedCostPaymentInput,
@@ -72,6 +73,8 @@ export class InvoiceError extends Error {
       | "NOT_REFUNDABLE" // not a validated SALE credit note, or no customer credit is owed
       | "OVER_REFUND" // refund exceeds the customer credit this note left owing
       | "REFUND_BEFORE_SETTLEMENT" // dated before the note, or before the cash it reverses
+      | "RETURN_BEFORE_INVOICE" // a return dated before the invoice it returns
+      | "RETURN_IN_FUTURE" // a return dated after today
       | "NO_LINES" // backstop: every pick came through at zero quantity
       | "CREDIT_MISMATCH" // credited qty exceeds what's still creditable on some line
       | "WAREHOUSE_REQUIRED" // a returned-to-stock line must name a warehouse
@@ -2338,22 +2341,20 @@ export async function sellAtCounter(input: CounterSaleInput) {
  * opinion about a number the note already knows.
  */
 export async function refundAtCounter(input: CounterRefundInput) {
-  const draft = await createCreditNote({
-    invoiceId: input.invoiceId,
-    returnToStock: input.returnToStock,
-    note: input.note,
-    lines: input.lines,
-  });
   const invoice = await prisma.invoice.findUnique({
     where: { id: input.invoiceId },
     select: { customer: { select: { isWalkIn: true } } },
   });
   if (!invoice?.customer?.isWalkIn) throw new InvoiceError("NOT_WALK_IN");
-
-  return validateCreditNote(draft.id, {
+  // All of it back, from the drawer, in the same transaction as the return.
+  const { note } = await createReturn({
+    invoiceId: input.invoiceId,
     returnToStock: input.returnToStock,
+    note: input.note,
+    lines: input.lines,
     refundAccountId: input.accountId,
   });
+  return note;
 }
 
 // ===========================================================================
@@ -4024,96 +4025,106 @@ export async function discardCreditNote(id: string) {
 export async function createCreditNote(input: CreditNoteInput) {
   await enforce("invoices:create");
   const user = await getCurrentUser();
-  return prisma.$transaction(async (tx) => {
-    const invoice = await tx.invoice.findUnique({
-      where: { id: input.invoiceId },
-      include: {
-        lines: true,
-        creditNotes: { where: { status: OPEN_CREDIT }, include: { lines: true } },
-      },
+  return prisma.$transaction((tx) => createCreditNoteTx(tx, input, user?.id ?? null));
+}
+
+// The body of `createCreditNote`, callable inside a wider transaction — see
+// `createReturn`, which builds and posts in one go. `date` is the return's own
+// business date; absent means now, as before.
+async function createCreditNoteTx(
+  tx: Prisma.TransactionClient,
+  input: CreditNoteInput,
+  userId: string | null,
+  date?: Date,
+) {
+  const invoice = await tx.invoice.findUnique({
+    where: { id: input.invoiceId },
+    include: {
+      lines: true,
+      creditNotes: { where: { status: OPEN_CREDIT }, include: { lines: true } },
+    },
+  });
+  if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
+  // A draft has posted nothing to reverse, a cancelled document is already
+  // void, and crediting a credit note is a loop with no meaning.
+  if (invoice.type !== "INVOICE") throw new InvoiceError("NOT_CREDITABLE");
+  if (invoice.status === "DRAFT" || invoice.status === "CANCELLED") {
+    throw new InvoiceError("NOT_CREDITABLE");
+  }
+
+  const progress = creditableOf(invoice.lines, invoice.creditNotes);
+  if ([...progress.values()].every((p) => p.remaining.lessThanOrEqualTo(0))) {
+    throw new InvoiceError("NOTHING_TO_CREDIT");
+  }
+
+  const lineById = new Map(invoice.lines.map((l) => [l.id, l]));
+  let subtotal = ZERO;
+  let taxTotal = ZERO;
+  const lines = input.lines
+    .filter((p) => dec(p.quantity).greaterThan(0))
+    .map((pick) => {
+      const src = lineById.get(pick.invoiceLineId);
+      // Naming a line that isn't on this invoice, or crediting more of it than
+      // is left, are the same class of mistake as an over-receipt.
+      if (!src) throw new InvoiceError("CREDIT_MISMATCH");
+      const qty = dec(pick.quantity);
+      if (qty.greaterThan(progress.get(src.id)!.remaining)) {
+        throw new InvoiceError("CREDIT_MISMATCH");
+      }
+      // Goods can only go back on a shelf if they're a catalog product; a
+      // free-text line has nothing to restock.
+      if (input.returnToStock && src.productId && !pick.warehouseId) {
+        throw new InvoiceError("WAREHOUSE_REQUIRED");
+      }
+
+      // Price, discount and tax are copied from the original line, never
+      // re-entered — a credit must reverse at the rate actually charged. That
+      // includes the invoice's document-wide discount: without it, crediting
+      // one unit of a discounted invoice would hand back more than was taken.
+      const amt = lineAmounts(qty, src.unitPrice, src.discountPct, src.taxRate, invoice.discountPct);
+      subtotal = subtotal.plus(amt.lineSubtotal);
+      taxTotal = taxTotal.plus(amt.lineTax);
+      return {
+        creditsLineId: src.id,
+        warehouseId: input.returnToStock ? pick.warehouseId ?? null : null,
+        productId: src.productId,
+        description: src.description,
+        quantity: qty,
+        unitPrice: src.unitPrice,
+        discountPct: src.discountPct,
+        taxRate: src.taxRate,
+        ...amt,
+      };
     });
-    if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
-    // A draft has posted nothing to reverse, a cancelled document is already
-    // void, and crediting a credit note is a loop with no meaning.
-    if (invoice.type !== "INVOICE") throw new InvoiceError("NOT_CREDITABLE");
-    if (invoice.status === "DRAFT" || invoice.status === "CANCELLED") {
-      throw new InvoiceError("NOT_CREDITABLE");
-    }
+  if (lines.length === 0) throw new InvoiceError("NO_LINES");
 
-    const progress = creditableOf(invoice.lines, invoice.creditNotes);
-    if ([...progress.values()].every((p) => p.remaining.lessThanOrEqualTo(0))) {
-      throw new InvoiceError("NOTHING_TO_CREDIT");
-    }
+  const isSale = invoice.direction === "SALE";
+  const ref = await nextRef(tx, isSale ? "credit-note.sale" : "credit-note.purchase");
 
-    const lineById = new Map(invoice.lines.map((l) => [l.id, l]));
-    let subtotal = ZERO;
-    let taxTotal = ZERO;
-    const lines = input.lines
-      .filter((p) => dec(p.quantity).greaterThan(0))
-      .map((pick) => {
-        const src = lineById.get(pick.invoiceLineId);
-        // Naming a line that isn't on this invoice, or crediting more of it than
-        // is left, are the same class of mistake as an over-receipt.
-        if (!src) throw new InvoiceError("CREDIT_MISMATCH");
-        const qty = dec(pick.quantity);
-        if (qty.greaterThan(progress.get(src.id)!.remaining)) {
-          throw new InvoiceError("CREDIT_MISMATCH");
-        }
-        // Goods can only go back on a shelf if they're a catalog product; a
-        // free-text line has nothing to restock.
-        if (input.returnToStock && src.productId && !pick.warehouseId) {
-          throw new InvoiceError("WAREHOUSE_REQUIRED");
-        }
-
-        // Price, discount and tax are copied from the original line, never
-        // re-entered — a credit must reverse at the rate actually charged. That
-        // includes the invoice's document-wide discount: without it, crediting
-        // one unit of a discounted invoice would hand back more than was taken.
-        const amt = lineAmounts(qty, src.unitPrice, src.discountPct, src.taxRate, invoice.discountPct);
-        subtotal = subtotal.plus(amt.lineSubtotal);
-        taxTotal = taxTotal.plus(amt.lineTax);
-        return {
-          creditsLineId: src.id,
-          warehouseId: input.returnToStock ? pick.warehouseId ?? null : null,
-          productId: src.productId,
-          description: src.description,
-          quantity: qty,
-          unitPrice: src.unitPrice,
-          discountPct: src.discountPct,
-          taxRate: src.taxRate,
-          ...amt,
-        };
-      });
-    if (lines.length === 0) throw new InvoiceError("NO_LINES");
-
-    const isSale = invoice.direction === "SALE";
-    const ref = await nextRef(tx, isSale ? "credit-note.sale" : "credit-note.purchase");
-
-    return tx.invoice.create({
-      data: {
-        ref,
-        direction: invoice.direction,
-        type: "CREDIT_NOTE",
-        status: "DRAFT",
-        creditsInvoiceId: invoice.id,
-        returnToStock: input.returnToStock,
-        customerId: invoice.customerId,
-        currency: invoice.currency,
-        discountPct: invoice.discountPct, // inherited — see the line math above
-        // The credited invoice's rate, so a credit reverses at exactly the base
-        // value that was booked. Crediting at today's rate would leave a
-        // residue in base on a document that fully reverses in its own currency.
-        exchangeRate: invoice.exchangeRate,
-        subtotal: money(subtotal),
-        taxTotal: money(taxTotal),
-        total: money(subtotal.plus(taxTotal)),
-        ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate),
-        note: input.note ?? null,
-        userId: user?.id ?? null,
-        lines: { create: lines },
-      },
-      include: invoiceInclude,
-    });
+  return tx.invoice.create({
+    data: {
+      ref,
+      direction: invoice.direction,
+      type: "CREDIT_NOTE",
+      status: "DRAFT",
+      creditsInvoiceId: invoice.id,
+      returnToStock: input.returnToStock,
+      customerId: invoice.customerId,
+      currency: invoice.currency,
+      discountPct: invoice.discountPct, // inherited — see the line math above
+      // The credited invoice's rate, so a credit reverses at exactly the base
+      // value that was booked. Crediting at today's rate would leave a
+      // residue in base on a document that fully reverses in its own currency.
+      exchangeRate: invoice.exchangeRate,
+      subtotal: money(subtotal),
+      taxTotal: money(taxTotal),
+      total: money(subtotal.plus(taxTotal)),
+      ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate),
+      note: input.note ?? null,
+      userId: userId,
+      lines: { create: lines },
+    },
+    include: invoiceInclude,
   });
 }
 
@@ -4134,6 +4145,12 @@ export type CreditNoteValidateOptions = {
   // that it stays the default, but not so often that it can be assumed. See the
   // Refunds section for what "cash" means on each side.
   refundAccountId?: string | null;
+  // How much of it to pay back now. Absent = all of it (the validate dialog's
+  // "they settled it there and then"); the return screen sends what was typed.
+  refundAmount?: string;
+  // The cash leg's paperwork and day, when it has them.
+  refundDate?: string;
+  externalRef?: string;
 };
 
 // DRAFT → VALIDATED for a credit note. The side-effect hinge: reverses the
@@ -4192,168 +4209,236 @@ async function assertStillCreditable(
 export async function validateCreditNote(id: string, opts: CreditNoteValidateOptions = {}) {
   await enforce("invoices:validate");
   const user = await getCurrentUser();
+  return prisma.$transaction(
+    async (tx) => (await validateCreditNoteTx(tx, id, opts, user?.id ?? null)).note,
+  );
+}
+
+/**
+ * A return in one step: build it, post it, and pay back whatever cash was
+ * agreed — one transaction, so a return that fails anywhere (stock, cash, a
+ * walk-in with no cash leg) leaves nothing behind. There is no draft: the
+ * screen shows every figure before Confirm, and drafts left lying around used
+ * to hold returnable quantity silently.
+ *
+ * Needs both rights, because it does both jobs.
+ */
+export async function createReturn(input: ReturnInput) {
+  await enforce("invoices:create");
+  await enforce("invoices:validate");
+  const user = await getCurrentUser();
+  const userId = user?.id ?? null;
   return prisma.$transaction(async (tx) => {
-    const note = await tx.invoice.findUnique({
-      where: { id },
-      include: { lines: true, customer: { select: { isWalkIn: true } } },
+    const invoice = await tx.invoice.findUnique({
+      where: { id: input.invoiceId },
+      select: { date: true },
     });
-    if (!note) throw new InvoiceError("INVOICE_NOT_FOUND");
-    if (note.type !== "CREDIT_NOTE") throw new InvoiceError("NOT_CREDITABLE");
-    if (note.status !== "DRAFT") throw new InvoiceError("INVOICE_NOT_DRAFT");
-    // What is still creditable, RECOMPUTED at the moment the credit becomes
-    // real. `createCreditNote` checks this too, but its answer goes stale the
-    // instant another draft is raised: a draft deliberately does not reserve
-    // quantity (nothing in the system can discard one, so a reservation would
-    // wedge the invoice for good), so two drafts can each claim the same unit
-    // and only one of them may be let through. Without this, three drafts of a
-    // whole invoice validated into three times the credit.
-    await assertStillCreditable(tx, id, note);
-    // The sale's invariant, mirrored. Validating a credit note puts the party
-    // IN CREDIT until the money is handed back, and a store credit standing
-    // against the party every stranger shares is money the next stranger can
-    // spend. So for the counter's customer the cash leg is not optional:
-    // `refundAccountId` names the drawer it comes out of, in this same
-    // transaction. `refundAtCounter` is the way this is normally reached.
-    if (note.customer?.isWalkIn && !opts.refundAccountId) {
-      throw new InvoiceError("WALK_IN_REQUIRES_PAYMENT");
+    if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
+    const date = input.date ? new Date(input.date) : undefined;
+    if (date) {
+      // By day, like the refund floor: a return typed on the invoice's own day
+      // is fine whatever the clock said when the invoice was saved.
+      if (beforeDay(date, invoice.date)) throw new InvoiceError("RETURN_BEFORE_INVOICE");
+      if (beforeDay(new Date(), date)) throw new InvoiceError("RETURN_IN_FUTURE");
     }
 
-    const returnToStock = opts.returnToStock ?? note.returnToStock;
-    // Each line answers for itself: a return can perfectly well have two parts
-    // going back to one warehouse and three to another, which is how they left.
-    // `lineWarehouses` wins: it's the answer given at validation, which is later
-    // than the builder's and is the one the user is looking at when the stock
-    // moves. The line's stored warehouse is the fallback for callers that say
-    // nothing; `warehouseId` is the last-resort whole-note fallback.
-    const warehouseOf = (line: { id: string; warehouseId: string | null }) =>
-      opts.lineWarehouses?.[line.id] ?? line.warehouseId ?? opts.warehouseId ?? null;
-    if (returnToStock && note.lines.some((l) => l.productId && !warehouseOf(l))) {
-      throw new InvoiceError("WAREHOUSE_REQUIRED");
-    }
-
-    // Keep the stored lines honest about where the goods went — or that they
-    // went nowhere, when the note ends up money-only.
-    if (returnToStock) {
-      for (const l of note.lines) {
-        const warehouseId = warehouseOf(l);
-        if (l.productId && warehouseId && l.warehouseId !== warehouseId) {
-          await tx.invoiceLine.update({ where: { id: l.id }, data: { warehouseId } });
-        }
-      }
-    } else if (note.lines.some((l) => l.warehouseId)) {
-      await tx.invoiceLine.updateMany({ where: { invoiceId: id }, data: { warehouseId: null } });
-    }
-
-    let subtotal = ZERO;
-    let taxTotal = ZERO;
-    for (const l of note.lines) {
-      subtotal = subtotal.plus(l.lineSubtotal);
-      taxTotal = taxTotal.plus(l.lineTax);
-    }
-    const total = money(subtotal.plus(taxTotal));
-    const isSale = note.direction === "SALE";
-    // Own sequence, SALE only — a purchase credit note is the VENDOR's document,
-    // recorded not issued, exactly like a vendor bill.
-    const number = isSale ? await nextRef(tx, "credit-note.number") : null;
-
-    const updated = await tx.invoice.update({
-      where: { id },
-      data: {
-        status: "VALIDATED",
-        number,
-        returnToStock,
-        subtotal: money(subtotal),
-        taxTotal: money(taxTotal),
-        total,
-        ...baseTotals(money(subtotal), money(taxTotal), note.exchangeRate),
-        validatedAt: new Date(),
+    const built = await createCreditNoteTx(tx, input, userId, date);
+    return validateCreditNoteTx(
+      tx,
+      built.id,
+      {
+        refundAccountId: input.refundAccountId || null,
+        // An account with nothing typed means "no cash"; the walk-in rule in
+        // validation still insists on all of it for the counter's customer.
+        refundAmount: input.refundAmount ?? "0",
+        refundDate: input.date,
+        externalRef: input.externalRef,
       },
-    });
+      userId,
+    );
+  });
+}
 
-    // آجل leg: the balance comes DOWN by the credited amount. ADJUSTMENT, not
-    // SETTLEMENT — no cash was involved, which is what SETTLEMENT records.
-    // `overflow: "CROSS"`: if the invoice is already settled there is nothing
-    // left to credit against, and the remainder opens on the OPPOSITE side —
-    // the party is now our creditor, which is exactly right. That credit is
-    // discharged by a refund (cash), either immediately below when the user
-    // said so, or later via `refundCreditNote` — or simply carried against their
-    // next document.
-    if (total.greaterThan(0)) {
-      const side = isSale ? "RECEIVABLE" : "PAYABLE";
-      const row = await postCreditEntry(tx, {
-        counterpartyId: note.customerId,
-        currency: note.currency,
-        direction: side,
-        type: "ADJUSTMENT",
-        amountDelta: total.negated(),
-        overflow: "CROSS",
+// The body of `validateCreditNote`, callable inside a wider transaction.
+async function validateCreditNoteTx(
+  tx: Prisma.TransactionClient,
+  id: string,
+  opts: CreditNoteValidateOptions,
+  userId: string | null,
+) {
+  const note = await tx.invoice.findUnique({
+    where: { id },
+    include: { lines: true, customer: { select: { isWalkIn: true } } },
+  });
+  if (!note) throw new InvoiceError("INVOICE_NOT_FOUND");
+  if (note.type !== "CREDIT_NOTE") throw new InvoiceError("NOT_CREDITABLE");
+  if (note.status !== "DRAFT") throw new InvoiceError("INVOICE_NOT_DRAFT");
+  // What is still creditable, RECOMPUTED at the moment the credit becomes
+  // real. `createCreditNote` checks this too, but its answer goes stale the
+  // instant another draft is raised: a draft deliberately does not reserve
+  // quantity (nothing in the system can discard one, so a reservation would
+  // wedge the invoice for good), so two drafts can each claim the same unit
+  // and only one of them may be let through. Without this, three drafts of a
+  // whole invoice validated into three times the credit.
+  await assertStillCreditable(tx, id, note);
+  // The sale's invariant, mirrored. Validating a credit note puts the party
+  // IN CREDIT until the money is handed back, and a store credit standing
+  // against the party every stranger shares is money the next stranger can
+  // spend. So for the counter's customer the cash leg is not optional:
+  // `refundAccountId` names the drawer it comes out of, in this same
+  // transaction. `refundAtCounter` is the way this is normally reached.
+  if (note.customer?.isWalkIn && !opts.refundAccountId) {
+    throw new InvoiceError("WALK_IN_REQUIRES_PAYMENT");
+  }
+
+  const returnToStock = opts.returnToStock ?? note.returnToStock;
+  // Each line answers for itself: a return can perfectly well have two parts
+  // going back to one warehouse and three to another, which is how they left.
+  // `lineWarehouses` wins: it's the answer given at validation, which is later
+  // than the builder's and is the one the user is looking at when the stock
+  // moves. The line's stored warehouse is the fallback for callers that say
+  // nothing; `warehouseId` is the last-resort whole-note fallback.
+  const warehouseOf = (line: { id: string; warehouseId: string | null }) =>
+    opts.lineWarehouses?.[line.id] ?? line.warehouseId ?? opts.warehouseId ?? null;
+  if (returnToStock && note.lines.some((l) => l.productId && !warehouseOf(l))) {
+    throw new InvoiceError("WAREHOUSE_REQUIRED");
+  }
+
+  // Keep the stored lines honest about where the goods went — or that they
+  // went nowhere, when the note ends up money-only.
+  if (returnToStock) {
+    for (const l of note.lines) {
+      const warehouseId = warehouseOf(l);
+      if (l.productId && warehouseId && l.warehouseId !== warehouseId) {
+        await tx.invoiceLine.update({ where: { id: l.id }, data: { warehouseId } });
+      }
+    }
+  } else if (note.lines.some((l) => l.warehouseId)) {
+    await tx.invoiceLine.updateMany({ where: { invoiceId: id }, data: { warehouseId: null } });
+  }
+
+  let subtotal = ZERO;
+  let taxTotal = ZERO;
+  for (const l of note.lines) {
+    subtotal = subtotal.plus(l.lineSubtotal);
+    taxTotal = taxTotal.plus(l.lineTax);
+  }
+  const total = money(subtotal.plus(taxTotal));
+  const isSale = note.direction === "SALE";
+  // Own sequence, SALE only — a purchase credit note is the VENDOR's document,
+  // recorded not issued, exactly like a vendor bill.
+  const number = isSale ? await nextRef(tx, "credit-note.number") : null;
+
+  const updated = await tx.invoice.update({
+    where: { id },
+    data: {
+      status: "VALIDATED",
+      number,
+      returnToStock,
+      subtotal: money(subtotal),
+      taxTotal: money(taxTotal),
+      total,
+      ...baseTotals(money(subtotal), money(taxTotal), note.exchangeRate),
+      validatedAt: new Date(),
+    },
+  });
+
+  // آجل leg: the balance comes DOWN by the credited amount. ADJUSTMENT, not
+  // SETTLEMENT — no cash was involved, which is what SETTLEMENT records.
+  // `overflow: "CROSS"`: if the invoice is already settled there is nothing
+  // left to credit against, and the remainder opens on the OPPOSITE side —
+  // the party is now our creditor, which is exactly right. That credit is
+  // discharged by a refund (cash), either immediately below when the user
+  // said so, or later via `refundCreditNote` — or simply carried against their
+  // next document.
+  if (total.greaterThan(0)) {
+    const side = isSale ? "RECEIVABLE" : "PAYABLE";
+    const row = await postCreditEntry(tx, {
+      counterpartyId: note.customerId,
+      currency: note.currency,
+      direction: side,
+      type: "ADJUSTMENT",
+      amountDelta: total.negated(),
+      overflow: "CROSS",
+      sourceType: "CREDIT_NOTE",
+      sourceId: note.id,
+      // The return's own date, so a backdated return sits where it happened on
+      // the statement — the same rule the invoice's ACCRUED entry follows.
+      valueDate: note.date,
+      description: `Credit note ${number ?? note.ref}`,
+      userId: userId,
+    });
+    // The row comes back on the OTHER side only when part of the return
+    // crossed — that part is the credit this return opened, and the most any
+    // refund on it may ever pay back. See Invoice.creditOpened.
+    if (row.direction !== side) {
+      updated.creditOpened = money(row.amountDelta);
+      await tx.invoice.update({
+        where: { id },
+        data: { creditOpened: updated.creditOpened },
+      });
+    }
+  }
+
+  // Stock leg: a sale return comes back IN, a purchase return goes back OUT
+  // (which can fail on INSUFFICIENT_STOCK and roll the whole thing back).
+  if (returnToStock) {
+    for (const l of note.lines) {
+      const warehouseId = warehouseOf(l);
+      if (!l.productId || !warehouseId) continue; // free-text lines hold no stock
+      await applyMovement(tx, {
+        productId: l.productId,
+        warehouseId,
+        type: isSale ? "SALE_RETURN_IN" : "PURCHASE_RETURN_OUT",
+        qtyDelta: isSale ? l.quantity : l.quantity.negated(),
         sourceType: "CREDIT_NOTE",
         sourceId: note.id,
-        description: `Credit note ${number ?? note.ref}`,
-        userId: user?.id ?? null,
+        userId: userId,
       });
-      // The row comes back on the OTHER side only when part of the return
-      // crossed — that part is the credit this return opened, and the most any
-      // refund on it may ever pay back. See Invoice.creditOpened.
-      if (row.direction !== side) {
-        updated.creditOpened = money(row.amountDelta);
-        await tx.invoice.update({
-          where: { id },
-          data: { creditOpened: updated.creditOpened },
-        });
-      }
     }
+  }
 
-    // Stock leg: a sale return comes back IN, a purchase return goes back OUT
-    // (which can fail on INSUFFICIENT_STOCK and roll the whole thing back).
-    if (returnToStock) {
-      for (const l of note.lines) {
-        const warehouseId = warehouseOf(l);
-        if (!l.productId || !warehouseId) continue; // free-text lines hold no stock
-        await applyMovement(tx, {
-          productId: l.productId,
-          warehouseId,
-          type: isSale ? "SALE_RETURN_IN" : "PURCHASE_RETURN_OUT",
-          qtyDelta: isSale ? l.quantity : l.quantity.negated(),
-          sourceType: "CREDIT_NOTE",
-          sourceId: note.id,
-          userId: user?.id ?? null,
-        });
-      }
-    }
-
-    // Cash leg, when the user said the money actually moved. It runs LAST and in
-    // this same transaction, because it can only see the credit the ADJUSTMENT
-    // above just created — and because a refund must not outlive a validation
-    // that later fails on INSUFFICIENT_STOCK.
-    //
-    // The amount isn't asked for: it's whatever the note has genuinely put the
-    // party in credit by, capped by the note's own total. A partial refund is
-    // still possible afterwards through the Refund dialog; this is the "they
-    // settled it there and then" path, which is all-or-nothing by nature.
-    if (opts.refundAccountId) {
-      const refundable = Prisma.Decimal.min(
-        await openCreditOf(tx, note.customerId, note.currency, refundDirection(note.direction)),
-        refundRoomOf(updated),
+  // Cash leg, when the user said the money actually moved. It runs LAST and in
+  // this same transaction, because it can only see the credit the ADJUSTMENT
+  // above just created — and because a refund must not outlive a validation
+  // that later fails on INSUFFICIENT_STOCK.
+  //
+  // The amount defaults to everything the note has genuinely put the party in
+  // credit by. The return screen may ask for less (`refundAmount`), leaving the
+  // rest as credit; asking for more is OVER_REFUND from `postRefund`, which
+  // rolls the whole return back. The counter's customer always gets it all —
+  // credit left on the party every stranger shares is the thing to avoid.
+  if (opts.refundAccountId) {
+    const refundable = Prisma.Decimal.min(
+      await openCreditOf(tx, note.customerId, note.currency, refundDirection(note.direction)),
+      refundRoomOf(updated),
+    );
+    const amount =
+      opts.refundAmount === undefined || note.customer?.isWalkIn
+        ? refundable
+        : money(dec(opts.refundAmount));
+    if (amount.greaterThan(0)) {
+      const { cashTxnId } = await postRefund(
+        tx,
+        note.id,
+        updated,
+        {
+          accountId: opts.refundAccountId,
+          amount: amount.toString(),
+          date: opts.refundDate,
+          externalRef: opts.externalRef,
+        },
+        userId,
       );
-      if (refundable.greaterThan(0)) {
-        await postRefund(
-          tx,
-          note.id,
-          updated,
-          { accountId: opts.refundAccountId, amount: refundable.toString() },
-          user?.id ?? null,
-        );
-        // Re-read: `updated` was fetched before the refund posted, so its
-        // `refundedAmount` still says zero. Returning it would have this
-        // function report a note as unrefunded in the very call that refunded
-        // it — the caller's own receipt would contradict the ledger.
-        return tx.invoice.findUniqueOrThrow({ where: { id: note.id } });
-      }
+      // Re-read: `updated` was fetched before the refund posted, so its
+      // `refundedAmount` still says zero. Returning it would have this
+      // function report a note as unrefunded in the very call that refunded
+      // it — the caller's own receipt would contradict the ledger.
+      return { note: await tx.invoice.findUniqueOrThrow({ where: { id: note.id } }), cashTxnId };
     }
+  }
 
-    return updated;
-  });
+  return { note: updated, cashTxnId: null };
 }
 
 // ===========================================================================
