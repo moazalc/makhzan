@@ -44,6 +44,23 @@ export const RELEASES: Release[] = [
     },
     items: [
       {
+        kind: "improved",
+        text: {
+          en: "Returns are one screen now: pick the quantities, choose what happens to the money, confirm. The goods go back to stock by default, and the screen shows exactly how much comes off what's owed and how much goes back in cash.",
+          ar: "المرتجع أصبح شاشة واحدة: اختر الكميات، وحدد ما يحصل بالمال، ثم أكّد. تعود البضاعة إلى المخزن تلقائيًا، وتُظهر الشاشة بالضبط كم يُخصم من المستحق وكم يُعاد نقدًا.",
+        },
+        href: "/invoices/credit-notes",
+        permission: "invoices:create",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Each invoice lists its returns, with whether the money was refunded or kept as credit, and you can refund from there.",
+          ar: "كل فاتورة تعرض مرتجعاتها، وهل أُعيد المال أو بقي رصيدًا، ويمكنك الاسترداد من هناك.",
+        },
+        permission: "invoices:read",
+      },
+      {
         kind: "new",
         text: {
           en: "Sales & margin opens on each invoice with its own profit. Returns show as their own rows.",

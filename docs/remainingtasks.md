@@ -27,59 +27,18 @@ Handover for the next session. Written 2026-10-21, at the end of release v1.0.2.
 - "SWIFT" means the bank transfer reference, stored in `AccountTransaction.externalRef`.
 - Print engine layout: to be discussed with the user first.
 
-## Next up: #3, returns (credit notes) redesign
+## Done: #3, returns redesign
 
-The client says returns are not clear to their users. The current flow is mapped below. A redesign was proposed, and **the user has not answered the open question yet**, so ask it first.
+Built on 2026-10-21, on this branch. Spec: `docs/superpowers/specs/2026-10-21-returns-redesign-design.md`. Plan: `docs/superpowers/plans/2026-10-21-returns-redesign.md`.
 
-### How it works today
-
-- **Start**: the "مرتجع" button on the invoice goes to `/invoices/[id]/credit`, which renders `CreditNoteBuilder` (`modules/invoices/components/credit-note-builder.tsx`). Purchases mirror this under `/invoices/purchases/[id]/credit`.
-- **Create**: `createCreditNote` (`modules/invoices/service.ts`) makes a **DRAFT**. The draft posts nothing.
-- **Validate**: `validateCreditNote`, through the "اعتماد" dialog (`credit-note-validate-dialog.tsx`). It:
-  - posts an ADJUSTMENT to the party's receivable or payable, with `overflow: "CROSS"`;
-  - returns the stock only if `returnToStock` is set;
-  - can refund cash on the spot.
-- **Refund later**: `refundCreditNote` → `postRefund`, from the credit note's own page.
-- **Display**: a credit note is an Invoice row with `type: CREDIT_NOTE` and uses the same detail page (`isCreditNote` branches). Its status chip comes from `creditNoteDisplayStatus`.
-- **Typical case**: "2 of 5 parts back from a paid invoice, cash refund" takes 3 screens, 1 dialog and about 7 clicks.
-
-### What confuses users
-
-1. **Names are mixed**: مرتجع, إشعار دائن, المرتجعات and المخصوم all mean the same thing. Separately, "الآجل" (`/banking/credit`) is unrelated to returns.
-2. **Two steps**: the draft does nothing until validated. Forgotten drafts silently hold the returnable quantity.
-3. **Stock is easy to miss**: "البضاعة رجعت" is **unticked by default**, so many returns bring no stock back.
-4. **Cash can quietly refund 0**: "cash back" refunds nothing when the customer still owes money, and the screen doesn't say so.
-5. **Refunds are hidden**: they live only on the credit note's page, not on the invoice.
-6. **Statuses read oddly**: a return shows "Unpaid / Paid" for its refund progress. The list's status filter checks the stored status, so it never finds refunded notes.
-
-### Bugs found along the way
-
-- **Builder total is wrong**: the preview (`credit-note-builder.tsx:63`) ignores the invoice's document-wide discount, but the server applies it.
-- **No date**: the builder has no date field, so the note is always dated "now".
-- **Dead counter refund**: `refundAtCounterAction` (`modules/invoices/actions.ts`) is unused, and it redirects to `/invoices/credit-notes/{id}`, a route that does not exist.
-- **Stale comment**: `credit-note-status.ts` says purchases have no refund flow. They do (`postRefund` handles both directions).
-
-### Proposed redesign (shown to the user, not yet approved)
-
-- One name everywhere: **"مرتجع / Return"**.
-- One screen: pick quantities, choose what happens to the money, confirm. **Confirm posts it.**
-- "Goods returned" is **on by default**, with the warehouse prefilled from the original delivery.
-- A money section with real figures:
-  - "Customer owes 500 → 300 after this return"
-  - "Give 200 cash back from [account]", with the actual amount shown and capped
-  - "Keep 200 as credit"
-- A date field.
-- Statuses: Refunded / Partly refunded / Kept as credit. Fix the list filter to match.
-- The invoice shows a "Returned" card, and you can refund from the invoice.
-- Purchases (vendor returns) get the same treatment.
-- Fix the bugs above.
-
-**Open question to ask the user first:** should a return still be saveable as a draft?
-- No drafts (recommended)
-- Optional "Save as draft"
-- Keep today's draft → validate flow
-
-After that answer, follow the brainstorming flow: write a spec in `docs/superpowers/specs/`, get it approved, then build.
+- **One screen, no drafts.** "تأكيد المرتجع" posts the ledger entry, the stock and any cash in one transaction (`createReturn`). Old drafts can still be confirmed or discarded.
+- **One name**: مرتجع / Return.
+- **Goods back by default.** The warehouse is prefilled from the delivery (or the receipt, for a purchase).
+- **Money section.** It shows what the party owes (all invoices), what comes off it, and what is left to pay back. The cash is capped at that leftover, can be partial, and takes a bank ref and slip.
+- **Statuses** come from the new `Invoice.creditOpened`: Refunded / Partly refunded / Kept as credit / Taken off what they owe. The list filter uses them too.
+- **Invoice page.** It has a Returns card, and you can refund from it.
+- **Making a return** now needs both `invoices:create` and `invoices:validate`.
+- **Bugs fixed:** the preview ignored the invoice discount, there was no date field, `refundAtCounterAction` was dead code, and the status comment was stale.
 
 ## Other remaining tasks
 
@@ -98,10 +57,6 @@ After that answer, follow the brainstorming flow: write a spec in `docs/superpow
 - **"How it works" docs**: the app is now too big to remember. The user wants an in-app or docs explanation of each flow.
 - **Simpler UX**: everything within 2 clicks, especially statements and warehouses. Do per-page UX passes.
 
-### Optional, asked earlier and never answered
-
-- Add the bank ref / SWIFT and bank-slip upload to the "refund now" option when validating a return. This probably folds into #3.
-
 ### At the very end: statements
 
 - **#4**: "owes you" and "you owe" sometimes don't match.
@@ -111,7 +66,7 @@ After that answer, follow the brainstorming flow: write a spec in `docs/superpow
 
 ## After deploying this branch
 
-- Migrations run on deploy. New this round: `20261021092451_settings_week_start_day`.
+- Migrations run on deploy. New this round: `20261021092451_settings_week_start_day` and `20261021120521_invoice_credit_opened` (the second one backfills existing returns).
 - Run `pnpm db:fix:product-names` once.
 - The user changes the prod admin password themselves.
 - Restart the dev server after pulling, because the Prisma client changed.
