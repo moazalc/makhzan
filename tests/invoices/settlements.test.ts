@@ -168,5 +168,14 @@ describe("settlementRows — references", () => {
       creditNotes: [creditNote({ creditOpened: "0" })],
     });
     expect(absorbed.status).toBe("ABSORBED");
+
+    // A return from before creditOpened existed: it opened nothing by the
+    // ledger's account, yet cash went out against it under the old cap. Saying
+    // "taken off what they owe" would hide money that left the drawer.
+    const [legacy] = settlementRows({
+      direction: "SALE",
+      creditNotes: [creditNote({ creditOpened: "0", refundedAmount: "50.00" })],
+    });
+    expect(legacy.status).toBe("REFUNDED");
   });
 });

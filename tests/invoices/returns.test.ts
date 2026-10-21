@@ -206,6 +206,62 @@ describe("createReturn", () => {
   });
 });
 
+describe("backdated returns", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  async function invoiceDated(setup: Awaited<ReturnType<typeof setupSale>>, daysAgo: number) {
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 5, unitPrice: 20 }]);
+    await prisma.invoice.update({
+      where: { id: invoice.id },
+      data: { date: new Date(`${daysFromToday(-daysAgo)}T00:00:00Z`) },
+    });
+    return invoice;
+  }
+
+  it("stores the date given, not today", async () => {
+    const setup = await setupSale();
+    const invoice = await invoiceDated(setup, 10);
+    const line = await firstLine(invoice.id);
+
+    const { note } = await createReturn({
+      invoiceId: invoice.id,
+      returnToStock: false,
+      date: daysFromToday(-5),
+      lines: [{ invoiceLineId: line.lineId, quantity: "1" }],
+    });
+
+    expect((await reload(note.id)).date.toISOString().slice(0, 10)).toBe(daysFromToday(-5));
+  });
+
+  it("pays cash back on a backdated return when the payment came in before it", async () => {
+    const setup = await setupSale({ openingBalance: 1000 });
+    const invoice = await invoiceDated(setup, 10);
+    await registerPayment({
+      customerId: setup.customerId,
+      accountId: setup.accountId,
+      date: daysFromToday(-8),
+      allocations: [{ invoiceId: invoice.id, amount: "100" }],
+    });
+    const line = await firstLine(invoice.id);
+
+    const { note, cashTxnId } = await createReturn({
+      invoiceId: invoice.id,
+      returnToStock: false,
+      date: daysFromToday(-5),
+      lines: [{ invoiceLineId: line.lineId, quantity: "1" }],
+      refundAccountId: setup.accountId,
+      refundAmount: "20",
+    });
+
+    expect((await reload(note.id)).refundedAmount.equals(dec(20))).toBe(true);
+    const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: cashTxnId! } });
+    expect(cash.valueDate.toISOString().slice(0, 10)).toBe(daysFromToday(-5));
+  });
+});
+
 describe("getReturnContext", () => {
   beforeEach(async () => {
     await resetDb();

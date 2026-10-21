@@ -29,7 +29,9 @@ export function returnStatus(row: {
   if (row.status === "DRAFT" || row.status === "CANCELLED") return row.status;
   const opened = Number(row.creditOpened.toString());
   const refunded = Number(row.refundedAmount.toString());
-  if (opened <= 0) return "ABSORBED";
+  // A return from before `creditOpened` existed can have been refunded without
+  // opening credit of its own (the old cap allowed it). Money left; say so.
+  if (opened <= 0) return refunded > 0 ? "REFUNDED" : "ABSORBED";
   if (refunded >= opened) return "REFUNDED";
   if (refunded > 0) return "PARTLY_REFUNDED";
   return "CREDIT";

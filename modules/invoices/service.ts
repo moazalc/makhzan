@@ -1194,9 +1194,15 @@ function returnStatusWhere(status: ReturnMoneyStatus): Prisma.InvoiceWhereInput 
   const opened = prisma.invoice.fields.creditOpened;
   switch (status) {
     case "ABSORBED":
-      return { creditOpened: { lte: 0 } };
+      return { creditOpened: { lte: 0 }, refundedAmount: { lte: 0 } };
     case "REFUNDED":
-      return { creditOpened: { gt: 0 }, refundedAmount: { gte: opened } };
+      return {
+        OR: [
+          { creditOpened: { gt: 0 }, refundedAmount: { gte: opened } },
+          // Legacy: refunded under the old cap without opening credit itself.
+          { creditOpened: { lte: 0 }, refundedAmount: { gt: 0 } },
+        ],
+      };
     case "PARTLY_REFUNDED":
       return { refundedAmount: { gt: 0, lt: opened } };
     case "CREDIT":
@@ -4241,7 +4247,9 @@ async function createCreditNoteTx(
       total: money(subtotal.plus(taxTotal)),
       ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate),
       note: input.note ?? null,
-      userId: userId,
+      // The return's own day when one was given; the column defaults to now.
+      ...(date && { date }),
+      userId,
       lines: { create: lines },
     },
     include: invoiceInclude,
@@ -4486,7 +4494,7 @@ async function validateCreditNoteTx(
       // the statement — the same rule the invoice's ACCRUED entry follows.
       valueDate: note.date,
       description: `Credit note ${number ?? note.ref}`,
-      userId: userId,
+      userId,
     });
     // The row comes back on the OTHER side only when part of the return
     // crossed — that part is the credit this return opened, and the most any
@@ -4513,7 +4521,7 @@ async function validateCreditNoteTx(
         qtyDelta: isSale ? l.quantity : l.quantity.negated(),
         sourceType: "CREDIT_NOTE",
         sourceId: note.id,
-        userId: userId,
+        userId,
       });
     }
   }

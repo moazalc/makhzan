@@ -150,6 +150,9 @@ export function ReturnBuilder({
     !anyOver &&
     !missingWarehouse &&
     !(cashChosen && (!account || overCash || cash < 0)) &&
+    // The counter's customer is always paid back on the spot; with no account
+    // to pay from, the server would refuse the return outright.
+    !(walkIn && leftover > 0 && !canPayCash) &&
     !pending &&
     !paperwork.uploading;
 
@@ -171,7 +174,9 @@ export function ReturnBuilder({
       quantity: qty[l.lineId],
       warehouseId: returnToStock ? warehouse[l.lineId] || undefined : undefined,
     })),
-    refundAccountId: cashChosen ? account : undefined,
+    // A walk-in always names the drawer, even when nothing is owed back: the
+    // server insists on it for the counter's customer and pays what is due.
+    refundAccountId: cashChosen || (walkIn && canPayCash) ? account : undefined,
     refundAmount: cashChosen ? String(cash) : undefined,
   });
 
