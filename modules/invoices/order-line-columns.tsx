@@ -61,35 +61,60 @@ export function orderLineColumns({
   const money = (v: number, locale: "en" | "ar") => (
     <span className="tabular-nums">{formatMoney(v, currency, locale)}</span>
   );
+  const code = (value: string | null | undefined) => (
+    <bdi dir="ltr" className="font-mono text-xs">{value || "—"}</bdi>
+  );
+  // Same identity columns as the invoice's products tab, in the same order, so
+  // an order and the invoice it becomes read alike.
   const cols: Column<Line>[] = [
+    {
+      id: "ref",
+      header: { en: en.invoices.invoiceDetail.cols.ref, ar: ar.invoices.invoiceDetail.cols.ref },
+      sortable: true,
+      cell: (l) => <span className="font-mono text-xs text-muted-foreground">{l.product?.ref ?? "—"}</span>,
+      exportValue: (l) => l.product?.ref ?? null,
+    },
     {
       id: "product",
       header: header("product"),
-      cell: (l) => (
-        <div>
-          {l.productId ? (
-            <Link href={`/products/${l.productId}`} className="font-medium hover:underline">
-              {l.description}
-            </Link>
-          ) : (
-            <span className="font-medium">{l.description}</span>
-          )}
-          {l.product && (
-            <div className="flex gap-2 font-mono text-xs text-muted-foreground">
-              <span>{l.product.ref}</span>
-              {l.product.alternativeNumber && <bdi dir="ltr">{l.product.alternativeNumber}</bdi>}
-            </div>
-          )}
-        </div>
-      ),
+      sortable: true,
+      cell: (l) =>
+        l.productId ? (
+          <Link href={`/products/${l.productId}`} className="font-medium hover:underline">
+            {l.description}
+          </Link>
+        ) : (
+          <span className="font-medium">{l.description}</span>
+        ),
+      exportValue: (l) => l.description,
+    },
+    {
+      id: "oemNumber",
+      header: { en: en.invoices.invoiceDetail.cols.oemNumber, ar: ar.invoices.invoiceDetail.cols.oemNumber },
+      sortable: true,
+      cell: (l) => code(l.product?.oemNumber),
+      exportValue: (l) => l.product?.oemNumber ?? null,
+    },
+    {
+      id: "alternativeNumber",
+      header: {
+        en: en.invoices.invoiceDetail.cols.alternativeNumber,
+        ar: ar.invoices.invoiceDetail.cols.alternativeNumber,
+      },
+      sortable: true,
+      cell: (l) => code(l.product?.alternativeNumber),
+      exportValue: (l) => l.product?.alternativeNumber ?? null,
     },
     {
       id: "qty",
       header: header("qty"),
       align: "end",
+      sortable: true,
       cell: (l, { locale }) => (
         <span className="tabular-nums">{formatNumber(l.quantity, locale, { maximumFractionDigits: 3 })}</span>
       ),
+      exportValue: (l) => num(l.quantity),
+      exportFormat: "number",
     },
   ];
   if (available) {
@@ -140,25 +165,36 @@ export function orderLineColumns({
       id: "price",
       header: header("price"),
       align: "end",
+      sortable: true,
       cell: (l, { locale }) => money(num(l.unitPrice), locale),
+      exportValue: (l) => num(l.unitPrice),
+      exportFormat: "money",
     },
     {
       id: "discount",
       header: header("discount"),
       align: "end",
+      sortable: true,
       cell: (l) => <span className="tabular-nums text-muted-foreground">{num(l.discountPct)}%</span>,
+      exportValue: (l) => num(l.discountPct),
+      exportFormat: "number",
     },
     {
       id: "tax",
       header: header("tax"),
       align: "end",
       cell: (l) => <span className="tabular-nums text-muted-foreground">{num(l.taxRate)}%</span>,
+      exportValue: (l) => num(l.taxRate),
+      exportFormat: "number",
     },
     {
       id: "total",
       header: header("total"),
       align: "end",
+      sortable: true,
       cell: (l, { locale }) => money(orderLineTotal(l, docDiscountPct), locale),
+      exportValue: (l) => Math.round(orderLineTotal(l, docDiscountPct) * 100) / 100,
+      exportFormat: "money",
     },
   );
   return cols;

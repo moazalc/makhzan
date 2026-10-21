@@ -1035,7 +1035,15 @@ export async function getOrder(id: string) {
   const products = ids.length
     ? await prisma.product.findMany({
         where: { id: { in: ids } },
-        select: { id: true, ref: true, alternativeNumber: true, unit: true },
+        select: {
+          id: true,
+          ref: true,
+          alternativeNumber: true,
+          oemNumber: true,
+          carName: true,
+          manufacturer: { select: { name: true } },
+          unit: true,
+        },
       })
     : [];
   const byId = new Map(products.map((p) => [p.id, p]));

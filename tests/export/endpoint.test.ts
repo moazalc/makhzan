@@ -277,6 +277,27 @@ describe("GET /api/export/[resource]", () => {
     expect(file.indexOf("OEM-DEAR")).toBeLessThan(file.indexOf("OEM-CHEAP"));
   });
 
+  it("exports an order's lines with OEM numbers, filtered by brand", async () => {
+    await asSuperAdmin();
+    const { makeThirdParty } = await import("../helpers/fixtures");
+    const { createOrder } = await import("@/modules/invoices/service");
+    const customer = await makeThirdParty();
+    const mopar = await prisma.manufacturer.create({ data: { name: "Mopar" } });
+    const a = await makeProduct({ oemNumber: "OEM-MOPAR", manufacturer: { connect: { id: mopar.id } } });
+    const b = await makeProduct({ oemNumber: "OEM-OTHER" });
+    const line = (productId: string) => ({
+      productId, description: "Part", quantity: "2", unitPrice: "10", discountPct: "0", taxRate: "0",
+    });
+    const order = await createOrder({ customerId: customer.id, currency: "LYD", discountPct: "0", lines: [line(a.id), line(b.id)] });
+
+    const all = await (await call("order-lines", `?format=csv&orderId=${order.id}`)).text();
+    expect(all).toContain("OEM-MOPAR");
+    expect(all).toContain("OEM-OTHER");
+    const mopars = await (await call("order-lines", `?format=csv&orderId=${order.id}&brand=Mopar`)).text();
+    expect(mopars).toContain("OEM-MOPAR");
+    expect(mopars).not.toContain("OEM-OTHER");
+  });
+
   it("ignores the page's paging — a file is never one screen", async () => {
     await asSuperAdmin();
     for (let i = 0; i < 3; i++) await makeProduct({ ref: `P-PAGE-${i}` });

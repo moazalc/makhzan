@@ -1,7 +1,7 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { FilterDef } from "@/components/data-table/filter-types";
 import type { Sort } from "@/lib/list-params";
-import { searchInvoiceLines } from "./line-search";
+import { searchInvoiceLines, type SearchableLine } from "./line-search";
 import type { InvoiceDetailLine } from "./service";
 
 // ---------------------------------------------------------------------------
@@ -23,11 +23,11 @@ export const INVOICE_LINE_SORTABLE = [
 
 const ZERO = new Prisma.Decimal(0);
 
-const brandOf = (l: InvoiceDetailLine) => l.product?.manufacturer?.name ?? null;
-const carOf = (l: InvoiceDetailLine) => l.product?.carName?.trim() || null;
+const brandOf = (l: SearchableLine) => l.product?.manufacturer?.name ?? null;
+const carOf = (l: SearchableLine) => l.product?.carName?.trim() || null;
 
 /** One option per distinct value, sorted — the label is the value in both languages. */
-function optionsOf(lines: InvoiceDetailLine[], pick: (l: InvoiceDetailLine) => string | null) {
+function optionsOf(lines: SearchableLine[], pick: (l: SearchableLine) => string | null) {
   const values = [...new Set(lines.map(pick).filter((v): v is string => !!v))].sort((a, b) =>
     a.localeCompare(b),
   );
@@ -35,7 +35,7 @@ function optionsOf(lines: InvoiceDetailLine[], pick: (l: InvoiceDetailLine) => s
 }
 
 /** Brand and car filters, offering only what is actually on this invoice. */
-export function invoiceLineFilters(lines: InvoiceDetailLine[]): FilterDef[] {
+export function invoiceLineFilters(lines: SearchableLine[]): FilterDef[] {
   return [
     {
       id: "brand",
@@ -52,10 +52,10 @@ export function invoiceLineFilters(lines: InvoiceDetailLine[]): FilterDef[] {
   ];
 }
 
-export function filterInvoiceLines(
-  lines: InvoiceDetailLine[],
+export function filterInvoiceLines<L extends SearchableLine>(
+  lines: L[],
   { q, brand, car }: { q: string; brand: string[]; car: string[] },
-): InvoiceDetailLine[] {
+): L[] {
   return searchInvoiceLines(lines, q).filter(
     (l) =>
       (brand.length === 0 || brand.includes(brandOf(l) ?? "")) &&
@@ -101,7 +101,16 @@ export const PURCHASE_LINE_SORTABLE = [
 
 /** Invoice order when unsorted — the order the lines were written in. */
 export function sortInvoiceLines(lines: InvoiceDetailLine[], sort: Sort | null): InvoiceDetailLine[] {
-  const value = sort ? SORT_VALUE[sort.field] : undefined;
+  return sortLines(lines, sort, SORT_VALUE);
+}
+
+/** Sort any line list by a column, numbers as numbers; unsorted keeps written order. */
+export function sortLines<L>(
+  lines: L[],
+  sort: Sort | null,
+  values: Record<string, (l: L) => string | number>,
+): L[] {
+  const value = sort ? values[sort.field] : undefined;
   if (!sort || !value) return lines;
   const dir = sort.dir === "desc" ? -1 : 1;
   return [...lines].sort((a, b) => {
@@ -118,5 +127,57 @@ export function invoiceLineTotals(lines: InvoiceDetailLine[]) {
     total: lines.reduce((sum, l) => sum.plus(l.lineTotal), ZERO),
     /** Net of tax — the purchase table's cost columns. */
     subtotal: lines.reduce((sum, l) => sum.plus(l.lineSubtotal), ZERO),
+  };
+}
+
+// --- Order lines (sale and purchase orders) ------------------------------------
+
+type OrderLineLike = SearchableLine & {
+  quantity: Prisma.Decimal;
+  unitPrice: Prisma.Decimal;
+  discountPct: Prisma.Decimal;
+  taxRate: Prisma.Decimal;
+};
+
+export const ORDER_LINE_SORTABLE = [
+  "ref",
+  "product",
+  "oemNumber",
+  "alternativeNumber",
+  "qty",
+  "price",
+  "discount",
+  "total",
+] as const;
+
+/** An order line's total — the same maths as `orderLineTotal` in the columns. */
+export function orderLineAmount(l: OrderLineLike, docDiscountPct: number): number {
+  return (
+    Number(l.quantity) *
+    Number(l.unitPrice) *
+    (1 - Number(l.discountPct) / 100) *
+    (1 - docDiscountPct / 100) *
+    (1 + Number(l.taxRate) / 100)
+  );
+}
+
+export function sortOrderLines<L extends OrderLineLike>(lines: L[], sort: Sort | null, docDiscountPct: number): L[] {
+  return sortLines<L>(lines, sort, {
+    ref: (l) => l.product?.ref ?? "",
+    product: (l) => l.description,
+    oemNumber: (l) => l.product?.oemNumber ?? "",
+    alternativeNumber: (l) => l.product?.alternativeNumber ?? "",
+    qty: (l) => Number(l.quantity),
+    price: (l) => Number(l.unitPrice),
+    discount: (l) => Number(l.discountPct),
+    total: (l) => orderLineAmount(l, docDiscountPct),
+  });
+}
+
+/** Quantity and amount over the order lines shown. */
+export function orderLineTotals(lines: OrderLineLike[], docDiscountPct: number) {
+  return {
+    qty: lines.reduce((sum, l) => sum.plus(l.quantity), ZERO),
+    total: lines.reduce((sum, l) => sum + orderLineAmount(l, docDiscountPct), 0),
   };
 }

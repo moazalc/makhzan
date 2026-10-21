@@ -6,12 +6,12 @@ import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatDate, formatMoney } from "@/lib/format";
 import { getOrderById, getReceivables } from "@/modules/invoices/queries";
+import { OrderLinesTable } from "@/modules/invoices/components/order-lines-table";
 import { receivingStateOf } from "@/modules/invoices/service";
 import { PurchaseOrderActions } from "@/modules/invoices/components/purchase-order-actions";
 import { SaleProgress } from "@/modules/invoices/components/sale-progress";
 import { purchaseSteps } from "@/modules/invoices/purchase-progress";
 import { orderLineColumns, orderLineTotal } from "@/modules/invoices/order-line-columns";
-import { StaticTable, StaticTableFootCell } from "@/components/data-table/static-table";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -35,8 +35,10 @@ const n = (d: { toString(): string }) => Number(d.toString());
 
 export default async function PurchaseOrderDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await guardPage("invoices:read");
   const { id } = await params;
@@ -156,19 +158,7 @@ export default async function PurchaseOrderDetailPage({
         )}
       </SummaryStrip>
 
-      <StaticTable
-        columns={orderLineColumns({ currency: order.currency, docDiscountPct, received, purchase: true })}
-        rows={order.lines}
-        getRowId={(l) => l.id}
-        footer={
-          <tr>
-            <StaticTableFootCell colSpan={received ? 6 : 5}>{t.total}</StaticTableFootCell>
-            <StaticTableFootCell align="end" emphasis>
-              {formatMoney(grand, order.currency, locale)}
-            </StaticTableFootCell>
-          </tr>
-        }
-      />
+      <OrderLinesTable order={order} columns={orderLineColumns({ currency: order.currency, docDiscountPct, received, purchase: true })} raw={await searchParams} locale={locale} />
 
       {/* Instalments so far — a short-shipped order collects several. */}
       {order.receipts.length > 0 && (

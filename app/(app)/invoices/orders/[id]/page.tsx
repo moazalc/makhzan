@@ -6,11 +6,11 @@ import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatDate, formatMoney } from "@/lib/format";
 import { getOrderById } from "@/modules/invoices/queries";
+import { OrderLinesTable } from "@/modules/invoices/components/order-lines-table";
 import { getProductAvailability } from "@/modules/products/queries";
 import { OrderActions } from "@/modules/invoices/components/order-actions";
 import { SaleProgress, saleSteps } from "@/modules/invoices/components/sale-progress";
 import { orderLineColumns, orderLineTotal } from "@/modules/invoices/order-line-columns";
-import { StaticTable, StaticTableFootCell } from "@/components/data-table/static-table";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -34,8 +34,10 @@ const n = (d: { toString(): string }) => Number(d.toString());
 
 export default async function OrderDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await guardPage("invoices:read");
   const { id } = await params;
@@ -153,19 +155,7 @@ export default async function OrderDetailPage({
         <SummaryItem label={t.total} value={formatMoney(grand, order.currency, locale)} />
       </SummaryStrip>
 
-      <StaticTable
-        columns={orderLineColumns({ currency: order.currency, docDiscountPct, available })}
-        rows={order.lines}
-        getRowId={(l) => l.id}
-        footer={
-          <tr>
-            <StaticTableFootCell colSpan={available ? 6 : 5}>{t.total}</StaticTableFootCell>
-            <StaticTableFootCell align="end" emphasis>
-              {formatMoney(grand, order.currency, locale)}
-            </StaticTableFootCell>
-          </tr>
-        }
-      />
+      <OrderLinesTable order={order} columns={orderLineColumns({ currency: order.currency, docDiscountPct, available })} raw={await searchParams} locale={locale} />
     </Page>
   );
 }

@@ -9,11 +9,14 @@ import {
 import { decimalToNumber } from "@/lib/format";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { getBaseCurrency } from "@/lib/fx";
-import { getInvoiceDetailById, getInvoiceLandedCosts } from "@/modules/invoices/queries";
+import { getInvoiceDetailById, getInvoiceLandedCosts, getOrderById } from "@/modules/invoices/queries";
 import { invoiceLineColumns } from "@/modules/invoices/invoice-line-columns";
 import { invoiceMoneyView, wantsBaseView } from "@/modules/invoices/money-view";
 import { purchaseLineColumns } from "@/modules/invoices/purchase-line-columns";
+import { orderLineColumns } from "@/modules/invoices/order-line-columns";
 import {
+  ORDER_LINE_SORTABLE,
+  sortOrderLines,
   PURCHASE_LINE_SORTABLE,
   INVOICE_LINE_SORTABLE,
   filterInvoiceLines,
@@ -552,6 +555,41 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
           car: filters.car.values,
         }),
         params.sort,
+      );
+      const start = (params.page - 1) * params.pageSize;
+      return { rows: rows.slice(start, start + params.pageSize), total: rows.length };
+    },
+  }),
+
+  // A sale or purchase order's lines tab. The order decides the currency, the
+  // document discount folded into each line total, and the cost/price wording.
+  "order-lines": defineExport({
+    key: "order-lines",
+    permission: "invoices:read",
+    title: { en: "Order items", ar: "أصناف الطلب" },
+    sortable: ORDER_LINE_SORTABLE,
+    columns: async (raw) => {
+      const id = typeof raw.orderId === "string" ? raw.orderId : undefined;
+      const order = id ? await getOrderById(id) : null;
+      return orderLineColumns({
+        currency: order?.currency ?? (await getBaseCurrency()),
+        docDiscountPct: order ? Number(order.discountPct.toString()) : 0,
+        purchase: order?.direction === "PURCHASE",
+      });
+    },
+    load: async ({ raw, params }) => {
+      const id = requireParam(raw, "orderId");
+      const order = await getOrderById(id);
+      if (!order) throw new ExportInputError("orderId");
+      const filters = parseFilters(raw, invoiceLineFilters(order.lines));
+      const rows = sortOrderLines(
+        filterInvoiceLines(order.lines, {
+          q: params.q,
+          brand: filters.brand.values,
+          car: filters.car.values,
+        }),
+        params.sort,
+        Number(order.discountPct.toString()),
       );
       const start = (params.page - 1) * params.pageSize;
       return { rows: rows.slice(start, start + params.pageSize), total: rows.length };
