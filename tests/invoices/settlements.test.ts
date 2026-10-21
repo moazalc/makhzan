@@ -38,6 +38,7 @@ const creditNote = (over: Partial<SettlementCreditNote> = {}): SettlementCreditN
   total: "450.00",
   totalBase: "2475.00",
   refundedAmount: "0",
+  creditOpened: "450.00",
   exchangeRate: "5.500000",
   date: new Date("2026-03-18T00:00:00Z"),
   ...over,
@@ -147,19 +148,25 @@ describe("settlementRows — references", () => {
     expect(draft.status).toBe("DRAFT");
   });
 
-  it("derives the credit note's chip from refund progress, never from its stored status", () => {
+  it("derives the return's chip from what happened to its money, never from its stored status", () => {
     // The stored status never leaves VALIDATED; a fully refunded note must not
     // keep reading "unpaid" on the invoice that raised it.
     const [partly] = settlementRows({
       direction: "SALE",
       creditNotes: [creditNote({ refundedAmount: "200.00" })],
     });
-    expect(partly.status).toBe("PARTIALLY_PAID");
+    expect(partly.status).toBe("PARTLY_REFUNDED");
 
     const [paid] = settlementRows({
       direction: "SALE",
       creditNotes: [creditNote({ refundedAmount: "450.00" })],
     });
-    expect(paid.status).toBe("PAID");
+    expect(paid.status).toBe("REFUNDED");
+
+    const [absorbed] = settlementRows({
+      direction: "SALE",
+      creditNotes: [creditNote({ creditOpened: "0" })],
+    });
+    expect(absorbed.status).toBe("ABSORBED");
   });
 });

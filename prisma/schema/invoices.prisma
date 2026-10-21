@@ -211,6 +211,13 @@ model Invoice {
   // repeat refunds at the note's total, exactly as paidAmount caps payments.
   refundedAmount Decimal @default(0) @db.Decimal(16, 2)
 
+  // Returns only: how much of this return put the party IN CREDIT — the part
+  // that crossed to the other side of the ledger because they no longer owed
+  // enough to absorb it. Zero means the whole return just came off their debt.
+  // Set once, at validation. It is what a refund on this return may pay back,
+  // and what its status (refunded / kept as credit / ...) is measured against.
+  creditOpened Decimal @default(0) @db.Decimal(16, 2)
+
   date        DateTime  @default(now())
   dueDate     DateTime?
   validatedAt DateTime?

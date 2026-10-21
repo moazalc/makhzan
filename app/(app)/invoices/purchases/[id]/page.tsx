@@ -57,7 +57,7 @@ import { PayVendorDialog } from "@/modules/invoices/components/pay-vendor-dialog
 import { CreditNoteValidateDialog } from "@/modules/invoices/components/credit-note-validate-dialog";
 import { RefundCreditNoteDialog } from "@/modules/invoices/components/refund-credit-note-dialog";
 import { CreditNoteDiscardButton } from "@/modules/invoices/components/credit-note-discard-button";
-import { creditNoteDisplayStatus } from "@/modules/invoices/credit-note-status";
+import { returnStatus } from "@/modules/invoices/credit-note-status";
 import { settlementRows } from "@/modules/invoices/settlements";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
 import { InvoiceSettlements } from "@/modules/invoices/components/invoice-settlements";
@@ -73,7 +73,7 @@ import { invoiceLandedCostColumns } from "@/modules/invoices/landed-cost-columns
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { VoucherSummary } from "@/modules/invoices/components/voucher-summary";
 import { documentVouchers } from "@/modules/invoices/vouchers";
-import { paymentDocTone } from "@/modules/invoices/status-tone";
+import { paymentDocTone, returnTone } from "@/modules/invoices/status-tone";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -165,8 +165,10 @@ export default async function VendorInvoiceDetailPage({
   const isCreditNote = invoice.type === "CREDIT_NOTE";
   // Derived from the lines, never stored — see `docDiscountAmountOf`.
   const docDiscount = docDiscountAmountOf(invoice);
-  // A credit note's stored status stays VALIDATED; its chip tracks refund progress.
-  const displayStatus = isCreditNote ? creditNoteDisplayStatus(invoice) : invoice.status;
+  // A return's chip says what happened to its money; see returnStatus.
+  const statusChip = isCreditNote
+    ? { ...returnTone(returnStatus(invoice)), label: dict.invoices.creditNote.status[returnStatus(invoice)] }
+    : { ...paymentDocTone(invoice.status), label: dict.purchases.list.status[invoice.status] };
   const validCredits = invoice.creditNotes.filter((c) => c.status === "VALIDATED");
   const credited = validCredits.reduce((s, c) => s + Number(c.total), 0);
   // Cash already handed back on those notes. It is NOT part of `credited` — the
@@ -471,8 +473,7 @@ export default async function VendorInvoiceDetailPage({
         badge={
           <>
             <StatusBadge
-              {...paymentDocTone(displayStatus)}
-              label={dict.purchases.list.status[displayStatus]}
+              {...statusChip}
             />
             {isCreditNote && (
               <>

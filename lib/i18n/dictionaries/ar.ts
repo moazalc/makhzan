@@ -2328,6 +2328,14 @@ const ar: Dictionary = {
       stamp: "ختم الشركة",
     },
     creditNote: {
+      status: {
+        ABSORBED: "خُصم من المستحق",
+        CREDIT: "رصيد محفوظ",
+        PARTLY_REFUNDED: "مُسترد جزئيًا",
+        REFUNDED: "مُسترد",
+        DRAFT: "مسودة",
+        CANCELLED: "ملغى",
+      },
       title: "إشعار دائن",
       titlePurchase: "إشعار دائن من مورد",
       subtitle: "خصم جزء أو كل",

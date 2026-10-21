@@ -1109,6 +1109,8 @@ const invoiceInclude = {
       // here: the base view subtracts stored figures rather than re-converting,
       // so the exchange gain or loss survives the restatement.
       refundedAmountBase: true,
+      // What the return opened as credit — its status and its refund room.
+      creditOpened: true,
       date: true,
     },
     orderBy: { createdAt: "asc" },
@@ -4277,10 +4279,11 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
     // said so, or later via `refundCreditNote` — or simply carried against their
     // next document.
     if (total.greaterThan(0)) {
-      await postCreditEntry(tx, {
+      const side = isSale ? "RECEIVABLE" : "PAYABLE";
+      const row = await postCreditEntry(tx, {
         counterpartyId: note.customerId,
         currency: note.currency,
-        direction: isSale ? "RECEIVABLE" : "PAYABLE",
+        direction: side,
         type: "ADJUSTMENT",
         amountDelta: total.negated(),
         overflow: "CROSS",
@@ -4289,6 +4292,16 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
         description: `Credit note ${number ?? note.ref}`,
         userId: user?.id ?? null,
       });
+      // The row comes back on the OTHER side only when part of the return
+      // crossed — that part is the credit this return opened, and the most any
+      // refund on it may ever pay back. See Invoice.creditOpened.
+      if (row.direction !== side) {
+        updated.creditOpened = money(row.amountDelta);
+        await tx.invoice.update({
+          where: { id },
+          data: { creditOpened: updated.creditOpened },
+        });
+      }
     }
 
     // Stock leg: a sale return comes back IN, a purchase return goes back OUT
@@ -4321,7 +4334,7 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
     if (opts.refundAccountId) {
       const refundable = Prisma.Decimal.min(
         await openCreditOf(tx, note.customerId, note.currency, refundDirection(note.direction)),
-        updated.total.minus(updated.refundedAmount),
+        refundRoomOf(updated),
       );
       if (refundable.greaterThan(0)) {
         await postRefund(
@@ -4363,9 +4376,18 @@ export async function validateCreditNote(id: string, opts: CreditNoteValidateOpt
 // purchase half used to simply not exist, which is why returning goods on a paid
 // vendor invoice left the money nowhere.
 //
-// Capped by BOTH the credit still outstanding on the ledger AND this note's own
-// unrefunded total, so neither an over-refund nor a double refund is possible.
+// Capped by BOTH the credit still outstanding on the ledger AND the credit this
+// note itself opened (less what it already refunded), so neither an over-refund,
+// a double refund nor a refund of somebody else's credit is possible.
 // ===========================================================================
+
+// What a return may still pay back: the credit IT opened, less what has already
+// gone back. Not the return's total — a return that only came off what the party
+// owed put nobody in credit, and refunding it would hand out credit some OTHER
+// document opened (a payment kept on account, another return).
+function refundRoomOf(note: { creditOpened: Prisma.Decimal; refundedAmount: Prisma.Decimal }) {
+  return Prisma.Decimal.max(note.creditOpened.minus(note.refundedAmount), ZERO);
+}
 
 // Which ledger a note's credit lives on. A sale credits the customer's
 // receivable; a purchase credits the vendor's payable.
@@ -4448,6 +4470,7 @@ export async function getCreditNoteRefundable(id: string): Promise<string> {
       currency: true,
       total: true,
       refundedAmount: true,
+      creditOpened: true,
     },
   });
   if (!note || note.type !== "CREDIT_NOTE" || note.status !== "VALIDATED") {
@@ -4459,7 +4482,7 @@ export async function getCreditNoteRefundable(id: string): Promise<string> {
     note.currency,
     refundDirection(note.direction),
   );
-  const noteRoom = note.total.minus(note.refundedAmount);
+  const noteRoom = refundRoomOf(note);
   return decimalToString(Prisma.Decimal.min(credit, noteRoom));
 }
 
@@ -4495,6 +4518,7 @@ const refundNoteSelect = {
   total: true,
   refundedAmount: true,
   refundedAmountBase: true,
+  creditOpened: true,
   exchangeRate: true,
   // The note's own date and the invoice it credits, both only so the refund can
   // be date-checked: cash cannot leave before the credit that justifies it
@@ -4580,7 +4604,7 @@ async function postRefund(
 
   const amount = money(dec(input.amount));
   const credit = await openCreditOf(tx, note.customerId, note.currency, direction);
-  const maxRefund = Prisma.Decimal.min(credit, note.total.minus(note.refundedAmount));
+  const maxRefund = Prisma.Decimal.min(credit, refundRoomOf(note));
   if (amount.greaterThan(maxRefund)) throw new InvoiceError("OVER_REFUND");
 
   const valueDate = input.date ? new Date(input.date) : null;

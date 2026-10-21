@@ -5,9 +5,9 @@ import { formatMoney } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { InvoiceRow } from "./service";
-import { creditNoteDisplayStatus } from "./credit-note-status";
+import { returnStatus } from "./credit-note-status";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { paymentDocTone } from "./status-tone";
+import { returnTone } from "./status-tone";
 
 const dash = "—";
 
@@ -16,11 +16,11 @@ function dateCell(d: Date, ctx: CellContext) {
 }
 
 function statusCell(row: InvoiceRow, locale: "en" | "ar") {
-  const s = creditNoteDisplayStatus(row);
+  const s = returnStatus(row);
   return (
     <StatusBadge
-      {...paymentDocTone(s)}
-      label={(locale === "ar" ? ar : en).invoices.list.status[s]}
+      {...returnTone(s)}
+      label={(locale === "ar" ? ar : en).invoices.creditNote.status[s]}
     />
   );
 }

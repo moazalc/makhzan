@@ -557,6 +557,7 @@ export const InvoiceScalarFieldEnum = {
   paidAmountBase: 'paidAmountBase',
   refundedAmountBase: 'refundedAmountBase',
   refundedAmount: 'refundedAmount',
+  creditOpened: 'creditOpened',
   date: 'date',
   dueDate: 'dueDate',
   validatedAt: 'validatedAt',

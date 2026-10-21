@@ -2393,6 +2393,14 @@ const en = {
     },
     // Credit notes (إشعار دائن) — the reversal path, shared by both directions.
     creditNote: {
+      status: {
+        ABSORBED: "Taken off what they owe",
+        CREDIT: "Kept as credit",
+        PARTLY_REFUNDED: "Partly refunded",
+        REFUNDED: "Refunded",
+        DRAFT: "Draft",
+        CANCELLED: "Cancelled",
+      },
       title: "Credit note",
       titlePurchase: "Vendor credit note",
       subtitle: "Credit part or all of",

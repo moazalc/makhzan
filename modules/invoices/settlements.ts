@@ -1,5 +1,5 @@
 import type { InvoiceStatus } from "@/lib/generated/prisma/client";
-import { creditNoteDisplayStatus } from "./credit-note-status";
+import { returnStatus, type ReturnStatus } from "./credit-note-status";
 
 /** Anything that renders as a number — a Prisma `Decimal`, a number, a string. */
 type DecimalLike = { toString(): string };
@@ -40,8 +40,8 @@ export type SettlementRow = {
   href: string | null;
   /** The bank or cash account the money moved through; null on a credit note. */
   account: { id: string; name: string; nameEn: string | null } | null;
-  /** Credit-note rows only: the derived refund-progress chip. */
-  status: InvoiceStatus | null;
+  /** Return rows only: what happened to the money (see `returnStatus`). */
+  status: ReturnStatus | null;
   amount: string;
   amountBase: string;
   exchangeRate: string;
@@ -92,6 +92,7 @@ export type SettlementCreditNote = {
   total: DecimalLike;
   totalBase: DecimalLike;
   refundedAmount: DecimalLike;
+  creditOpened: DecimalLike;
   exchangeRate: DecimalLike;
   date: Date;
 };
@@ -164,10 +165,9 @@ export function settlementRows({
       externalRef: null,
       href: docHref(c.id),
       account: null,
-      // Derived, never `c.status`: a credit note's stored status stays
-      // VALIDATED for life, so the raw value would read "Unpaid" here even
-      // after the refund was handed over.
-      status: creditNoteDisplayStatus(c),
+      // Derived, never `c.status`: a return's stored status stays VALIDATED
+      // for life, so the raw value says nothing about the money.
+      status: returnStatus(c),
       amount: str(c.total),
       amountBase: str(c.totalBase),
       exchangeRate: str(c.exchangeRate),

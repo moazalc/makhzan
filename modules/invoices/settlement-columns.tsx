@@ -7,7 +7,7 @@ import type { Locale } from "@/lib/i18n/config";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import { cn } from "@/lib/utils";
-import { paymentDocTone } from "./status-tone";
+import { returnTone } from "./status-tone";
 import type { SettlementRow } from "./settlements";
 
 /**
@@ -25,13 +25,6 @@ import type { SettlementRow } from "./settlements";
  */
 const t = { en: en.invoices.settlement, ar: ar.invoices.settlement };
 const cols = { en: t.en.cols, ar: t.ar.cols };
-
-/** Status labels differ by side: "Unpaid" on a sale is a different word list. */
-function statusLabel(locale: Locale, direction: "SALE" | "PURCHASE", status: string) {
-  const dict = locale === "ar" ? ar : en;
-  const list = direction === "SALE" ? dict.invoices.list.status : dict.purchases.list.status;
-  return list[status as keyof typeof list] ?? status;
-}
 
 /** The account's own name, Arabic-primary like every other name in the app. */
 function accountName(
@@ -81,12 +74,12 @@ export function settlementColumns({
       cell: (row, { locale }) => (
         <span className="flex flex-wrap items-center gap-1.5 whitespace-nowrap">
           {t[locale].kind[row.kind]}
-          {/* Credit notes only. The chip tracks refund progress, which is the
-              one thing about a return that changes after it is raised. */}
+          {/* Returns only. The chip says what happened to the money, which is
+              the one thing about a return that changes after it is raised. */}
           {row.status && (
             <StatusBadge
-              {...paymentDocTone(row.status)}
-              label={statusLabel(locale, direction, row.status)}
+              {...returnTone(row.status)}
+              label={(locale === "ar" ? ar : en).invoices.creditNote.status[row.status]}
             />
           )}
         </span>
