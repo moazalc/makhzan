@@ -3509,9 +3509,9 @@ const en = {
     // The caveat that keeps a margin honest. Rendered on screen AND on the
     // print sheet whenever any line behind the figure has no recorded cost.
     coverage:
-      "Margin computed on {costed} of {total} lines. {uncosted} have no recorded cost and are shown blank — not as zero.",
+      "Profit is calculated on {costed} of {total} lines. {uncosted} have no recorded cost, so their sales count but they are left out of profit.",
     coverageNone:
-      "No line in this period has a recorded cost, so no margin can be computed. Costs are recorded from the day goods are delivered; earlier deliveries were never costed and are not invented here.",
+      "No line in this period has a recorded cost, so no profit can be calculated. A product needs a cost before its sales can show a profit.",
     aging: {
       title: "Who owes us",
       description:
@@ -3554,6 +3554,14 @@ const en = {
     },
     salesMargin: {
       title: "Sales & margin",
+      // The ⓘ beside the title: when a profit figure appears, and what a dash means.
+      profitHelp: {
+        title: "When does profit show?",
+        issued: "Profit shows as soon as the invoice is issued, whether it is paid or not.",
+        cost: "Until the goods are delivered, it uses the product's cost on the day the invoice was issued. After delivery, the real cost replaces it.",
+        returns: "Returns reduce profit in the month of the return.",
+        dash: "A dash (—) means the products have no cost recorded, so their profit can't be calculated.",
+      },
       description:
         "What you sold, what those goods cost you, and what is left — by customer, product, brand or month.",
       section: "Sales",

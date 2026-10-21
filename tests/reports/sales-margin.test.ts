@@ -32,8 +32,9 @@ import { comparisonFor, resolvePeriod, type PeriodSettings } from "@/lib/reports
 //       the period of the NOTE, not of the invoice it credits.
 //   R3  a cost that is not known is NOT zero. Coercing it renders as 100%
 //       margin — the single most dangerous number this module could print.
-//   R4  margin is measured on delivery. Goods that have not left have no cost
-//       of sale, so an undelivered invoice is revenue-to-come, not margin.
+//   R4  profit counts from the day the invoice is issued. Until the goods are
+//       delivered, the cost is the product's cost frozen at validation; the
+//       delivery's actual cost replaces it for whatever has been delivered.
 //   R1  measurements are base currency, always.
 // ---------------------------------------------------------------------------
 
@@ -260,11 +261,12 @@ describe("sales margin — R2: credit notes subtract, in their own period", () =
     quantity: number,
     day: string,
     warehouseId: string,
+    returnToStock = true,
   ) {
     const lines = await prisma.invoiceLine.findMany({ where: { invoiceId } });
     const note = await createCreditNote({
       invoiceId,
-      returnToStock: true,
+      returnToStock,
       lines: lines.map((l) => ({
         invoiceLineId: l.id,
         quantity: String(quantity),
@@ -311,6 +313,37 @@ describe("sales margin — R2: credit notes subtract, in their own period", () =
 
     const result = await runSalesMargin(params("2026-05"));
     expect(num(result.rows[0].cogsBase)).toBe(480); // 8 units at 60
+    expect(num(result.rows[0].marginBase)).toBe(320);
+  });
+
+  it("keeps the cost of goods that did NOT come back to stock", async () => {
+    // Damaged goods, or a price credit: the customer gets money back but the
+    // goods are gone, so their cost stays a cost and the loss shows.
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    const invoice = await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    await credit(invoice.id, 2, "2026-05-20", s.warehouseId, false);
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(num(result.rows[0].revenueBase)).toBe(800);
+    expect(num(result.rows[0].cogsBase)).toBe(600); // all 10 units still cost
+    expect(num(result.rows[0].marginBase)).toBe(200);
+  });
+
+  it("reverses the estimated cost when undelivered goods are credited", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    const invoice = await sell(s, {
+      quantity: 10,
+      unitPrice: 100,
+      day: "2026-05-10",
+      deliver: false,
+    });
+    await credit(invoice.id, 2, "2026-05-20", s.warehouseId);
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(num(result.rows[0].revenueBase)).toBe(800);
+    expect(num(result.rows[0].cogsBase)).toBe(480);
     expect(num(result.rows[0].marginBase)).toBe(320);
   });
 });
@@ -363,6 +396,29 @@ describe("sales margin — R3: unknown cost is never zero", () => {
     expect(num(result.totals!.revenueBase)).toBe(2000);
   });
 
+  it("shows profit on the costed lines when a row mixes costed and uncosted", async () => {
+    // One uncosted product used to blank the whole customer — and the totals,
+    // and the dashboard tile. Its revenue still counts; only its profit is left
+    // out, and the row says how many lines that is.
+    const s = await setup();
+    const uncosted = await makeProduct();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await prisma.stockLevel.create({
+      data: { productId: uncosted.id, warehouseId: s.warehouseId, quantity: dec(50) },
+    });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    await sell({ ...s, productId: uncosted.id }, { quantity: 5, unitPrice: 200, day: "2026-05-11" });
+
+    const result = await runSalesMargin(params("2026-05")); // by customer: one row
+    const row = result.rows[0];
+    expect(num(row.revenueBase)).toBe(2000);
+    expect(num(row.cogsBase)).toBe(600);
+    expect(num(row.marginBase)).toBe(400);
+    expect(num(row.marginPct)).toBe(40); // of the 1000 that has a cost
+    expect(row.uncostedLines).toBe(1);
+    expect(num(result.totals!.marginBase)).toBe(400);
+  });
+
   it("reports no coverage caveat when every line is costed", async () => {
     const s = await setup();
     await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
@@ -373,24 +429,38 @@ describe("sales margin — R3: unknown cost is never zero", () => {
   });
 });
 
-describe("sales margin — R4: margin is measured on delivery", () => {
+describe("sales margin — R4: profit counts from the day the invoice is issued", () => {
   beforeEach(async () => {
     await resetDb();
     await asSuperAdmin();
   });
 
-  it("counts an undelivered invoice as revenue with no cost of sale", async () => {
-    // The goods have not left, so they have no cost of sale yet. This is
-    // revenue-to-come, and pretending otherwise reports margin on stock that
-    // is still on the shelf.
+  it("shows profit on an undelivered invoice, at the cost frozen when it was issued", async () => {
     const s = await setup();
     await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
     await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10", deliver: false });
 
     const result = await runSalesMargin(params("2026-05"));
     expect(num(result.rows[0].revenueBase)).toBe(1000);
-    expect(result.rows[0].cogsBase).toBeNull();
-    expect(result.meta.coverage).toEqual({ costed: 0, uncosted: 1 });
+    expect(num(result.rows[0].cogsBase)).toBe(600);
+    expect(num(result.rows[0].marginBase)).toBe(400);
+    expect(result.meta.coverage).toEqual({ costed: 1, uncosted: 0 });
+  });
+
+  it("replaces the estimate with the delivery's actual cost once delivered", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    const invoice = await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10", deliver: false });
+
+    // The average cost moves to 100 before the goods leave: 100 @ 60 + 100 @ 140.
+    await buyAndReceive(s, { unitPrice: "140", quantity: "100" });
+    await deliverInvoice({
+      invoiceId: invoice.id,
+      lines: [{ productId: s.productId, warehouseId: s.warehouseId, quantity: "10" }],
+    });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(num(result.rows[0].cogsBase)).toBe(1000); // 10 × 100, not 10 × 60
   });
 
   it("does not restate an earlier month's margin when the cost moves later", async () => {
@@ -404,6 +474,19 @@ describe("sales margin — R4: margin is measured on delivery", () => {
     const result = await runSalesMargin(params("2026-05"));
     // Still 600. THIS is what the frozen line cost exists for.
     expect(num(result.rows[0].cogsBase)).toBe(600);
+  });
+
+  it("leaves profit blank for an undelivered product that has no cost at all", async () => {
+    const s = await setup();
+    await prisma.stockLevel.create({
+      data: { productId: s.productId, warehouseId: s.warehouseId, quantity: dec(50) },
+    });
+    await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10", deliver: false });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(result.rows[0].cogsBase).toBeNull();
+    expect(result.rows[0].marginBase).toBeNull();
+    expect(result.meta.coverage).toEqual({ costed: 0, uncosted: 1 });
   });
 });
 

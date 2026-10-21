@@ -582,7 +582,8 @@ export const InvoiceLineScalarFieldEnum = {
   taxRate: 'taxRate',
   lineSubtotal: 'lineSubtotal',
   lineTax: 'lineTax',
-  lineTotal: 'lineTotal'
+  lineTotal: 'lineTotal',
+  expectedUnitCostBase: 'expectedUnitCostBase'
 } as const
 
 export type InvoiceLineScalarFieldEnum = (typeof InvoiceLineScalarFieldEnum)[keyof typeof InvoiceLineScalarFieldEnum]

@@ -1930,6 +1930,26 @@ async function validateInvoiceTx(
   const number = await nextRef(tx, "invoice.number");
   const dueDate = await dueDateAtValidation(tx, invoice, Boolean(invoice.customer?.isWalkIn));
 
+  // Profit counts from the day the invoice is issued, so each line's cost is
+  // frozen now — the product's cost today — and later price moves cannot
+  // restate it. Delivery replaces it with the actual cost of the goods that
+  // left (see modules/invoices/reports.ts).
+  const productIds = [...new Set(invoice.lines.flatMap((l) => (l.productId ? [l.productId] : [])))];
+  if (invoice.direction === "SALE" && productIds.length > 0) {
+    const products = await tx.product.findMany({
+      where: { id: { in: productIds } },
+      select: { id: true, costPriceBase: true },
+    });
+    const costOf = new Map(products.map((p) => [p.id, p.costPriceBase]));
+    for (const line of invoice.lines) {
+      if (!line.productId) continue;
+      await tx.invoiceLine.update({
+        where: { id: line.id },
+        data: { expectedUnitCostBase: costOf.get(line.productId) ?? null },
+      });
+    }
+  }
+
   const updated = await tx.invoice.update({
     where: { id },
     data: {

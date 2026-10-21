@@ -22,10 +22,16 @@ import type { ReportParams, ReportResult } from "@/modules/reports/types";
 //
 //   R3  A cost that is not known is NOT zero. Coercing it renders as 100%
 //       margin, which is the single most dangerous number this module could
-//       print. Unknown cost leaves the margin blank and increments `uncosted`.
+//       print. An uncosted line keeps its revenue but is left out of margin,
+//       which is then measured on the lines whose cost IS known; `uncosted`
+//       says how many were left out. Only a row with no costed line at all
+//       has a blank margin.
 //
-//   R4  Margin is measured on DELIVERY. Goods that have not left have no cost
-//       of sale, so an undelivered invoice is revenue-to-come, not margin.
+//   R4  Profit counts from the day the invoice is ISSUED (client decision,
+//       2026-10-21). Until the goods leave, the cost is the product's cost
+//       frozen on the line at validation; once delivered, the delivery line's
+//       own frozen cost replaces it. A credit note reverses cost only for goods
+//       that came back to stock — goods that did not are still a cost.
 //
 //   R1  Every measure is base currency. Revenue is net of tax: tax is collected
 //       for the state, not earned.
@@ -37,11 +43,14 @@ export type SalesMarginRow = {
   label: string;
   /** Base, net of tax and net of credit notes. */
   revenueBase: string;
-  /** Base. Null when any line behind this row has no known cost (R3). */
+  /** Base. Cost of the costed lines only; null when no line has a known cost (R3). */
   cogsBase: string | null;
+  /** Revenue of the costed lines minus their cost. */
   marginBase: string | null;
-  /** Margin as a percentage of revenue, or null alongside a null cost. */
+  /** Margin as a percentage of the COSTED revenue, or null alongside a null cost. */
   marginPct: string | null;
+  /** Base. The part of `revenueBase` whose cost is known — what margin is measured on. */
+  costedRevenueBase: string;
   quantity: string;
   documents: number;
   /** Lines behind this row whose cost is not known. Drives the row's caveat. */
@@ -83,6 +92,7 @@ type RawRow = {
   id: string | null;
   revenue: Prisma.Decimal;
   cogs: Prisma.Decimal | null;
+  costed_revenue: Prisma.Decimal | null;
   quantity: Prisma.Decimal;
   documents: bigint;
   uncosted_lines: bigint;
@@ -147,16 +157,15 @@ async function runWindow(
       ? Prisma.sql`to_char(i."date" AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}, 'YYYY-MM')`
       : Prisma.sql`${GROUPINGS[grouping]}::text`;
 
-  // Cost of goods sold, per invoice line, from the snapshot frozen when the
-  // goods left. `bool_or(... IS NULL)` is what keeps R3 honest: a line whose
-  // delivery carried no cost poisons its own group rather than summing to a
-  // smaller-than-real cost, which would read as a larger-than-real margin.
+  // Cost of goods sold, per invoice line (R4): the delivery's frozen cost for
+  // what has left, the cost frozen at validation for what has not. A line
+  // whose delivery carried no cost, or whose undelivered part has no expected
+  // cost, is uncosted (R3) — it keeps its revenue and drops out of margin.
   //
   // A delivery line with a null invoiceLineId cannot be attributed to revenue
   // at all — that happens when one product appears on two lines of the same
   // invoice, where `soleLineByProduct` refuses to guess which line a pick
-  // fulfils. Those lines are simply absent here, so the invoice line they
-  // belong to reads as uncosted, which is exactly what it is.
+  // fulfils. Such a line falls back to its expected cost for the full quantity.
   const rows = await prisma.$queryRaw<RawRow[]>`
     WITH line_costs AS (
       SELECT
@@ -168,6 +177,22 @@ async function runWindow(
       WHERE dl."invoiceLineId" IS NOT NULL
       GROUP BY dl."invoiceLineId"
     ),
+    -- What a whole sale line cost: actual for the delivered part, expected for
+    -- the rest. NULL when either part is unknown.
+    line_cost AS (
+      SELECT
+        il."id" AS line_id,
+        CASE
+          WHEN COALESCE(lc.unknown, false) THEN NULL
+          WHEN il."quantity" > COALESCE(lc.delivered_qty, 0)
+           AND il."expectedUnitCostBase" IS NULL THEN NULL
+          ELSE COALESCE(lc.cost_total, 0)
+             + GREATEST(il."quantity" - COALESCE(lc.delivered_qty, 0), 0)
+               * COALESCE(il."expectedUnitCostBase", 0)
+        END AS cost
+      FROM "InvoiceLine" il
+      LEFT JOIN line_costs lc ON lc.line_id = il."id"
+    ),
     base AS (
       SELECT
         il."id"                                        AS line_id,
@@ -176,7 +201,8 @@ async function runWindow(
         CASE WHEN i."type" = 'CREDIT_NOTE' THEN -1 ELSE 1 END AS sign,
         il."lineSubtotal" * i."exchangeRate"           AS revenue_gross,
         il."quantity"                                  AS qty,
-        il."creditsLineId"                             AS credits_line_id
+        il."creditsLineId"                             AS credits_line_id,
+        i."returnToStock"                              AS return_to_stock
       FROM "InvoiceLine" il
       JOIN "Invoice" i ON i."id" = il."invoiceId"
       LEFT JOIN "Product" p ON p."id" = il."productId"
@@ -194,28 +220,31 @@ async function runWindow(
         b.sign * b.qty           AS quantity,
         CASE
           WHEN ${isPurchase} THEN NULL
-          -- A credit note reverses the cost of the goods that came back, at the
-          -- unit cost the ORIGINAL line left the warehouse at. Crediting the
-          -- revenue without the cost reports a loss on every return.
+          -- A credit note whose goods did NOT come back (damaged, a price
+          -- credit) reverses revenue only: the goods are gone, their cost stays.
+          WHEN b.credits_line_id IS NOT NULL AND NOT b.return_to_stock THEN 0
+          -- Goods that came back reverse their cost at the unit cost the
+          -- ORIGINAL line carries. Crediting revenue without cost reports a
+          -- loss on every return.
           WHEN b.credits_line_id IS NOT NULL THEN
             CASE
-              WHEN oc.unknown OR oc.delivered_qty IS NULL OR oc.delivered_qty = 0 THEN NULL
-              ELSE -1 * b.qty * (oc.cost_total / oc.delivered_qty)
+              WHEN oc.cost IS NULL OR ol."quantity" = 0 THEN NULL
+              ELSE -1 * b.qty * (oc.cost / ol."quantity")
             END
-          WHEN lc.line_id IS NULL OR lc.unknown THEN NULL
-          ELSE lc.cost_total
+          ELSE c.cost
         END AS cogs
       FROM base b
-      LEFT JOIN line_costs lc ON lc.line_id = b.line_id
-      LEFT JOIN line_costs oc ON oc.line_id = b.credits_line_id
+      LEFT JOIN line_cost c ON c.line_id = b.line_id
+      LEFT JOIN "InvoiceLine" ol ON ol."id" = b.credits_line_id
+      LEFT JOIN line_cost oc ON oc.line_id = b.credits_line_id
     )
     SELECT
       group_id                                          AS id,
       SUM(revenue)                                      AS revenue,
-      -- NULL for the whole group as soon as ONE line is uncosted. Summing the
-      -- known part would understate cost, which overstates margin — the wrong
-      -- direction to be wrong in.
-      CASE WHEN bool_or(cogs IS NULL) THEN NULL ELSE SUM(cogs) END AS cogs,
+      -- Cost and revenue of the COSTED lines only (R3). NULL when there are
+      -- none, so a row with no known cost at all still reads as unknown.
+      SUM(cogs)                                         AS cogs,
+      SUM(revenue) FILTER (WHERE cogs IS NOT NULL)      AS costed_revenue,
       SUM(quantity)                                     AS quantity,
       COUNT(DISTINCT invoice_id)                        AS documents,
       COUNT(*) FILTER (WHERE cogs IS NULL)              AS uncosted_lines,
@@ -271,7 +300,8 @@ function toRow(
   const id = raw.id ?? "";
   const revenue = raw.revenue ?? ZERO;
   const cogs = raw.cogs;
-  const margin = cogs === null ? null : revenue.minus(cogs);
+  const costedRevenue = raw.costed_revenue ?? ZERO;
+  const margin = cogs === null ? null : costedRevenue.minus(cogs);
 
   return {
     id,
@@ -279,7 +309,8 @@ function toRow(
     revenueBase: str(revenue),
     cogsBase: cogs === null ? null : str(cogs),
     marginBase: margin === null ? null : str(margin),
-    marginPct: marginPct(revenue, margin),
+    marginPct: marginPct(costedRevenue, margin),
+    costedRevenueBase: str(costedRevenue),
     quantity: (raw.quantity ?? ZERO).toDecimalPlaces(3).toString(),
     documents: Number(raw.documents),
     uncostedLines: Number(raw.uncosted_lines),
@@ -307,11 +338,12 @@ function totalsOf(rows: SalesMarginRow[]): SalesMarginRow | null {
   if (rows.length === 0) return null;
 
   const revenue = rows.reduce((sum, r) => sum.plus(r.revenueBase), ZERO);
-  const anyUncosted = rows.some((r) => r.cogsBase === null);
-  const cogs = anyUncosted
-    ? null
-    : rows.reduce((sum, r) => sum.plus(r.cogsBase!), ZERO);
-  const margin = cogs === null ? null : revenue.minus(cogs);
+  // Same rule as a row (R3): margin over the costed part, blank only when no
+  // row has any costed line.
+  const costed = rows.filter((r) => r.cogsBase !== null);
+  const cogs = costed.length === 0 ? null : costed.reduce((sum, r) => sum.plus(r.cogsBase!), ZERO);
+  const costedRevenue = costed.reduce((sum, r) => sum.plus(r.costedRevenueBase), ZERO);
+  const margin = cogs === null ? null : costedRevenue.minus(cogs);
 
   return {
     id: "__total__",
@@ -319,7 +351,8 @@ function totalsOf(rows: SalesMarginRow[]): SalesMarginRow | null {
     revenueBase: str(revenue),
     cogsBase: cogs === null ? null : str(cogs),
     marginBase: margin === null ? null : str(margin),
-    marginPct: marginPct(revenue, margin),
+    marginPct: marginPct(costedRevenue, margin),
+    costedRevenueBase: str(costedRevenue),
     quantity: rows
       .reduce((sum, r) => sum.plus(r.quantity), ZERO)
       .toDecimalPlaces(3)

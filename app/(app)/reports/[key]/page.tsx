@@ -4,6 +4,7 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { Page, PageHeader } from "@/components/layout/page";
+import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { guardPage } from "@/lib/rbac/guard";
 import { StaticTable, StaticTableFootCell } from "@/components/data-table/static-table";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
@@ -143,6 +144,13 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
       <PageHeader
         title={report.title[locale]}
         subtitle={`${report.description[locale]} · ${parsed.period.label[locale]}`}
+        badge={
+          // Only where a profit column exists: the purchase direction has none.
+          report.key === "sales-margin" &&
+          (parsed.extra as { direction?: string }).direction !== "purchase" ? (
+            <ProfitHelp help={dict.reports.salesMargin.profitHelp} />
+          ) : undefined
+        }
       />
 
       <ReportActions reportKey={report.key} query={reportQuery(report, parsed).toString()} locale={locale} />
@@ -288,4 +296,21 @@ function Aside({
 function marginOf(result: ReportResult<unknown>): string | null {
   const totals = result.totals as { marginBase?: string | null } | null | undefined;
   return totals?.marginBase ?? null;
+}
+
+/** The ⓘ beside the sales-and-margin title: when profit appears, and what "—" means. */
+function ProfitHelp({
+  help,
+}: {
+  help: { title: string; issued: string; cost: string; returns: string; dash: string };
+}) {
+  return (
+    <InfoTooltip label={help.title}>
+      <p className="font-medium">{help.title}</p>
+      <p>{help.issued}</p>
+      <p>{help.cost}</p>
+      <p>{help.returns}</p>
+      <p>{help.dash}</p>
+    </InfoTooltip>
+  );
 }

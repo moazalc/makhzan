@@ -263,6 +263,13 @@ model InvoiceLine {
   lineTax      Decimal @db.Decimal(16, 2)
   lineTotal    Decimal @db.Decimal(16, 2)
 
+  // Sale invoice lines only: the product's unit cost (base currency) frozen at
+  // validation. Profit counts from the day the invoice is issued, so until the
+  // goods leave this is the cost of sale; once delivered, the delivery line's
+  // own frozen cost replaces it. Null when the product had no cost on file —
+  // unknown cost is not free cost.
+  expectedUnitCostBase Decimal? @db.Decimal(18, 6)
+
   @@index([invoiceId])
   @@index([productId])
 }
