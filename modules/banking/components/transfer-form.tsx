@@ -1,7 +1,9 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "@/components/ui/toast";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -15,8 +17,9 @@ import { RateField } from "@/components/ui/rate-field";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { createTransferAction, type FormState } from "../actions";
+import { createTransferAction, type TransferFormState } from "../actions";
 import { accountOptionLabel } from "@/modules/banking/colors";
+import { PaymentPaperworkFields, usePaymentPaperwork } from "./payment-paperwork";
 
 export type AccountOption = {
   id: string;
@@ -40,10 +43,24 @@ export function TransferForm({
 }) {
   const dict = useDict();
   const t = dict.banking;
-  const [state, formAction, pending] = useActionState<FormState, FormData>(
+  const [state, formAction, pending] = useActionState<TransferFormState, FormData>(
     createTransferAction,
     {},
   );
+  const router = useRouter();
+  const paperwork = usePaymentPaperwork();
+  const handled = useRef(false);
+
+  // Saved: attach the slip (if any) to both legs, then leave for the list.
+  useEffect(() => {
+    if (!state.ok || !state.redirectTo || handled.current) return;
+    handled.current = true;
+    const to = state.redirectTo;
+    paperwork.afterPost(state.posted, (stored) => {
+      if (!stored) toast.error(dict.attachments.uploadFailed);
+      router.push(to);
+    });
+  }, [state, paperwork, router, dict.attachments.uploadFailed]);
 
   const initialFrom = accounts.find((a) => a.id === initialFromId)?.id ?? accounts[0]?.id ?? "";
   const [fromId, setFromId] = useState(initialFrom);
@@ -178,8 +195,18 @@ export function TransferForm({
         />
       </div>
 
+      <FormGrid>
+        <PaymentPaperworkFields
+          id="transfer"
+          file={paperwork.file}
+          onPickFile={paperwork.setFile}
+          disabled={pending || paperwork.uploading}
+          error={err("externalRef")}
+        />
+      </FormGrid>
+
       <FormActions>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || paperwork.uploading || state.ok}>
           {t.transfer.submit}
         </Button>
         <Link href="/banking/transfers" className={cn(buttonVariants({ variant: "outline" }))}>

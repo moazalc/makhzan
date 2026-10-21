@@ -60,9 +60,22 @@ import {
   type OpenInvoiceRow,
 } from "./service";
 
+import type { PostedRow } from "@/modules/banking/components/payment-paperwork";
+
 export type FormState = { errors?: Record<string, string[]> };
 // Dialogs use `ok` so the client can close + toast on success.
-export type DialogFormState = { ok?: boolean; errors?: Record<string, string[]> };
+export type DialogFormState = {
+  ok?: boolean;
+  errors?: Record<string, string[]>;
+  /**
+   * The bank rows a payment just wrote, so the dialog can attach the picked
+   * slip to them — see `payment-paperwork.tsx`. Empty when no cash moved.
+   */
+  posted?: PostedRow[];
+};
+
+const cashRows = (ids: (string | null | undefined)[]): PostedRow[] =>
+  ids.filter((id): id is string => !!id).map((entityId) => ({ entityType: "AccountTransaction", entityId }));
 
 /**
  * An InvoiceError's code, plus its `detail` when it carries one. The pair rides
@@ -404,12 +417,14 @@ export async function registerPaymentAction(
     rate: formData.get("rate") ?? "",
     date: formData.get("date") ?? "",
     note: formData.get("note") ?? "",
+    externalRef: formData.get("externalRef") ?? "",
     allocations: [{ invoiceId, amount: formData.get("amount") ?? "" }],
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let cashTxnId: string;
   try {
-    await registerPayment(parsed.data);
+    cashTxnId = (await registerPayment(parsed.data)).id;
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
@@ -419,7 +434,7 @@ export async function registerPaymentAction(
   revalidatePath(`/invoices/${invoiceId}`);
   revalidatePath("/invoices");
   revalidatePath("/banking");
-  return { ok: true };
+  return { ok: true, posted: cashRows([cashTxnId]) };
 }
 
 // --- Credit notes (إشعار دائن) ----------------------------------------------
@@ -543,11 +558,13 @@ export async function refundCreditNoteAction(
     amount: formData.get("amount") ?? "",
     date: formData.get("date") ?? "",
     note: formData.get("note") ?? "",
+    externalRef: formData.get("externalRef") ?? "",
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let cashTxnId: string;
   try {
-    await refundCreditNote(parsed.data);
+    cashTxnId = (await refundCreditNote(parsed.data)).cashTxnId;
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof InvoiceError) return invoiceErrorState(error);
@@ -563,7 +580,7 @@ export async function refundCreditNoteAction(
   revalidatePath("/invoices");
   revalidatePath("/invoices/purchases");
   revalidatePath("/banking");
-  return { ok: true };
+  return { ok: true, posted: cashRows([cashTxnId]) };
 }
 
 // --- Multi-invoice payment --------------------------------------------------
@@ -584,9 +601,9 @@ export async function loadOpenInvoicesAction(
 // `direction` picks the leg: money in (customer) or money out (vendor).
 export async function registerBulkPaymentAction(
   direction: "SALE" | "PURCHASE",
-  _prev: FormState,
+  _prev: BulkPaymentState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<BulkPaymentState> {
   let raw: unknown;
   try {
     raw = JSON.parse(String(formData.get("payload") ?? "{}"));
@@ -594,12 +611,17 @@ export async function registerBulkPaymentAction(
     return { errors: { _form: ["INVALID_PAYLOAD"] } };
   }
 
-  const parsed = paymentInputSchema.safeParse(raw);
+  // The reference is its own field, outside the JSON allocation payload.
+  const parsed = paymentInputSchema.safeParse({
+    ...(raw as object),
+    externalRef: formData.get("externalRef") ?? "",
+  });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let cashTxnId: string;
   try {
-    if (direction === "PURCHASE") await payVendor(parsed.data);
-    else await registerPayment(parsed.data);
+    cashTxnId =
+      direction === "PURCHASE" ? (await payVendor(parsed.data)).id : (await registerPayment(parsed.data)).id;
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
@@ -610,8 +632,12 @@ export async function registerBulkPaymentAction(
   const root = direction === "PURCHASE" ? "/invoices/purchases" : "/invoices";
   revalidatePath(root);
   revalidatePath("/banking");
-  redirect(root);
+  // The form navigates itself, once the bank slip (if any) is uploaded — a
+  // server redirect here would leave the page before the file could be sent.
+  return { ok: true, posted: cashRows([cashTxnId]), redirectTo: root };
 }
+
+export type BulkPaymentState = DialogFormState & { redirectTo?: string };
 
 // ===========================================================================
 // VENDOR / PURCHASE actions (المشتريات). Same shapes as the sales actions,
@@ -757,12 +783,14 @@ export async function payVendorAction(
     rate: formData.get("rate") ?? "",
     date: formData.get("date") ?? "",
     note: formData.get("note") ?? "",
+    externalRef: formData.get("externalRef") ?? "",
     allocations: [{ invoiceId, amount: formData.get("amount") ?? "" }],
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let cashTxnId: string;
   try {
-    await payVendor(parsed.data);
+    cashTxnId = (await payVendor(parsed.data)).id;
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
@@ -773,7 +801,7 @@ export async function payVendorAction(
   revalidatePath(`/invoices/purchases/${invoiceId}`);
   revalidatePath("/invoices/purchases");
   revalidatePath("/banking");
-  return { ok: true };
+  return { ok: true, posted: cashRows([cashTxnId]) };
 }
 
 // --- Landed costs (تكاليف الاستيراد) -----------------------------------------
@@ -860,12 +888,14 @@ export async function payLandedCostAction(
     landedCostId,
     date: formData.get("date") ?? "",
     note: formData.get("note") ?? "",
+    externalRef: formData.get("externalRef") ?? "",
     settlements,
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
+  let cashTxnIds: string[];
   try {
-    await payLandedCost(parsed.data);
+    ({ cashTxnIds } = await payLandedCost(parsed.data));
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
     if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
@@ -879,5 +909,5 @@ export async function payLandedCostAction(
   revalidatePath(`/invoices/purchases/landed-costs/${landedCostId}`);
   revalidatePath("/invoices/purchases/landed-costs");
   revalidatePath("/banking");
-  return { ok: true };
+  return { ok: true, posted: cashRows(cashTxnIds) };
 }

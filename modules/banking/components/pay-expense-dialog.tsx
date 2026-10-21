@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NoteField } from "@/components/ui/note-field";
+import { PaymentPaperworkFields, usePaymentPaperwork } from "./payment-paperwork";
 import { RateField } from "@/components/ui/rate-field";
 import { Select } from "@/components/ui/select";
 import { payExpenseAction, type DialogFormState } from "../actions";
@@ -49,6 +50,7 @@ export function PayExpenseDialog({
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
+  const paperwork = usePaymentPaperwork();
 
   const [selectedId, setSelectedId] = useState(accountId ?? "");
   const [amount, setAmount] = useState(remaining);
@@ -71,11 +73,15 @@ export function PayExpenseDialog({
   useEffect(() => {
     if (state.ok && !handled.current) {
       handled.current = true;
-      setOpen(false);
-      toast.success(t.success);
+      // The payment is saved; the bank slip (if one was picked) follows it.
+      paperwork.afterPost(state.posted ? [state.posted] : undefined, (stored) => {
+        setOpen(false);
+        toast.success(t.success);
+        if (!stored) toast.error(dict.attachments.uploadFailed);
+      });
     }
     if (!state.ok) handled.current = false;
-  }, [state.ok, t.success]);
+  }, [state.ok, state.posted, t.success, paperwork, dict.attachments.uploadFailed]);
 
   // Start each open from the current remaining/account (a prior partial payment
   // may have changed both since the last time the dialog was opened).
@@ -161,11 +167,19 @@ export function PayExpenseDialog({
 
           <NoteField id="pe-note" />
 
+          <PaymentPaperworkFields
+            id="pe"
+            file={paperwork.file}
+            onPickFile={paperwork.setFile}
+            disabled={pending || paperwork.uploading}
+            error={err("externalRef")}
+          />
+
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>
               {dict.common.cancel}
             </DialogClose>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending || paperwork.uploading}>
               {t.submit}
             </Button>
           </DialogFooter>

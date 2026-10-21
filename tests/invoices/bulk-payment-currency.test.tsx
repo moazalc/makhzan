@@ -13,6 +13,12 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 // With one currency on screen, that currency is the only honest label.
 // ---------------------------------------------------------------------------
 
+// The form navigates itself after a save, so it reads the router.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }),
+  usePathname: () => "/",
+}));
+
 vi.mock("@/modules/invoices/actions", () => ({
   loadOpenInvoicesAction: async () => [
     {

@@ -92,6 +92,29 @@ export async function countAttachmentsFor(
 }
 
 /**
+ * Each record's newest file, by attachment id — what a paperclip opens when it
+ * is a link rather than just an indicator. Same permission as the count.
+ */
+export async function latestAttachmentFor(
+  entityType: AttachableType,
+  entityIds: readonly string[],
+): Promise<Map<string, string>> {
+  const latest = new Map<string, string>();
+  if (entityIds.length === 0) return latest;
+
+  await enforce(attachableOf(entityType).read);
+
+  const rows = await prisma.attachment.findMany({
+    where: { entityType, entityId: { in: [...entityIds] } },
+    distinct: ["entityId"],
+    orderBy: [{ entityId: "asc" }, { createdAt: "desc" }],
+    select: { id: true, entityId: true },
+  });
+  for (const row of rows) latest.set(row.entityId, row.id);
+  return latest;
+}
+
+/**
  * The same count across TWO entity types, summed per key.
  *
  * The آجل ledger needs it: a settlement's paper sits on the cash leg

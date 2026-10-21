@@ -21,6 +21,12 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 
 const submitted: FormData[] = [];
 
+// The form navigates itself after a save, so it reads the router.
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }),
+  usePathname: () => "/",
+}));
+
 vi.mock("@/modules/banking/actions", () => ({
   createTransferAction: async (_prev: unknown, fd: FormData) => {
     submitted.push(fd);
@@ -123,5 +129,23 @@ describe("TransferForm after a failed submit", () => {
 
     expect(date.value).toBe("2026-10-01");
     expect(note.value).toBe("rent");
+  });
+
+  it("keeps the bank reference the user typed", async () => {
+    const dict = await getDictionary("en");
+    await act(async () => {
+      root.render(
+        <I18nProvider value={{ locale: "en", dir: "ltr", dict, calendar: "gregorian" }}>
+          <TransferForm accounts={ACCOUNTS} dailyRates={{}} />
+        </I18nProvider>,
+      );
+    });
+
+    const ref = container.querySelector<HTMLInputElement>('input[name="externalRef"]')!;
+    await act(async () => type(ref, "FT26294XK1"));
+    await act(async () => container.querySelector("form")!.requestSubmit());
+
+    expect(ref.value).toBe("FT26294XK1");
+    expect(submitted.at(-1)!.get("externalRef")).toBe("FT26294XK1");
   });
 });

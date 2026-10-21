@@ -1735,7 +1735,7 @@ const ar: Dictionary = {
       empty: "لا توجد حركات نقدية بعد.",
       columns: {
         ref: "السند",
-        externalRef: "المرجع",
+        externalRef: "مرجع المصرف / SWIFT",
         date: "التاريخ",
         type: "النوع",
         counterparty: "الطرف",
@@ -1791,7 +1791,7 @@ const ar: Dictionary = {
       reason: "السبب",
       reasonHint: "يوضح سبب إثبات هذا الرقم، وهو كامل قيمة السطر في التدقيق.",
       date: "التاريخ",
-      externalRef: "المرجع",
+      externalRef: "مرجع المصرف / SWIFT",
       externalRefHint: "رقم الطرف الآخر لهذه الحركة — مرجع المصرف أو رقم الشيك. أما رقم السند لدينا فيُصدر تلقائيًا.",
       note: "ملاحظة",
       submit: "إثبات",

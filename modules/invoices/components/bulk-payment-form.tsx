@@ -1,6 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState, useTransition } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "@/components/ui/toast";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { formatDate, formatMoney } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -20,10 +22,14 @@ import { cn } from "@/lib/utils";
 import {
   loadOpenInvoicesAction,
   registerBulkPaymentAction,
-  type FormState,
+  type BulkPaymentState,
 } from "../actions";
 import type { OpenInvoiceRow } from "../service";
 import { accountOptionLabel } from "@/modules/banking/colors";
+import {
+  PaymentPaperworkFields,
+  usePaymentPaperwork,
+} from "@/modules/banking/components/payment-paperwork";
 
 export type PartyOption = { id: string; code: string; name: string };
 export type AccountOption = {
@@ -71,7 +77,20 @@ export function BulkPaymentForm({
   const [loading, startLoading] = useTransition();
 
   const action = registerBulkPaymentAction.bind(null, direction);
-  const [state, formAction, pending] = useActionState<FormState, FormData>(action, {});
+  const [state, formAction, pending] = useActionState<BulkPaymentState, FormData>(action, {});
+  const router = useRouter();
+  const paperwork = usePaymentPaperwork();
+  const handled = useRef(false);
+
+  useEffect(() => {
+    if (!state.ok || !state.redirectTo || handled.current) return;
+    handled.current = true;
+    const to = state.redirectTo;
+    paperwork.afterPost(state.posted, (stored) => {
+      if (!stored) toast.error(dict.attachments.uploadFailed);
+      router.push(to);
+    });
+  }, [state, paperwork, router, dict.attachments.uploadFailed]);
 
   const num = (v: string | undefined) => Number(v ?? "") || 0;
 
@@ -120,7 +139,7 @@ export function BulkPaymentForm({
   const overFor = (i: OpenInvoiceRow) => num(amounts[i.id]) > Number(i.remaining);
   const anyOver = invoices.some(overFor);
   const canSubmit =
-    !!partyId && allocated.length > 0 && !anyOver && !mixed && !!accountId && !pending;
+    !!partyId && allocated.length > 0 && !anyOver && !mixed && !!accountId && !pending && !paperwork.uploading;
 
   const payAll = () =>
     setAmounts(Object.fromEntries(invoices.map((i) => [i.id, i.remaining])));
@@ -299,6 +318,14 @@ export function BulkPaymentForm({
                 onChange={(e) => setNote(e.target.value)}
               />
             </div>
+
+            <PaymentPaperworkFields
+              id="bp"
+              file={paperwork.file}
+              onPickFile={paperwork.setFile}
+              disabled={pending || paperwork.uploading}
+              error={err("externalRef")}
+            />
           </div>
 
           <div className="flex items-center gap-3">

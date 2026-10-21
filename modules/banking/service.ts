@@ -17,7 +17,7 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { getSettings } from "@/modules/settings/service";
 import { decimalToString } from "@/lib/format";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
-import { countAttachmentsFor } from "@/modules/attachments/rollup";
+import { countAttachmentsFor, latestAttachmentFor } from "@/modules/attachments/rollup";
 import { nextRef, peekRef } from "@/lib/sequence";
 import { dailyRates, rateOn, toBase } from "@/lib/fx";
 import type {
@@ -677,6 +677,8 @@ export type LedgerRow = TransactionRow & {
    * no use for their names and would pay to carry them.
    */
   documentCount: number;
+  /** The newest file on the row, which its paperclip opens. Null without one. */
+  latestDocumentId: string | null;
 };
 
 export async function listTransactions(
@@ -743,15 +745,17 @@ export async function listTransactions(
   ]);
 
   const withBalance = await withRunningBalance(rows);
-  const documents = await countAttachmentsFor(
-    "AccountTransaction",
-    withBalance.map((row) => row.id),
-  );
+  const ids = withBalance.map((row) => row.id);
+  const [documents, latest] = await Promise.all([
+    countAttachmentsFor("AccountTransaction", ids),
+    latestAttachmentFor("AccountTransaction", ids),
+  ]);
 
   return {
     rows: withBalance.map((row) => ({
       ...row,
       documentCount: documents.get(row.id) ?? 0,
+      latestDocumentId: latest.get(row.id) ?? null,
     })),
     total,
     totals: {
@@ -906,7 +910,9 @@ export async function createTransfer(input: TransferInput) {
     });
 
     // OUT of source first, so an insufficient balance aborts before the IN.
-    await postTransaction(tx, {
+    // Both legs carry the bank's reference: it is one movement, seen from
+    // either account's statement.
+    const out = await postTransaction(tx, {
       accountId: input.fromAccountId,
       type: "TRANSFER_OUT",
       amountDelta: fromAmount.negated(),
@@ -914,9 +920,10 @@ export async function createTransfer(input: TransferInput) {
       sourceType: "TRANSFER",
       sourceId: transfer.id,
       valueDate: input.date ? new Date(input.date) : null,
+      externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
     });
-    await postTransaction(tx, {
+    const into = await postTransaction(tx, {
       accountId: input.toAccountId,
       type: "TRANSFER_IN",
       amountDelta: toAmount,
@@ -924,10 +931,11 @@ export async function createTransfer(input: TransferInput) {
       sourceType: "TRANSFER",
       sourceId: transfer.id,
       valueDate: input.date ? new Date(input.date) : null,
+      externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
     });
 
-    return transfer;
+    return { ...transfer, txnIds: [out.id, into.id] };
   });
 }
 
@@ -1254,7 +1262,7 @@ export async function payExpense(id: string, input: ExpensePaymentInput) {
       cashAmount = amount.times(rate).toDecimalPlaces(2);
     }
 
-    await postTransaction(tx, {
+    const cashTxn = await postTransaction(tx, {
       accountId,
       type: "EXPENSE",
       amountDelta: cashAmount.negated(),
@@ -1269,19 +1277,21 @@ export async function payExpense(id: string, input: ExpensePaymentInput) {
         (sameCurrency
           ? expense.note ?? null
           : `${amount.toString()} ${expense.currency} @ ${rate.toString()}`),
+      externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
     });
 
     const paidAmount = expense.paidAmount.plus(amount);
     // `accountId` on the expense stays the intended account (set at creation);
     // the account each payment actually used lives in the ledger history.
-    return tx.expense.update({
+    const updated = await tx.expense.update({
       where: { id: expense.id },
       data: {
         paidAmount,
         status: paidAmount.greaterThanOrEqualTo(expense.amount) ? "PAID" : "PARTIAL",
       },
     });
+    return { ...updated, cashTxnId: cashTxn.id };
   });
 }
 
@@ -2304,6 +2314,8 @@ export type PrintableVoucher = {
   id: string;
   /** The voucher number (RV-/PV-). Null only on rows predating the series. */
   ref: string | null;
+  /** The bank's reference (or SWIFT) for the movement, as transcribed. */
+  externalRef: string | null;
   /** IN = سند قبض (money arrived), OUT = سند صرف (money paid out). */
   direction: "IN" | "OUT";
   type: AccountTxnType;
@@ -2381,6 +2393,7 @@ export async function getVoucherForPrint(id: string) {
   const voucher: PrintableVoucher = {
     id: txn.id,
     ref: txn.ref,
+    externalRef: txn.externalRef,
     direction: txn.amountDelta.isNegative() ? "OUT" : "IN",
     type: txn.type,
     amount: amount.toString(),

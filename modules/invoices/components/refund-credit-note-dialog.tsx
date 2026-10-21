@@ -19,6 +19,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NoteField } from "@/components/ui/note-field";
+import {
+  PaymentPaperworkFields,
+  usePaymentPaperwork,
+} from "@/modules/banking/components/payment-paperwork";
 import { Select } from "@/components/ui/select";
 import { refundCreditNoteAction, type DialogFormState } from "../actions";
 import { accountOptionLabel } from "@/modules/banking/colors";
@@ -61,6 +65,7 @@ export function RefundCreditNoteDialog({
   const [amount, setAmount] = useState(refundable);
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
+  const paperwork = usePaymentPaperwork();
 
   // Each open starts from what's currently refundable — an earlier partial
   // refund in this session may have moved it since the dialog last closed.
@@ -72,11 +77,15 @@ export function RefundCreditNoteDialog({
   useEffect(() => {
     if (state.ok && !handled.current) {
       handled.current = true;
-      setOpen(false);
-      toast.success(t.refundSuccess);
+      // The payment is saved; the bank slip (if one was picked) follows it.
+      paperwork.afterPost(state.posted, (stored) => {
+        setOpen(false);
+        toast.success(t.refundSuccess);
+        if (!stored) toast.error(dict.attachments.uploadFailed);
+      });
     }
     if (!state.ok) handled.current = false;
-  }, [state.ok, t.refundSuccess]);
+  }, [state.ok, state.posted, t.refundSuccess, paperwork, dict.attachments.uploadFailed]);
 
   const err = (field: string) => {
     const [code, detail] = state.errors?.[field] ?? [];
@@ -148,11 +157,19 @@ export function RefundCreditNoteDialog({
 
           <NoteField id="rf-note" />
 
+          <PaymentPaperworkFields
+            id="rf"
+            file={paperwork.file}
+            onPickFile={paperwork.setFile}
+            disabled={pending || paperwork.uploading}
+            error={err("externalRef")}
+          />
+
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>
               {dict.common.cancel}
             </DialogClose>
-            <Button type="submit" disabled={pending || accounts.length === 0}>
+            <Button type="submit" disabled={pending || paperwork.uploading || accounts.length === 0}>
               {t.refundSubmit}
             </Button>
           </DialogFooter>

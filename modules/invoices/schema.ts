@@ -182,6 +182,7 @@ export const refundInputSchema = z.object({
   amount: positive,
   date: text.optional(),
   note: text.optional(),
+  externalRef: text.optional(),
 });
 export type RefundInput = z.infer<typeof refundInputSchema>;
 
@@ -240,6 +241,9 @@ export const landedCostPaymentSchema = z.object({
   landedCostId: z.string().min(1, { message: "REQUIRED" }),
   date: text.optional(),
   note: text.optional(),
+  // The bank's reference (or SWIFT) for the cash legs. One per payment: the
+  // dialog takes one slip, and a cost paid onto the vendor's آجل has none.
+  externalRef: text.optional(),
   settlements: z
     .array(landedCostSettlementSchema)
     .min(1, { message: "REQUIRED" }),
@@ -268,6 +272,8 @@ export const paymentInputSchema = z.object({
   rate: text.optional(),
   date: text.optional(),
   note: text.optional(),
+  /** The bank's reference (or SWIFT) for this movement — what we RECORD, not issue. */
+  externalRef: text.optional(),
   allocations: z
     .array(
       z.object({

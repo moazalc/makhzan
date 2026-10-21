@@ -2398,6 +2398,7 @@ async function registerPaymentTx(
     sourceType: "INVOICE",
     valueDate,
     description: input.note ?? null,
+    externalRef: input.externalRef ?? null,
     userId,
     exchangeRate: fx.accountToBase,
   });
@@ -3078,6 +3079,8 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
     // checked against the same stale `paidAmount` and could jointly overshoot.
     const seen = new Set<string>();
     let docPaidDelta = ZERO;
+    // The cash rows this payment wrote, so the bank slip can be attached to each.
+    const cashTxnIds: string[] = [];
 
     for (const s of input.settlements) {
       const line = lineById.get(s.landedCostLineId);
@@ -3125,9 +3128,11 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
             (account.currency === line.currency
               ? label
               : `${label} · ${amount.toString()} ${line.currency} @ ${rate.toString()}`),
+          externalRef: input.externalRef ?? null,
           userId: user?.id ?? null,
         });
         cashTxnId = txn.id;
+        cashTxnIds.push(txn.id);
       } else {
         // VENDOR: the obligation moves rather than being discharged. It lands on
         // the vendor of the invoice these costs belong to, in the LINE's
@@ -3176,10 +3181,11 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
     // way into base, so it's clamped rather than allowed to exceed the total and
     // trip OVER_PAYMENT on the last instalment.
     const paidAmount = Prisma.Decimal.min(doc.paidAmount.plus(docPaidDelta), doc.total);
-    return tx.landedCost.update({
+    const updated = await tx.landedCost.update({
       where: { id: doc.id },
       data: { paidAmount: money(paidAmount), status: statusFor(doc.total, money(paidAmount)) },
     });
+    return { ...updated, cashTxnIds };
   });
 }
 
@@ -3777,6 +3783,7 @@ export async function payVendor(input: PaymentInput) {
       sourceType: "INVOICE",
       valueDate,
       description: input.note ?? null,
+      externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
       exchangeRate: fx.accountToBase,
     });
@@ -4553,7 +4560,7 @@ async function postRefund(
   tx: Prisma.TransactionClient,
   noteId: string,
   note: RefundNote,
-  input: { accountId: string; amount: string; date?: string; note?: string },
+  input: { accountId: string; amount: string; date?: string; note?: string; externalRef?: string },
   userId: string | null,
 ) {
   const isSale = note.direction === "SALE";
@@ -4602,6 +4609,7 @@ async function postRefund(
     sourceId: noteId,
     valueDate,
     description: input.note ?? label,
+    externalRef: input.externalRef ?? null,
     userId,
     exchangeRate: note.exchangeRate,
   });
@@ -4628,13 +4636,14 @@ async function postRefund(
     exchangeRate: note.exchangeRate,
   });
 
-  return tx.invoice.update({
+  const updated = await tx.invoice.update({
     where: { id: noteId },
     data: {
       refundedAmount: money(note.refundedAmount.plus(amount)),
       refundedAmountBase: note.refundedAmountBase.plus(refundBase),
     },
   });
+  return { ...updated, cashTxnId: cashTxn.id };
 }
 
 // Settle cash against a validated credit note, either direction. See the section

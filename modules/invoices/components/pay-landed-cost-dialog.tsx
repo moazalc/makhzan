@@ -20,6 +20,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NoteField } from "@/components/ui/note-field";
+import {
+  PaymentPaperworkFields,
+  usePaymentPaperwork,
+} from "@/modules/banking/components/payment-paperwork";
 import { Select } from "@/components/ui/select";
 import {
   Tooltip,
@@ -68,6 +72,7 @@ export function PayLandedCostDialog({
   const [open, setOpen] = useState(false);
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
+  const paperwork = usePaymentPaperwork();
 
   // Only costs with something still owed are worth showing — a fully-settled
   // freight bill is history, not a decision.
@@ -86,11 +91,15 @@ export function PayLandedCostDialog({
   useEffect(() => {
     if (state.ok && !handled.current) {
       handled.current = true;
-      setOpen(false);
-      toast.success(t.paySuccess);
+      // The payment is saved; the bank slip (if one was picked) follows it.
+      paperwork.afterPost(state.posted, (stored) => {
+        setOpen(false);
+        toast.success(t.paySuccess);
+        if (!stored) toast.error(dict.attachments.uploadFailed);
+      });
     }
     if (!state.ok) handled.current = false;
-  }, [state.ok, t.paySuccess]);
+  }, [state.ok, state.posted, t.paySuccess, paperwork, dict.attachments.uploadFailed]);
 
   const err = (field: string) => {
     const code = state.errors?.[field]?.[0];
@@ -108,7 +117,7 @@ export function PayLandedCostDialog({
   // A cash row with no account picked can't post. A vendor row needs no account,
   // but does need a vendor to owe.
   const missingAccount = picked.some((l) => rows[l.id].method === "CASH" && !rows[l.id].accountId);
-  const canSubmit = picked.length > 0 && !anyOver && !missingAccount && !pending;
+  const canSubmit = picked.length > 0 && !anyOver && !missingAccount && !pending && !paperwork.uploading;
 
   // What actually leaves each account, so the total at the bottom is the figure
   // the user will see on their statement rather than a base-currency abstraction.
@@ -320,6 +329,14 @@ export function PayLandedCostDialog({
           </div>
 
           <NoteField id="lcp-note" />
+
+          <PaymentPaperworkFields
+            id="lcp"
+            file={paperwork.file}
+            onPickFile={paperwork.setFile}
+            disabled={pending || paperwork.uploading}
+            error={err("externalRef")}
+          />
 
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>

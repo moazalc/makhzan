@@ -1799,7 +1799,7 @@ const en = {
       empty: "No cash movements yet.",
       columns: {
         ref: "Voucher",
-        externalRef: "Reference",
+        externalRef: "Bank ref / SWIFT",
         date: "Date",
         type: "Type",
         counterparty: "Counterparty",
@@ -1857,7 +1857,7 @@ const en = {
       reason: "Reason",
       reasonHint: "Says why this number was asserted. It is the row's whole audit value.",
       date: "Date",
-      externalRef: "Reference",
+      externalRef: "Bank ref / SWIFT",
       externalRefHint: "The other side's number for this — a bank reference, a cheque number. Our own voucher number is issued automatically.",
       note: "Note",
       submit: "Post",
