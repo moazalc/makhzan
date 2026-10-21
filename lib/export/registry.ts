@@ -7,7 +7,17 @@ import {
   dateBounds,
 } from "@/components/data-table/parse-filters";
 import { decimalToNumber } from "@/lib/format";
+import { Prisma } from "@/lib/generated/prisma/client";
 import { getBaseCurrency } from "@/lib/fx";
+import { getInvoiceDetailById } from "@/modules/invoices/queries";
+import { invoiceLineColumns } from "@/modules/invoices/invoice-line-columns";
+import { invoiceMoneyView, wantsBaseView } from "@/modules/invoices/money-view";
+import {
+  INVOICE_LINE_SORTABLE,
+  filterInvoiceLines,
+  invoiceLineFilters,
+  sortInvoiceLines,
+} from "@/modules/invoices/line-list";
 import type {
   StockMovementType,
   InvoiceStatus,
@@ -136,7 +146,9 @@ import {
   defineExport,
   exportOnlyColumn,
   requireParam,
+  ExportInputError,
   type AnyExportResource,
+  type RawParams,
 } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -453,6 +465,40 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     },
   }),
 
+  // An invoice's products tab. The lines come with the document rather than
+  // from a paged query, so the same in-memory filter/sort the page uses runs
+  // here and the chunked reader is served by slicing.
+  "invoice-lines": defineExport({
+    key: "invoice-lines",
+    permission: "invoices:read",
+    title: { en: "Invoice items", ar: "أصناف الفاتورة" },
+    sortable: INVOICE_LINE_SORTABLE,
+    // The invoice only decides the money view (document currency, or base when
+    // the page's toggle is on); without one — the registry's own checks — the
+    // columns are the same, stated in base.
+    columns: async (raw) => {
+      const base = await getBaseCurrency();
+      const id = typeof raw.invoiceId === "string" ? raw.invoiceId : undefined;
+      const invoice = id ? await getInvoiceDetailById(id) : null;
+      const doc = invoice ?? { currency: base, exchangeRate: new Prisma.Decimal(1) };
+      return invoiceLineColumns(invoiceMoneyView(doc, base, wantsBaseView(raw)));
+    },
+    load: async ({ raw, params }) => {
+      const invoice = await invoiceForExport(raw);
+      const filters = parseFilters(raw, invoiceLineFilters(invoice.lines));
+      const rows = sortInvoiceLines(
+        filterInvoiceLines(invoice.lines, {
+          q: params.q,
+          brand: filters.brand.values,
+          car: filters.car.values,
+        }),
+        params.sort,
+      );
+      const start = (params.page - 1) * params.pageSize;
+      return { rows: rows.slice(start, start + params.pageSize), total: rows.length };
+    },
+  }),
+
   // The account column is shown even though the page hides it on a single
   // account's tab: a file that leaves its own scope implicit is a file nobody
   // can reconcile six months later.
@@ -721,3 +767,11 @@ export function findExportable(key: string): AnyExportResource | null {
 }
 
 export const EXPORT_KEYS = Object.keys(EXPORTABLES);
+
+/** The invoice an `invoice-lines` export is about — a missing or unknown id is a 400. */
+async function invoiceForExport(raw: RawParams) {
+  const id = requireParam(raw, "invoiceId");
+  const invoice = await getInvoiceDetailById(id);
+  if (!invoice) throw new ExportInputError("invoiceId");
+  return invoice;
+}

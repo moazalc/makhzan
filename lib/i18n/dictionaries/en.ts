@@ -2693,6 +2693,8 @@ const en = {
       cols: {
         ref: "Ref",
         product: "Product",
+        oemNumber: "OEM",
+        alternativeNumber: "Alt. no.",
         qty: "Qty",
         price: "Unit price",
         discount: "Disc %",

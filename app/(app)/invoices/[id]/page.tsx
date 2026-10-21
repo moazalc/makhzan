@@ -22,7 +22,14 @@ import { RefundCreditNoteDialog } from "@/modules/invoices/components/refund-cre
 import { CreditNoteDiscardButton } from "@/modules/invoices/components/credit-note-discard-button";
 import { DataTable } from "@/components/data-table/data-table";
 import { parseListParams } from "@/lib/list-params";
-import { searchInvoiceLines } from "@/modules/invoices/line-search";
+import {
+  INVOICE_LINE_SORTABLE,
+  filterInvoiceLines,
+  invoiceLineFilters,
+  invoiceLineTotals,
+  sortInvoiceLines,
+} from "@/modules/invoices/line-list";
+import { parseFilters } from "@/components/data-table/parse-filters";
 import { invoiceLineColumns } from "@/modules/invoices/invoice-line-columns";
 import { creditNoteDisplayStatus } from "@/modules/invoices/credit-note-status";
 import { settlementRows } from "@/modules/invoices/settlements";
@@ -85,15 +92,28 @@ export default async function InvoiceDetailPage({
   if (!invoice) notFound();
 
   const sp = await searchParams;
-  // The line table gets the catalog's own search + pagination, filtered and
-  // paged in memory over the already-loaded lines (no allowlist → never sorts).
+  // The line table: search, brand/car filters, sort and totals, all in memory
+  // over the already-loaded lines (modules/invoices/line-list.ts).
   //
   // Ten rows rather than the usual twenty: this page has to be READ, not
   // scrolled — the figures and the lines should sit in one screen together, and
   // twenty 52px rows on their own overflow it. A pager button is also a far
   // better instrument here than a scrollbar.
-  const listParams = parseListParams(sp, { sortable: [], pageSizeOptions: LINE_PAGE_SIZES });
-  const filteredLines = searchInvoiceLines(invoice.lines, listParams.q);
+  const listParams = parseListParams(sp, {
+    sortable: INVOICE_LINE_SORTABLE,
+    pageSizeOptions: LINE_PAGE_SIZES,
+  });
+  const lineFilterDefs = invoiceLineFilters(invoice.lines);
+  const lineFilters = parseFilters(sp, lineFilterDefs);
+  const filteredLines = sortInvoiceLines(
+    filterInvoiceLines(invoice.lines, {
+      q: listParams.q,
+      brand: lineFilters.brand.values,
+      car: lineFilters.car.values,
+    }),
+    listParams.sort,
+  );
+  const lineTotals = invoiceLineTotals(filteredLines);
   const lineStart = (listParams.page - 1) * listParams.pageSize;
   const pageLines = filteredLines.slice(lineStart, lineStart + listParams.pageSize);
 
@@ -670,9 +690,19 @@ export default async function InvoiceDetailPage({
           page={listParams.page}
           pageSize={listParams.pageSize}
           pageSizeOptions={[...LINE_PAGE_SIZES]}
-          sort={null}
+          sort={listParams.sort}
           searchValue={listParams.q}
           getRowId={(l) => l.id}
+          filters={lineFilterDefs}
+          export={{ resource: "invoice-lines", params: { invoiceId: invoice.id } }}
+          totals={{
+            qty: <span className="tabular-nums">{n(lineTotals.qty)}</span>,
+            total: (
+              <span className="tabular-nums">
+                {formatMoney(view.m(lineTotals.total), view.currency, locale)}
+              </span>
+            ),
+          }}
         />
       )}
 

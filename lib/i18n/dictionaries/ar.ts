@@ -2614,6 +2614,8 @@ const ar: Dictionary = {
       cols: {
         ref: "المرجع",
         product: "الصنف",
+        oemNumber: "OEM",
+        alternativeNumber: "الرقم البديل",
         qty: "الكمية",
         price: "سعر الوحدة",
         discount: "خصم %",

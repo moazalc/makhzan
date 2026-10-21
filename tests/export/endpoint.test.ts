@@ -129,6 +129,50 @@ describe("GET /api/export/[resource]", () => {
     cookieLocale = undefined;
   });
 
+  it("exports one invoice's items, following the brand filter and without tax", async () => {
+    await asSuperAdmin();
+    cookieLocale = "en";
+    const { makeThirdParty } = await import("../helpers/fixtures");
+    const { makeValidatedInvoice } = await import("../helpers/invoice-flow");
+    const customer = await makeThirdParty();
+    const mopar = await prisma.manufacturer.create({ data: { name: "Mopar" } });
+    const depo = await prisma.manufacturer.create({ data: { name: "Depo" } });
+    const kept = await makeProduct({ ref: "P-KEEP", manufacturer: { connect: { id: mopar.id } }, oemNumber: "68262531AH" });
+    const other = await makeProduct({ ref: "P-OTHER", manufacturer: { connect: { id: depo.id } }, oemNumber: "DEPO-1" });
+    const { invoice } = await makeValidatedInvoice(
+      { customerId: customer.id, productId: kept.id },
+      [{ quantity: 2, unitPrice: 100 }],
+    );
+    // A second line, on another brand, so the filter has something to exclude.
+    await prisma.invoiceLine.create({
+      data: {
+        invoiceId: invoice.id,
+        productId: other.id,
+        description: "Other part",
+        quantity: 1,
+        unitPrice: 50,
+        lineSubtotal: 50,
+        lineTax: 0,
+        lineTotal: 50,
+      },
+    });
+
+    const all = await (await call("invoice-lines", `?format=csv&invoiceId=${invoice.id}`)).text();
+    expect(all).toContain("68262531AH");
+    expect(all).toContain("DEPO-1");
+    expect(all.split("\n")[0]).toContain("OEM");
+    expect(all.split("\n")[0]).not.toContain("Tax");
+
+    const mopars = await (
+      await call("invoice-lines", `?format=csv&invoiceId=${invoice.id}&brand=Mopar`)
+    ).text();
+    expect(mopars).toContain("68262531AH");
+    expect(mopars).not.toContain("DEPO-1");
+
+    expect((await call("invoice-lines", "?format=csv")).status).toBe(400);
+    cookieLocale = undefined;
+  });
+
   it("ignores the page's paging — a file is never one screen", async () => {
     await asSuperAdmin();
     for (let i = 0; i < 3; i++) await makeProduct({ ref: `P-PAGE-${i}` });

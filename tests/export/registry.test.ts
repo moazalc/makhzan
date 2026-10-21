@@ -27,6 +27,8 @@ describe("EXPORTABLES", () => {
         "credit-entries",
         "expenses",
         "invoices",
+        // An invoice's products tab — scoped to one invoice, sliced in memory.
+        "invoice-lines",
         // Phase 3.5 §3.5.8 — landed costs became a list page of their own.
         "landed-costs",
         "loans",
