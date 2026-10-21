@@ -2705,6 +2705,8 @@ const ar: Dictionary = {
         total: "الإجمالي",
         paid: "المدفوع",
         remaining: "المتبقي",
+        paidTo: "مدفوعة إلى",
+        voucher: "السند {ref}",
         due: "الاستحقاق",
         status: "الحالة",
         date: "التاريخ",

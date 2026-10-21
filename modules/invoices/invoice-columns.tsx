@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ReceiptText } from "lucide-react";
 import type { Column, CellContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
 import { formatMoney, decimalToNumber } from "@/lib/format";
@@ -99,6 +100,38 @@ export const invoiceColumns: Column<Row>[] = [
     exportFormat: "money",
   },
   {
+    // Where the money went: each account once, then one voucher button per
+    // payment — the سند is what a customer asks for, and it is one click from
+    // the list rather than three.
+    id: "paidTo",
+    header: header("paidTo"),
+    cell: (row, { locale }) => {
+      if (row.allocations.length === 0) return <span className="text-muted-foreground">—</span>;
+      const t = (locale === "ar" ? ar : en).invoices.list.columns;
+      return (
+        <span className="flex flex-col gap-1">
+          <span className="text-sm">{paidToAccounts(row, locale).join("، ")}</span>
+          <span className="flex flex-wrap gap-1">
+            {row.allocations.map((a) => (
+              <Link
+                key={a.id}
+                href={`/banking/transactions/${a.cashTxnId}/voucher`}
+                target="_blank"
+                rel="noreferrer"
+                title={fill(t.voucher, { ref: a.cashTxn.ref ?? "" })}
+                className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:border-ring hover:text-foreground"
+              >
+                <ReceiptText className="size-3" aria-hidden />
+                {a.cashTxn.ref ?? "—"}
+              </Link>
+            ))}
+          </span>
+        </span>
+      );
+    },
+    exportValue: (row, { locale }) => paidToAccounts(row, locale).join(", ") || null,
+  },
+  {
     id: "due",
     header: header("due"),
     cell: (row, ctx) => {
@@ -142,3 +175,11 @@ export const invoiceColumns: Column<Row>[] = [
     exportFormat: "date",
   },
 ];
+
+/** The accounts an invoice was paid into, each named once, in payment order. */
+function paidToAccounts(row: Row, locale: "en" | "ar"): string[] {
+  const names = row.allocations.map((a) =>
+    locale === "en" ? (a.cashTxn.account.nameEn ?? a.cashTxn.account.name) : a.cashTxn.account.name,
+  );
+  return [...new Set(names)];
+}

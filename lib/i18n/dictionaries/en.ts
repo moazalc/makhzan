@@ -2786,6 +2786,8 @@ const en = {
         total: "Total",
         paid: "Paid",
         remaining: "Still owed",
+        paidTo: "Paid to",
+        voucher: "Voucher {ref}",
         due: "Due",
         status: "Status",
         date: "Date",
