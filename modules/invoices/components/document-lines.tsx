@@ -4,10 +4,12 @@ import { useEffect, useRef } from "react";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DocumentDiscountField } from "@/components/ui/document-discount-field";
+import { InfoTooltip } from "@/components/ui/info-tooltip";
 import { Input } from "@/components/ui/input";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
+import type { OrderProfit } from "../order-profit";
 
 /**
  * The order-pane half of a money document: the selected lines and the totals
@@ -250,6 +252,7 @@ export function LineTotals({
   currency,
   locale,
   discountError,
+  extra,
   t,
 }: {
   gross: number;
@@ -259,6 +262,8 @@ export function LineTotals({
   currency: string;
   locale: Locale;
   discountError?: string;
+  /** A last row under the total — the sale side's potential profit. */
+  extra?: React.ReactNode;
   t: {
     linesTotal: string;
     docDiscount: string;
@@ -298,6 +303,7 @@ export function LineTotals({
         <dt>{t.total}</dt>
         <dd className="tabular-nums">{money(grand)}</dd>
       </div>
+      {extra}
     </dl>
   );
 }
@@ -329,5 +335,63 @@ function MiniField({ label, children }: { label: string; children: React.ReactNo
       <span className="block text-[0.65rem] uppercase text-muted-foreground">{label}</span>
       {children}
     </label>
+  );
+}
+
+/**
+ * The potential-profit row under a sale's total (modules/invoices/order-profit).
+ * Green, or red when the order would sell below cost; "—" with a reason when it
+ * cannot be worked out yet.
+ */
+export function PotentialProfit({
+  profit,
+  currency,
+  locale,
+  missingRate,
+  t,
+}: {
+  profit: OrderProfit;
+  currency: string;
+  locale: Locale;
+  /** The order is in a foreign currency with no rate to convert the cost. */
+  missingRate: boolean;
+  t: { potentialProfit: string; potentialProfitHint: string; profitUncosted: string; profitNoRate: string };
+}) {
+  const known = !missingRate && profit.marginPct !== null;
+  return (
+    <div className="space-y-0.5 border-t border-dashed border-foreground/10 pt-2">
+      <div className="flex items-baseline justify-between gap-4">
+        <dt className="flex items-center gap-1 text-muted-foreground">
+          {t.potentialProfit}
+          <InfoTooltip label={t.potentialProfit}>{t.potentialProfitHint}</InfoTooltip>
+        </dt>
+        <dd
+          className={cn(
+            "tabular-nums font-medium",
+            !known ? "text-muted-foreground" : profit.profit < 0 ? "text-destructive" : "text-success",
+          )}
+        >
+          {known ? (
+            <>
+              {formatMoney(profit.profit, currency, locale)}
+              <span className="ms-1.5 text-xs font-normal text-muted-foreground">
+                {formatNumber(profit.marginPct!, locale, { maximumFractionDigits: 1 })}%
+              </span>
+            </>
+          ) : (
+            "—"
+          )}
+        </dd>
+      </div>
+      {missingRate ? (
+        <p className="text-end text-xs text-muted-foreground">{t.profitNoRate}</p>
+      ) : (
+        profit.uncosted > 0 && (
+          <p className="text-end text-xs text-warning">
+            {t.profitUncosted.replace("{count}", formatNumber(profit.uncosted, locale))}
+          </p>
+        )
+      )}
+    </div>
   );
 }

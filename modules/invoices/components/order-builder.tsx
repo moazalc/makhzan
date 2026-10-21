@@ -43,7 +43,8 @@ import {
   WIDE_COL,
   NAME_CELL,
 } from "@/components/builder/workspace";
-import { LineList, LineTotals, type BuilderLine } from "./document-lines";
+import { LineList, LineTotals, PotentialProfit, type BuilderLine } from "./document-lines";
+import { orderProfit } from "../order-profit";
 import {
   createOrderAction,
   updateOrderAction,
@@ -415,6 +416,12 @@ export function OrderBuilder({
   const docDiscount = Math.min(Math.max(Number(discountPct) || 0, 0), 100);
   const grossTotal = lines.reduce((s, l) => s + lineTotal(l, 0), 0);
   const grandTotal = lines.reduce((s, l) => s + lineTotal(l, docDiscount), 0);
+  // Average cost is held in base; restated at the document's rate, like prices.
+  const costInDoc = rateOf(currency);
+  const profit = orderProfit(lines, docDiscount, (i) => {
+    const p = known.get(lines[i].productId);
+    return p && costInDoc !== null ? Number(p.costPriceBase) / costInDoc : null;
+  });
   const canSubmit = Boolean(customerId && lines.length > 0);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
@@ -842,6 +849,15 @@ export function OrderBuilder({
                     currency={currency}
                     locale={locale}
                     discountError={err("discountPct")}
+                    extra={
+                      <PotentialProfit
+                        profit={profit}
+                        currency={currency}
+                        locale={locale}
+                        missingRate={costInDoc === null}
+                        t={t}
+                      />
+                    }
                     t={t}
                   />
                 )

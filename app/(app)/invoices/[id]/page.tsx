@@ -46,6 +46,8 @@ import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Page, PageHeader, PageRef, PageTab, PageTabs } from "@/components/layout/page";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
+import { VoucherSummary } from "@/modules/invoices/components/voucher-summary";
+import { documentVouchers } from "@/modules/invoices/vouchers";
 import { Banner } from "@/components/ui/banner";
 import { paymentDocTone } from "@/modules/invoices/status-tone";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -635,6 +637,7 @@ export default async function InvoiceDetailPage({
             />
           </>
         )}
+        <VoucherSummary vouchers={documentVouchers({ allocations: invoice.allocations, refunds })} />
         {/* On a credit note the one figure that demands action is what is still
             owed back to the customer. What has already gone back reads in the
             line underneath. */}

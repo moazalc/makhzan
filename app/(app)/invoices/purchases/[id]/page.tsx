@@ -71,6 +71,8 @@ import { Banner } from "@/components/ui/banner";
 import { StaticTable } from "@/components/data-table/static-table";
 import { invoiceLandedCostColumns } from "@/modules/invoices/landed-cost-columns";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
+import { VoucherSummary } from "@/modules/invoices/components/voucher-summary";
+import { documentVouchers } from "@/modules/invoices/vouchers";
 import { paymentDocTone } from "@/modules/invoices/status-tone";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -690,6 +692,7 @@ export default async function VendorInvoiceDetailPage({
             />
           </>
         )}
+        <VoucherSummary vouchers={documentVouchers({ allocations: invoice.allocations, refunds })} />
         {/* The multiplier earns a place next to the money because it, not the
             landed total, is what actually reaches Product.costPriceBase. The
             total is in BASE currency while the totals above are in the

@@ -2585,6 +2585,10 @@ const en = {
       docDiscountHint: "Applied to every line on top of its own discount.",
       docDiscountAmount: "Discount",
       docDiscountTooLarge: "More than the order total.",
+      potentialProfit: "Potential profit",
+      potentialProfitHint: "Before tax, at each part's average cost today. The real profit is counted when the invoice is issued.",
+      profitUncosted: "{count} line(s) left out — no cost yet",
+      profitNoRate: "Set the exchange rate to see it",
       add: "Add",
       remove: "Remove",
       submit: "Create order",
@@ -2663,6 +2667,12 @@ const en = {
       showRates: "Show rate & base value",
       settled: "Settled",
       remaining: "Remaining",
+    },
+    voucherCard: {
+      one: "Voucher",
+      many: "Vouchers",
+      hint: "Opens the printable voucher",
+      hintMany: "{count} payments — each opens its voucher",
     },
     invoiceDetail: {
       title: "Invoice",

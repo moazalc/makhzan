@@ -2512,6 +2512,10 @@ const ar: Dictionary = {
       docDiscountHint: "يُطبَّق على كل بند إضافةً إلى خصمه الخاص.",
       docDiscountAmount: "الخصم",
       docDiscountTooLarge: "أكبر من إجمالي الطلب.",
+      potentialProfit: "الربح المتوقع",
+      potentialProfitHint: "قبل الضريبة، بمتوسط تكلفة كل قطعة اليوم. يُحتسب الربح الفعلي عند إصدار الفاتورة.",
+      profitUncosted: "{count} بند غير محتسب — بلا تكلفة بعد",
+      profitNoRate: "أدخل سعر الصرف لعرضه",
       add: "إضافة",
       remove: "حذف",
       submit: "إنشاء الطلب",
@@ -2586,6 +2590,12 @@ const ar: Dictionary = {
       showRates: "إظهار سعر الصرف والقيمة الأساسية",
       settled: "المسدَّد",
       remaining: "المتبقي",
+    },
+    voucherCard: {
+      one: "السند",
+      many: "السندات",
+      hint: "يفتح السند للطباعة",
+      hintMany: "{count} دفعات — كل واحدة تفتح سندها",
     },
     invoiceDetail: {
       title: "فاتورة",
