@@ -683,14 +683,28 @@ export async function listTransactions(
   params: ListParams & {
     accountId?: string;
     type?: AccountTxnType;
+    /** Any of these types (the account page's type filter). */
+    types?: AccountTxnType[];
+    /** Any of these third parties. */
+    counterpartyIds?: string[];
+    dateFrom?: Date;
+    dateTo?: Date;
     /** Money in or money out only. The running balance still spans every row. */
     direction?: "in" | "out";
   },
-): Promise<{ rows: LedgerRow[]; total: number }> {
+): Promise<{ rows: LedgerRow[]; total: number; totals: { in: Prisma.Decimal; out: Prisma.Decimal } }> {
   await enforce("banking:read");
   const where: Prisma.AccountTransactionWhereInput = {};
   if (params.accountId) where.accountId = params.accountId;
   if (params.type) where.type = params.type;
+  else if (params.types?.length) where.type = { in: params.types };
+  if (params.counterpartyIds?.length) where.counterpartyId = { in: params.counterpartyIds };
+  if (params.dateFrom || params.dateTo) {
+    where.valueDate = {
+      ...(params.dateFrom && { gte: params.dateFrom }),
+      ...(params.dateTo && { lte: params.dateTo }),
+    };
+  }
   if (params.direction) where.amountDelta = params.direction === "in" ? { gt: 0 } : { lt: 0 };
   const search = searchWhere(params.q, (t) => [
     // The voucher number first: somebody searching here is usually holding the
@@ -709,7 +723,13 @@ export async function listTransactions(
   // have a deterministic order or the balance column flickers between loads.
   const dir = params.sort?.dir ?? "desc";
 
-  const [rows, total] = await Promise.all([
+  // Money in and money out over EVERY filtered row — the totals row is about
+  // the list, not the page. Kept apart rather than netted: "800 in, 320 out"
+  // is what someone reconciling a bank statement is checking against.
+  const sumWhere = (sign: "gt" | "lt") => ({
+    AND: [where, { amountDelta: { [sign]: 0 } }],
+  });
+  const [rows, total, sumIn, sumOut] = await Promise.all([
     prisma.accountTransaction.findMany({
       where,
       orderBy: [{ valueDate: dir }, { createdAt: dir }, { id: dir }],
@@ -718,6 +738,8 @@ export async function listTransactions(
       include: txnInclude,
     }),
     prisma.accountTransaction.count({ where }),
+    prisma.accountTransaction.aggregate({ where: sumWhere("gt"), _sum: { amountDelta: true } }),
+    prisma.accountTransaction.aggregate({ where: sumWhere("lt"), _sum: { amountDelta: true } }),
   ]);
 
   const withBalance = await withRunningBalance(rows);
@@ -732,7 +754,21 @@ export async function listTransactions(
       documentCount: documents.get(row.id) ?? 0,
     })),
     total,
+    totals: {
+      in: sumIn._sum.amountDelta ?? ZERO,
+      out: (sumOut._sum.amountDelta ?? ZERO).abs(),
+    },
   };
+}
+
+/** The third parties that appear on an account's movements — the options of its party filter. */
+export async function listAccountCounterparties(accountId: string) {
+  await enforce("banking:read");
+  return prisma.thirdParty.findMany({
+    where: { bankTransactions: { some: { accountId } } },
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
 }
 
 // All cash-ledger rows a single domain doc generated (its payments/legs), for

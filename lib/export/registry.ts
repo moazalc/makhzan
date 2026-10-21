@@ -98,6 +98,7 @@ import { invoiceFilters, landedCostFilters } from "@/modules/invoices/filters";
 
 import {
   getTransactions,
+  getAccountCounterparties,
   getCreditBalances,
   getAccountCreditSettlements,
   getExpenses,
@@ -135,6 +136,8 @@ import {
   expenseFilters,
   loanFilters,
   transferFilters,
+  accountTransactionFilters,
+  accountTransactionFilterParams,
 } from "@/modules/banking/filters";
 
 import { getAuditLogs, getAuditFilterOptions } from "@/modules/audit/queries";
@@ -516,12 +519,19 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         exportValue: (row) => row.account.currency,
       }),
     ],
-    load: ({ raw, params }) =>
+    load: async ({ raw, params }) =>
       getTransactions({
         ...params,
         accountId: requireParam(raw, "accountId"),
-        // The in/out chip on the account page, so the file is the list.
+        // The in/out chip and the date/type/party filters on the account page,
+        // rebuilt exactly as the page builds them so the file is the list.
         direction: raw.dir === "in" || raw.dir === "out" ? raw.dir : undefined,
+        ...accountTransactionFilterParams(
+          parseFilters(
+            raw,
+            accountTransactionFilters(await getAccountCounterparties(requireParam(raw, "accountId"))),
+          ),
+        ),
       }),
   }),
 

@@ -3,6 +3,11 @@ import type {
   FilterOption,
 } from "@/components/data-table/filter-types";
 import { CURRENCIES } from "@/lib/currencies";
+import { dateBounds, selectedValues } from "@/components/data-table/parse-filters";
+import type { ParsedFilters } from "@/components/data-table/filter-types";
+import type { AccountTxnType } from "@/lib/generated/prisma/client";
+import en from "@/lib/i18n/dictionaries/en";
+import ar from "@/lib/i18n/dictionaries/ar";
 import { ACCOUNT_COLORS, ACCOUNT_COLOR_SPEC } from "./colors";
 
 // Filter chips for the banking-module lists. Static option labels mirror the
@@ -114,4 +119,38 @@ export function expenseFilters(
     { id: "status", type: "multi-select", label: statusLabel, options: expenseStatusOptions },
     dateFilter,
   ];
+}
+
+// --- One account's movements (the bank account page) -------------------------
+
+const txnTypeOptions: FilterOption[] = (
+  Object.keys(en.banking.txnType) as (keyof typeof en.banking.txnType)[]
+).map((value) => ({
+  value,
+  label: { en: en.banking.txnType[value], ar: ar.banking.txnType[value] },
+}));
+
+/** Date, type and third party. The party options are the parties on THIS account. */
+export function accountTransactionFilters(parties: { id: string; name: string }[]): FilterDef[] {
+  return [
+    dateFilter,
+    { id: "type", type: "multi-select", label: { en: "Type", ar: "النوع" }, options: txnTypeOptions },
+    {
+      id: "party",
+      type: "multi-select",
+      label: { en: "Third party", ar: "جهة التعامل" },
+      options: parties.map((p) => ({ value: p.id, label: { en: p.name, ar: p.name } })),
+    },
+  ];
+}
+
+/** The parsed filters as `listTransactions` arguments — shared by the page and its export. */
+export function accountTransactionFilterParams(filters: ParsedFilters) {
+  const { from, to } = dateBounds(filters.date);
+  return {
+    types: selectedValues<AccountTxnType>(filters.type),
+    counterpartyIds: selectedValues<string>(filters.party),
+    dateFrom: from,
+    dateTo: to,
+  };
 }

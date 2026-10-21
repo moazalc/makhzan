@@ -6,6 +6,7 @@ import {
   listCounterpartyOptions,
   listDailyRates,
   listTransactions,
+  listAccountCounterparties,
   listSourceTransactions,
   listPartyCashMovements,
   listTransfers,
@@ -45,7 +46,6 @@ import {
 } from "./settlements";
 import type { ListParams } from "@/lib/list-params";
 import type {
-  AccountTxnType,
   CreditDirection,
   Currency,
 } from "@/lib/generated/prisma/client";
@@ -79,10 +79,12 @@ export function getDailyRates() {
   return listDailyRates();
 }
 
-export function getTransactions(
-  params: ListParams & { accountId?: string; type?: AccountTxnType; direction?: "in" | "out" },
-) {
+export function getTransactions(params: Parameters<typeof listTransactions>[0]) {
   return listTransactions(params);
+}
+
+export function getAccountCounterparties(accountId: string) {
+  return listAccountCounterparties(accountId);
 }
 
 export function getTransfers(

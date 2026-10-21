@@ -5,6 +5,11 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
+import { parseFilters } from "@/components/data-table/parse-filters";
+import {
+  accountTransactionFilterParams,
+  accountTransactionFilters,
+} from "@/modules/banking/filters";
 import { formatDate, formatMoney } from "@/lib/format";
 import { fill } from "@/components/dashboard/format";
 import { CopyChip } from "@/modules/products/components/copy-chip";
@@ -13,6 +18,7 @@ import {
   getAccountFlows,
   getAccountById,
   getTransactions,
+  getAccountCounterparties,
   getAccountCreditSettlements,
 } from "@/modules/banking/queries";
 import { archiveAccountAction, restoreAccountAction } from "@/modules/banking/actions";
@@ -94,12 +100,18 @@ export default async function AccountDetailPage({
   // Only the tab being rendered pays for its own query — the documents tab has
   // no ledger on it, and running the transaction list to throw it away would be
   // the page's most expensive query spent on nothing.
+  // Date / type / third-party filters on the movements. The party options are
+  // only the parties that appear on this account.
+  const txnFilterDefs =
+    tab === "transactions" ? accountTransactionFilters(await getAccountCounterparties(id)) : [];
+  const txnFilters = accountTransactionFilterParams(parseFilters(raw, txnFilterDefs));
   const ledger =
     tab === "credit"
       ? await getAccountCreditSettlements({ ...listParams, accountId: id })
       : tab === "transactions"
-        ? await getTransactions({ ...listParams, accountId: id, direction: dir })
+        ? await getTransactions({ ...listParams, ...txnFilters, accountId: id, direction: dir })
         : null;
+  const txnTotals = ledger && "totals" in ledger ? ledger.totals : null;
   const flow = (await getAccountFlows([record.id])).get(record.id);
   const o = t.overview;
   const documents = tab === "documents" ? await getAccountDocuments(record.id, locale, calendar) : null;
@@ -311,6 +323,23 @@ export default async function AccountDetailPage({
               resource: "account-transactions",
               params: { accountId: record.id, ...(dir && { dir }) },
             }}
+            filters={txnFilterDefs}
+            totals={
+              txnTotals
+                ? {
+                    amount: (
+                      <span className="flex flex-col items-end gap-0.5 tabular-nums">
+                        <span className="text-success">
+                          +{formatMoney(txnTotals.in, record.currency, locale)}
+                        </span>
+                        <span className="text-destructive">
+                          −{formatMoney(txnTotals.out, record.currency, locale)}
+                        </span>
+                      </span>
+                    ),
+                  }
+                : undefined
+            }
             total={ledger?.total ?? 0}
             page={listParams.page}
             pageSize={listParams.pageSize}

@@ -173,6 +173,27 @@ describe("GET /api/export/[resource]", () => {
     cookieLocale = undefined;
   });
 
+  it("exports a bank account's movements following its type filter", async () => {
+    await asSuperAdmin();
+    const { createAccount, postTransaction } = await import("@/modules/banking/service");
+    const { dec } = await import("../helpers/fixtures");
+    const account = await createAccount({ name: "Bank", type: "CURRENT", currency: "LYD", isDefault: false });
+    for (const [type, amount, note] of [
+      ["EXPENSE", -120, "rent-row"],
+      ["MANUAL_IN", 500, "deposit-row"],
+    ] as const) {
+      await prisma.$transaction((tx) =>
+        postTransaction(tx, { accountId: account.id, type, amountDelta: dec(amount), description: note, allowNegative: true }),
+      );
+    }
+
+    const file = await (
+      await call("account-transactions", `?format=csv&accountId=${account.id}&type=EXPENSE`)
+    ).text();
+    expect(file).toContain("rent-row");
+    expect(file).not.toContain("deposit-row");
+  });
+
   it("ignores the page's paging — a file is never one screen", async () => {
     await asSuperAdmin();
     for (let i = 0; i < 3; i++) await makeProduct({ ref: `P-PAGE-${i}` });
