@@ -35,7 +35,8 @@ import {
   QTY_COL,
   NAME_CELL,
 } from "@/components/builder/workspace";
-import { LineList, LineTotals, type BuilderLine } from "./document-lines";
+import { LineList, LineTotals, PotentialProfit, type BuilderLine } from "./document-lines";
+import { orderProfit } from "../order-profit";
 import { searchProductsAction, sellAtCounterAction, type FormState } from "../actions";
 
 // ---------------------------------------------------------------------------
@@ -275,6 +276,12 @@ export function CounterSaleBuilder({
   const docDiscount = Number(discountPct) || 0;
   const gross = lines.reduce((s, l) => s + lineTotal(l, 0), 0);
   const grandTotal = lines.reduce((s, l) => s + lineTotal(l, docDiscount), 0);
+  // Average cost is held in base; restated at the document's rate, like prices.
+  const costInDoc = rateOf(currency);
+  const profit = orderProfit(lines, docDiscount, (i) => {
+    const p = known.get(lines[i].productId);
+    return p && costInDoc !== null ? Number(p.costPriceBase) / costInDoc : null;
+  });
 
   // The counter is selling off ONE shelf, so "is there enough" is a question
   // about that shelf, not about the company's total holding. Answering it with
@@ -605,6 +612,15 @@ export function CounterSaleBuilder({
                 currency={currency}
                 locale={locale}
                 discountError={err("discountPct")}
+                extra={
+                  <PotentialProfit
+                    profit={profit}
+                    currency={currency}
+                    locale={locale}
+                    missingRate={costInDoc === null}
+                    t={ob}
+                  />
+                }
                 t={{
                   linesTotal: ob.linesTotal,
                   docDiscount: ob.docDiscount,
