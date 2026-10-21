@@ -62,8 +62,20 @@ export const invoiceFilters: FilterDef[] = [
   dateFilter,
 ];
 
-// Credit notes share the invoice table (and its statuses).
-export const creditNoteFilters = invoiceFilters;
+// Returns filter on what happened to the money — the same four words their
+// status chip shows (see `returnStatus`), not the stored status, which never
+// leaves VALIDATED and so could never find a refunded return.
+const returnStatusOptions: FilterOption[] = [
+  { value: "REFUNDED", label: { en: "Refunded", ar: "مُسترد" } },
+  { value: "PARTLY_REFUNDED", label: { en: "Partly refunded", ar: "مُسترد جزئيًا" } },
+  { value: "CREDIT", label: { en: "Kept as credit", ar: "رصيد محفوظ" } },
+  { value: "ABSORBED", label: { en: "Taken off what they owe", ar: "خُصم من المستحق" } },
+];
+
+export const creditNoteFilters: FilterDef[] = [
+  { id: "status", type: "multi-select", label: statusLabel, options: returnStatusOptions },
+  dateFilter,
+];
 
 export const orderFilters: FilterDef[] = [
   { id: "status", type: "multi-select", label: statusLabel, options: orderStatusOptions },

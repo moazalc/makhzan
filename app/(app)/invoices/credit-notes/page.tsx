@@ -10,7 +10,7 @@ import { DataTable } from "@/components/data-table/data-table";
 import { Page, PageHeader } from "@/components/layout/page";
 import { getCreditNotes, getCustomerOptions } from "@/modules/invoices/queries";
 import { creditNoteFilters, partyFilter } from "@/modules/invoices/filters";
-import type { InvoiceStatus } from "@/lib/generated/prisma/client";
+import type { ReturnMoneyStatus } from "@/modules/invoices/credit-note-status";
 import { INVOICE_SORTABLE } from "@/modules/invoices/service";
 import { creditNoteColumns } from "@/modules/invoices/credit-note-columns";
 import { guardPage } from "@/lib/rbac/guard";
@@ -32,7 +32,7 @@ export default async function CreditNotesPage({
   const { from, to } = dateBounds(filters.date);
   const { rows, total } = await getCreditNotes({
     ...params,
-    status: selectedValues<InvoiceStatus>(filters.status),
+    returnStatus: selectedValues<ReturnMoneyStatus>(filters.status),
     dateFrom: from,
     dateTo: to,
     customerId: filters.customerId.values[0],

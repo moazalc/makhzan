@@ -17,6 +17,7 @@ import {
   type ProductReservation,
 } from "@/modules/products/availability";
 import { ensureWalkInParty } from "@/modules/third-parties/service";
+import type { ReturnMoneyStatus } from "./credit-note-status";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
 import type {
   CounterRefundInput,
@@ -1114,6 +1115,9 @@ const invoiceInclude = {
       refundedAmountBase: true,
       // What the return opened as credit — its status and its refund room.
       creditOpened: true,
+      // For the invoice's Returns card: what came back, and whether to stock.
+      returnToStock: true,
+      lines: { select: { description: true, quantity: true } },
       date: true,
     },
     orderBy: { createdAt: "asc" },
@@ -1184,6 +1188,22 @@ export async function matchInvoicesByDigits(q: string | undefined): Promise<Map<
   return result;
 }
 
+// The same four cases `returnStatus` derives, as a query. Two of them compare
+// two columns of the same row, hence field references rather than values.
+function returnStatusWhere(status: ReturnMoneyStatus): Prisma.InvoiceWhereInput {
+  const opened = prisma.invoice.fields.creditOpened;
+  switch (status) {
+    case "ABSORBED":
+      return { creditOpened: { lte: 0 } };
+    case "REFUNDED":
+      return { creditOpened: { gt: 0 }, refundedAmount: { gte: opened } };
+    case "PARTLY_REFUNDED":
+      return { refundedAmount: { gt: 0, lt: opened } };
+    case "CREDIT":
+      return { creditOpened: { gt: 0 }, refundedAmount: { lte: 0 } };
+  }
+}
+
 export async function listInvoices(
   params: ListParams & {
     status?: ("DRAFT" | "VALIDATED" | "PARTIALLY_PAID" | "PAID" | "CANCELLED")[];
@@ -1201,6 +1221,8 @@ export async function listInvoices(
     accountIds?: string[];
     /** Has a validated credit note against it, or has none. */
     returns?: "with" | "without";
+    /** Returns only: what happened to the money — see `returnStatus`. */
+    returnStatus?: ReturnMoneyStatus[];
   },
 ) {
   await enforce("invoices:read");
@@ -1237,6 +1259,14 @@ export async function listInvoices(
     ...(digitMatches.get(t)?.length ? [{ id: { in: digitMatches.get(t)! } }] : []),
   ]);
   if (search) where.AND = search.AND;
+  if (params.returnStatus?.length) {
+    const and = Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : [];
+    where.AND = [
+      ...and,
+      { status: "VALIDATED" },
+      { OR: params.returnStatus.map(returnStatusWhere) },
+    ];
+  }
   const orderBy: Prisma.InvoiceOrderByWithRelationInput = params.sort
     ? { [params.sort.field]: params.sort.dir }
     : { createdAt: "desc" };
