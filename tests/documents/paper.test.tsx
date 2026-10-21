@@ -382,6 +382,7 @@ describe("the remaining five", () => {
         voucher={{
           id: "t1",
           ref: "RV-2026-0001",
+          externalRef: null,
           direction: "IN",
           type: "INVOICE_PAYMENT_IN",
           amount: "250",
@@ -422,6 +423,7 @@ describe("the remaining five", () => {
         voucher={{
           id: "t2",
           ref: "RV-2026-0042",
+          externalRef: null,
           direction: "IN",
           type: "INVOICE_PAYMENT_IN",
           amount: "3550",
@@ -450,6 +452,7 @@ describe("the remaining five", () => {
         voucher={{
           id: "t3",
           ref: "PV-2026-0007",
+          externalRef: null,
           direction: "OUT",
           type: "EXPENSE",
           amount: "480.25",

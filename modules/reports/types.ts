@@ -162,6 +162,8 @@ export type ReportParams<Extra> = {
   extra: Extra;
   /** The query as it arrived, so drill-down links can carry the period along. */
   search: URLSearchParams;
+  /** The table's search box, trimmed. Narrows the rows, the totals and the cards alike. */
+  q: string;
 };
 
 /**
@@ -208,6 +210,27 @@ export type ReportMetaDef<Row, Extra> = {
     label: LocalizedLabel;
     value: (row: Row) => number;
   }[];
+  /**
+   * The "how is this counted?" text, shown as the amber help icon by the title.
+   * Each entry is one paragraph; the first is its heading.
+   */
+  help?: (params: ReportParams<Extra>) => LocalizedLabel[] | null;
+  /** A tab's name when it should differ from the dimension's own (Customers → Vendors). */
+  dimensionLabel?: (dimension: DimensionDef, params: ReportParams<Extra>) => LocalizedLabel;
+  /** The text a row is found by from the table's search box. */
+  searchText?: (row: Row) => string;
+  /**
+   * The totals row recomputed from a subset of rows — what the footer and the
+   * cards show once the search box narrows the table. Without it, a searched
+   * table has no totals row rather than one that disagrees with it.
+   */
+  summarize?: (rows: Row[]) => Row | null;
+  /** Rows the chart leaves out, though the table keeps them (the counter customer). */
+  inChart?: (row: Row) => boolean;
+  /** The columns shown as cards above the table, in order. Defaults to the first four figures. */
+  kpis?: (params: ReportParams<Extra>) => string[];
+  /** A short figure under a card's value, e.g. the margin under gross profit. */
+  kpiNote?: (columnId: string, totals: Row, params: ReportParams<Extra>) => string | null;
   /**
    * A URL into an EXISTING list page with filters pre-applied. Never a detail
    * view of its own: "which invoices make up this customer's 40,000?" is

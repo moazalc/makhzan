@@ -1648,6 +1648,7 @@ const en = {
     previous: "Previous",
     next: "Next",
     filters: {
+      findOption: "Find…",
       reset: "Reset",
       clear: "Clear",
       from: "From",
@@ -3501,6 +3502,7 @@ const en = {
       "last-week": "Last week",
       "last-7-days": "Last 7 days",
       custom: "Custom range",
+      groups: { days: "Days", weeks: "Weeks", months: "Months & years" },
       from: "From",
       to: "To",
       apply: "Apply",
@@ -3519,8 +3521,10 @@ const en = {
       placeholder: "Name this view…",
       save: "Save view",
       remove: "Remove",
+      label: "Saved views",
     },
     totals: "Total",
+    rowsShown: "{count} rows",
     empty_rows: "Nothing in this period.",
     // The caveat that keeps a margin honest. Rendered on screen AND on the
     // print sheet whenever any line behind the figure has no recorded cost.
@@ -3594,7 +3598,26 @@ const en = {
         customer: "Customer",
         vendor: "Vendor",
         returnOf: "Return of {ref}",
+        invoice: "Invoice",
+        product: "Product",
+        brand: "Brand",
+        day: "Day",
+        week: "Week",
+        month: "Month",
       },
+      filters: {
+        customer: "Customer",
+        vendor: "Vendor",
+        product: "Product",
+        brand: "Brand",
+        car: "Car",
+        paid: "Payment status",
+        paidOptions: { unpaid: "Unpaid", partial: "Partly paid", paid: "Paid" },
+        counter: "Counter / named",
+        counterOptions: { counter: "Counter sales only", named: "Named customers only" },
+      },
+      grain: { label: "Group by", auto: "Auto ({grain})" },
+      counterBadge: "Counter",
       direction: { label: "Side", sale: "Sales", purchase: "Purchases" },
       counterSales: "Counter sales",
       counterSalesHint:
@@ -3606,6 +3629,9 @@ const en = {
         amount: "Amount",
         count: "Entries",
         total: "Total expenses",
+        card: "Expenses",
+        netCard: "Margin after expenses",
+        entries: "{count} entries",
         // The one derived line. Never "net profit", in either language.
         net: "Gross margin less recorded expenses",
         caveat:

@@ -10,6 +10,9 @@ import { CURRENCIES } from "@/lib/currencies";
 // drag Prisma into the topbar.
 import type { SalesMarginExtra, SalesMarginRow } from "@/modules/invoices/reports";
 import { salesMarginColumns } from "@/modules/invoices/sales-margin-columns";
+import { summarizeSalesMargin } from "@/modules/invoices/sales-margin-summary";
+import { GRAINS, resolveGrain } from "./time-grain";
+import { summarizeAging, summarizeInventory } from "./summaries";
 import { invoiceHref } from "@/modules/invoices/href";
 import type { AgingExtra, AgingRow } from "@/modules/invoices/aging-report";
 import { agingColumns } from "@/modules/invoices/aging-columns";
@@ -85,46 +88,33 @@ export const CATALOGUE = {
         // Each sale with its own profit — the question the report is opened
         // for most. A list, so no chart, and nothing to compare row by row.
         key: "invoice",
-        label: { en: "Invoice", ar: "الفاتورة" },
+        label: { en: "Invoices", ar: "الفواتير" },
         chart: "none",
         compareRows: false,
       },
       {
         key: "party",
-        label: { en: t.en.salesMargin.columns.label, ar: t.ar.salesMargin.columns.label },
+        label: { en: "Customers", ar: "الزبائن" },
         chart: "grouped-bar",
         chartTopN: 10,
       },
       {
         key: "product",
-        label: { en: "Product", ar: "الصنف" },
+        label: { en: "Products", ar: "الأصناف" },
         chart: "horizontal-bar",
         chartTopN: 10,
       },
       {
         key: "manufacturer",
-        label: { en: "Brand", ar: "الماركة" },
+        label: { en: "Brands", ar: "الماركات" },
         chart: "pie",
       },
       {
-        key: "day",
-        label: { en: "Day", ar: "يومياً" },
+        // Day, week or month by `?grain=` — see time-grain.ts. Last period's
+        // buckets are other dates, so no row has a counterpart to compare.
+        key: "time",
+        label: { en: "Over time", ar: "عبر الزمن" },
         chart: "line",
-        // Last period's buckets are other dates: no row has a counterpart.
-        compareRows: false,
-      },
-      {
-        key: "week",
-        label: { en: "Week", ar: "أسبوعياً" },
-        chart: "line",
-        // Last period's buckets are other dates: no row has a counterpart.
-        compareRows: false,
-      },
-      {
-        key: "month",
-        label: { en: "Month", ar: "شهرياً" },
-        chart: "line",
-        // Last period's buckets are other dates: no row has a counterpart.
         compareRows: false,
       },
     ],
@@ -153,7 +143,28 @@ export const CATALOGUE = {
       // because the grouping, period, comparison, drill-down, export and print
       // are identical, and duplicating them is how two pages come to disagree.
       direction: z.enum(["sale", "purchase"]).catch("sale").default("sale"),
+      // The "Over time" tab's bucket size; "auto" follows the period's length.
+      grain: z.enum(GRAINS).catch("auto").default("auto"),
     }),
+    help: (params) =>
+      params.extra.direction === "purchase"
+        ? null
+        : (["title", "issued", "cost", "returns", "dash"] as const).map((k) => ({
+            en: en.reports.salesMargin.profitHelp[k],
+            ar: ar.reports.salesMargin.profitHelp[k],
+          })),
+    dimensionLabel: (dimension, params) =>
+      dimension.key === "party" && params.extra.direction === "purchase"
+        ? { en: "Vendors", ar: "المورّدون" }
+        : dimension.label,
+    searchText: (row) => [row.label, row.document?.party, row.document?.credits].filter(Boolean).join(" "),
+    summarize: summarizeSalesMargin,
+    // The till is one enormous "customer"; in a top-10 chart it drowns everyone.
+    inChart: (row) => !row.counter,
+    kpis: (params) =>
+      params.extra.direction === "purchase" ? ["revenueBase", "quantity"] : ["revenueBase", "cogsBase", "marginBase"],
+    kpiNote: (id, totals) =>
+      id === "marginBase" && totals.marginPct !== null ? `${totals.marginPct}%` : null,
     columns: (params) => salesMarginColumns(params, params.baseCurrency),
     rowId: (row) => row.id,
     rowLabel: (row) => row.label,
@@ -193,10 +204,10 @@ export const CATALOGUE = {
       if (key === "invoice") return row.id ? invoiceHref(direction, row.id) : null;
       const period = drillDateRange(params);
       const search = new URLSearchParams(period);
-      if (key === "day" || key === "week" || key === "month") {
+      if (key === "time") {
         // The row IS a period: its own dates, clipped to the report's window so
         // a week straddling the window's edge lists no invoice the row left out.
-        const bucket = bucketRange(key, row.id);
+        const bucket = bucketRange(resolveGrain(params.extra.grain, params.period), row.id);
         if (!bucket) return null;
         search.set("dateFrom", bucket.dateFrom > period.dateFrom ? bucket.dateFrom : period.dateFrom);
         search.set("dateTo", bucket.dateTo < period.dateTo ? bucket.dateTo : period.dateTo);
@@ -260,6 +271,8 @@ export const CATALOGUE = {
     columns: agingColumns,
     rowId: (row) => row.id,
     rowLabel: (row) => row.label,
+    searchText: (row) => row.label,
+    summarize: summarizeAging,
     chartSeries: () => [
       { id: "current", label: { en: "Not due", ar: "غير مستحق" }, value: (r: AgingRow) => Number(r.current) },
       { id: "d1to30", label: { en: "1–30", ar: "١–٣٠" }, value: (r: AgingRow) => Number(r.d1to30) },
@@ -324,6 +337,8 @@ export const CATALOGUE = {
     columns: (params) => inventoryColumns(params, params.baseCurrency),
     rowId: (row) => row.id,
     rowLabel: (row) => row.label,
+    searchText: (row) => row.label,
+    summarize: summarizeInventory,
     chartSeries: () => [
       {
         id: "valueBase",

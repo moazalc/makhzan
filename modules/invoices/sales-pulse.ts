@@ -107,11 +107,12 @@ function windowParams(
     compare: "none",
     // The label is never rendered; only the key reaches the query.
     dimension: byMonth
-      ? { key: "month", label: { en: "Month", ar: "شهرياً" }, chart: "line" }
+      ? { key: "time", label: { en: "Over time", ar: "عبر الزمن" }, chart: "line" }
       : null,
     filters: {},
-    extra: { direction },
+    extra: { direction, grain: "month" },
     search: new URLSearchParams(),
+    q: "",
   };
 }
 

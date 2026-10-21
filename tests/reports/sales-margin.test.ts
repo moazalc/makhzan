@@ -16,7 +16,9 @@ import {
   validateVendorInvoice,
   sellAtCounter,
 } from "@/modules/invoices/service";
-import { runSalesMargin } from "@/modules/invoices/reports";
+import { runSalesMargin, salesMarginFilters } from "@/modules/invoices/reports";
+import { registerPayment } from "@/modules/invoices/service";
+import { summarizeSalesMargin } from "@/modules/invoices/sales-margin-summary";
 import type { SalesMarginExtra } from "@/modules/invoices/reports";
 import type { ReportParams } from "@/modules/reports/types";
 import { comparisonFor, resolvePeriod, type PeriodSettings } from "@/lib/reports/period";
@@ -60,6 +62,7 @@ function params(
     filters: {},
     extra: { direction: "sale" },
     search: new URLSearchParams(),
+    q: "",
     ...over,
   };
 }
@@ -601,7 +604,8 @@ describe("sales margin — dimensions", () => {
     const result = await runSalesMargin({
       ...params("2026-05"),
       period,
-      dimension: { key: "month", label: { en: "Month", ar: "الشهر" }, chart: "line" },
+      dimension: { key: "time", label: { en: "Over time", ar: "عبر الزمن" }, chart: "line" },
+      extra: { direction: "sale", grain: "month" },
     });
 
     expect(result.rows).toHaveLength(2);
@@ -618,10 +622,11 @@ describe("sales margin — dimensions", () => {
     await sell(s, { quantity: 2, unitPrice: 100, day: "2026-05-09" });
     await sell(s, { quantity: 3, unitPrice: 100, day: "2026-05-10" });
 
-    const run = (key: string) =>
+    const run = (grain: "day" | "week") =>
       runSalesMargin({
         ...params("2026-05"),
-        dimension: { key, label: { en: key, ar: key }, chart: "line" },
+        dimension: { key: "time", label: { en: "Over time", ar: "عبر الزمن" }, chart: "line" },
+        extra: { direction: "sale", grain },
       });
 
     const days = await run("day");
@@ -675,27 +680,26 @@ describe("sales margin — the walk-in row is split out of the ranking", () => {
     await asSuperAdmin();
   });
 
-  it("reports counter sales beside the table, not as a customer in it", async () => {
-    // Every counter sale books against one shared party. Left in the ranking it
-    // is an enormous row labelled with the till, sitting above every real
-    // customer and making the ranking useless.
+  it("marks counter sales as their own row, pinned above the customers", async () => {
+    // Every counter sale books against one shared party. Ranked among customers
+    // it is an enormous row labelled with the till; marked and pinned, it can
+    // never be mistaken for the biggest customer, and the table still adds up.
     const s = await setup();
     await buyAndReceive(s, { unitPrice: "60", quantity: "200" });
     await sell(s, { quantity: 5, unitPrice: 100, day: "2026-05-10" });
 
-    await sellOverCounter(s, { quantity: 10, unitPrice: 100, day: "2026-05-11" });
+    await sellOverCounter(s, { quantity: 1, unitPrice: 100, day: "2026-05-11" });
 
     const result = await runSalesMargin(by("party"));
 
-    expect(result.rows).toHaveLength(1);
-    expect(result.rows[0].id).toBe(s.customerId);
-
-    const aside = result.asides?.[0];
-    expect(aside).toBeDefined();
-    expect(num(aside!.row.revenueBase)).toBe(1000);
-
-    // It is a real number and must not vanish: the total still carries it.
-    expect(num(result.totals!.revenueBase)).toBe(1500);
+    expect(result.rows).toHaveLength(2);
+    // Pinned first though it is the smaller.
+    expect(result.rows[0].counter).toBe(true);
+    expect(num(result.rows[0].revenueBase)).toBe(100);
+    expect(result.rows[1]).toMatchObject({ id: s.customerId });
+    expect(result.rows[1].counter).toBeUndefined();
+    expect(result.asides ?? []).toHaveLength(0);
+    expect(num(result.totals!.revenueBase)).toBe(600);
   });
 
   it("keeps the walk-in party inside the ranking on other dimensions", async () => {
@@ -706,7 +710,7 @@ describe("sales margin — the walk-in row is split out of the ranking", () => {
 
     const result = await runSalesMargin(by("product"));
     expect(result.rows).toHaveLength(1);
-    expect(result.asides ?? []).toHaveLength(0);
+    expect(result.rows[0].counter).toBeUndefined();
   });
 });
 
@@ -840,5 +844,158 @@ describe("sales margin — totals", () => {
     const result = await runSalesMargin(by("party"));
     // Revenue 5600, cost 5050 → 9.82%, not the 29.5% a row average would give.
     expect(num(result.totals!.marginPct)).toBeCloseTo(9.82, 1);
+  });
+});
+
+describe("sales margin — filters", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  /** Params for May with the given filter values, as the URL would carry them. */
+  const filtered = (filters: Record<string, string[]>, key = "invoice") =>
+    params("2026-05", {
+      dimension: { key, label: { en: key, ar: key }, chart: "none" },
+      filters: Object.fromEntries(Object.entries(filters).map(([id, values]) => [id, { values }])),
+    });
+
+  /** Two customers, two products of different brands and cars, all sold in May. */
+  async function twoOfEverything() {
+    const s = await setup();
+    const [other, maker] = await Promise.all([
+      makeThirdParty(),
+      prisma.manufacturer.create({ data: { name: "Bosch" } }),
+    ]);
+    const second = await makeProduct({ carName: "Hilux", manufacturer: { connect: { id: maker.id } } });
+    await prisma.product.update({ where: { id: s.productId }, data: { carName: "Corolla" } });
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await buyAndReceive({ ...s, productId: second.id }, { unitPrice: "10", quantity: "100" });
+    const a = await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
+    const b = await sell({ ...s, customerId: other.id, productId: second.id }, { quantity: 4, unitPrice: 50, day: "2026-05-12" });
+    return { s, other, second, maker, a, b };
+  }
+
+  it("by customer: only that customer's documents count, cards and all", async () => {
+    const { other, b } = await twoOfEverything();
+    const result = await runSalesMargin(filtered({ party: [other.id] }));
+    expect(result.rows.map((r) => r.id)).toEqual([b.id]);
+    expect(num(result.totals!.revenueBase)).toBe(200);
+  });
+
+  it("by product, brand or car: narrows the LINES, revenue and cost together", async () => {
+    const { second, maker } = await twoOfEverything();
+    const filters: Record<string, string[]>[] = [{ product: [second.id] }, { brand: [maker.id] }, { car: ["Hilux"] }];
+    for (const filter of filters) {
+      const result = await runSalesMargin(filtered(filter));
+      expect(num(result.totals!.revenueBase)).toBe(200);
+      expect(num(result.totals!.cogsBase)).toBe(40);
+    }
+  });
+
+  it("an invoice with several products shows only the matching part under a product filter", async () => {
+    const s = await setup();
+    const second = await makeProduct();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await buyAndReceive({ ...s, productId: second.id }, { unitPrice: "10", quantity: "100" });
+    const { invoice } = await makeValidatedInvoice({ ...s }, [{ quantity: 2, unitPrice: 100 }]);
+    const lines = await prisma.invoiceLine.findMany({ where: { invoiceId: invoice.id } });
+    await prisma.invoiceLine.create({
+      data: {
+        invoiceId: invoice.id,
+        productId: second.id,
+        description: "Second",
+        quantity: dec("1"),
+        unitPrice: dec("50"),
+        discountPct: dec("0"),
+        taxRate: dec("0"),
+        lineSubtotal: dec("50"),
+        lineTax: dec("0"),
+        lineTotal: dec("50"),
+        expectedUnitCostBase: dec("10"),
+      },
+    });
+    await dateInvoice(invoice.id, "2026-05-10");
+    expect(lines).toHaveLength(1);
+
+    const all = await runSalesMargin(filtered({}));
+    expect(num(all.rows[0].revenueBase)).toBe(250);
+    const only = await runSalesMargin(filtered({ product: [second.id] }));
+    expect(only.rows).toHaveLength(1);
+    expect(num(only.rows[0].revenueBase)).toBe(50);
+    expect(num(only.rows[0].cogsBase)).toBe(10);
+  });
+
+  it("by payment status; a return follows the invoice it returns against", async () => {
+    const s = await setup();
+    const account = await createAccount({ name: "till", type: "CASH", currency: "LYD", isDefault: false });
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    const paid = await sell(s, { quantity: 1, unitPrice: 100, day: "2026-05-10" });
+    const unpaid = await sell(s, { quantity: 2, unitPrice: 100, day: "2026-05-11" });
+    await registerPayment({
+      customerId: s.customerId,
+      accountId: account.id,
+      allocations: [{ invoiceId: paid.id, amount: "100" }],
+    });
+    const [line] = await prisma.invoiceLine.findMany({ where: { invoiceId: unpaid.id } });
+    const note = await createCreditNote({
+      invoiceId: unpaid.id,
+      returnToStock: true,
+      lines: [{ invoiceLineId: line.id, quantity: "1", warehouseId: s.warehouseId }],
+    });
+    await validateCreditNote(note.id);
+    await dateInvoice(note.id, "2026-05-20");
+
+    const onlyPaid = await runSalesMargin(filtered({ paid: ["paid"] }));
+    expect(onlyPaid.rows.map((r) => r.id)).toEqual([paid.id]);
+
+    // The note itself is not "unpaid"; its invoice is, so it lands here.
+    const onlyUnpaid = await runSalesMargin(filtered({ paid: ["unpaid"] }));
+    expect(onlyUnpaid.rows.map((r) => r.id).sort()).toEqual([unpaid.id, note.id].sort());
+    expect(num(onlyUnpaid.totals!.revenueBase)).toBe(100);
+  });
+
+  it("counter only, or named customers only", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
+    await sell(s, { quantity: 5, unitPrice: 100, day: "2026-05-10" });
+    await sellOverCounter(s, { quantity: 1, unitPrice: 100, day: "2026-05-11" });
+
+    const counter = await runSalesMargin(filtered({ counter: ["counter"] }, "party"));
+    expect(counter.rows).toHaveLength(1);
+    expect(counter.rows[0].counter).toBe(true);
+    const named = await runSalesMargin(filtered({ counter: ["named"] }, "party"));
+    expect(named.rows.map((r) => r.id)).toEqual([s.customerId]);
+  });
+
+  it("offers only what the period actually holds", async () => {
+    const { s, other, second, maker } = await twoOfEverything();
+    const outside = await makeThirdParty();
+    await sell({ ...s, customerId: outside.id }, { quantity: 1, unitPrice: 100, day: "2026-07-01" });
+
+    const defs = await salesMarginFilters(params("2026-05"));
+    const ids = (id: string) => defs.find((d) => d.id === id)!;
+    const values = (id: string) => {
+      const def = ids(id);
+      return "options" in def ? def.options.map((o) => o.value).sort() : [];
+    };
+    expect(values("party")).toEqual([s.customerId, other.id].sort());
+    expect(values("product")).toEqual([s.productId, second.id].sort());
+    expect(values("brand")).toEqual([maker.id]);
+    expect(values("car")).toEqual(["Corolla", "Hilux"]);
+    expect(ids("counter")).toBeDefined();
+
+    const purchase = await salesMarginFilters(params("2026-05", { extra: { direction: "purchase" } }));
+    expect(purchase.find((d) => d.id === "counter")).toBeUndefined();
+    expect(purchase.find((d) => d.id === "party")!.label.en).toBe("Vendor");
+  });
+
+  it("the client-side totals match the query's own, so a searched table cannot drift", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60.37", quantity: "100" });
+    await sell(s, { quantity: 3, unitPrice: 99.99, day: "2026-05-10" });
+    await sell(s, { quantity: 7, unitPrice: 101.13, day: "2026-05-11" });
+    const result = await runSalesMargin(filtered({}));
+    expect(summarizeSalesMargin(result.rows)).toEqual(result.totals);
   });
 });

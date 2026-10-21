@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ParameterBar } from "@/components/reports/parameter-bar";
+import { CustomRange, ParameterBar, periodGroups } from "@/components/reports/parameter-bar";
+import { ReportTabs } from "@/components/reports/report-tabs";
 import { CoverageNote } from "@/components/reports/coverage-note";
 import { comparisonColumns } from "@/components/reports/comparison-columns";
 import { chartDataFor } from "@/modules/reports/chart-data";
@@ -46,22 +47,32 @@ const render = async (node: Promise<React.ReactNode> | React.ReactNode) =>
   renderToStaticMarkup((await node) as React.ReactElement);
 
 describe("the parameter bar", () => {
-  it("renders every period preset as a link that carries the state", async () => {
-    const html = await render(
-      ParameterBar({
-        report,
-        locale: "en",
-        params: paramsFor("by=product") as ReportParams<Record<string, unknown>>,
-      }),
+  const groups = async (query: string) =>
+    periodGroups(
+      report,
+      paramsFor(query) as ReportParams<Record<string, unknown>>,
+      (await getDictionary("en")).reports.period,
     );
 
-    // Switching period keeps the dimension the reader chose. Losing it is the
+  it("offers every period preset as a link that carries the state", async () => {
+    const hrefs = (await groups("by=product")).flatMap((g) => g.items.map((i) => i.href));
+
+    // Switching period keeps the view the reader chose. Losing it is the
     // classic parameter-bar bug: every control resets every other control.
-    expect(html).toContain('href="/reports/sales-margin?period=last-month&amp;by=product"');
-    expect(html).toContain('href="/reports/sales-margin?period=this-year&amp;by=product"');
+    expect(hrefs).toContain("/reports/sales-margin?period=last-month&by=product");
+    expect(hrefs).toContain("/reports/sales-margin?period=today&by=product");
+    expect(hrefs).toContain("/reports/sales-margin?period=this-week&by=product");
     // this-month is the default, so it is a bare link rather than one carrying
     // a redundant parameter.
-    expect(html).toContain('href="/reports/sales-margin?by=product"');
+    expect(hrefs).toContain("/reports/sales-margin?by=product");
+  });
+
+  it("groups the presets into days, weeks, and months & years", async () => {
+    const g = await groups("");
+    expect(g.map((group) => group.label)).toEqual(["Days", "Weeks", "Months & years"]);
+    expect(g.flatMap((group) => group.items).filter((i) => i.active).map((i) => i.label)).toEqual([
+      "This month",
+    ]);
   });
 
   it("marks the active choice for a screen reader, not only with a colour", async () => {
@@ -69,16 +80,15 @@ describe("the parameter bar", () => {
       ParameterBar({
         report,
         locale: "en",
-        params: paramsFor("period=last-month") as ReportParams<Record<string, unknown>>,
+        params: paramsFor("direction=purchase") as ReportParams<Record<string, unknown>>,
       }),
     );
-    expect(html).toMatch(/aria-current="true"[^>]*>Last month|Last month<\/a>/);
-    expect(html).toContain('aria-current="true"');
+    expect(html).toMatch(/aria-current="true"[^>]*>Purchases</);
   });
 
-  it("offers every dimension the report declares", async () => {
-    const html = await render(
-      ParameterBar({
+  it("offers every view the report declares, as tabs", async () => {
+    const html = renderToStaticMarkup(
+      ReportTabs({
         report,
         locale: "en",
         params: paramsFor("by=party") as ReportParams<Record<string, unknown>>,
@@ -87,34 +97,42 @@ describe("the parameter bar", () => {
     for (const dimension of report.dimensions ?? []) {
       expect(html).toContain(`by=${dimension.key}`);
     }
+    expect(html).toMatch(/aria-current="page"[^>]*>Customers</);
+  });
+
+  it("names the party tab for the side it is on", () => {
+    const html = renderToStaticMarkup(
+      ReportTabs({
+        report,
+        locale: "en",
+        params: paramsFor("direction=purchase") as ReportParams<Record<string, unknown>>,
+      }),
+    );
+    expect(html).toContain(">Vendors<");
   });
 
   it("carries the other parameters through the custom-range form", async () => {
-    // Applying a date range must not silently reset the dimension or the
+    // Applying a date range must not silently reset the view or the
     // comparison the reader had set.
-    const html = await render(
-      ParameterBar({
+    const html = renderToStaticMarkup(
+      CustomRange({
         report,
-        locale: "en",
-        params: paramsFor("by=month&compare=previous-year") as ReportParams<
-          Record<string, unknown>
-        >,
+        params: paramsFor("by=product&compare=previous-year") as ReportParams<Record<string, unknown>>,
+        t: (await getDictionary("en")).reports.period,
       }),
     );
-    expect(html).toContain('<input type="hidden" name="by" value="month"/>');
+    expect(html).toContain('<input type="hidden" name="by" value="product"/>');
     expect(html).toContain('<input type="hidden" name="compare" value="previous-year"/>');
   });
 
   it("shows the custom range's INCLUSIVE end date in the field", async () => {
     // The stored bound is exclusive. Showing 1 April for a March report is how
     // a reader concludes the report double-counts its own boundary.
-    const html = await render(
-      ParameterBar({
+    const html = renderToStaticMarkup(
+      CustomRange({
         report,
-        locale: "en",
-        params: paramsFor("period=custom&from=2026-03-01&to=2026-03-31") as ReportParams<
-          Record<string, unknown>
-        >,
+        params: paramsFor("period=custom&from=2026-03-01&to=2026-03-31") as ReportParams<Record<string, unknown>>,
+        t: (await getDictionary("en")).reports.period,
       }),
     );
     expect(html).toContain('value="2026-03-31"');

@@ -1,9 +1,10 @@
 import "server-only";
 import { CATALOGUE, type ReportKey } from "./catalogue";
-import { runSalesMargin } from "@/modules/invoices/reports";
+import { runSalesMargin, salesMarginFilters } from "@/modules/invoices/reports";
 import { runAging } from "@/modules/invoices/aging-report";
 import { runInventory } from "@/modules/warehouses/reports";
-import type { AnyReport, ReportRunner } from "./types";
+import type { AnyReport, ReportParams, ReportRunner } from "./types";
+import type { FilterDef } from "@/components/data-table/filter-types";
 
 // ---------------------------------------------------------------------------
 // The other half of a report: the query that produces its numbers.
@@ -32,6 +33,19 @@ const RUNNERS: Record<ReportKey, ReportRunner<any, any>> = {
   "receivables-aging": runAging,
   "inventory-valuation": runInventory,
 };
+
+/**
+ * Filters whose options come from the data (which customers bought this
+ * period). Server-only for the same reason `run` is; a report with static
+ * filters declares them in the catalogue instead.
+ */
+const FILTERS: Partial<Record<ReportKey, (params: ReportParams<any>) => Promise<FilterDef[]>>> = {
+  "sales-margin": salesMarginFilters,
+};
+
+export function getReportFilters(key: string) {
+  return FILTERS[key as ReportKey] ?? null;
+}
 
 const ALL: AnyReport[] = Object.values(CATALOGUE).map((meta) => ({
   ...(meta as AnyReport),

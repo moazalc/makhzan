@@ -1,3 +1,4 @@
+import { summarizeInventory } from "@/modules/reports/summaries";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
@@ -35,6 +36,7 @@ function params(over: Partial<ReportParams<InventoryExtra>> = {}): ReportParams<
     filters: {},
     extra: { lens: "value", idleDays: 180 },
     search: new URLSearchParams(),
+    q: "",
     ...over,
   };
 }
@@ -117,6 +119,8 @@ describe("stock valuation", () => {
     const result = await runInventory(params());
     expect(result.rows).toHaveLength(2);
     expect(num(result.totals!.valueBase)).toBe(80);
+    // The search box's totals, recomputed from rows, agree with the query's.
+    expect(summarizeInventory(result.rows)).toEqual(result.totals);
   });
 
   it("groups by manufacturer, keeping products without one visible", async () => {

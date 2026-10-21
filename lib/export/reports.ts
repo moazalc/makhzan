@@ -1,7 +1,7 @@
 import "server-only";
-import { getSettings } from "@/modules/settings/service";
 import { allRunnableReports } from "@/modules/reports/registry";
-import { parseReportParams } from "@/modules/reports/engine";
+import { resolveReport, runReport, toSearch } from "@/modules/reports/resolve";
+import { parseReportTable, sortReportRows } from "@/modules/reports/table";
 import type { AnyReport } from "@/modules/reports/types";
 import { defineExport, type AnyExportResource, type RawParams } from "./types";
 
@@ -22,29 +22,8 @@ import { defineExport, type AnyExportResource, type RawParams } from "./types";
 // at once.
 // ---------------------------------------------------------------------------
 
-/** RawParams (what the endpoint has) → URLSearchParams (what the engine reads). */
-function toSearch(raw: RawParams): URLSearchParams {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(raw)) {
-    if (value === undefined) continue;
-    for (const entry of Array.isArray(value) ? value : [value]) search.append(key, entry);
-  }
-  return search;
-}
-
-async function paramsFrom(report: AnyReport, raw: RawParams) {
-  const settings = await getSettings();
-  return parseReportParams(
-    report,
-    toSearch(raw),
-    {
-      fiscalYearStartMonth: settings.fiscalYearStartMonth,
-      timezone: settings.timezone,
-      weekStartDay: settings.weekStartDay,
-      baseCurrency: settings.baseCurrency,
-    },
-    new Date(),
-  );
+async function paramsFrom(report: AnyReport, raw: RawParams, withFilters = true) {
+  return (await resolveReport(report, toSearch(raw), { withFilters })).params;
 }
 
 function reflect(report: AnyReport): AnyExportResource {
@@ -58,20 +37,24 @@ function reflect(report: AnyReport): AnyExportResource {
     // download can never be a route around a page the viewer cannot open.
     permission: report.permission,
     title: report.title,
-    // Empty, deliberately. A report ranks its own rows — biggest debt first,
-    // most valuable stock first — and a sort the reader could set from the URL
-    // would produce a file ordered differently from the screen it came from.
+    // Empty here: the columns depend on the view, so `load` parses the sort
+    // itself against them — the file comes out in the order the screen shows.
     sortable: [],
-    columns: async (raw) => report.columns(await paramsFrom(report, raw)),
+    columns: async (raw) => report.columns(await paramsFrom(report, raw, false)),
     load: async ({ raw, params }) => {
-      const result = await report.run(await paramsFrom(report, raw));
+      const resolved = await paramsFrom(report, raw);
+      const result = await runReport(report, resolved);
+      // The table's sort, as on screen. Parsed here against the report's own
+      // columns: they depend on the view, so the resource cannot list them.
+      const columns = report.columns(resolved);
+      const rows = sortReportRows(result.rows, columns, parseReportTable(raw, columns).sort);
       // Reports are pre-aggregated and small, so the endpoint's chunked reader
       // is bypassed and the page window is applied here instead. The 50k cap
       // stays as a backstop rather than as a real limit.
       const start = (params.page - 1) * params.pageSize;
       return {
-        rows: result.rows.slice(start, start + params.pageSize),
-        total: result.rows.length,
+        rows: rows.slice(start, start + params.pageSize),
+        total: rows.length,
       };
     },
   });

@@ -36,11 +36,17 @@ export function InfoTooltip({
   className,
 }: {
   label: string;
-  tone?: "info" | "caution";
+  /**
+   * "help" is a filled amber "!" — for the one explanation a whole page hangs
+   * on (how a report counts its figures), which a grey ⓘ beside a title is too
+   * quiet to be found.
+   */
+  tone?: "info" | "caution" | "help";
   children: React.ReactNode;
   className?: string;
 }) {
   const Icon = tone === "caution" ? AlertTriangle : Info;
+  const help = tone === "help";
   return (
     <TooltipProvider>
       <Tooltip>
@@ -49,13 +55,15 @@ export function InfoTooltip({
           aria-label={label}
           className={cn(
             "transition-colors",
-            tone === "caution"
-              ? "text-warning hover:text-warning/80"
-              : "text-muted-foreground hover:text-foreground",
+            help
+              ? "inline-grid size-5 place-items-center rounded-full bg-warning text-xs leading-none font-bold text-black/80 hover:bg-warning/85"
+              : tone === "caution"
+                ? "text-warning hover:text-warning/80"
+                : "text-muted-foreground hover:text-foreground",
             className,
           )}
         >
-          <Icon className="size-3.5" />
+          {help ? "!" : <Icon className="size-3.5" />}
         </TooltipTrigger>
         <TooltipContent className="max-w-72 flex-col items-start gap-1.5 text-start">
           {children}

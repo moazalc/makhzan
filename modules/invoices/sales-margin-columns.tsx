@@ -4,6 +4,7 @@ import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { SalesMarginRow, SalesMarginExtra } from "./reports";
 import type { ReportParams } from "@/modules/reports/types";
+import { resolveGrain } from "@/modules/reports/time-grain";
 
 const header = (key: keyof typeof en.reports.salesMargin.columns) => ({
   en: en.reports.salesMargin.columns[key],
@@ -31,11 +32,17 @@ export function salesMarginColumns(
   const columns: Column<SalesMarginRow>[] = [
     {
       id: "label",
-      // The grouped column takes the dimension's own name, so the same report
-      // reads as "Customer" or "Product" without a second column definition.
-      header: dimension?.label ?? header("label"),
+      // Named for what one row IS: an invoice, a customer, a week.
+      header: leadHeader(params),
       cell: (row, { locale }) =>
-        row.document?.isReturn ? (
+        row.counter ? (
+          <span className="inline-flex items-center gap-2">
+            {row.label}
+            <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning">
+              {(locale === "ar" ? ar : en).reports.salesMargin.counterBadge}
+            </span>
+          </span>
+        ) : row.document?.isReturn ? (
           <span className="inline-flex flex-col">
             <span>{row.label}</span>
             {row.document.credits && (
@@ -138,6 +145,16 @@ export function salesMarginColumns(
   }
 
   return columns;
+}
+
+function leadHeader(params: ReportParams<SalesMarginExtra>) {
+  const key = params.dimension?.key;
+  if (key === "invoice") return header("invoice");
+  if (key === "party") return params.extra.direction === "purchase" ? header("vendor") : header("customer");
+  if (key === "product") return header("product");
+  if (key === "manufacturer") return header("brand");
+  if (key === "time") return header(resolveGrain(params.extra.grain, params.period));
+  return header("label");
 }
 
 const returnOf = (locale: "en" | "ar", ref: string) =>
