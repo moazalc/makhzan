@@ -303,7 +303,13 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       }),
     ],
     load: ({ raw, params }) =>
-      getStockLevels({ ...params, warehouseId: requireParam(raw, "warehouseId") }),
+      getStockLevels({
+        ...params,
+        warehouseId: requireParam(raw, "warehouseId"),
+        // The page's Low / Out chip — without it the file was every product
+        // whichever chip the person had picked.
+        state: raw.state === "low" || raw.state === "out" ? raw.state : undefined,
+      }),
   }),
 
   "stock-movements": defineExport({

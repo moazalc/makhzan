@@ -234,6 +234,22 @@ describe("GET /api/export/[resource]", () => {
     expect(file).not.toContain("P-STOCKED");
   });
 
+  it("exports a warehouse's stock following its Low / Out chip", async () => {
+    await asSuperAdmin();
+    const { dec, makeWarehouse } = await import("../helpers/fixtures");
+    const warehouse = await makeWarehouse();
+    const plenty = await makeProduct({ ref: "P-PLENTY", minStock: dec(2) });
+    const empty = await makeProduct({ ref: "P-EMPTY", minStock: dec(2) });
+    await prisma.stockLevel.create({ data: { productId: plenty.id, warehouseId: warehouse.id, quantity: dec(10) } });
+    await prisma.stockLevel.create({ data: { productId: empty.id, warehouseId: warehouse.id, quantity: dec(0) } });
+
+    const file = await (
+      await call("stock-levels", `?format=csv&warehouseId=${warehouse.id}&state=out`)
+    ).text();
+    expect(file).toContain("P-EMPTY");
+    expect(file).not.toContain("P-PLENTY");
+  });
+
   it("ignores the page's paging — a file is never one screen", async () => {
     await asSuperAdmin();
     for (let i = 0; i < 3; i++) await makeProduct({ ref: `P-PAGE-${i}` });
