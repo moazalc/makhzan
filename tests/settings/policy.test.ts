@@ -26,6 +26,7 @@ import { ForbiddenError } from "@/lib/rbac/enforce";
 /** The form-shaped input updateSettings takes: everything is a form string. */
 const input = (over: Partial<Parameters<typeof updateSettings>[0]> = {}) => ({
   fiscalYearStartMonth: 1,
+  weekStartDay: 0,
   defaultTaxRate: "0",
   defaultBulkMarginPct: "0",
   defaultRetailMarginPct: "0",

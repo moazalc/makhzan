@@ -79,9 +79,14 @@ const GROUPINGS = {
   product: Prisma.raw('il."productId"'),
   manufacturer: Prisma.raw('p."manufacturerId"'),
   // Bucketed in the BUSINESS timezone, so a sale at 23:30 on the 31st lands in
-  // the month it was made in rather than the month the server was in.
+  // the month it was made in rather than the month the server was in. Weeks
+  // start on the configured week day and are named by their first day.
+  day: null,
+  week: null,
   month: null,
 } as const;
+
+const TIME_GROUPINGS = new Set<string>(["day", "week", "month"]);
 
 type GroupingKey = keyof typeof GROUPINGS;
 
@@ -152,10 +157,15 @@ async function runWindow(
     ? (params.dimension!.key as GroupingKey)
     : "party";
 
+  const localDate = Prisma.sql`(i."date" AT TIME ZONE 'UTC' AT TIME ZONE ${timezone})::date`;
   const groupExpr =
     grouping === "month"
-      ? Prisma.sql`to_char(i."date" AT TIME ZONE 'UTC' AT TIME ZONE ${timezone}, 'YYYY-MM')`
-      : Prisma.sql`${GROUPINGS[grouping]}::text`;
+      ? Prisma.sql`to_char(${localDate}, 'YYYY-MM')`
+      : grouping === "day"
+        ? Prisma.sql`to_char(${localDate}, 'YYYY-MM-DD')`
+        : grouping === "week"
+          ? Prisma.sql`to_char(${localDate} - ((extract(dow FROM ${localDate})::int - ${settings.weekStartDay}::int + 7) % 7), 'YYYY-MM-DD')`
+          : Prisma.sql`${GROUPINGS[grouping]}::text`;
 
   // Cost of goods sold, per invoice line (R4): the delivery's frozen cost for
   // what has left, the cost frozen at validation for what has not. A line
@@ -367,7 +377,7 @@ function totalsOf(rows: SalesMarginRow[]): SalesMarginRow | null {
  * except a time series, which is unreadable in any order but chronological.
  */
 function sortRows(rows: SalesMarginRow[], grouping: GroupingKey) {
-  if (grouping === "month") {
+  if (TIME_GROUPINGS.has(grouping)) {
     rows.sort((a, b) => a.id.localeCompare(b.id));
     return;
   }
@@ -405,8 +415,19 @@ async function resolveLabels(
   // with the footer.
   labels.set("", "—");
 
-  if (grouping === "month") {
+  if (grouping === "day" || grouping === "month") {
     for (const id of known) labels.set(id, id);
+    return labels;
+  }
+
+  // A week is named by its span, first day to last, so a reader never has to
+  // know which day the business counts a week from.
+  if (grouping === "week") {
+    for (const id of known) {
+      const end = new Date(`${id}T00:00:00Z`);
+      end.setUTCDate(end.getUTCDate() + 6);
+      labels.set(id, `${id} → ${end.toISOString().slice(0, 10)}`);
+    }
     return labels;
   }
 

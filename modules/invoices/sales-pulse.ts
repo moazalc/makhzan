@@ -98,6 +98,7 @@ function windowParams(
   const periodSettings: PeriodSettings = {
     fiscalYearStartMonth: settings.fiscalYearStartMonth,
     timezone: settings.timezone,
+    weekStartDay: settings.weekStartDay,
   };
   return {
     baseCurrency: settings.baseCurrency,
@@ -106,7 +107,7 @@ function windowParams(
     compare: "none",
     // The label is never rendered; only the key reaches the query.
     dimension: byMonth
-      ? { key: "month", label: { en: "Month", ar: "الشهر" }, chart: "line" }
+      ? { key: "month", label: { en: "Month", ar: "شهرياً" }, chart: "line" }
       : null,
     filters: {},
     extra: { direction },

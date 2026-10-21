@@ -30,7 +30,7 @@ import { resolvePeriod, type PeriodSettings } from "@/lib/reports/period";
 //   the fourth one drifted.
 // ---------------------------------------------------------------------------
 
-const SETTINGS: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Africa/Tripoli" };
+const SETTINGS: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Africa/Tripoli", weekStartDay: 0 };
 const on = (day: string) => new Date(`${day}T10:00:00.000Z`);
 
 /** Aged as at 30 June 2026 — the period's end is the as-of date. */

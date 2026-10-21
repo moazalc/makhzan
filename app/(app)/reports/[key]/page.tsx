@@ -77,6 +77,7 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
     {
       fiscalYearStartMonth: settings.fiscalYearStartMonth,
       timezone: settings.timezone,
+      weekStartDay: settings.weekStartDay,
       baseCurrency: settings.baseCurrency,
     },
     new Date(),

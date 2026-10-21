@@ -52,6 +52,20 @@ const stockLabel = <K extends keyof typeof en.reports.inventory>(key: K) => ({
   ar: ar.reports.inventory[key] as string,
 });
 
+/**
+ * A time bucket's id ("2026-05", or a day / week start "2026-05-03") as
+ * list-page dates; null for anything that is not a bucket, such as the totals row.
+ */
+function bucketRange(key: "day" | "week" | "month", id: string) {
+  if (!(key === "month" ? /^\d{4}-\d{2}$/ : /^\d{4}-\d{2}-\d{2}$/).test(id)) return null;
+  if (key === "day") return { dateFrom: id, dateTo: id };
+  const start = new Date(`${key === "month" ? `${id}-01` : id}T00:00:00Z`);
+  const end = new Date(start);
+  if (key === "week") end.setUTCDate(end.getUTCDate() + 6);
+  else end.setUTCMonth(end.getUTCMonth() + 1, 0);
+  return { dateFrom: start.toISOString().slice(0, 10), dateTo: end.toISOString().slice(0, 10) };
+}
+
 export const CATALOGUE = {
   "sales-margin": defineReport<SalesMarginRow, SalesMarginExtra>({
     key: "sales-margin",
@@ -84,8 +98,18 @@ export const CATALOGUE = {
         chart: "pie",
       },
       {
+        key: "day",
+        label: { en: "Day", ar: "يومياً" },
+        chart: "line",
+      },
+      {
+        key: "week",
+        label: { en: "Week", ar: "أسبوعياً" },
+        chart: "line",
+      },
+      {
         key: "month",
-        label: { en: "Month", ar: "الشهر" },
+        label: { en: "Month", ar: "شهرياً" },
         chart: "line",
       },
     ],
@@ -149,10 +173,18 @@ export const CATALOGUE = {
      * already exports and already knows how to render an invoice.
      */
     drillTo: (row, params) => {
-      const range = drillDateRange(params);
-      const search = new URLSearchParams(range);
-      if (params.dimension?.key === "party") search.set("customerId", row.id);
-      else if (params.dimension?.key === "product") search.set("productId", row.id);
+      const key = params.dimension?.key;
+      const period = drillDateRange(params);
+      const search = new URLSearchParams(period);
+      if (key === "day" || key === "week" || key === "month") {
+        // The row IS a period: its own dates, clipped to the report's window so
+        // a week straddling the window's edge lists no invoice the row left out.
+        const bucket = bucketRange(key, row.id);
+        if (!bucket) return null;
+        search.set("dateFrom", bucket.dateFrom > period.dateFrom ? bucket.dateFrom : period.dateFrom);
+        search.set("dateTo", bucket.dateTo < period.dateTo ? bucket.dateTo : period.dateTo);
+      } else if (key === "party") search.set("customerId", row.id);
+      else if (key === "product") search.set("productId", row.id);
       else return null;
       return params.extra.direction === "purchase"
         ? `/invoices/purchases?${search}`

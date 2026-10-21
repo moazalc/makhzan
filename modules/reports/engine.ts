@@ -265,9 +265,13 @@ export function drillDateRange(params: ReportParams<unknown>): {
   dateFrom: string;
   dateTo: string;
 } {
+  // Both bounds are LOCAL midnights, which in UTC can sit on the previous
+  // date (Tripoli's 1 Oct starts at 30 Sep 22:00Z). Reading the date half a
+  // day inside each bound lands on the local date for any zone within ±12h.
+  const HALF_DAY = 43_200_000;
   const day = (date: Date) => date.toISOString().slice(0, 10);
   return {
-    dateFrom: day(params.period.from),
-    dateTo: day(new Date(params.period.to.getTime() - 1)),
+    dateFrom: day(new Date(params.period.from.getTime() + HALF_DAY)),
+    dateTo: day(new Date(params.period.to.getTime() - HALF_DAY)),
   };
 }

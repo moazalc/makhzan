@@ -263,6 +263,7 @@ const en = {
       fields: {
         fiscalYearStartMonth: "Fiscal year starts",
         timezone: "Business timezone",
+        weekStartDay: "Week starts on",
         defaultTaxRate: "Default tax rate (%)",
         defaultBulkMarginPct: "Default bulk margin (%)",
         defaultRetailMarginPct: "Default retail margin (%)",
@@ -305,6 +306,7 @@ const en = {
         auditRetentionMonths:
           "Only successful entries are pruned — denials and errors are kept forever.",
       },
+      weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
       months: [
         "January",
         "February",
@@ -3493,6 +3495,11 @@ const en = {
       "this-year": "This year",
       "fiscal-ytd": "Fiscal year to date",
       "last-12-months": "Last 12 months",
+      today: "Today",
+      yesterday: "Yesterday",
+      "this-week": "This week",
+      "last-week": "Last week",
+      "last-7-days": "Last 7 days",
       custom: "Custom range",
       from: "From",
       to: "To",

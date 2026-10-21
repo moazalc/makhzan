@@ -26,6 +26,11 @@ import type { LocalizedLabel } from "@/lib/navigation";
 // ---------------------------------------------------------------------------
 
 export const PERIOD_PRESETS = [
+  "today",
+  "yesterday",
+  "this-week",
+  "last-week",
+  "last-7-days",
   "this-month",
   "last-month",
   "this-quarter",
@@ -49,6 +54,8 @@ export type PeriodSettings = {
   fiscalYearStartMonth: number;
   /** An IANA zone from AppSettings, e.g. "Africa/Tripoli". */
   timezone: string;
+  /** 0 (Sunday) – 6 (Saturday), from AppSettings. Drives the week presets. */
+  weekStartDay: number;
 };
 
 /** The report's period state, exactly as it appears in the URL. */
@@ -165,6 +172,13 @@ function daysBetween(from: Civil, to: Civil): number {
 
 const firstOfMonth = (c: Civil): Civil => ({ ...c, day: 1 });
 
+/** The first day of the week `c` falls in, for a week starting on `weekStartDay`. */
+function startOfWeek(c: Civil, weekStartDay: number): Civil {
+  const dow = new Date(Date.UTC(c.year, c.month - 1, c.day)).getUTCDay();
+  const start = Number.isInteger(weekStartDay) && weekStartDay >= 0 && weekStartDay <= 6 ? weekStartDay : 0;
+  return addDays(c, -((dow - start + 7) % 7));
+}
+
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Parses yyyy-mm-dd strictly — a real calendar date or nothing. */
@@ -203,6 +217,11 @@ function rangeLabel(from: Civil, toExclusive: Civil, timezone: string): Localize
     `${formatCivil(from, locale, timezone, true)} – ${formatCivil(lastDay, locale, timezone, true)}`;
   return { en: render("en-GB"), ar: render("ar") };
 }
+
+const dayLabel = (civil: Civil, timezone: string): LocalizedLabel => ({
+  en: formatCivil(civil, "en-GB", timezone, true),
+  ar: formatCivil(civil, "ar", timezone, true),
+});
 
 const yearLabel = (year: number): LocalizedLabel => ({ en: String(year), ar: String(year) });
 
@@ -280,6 +299,33 @@ export function resolvePeriod(
         daysBetween(rawFrom, rawTo) < 0 ? [rawTo, rawFrom] : [rawFrom, rawTo];
       const toExclusive = addDays(toInclusive, 1);
       return build(from, toExclusive, "custom", rangeLabel(from, toExclusive, timezone));
+    }
+
+    case "today":
+      return build(today, endOfToday, preset, dayLabel(today, timezone));
+
+    case "yesterday": {
+      const from = addDays(today, -1);
+      return build(from, today, preset, dayLabel(from, timezone));
+    }
+
+    // Whole weeks, the way "this month" is the whole month: the window does
+    // not stop at today, so previous-period lands exactly on last week.
+    case "this-week": {
+      const from = startOfWeek(today, settings.weekStartDay);
+      const to = addDays(from, 7);
+      return build(from, to, preset, rangeLabel(from, to, timezone));
+    }
+
+    case "last-week": {
+      const to = startOfWeek(today, settings.weekStartDay);
+      const from = addDays(to, -7);
+      return build(from, to, preset, rangeLabel(from, to, timezone));
+    }
+
+    case "last-7-days": {
+      const from = addDays(endOfToday, -7);
+      return build(from, endOfToday, preset, rangeLabel(from, endOfToday, timezone));
     }
 
     case "last-month": {
@@ -368,7 +414,10 @@ export function comparisonFor(
     from: startOfDay(previousFrom, timezone),
     to: startOfDay(previousTo, timezone),
     preset: period.preset,
-    label: rangeLabel(previousFrom, previousTo, timezone),
+    label:
+      daysBetween(previousFrom, previousTo) === 1
+        ? dayLabel(previousFrom, timezone)
+        : rangeLabel(previousFrom, previousTo, timezone),
   };
 }
 

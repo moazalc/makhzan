@@ -38,7 +38,7 @@ import { comparisonFor, resolvePeriod, type PeriodSettings } from "@/lib/reports
 //   R1  measurements are base currency, always.
 // ---------------------------------------------------------------------------
 
-const SETTINGS: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Africa/Tripoli" };
+const SETTINGS: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Africa/Tripoli", weekStartDay: 0 };
 const on = (day: string) => new Date(`${day}T10:00:00.000Z`);
 
 /** Params for a whole-month window, as the engine would produce them. */
@@ -579,6 +579,44 @@ describe("sales margin — dimensions", () => {
     // Chronological, not ranked: a time series read biggest-first is unreadable.
     expect(result.rows[0].id).toBe("2026-05");
     expect(result.rows[1].id).toBe("2026-06");
+  });
+
+  it("groups by day and by week, weeks starting on the configured day", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "60", quantity: "200" });
+    // Thu 7 May, Sat 9 May, Sun 10 May 2026.
+    await sell(s, { quantity: 1, unitPrice: 100, day: "2026-05-07" });
+    await sell(s, { quantity: 2, unitPrice: 100, day: "2026-05-09" });
+    await sell(s, { quantity: 3, unitPrice: 100, day: "2026-05-10" });
+
+    const run = (key: string) =>
+      runSalesMargin({
+        ...params("2026-05"),
+        dimension: { key, label: { en: key, ar: key }, chart: "line" },
+      });
+
+    const days = await run("day");
+    expect(days.rows.map((r) => r.id)).toEqual(["2026-05-07", "2026-05-09", "2026-05-10"]);
+
+    // Default week starts Sunday: Thu + Sat fall in the week of 3 May, Sun opens the next.
+    const weeks = await run("week");
+    expect(weeks.rows.map((r) => [r.id, num(r.revenueBase)])).toEqual([
+      ["2026-05-03", 300],
+      ["2026-05-10", 300],
+    ]);
+    expect(weeks.rows[0].label).toBe("2026-05-03 → 2026-05-09");
+
+    // A Saturday start moves Saturday's sale into the following week.
+    await prisma.appSettings.upsert({
+      where: { id: "app" },
+      update: { weekStartDay: 6 },
+      create: { id: "app", weekStartDay: 6 },
+    });
+    const saturdayWeeks = await run("week");
+    expect(saturdayWeeks.rows.map((r) => [r.id, num(r.revenueBase)])).toEqual([
+      ["2026-05-02", 100],
+      ["2026-05-09", 500],
+    ]);
   });
 
   it("groups by manufacturer, and keeps products without one visible", async () => {

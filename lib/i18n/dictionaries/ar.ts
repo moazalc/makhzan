@@ -235,6 +235,7 @@ const ar: Dictionary = {
       fields: {
         fiscalYearStartMonth: "بداية السنة المالية",
         timezone: "المنطقة الزمنية للنشاط",
+        weekStartDay: "بداية الأسبوع",
         defaultTaxRate: "نسبة الضريبة الافتراضية (%)",
         defaultBulkMarginPct: "نسبة ربح الجملة الافتراضية (%)",
         defaultRetailMarginPct: "نسبة ربح القطاعي الافتراضية (%)",
@@ -277,6 +278,7 @@ const ar: Dictionary = {
         auditRetentionMonths:
           "يُحذف الناجح فقط — أما المحاولات المرفوضة والأخطاء فتُحفظ دائماً.",
       },
+      weekdays: ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"],
       months: [
         "يناير",
         "فبراير",
@@ -3383,6 +3385,11 @@ const ar: Dictionary = {
       "this-year": "هذه السنة",
       "fiscal-ytd": "السنة المالية حتى اليوم",
       "last-12-months": "آخر ١٢ شهراً",
+      today: "اليوم",
+      yesterday: "أمس",
+      "this-week": "هذا الأسبوع",
+      "last-week": "الأسبوع الماضي",
+      "last-7-days": "آخر ٧ أيام",
       custom: "فترة مخصصة",
       from: "من",
       to: "إلى",

@@ -17,7 +17,7 @@ import { resolvePeriod, type PeriodSettings } from "@/lib/reports/period";
 // get zero is how a business concludes it is holding nothing.
 // ---------------------------------------------------------------------------
 
-const SETTINGS: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Africa/Tripoli" };
+const SETTINGS: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Africa/Tripoli", weekStartDay: 0 };
 const on = (day: string) => new Date(`${day}T10:00:00.000Z`);
 
 function params(over: Partial<ReportParams<InventoryExtra>> = {}): ReportParams<InventoryExtra> {

@@ -101,6 +101,24 @@ export function PreferencesForm({
           </Select>
         </Field>
         <Field
+          id="weekStartDay"
+          label={t.fields.weekStartDay}
+          error={err("weekStartDay")}
+        >
+          <Select
+            id="weekStartDay"
+            name="weekStartDay"
+            defaultValue={String(initial.weekStartDay)}
+            disabled={!canManage}
+          >
+            {t.weekdays.map((name, day) => (
+              <option key={day} value={day}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
           id="documentPaperSize"
           label={t.fields.documentPaperSize}
           error={err("documentPaperSize")}

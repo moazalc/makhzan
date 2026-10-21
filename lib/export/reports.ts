@@ -40,6 +40,7 @@ async function paramsFrom(report: AnyReport, raw: RawParams) {
     {
       fiscalYearStartMonth: settings.fiscalYearStartMonth,
       timezone: settings.timezone,
+      weekStartDay: settings.weekStartDay,
       baseCurrency: settings.baseCurrency,
     },
     new Date(),

@@ -103,6 +103,11 @@ export const settingsInputSchema = z.object({
     .regex(/^([1-9]|1[0-2])$/, "OUT_OF_RANGE")
     .transform(Number),
   timezone: ianaTimezone,
+  weekStartDay: z
+    .string()
+    .trim()
+    .regex(/^[0-6]$/, "OUT_OF_RANGE")
+    .transform(Number),
   // Money-shaped, so it stays a string to the boundary and becomes Decimal in
   // the service — same rule as every other amount in the app.
   defaultTaxRate: z
@@ -158,6 +163,7 @@ export function settingsFormToRaw(formData: FormData) {
   return {
     fiscalYearStartMonth: str("fiscalYearStartMonth"),
     timezone: str("timezone"),
+    weekStartDay: str("weekStartDay"),
     defaultTaxRate: str("defaultTaxRate"),
     defaultBulkMarginPct: str("defaultBulkMarginPct"),
     defaultRetailMarginPct: str("defaultRetailMarginPct"),

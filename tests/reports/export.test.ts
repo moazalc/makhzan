@@ -34,6 +34,7 @@ import { ForbiddenError } from "@/lib/rbac/enforce";
 const SETTINGS = {
   fiscalYearStartMonth: 1,
   timezone: "Africa/Tripoli",
+  weekStartDay: 0,
   baseCurrency: "LYD",
 };
 const on = (day: string) => new Date(`${day}T10:00:00.000Z`);
