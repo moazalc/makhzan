@@ -29,7 +29,7 @@ export function ReportTabs({ report, params, locale }: Props) {
   if (dimensions.length < 2) return null;
 
   return (
-    <nav aria-label="Views" className="-mb-2 flex gap-1 overflow-x-auto border-b">
+    <nav aria-label="Views" className="flex gap-1 overflow-x-auto border-b">
       {dimensions.map((dimension) => {
         const active = params.dimension?.key === dimension.key;
         const label = report.dimensionLabel?.(dimension, params) ?? dimension.label;
