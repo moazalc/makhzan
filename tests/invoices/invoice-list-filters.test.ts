@@ -135,7 +135,7 @@ describe("returns list — filtering by what happened to the money", () => {
       lines: [{ invoiceLineId: lineB!.lineId, quantity: "1" }],
     });
 
-    const base = { page: 1, pageSize: 50 };
+    const base = { page: 1, pageSize: 50, q: "", sort: null };
     const ids = async (returnStatus: ("REFUNDED" | "CREDIT")[]) =>
       (await getCreditNotes({ ...base, returnStatus })).rows.map((r) => r.id);
     expect(await ids(["REFUNDED"])).toEqual([refunded.id]);
