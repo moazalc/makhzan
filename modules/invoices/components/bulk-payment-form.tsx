@@ -110,6 +110,12 @@ export function BulkPaymentForm({
   const mixed = currencies.size > 1;
   const currency = currencies.size === 1 ? [...currencies][0] : undefined;
   const eligible = currency ? accounts.filter((a) => a.currency === currency) : accounts;
+  // What the total is labelled in: the allocated invoices' currency, or — before
+  // anything is allocated — the one currency every open invoice shares. Never a
+  // hardcoded LYD: an all-USD vendor read "LYD 0.00" here. Null when mixed.
+  const openCurrencies = new Set(invoices.map((i) => i.currency));
+  const totalCurrency =
+    currency ?? (!mixed && openCurrencies.size === 1 ? [...openCurrencies][0] : null);
 
   const overFor = (i: OpenInvoiceRow) => num(amounts[i.id]) > Number(i.remaining);
   const anyOver = invoices.some(overFor);
@@ -141,7 +147,6 @@ export function BulkPaymentForm({
     [partyId, accountId, date, note, allocated, amounts],
   );
 
-  const money = (v: string | number) => formatMoney(v, currency ?? "LYD", locale);
 
   return (
     <form action={formAction} className="space-y-6">
@@ -238,7 +243,10 @@ export function BulkPaymentForm({
                   <td className={cn(TD, "font-medium")} colSpan={5}>
                     {t.allocated}
                   </td>
-                  <td className={cn(TD, "text-end font-semibold tabular-nums")}>{money(total)}</td>
+                  <td className={cn(TD, "text-end font-semibold tabular-nums")}>
+                    {/* Mixed currencies have no single total; the warning below says why. */}
+                    {totalCurrency ? formatMoney(total, totalCurrency, locale) : "—"}
+                  </td>
                 </tr>
               </tfoot>
             </table>

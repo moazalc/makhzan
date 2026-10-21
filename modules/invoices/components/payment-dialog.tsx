@@ -15,6 +15,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { AmountField } from "@/components/ui/amount-field";
+import { defaultPaymentAccountId } from "../payment-defaults";
 import { NoteField } from "@/components/ui/note-field";
 import { RateField } from "@/components/ui/rate-field";
 import { Button } from "@/components/ui/button";
@@ -61,7 +62,7 @@ export function PaymentDialog({
   const action = registerPaymentAction.bind(null, invoiceId, customerId);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(remaining);
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const [accountId, setAccountId] = useState(() => defaultPaymentAccountId(accounts, currency));
   const accountCurrency = accounts.find((a) => a.id === accountId)?.currency ?? currency;
   // The rate that turns the INVOICE's currency into the ACCOUNT's, derived from
   // the two currencies' rates against base — which is all we store.
@@ -81,7 +82,7 @@ export function PaymentDialog({
   const handleOpenChange = (next: boolean) => {
     if (next) {
       setAmount(remaining);
-      setAccountId(accounts[0]?.id ?? "");
+      setAccountId(defaultPaymentAccountId(accounts, currency));
       setRate("");
     }
     setOpen(next);
@@ -122,7 +123,7 @@ export function PaymentDialog({
           <AmountField
             id="pay-amount"
             name="amount"
-            label={t.amount}
+            label={`${t.amount} (${currency})`}
             full={remaining}
             value={amount}
             onValueChange={setAmount}
