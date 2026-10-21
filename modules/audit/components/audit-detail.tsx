@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { cn } from "@/lib/utils";
+import { TABLE, TABLE_FRAME, TABLE_HEAD, TD, TH, TR } from "@/components/data-table/table-chrome";
 
 // The before/after view for one audit row, opened from the list and from an
 // entity's Activity card.
@@ -78,23 +79,23 @@ export function AuditDetail(props: Props) {
           )}
 
           {fields.length > 0 ? (
-            <div className="overflow-x-auto rounded-lg bg-card ring-1 ring-border">
-              <table className="data-grid w-full text-base">
-                <thead className="bg-muted text-foreground">
+            <div className={TABLE_FRAME}>
+              <table className={TABLE}>
+                <thead className={TABLE_HEAD}>
                   <tr>
-                    <th className="px-4 py-3 text-start text-base font-semibold">{t.detail.field}</th>
-                    <th className="px-4 py-3 text-start text-base font-semibold">{t.detail.before}</th>
-                    <th className="px-4 py-3 text-start text-base font-semibold">{t.detail.after}</th>
+                    <th className={TH}>{t.detail.field}</th>
+                    <th className={TH}>{t.detail.before}</th>
+                    <th className={TH}>{t.detail.after}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {fields.map((field) => (
-                    <tr key={field.key} className="border-t border-border">
-                      <td className="px-4 py-3.5 font-mono text-sm">{field.key}</td>
-                      <td className="px-4 py-3.5 text-muted-foreground">
+                    <tr key={field.key} className={TR}>
+                      <td className={cn(TD, "font-mono text-sm")}>{field.key}</td>
+                      <td className={cn(TD, "text-muted-foreground")}>
                         {render(field.before, t.detail.empty)}
                       </td>
-                      <td className="px-4 py-3.5">{render(field.after, t.detail.empty)}</td>
+                      <td className={TD}>{render(field.after, t.detail.empty)}</td>
                     </tr>
                   ))}
                 </tbody>

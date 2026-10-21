@@ -12,6 +12,8 @@ import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { guardPage } from "@/lib/rbac/guard";
+import { StaticTable, StaticTableFootCell } from "@/components/data-table/static-table";
+import type { Column } from "@/components/data-table/types";
 
 export default async function GoodsReceiptDetailPage({
   params,
@@ -40,6 +42,46 @@ export default async function GoodsReceiptDetailPage({
   // shown alongside the rate so the figures reconcile back to the invoice
   // instead of silently disagreeing with it.
   const base = receipt.baseCurrency;
+  type Line = (typeof receipt.lines)[number];
+  // Headers come from the viewer's own dictionary — the table only ever
+  // renders in the current locale, so one string serves both slots.
+  const h = (label: string) => ({ en: label, ar: label });
+  const lineValue = (l: Line) => Number(l.quantity) * Number(l.unitCost ?? 0);
+  const receiptLineColumns: Column<Line>[] = [
+    {
+      id: "code",
+      header: h(t.cols.code),
+      cell: (l) => <span className="font-mono text-sm text-muted-foreground">{l.productRef}</span>,
+    },
+    {
+      id: "product",
+      header: h(t.cols.product),
+      cell: (l) => (
+        <Link href={`/products/${l.productId}`} className="hover:underline">
+          {l.description}
+        </Link>
+      ),
+    },
+    {
+      id: "warehouse",
+      header: h(t.cols.warehouse),
+      cell: (l) => <span className="text-muted-foreground">{l.warehouse}</span>,
+    },
+    { id: "qty", header: h(t.cols.qty), align: "end", cell: (l) => Number(l.quantity) },
+    {
+      id: "unitCost",
+      header: h(`${t.cols.unitCost} (${base})`),
+      align: "end",
+      cell: (l) => formatMoney(l.unitCost ?? "0", base, locale),
+    },
+    {
+      id: "lineValue",
+      header: h(`${t.cols.lineValue} (${base})`),
+      align: "end",
+      cell: (l) => formatMoney(lineValue(l), base, locale),
+    },
+  ];
+  const totalValue = receipt.lines.reduce((sum, l) => sum + lineValue(l), 0);
   const crossCurrency = receipt.orderCurrency !== base;
 
   return (
@@ -102,46 +144,23 @@ export default async function GoodsReceiptDetailPage({
         )}
       </SummaryStrip>
 
-      <div className="overflow-x-auto rounded-lg bg-card ring-1 ring-border">
-        <table className="data-grid w-full text-base">
-          <thead className="bg-muted text-foreground">
-            <tr>
-              <th className="px-4 py-3 text-start text-base font-semibold">{t.cols.code}</th>
-              <th className="px-4 py-3 text-start text-base font-semibold">{t.cols.product}</th>
-              <th className="px-4 py-3 text-start text-base font-semibold">{t.cols.warehouse}</th>
-              <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.qty}</th>
-              <th className="px-4 py-3 text-end text-base font-semibold">
-                {t.cols.unitCost} ({base})
-              </th>
-              <th className="px-4 py-3 text-end text-base font-semibold">
-                {t.cols.lineValue} ({base})
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {receipt.lines.map((l) => (
-              <tr key={l.id} className="border-t border-border">
-                <td className="px-4 py-3.5 font-mono text-sm text-muted-foreground">
-                  {l.productRef}
-                </td>
-                <td className="px-4 py-3.5">
-                  <Link href={`/products/${l.productId}`} className="hover:underline">
-                    {l.description}
-                  </Link>
-                </td>
-                <td className="px-4 py-3.5 text-muted-foreground">{l.warehouse}</td>
-                <td className="px-4 py-3.5 text-end tabular-nums">{Number(l.quantity)}</td>
-                <td className="px-4 py-3.5 text-end tabular-nums">
-                  {formatMoney(l.unitCost ?? "0", base, locale)}
-                </td>
-                <td className="px-4 py-3.5 text-end tabular-nums">
-                  {formatMoney(Number(l.quantity) * Number(l.unitCost ?? 0), base, locale)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <StaticTable
+        columns={receiptLineColumns}
+        rows={receipt.lines}
+        getRowId={(l) => l.id}
+        footer={
+          <tr>
+            <StaticTableFootCell colSpan={3}>{dict.dataTable.total}</StaticTableFootCell>
+            <StaticTableFootCell align="end" emphasis>
+              {formatNumber(totalQty, locale, { maximumFractionDigits: 3 })}
+            </StaticTableFootCell>
+            <StaticTableFootCell />
+            <StaticTableFootCell align="end" emphasis>
+              {formatMoney(totalValue, base, locale)}
+            </StaticTableFootCell>
+          </tr>
+        }
+      />
 
       <p className="text-xs text-muted-foreground">{t.valueHint}</p>
       {receipt.note && <p className="text-sm text-muted-foreground">{receipt.note}</p>}

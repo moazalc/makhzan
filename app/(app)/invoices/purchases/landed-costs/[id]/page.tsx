@@ -13,6 +13,7 @@ import { landedCostPaymentRows } from "@/modules/invoices/landed-cost-payments";
 import { landedCostPaymentColumns } from "@/modules/invoices/landed-cost-payment-columns";
 import { SettlementRatesToggle } from "@/modules/invoices/components/settlement-rates-toggle";
 import { StaticTable, StaticTableFootCell } from "@/components/data-table/static-table";
+import type { Column } from "@/components/data-table/types";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Badge } from "@/components/ui/badge";
@@ -90,6 +91,9 @@ export default async function LandedCostDetailPage({
   const locale = await getLocale();
   const dict = await getDictionary(locale);
   const t = dict.purchases.landedCosts;
+  // Inline table headers come from the viewer's own dictionary — the table only
+  // renders in the current locale, so one string serves both slots.
+  const h = (label: string) => ({ en: label, ar: label });
   const base = doc.baseCurrency;
 
   // Every figure it totals is base-denominated, which is why the base column is
@@ -214,48 +218,66 @@ export default async function LandedCostDetailPage({
           booked number are different facts and either can be the one queried. */}
       <section className="space-y-3">
         <h2 className="text-lg font-medium">{t.lines}</h2>
-        <div className="overflow-x-auto rounded-lg bg-card ring-1 ring-border">
-          <table className="data-grid w-full text-base">
-            <thead className="bg-muted text-foreground">
-              <tr>
-                <th className="px-4 py-3 text-start text-base font-semibold">{t.cols.label}</th>
-                <th className="px-4 py-3 text-start text-base font-semibold">{t.cols.category}</th>
-                <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.amount}</th>
-                <th className="px-4 py-3 text-end text-base font-semibold">{t.cols.rate}</th>
-                <th className="px-4 py-3 text-end text-base font-semibold">
-                  {t.cols.converted} ({base})
-                </th>
-                {/* Each cost is settled on its own, so "how much is left" is a
-                    per-cost question now, not just a document one. */}
-                <th className="px-4 py-3 text-end text-base font-semibold">{t.remaining}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {doc.lines.map((l) => (
-                <tr key={l.id} className="border-t border-border">
-                  <td className="px-4 py-3.5">{l.label}</td>
-                  <td className="px-4 py-3.5 text-muted-foreground">{l.categoryName}</td>
-                  <td className="px-4 py-3.5 text-end tabular-nums">
-                    {formatMoney(l.amount, l.currency, locale)}
-                  </td>
-                  <td className="px-4 py-3.5 text-end tabular-nums text-muted-foreground">
-                    {formatNumber(l.exchangeRate, locale, { maximumFractionDigits: 6 })}
-                  </td>
-                  <td className="px-4 py-3.5 text-end tabular-nums font-medium">
-                    {formatMoney(l.amountBase, base, locale)}
-                  </td>
-                  <td className="px-4 py-3.5 text-end tabular-nums">
-                    {Number(l.remaining) <= 0 ? (
-                      <Badge variant="secondary">{t.status.PAID}</Badge>
-                    ) : (
-                      formatMoney(l.remaining, l.currency, locale)
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {/* Each cost is settled on its own, so "how much is left" is a
+            per-cost question, not just a document one. */}
+        <StaticTable
+          columns={[
+            { id: "label", header: h(t.cols.label), cell: (l) => l.label },
+            {
+              id: "category",
+              header: h(t.cols.category),
+              cell: (l) => <span className="text-muted-foreground">{l.categoryName}</span>,
+            },
+            {
+              id: "amount",
+              header: h(t.cols.amount),
+              align: "end",
+              cell: (l) => formatMoney(l.amount, l.currency, locale),
+            },
+            {
+              id: "rate",
+              header: h(t.cols.rate),
+              align: "end",
+              cell: (l) => (
+                <span className="text-muted-foreground">
+                  {formatNumber(l.exchangeRate, locale, { maximumFractionDigits: 6 })}
+                </span>
+              ),
+            },
+            {
+              id: "converted",
+              header: h(`${t.cols.converted} (${base})`),
+              align: "end",
+              cell: (l) => <span className="font-medium">{formatMoney(l.amountBase, base, locale)}</span>,
+            },
+            {
+              id: "remaining",
+              header: h(t.remaining),
+              align: "end",
+              cell: (l) =>
+                Number(l.remaining) <= 0 ? (
+                  <Badge variant="secondary">{t.status.PAID}</Badge>
+                ) : (
+                  formatMoney(l.remaining, l.currency, locale)
+                ),
+            },
+          ] satisfies Column<(typeof doc.lines)[number]>[]}
+          rows={doc.lines}
+          getRowId={(l) => l.id}
+          footer={
+            <tr>
+              <StaticTableFootCell colSpan={4}>{dict.dataTable.total}</StaticTableFootCell>
+              <StaticTableFootCell align="end" emphasis>
+                {formatMoney(
+                  doc.lines.reduce((sum, l) => sum + Number(l.amountBase), 0),
+                  base,
+                  locale,
+                )}
+              </StaticTableFootCell>
+              <StaticTableFootCell />
+            </tr>
+          }
+        />
       </section>
 
       {doc.note && <p className="text-sm text-muted-foreground">{doc.note}</p>}
