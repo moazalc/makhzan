@@ -10,7 +10,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { CurrencySelect } from "@/components/ui/currency-select";
 import { RateField } from "@/components/ui/rate-field";
-import { Select } from "@/components/ui/select";
+import { PartySelect } from "@/components/ui/party-select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
@@ -24,6 +24,10 @@ import { cn } from "@/lib/utils";
 import { PriceHistoryTooltip, type PriceHistoryEntry } from "./price-history-tooltip";
 import {
   BuilderWorkspace,
+  PHONE_HIDDEN,
+  PhoneLine,
+  PRICE_COL,
+  QTY_COL,
   CatalogueBody,
   CatalogueEmpty,
   CatalogueHead,
@@ -37,6 +41,7 @@ import {
   Panel,
   SecondaryLine,
   WIDE_COL,
+  NAME_CELL,
 } from "@/components/builder/workspace";
 import { LineList, LineTotals, type BuilderLine } from "./document-lines";
 import {
@@ -490,20 +495,13 @@ export function OrderBuilder({
             current value on its face. */}
         <DocBar>
           <DocField label={t.customer} htmlFor="customer" className="w-full sm:w-72">
-            <Select
+            <PartySelect
               id="customer"
               value={customerId}
-              onChange={(e) => setCustomerId(e.target.value)}
-            >
-              <option value="" disabled>
-                {t.selectCustomer}
-              </option>
-              {customers.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.code} · {c.name} ({c.currency})
-                </option>
-              ))}
-            </Select>
+              onChange={setCustomerId}
+              options={customers}
+              placeholder={t.selectCustomer}
+            />
           </DocField>
 
           <DocField label={dict.money.rates.fields.currency} htmlFor="currency" className="w-32">
@@ -632,16 +630,16 @@ export function OrderBuilder({
             >
               <CatalogueTable>
                 <CatalogueHead>
-                  <th className="w-20 text-start">{pc.ref}</th>
+                  <th className={cn(PHONE_HIDDEN, "w-20 text-start")}>{pc.ref}</th>
                   <th className="text-start">{pc.label}</th>
                   <th className={cn(WIDE_COL, "text-start")}>{pc.alternativeNumber}</th>
                   <th className={cn(WIDE_COL, "text-start")}>{pc.oemNumber}</th>
                   <th className={cn(WIDE_COL, "text-start")}>{pc.manufacturer}</th>
                   <th className={cn(WIDE_COL, "text-start")}>{pc.carName}</th>
-                  <th className="w-24 text-end">{pc.retailPrice}</th>
-                  <th className="w-20 text-end">{t.bulk}</th>
-                  <th className="w-24 text-end">{t.available}</th>
-                  <th className="w-24 text-end">{t.quantity}</th>
+                  <th className={cn(PRICE_COL, "text-end")}>{pc.retailPrice}</th>
+                  <th className={cn(PHONE_HIDDEN, "w-20 text-end")}>{t.bulk}</th>
+                  <th className={cn(PHONE_HIDDEN, "w-24 text-end")}>{t.available}</th>
+                  <th className={cn(QTY_COL, "text-end")}>{t.quantity}</th>
                   <th className="w-10" />
                 </CatalogueHead>
                 <CatalogueBody>
@@ -656,8 +654,8 @@ export function OrderBuilder({
                       const hasReservations = p.reservations.length > 0;
                       return (
                         <CatalogueRow key={p.id} selected={inLine(p.id)}>
-                          <td className="font-mono text-xs text-muted-foreground">{p.ref}</td>
-                          <td className="min-w-0">
+                          <td className={cn(PHONE_HIDDEN, "font-mono text-xs text-muted-foreground")}>{p.ref}</td>
+                          <td className={NAME_CELL}>
                             <span className="block truncate" title={p.label}>
                               {p.label}
                             </span>
@@ -669,6 +667,21 @@ export function OrderBuilder({
                                 p.carName,
                               ]}
                             />
+                            <PhoneLine>
+                              <span className="font-mono">{p.ref}</span>
+                              <button
+                                type="button"
+                                disabled={disabled}
+                                title={t.addAtBulk}
+                                onClick={() => addLine(p.id, "bulk")}
+                                className="underline decoration-dotted underline-offset-4 disabled:no-underline"
+                              >
+                                {t.bulk} {tierLabel(p, "bulk")}
+                              </button>
+                              <span className={availabilityTone(avail, hasReservations)}>
+                                {t.available} {avail} {unitLabel(p.unit)}
+                              </span>
+                            </PhoneLine>
                           </td>
                           <td className={cn(WIDE_COL, "font-mono text-xs text-muted-foreground")}>
                             {p.alternativeNumber ?? "—"}
@@ -704,7 +717,7 @@ export function OrderBuilder({
                               />
                             </span>
                           </td>
-                          <td className="text-end tabular-nums text-muted-foreground">
+                          <td className={cn(PHONE_HIDDEN, "text-end tabular-nums text-muted-foreground")}>
                             <button
                               type="button"
                               disabled={disabled}
@@ -715,18 +728,9 @@ export function OrderBuilder({
                               {tierLabel(p, "bulk")}
                             </button>
                           </td>
-                          <td className="text-end tabular-nums">
+                          <td className={cn(PHONE_HIDDEN, "text-end tabular-nums")}>
                             <span className="inline-flex items-center justify-end gap-1">
-                              <span
-                                className={cn(
-                                  "font-medium",
-                                  hasReservations
-                                    ? "text-blue-600 dark:text-blue-500" // some stock is reserved
-                                    : avail <= 0
-                                      ? "text-destructive" // nothing available
-                                      : "text-success", // available
-                                )}
-                              >
+                              <span className={cn("font-medium", availabilityTone(avail, hasReservations))}>
                                 {avail}{" "}
                                 <span className="text-xs text-muted-foreground">
                                   {unitLabel(p.unit)}
@@ -875,4 +879,10 @@ export function OrderBuilder({
       </form>
     </TooltipProvider>
   );
+}
+
+/** Blue when some stock is reserved, red when none is available, green otherwise. */
+function availabilityTone(available: number, reserved: boolean) {
+  if (reserved) return "text-blue-600 dark:text-blue-500";
+  return available <= 0 ? "text-destructive" : "text-success";
 }

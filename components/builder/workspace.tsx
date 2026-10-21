@@ -60,14 +60,18 @@ import { cn } from "@/lib/utils";
  * the same predictable size wherever a builder is mounted.
  *
  * The 21rem is everything above them: the 3.5rem topbar, the page padding, the
- * page header, the document bar and the gaps between; below `lg` the pane
- * switcher adds a row, hence the larger subtraction there. The floor keeps the
- * panes usable on a short window (the page may then scroll a little, which is
- * the right trade at that size); the ceiling stops a tall monitor from producing
- * a pane you have to look up and down to read.
+ * page header, the document bar and the gaps between. The floor keeps the panes
+ * usable on a short window (the page may then scroll a little, which is the
+ * right trade at that size); the ceiling stops a tall monitor from producing a
+ * pane you have to look up and down to read.
+ *
+ * Only from `lg`, where the panes sit side by side. Below it there is one pane
+ * at a time under a document bar that has wrapped onto several rows, and a
+ * fixed-height box left a phone a sliver of catalogue between that bar and the
+ * tab bar. There the page simply scrolls, as a phone page should; the running
+ * total stays in the page header.
  */
-const PANE_HEIGHT =
-  "h-[calc(100dvh-24rem)] min-h-[20rem] max-h-[52rem] lg:h-[calc(100dvh-21rem)]";
+const PANE_HEIGHT = "lg:h-[calc(100dvh-21rem)] lg:min-h-[20rem] lg:max-h-[52rem]";
 
 /**
  * Side-by-side panes on a wide screen; one pane at a time with a switcher below
@@ -106,7 +110,9 @@ export function BuilderWorkspace({
           and four narrow numbers, so the order pane needs far less. */}
       <div
         className={cn(
-          "grid gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]",
+          // `minmax(0,1fr)` below `lg` too: an implicit column is sized by its
+          // content, and the catalogue table would push it past the screen.
+          "grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]",
           PANE_HEIGHT,
         )}
       >
@@ -149,6 +155,9 @@ function PaneTab({
  * One pane. Header and toolbar are fixed, the body scrolls inside itself, the
  * footer is pinned — which is the whole point on the order side, where the
  * totals used to be reachable only by scrolling past every line.
+ *
+ * Below `lg` the pane has no height of its own (see PANE_HEIGHT): the body grows
+ * and the page scrolls.
  */
 export function Panel({
   title,
@@ -172,7 +181,10 @@ export function Panel({
       {toolbar && (
         <div className="shrink-0 border-b border-foreground/10 px-3 py-2">{toolbar}</div>
       )}
-      <div className="min-h-0 flex-1 overflow-auto overscroll-contain">{children}</div>
+      {/* A size container: the catalogue's compact layout follows the PANE's
+          width (PHONE_HIDDEN), which on a laptop with the sidebar open is
+          barely wider than a phone. */}
+      <div className="@container/pane min-h-0 flex-1 lg:overflow-auto lg:overscroll-contain">{children}</div>
       {footer && (
         <div className="shrink-0 border-t border-foreground/10 bg-muted/30">{footer}</div>
       )}
@@ -351,10 +363,22 @@ export function CatalogueTable({ children }: { children: React.ReactNode }) {
   return <table className="w-full text-sm">{children}</table>;
 }
 
-/** Opaque, not translucent: rows scroll underneath it. */
+/**
+ * The product-name cell. `w-full max-w-0` is the classic table trick: the cell
+ * takes whatever width the other columns leave and its text truncates inside
+ * it. Without it the table sized the name column to the LONGEST name, so the
+ * prices, the quantity and the add button scrolled out of the pane sideways —
+ * on a phone, and on a laptop with the sidebar open.
+ */
+export const NAME_CELL = "w-full max-w-0 @max-xl/pane:col-span-full @max-xl/pane:max-w-none";
+
+/**
+ * Opaque, not translucent: rows scroll underneath it. Only where the pane
+ * scrolls. Gone in a narrow pane, whose rows are cards (see CatalogueRow).
+ */
 export function CatalogueHead({ children }: { children: React.ReactNode }) {
   return (
-    <thead className="sticky top-0 z-10 bg-card text-xs text-muted-foreground [&_th]:border-b [&_th]:border-foreground/10 [&_th]:px-2 [&_th]:py-2 [&_th]:font-medium">
+    <thead className="z-10 hidden bg-card @xl/pane:table-header-group lg:sticky lg:top-0 text-xs text-muted-foreground [&_th]:border-b [&_th]:border-foreground/10 [&_th]:px-2 [&_th]:py-2 [&_th]:font-medium">
       <tr>{children}</tr>
     </thead>
   );
@@ -374,7 +398,16 @@ export function CatalogueRow({
   return (
     <tr
       className={cn(
-        "border-t border-foreground/5 transition-colors hover:bg-muted/40 [&>td]:px-2 [&>td]:py-1.5",
+        "border-t border-foreground/5 transition-colors hover:bg-muted/40 [&>td]:px-2 [&>td]:py-1.5 [&>td]:whitespace-nowrap",
+        // A narrow pane makes each row a two-line card: the name across the
+        // full width, then the price, the quantity and the add button. As
+        // table cells they left the name a third of a phone's width.
+        "@max-xl/pane:grid @max-xl/pane:grid-cols-[minmax(0,1fr)_auto_auto] @max-xl/pane:items-center @max-xl/pane:[&>td]:py-1 @max-xl/pane:[&>td]:text-start",
+        // The quantity box: the name cell takes all spare width (NAME_CELL), so
+        // an input with no width of its own would be squeezed to nothing.
+        // In the narrow card it has a width of its own: an input's intrinsic width
+        // would otherwise swallow the price's column.
+        "[&_input]:min-w-20 @max-xl/pane:[&_input]:w-20",
         selected && "bg-primary/5",
       )}
     >
@@ -383,8 +416,37 @@ export function CatalogueRow({
   );
 }
 
-/** Columns that only exist once the pane is wide enough to hold them. */
-export const WIDE_COL = "hidden 2xl:table-cell";
+/**
+ * Columns that only exist once the pane is wide enough to hold them — the
+ * pane's width (see Panel), not the screen's: on a wide screen the sidebar and
+ * the order pane still take half of it.
+ */
+export const WIDE_COL = "hidden @6xl/pane:table-cell";
+
+/**
+ * Columns a narrow pane has no room for — the ref, the second price, the stock.
+ * A narrow row keeps the name, the price you tap to add, the quantity and the
+ * add button; the rest moves under the name in a `PhoneLine`.
+ *
+ * "Narrow" is the pane under 36rem, not the screen: a phone, and also a laptop
+ * with the sidebar open, where the two panes sit side by side.
+ */
+export const PHONE_HIDDEN = "hidden @xl/pane:table-cell";
+
+/** The price column that stays on a phone, where every pixel goes to the name. */
+export const PRICE_COL = "w-20 @xl/pane:w-24";
+
+/** The `PHONE_HIDDEN` values, under the product name, in a narrow pane only. */
+export function PhoneLine({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-muted-foreground tabular-nums @xl/pane:hidden">
+      {children}
+    </span>
+  );
+}
+
+/** The quantity column: narrow enough on a phone to leave the name its room. */
+export const QTY_COL = "w-16 @xl/pane:w-24";
 
 /**
  * Those same values under the product name, on the widths where they have no
@@ -394,7 +456,7 @@ export const WIDE_COL = "hidden 2xl:table-cell";
 export function SecondaryLine({ values }: { values: (string | null | undefined)[] }) {
   const sub = values.filter(Boolean).join(" · ");
   if (!sub) return null;
-  return <span className="block truncate text-xs text-muted-foreground 2xl:hidden">{sub}</span>;
+  return <span className="block truncate text-xs text-muted-foreground @6xl/pane:hidden">{sub}</span>;
 }
 
 export function CatalogueEmpty({ colSpan, children }: { colSpan: number; children: React.ReactNode }) {

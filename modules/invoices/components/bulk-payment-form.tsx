@@ -10,6 +10,7 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { PartySelect } from "@/components/ui/party-select";
 import {
   TABLE,
   TABLE_FRAME,
@@ -177,14 +178,13 @@ export function BulkPaymentForm({
 
       <div className="max-w-sm space-y-2">
         <Label htmlFor="bp-party">{isPurchase ? t.partyVendor : t.party}</Label>
-        <Select id="bp-party" value={partyId} onChange={(e) => pickParty(e.target.value)}>
-          <option value="">{isPurchase ? t.selectPartyVendor : t.selectParty}</option>
-          {parties.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name} ({p.code})
-            </option>
-          ))}
-        </Select>
+        <PartySelect
+          id="bp-party"
+          value={partyId}
+          onChange={pickParty}
+          options={parties}
+          placeholder={isPurchase ? t.selectPartyVendor : t.selectParty}
+        />
       </div>
 
       {!partyId ? (
