@@ -1573,6 +1573,11 @@ const ar: Dictionary = {
     searchPlaceholder: "بحث…",
     clear: "مسح البحث",
     empty: "لا توجد نتائج.",
+    total: "الإجمالي",
+    columns: {
+      label: "الأعمدة",
+      showAll: "إظهار الكل",
+    },
     rowsPerPage: "صفوف بكل صفحة",
     of: "من",
     previous: "السابق",

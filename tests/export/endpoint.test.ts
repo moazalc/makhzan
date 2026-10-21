@@ -112,6 +112,23 @@ describe("GET /api/export/[resource]", () => {
     expect(sorted.indexOf("AAA-1")).toBeLessThan(sorted.indexOf("BBB-2"));
   });
 
+  it("leaves out the columns hidden on screen (?hide=)", async () => {
+    // The file is what the person is looking at: a column they hid is not in it.
+    await asSuperAdmin();
+    cookieLocale = "en";
+    await makeProduct({ ref: "P-1", label: "فلتر", labelEn: "Filter" });
+
+    const all = (await (await call("products", "?format=csv")).text()).split("\n")[0];
+    const hidden = (
+      await (await call("products", "?format=csv&hide=labelEn,barcode")).text()
+    ).split("\n")[0];
+
+    expect(all).toContain("Name (English)");
+    expect(hidden).not.toContain("Name (English)");
+    expect(hidden.split(",").length).toBe(all.split(",").length - 2);
+    cookieLocale = undefined;
+  });
+
   it("ignores the page's paging — a file is never one screen", async () => {
     await asSuperAdmin();
     for (let i = 0; i < 3; i++) await makeProduct({ ref: `P-PAGE-${i}` });

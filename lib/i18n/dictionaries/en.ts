@@ -1636,6 +1636,11 @@ const en = {
     searchPlaceholder: "Search…",
     clear: "Clear search",
     empty: "No results.",
+    total: "Total",
+    columns: {
+      label: "Columns",
+      showAll: "Show all",
+    },
     rowsPerPage: "Rows per page",
     of: "of",
     previous: "Previous",

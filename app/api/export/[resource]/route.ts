@@ -8,6 +8,7 @@ import { getClientInfo, getLogger, getRequestId } from "@/lib/request-context";
 import { getLocale } from "@/lib/i18n/locale";
 import { parseListParams, type ListParams } from "@/lib/list-params";
 import { findExportable } from "@/lib/export/registry";
+import { HIDE_PARAM, parseHidden } from "@/components/data-table/hidden-columns";
 import { csvHeaderLine, csvRowLine } from "@/lib/export/csv";
 import { toXlsxStream } from "@/lib/export/xlsx";
 import { textStream } from "@/lib/export/stream";
@@ -107,7 +108,11 @@ export async function GET(
     }
     throw error;
   }
-  const { columns, first } = head;
+  const { first } = head;
+  // The columns hidden on screen are not in the file either: it is what the
+  // person was looking at (components/data-table/hidden-columns.ts).
+  const hidden = parseHidden(url.searchParams.get(HIDE_PARAM));
+  const columns = head.columns.filter((column) => !hidden.has(column.id));
 
   // Cap rather than truncate. A silently short file is the worst outcome here:
   // it looks complete, gets reconciled against, and is wrong. Say so instead,
