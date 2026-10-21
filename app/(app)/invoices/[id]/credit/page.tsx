@@ -4,9 +4,11 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import {
   getInvoiceById,
   getCreditables,
+  getPaymentAccounts,
+  getReturnContextFor,
   getWarehouseStockForProducts,
 } from "@/modules/invoices/queries";
-import { CreditNoteBuilder } from "@/modules/invoices/components/credit-note-builder";
+import { ReturnBuilder } from "@/modules/invoices/components/return-builder";
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 
@@ -16,7 +18,8 @@ export default async function CreditCustomerInvoicePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await guardPage("invoices:read", "invoices:create");
+  // It posts on confirm, so it takes both rights — see createReturn.
+  await guardPage("invoices:read", "invoices:create", "invoices:validate");
   const { id } = await params;
   const invoice = await getInvoiceById(id);
   if (!invoice || invoice.direction !== "SALE") notFound();
@@ -32,6 +35,11 @@ export default async function CreditCustomerInvoicePage({
     lines.map((l) => l.productId).filter((p): p is string => !!p),
   );
 
+  const [context, accounts] = await Promise.all([
+    getReturnContextFor(id),
+    getPaymentAccounts(invoice.currency),
+  ]);
+
   const locale = await getLocale();
   const dict = await getDictionary(locale);
   const t = dict.invoices.creditNote;
@@ -39,7 +47,7 @@ export default async function CreditCustomerInvoicePage({
   return (
     <Page width="full">
 
-      <CreditNoteBuilder
+      <ReturnBuilder
         heading={{
           title: t.title,
           // The phrase runs INTO the reference ("Credit part or all of
@@ -49,10 +57,14 @@ export default async function CreditCustomerInvoicePage({
           subtitle: `${t.subtitle} ${invoice.number ?? invoice.ref} · ${invoice.customer.name}`,
         }}
         invoiceId={invoice.id}
+        invoiceDate={invoice.date.toISOString().slice(0, 10)}
         direction="SALE"
         currency={invoice.currency}
+        docDiscountPct={invoice.discountPct.toString()}
         lines={lines}
         warehouses={warehouses}
+        accounts={accounts}
+        context={context}
       />
     </Page>
   );

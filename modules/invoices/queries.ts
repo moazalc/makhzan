@@ -37,6 +37,7 @@ import {
   listAllPaymentAccounts,
   listOpenInvoices,
   getInvoiceCreditables,
+  getReturnContext,
   getCreditNoteRefundable,
   getCreditNoteRefundFloor,
   listCreditNoteRefunds,
@@ -286,8 +287,14 @@ export function getCreditables(invoiceId: string) {
   return getInvoiceCreditables(invoiceId);
 }
 
-// How much cash can still be refunded on a credit note (customer credit still
-// owed, capped by the note's unrefunded total). "0" when nothing is refundable.
+// What the party owes and where each line's goods moved — the return screen's
+// money section and warehouse defaults.
+export function getReturnContextFor(invoiceId: string) {
+  return getReturnContext(invoiceId);
+}
+
+// How much cash can still be refunded on a return (the credit it opened, less
+// what went back already, capped by the open credit). "0" when nothing is.
 export function getRefundableForCreditNote(id: string) {
   return getCreditNoteRefundable(id);
 }

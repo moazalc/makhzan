@@ -3989,6 +3989,96 @@ export async function getInvoiceCreditables(invoiceId: string): Promise<Creditab
   });
 }
 
+export type ReturnContext = {
+  /** What the party owes on the invoice's side right now, in its currency — party-wide. */
+  owed: string;
+  /** Credit they already hold on the other side, in the same currency. */
+  heldCredit: string;
+  isWalkIn: boolean;
+  /** invoiceLineId → the warehouse its goods left from (sale) or went into (purchase). */
+  lineWarehouses: Record<string, string>;
+};
+
+/**
+ * What the return screen needs to show real figures and sensible defaults.
+ *
+ * `owed` is PARTY-WIDE, not this invoice's balance, because that is what the
+ * ledger uses: a return first comes off whatever the party owes in that
+ * currency, and only the rest becomes credit that can go back as cash. Showing
+ * the invoice's own balance would promise a refund the ledger then refuses.
+ *
+ * The warehouse is where the goods physically moved: the delivery for a sale,
+ * the purchase order's receipts for a purchase. Where a line moved through
+ * several, the one that moved most of it wins; lines with no movement (free
+ * text, never delivered) get no entry and the screen asks.
+ */
+export async function getReturnContext(invoiceId: string): Promise<ReturnContext> {
+  await enforce("invoices:read");
+  const invoice = await prisma.invoice.findUnique({
+    where: { id: invoiceId },
+    select: {
+      direction: true,
+      customerId: true,
+      currency: true,
+      orderId: true,
+      customer: { select: { isWalkIn: true } },
+      lines: { select: { id: true, productId: true } },
+      delivery: { select: { lines: true } },
+    },
+  });
+  if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
+  const side = refundDirection(invoice.direction);
+
+  const balanceOn = async (direction: "RECEIVABLE" | "PAYABLE") => {
+    const row = await prisma.creditBalance.findUnique({
+      where: {
+        counterpartyId_currency_direction: {
+          counterpartyId: invoice.customerId,
+          currency: invoice.currency,
+          direction,
+        },
+      },
+      select: { balance: true },
+    });
+    return Prisma.Decimal.max(row?.balance ?? ZERO, ZERO);
+  };
+
+  // productId / invoiceLineId → warehouse → quantity moved
+  const moved = new Map<string, Map<string, Prisma.Decimal>>();
+  const add = (key: string, warehouseId: string, qty: Prisma.Decimal) => {
+    const byWarehouse = moved.get(key) ?? new Map<string, Prisma.Decimal>();
+    byWarehouse.set(warehouseId, (byWarehouse.get(warehouseId) ?? ZERO).plus(qty));
+    moved.set(key, byWarehouse);
+  };
+  if (invoice.direction === "SALE") {
+    for (const l of invoice.delivery?.lines ?? []) {
+      add(l.invoiceLineId ?? l.productId, l.warehouseId, l.quantity);
+    }
+  } else if (invoice.orderId) {
+    const receipts = await prisma.receipt.findMany({
+      where: { orderId: invoice.orderId, status: "VALIDATED" },
+      select: { lines: { select: { productId: true, warehouseId: true, quantity: true } } },
+    });
+    for (const r of receipts) for (const l of r.lines) add(l.productId, l.warehouseId, l.quantity);
+  }
+  const busiest = (byWarehouse?: Map<string, Prisma.Decimal>) =>
+    byWarehouse && [...byWarehouse.entries()].sort((a, b) => b[1].comparedTo(a[1]))[0]?.[0];
+
+  const lineWarehouses: Record<string, string> = {};
+  for (const l of invoice.lines) {
+    if (!l.productId) continue;
+    const warehouseId = busiest(moved.get(l.id)) ?? busiest(moved.get(l.productId));
+    if (warehouseId) lineWarehouses[l.id] = warehouseId;
+  }
+
+  return {
+    owed: decimalToString(await balanceOn(side)),
+    heldCredit: decimalToString(await balanceOn(oppositeDirection(side))),
+    isWalkIn: invoice.customer?.isWalkIn ?? false,
+    lineWarehouses,
+  };
+}
+
 /**
  * Throw away a DRAFT credit note.
  *

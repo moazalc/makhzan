@@ -565,7 +565,8 @@ export default async function VendorInvoiceDetailPage({
               {dict.purchases.form.edit}
             </Link>
           )}
-          {canUpdate && canCredit && (
+          {/* Same rights as the return screen: it posts on confirm. */}
+          {canValidate && can(user, "invoices:create") && canCredit && (
             <Link
               href={`/invoices/purchases/${invoice.id}/credit`}
               className={cn(buttonVariants({ size: "sm", variant: "outline" }))}

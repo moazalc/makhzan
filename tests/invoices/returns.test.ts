@@ -6,7 +6,9 @@ import { makeValidatedInvoice, reload, setupSale } from "../helpers/invoice-flow
 import { returnStatus } from "@/modules/invoices/credit-note-status";
 import {
   createReturn,
+  deliverInvoice,
   getInvoiceCreditables,
+  getReturnContext,
   registerPayment,
   sellAtCounter,
 } from "@/modules/invoices/service";
@@ -201,5 +203,39 @@ describe("createReturn", () => {
       where: { sourceType: "CREDIT_NOTE", sourceId: note.id },
     });
     expect(entry.valueDate.toISOString()).toBe(after.date.toISOString());
+  });
+});
+
+describe("getReturnContext", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("states what the party owes and where each line's goods left from", async () => {
+    const setup = await setupSale();
+    await applyMovement(prisma, {
+      productId: setup.productId,
+      warehouseId: setup.warehouseId,
+      type: "ADJUSTMENT",
+      qtyDelta: dec(10),
+    });
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 5, unitPrice: 20 }]);
+    await registerPayment({
+      customerId: setup.customerId,
+      accountId: setup.accountId,
+      allocations: [{ invoiceId: invoice.id, amount: "30" }],
+    });
+    await deliverInvoice({
+      invoiceId: invoice.id,
+      lines: [{ productId: setup.productId, warehouseId: setup.warehouseId, quantity: "5" }],
+    });
+    const line = await firstLine(invoice.id);
+
+    const ctx = await getReturnContext(invoice.id);
+    expect(ctx.owed).toBe("70");
+    expect(ctx.heldCredit).toBe("0");
+    expect(ctx.isWalkIn).toBe(false);
+    expect(ctx.lineWarehouses).toEqual({ [line.lineId]: setup.warehouseId });
   });
 });

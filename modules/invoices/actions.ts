@@ -14,7 +14,7 @@ import {
   paymentInputSchema,
   vendorInvoiceValidateSchema,
   receiptInputSchema,
-  creditNoteInputSchema,
+  returnInputSchema,
   refundInputSchema,
   landedCostInputSchema,
   landedCostPaymentSchema,
@@ -43,7 +43,7 @@ import {
   payVendor,
   searchPurchasableProducts,
   listOpenInvoices,
-  createCreditNote,
+  createReturn,
   discardCreditNote,
   validateCreditNote,
   refundCreditNote,
@@ -405,35 +405,48 @@ export async function registerPaymentAction(
 
 // --- Credit notes (إشعار دائن) ----------------------------------------------
 
-// Builds the DRAFT credit note and lands the user on it, so the reversal can be
-// reviewed before it touches the ledger or the shelf.
-export async function createCreditNoteAction(
+// Posts the return — ledger, stock and any cash — in one go. Not a redirect:
+// the screen still has the bank slip to upload against the cash row it wrote,
+// so it is told where to go and goes there itself once that is done.
+export async function createReturnAction(
   direction: "SALE" | "PURCHASE",
-  _prev: FormState,
+  _prev: DialogFormState & { redirectTo?: string },
   formData: FormData,
-): Promise<FormState> {
+): Promise<DialogFormState & { redirectTo?: string }> {
   let raw: unknown;
   try {
     raw = JSON.parse(String(formData.get("payload") ?? "{}"));
   } catch {
     return { errors: { _form: ["INVALID_PAYLOAD"] } };
   }
-
-  const parsed = creditNoteInputSchema.safeParse(raw);
+  // The bank reference rides as its own field, like every other money form —
+  // see PaymentPaperworkFields.
+  const parsed = returnInputSchema.safeParse({
+    ...(raw as object),
+    externalRef: formData.get("externalRef") ?? "",
+  });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
-  let created: { id: string };
+  let result: Awaited<ReturnType<typeof createReturn>>;
   try {
-    created = await createCreditNote(parsed.data);
+    result = await createReturn(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
-    if (error instanceof InvoiceError) return { errors: { _form: [error.code] } };
+    if (error instanceof InvoiceError) return invoiceErrorState(error);
+    if (error instanceof StockError) return { errors: { _form: [error.code] } };
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
   }
 
   const root = direction === "PURCHASE" ? "/invoices/purchases" : "/invoices";
   revalidatePath(root);
-  redirect(`${root}/${created.id}`);
+  revalidatePath("/banking");
+  revalidatePath("/products/warehouses");
+  return {
+    ok: true,
+    posted: result.cashTxnId ? cashRows([result.cashTxnId]) : [],
+    redirectTo: `${root}/${parsed.data.invoiceId}`,
+  };
 }
 
 // The hinge: reverses the balance and, when the goods came back, the stock.
