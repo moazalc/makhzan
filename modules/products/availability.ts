@@ -150,3 +150,63 @@ export async function getAvailabilityFor(
 
   return out;
 }
+
+// ---------------------------------------------------------------------------
+// The products list's "Stock" filter and its sort by available quantity.
+//
+// Same definition as `getAvailabilityFor` — on hand in every warehouse, less
+// what CONFIRMED sale orders hold — computed in one SQL statement for a set of
+// products, because filtering and ordering need the figure for every matching
+// product, not just one page of them.
+// ---------------------------------------------------------------------------
+
+export type StockFilter = "in" | "out" | "low" | "over";
+
+type AvailableRow = {
+  id: string;
+  ref: string;
+  available: Prisma.Decimal;
+  minStock: Prisma.Decimal | null;
+  maxStock: Prisma.Decimal | null;
+};
+
+export async function availableQuantities(productIds: string[]): Promise<AvailableRow[]> {
+  if (productIds.length === 0) return [];
+  return prisma.$queryRaw<AvailableRow[]>`
+    SELECT
+      p."id",
+      p."ref",
+      COALESCE(s.on_hand, 0) - COALESCE(r.reserved, 0) AS available,
+      p."minStock",
+      p."maxStock"
+    FROM "Product" p
+    LEFT JOIN (
+      SELECT "productId", SUM("quantity") AS on_hand
+      FROM "StockLevel"
+      GROUP BY "productId"
+    ) s ON s."productId" = p."id"
+    LEFT JOIN (
+      SELECT ol."productId", SUM(ol."quantity") AS reserved
+      FROM "OrderLine" ol
+      JOIN "Order" o ON o."id" = ol."orderId"
+      WHERE o."status" = 'CONFIRMED' AND o."direction" = 'SALE'
+      GROUP BY ol."productId"
+    ) r ON r."productId" = p."id"
+    WHERE p."id" = ANY(${productIds})
+  `;
+}
+
+/** Whether a product's available quantity falls under a Stock filter choice. */
+export function matchesStock(row: AvailableRow, filter: StockFilter): boolean {
+  switch (filter) {
+    case "in":
+      return row.available.greaterThan(0);
+    case "out":
+      return row.available.lessThanOrEqualTo(0);
+    // Only products that HAVE a minimum / maximum set can be under or over it.
+    case "low":
+      return row.minStock !== null && row.available.lessThan(row.minStock);
+    case "over":
+      return row.maxStock !== null && row.available.greaterThan(row.maxStock);
+  }
+}

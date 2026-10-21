@@ -19,7 +19,7 @@ import {
 import { NO_AVAILABILITY } from "@/modules/products/availability";
 import { PRODUCT_SORTABLE } from "@/modules/products/service";
 import { productColumns } from "@/modules/products/columns";
-import { productFilters } from "@/modules/products/filters";
+import { productFilters, stockFilterValue } from "@/modules/products/filters";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { cn } from "@/lib/utils";
@@ -52,6 +52,7 @@ export default async function ProductsPage({
     category: filters.category.values[0],
     manufacturer: filters.manufacturer.values[0],
     nature: selectedValues(filters.nature),
+    stock: stockFilterValue(filters.stock.values[0]),
   });
 
   // Stock for the page's rows only, after the page is known — the Available

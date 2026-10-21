@@ -37,7 +37,7 @@ import {
   productTemplateColumns,
   type ProductExportRow,
 } from "@/modules/products/export-columns";
-import { productFilters } from "@/modules/products/filters";
+import { productFilters, stockFilterValue } from "@/modules/products/filters";
 
 import { getThirdParties, getStatement, getPartyFigures } from "@/modules/third-parties/queries";
 import { flattenStatement } from "@/modules/third-parties/statement";
@@ -204,6 +204,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         category: filters.category.values[0],
         manufacturer: filters.manufacturer.values[0],
         nature: selectedValues(filters.nature),
+        stock: stockFilterValue(filters.stock.values[0]),
       });
 
       // The template has a Categories column and the list query has no join for
