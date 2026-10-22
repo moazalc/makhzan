@@ -6,7 +6,12 @@ import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { dailyRates, getBaseCurrency, rateOn, resolveRate, toBase } from "@/lib/fx";
-import { creditedTotal, invoiceRemaining } from "@/lib/invoice-remaining";
+import {
+  creditedTotal,
+  discountShareOf,
+  invoiceRemaining,
+  settledStatus,
+} from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { getSettings } from "@/modules/settings/service";
 import { postTransaction, postCreditEntry, oppositeDirection } from "@/modules/banking/service";
@@ -27,6 +32,7 @@ import type {
   PaymentInput,
   ReceiptInput,
   CreditNoteInput,
+  DiscountInput,
   ReturnInput,
   RefundInput,
   LandedCostInput,
@@ -60,6 +66,11 @@ export class InvoiceError extends Error {
       | "ACCOUNT_NOT_FOUND"
       | "CURRENCY_MISMATCH"
       | "OVER_PAYMENT"
+      | "OVER_DISCOUNT" // a late discount larger than what is still open
+      | "NOT_DISCOUNTABLE" // not an issued, unsettled sale invoice
+      | "DISCOUNT_NOT_FOUND"
+      | "DISCOUNT_ALREADY_UNDONE"
+      | "DISCOUNT_USED_BY_RETURN" // a later return already gave part of it back
       | "NOT_A_VENDOR" // the picked third party isn't flagged isVendor
       | "WALK_IN_REQUIRES_PAYMENT" // the counter's customer may not be left owing
       | "NOT_WALK_IN" // a counter sale was aimed at a real account
@@ -297,12 +308,17 @@ export function grossBeforeDocDiscount(
 // definition every screen and the printed document share, so the footer row can
 // never contradict the stored `subtotal`. Zero when there is no header discount.
 export function docDiscountAmountOf(doc: {
+  type?: "INVOICE" | "CREDIT_NOTE";
   discountPct: Prisma.Decimal;
   subtotal: Prisma.Decimal;
+  lateDiscount?: Prisma.Decimal;
   lines: { quantity: Prisma.Decimal; unitPrice: Prisma.Decimal; discountPct: Prisma.Decimal }[];
 }): Prisma.Decimal {
   if (doc.discountPct.lessThanOrEqualTo(0)) return ZERO;
-  return money(grossBeforeDocDiscount(doc.lines).minus(doc.subtotal));
+  // A return's share of a late discount came out of its subtotal too; it is
+  // not part of the header discount.
+  const share = doc.type === "CREDIT_NOTE" ? (doc.lateDiscount ?? ZERO) : ZERO;
+  return money(grossBeforeDocDiscount(doc.lines).minus(doc.subtotal).minus(share));
 }
 
 // ===========================================================================
@@ -661,6 +677,7 @@ export async function listUnpaidInvoices(customerId: string) {
       currency: true,
       total: true,
       paidAmount: true,
+      lateDiscount: true,
       date: true,
     },
   });
@@ -767,6 +784,7 @@ export async function listOpenInvoices(
       currency: true,
       total: true,
       paidAmount: true,
+      lateDiscount: true,
       date: true,
       dueDate: true,
       creditNotes: { select: { status: true, total: true, refundedAmount: true } },
@@ -807,6 +825,7 @@ const orderInclude = {
       validatedAt: true,
       total: true,
       paidAmount: true,
+      lateDiscount: true,
       currency: true,
       delivery: { select: { ref: true, deliveredAt: true } },
     },
@@ -1088,6 +1107,13 @@ const invoiceInclude = {
     },
     orderBy: { createdAt: "asc" },
   },
+  // Live late discounts (#21), for the payments tab. Undone ones stay on the
+  // statement, where the reversal explains them.
+  discounts: {
+    where: { cancelledAt: null },
+    select: { id: true, amount: true, amountBase: true, date: true, note: true },
+    orderBy: { date: "asc" },
+  },
   // Credit notes raised against this document, and (when this row IS one) the
   // document it credits — both sides of the link, so a detail page can render
   // whichever it turns out to be.
@@ -1309,6 +1335,7 @@ async function invoiceListTotals(where: Prisma.InvoiceWhereInput) {
       status: true,
       total: true,
       paidAmount: true,
+      lateDiscount: true,
       creditNotes: { select: { status: true, total: true, refundedAmount: true } },
     },
   });
@@ -2462,6 +2489,7 @@ async function registerPaymentTx(
 
   for (const alloc of input.allocations) {
     const amount = money(dec(alloc.amount));
+    await lockInvoice(tx, alloc.invoiceId);
     const invoice = await tx.invoice.findUnique({
       where: { id: alloc.invoiceId },
       select: {
@@ -2469,6 +2497,7 @@ async function registerPaymentTx(
         currency: true,
         total: true,
         paidAmount: true,
+        lateDiscount: true,
         customerId: true,
         number: true,
         exchangeRate: true,
@@ -2528,11 +2557,220 @@ async function registerPaymentTx(
       data: {
         paidAmount,
         paidAmountBase: invoice.paidAmountBase.plus(settled.amountBase),
-        status: paidAmount.greaterThanOrEqualTo(invoice.total) ? "PAID" : "PARTIALLY_PAID",
+        status: settledStatus({ ...invoice, paidAmount }),
       },
     });
+
+    // "They paid 950 of 1000 and the rest is a discount" — the gap is let off
+    // in this same transaction, so the invoice never sits half-settled.
+    const rest = remaining.minus(amount);
+    if (alloc.discountRest && rest.greaterThan(0)) {
+      await giveDiscountTx(
+        tx,
+        { invoiceId: alloc.invoiceId, amount: rest.toString(), date: input.date, note: input.note },
+        userId,
+      );
+    }
   }
   return cashTxn;
+}
+
+/** Re-derives an issued sale invoice's payment status after its figures moved. */
+async function refreshSettledStatus(tx: Prisma.TransactionClient, id: string) {
+  const invoice = await tx.invoice.findUniqueOrThrow({
+    where: { id },
+    select: {
+      status: true,
+      total: true,
+      paidAmount: true,
+      lateDiscount: true,
+      creditNotes: { select: { status: true, total: true, refundedAmount: true } },
+    },
+  });
+  if (invoice.status !== "VALIDATED" && invoice.status !== "PARTIALLY_PAID" && invoice.status !== "PAID") return;
+  const status = settledStatus(invoice);
+  if (status !== invoice.status) await tx.invoice.update({ where: { id }, data: { status } });
+}
+
+/**
+ * Takes the invoice row's lock for the rest of the transaction. Payment, late
+ * discount, undo and return each read what is open and then write against it;
+ * without the lock two tabs could both see 50 open and both take it.
+ */
+async function lockInvoice(tx: Prisma.TransactionClient, id: string) {
+  await tx.$queryRaw`SELECT "id" FROM "Invoice" WHERE "id" = ${id} FOR UPDATE`;
+}
+
+// ===========================================================================
+// Late discounts (#21). A sale invoice is issued at 1000; when the customer
+// comes to pay, the seller lets them off 50. The invoice keeps its total and
+// its paper; an InvoiceDiscount row and a DISCOUNT entry on the credit ledger
+// take the 50 off what they owe. Profit drops by it in the INVOICE's month —
+// the margin report reads `Invoice.lateDiscount` (see runSalesMargin).
+// ===========================================================================
+
+export async function giveDiscount(input: DiscountInput) {
+  await enforce("invoices:discount");
+  const user = await getCurrentUser();
+  return prisma.$transaction((tx) => giveDiscountTx(tx, input, user?.id ?? null));
+}
+
+async function giveDiscountTx(
+  tx: Prisma.TransactionClient,
+  input: DiscountInput,
+  userId: string | null,
+) {
+  await enforce("invoices:discount");
+  await lockInvoice(tx, input.invoiceId);
+  const invoice = await tx.invoice.findUnique({
+    where: { id: input.invoiceId },
+    select: {
+      id: true,
+      ref: true,
+      number: true,
+      type: true,
+      direction: true,
+      status: true,
+      currency: true,
+      exchangeRate: true,
+      customerId: true,
+      total: true,
+      paidAmount: true,
+      lateDiscount: true,
+      lateDiscountBase: true,
+      creditNotes: { select: { status: true, total: true, refundedAmount: true } },
+    },
+  });
+  if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
+  if (
+    invoice.type !== "INVOICE" ||
+    invoice.direction !== "SALE" ||
+    (invoice.status !== "VALIDATED" && invoice.status !== "PARTIALLY_PAID")
+  ) {
+    throw new InvoiceError("NOT_DISCOUNTABLE");
+  }
+
+  const amount = money(dec(input.amount));
+  if (amount.lessThanOrEqualTo(0)) throw new InvoiceError("OVER_DISCOUNT");
+  if (amount.greaterThan(invoiceRemaining(invoice))) throw new InvoiceError("OVER_DISCOUNT");
+
+  const date = input.date ? new Date(input.date) : new Date();
+  const label = invoice.number ?? invoice.ref;
+  // The invoice's own rate: no cash moved, so there is no rate of the day and
+  // nothing to gain or lose on exchange.
+  const entry = await postCreditEntry(tx, {
+    counterpartyId: invoice.customerId,
+    currency: invoice.currency,
+    direction: "RECEIVABLE",
+    type: "DISCOUNT",
+    amountDelta: amount.negated(),
+    sourceType: "INVOICE",
+    sourceId: invoice.id,
+    valueDate: date,
+    description: input.note ? `Discount on ${label} — ${input.note}` : `Discount on ${label}`,
+    userId,
+    exchangeRate: invoice.exchangeRate,
+  });
+
+  const amountBase = money(amount.times(invoice.exchangeRate));
+  const discount = await tx.invoiceDiscount.create({
+    data: {
+      invoiceId: invoice.id,
+      amount,
+      amountBase,
+      pct: input.pct ? dec(input.pct) : null,
+      date,
+      note: input.note || null,
+      userId,
+      creditEntryId: entry.id,
+    },
+  });
+
+  const lateDiscount = invoice.lateDiscount.plus(amount);
+  await tx.invoice.update({
+    where: { id: invoice.id },
+    data: {
+      lateDiscount,
+      lateDiscountBase: invoice.lateDiscountBase.plus(amountBase),
+      status: settledStatus({ ...invoice, lateDiscount }),
+    },
+  });
+  return discount;
+}
+
+/**
+ * Undoes a late discount: the row is stamped, never deleted, and the ledger
+ * gets the reversing entry, so the statement shows the discount and its undoing
+ * side by side.
+ *
+ * Refused once a return has been made since: that return was scaled down by
+ * this discount (see `discountShareOf`), and putting the discount back would
+ * leave the customer owing on goods they returned.
+ */
+export async function undoDiscount(id: string) {
+  await enforce("invoices:discount");
+  const user = await getCurrentUser();
+  return prisma.$transaction(async (tx) => {
+    const found = await tx.invoiceDiscount.findUnique({
+      where: { id },
+      select: { invoiceId: true },
+    });
+    if (!found) throw new InvoiceError("DISCOUNT_NOT_FOUND");
+    await lockInvoice(tx, found.invoiceId);
+
+    const discount = await tx.invoiceDiscount.findUniqueOrThrow({ where: { id } });
+    if (discount.cancelledAt) throw new InvoiceError("DISCOUNT_ALREADY_UNDONE");
+    const invoice = await tx.invoice.findUniqueOrThrow({
+      where: { id: discount.invoiceId },
+      select: {
+        id: true,
+        ref: true,
+        number: true,
+        currency: true,
+        exchangeRate: true,
+        customerId: true,
+        total: true,
+        paidAmount: true,
+        lateDiscount: true,
+        lateDiscountBase: true,
+        creditNotes: {
+          select: { status: true, total: true, refundedAmount: true, lateDiscount: true },
+        },
+      },
+    });
+    if (invoice.creditNotes.some((c) => c.status === "VALIDATED" && c.lateDiscount.greaterThan(0))) {
+      throw new InvoiceError("DISCOUNT_USED_BY_RETURN");
+    }
+
+    const reversal = await postCreditEntry(tx, {
+      counterpartyId: invoice.customerId,
+      currency: invoice.currency,
+      direction: "RECEIVABLE",
+      type: "DISCOUNT",
+      amountDelta: discount.amount,
+      sourceType: "INVOICE",
+      sourceId: invoice.id,
+      reversalOfId: discount.creditEntryId,
+      description: `Discount undone on ${invoice.number ?? invoice.ref}`,
+      userId: user?.id ?? null,
+      exchangeRate: invoice.exchangeRate,
+    });
+
+    await tx.invoiceDiscount.update({
+      where: { id },
+      data: { cancelledAt: new Date(), cancelledBy: user?.id ?? null, reversalEntryId: reversal.id },
+    });
+    const lateDiscount = invoice.lateDiscount.minus(discount.amount);
+    await tx.invoice.update({
+      where: { id: invoice.id },
+      data: {
+        lateDiscount,
+        lateDiscountBase: invoice.lateDiscountBase.minus(discount.amountBase),
+        status: settledStatus({ ...invoice, lateDiscount }),
+      },
+    });
+    return invoice.id;
+  });
 }
 
 // ===========================================================================
@@ -2671,6 +2909,7 @@ export async function listUnpaidVendorInvoices(vendorId: string) {
       currency: true,
       total: true,
       paidAmount: true,
+      lateDiscount: true,
       date: true,
     },
   });
@@ -3855,6 +4094,7 @@ export async function payVendor(input: PaymentInput) {
           currency: true,
           total: true,
           paidAmount: true,
+          lateDiscount: true,
           customerId: true,
           ref: true,
           vendorRef: true,
@@ -4049,6 +4289,13 @@ export type ReturnContext = {
   isWalkIn: boolean;
   /** invoiceLineId → the warehouse its goods left from (sale) or went into (purchase). */
   lineWarehouses: Record<string, string>;
+  /**
+   * The invoice's late discounts still to give back, and the value of the goods
+   * still held: a return worth V comes back at V − V × discountLeft / heldValue
+   * (`discountShareOf`, which the server applies on confirm). "0" when none.
+   */
+  discountLeft: string;
+  heldValue: string;
 };
 
 /**
@@ -4073,6 +4320,9 @@ export async function getReturnContext(invoiceId: string): Promise<ReturnContext
       customerId: true,
       currency: true,
       orderId: true,
+      total: true,
+      lateDiscount: true,
+      creditNotes: { select: { status: true, total: true, lateDiscount: true } },
       customer: { select: { isWalkIn: true } },
       lines: { select: { id: true, productId: true } },
       delivery: { select: { lines: true } },
@@ -4080,6 +4330,14 @@ export async function getReturnContext(invoiceId: string): Promise<ReturnContext
   });
   if (!invoice) throw new InvoiceError("INVOICE_NOT_FOUND");
   const side = refundDirection(invoice.direction);
+  const priorReturns = invoice.creditNotes.filter((c) => c.status === "VALIDATED");
+  const discountLeft = Prisma.Decimal.max(
+    invoice.lateDiscount.minus(priorReturns.reduce((sum, c) => sum.plus(c.lateDiscount), ZERO)),
+    ZERO,
+  );
+  const heldValue = invoice.total.minus(
+    priorReturns.reduce((sum, c) => sum.plus(c.total).plus(c.lateDiscount), ZERO),
+  );
 
   const balanceOn = async (direction: "RECEIVABLE" | "PAYABLE") => {
     const row = await prisma.creditBalance.findUnique({
@@ -4128,6 +4386,8 @@ export async function getReturnContext(invoiceId: string): Promise<ReturnContext
     heldCredit: decimalToString(await balanceOn(oppositeDirection(side))),
     isWalkIn: invoice.customer?.isWalkIn ?? false,
     lineWarehouses,
+    discountLeft: decimalToString(discountLeft),
+    heldValue: decimalToString(heldValue),
   };
 }
 
@@ -4461,14 +4721,36 @@ async function validateCreditNoteTx(
     await tx.invoiceLine.updateMany({ where: { invoiceId: id }, data: { warehouseId: null } });
   }
 
-  let subtotal = ZERO;
+  let lineNets = ZERO;
   let taxTotal = ZERO;
   for (const l of note.lines) {
-    subtotal = subtotal.plus(l.lineSubtotal);
+    lineNets = lineNets.plus(l.lineSubtotal);
     taxTotal = taxTotal.plus(l.lineTax);
   }
-  const total = money(subtotal.plus(taxTotal));
   const isSale = note.direction === "SALE";
+  // Goods sold at 1000 and let off 50 later come back for 950: the return
+  // carries its share of the invoice's late discounts (#21) and takes it out of
+  // its own subtotal, so the ledger, the refund cap and the margin report all
+  // see what the customer was actually charged. Worked out here, at the moment
+  // the return becomes real, against the invoice as it stands.
+  let lateDiscount = ZERO;
+  if (isSale && note.creditsInvoiceId) {
+    await lockInvoice(tx, note.creditsInvoiceId);
+    const parent = await tx.invoice.findUniqueOrThrow({
+      where: { id: note.creditsInvoiceId },
+      select: {
+        total: true,
+        lateDiscount: true,
+        creditNotes: {
+          where: { id: { not: note.id } },
+          select: { status: true, total: true, lateDiscount: true },
+        },
+      },
+    });
+    lateDiscount = discountShareOf(money(lineNets.plus(taxTotal)), parent);
+  }
+  const subtotal = money(lineNets).minus(lateDiscount);
+  const total = money(subtotal.plus(taxTotal));
   // Own sequence, SALE only — a purchase credit note is the VENDOR's document,
   // recorded not issued, exactly like a vendor bill.
   const number = isSale ? await nextRef(tx, "credit-note.number") : null;
@@ -4479,10 +4761,12 @@ async function validateCreditNoteTx(
       status: "VALIDATED",
       number,
       returnToStock,
-      subtotal: money(subtotal),
+      subtotal,
       taxTotal: money(taxTotal),
       total,
-      ...baseTotals(money(subtotal), money(taxTotal), note.exchangeRate),
+      ...baseTotals(subtotal, money(taxTotal), note.exchangeRate),
+      lateDiscount,
+      lateDiscountBase: money(lateDiscount.times(note.exchangeRate)),
       validatedAt: new Date(),
     },
   });
@@ -4523,6 +4807,9 @@ async function validateCreditNoteTx(
       });
     }
   }
+
+  // The invoice it returns may now have nothing left to collect.
+  if (isSale && note.creditsInvoiceId) await refreshSettledStatus(tx, note.creditsInvoiceId);
 
   // Stock leg: a sale return comes back IN, a purchase return goes back OUT
   // (which can fail on INSUFFICIENT_STOCK and roll the whole thing back).
@@ -5355,6 +5642,7 @@ export async function getOpenInvoiceSummary() {
       currency: true,
       total: true,
       paidAmount: true,
+      lateDiscount: true,
       dueDate: true,
     },
   });
@@ -5437,6 +5725,7 @@ export async function listOverdueInvoices(
       currency: true,
       total: true,
       paidAmount: true,
+      lateDiscount: true,
       dueDate: true,
       customer: { select: { id: true, name: true, displayName: true } },
     },

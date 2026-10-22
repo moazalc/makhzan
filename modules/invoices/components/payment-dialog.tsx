@@ -25,6 +25,10 @@ import { RateField } from "@/components/ui/rate-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { formatMoney } from "@/lib/format";
+import { fill } from "@/components/dashboard/format";
+import { useI18n } from "@/components/providers/i18n-provider";
 import { Select } from "@/components/ui/select";
 import { registerPaymentAction, type DialogFormState } from "../actions";
 import { accountOptionLabel } from "@/modules/banking/colors";
@@ -51,6 +55,7 @@ export function PaymentDialog({
   currency,
   accounts,
   dailyRates,
+  canDiscount = false,
 }: {
   invoiceId: string;
   customerId: string;
@@ -60,8 +65,11 @@ export function PaymentDialog({
   accounts: PaymentAccount[];
   /** Today's rate per currency code, for prefilling. Null where none is on file. */
   dailyRates: Record<string, string | null>;
+  /** May let the unpaid rest off as a late discount (`invoices:discount`). */
+  canDiscount?: boolean;
 }) {
   const dict = useDict();
+  const { locale } = useI18n();
   const t = dict.invoices.payment;
   const action = registerPaymentAction.bind(null, invoiceId, customerId);
   const [open, setOpen] = useState(false);
@@ -78,6 +86,10 @@ export function PaymentDialog({
     return String(Number(from) / Number(to));
   })();
   const [rate, setRate] = useState("");
+  const [discountRest, setDiscountRest] = useState(false);
+  // What this payment would leave open — the most a "rest is a discount" lets off.
+  const rest = Math.round((Number(remaining) - (Number(amount) || 0)) * 100) / 100;
+  const offerDiscount = canDiscount && rest > 0 && Number(amount) > 0;
   const [state, formAction, pending] = useActionState<DialogFormState, FormData>(action, {});
   const handled = useRef(false);
   const paperwork = usePaymentPaperwork();
@@ -89,6 +101,7 @@ export function PaymentDialog({
       setAmount(remaining);
       setAccountId(defaultPaymentAccountId(accounts, currency));
       setRate("");
+      setDiscountRest(false);
     }
     setOpen(next);
   };
@@ -138,6 +151,25 @@ export function PaymentDialog({
             onValueChange={setAmount}
             error={err("amount")}
           />
+
+          {offerDiscount && (
+            <div className="space-y-1">
+              <Label className="flex items-center gap-2.5 font-normal">
+                <Checkbox
+                  name="discountRest"
+                  value="on"
+                  checked={discountRest}
+                  onCheckedChange={setDiscountRest}
+                />
+                {t.restIsDiscount}
+              </Label>
+              {discountRest && (
+                <p className="text-xs text-muted-foreground">
+                  {fill(t.restHint, { amount: formatMoney(rest, currency, locale) })}
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="pay-account">{t.account}</Label>

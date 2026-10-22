@@ -39,6 +39,8 @@ export type CreditNoteLike = {
 export type InvoiceRemainingLike = {
   total: Prisma.Decimal;
   paidAmount: Prisma.Decimal;
+  /** Live late discounts (#21). The total stays as issued; this comes off. */
+  lateDiscount: Prisma.Decimal;
   creditNotes: CreditNoteLike[];
 };
 
@@ -71,8 +73,9 @@ export function refundedTotal(creditNotes: CreditNoteLike[]): Prisma.Decimal {
 }
 
 /**
- * Total, less what has been paid, less the credit that validated credit notes
- * still hold open — which is their total less whatever has been REFUNDED.
+ * Total, less what has been paid, less late discounts, less the credit that
+ * validated credit notes still hold open — which is their total less whatever
+ * has been REFUNDED.
  *
  * The refund term is the one that is easy to forget and was: sell 191, collect
  * 191, take the goods back, hand the 191 over, and `total − paid − credited`
@@ -89,6 +92,53 @@ export function refundedTotal(creditNotes: CreditNoteLike[]): Prisma.Decimal {
 export function invoiceRemaining(invoice: InvoiceRemainingLike): Prisma.Decimal {
   return invoice.total
     .minus(invoice.paidAmount)
+    .minus(invoice.lateDiscount ?? ZERO)
     .minus(creditedTotal(invoice.creditNotes))
     .plus(refundedTotal(invoice.creditNotes));
+}
+
+/**
+ * The payment status an issued invoice should carry, from its figures. "Paid"
+ * means nothing is left to collect — payments, late discounts and returns
+ * together — not only that the cash reached the total: an invoice settled 950
+ * in cash and 50 off is paid.
+ */
+export function settledStatus(
+  invoice: InvoiceRemainingLike,
+): "VALIDATED" | "PARTIALLY_PAID" | "PAID" {
+  if (invoiceRemaining(invoice).lessThanOrEqualTo(0)) return "PAID";
+  return invoice.paidAmount.greaterThan(0) || invoice.lateDiscount.greaterThan(0)
+    ? "PARTIALLY_PAID"
+    : "VALIDATED";
+}
+
+export type DiscountedInvoiceLike = {
+  total: Prisma.Decimal;
+  lateDiscount: Prisma.Decimal;
+  creditNotes: { status: string; total: Prisma.Decimal; lateDiscount: Prisma.Decimal }[];
+};
+
+/**
+ * How much of an invoice's late discounts a return of goods worth `value`
+ * (at the invoice's prices, tax included) gives back — what comes off the
+ * return so the customer gets back what the goods actually cost them.
+ *
+ * Paid 950 of 1000 with 50 off, everything comes back: the share is 50 and the
+ * return is 950, not 1000. Half comes back: 25, and the return is 475.
+ *
+ * Measured against what is still un-returned, not the whole invoice, so the
+ * order of events never matters: the discount still to give back is spread
+ * over the goods still held. Return half first and discount the rest by 50,
+ * and the other half returns at 450, which leaves the invoice at exactly zero.
+ * (A validated return's `total` is already net of its share, so total + share
+ * is the goods' value at the invoice's prices.)
+ */
+export function discountShareOf(value: Prisma.Decimal, invoice: DiscountedInvoiceLike): Prisma.Decimal {
+  const prior = invoice.creditNotes.filter((c) => c.status === "VALIDATED");
+  const returnedValue = prior.reduce((sum, c) => sum.plus(c.total).plus(c.lateDiscount), ZERO);
+  const givenBack = prior.reduce((sum, c) => sum.plus(c.lateDiscount), ZERO);
+  const left = invoice.lateDiscount.minus(givenBack);
+  const held = invoice.total.minus(returnedValue);
+  if (left.lessThanOrEqualTo(0) || held.lessThanOrEqualTo(0) || value.lessThanOrEqualTo(0)) return ZERO;
+  return Prisma.Decimal.min(value, value.times(left).dividedBy(held)).toDecimalPlaces(2);
 }

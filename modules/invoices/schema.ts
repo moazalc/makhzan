@@ -290,8 +290,23 @@ export const paymentInputSchema = z.object({
       z.object({
         invoiceId: z.string().min(1, { message: "REQUIRED" }),
         amount: positive,
+        // Whatever this payment leaves open on the invoice is let off as a
+        // late discount (#21), in the same transaction. Needs invoices:discount.
+        discountRest: z.boolean().optional(),
       }),
     )
     .min(1, { message: "NO_ALLOCATIONS" }),
 });
 export type PaymentInput = z.infer<typeof paymentInputSchema>;
+
+// A late discount on an issued sale invoice (#21). `amount` is what comes off,
+// in the invoice's currency; `pct` is kept only as the record of how it was
+// entered (a percentage of the invoice total).
+export const discountInputSchema = z.object({
+  invoiceId: z.string().min(1, { message: "REQUIRED" }),
+  amount: positive,
+  pct: text.optional(),
+  date: text.optional(),
+  note: text.optional(),
+});
+export type DiscountInput = z.infer<typeof discountInputSchema>;

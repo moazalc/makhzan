@@ -719,6 +719,7 @@ const ar: Dictionary = {
         SETTLEMENT: "تسوية",
         ADJUSTMENT: "تعديل",
         PARTY_SETTLEMENT: "تسوية بين الأطراف",
+        DISCOUNT: "خصم",
       },
       toolbar: {
         from: "من",
@@ -756,6 +757,7 @@ const ar: Dictionary = {
       lineKind: {
         invoice: "فاتورة",
         creditNote: "مرتجع",
+        discount: "خصم",
         payment: "دفعة",
         opening: "افتتاحي",
         adjustment: "تسوية",
@@ -1746,6 +1748,7 @@ const ar: Dictionary = {
       SETTLEMENT: "تسوية",
       ADJUSTMENT: "تعديل",
       PARTY_SETTLEMENT: "تسوية بين الأطراف",
+      DISCOUNT: "خصم",
     },
     lowBalance: "رصيد منخفض",
     empty: "لا توجد حركات بعد.",
@@ -2265,6 +2268,11 @@ const ar: Dictionary = {
         "هذا القرض له سدادات ولا يمكن عكسه — قم بتسويته بدلاً من ذلك.",
       EXPENSE_NOT_FOUND: "المصروف غير موجود.",
       EXPENSE_HAS_PAYMENTS: "هذا المصروف عليه دفعات ولا يمكن تعديله أو حذفه.",
+      OVER_DISCOUNT: "الخصم أكبر مما بقي مستحقًا على هذه الفاتورة.",
+      NOT_DISCOUNTABLE: "الخصم ممكن فقط على فاتورة بيع صادرة لا يزال عليها مبلغ.",
+      DISCOUNT_NOT_FOUND: "هذا الخصم لم يعد موجودًا.",
+      DISCOUNT_ALREADY_UNDONE: "تم التراجع عن هذا الخصم من قبل.",
+      DISCOUNT_USED_BY_RETURN: "مرتجع بعد هذا الخصم أخذ حصته منه، فلا يمكن التراجع عنه.",
       OVER_PAYMENT: "المبلغ يتجاوز المتبقي.",
       EMPLOYEE_NOT_FOUND: "الموظف غير موجود.",
       PAYSLIP_NOT_FOUND: "كشف الراتب غير موجود.",
@@ -2311,6 +2319,9 @@ const ar: Dictionary = {
       total: "الإجمالي",
       paid: "المدفوع",
       balanceDue: "المتبقي",
+      // Late discounts (#21): on the invoice, and a return's share of them.
+      lateDiscount: "خصم لاحق",
+      lessLateDiscount: "ناقص حصته من الخصم اللاحق",
       notes: "ملاحظات",
     },
     orderDoc: {
@@ -2382,6 +2393,8 @@ const ar: Dictionary = {
       },
       total: "إجمالي المرتجع",
       docDiscount: "خصم الفاتورة {pct}%",
+      // The invoice's late discounts (#21), given back in proportion.
+      lessLateDiscount: "ناقص حصته من الخصم اللاحق",
       overCredit: "أكبر من الكمية المتبقية القابلة للإرجاع في هذا البند.",
       selectWarehouse: "اختر مخزنًا",
       noStockLine: "بلا مخزون",
@@ -2639,6 +2652,7 @@ const ar: Dictionary = {
         PAYMENT: "دفعة",
         CREDIT_NOTE: "مرتجع",
         REFUND: "استرداد",
+        DISCOUNT: "خصم",
       },
       cols: {
         date: "التاريخ",
@@ -2680,6 +2694,9 @@ const ar: Dictionary = {
       notDelivered: "لم يتم التسليم بعد",
       viewDelivery: "إذن التسليم",
       registerPayment: "تسجيل دفعة",
+      // Late discounts (#21).
+      lateDiscount: "خصم لاحق",
+      giveDiscount: "إعطاء خصم",
       payments: "المدفوعات",
       fullyPaid: "لا يوجد مستحق",
       tabs: {
@@ -2736,6 +2753,24 @@ const ar: Dictionary = {
       note: "ملاحظة",
       submit: "تسجيل الدفعة",
       success: "تم تسجيل الدفعة.",
+      // "They paid 950 of 1000, the other 50 is a discount" (#21).
+      restIsDiscount: "الباقي خصم",
+      restHint: "{amount} يُخصم مما عليه، ويُنقص ربح هذه الفاتورة.",
+    },
+    // A discount given after the invoice was issued (#21).
+    lateDiscount: {
+      title: "إعطاء خصم",
+      hint: "يُخصم مما بقي على الزبون. تبقى الفاتورة نفسها كما صدرت.",
+      field: "الخصم",
+      fieldHint: "مبلغ، أو نسبة من إجمالي الفاتورة.",
+      stillOpen: "المتبقي عليه: {amount}",
+      tooLarge: "أكبر من الفاتورة كلها.",
+      date: "التاريخ",
+      submit: "إعطاء الخصم",
+      success: "تم إعطاء الخصم.",
+      undo: "تراجع",
+      undoConfirm: "التراجع عن هذا الخصم؟ سيعود المبلغ مستحقًا على الزبون.",
+      undone: "تم التراجع عن الخصم.",
     },
     sale: {
       progress: {
@@ -2819,6 +2854,11 @@ const ar: Dictionary = {
       NO_DELIVERABLE_LINES: "لا توجد أصناف قابلة للتسليم في هذه الفاتورة.",
       ACCOUNT_NOT_FOUND: "الحساب غير موجود.",
       CURRENCY_MISMATCH: "يجب أن تطابق عملة الحساب عملة الفاتورة.",
+      OVER_DISCOUNT: "الخصم أكبر مما بقي مستحقًا على هذه الفاتورة.",
+      NOT_DISCOUNTABLE: "الخصم ممكن فقط على فاتورة بيع صادرة لا يزال عليها مبلغ.",
+      DISCOUNT_NOT_FOUND: "هذا الخصم لم يعد موجودًا.",
+      DISCOUNT_ALREADY_UNDONE: "تم التراجع عن هذا الخصم من قبل.",
+      DISCOUNT_USED_BY_RETURN: "مرتجع بعد هذا الخصم أخذ حصته منه، فلا يمكن التراجع عنه.",
       OVER_PAYMENT: "المبلغ يتجاوز المستحق.",
       INSUFFICIENT_STOCK: "المخزون غير كافٍ في ذلك المخزن.",
       INSUFFICIENT_FUNDS: "الرصيد في الحساب لا يكفي لتغطية هذا المبلغ.",

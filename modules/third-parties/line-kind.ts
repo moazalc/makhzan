@@ -15,6 +15,7 @@ import type { StatementLine } from "./statement";
 export type LineKind =
   | "invoice"
   | "creditNote"
+  | "discount"
   | "payment"
   | "opening"
   | "adjustment"
@@ -43,6 +44,8 @@ export function lineKind(
     case "LOAN_GIVEN":
     case "LOAN_REPAID":
       return "loan";
+    case "DISCOUNT":
+      return "discount";
   }
   // Money actually moved against it: whatever the source, the reader's word is
   // "payment".
@@ -65,6 +68,7 @@ export function lineKind(
 export const LINE_KIND_TONE: Record<LineKind, StatusTone> = {
   invoice: "info",
   creditNote: "warning",
+  discount: "warning",
   payment: "success",
   opening: "neutral",
   adjustment: "neutral",

@@ -38,8 +38,17 @@ export const RELEASES: Release[] = [
     id: "2026-10-22-transfer-printing",
     version: "1.0.3",
     date: "2026-10-22",
-    title: { en: "Printed stock transfers", ar: "طباعة التحويلات المخزنية" },
+    title: { en: "Late discounts and printed transfers", ar: "الخصم اللاحق وطباعة التحويلات" },
     items: [
+      {
+        kind: "new",
+        text: {
+          en: "Give a discount after an invoice is issued. When a customer pays, tick “The rest is a discount”, or use “Give discount” on the invoice page. It comes off what they owe, shows on their statement, lowers that invoice's profit, and can be undone.",
+          ar: "أعطِ خصمًا بعد إصدار الفاتورة. عند تسجيل الدفعة اختر «الباقي خصم»، أو استخدم «إعطاء خصم» في صفحة الفاتورة. يُخصم مما على الزبون، ويظهر في كشف حسابه، ويُنقص ربح تلك الفاتورة، ويمكن التراجع عنه.",
+        },
+        href: "/invoices",
+        permission: "invoices:discount",
+      },
       {
         kind: "new",
         text: {

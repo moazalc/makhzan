@@ -42,6 +42,10 @@ import { money } from "@/lib/fx";
  *
  * ## Why credit notes are excluded
  *
+ * Late discounts given after an invoice was issued (#21) ARE counted: they have
+ * their own rows (`InvoiceDiscount`), so unlike a credit note there is nothing
+ * to guess about.
+ *
  * A credit note is a return or a correction, not a discount, and counting them
  * here would inflate the figure with returned goods. The awkward case is real
  * and deliberate: `Invoice.returnToStock` exists partly to cover a credit note
@@ -174,6 +178,39 @@ export async function getPartyDiscounts(
     bucket.net = bucket.net.plus(invoice.subtotal);
     bucket.invoiceCount += 1;
     buckets.set(key, bucket);
+  }
+
+  // Late discounts (#21) are concessions too, on the sale side only. Counted by
+  // the day they were given, which is when the concession was made — profit
+  // books them in the invoice's month instead, but this panel answers "how much
+  // did I let this customer off in this period". They come off `net` as well:
+  // that is what was really billed.
+  if (params.direction !== "PAYABLE") {
+    const late = await prisma.invoiceDiscount.findMany({
+      where: {
+        cancelledAt: null,
+        date: { ...(from ? { gte: from } : {}), lte: to },
+        invoice: {
+          customerId: params.partyId,
+          ...(params.currency?.length ? { currency: { in: params.currency } } : {}),
+        },
+      },
+      select: { amount: true, invoice: { select: { currency: true } } },
+    });
+    for (const row of late) {
+      const key = `SALE:${row.invoice.currency}`;
+      const bucket = buckets.get(key) ?? {
+        direction: "SALE" as const,
+        currency: row.invoice.currency,
+        gross: ZERO,
+        discount: ZERO,
+        net: ZERO,
+        invoiceCount: 0,
+      };
+      bucket.discount = bucket.discount.plus(row.amount);
+      bucket.net = bucket.net.minus(row.amount);
+      buckets.set(key, bucket);
+    }
   }
 
   // A bucket that conceded nothing is dropped: "0.00 discount across 12

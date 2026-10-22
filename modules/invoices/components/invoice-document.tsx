@@ -69,6 +69,8 @@ type Invoice = {
   taxTotal: unknown;
   total: unknown;
   paidAmount: unknown;
+  /** Late discounts (#21): given on an invoice, or a return's share of them. */
+  lateDiscount?: unknown;
   note: string | null;
   // Present on a counter sale: who the shop wrote down, when the party on the
   // document is the shared "cash customer".
@@ -111,7 +113,12 @@ export function InvoiceDocument({
   // The headline reference: our own number on a sale, the vendor's on a purchase.
   // Falls back to the internal ref while a document is still a draft.
   const docNumber = isPurchase ? invoice.vendorRef ?? invoice.ref : invoice.number ?? invoice.ref;
-  const balance = n(invoice.total) - n(invoice.paidAmount);
+  // On an invoice, discounts given after it was issued come off what is due;
+  // on a return, its share of them already came out of its subtotal.
+  const lateDiscount = n(invoice.lateDiscount ?? 0);
+  const isReturn = invoice.type === "CREDIT_NOTE";
+  const laterOff = !isReturn && lateDiscount > 0;
+  const balance = n(invoice.total) - n(invoice.paidAmount) - (laterOff ? lateDiscount : 0);
   // A tax column is noise on the many invoices that carry no tax at all.
   const anyTax = invoice.lines.some((l) => n(l.taxRate) > 0) && view.col("tax");
   const anyDiscount = invoice.lines.some((l) => n(l.discountPct) > 0) && view.col("discount");
@@ -246,13 +253,18 @@ export function InvoiceDocument({
           docDiscountPct > 0 && { label: t.linesTotal, value: money(grossBeforeDiscount) },
           docDiscountPct > 0 && {
             label: `${t.discount} (${docDiscountPct}%)`,
-            value: `−${money(grossBeforeDiscount - n(invoice.subtotal))}`,
+            value: `−${money(grossBeforeDiscount - n(invoice.subtotal) - (isReturn ? lateDiscount : 0))}`,
+          },
+          isReturn && lateDiscount > 0 && {
+            label: t.lessLateDiscount,
+            value: `−${money(lateDiscount)}`,
           },
           { label: t.subtotal, value: money(invoice.subtotal) },
           n(invoice.taxTotal) > 0 && { label: t.tax, value: money(invoice.taxTotal) },
           { label: t.total, value: money(invoice.total), strong: true },
           n(invoice.paidAmount) > 0 && { label: t.paid, value: money(invoice.paidAmount) },
-          n(invoice.paidAmount) > 0 && {
+          laterOff && { label: t.lateDiscount, value: `−${money(lateDiscount)}` },
+          (n(invoice.paidAmount) > 0 || laterOff) && {
             label: t.balanceDue,
             value: money(balance),
             strong: true,

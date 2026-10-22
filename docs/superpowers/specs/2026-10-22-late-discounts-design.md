@@ -1,6 +1,6 @@
 # Late discounts (#21)
 
-Date: 2026-10-22. Status: design, waiting for the user's approval. Not built.
+Date: 2026-10-22. Status: approved and built (v1.0.3).
 
 ## Why
 

@@ -412,6 +412,7 @@ export const ModelName = {
   DeliveryLine: 'DeliveryLine',
   Receipt: 'Receipt',
   ReceiptLine: 'ReceiptLine',
+  InvoiceDiscount: 'InvoiceDiscount',
   PaymentAllocation: 'PaymentAllocation',
   LandedCost: 'LandedCost',
   LandedCostLine: 'LandedCostLine',
@@ -451,7 +452,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "attachment" | "auditLog" | "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "partySettlement" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "paymentAllocation" | "landedCost" | "landedCostLine" | "landedCostPayment" | "exchangeRate" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "role" | "permission" | "rolePermission" | "userRole" | "appSettings" | "documentSequence" | "userPreference" | "savedReportView" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
+    modelProps: "attachment" | "auditLog" | "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "partySettlement" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "invoiceDiscount" | "paymentAllocation" | "landedCost" | "landedCostLine" | "landedCostPayment" | "exchangeRate" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "role" | "permission" | "rolePermission" | "userRole" | "appSettings" | "documentSequence" | "userPreference" | "savedReportView" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2524,6 +2525,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.ReceiptLineCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.ReceiptLineCountAggregateOutputType> | number
+        }
+      }
+    }
+    InvoiceDiscount: {
+      payload: Prisma.$InvoiceDiscountPayload<ExtArgs>
+      fields: Prisma.InvoiceDiscountFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.InvoiceDiscountFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InvoiceDiscountPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.InvoiceDiscountFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InvoiceDiscountPayload>
+        }
+        findFirst: {
+          args: Prisma.InvoiceDiscountFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InvoiceDiscountPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.InvoiceDiscountFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InvoiceDiscountPayload>
+        }
+        findMany: {
+          args: Prisma.InvoiceDiscountFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InvoiceDiscountPayload>[]
+        }
+        create: {
+          args: Prisma.InvoiceDiscountCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InvoiceDiscountPayload>
+        }
+        createMany: {
+          args: Prisma.InvoiceDiscountCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.InvoiceDiscountCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InvoiceDiscountPayload>[]
+        }
+        delete: {
+          args: Prisma.InvoiceDiscountDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InvoiceDiscountPayload>
+        }
+        update: {
+          args: Prisma.InvoiceDiscountUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InvoiceDiscountPayload>
+        }
+        deleteMany: {
+          args: Prisma.InvoiceDiscountDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.InvoiceDiscountUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.InvoiceDiscountUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InvoiceDiscountPayload>[]
+        }
+        upsert: {
+          args: Prisma.InvoiceDiscountUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$InvoiceDiscountPayload>
+        }
+        aggregate: {
+          args: Prisma.InvoiceDiscountAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateInvoiceDiscount>
+        }
+        groupBy: {
+          args: Prisma.InvoiceDiscountGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.InvoiceDiscountGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.InvoiceDiscountCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.InvoiceDiscountCountAggregateOutputType> | number
         }
       }
     }
@@ -4779,6 +4854,8 @@ export const InvoiceScalarFieldEnum = {
   refundedAmountBase: 'refundedAmountBase',
   refundedAmount: 'refundedAmount',
   creditOpened: 'creditOpened',
+  lateDiscount: 'lateDiscount',
+  lateDiscountBase: 'lateDiscountBase',
   date: 'date',
   dueDate: 'dueDate',
   validatedAt: 'validatedAt',
@@ -4867,6 +4944,25 @@ export const ReceiptLineScalarFieldEnum = {
 } as const
 
 export type ReceiptLineScalarFieldEnum = (typeof ReceiptLineScalarFieldEnum)[keyof typeof ReceiptLineScalarFieldEnum]
+
+
+export const InvoiceDiscountScalarFieldEnum = {
+  id: 'id',
+  invoiceId: 'invoiceId',
+  amount: 'amount',
+  amountBase: 'amountBase',
+  pct: 'pct',
+  date: 'date',
+  note: 'note',
+  userId: 'userId',
+  creditEntryId: 'creditEntryId',
+  reversalEntryId: 'reversalEntryId',
+  cancelledAt: 'cancelledAt',
+  cancelledBy: 'cancelledBy',
+  createdAt: 'createdAt'
+} as const
+
+export type InvoiceDiscountScalarFieldEnum = (typeof InvoiceDiscountScalarFieldEnum)[keyof typeof InvoiceDiscountScalarFieldEnum]
 
 
 export const PaymentAllocationScalarFieldEnum = {
@@ -6062,6 +6158,7 @@ export type GlobalOmitConfig = {
   deliveryLine?: Prisma.DeliveryLineOmit
   receipt?: Prisma.ReceiptOmit
   receiptLine?: Prisma.ReceiptLineOmit
+  invoiceDiscount?: Prisma.InvoiceDiscountOmit
   paymentAllocation?: Prisma.PaymentAllocationOmit
   landedCost?: Prisma.LandedCostOmit
   landedCostLine?: Prisma.LandedCostLineOmit

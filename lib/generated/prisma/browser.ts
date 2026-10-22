@@ -158,6 +158,11 @@ export type Receipt = Prisma.ReceiptModel
  */
 export type ReceiptLine = Prisma.ReceiptLineModel
 /**
+ * Model InvoiceDiscount
+ * 
+ */
+export type InvoiceDiscount = Prisma.InvoiceDiscountModel
+/**
  * Model PaymentAllocation
  * 
  */

@@ -292,6 +292,7 @@ enum CreditEntryType {
   SETTLEMENT // an آجل item settled in cash → balance down
   ADJUSTMENT // manual correction
   PARTY_SETTLEMENT // moved between two party positions, no cash — see PartySettlement
+  DISCOUNT // a late discount on an issued sale invoice, or its undoing — see InvoiceDiscount
 }
 
 // Immutable credit-ledger row — the StockMovement analogue for obligations.

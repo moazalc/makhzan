@@ -126,7 +126,14 @@ export function ReturnBuilder({
 
   const lineTotal = (l: CreditableRow) =>
     returnLineTotal(num(qty[l.lineId]), l.unitPrice, l.discountPct, l.taxRate, docDiscountPct);
-  const total = toCents(lines.reduce((s, l) => s + lineTotal(l), 0));
+  const goods = toCents(lines.reduce((s, l) => s + lineTotal(l), 0));
+  // Its share of the invoice's later discount: goods sold at 1000 with 50 let
+  // off come back at 950. The server works out the same share on confirm.
+  const discountLeft = Number(context.discountLeft);
+  const heldValue = Number(context.heldValue);
+  const lessDiscount =
+    discountLeft > 0 && heldValue > 0 ? toCents(Math.min(goods, (goods * discountLeft) / heldValue)) : 0;
+  const total = toCents(goods - lessDiscount);
   const docDiscountOn = Number(docDiscountPct) > 0;
 
   const picked = lines.filter((l) => num(qty[l.lineId]) > 0);
@@ -327,6 +334,16 @@ export function ReturnBuilder({
               <tr>
                 <td className={cn(TD, "text-xs text-muted-foreground")} colSpan={colSpan + 1}>
                   {fill(t.docDiscount, { pct: String(Number(docDiscountPct)) })}
+                </td>
+              </tr>
+            )}
+            {lessDiscount > 0 && (
+              <tr>
+                <td className={cn(TD, "text-muted-foreground")} colSpan={colSpan}>
+                  {t.lessLateDiscount}
+                </td>
+                <td className={cn(TD, "text-end tabular-nums text-muted-foreground")}>
+                  −{money(lessDiscount)}
                 </td>
               </tr>
             )}

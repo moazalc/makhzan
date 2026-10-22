@@ -102,6 +102,7 @@ export async function runAging(
       currency: true,
       total: true,
       paidAmount: true,
+      lateDiscount: true,
       date: true,
       dueDate: true,
       customerId: true,

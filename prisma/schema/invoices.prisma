@@ -218,6 +218,18 @@ model Invoice {
   // and what its status (refunded / kept as credit / ...) is measured against.
   creditOpened Decimal @default(0) @db.Decimal(16, 2)
 
+  // Late discounts (#21), one column read two ways:
+  //   INVOICE      the live (not undone) late discounts given on it — what came
+  //                off after it was issued. `total` stays as issued; this is
+  //                what `invoiceRemaining` takes off on top of payments.
+  //   CREDIT_NOTE  the share of its invoice's late discounts this return gives
+  //                back, already taken out of its `subtotal` and `total`: goods
+  //                bought at 1000 less 50 off return for 950, not 1000.
+  // Either way it is pre-tax revenue (tax stays as issued), so the margin
+  // report scales each line by (Σ line nets − lateDiscount) / Σ line nets.
+  lateDiscount     Decimal @default(0) @db.Decimal(16, 2)
+  lateDiscountBase Decimal @default(0) @db.Decimal(16, 2)
+
   date        DateTime  @default(now())
   dueDate     DateTime?
   validatedAt DateTime?
@@ -227,6 +239,7 @@ model Invoice {
   lines       InvoiceLine[]
   delivery    Delivery?
   allocations PaymentAllocation[]
+  discounts   InvoiceDiscount[] // SALE invoices only — see InvoiceDiscount
   landedCosts LandedCost[] // PURCHASE only — freight/customs/clearing on this shipment
 
   createdAt DateTime @default(now())
@@ -418,6 +431,40 @@ model ReceiptLine {
 // across the invoices it settles. Each row also drives a SETTLEMENT CreditEntry
 // that pays that invoice's receivable down. Enables partial pay and
 // one-payment-many-invoices without a Payment header of its own.
+// A discount given AFTER a sale invoice was issued (#21): the customer was
+// billed 1000 and is let off 50 when they come to pay. The invoice keeps its
+// total and its paper; this row, and the DISCOUNT entry it posts on the credit
+// ledger, are what take the 50 off what they owe. Never deleted: undoing one
+// stamps `cancelledAt` and posts the reversing entry, so the statement shows
+// both.
+model InvoiceDiscount {
+  id        String  @id @default(cuid())
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  // In the invoice's currency, and in base at the INVOICE's rate — no cash
+  // moved, so there is no rate of the day and no exchange gain or loss.
+  amount     Decimal  @db.Decimal(16, 2)
+  amountBase Decimal  @db.Decimal(16, 2)
+  // The percentage of the invoice total, when it was entered as one.
+  pct        Decimal? @db.Decimal(9, 6)
+
+  date   DateTime
+  note   String?
+  userId String?
+
+  // The ledger rows: the one that took it off, and the one that put it back.
+  creditEntryId   String  @unique
+  reversalEntryId String? @unique
+
+  cancelledAt DateTime?
+  cancelledBy String?
+
+  createdAt DateTime @default(now())
+
+  @@index([invoiceId])
+}
+
 model PaymentAllocation {
   id        String  @id @default(cuid())
   invoiceId String
