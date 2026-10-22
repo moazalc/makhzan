@@ -1632,7 +1632,23 @@ export async function getInvoiceForPrint(id: string) {
     }),
     prisma.organization.findUnique({ where: { id: "org" } }),
   ]);
-  return invoice ? { invoice, org } : null;
+  if (!invoice) return null;
+  // The product code is a print column. Resolved rather than joined, the same
+  // loose-snapshot discipline the order and stock documents follow.
+  const labels = await resolveLabels(
+    invoice.lines.map((l) => l.productId).filter((v): v is string => Boolean(v)),
+    [],
+  );
+  return {
+    invoice: {
+      ...invoice,
+      lines: invoice.lines.map((l) => ({
+        ...l,
+        productRef: l.productId ? (labels.product.get(l.productId)?.ref ?? null) : null,
+      })),
+    },
+    org,
+  };
 }
 
 // ===========================================================================

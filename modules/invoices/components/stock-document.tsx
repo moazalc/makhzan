@@ -3,9 +3,11 @@ import {
   DocumentMetaTable,
   DocumentNote,
   DocumentSheet,
+  DocumentTerms,
   PartyBlock,
   type DocumentOrg,
 } from "@/components/document/document-sheet";
+import { defaultPrint, type DocumentPrint } from "@/lib/print/config";
 import { SignatureBlock } from "@/components/document/signature-block";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
@@ -31,15 +33,24 @@ export function StockDocument({
   locale,
   calendar,
   dict,
+  print,
 }: {
   doc: PrintableStockDoc;
   org: DocumentOrg | null;
   locale: Locale;
   calendar: Calendar;
   dict: Dictionary;
+  print?: DocumentPrint;
 }) {
   const t = dict.invoices.stockDoc;
   const isReceipt = doc.kind === "RECEIPT";
+  const { view, terms, stamp } = print ?? defaultPrint(isReceipt ? "receipt" : "delivery");
+  const showIdx = view.col("idx");
+  const showCode = view.col("code");
+  const showWarehouse = view.col("warehouse");
+  const showQty = view.col("qty");
+  // The total row spans everything before the quantity column.
+  const leadCols = 1 + Number(showIdx) + Number(showCode) + Number(showWarehouse);
   const date = (d: Date | null) =>
     d
       ? formatDate(d, { locale, calendar })
@@ -47,7 +58,7 @@ export function StockDocument({
   const totalQty = doc.lines.reduce((s, l) => s + Number(l.quantity), 0);
 
   return (
-    <DocumentSheet>
+    <DocumentSheet flow size={view.paper} stamp={stamp}>
       <DocumentHeader
         org={org}
         title={isReceipt ? t.titleReceipt : t.titleDelivery}
@@ -78,44 +89,55 @@ export function StockDocument({
       <table className="doc-table">
         <thead>
           <tr>
-            <th className="w-[26mm]">{t.cols.code}</th>
+            {showIdx && <th className="num w-[8mm]">{dict.printing.cols.idx}</th>}
+            {showCode && <th className="w-[26mm]">{t.cols.code}</th>}
             <th>{t.cols.description}</th>
-            <th className="w-[34mm]">{t.cols.warehouse}</th>
-            <th className="num w-[20mm]">{t.cols.qty}</th>
+            {showWarehouse && <th className="w-[34mm]">{t.cols.warehouse}</th>}
+            {showQty && <th className="num w-[20mm]">{t.cols.qty}</th>}
           </tr>
         </thead>
         <tbody>
-          {doc.lines.map((l) => (
+          {doc.lines.map((l, index) => (
             <tr key={l.id}>
-              <td className="doc-code">{l.productRef}</td>
+              {showIdx && <td className="num text-neutral-500">{index + 1}</td>}
+              {showCode && <td className="doc-code">{l.productRef}</td>}
               <td>
                 <bdi>{l.description}</bdi>
               </td>
-              <td>
-                <bdi>{l.warehouse}</bdi>
-              </td>
-              <td className="num">{Number(l.quantity)}</td>
+              {showWarehouse && (
+                <td>
+                  <bdi>{l.warehouse}</bdi>
+                </td>
+              )}
+              {showQty && <td className="num">{Number(l.quantity)}</td>}
             </tr>
           ))}
           {/* The total is the last row of the BODY, not a `<tfoot>`: a browser
               repeats a tfoot on every page, and "total quantity" printed at the
               foot of page 1 of a 3-page delivery note states something untrue.
               Same rule the statement follows. */}
-          <tr className="doc-total-row">
-            <td colSpan={3}>{t.totalQty}</td>
-            <td className="num">{totalQty}</td>
-          </tr>
+          {showQty && (
+            <tr className="doc-total-row">
+              <td colSpan={leadCols}>{t.totalQty}</td>
+              <td className="num">{totalQty}</td>
+            </tr>
+          )}
         </tbody>
       </table>
 
-      {doc.note && <DocumentNote label={t.notes}>{doc.note}</DocumentNote>}
+      {view.notes && doc.note && <DocumentNote label={t.notes}>{doc.note}</DocumentNote>}
+      {/* Terms are offered on the delivery note only; a receipt reads them as on. */}
+      {!isReceipt && view.terms && <DocumentTerms label={dict.printing.terms} text={terms} />}
 
       {/* ── Signature ──────────────────────────────────────────────── */}
-      <SignatureBlock
-        org={org}
-        labels={[t.receivedBy, t.signature, t.date]}
-        stampLabel={t.stamp}
-      />
+      {view.signature && (
+        <SignatureBlock
+          org={org}
+          compact={view.paper === "A5"}
+          labels={[t.receivedBy, t.signature, t.date]}
+          stampLabel={t.stamp}
+        />
+      )}
 
       <DocumentFooter org={org} />
     </DocumentSheet>

@@ -61,6 +61,8 @@ export type AppSettingsMinAggregateOutputType = {
   defaultRetailMarginPct: runtime.Decimal | null
   invoiceFooterAr: string | null
   invoiceFooterEn: string | null
+  documentFooterAr: string | null
+  documentFooterEn: string | null
   showTaxColumn: boolean | null
   documentPaperSize: string | null
   allowNegativeStock: boolean | null
@@ -93,6 +95,8 @@ export type AppSettingsMaxAggregateOutputType = {
   defaultRetailMarginPct: runtime.Decimal | null
   invoiceFooterAr: string | null
   invoiceFooterEn: string | null
+  documentFooterAr: string | null
+  documentFooterEn: string | null
   showTaxColumn: boolean | null
   documentPaperSize: string | null
   allowNegativeStock: boolean | null
@@ -125,6 +129,8 @@ export type AppSettingsCountAggregateOutputType = {
   defaultRetailMarginPct: number
   invoiceFooterAr: number
   invoiceFooterEn: number
+  documentFooterAr: number
+  documentFooterEn: number
   showTaxColumn: number
   documentPaperSize: number
   allowNegativeStock: number
@@ -183,6 +189,8 @@ export type AppSettingsMinAggregateInputType = {
   defaultRetailMarginPct?: true
   invoiceFooterAr?: true
   invoiceFooterEn?: true
+  documentFooterAr?: true
+  documentFooterEn?: true
   showTaxColumn?: true
   documentPaperSize?: true
   allowNegativeStock?: true
@@ -215,6 +223,8 @@ export type AppSettingsMaxAggregateInputType = {
   defaultRetailMarginPct?: true
   invoiceFooterAr?: true
   invoiceFooterEn?: true
+  documentFooterAr?: true
+  documentFooterEn?: true
   showTaxColumn?: true
   documentPaperSize?: true
   allowNegativeStock?: true
@@ -247,6 +257,8 @@ export type AppSettingsCountAggregateInputType = {
   defaultRetailMarginPct?: true
   invoiceFooterAr?: true
   invoiceFooterEn?: true
+  documentFooterAr?: true
+  documentFooterEn?: true
   showTaxColumn?: true
   documentPaperSize?: true
   allowNegativeStock?: true
@@ -366,6 +378,8 @@ export type AppSettingsGroupByOutputType = {
   defaultRetailMarginPct: runtime.Decimal
   invoiceFooterAr: string | null
   invoiceFooterEn: string | null
+  documentFooterAr: string | null
+  documentFooterEn: string | null
   showTaxColumn: boolean
   documentPaperSize: string
   allowNegativeStock: boolean
@@ -421,6 +435,8 @@ export type AppSettingsWhereInput = {
   defaultRetailMarginPct?: Prisma.DecimalFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   invoiceFooterAr?: Prisma.StringNullableFilter<"AppSettings"> | string | null
   invoiceFooterEn?: Prisma.StringNullableFilter<"AppSettings"> | string | null
+  documentFooterAr?: Prisma.StringNullableFilter<"AppSettings"> | string | null
+  documentFooterEn?: Prisma.StringNullableFilter<"AppSettings"> | string | null
   showTaxColumn?: Prisma.BoolFilter<"AppSettings"> | boolean
   documentPaperSize?: Prisma.StringFilter<"AppSettings"> | string
   allowNegativeStock?: Prisma.BoolFilter<"AppSettings"> | boolean
@@ -453,6 +469,8 @@ export type AppSettingsOrderByWithRelationInput = {
   defaultRetailMarginPct?: Prisma.SortOrder
   invoiceFooterAr?: Prisma.SortOrderInput | Prisma.SortOrder
   invoiceFooterEn?: Prisma.SortOrderInput | Prisma.SortOrder
+  documentFooterAr?: Prisma.SortOrderInput | Prisma.SortOrder
+  documentFooterEn?: Prisma.SortOrderInput | Prisma.SortOrder
   showTaxColumn?: Prisma.SortOrder
   documentPaperSize?: Prisma.SortOrder
   allowNegativeStock?: Prisma.SortOrder
@@ -488,6 +506,8 @@ export type AppSettingsWhereUniqueInput = Prisma.AtLeast<{
   defaultRetailMarginPct?: Prisma.DecimalFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   invoiceFooterAr?: Prisma.StringNullableFilter<"AppSettings"> | string | null
   invoiceFooterEn?: Prisma.StringNullableFilter<"AppSettings"> | string | null
+  documentFooterAr?: Prisma.StringNullableFilter<"AppSettings"> | string | null
+  documentFooterEn?: Prisma.StringNullableFilter<"AppSettings"> | string | null
   showTaxColumn?: Prisma.BoolFilter<"AppSettings"> | boolean
   documentPaperSize?: Prisma.StringFilter<"AppSettings"> | string
   allowNegativeStock?: Prisma.BoolFilter<"AppSettings"> | boolean
@@ -520,6 +540,8 @@ export type AppSettingsOrderByWithAggregationInput = {
   defaultRetailMarginPct?: Prisma.SortOrder
   invoiceFooterAr?: Prisma.SortOrderInput | Prisma.SortOrder
   invoiceFooterEn?: Prisma.SortOrderInput | Prisma.SortOrder
+  documentFooterAr?: Prisma.SortOrderInput | Prisma.SortOrder
+  documentFooterEn?: Prisma.SortOrderInput | Prisma.SortOrder
   showTaxColumn?: Prisma.SortOrder
   documentPaperSize?: Prisma.SortOrder
   allowNegativeStock?: Prisma.SortOrder
@@ -560,6 +582,8 @@ export type AppSettingsScalarWhereWithAggregatesInput = {
   defaultRetailMarginPct?: Prisma.DecimalWithAggregatesFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   invoiceFooterAr?: Prisma.StringNullableWithAggregatesFilter<"AppSettings"> | string | null
   invoiceFooterEn?: Prisma.StringNullableWithAggregatesFilter<"AppSettings"> | string | null
+  documentFooterAr?: Prisma.StringNullableWithAggregatesFilter<"AppSettings"> | string | null
+  documentFooterEn?: Prisma.StringNullableWithAggregatesFilter<"AppSettings"> | string | null
   showTaxColumn?: Prisma.BoolWithAggregatesFilter<"AppSettings"> | boolean
   documentPaperSize?: Prisma.StringWithAggregatesFilter<"AppSettings"> | string
   allowNegativeStock?: Prisma.BoolWithAggregatesFilter<"AppSettings"> | boolean
@@ -592,6 +616,8 @@ export type AppSettingsCreateInput = {
   defaultRetailMarginPct?: runtime.Decimal | runtime.DecimalJsLike | number | string
   invoiceFooterAr?: string | null
   invoiceFooterEn?: string | null
+  documentFooterAr?: string | null
+  documentFooterEn?: string | null
   showTaxColumn?: boolean
   documentPaperSize?: string
   allowNegativeStock?: boolean
@@ -624,6 +650,8 @@ export type AppSettingsUncheckedCreateInput = {
   defaultRetailMarginPct?: runtime.Decimal | runtime.DecimalJsLike | number | string
   invoiceFooterAr?: string | null
   invoiceFooterEn?: string | null
+  documentFooterAr?: string | null
+  documentFooterEn?: string | null
   showTaxColumn?: boolean
   documentPaperSize?: string
   allowNegativeStock?: boolean
@@ -656,6 +684,8 @@ export type AppSettingsUpdateInput = {
   defaultRetailMarginPct?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   invoiceFooterAr?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   invoiceFooterEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentFooterAr?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentFooterEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   showTaxColumn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   documentPaperSize?: Prisma.StringFieldUpdateOperationsInput | string
   allowNegativeStock?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -688,6 +718,8 @@ export type AppSettingsUncheckedUpdateInput = {
   defaultRetailMarginPct?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   invoiceFooterAr?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   invoiceFooterEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentFooterAr?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentFooterEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   showTaxColumn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   documentPaperSize?: Prisma.StringFieldUpdateOperationsInput | string
   allowNegativeStock?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -720,6 +752,8 @@ export type AppSettingsCreateManyInput = {
   defaultRetailMarginPct?: runtime.Decimal | runtime.DecimalJsLike | number | string
   invoiceFooterAr?: string | null
   invoiceFooterEn?: string | null
+  documentFooterAr?: string | null
+  documentFooterEn?: string | null
   showTaxColumn?: boolean
   documentPaperSize?: string
   allowNegativeStock?: boolean
@@ -752,6 +786,8 @@ export type AppSettingsUpdateManyMutationInput = {
   defaultRetailMarginPct?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   invoiceFooterAr?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   invoiceFooterEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentFooterAr?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentFooterEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   showTaxColumn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   documentPaperSize?: Prisma.StringFieldUpdateOperationsInput | string
   allowNegativeStock?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -784,6 +820,8 @@ export type AppSettingsUncheckedUpdateManyInput = {
   defaultRetailMarginPct?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   invoiceFooterAr?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   invoiceFooterEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentFooterAr?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  documentFooterEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   showTaxColumn?: Prisma.BoolFieldUpdateOperationsInput | boolean
   documentPaperSize?: Prisma.StringFieldUpdateOperationsInput | string
   allowNegativeStock?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -816,6 +854,8 @@ export type AppSettingsCountOrderByAggregateInput = {
   defaultRetailMarginPct?: Prisma.SortOrder
   invoiceFooterAr?: Prisma.SortOrder
   invoiceFooterEn?: Prisma.SortOrder
+  documentFooterAr?: Prisma.SortOrder
+  documentFooterEn?: Prisma.SortOrder
   showTaxColumn?: Prisma.SortOrder
   documentPaperSize?: Prisma.SortOrder
   allowNegativeStock?: Prisma.SortOrder
@@ -860,6 +900,8 @@ export type AppSettingsMaxOrderByAggregateInput = {
   defaultRetailMarginPct?: Prisma.SortOrder
   invoiceFooterAr?: Prisma.SortOrder
   invoiceFooterEn?: Prisma.SortOrder
+  documentFooterAr?: Prisma.SortOrder
+  documentFooterEn?: Prisma.SortOrder
   showTaxColumn?: Prisma.SortOrder
   documentPaperSize?: Prisma.SortOrder
   allowNegativeStock?: Prisma.SortOrder
@@ -892,6 +934,8 @@ export type AppSettingsMinOrderByAggregateInput = {
   defaultRetailMarginPct?: Prisma.SortOrder
   invoiceFooterAr?: Prisma.SortOrder
   invoiceFooterEn?: Prisma.SortOrder
+  documentFooterAr?: Prisma.SortOrder
+  documentFooterEn?: Prisma.SortOrder
   showTaxColumn?: Prisma.SortOrder
   documentPaperSize?: Prisma.SortOrder
   allowNegativeStock?: Prisma.SortOrder
@@ -938,6 +982,8 @@ export type AppSettingsSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   defaultRetailMarginPct?: boolean
   invoiceFooterAr?: boolean
   invoiceFooterEn?: boolean
+  documentFooterAr?: boolean
+  documentFooterEn?: boolean
   showTaxColumn?: boolean
   documentPaperSize?: boolean
   allowNegativeStock?: boolean
@@ -970,6 +1016,8 @@ export type AppSettingsSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   defaultRetailMarginPct?: boolean
   invoiceFooterAr?: boolean
   invoiceFooterEn?: boolean
+  documentFooterAr?: boolean
+  documentFooterEn?: boolean
   showTaxColumn?: boolean
   documentPaperSize?: boolean
   allowNegativeStock?: boolean
@@ -1002,6 +1050,8 @@ export type AppSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   defaultRetailMarginPct?: boolean
   invoiceFooterAr?: boolean
   invoiceFooterEn?: boolean
+  documentFooterAr?: boolean
+  documentFooterEn?: boolean
   showTaxColumn?: boolean
   documentPaperSize?: boolean
   allowNegativeStock?: boolean
@@ -1034,6 +1084,8 @@ export type AppSettingsSelectScalar = {
   defaultRetailMarginPct?: boolean
   invoiceFooterAr?: boolean
   invoiceFooterEn?: boolean
+  documentFooterAr?: boolean
+  documentFooterEn?: boolean
   showTaxColumn?: boolean
   documentPaperSize?: boolean
   allowNegativeStock?: boolean
@@ -1055,7 +1107,7 @@ export type AppSettingsSelectScalar = {
   updatedAt?: boolean
 }
 
-export type AppSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseCurrency" | "fiscalYearStartMonth" | "timezone" | "weekStartDay" | "defaultTaxRate" | "defaultBulkMarginPct" | "defaultRetailMarginPct" | "invoiceFooterAr" | "invoiceFooterEn" | "showTaxColumn" | "documentPaperSize" | "allowNegativeStock" | "allowOverdraft" | "lowStockAlertEnabled" | "overdueInvoiceAlertDays" | "defaultPaymentTermsDays" | "loanDueAlertDays" | "useCompanyBranding" | "defaultLocale" | "defaultTheme" | "defaultCalendar" | "documentCalendar" | "mailEnabled" | "mailFromName" | "mailFromEmail" | "auditRetentionMonths" | "createdAt" | "updatedAt", ExtArgs["result"]["appSettings"]>
+export type AppSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseCurrency" | "fiscalYearStartMonth" | "timezone" | "weekStartDay" | "defaultTaxRate" | "defaultBulkMarginPct" | "defaultRetailMarginPct" | "invoiceFooterAr" | "invoiceFooterEn" | "documentFooterAr" | "documentFooterEn" | "showTaxColumn" | "documentPaperSize" | "allowNegativeStock" | "allowOverdraft" | "lowStockAlertEnabled" | "overdueInvoiceAlertDays" | "defaultPaymentTermsDays" | "loanDueAlertDays" | "useCompanyBranding" | "defaultLocale" | "defaultTheme" | "defaultCalendar" | "documentCalendar" | "mailEnabled" | "mailFromName" | "mailFromEmail" | "auditRetentionMonths" | "createdAt" | "updatedAt", ExtArgs["result"]["appSettings"]>
 
 export type $AppSettingsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "AppSettings"
@@ -1071,6 +1123,8 @@ export type $AppSettingsPayload<ExtArgs extends runtime.Types.Extensions.Interna
     defaultRetailMarginPct: runtime.Decimal
     invoiceFooterAr: string | null
     invoiceFooterEn: string | null
+    documentFooterAr: string | null
+    documentFooterEn: string | null
     showTaxColumn: boolean
     documentPaperSize: string
     allowNegativeStock: boolean
@@ -1523,6 +1577,8 @@ export interface AppSettingsFieldRefs {
   readonly defaultRetailMarginPct: Prisma.FieldRef<"AppSettings", 'Decimal'>
   readonly invoiceFooterAr: Prisma.FieldRef<"AppSettings", 'String'>
   readonly invoiceFooterEn: Prisma.FieldRef<"AppSettings", 'String'>
+  readonly documentFooterAr: Prisma.FieldRef<"AppSettings", 'String'>
+  readonly documentFooterEn: Prisma.FieldRef<"AppSettings", 'String'>
   readonly showTaxColumn: Prisma.FieldRef<"AppSettings", 'Boolean'>
   readonly documentPaperSize: Prisma.FieldRef<"AppSettings", 'String'>
   readonly allowNegativeStock: Prisma.FieldRef<"AppSettings", 'Boolean'>

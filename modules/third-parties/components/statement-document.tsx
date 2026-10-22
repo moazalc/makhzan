@@ -7,6 +7,7 @@ import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { DocumentOrg, DocumentParty } from "@/components/document/document-sheet";
 import type { PartyStatement, StatementBlock, StatementSummary } from "../statement";
+import { defaultPrint, type DocumentPrint, type PrintView } from "@/lib/print/config";
 
 /**
  * The statement of account, on paper (كشف حساب).
@@ -39,6 +40,7 @@ export function StatementDocument({
   locale,
   calendar,
   dict,
+  print = defaultPrint("statement"),
 }: {
   statement: PartyStatement;
   party: DocumentParty & { code: string; displayName: string | null };
@@ -46,6 +48,7 @@ export function StatementDocument({
   locale: Locale;
   calendar: Calendar;
   dict: Dictionary;
+  print?: DocumentPrint;
 }) {
   const t = dict.thirdParties.statement;
   const date = (value: Date) =>
@@ -58,7 +61,7 @@ export function StatementDocument({
 
   return (
     // A statement is the one document here that routinely runs past one sheet.
-    <DocumentSheet flow>
+    <DocumentSheet flow size={print.view.paper} stamp={print.stamp}>
       <DocumentHeader
         org={org}
         title={t.title}
@@ -92,6 +95,7 @@ export function StatementDocument({
             key={`${block.currency}-${block.direction}`}
             block={block}
             showOpening={bounded}
+            view={print.view}
             locale={locale}
             calendar={calendar}
             t={t}
@@ -122,18 +126,30 @@ export function StatementDocument({
 function BlockTable({
   block,
   showOpening,
+  view,
   locale,
   calendar,
   t,
 }: {
   block: StatementBlock;
   showOpening: boolean;
+  view: PrintView;
   locale: Locale;
   calendar: Calendar;
   t: Dictionary["thirdParties"]["statement"];
 }) {
   const money = (value: Parameters<typeof formatMoney>[0]) =>
     formatMoney(value, block.currency, locale);
+  const show = {
+    date: view.col("date"),
+    ref: view.col("ref"),
+    debit: view.col("debit"),
+    credit: view.col("credit"),
+    balance: view.col("balance"),
+  };
+  // Columns before the money ones — what the totals' label row spans.
+  const leadCols = 1 + Number(show.date) + Number(show.ref);
+  const width = leadCols + Number(show.debit) + Number(show.credit) + Number(show.balance);
 
   return (
     <section className="mb-6">
@@ -151,35 +167,41 @@ function BlockTable({
       <table className="doc-table text-[9pt]">
         <thead>
           <tr>
-            <th className="w-[24mm]">{t.columns.date}</th>
-            <th className="w-[28mm]">{t.columns.ref}</th>
+            {show.date && <th className="w-[24mm]">{t.columns.date}</th>}
+            {show.ref && <th className="w-[28mm]">{t.columns.ref}</th>}
             <th>{t.columns.description}</th>
-            <th className="num w-[24mm]">{t.sideColumns[block.direction].debit}</th>
-            <th className="num w-[24mm]">{t.sideColumns[block.direction].credit}</th>
-            <th className="num w-[30mm]">{t.columns.balance}</th>
+            {show.debit && <th className="num w-[24mm]">{t.sideColumns[block.direction].debit}</th>}
+            {show.credit && <th className="num w-[24mm]">{t.sideColumns[block.direction].credit}</th>}
+            {show.balance && <th className="num w-[30mm]">{t.columns.balance}</th>}
           </tr>
         </thead>
         <tbody>
           {block.lines.length === 0 ? (
             <tr>
-              <td colSpan={6} className="py-3 text-center text-neutral-500">
+              <td colSpan={width} className="py-3 text-center text-neutral-500">
                 {t.noMovement}
               </td>
             </tr>
           ) : (
             block.lines.map((line) => (
               <tr key={line.id}>
-                <td className="whitespace-nowrap">
-                  {formatDate(line.valueDate, { locale, calendar })}
-                </td>
+                {show.date && (
+                  <td className="whitespace-nowrap">
+                    {formatDate(line.valueDate, { locale, calendar })}
+                  </td>
+                )}
                 {/* No link on paper — the ref is the whole point, printed plain. */}
-                <td className="doc-code">{line.ref ?? "—"}</td>
+                {show.ref && <td className="doc-code">{line.ref ?? "—"}</td>}
                 <td>
                   <bdi>{line.description || t.entryType[line.type]}</bdi>
                 </td>
-                <td className="num">{line.debit ? formatNumber(line.debit, locale) : ""}</td>
-                <td className="num">{line.credit ? formatNumber(line.credit, locale) : ""}</td>
-                <td className="num">{money(line.balance)}</td>
+                {show.debit && (
+                  <td className="num">{line.debit ? formatNumber(line.debit, locale) : ""}</td>
+                )}
+                {show.credit && (
+                  <td className="num">{line.credit ? formatNumber(line.credit, locale) : ""}</td>
+                )}
+                {show.balance && <td className="num">{money(line.balance)}</td>}
               </tr>
             ))
           )}
@@ -190,16 +212,20 @@ function BlockTable({
               once, at the end, still inside the table and still aligned to its
               columns. They reconcile by construction: closing = opening + every
               delta above. */}
+          {(show.debit || show.credit) && (
+            <tr className="doc-total-row">
+              <td colSpan={leadCols} className="font-normal text-neutral-600">
+                {t.totals}
+              </td>
+              {show.debit && <td className="num font-normal">{formatNumber(block.totalDebit, locale)}</td>}
+              {show.credit && <td className="num font-normal">{formatNumber(block.totalCredit, locale)}</td>}
+              {show.balance && <td />}
+            </tr>
+          )}
+          {/* The closing balance always prints: it is the statement's answer,
+              whichever columns were chosen. */}
           <tr className="doc-total-row">
-            <td colSpan={3} className="font-normal text-neutral-600">
-              {t.totals}
-            </td>
-            <td className="num font-normal">{formatNumber(block.totalDebit, locale)}</td>
-            <td className="num font-normal">{formatNumber(block.totalCredit, locale)}</td>
-            <td />
-          </tr>
-          <tr className="doc-total-row">
-            <td colSpan={5}>{t.closingBalance}</td>
+            <td colSpan={Math.max(width - 1, 1)}>{t.closingBalance}</td>
             <td className="num">{money(block.closing)}</td>
           </tr>
         </tbody>

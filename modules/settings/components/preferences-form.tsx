@@ -215,6 +215,32 @@ export function PreferencesForm({
             disabled={!canManage}
           />
         </Field>
+        <Field
+          id="documentFooterEn"
+          label={t.fields.documentFooterEn}
+          hint={t.hints.documentFooter}
+          className="sm:col-span-2"
+        >
+          <Input
+            id="documentFooterEn"
+            name="documentFooterEn"
+            defaultValue={initial.documentFooterEn ?? ""}
+            disabled={!canManage}
+          />
+        </Field>
+        <Field
+          id="documentFooterAr"
+          label={t.fields.documentFooterAr}
+          className="sm:col-span-2"
+        >
+          <Input
+            id="documentFooterAr"
+            name="documentFooterAr"
+            dir="rtl"
+            defaultValue={initial.documentFooterAr ?? ""}
+            disabled={!canManage}
+          />
+        </Field>
       </fieldset>
 
       {/* --- Policy. These two flags are the reason this page exists: before

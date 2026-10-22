@@ -25,7 +25,6 @@ Handover for the next session. Written 2026-10-21, at the end of release v1.0.2.
 - Weeks start on a setting (`AppSettings.weekStartDay`), **Sunday** by default.
 - Sales & margin opens by **invoice**. Returns are their own negative rows.
 - "SWIFT" means the bank transfer reference, stored in `AccountTransaction.externalRef`.
-- Print engine layout: to be discussed with the user first.
 
 ## Done: #3, returns redesign
 
@@ -40,6 +39,17 @@ Built on 2026-10-21, on this branch. Spec: `docs/superpowers/specs/2026-10-21-re
 - **Making a return** now needs both `invoices:create` and `invoices:validate`.
 - **Bugs fixed:** the preview ignored the invoice discount, there was no date field, `refundAtCounterAction` was dead code, and the status comment was stale.
 
+## Done: #2, print engine
+
+Built on 2026-10-22, on this branch. Spec: `docs/superpowers/specs/2026-10-22-print-engine-design.md`.
+
+- **Server-made PDFs.** `GET /api/print?u=<print route>` loads the print route in headless Chromium as the requesting user (their cookie is forwarded, so `guardPage` applies) and returns a PDF. Only the print routes listed in `lib/print/config.ts` are allowed.
+- **Every print route is two things** (`components/print/print-route.tsx`): the print screen (options + the PDF as preview), and with `p_render=1` the bare document Chromium prints.
+- **Options:** columns, A4/A5 (A4 landscape on the wide lists), Arabic/English, prices, notes, signature, terms, "Copy" stamp. Remembered per user per document type in `UserPreference.printOptions`.
+- **Settings:** the old unused "document footer" fields are now the **terms**; a new **page footer** line (`AppSettings.documentFooterAr/En`) prints beside the page number. The old paper-size and tax-column settings set the first-print defaults.
+- **Adding a document** (e.g. #17 transfers): one entry in `PRINT_DOCS` in `lib/print/config.ts`, a document component that takes `print`, and a page that wraps it in `PrintRoute`.
+- **Dev:** set `CHROMIUM_PATH` in `.env` (e.g. `/snap/bin/chromium`).
+
 ## Other remaining tasks
 
 ### Invoices & orders
@@ -49,8 +59,7 @@ Built on 2026-10-21, on this branch. Spec: `docs/superpowers/specs/2026-10-21-re
 
 ### Printing
 
-- **#2 Print engine**: a proper engine, and a rethink of every printed document. Discuss the layout with the user first.
-- **#17 Print transfers**: depends on #2.
+- **#17 Print transfers**: the engine is ready (see "Done: #2" above).
 
 ### The user's own two
 
@@ -66,7 +75,8 @@ Built on 2026-10-21, on this branch. Spec: `docs/superpowers/specs/2026-10-21-re
 
 ## After deploying this branch
 
-- Migrations run on deploy. New this round: `20261021092451_settings_week_start_day` and `20261021120521_invoice_credit_opened` (the second one backfills existing returns).
+- Migrations run on deploy. New this round: `20261021092451_settings_week_start_day`, `20261021120521_invoice_credit_opened` (backfills existing returns) and `20261022100000_print_engine`.
+- The Docker image now installs Chromium for printing. The first build after pulling takes longer.
 - Run `pnpm db:fix:product-names` once.
 - The user changes the prod admin password themselves.
 - Restart the dev server after pulling, because the Prisma client changed.

@@ -64,6 +64,7 @@ export type UserPreferenceCountAggregateOutputType = {
   theme: number
   calendar: number
   pageSize: number
+  printOptions: number
   defaultWarehouseId: number
   defaultBankAccountId: number
   emailDigest: number
@@ -111,6 +112,7 @@ export type UserPreferenceCountAggregateInputType = {
   theme?: true
   calendar?: true
   pageSize?: true
+  printOptions?: true
   defaultWarehouseId?: true
   defaultBankAccountId?: true
   emailDigest?: true
@@ -211,6 +213,7 @@ export type UserPreferenceGroupByOutputType = {
   theme: string | null
   calendar: string | null
   pageSize: number | null
+  printOptions: runtime.JsonValue | null
   defaultWarehouseId: string | null
   defaultBankAccountId: string | null
   emailDigest: string
@@ -247,6 +250,7 @@ export type UserPreferenceWhereInput = {
   theme?: Prisma.StringNullableFilter<"UserPreference"> | string | null
   calendar?: Prisma.StringNullableFilter<"UserPreference"> | string | null
   pageSize?: Prisma.IntNullableFilter<"UserPreference"> | number | null
+  printOptions?: Prisma.JsonNullableFilter<"UserPreference">
   defaultWarehouseId?: Prisma.StringNullableFilter<"UserPreference"> | string | null
   defaultBankAccountId?: Prisma.StringNullableFilter<"UserPreference"> | string | null
   emailDigest?: Prisma.StringFilter<"UserPreference"> | string
@@ -261,6 +265,7 @@ export type UserPreferenceOrderByWithRelationInput = {
   theme?: Prisma.SortOrderInput | Prisma.SortOrder
   calendar?: Prisma.SortOrderInput | Prisma.SortOrder
   pageSize?: Prisma.SortOrderInput | Prisma.SortOrder
+  printOptions?: Prisma.SortOrderInput | Prisma.SortOrder
   defaultWarehouseId?: Prisma.SortOrderInput | Prisma.SortOrder
   defaultBankAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
   emailDigest?: Prisma.SortOrder
@@ -278,6 +283,7 @@ export type UserPreferenceWhereUniqueInput = Prisma.AtLeast<{
   theme?: Prisma.StringNullableFilter<"UserPreference"> | string | null
   calendar?: Prisma.StringNullableFilter<"UserPreference"> | string | null
   pageSize?: Prisma.IntNullableFilter<"UserPreference"> | number | null
+  printOptions?: Prisma.JsonNullableFilter<"UserPreference">
   defaultWarehouseId?: Prisma.StringNullableFilter<"UserPreference"> | string | null
   defaultBankAccountId?: Prisma.StringNullableFilter<"UserPreference"> | string | null
   emailDigest?: Prisma.StringFilter<"UserPreference"> | string
@@ -292,6 +298,7 @@ export type UserPreferenceOrderByWithAggregationInput = {
   theme?: Prisma.SortOrderInput | Prisma.SortOrder
   calendar?: Prisma.SortOrderInput | Prisma.SortOrder
   pageSize?: Prisma.SortOrderInput | Prisma.SortOrder
+  printOptions?: Prisma.SortOrderInput | Prisma.SortOrder
   defaultWarehouseId?: Prisma.SortOrderInput | Prisma.SortOrder
   defaultBankAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
   emailDigest?: Prisma.SortOrder
@@ -313,6 +320,7 @@ export type UserPreferenceScalarWhereWithAggregatesInput = {
   theme?: Prisma.StringNullableWithAggregatesFilter<"UserPreference"> | string | null
   calendar?: Prisma.StringNullableWithAggregatesFilter<"UserPreference"> | string | null
   pageSize?: Prisma.IntNullableWithAggregatesFilter<"UserPreference"> | number | null
+  printOptions?: Prisma.JsonNullableWithAggregatesFilter<"UserPreference">
   defaultWarehouseId?: Prisma.StringNullableWithAggregatesFilter<"UserPreference"> | string | null
   defaultBankAccountId?: Prisma.StringNullableWithAggregatesFilter<"UserPreference"> | string | null
   emailDigest?: Prisma.StringWithAggregatesFilter<"UserPreference"> | string
@@ -325,6 +333,7 @@ export type UserPreferenceCreateInput = {
   theme?: string | null
   calendar?: string | null
   pageSize?: number | null
+  printOptions?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   defaultWarehouseId?: string | null
   defaultBankAccountId?: string | null
   emailDigest?: string
@@ -339,6 +348,7 @@ export type UserPreferenceUncheckedCreateInput = {
   theme?: string | null
   calendar?: string | null
   pageSize?: number | null
+  printOptions?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   defaultWarehouseId?: string | null
   defaultBankAccountId?: string | null
   emailDigest?: string
@@ -351,6 +361,7 @@ export type UserPreferenceUpdateInput = {
   theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   calendar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pageSize?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  printOptions?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   defaultWarehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultBankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailDigest?: Prisma.StringFieldUpdateOperationsInput | string
@@ -365,6 +376,7 @@ export type UserPreferenceUncheckedUpdateInput = {
   theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   calendar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pageSize?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  printOptions?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   defaultWarehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultBankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailDigest?: Prisma.StringFieldUpdateOperationsInput | string
@@ -378,6 +390,7 @@ export type UserPreferenceCreateManyInput = {
   theme?: string | null
   calendar?: string | null
   pageSize?: number | null
+  printOptions?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   defaultWarehouseId?: string | null
   defaultBankAccountId?: string | null
   emailDigest?: string
@@ -390,6 +403,7 @@ export type UserPreferenceUpdateManyMutationInput = {
   theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   calendar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pageSize?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  printOptions?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   defaultWarehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultBankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailDigest?: Prisma.StringFieldUpdateOperationsInput | string
@@ -403,6 +417,7 @@ export type UserPreferenceUncheckedUpdateManyInput = {
   theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   calendar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pageSize?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  printOptions?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   defaultWarehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultBankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailDigest?: Prisma.StringFieldUpdateOperationsInput | string
@@ -421,6 +436,7 @@ export type UserPreferenceCountOrderByAggregateInput = {
   theme?: Prisma.SortOrder
   calendar?: Prisma.SortOrder
   pageSize?: Prisma.SortOrder
+  printOptions?: Prisma.SortOrder
   defaultWarehouseId?: Prisma.SortOrder
   defaultBankAccountId?: Prisma.SortOrder
   emailDigest?: Prisma.SortOrder
@@ -505,6 +521,7 @@ export type UserPreferenceCreateWithoutUserInput = {
   theme?: string | null
   calendar?: string | null
   pageSize?: number | null
+  printOptions?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   defaultWarehouseId?: string | null
   defaultBankAccountId?: string | null
   emailDigest?: string
@@ -517,6 +534,7 @@ export type UserPreferenceUncheckedCreateWithoutUserInput = {
   theme?: string | null
   calendar?: string | null
   pageSize?: number | null
+  printOptions?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   defaultWarehouseId?: string | null
   defaultBankAccountId?: string | null
   emailDigest?: string
@@ -545,6 +563,7 @@ export type UserPreferenceUpdateWithoutUserInput = {
   theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   calendar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pageSize?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  printOptions?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   defaultWarehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultBankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailDigest?: Prisma.StringFieldUpdateOperationsInput | string
@@ -557,6 +576,7 @@ export type UserPreferenceUncheckedUpdateWithoutUserInput = {
   theme?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   calendar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   pageSize?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  printOptions?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   defaultWarehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultBankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   emailDigest?: Prisma.StringFieldUpdateOperationsInput | string
@@ -572,6 +592,7 @@ export type UserPreferenceSelect<ExtArgs extends runtime.Types.Extensions.Intern
   theme?: boolean
   calendar?: boolean
   pageSize?: boolean
+  printOptions?: boolean
   defaultWarehouseId?: boolean
   defaultBankAccountId?: boolean
   emailDigest?: boolean
@@ -586,6 +607,7 @@ export type UserPreferenceSelectCreateManyAndReturn<ExtArgs extends runtime.Type
   theme?: boolean
   calendar?: boolean
   pageSize?: boolean
+  printOptions?: boolean
   defaultWarehouseId?: boolean
   defaultBankAccountId?: boolean
   emailDigest?: boolean
@@ -600,6 +622,7 @@ export type UserPreferenceSelectUpdateManyAndReturn<ExtArgs extends runtime.Type
   theme?: boolean
   calendar?: boolean
   pageSize?: boolean
+  printOptions?: boolean
   defaultWarehouseId?: boolean
   defaultBankAccountId?: boolean
   emailDigest?: boolean
@@ -614,6 +637,7 @@ export type UserPreferenceSelectScalar = {
   theme?: boolean
   calendar?: boolean
   pageSize?: boolean
+  printOptions?: boolean
   defaultWarehouseId?: boolean
   defaultBankAccountId?: boolean
   emailDigest?: boolean
@@ -621,7 +645,7 @@ export type UserPreferenceSelectScalar = {
   updatedAt?: boolean
 }
 
-export type UserPreferenceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"userId" | "locale" | "theme" | "calendar" | "pageSize" | "defaultWarehouseId" | "defaultBankAccountId" | "emailDigest" | "notifyChannels" | "updatedAt", ExtArgs["result"]["userPreference"]>
+export type UserPreferenceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"userId" | "locale" | "theme" | "calendar" | "pageSize" | "printOptions" | "defaultWarehouseId" | "defaultBankAccountId" | "emailDigest" | "notifyChannels" | "updatedAt", ExtArgs["result"]["userPreference"]>
 export type UserPreferenceInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }
@@ -643,6 +667,7 @@ export type $UserPreferencePayload<ExtArgs extends runtime.Types.Extensions.Inte
     theme: string | null
     calendar: string | null
     pageSize: number | null
+    printOptions: runtime.JsonValue | null
     defaultWarehouseId: string | null
     defaultBankAccountId: string | null
     emailDigest: string
@@ -1077,6 +1102,7 @@ export interface UserPreferenceFieldRefs {
   readonly theme: Prisma.FieldRef<"UserPreference", 'String'>
   readonly calendar: Prisma.FieldRef<"UserPreference", 'String'>
   readonly pageSize: Prisma.FieldRef<"UserPreference", 'Int'>
+  readonly printOptions: Prisma.FieldRef<"UserPreference", 'Json'>
   readonly defaultWarehouseId: Prisma.FieldRef<"UserPreference", 'String'>
   readonly defaultBankAccountId: Prisma.FieldRef<"UserPreference", 'String'>
   readonly emailDigest: Prisma.FieldRef<"UserPreference", 'String'>

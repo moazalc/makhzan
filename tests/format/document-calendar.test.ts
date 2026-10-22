@@ -42,11 +42,23 @@ describe("printed documents use the company calendar", () => {
     },
   );
 
+  // A page either resolves the calendar itself or hands its document to
+  // `PrintRoute`, which resolves it once for every document it renders.
   it("every print page that renders a date resolves documentCalendar", () => {
     const missing = pages.filter((path) => {
       const source = readFileSync(path, "utf8");
-      return source.includes("calendar={calendar}") && !source.includes("documentCalendar");
+      return (
+        source.includes("calendar={calendar}") &&
+        !source.includes("documentCalendar") &&
+        !source.includes("<PrintRoute")
+      );
     });
     expect(missing).toEqual([]);
+  });
+
+  it("the shared print route resolves the company calendar, not the viewer's", () => {
+    const source = readFileSync(join(process.cwd(), "components", "print", "print-route.tsx"), "utf8");
+    expect(source).toContain("documentCalendar()");
+    expect(source).not.toContain("getCalendar");
   });
 });

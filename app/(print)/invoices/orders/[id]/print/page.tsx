@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
-import { DocumentToolbar } from "@/components/document/document-toolbar";
-import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getLocale } from "@/lib/i18n/locale";
-import { documentCalendar } from "@/lib/preferences";
 import { guardPage } from "@/lib/rbac/guard";
 import { OrderDocument } from "@/modules/invoices/components/order-document";
 import { getPrintableOrder } from "@/modules/invoices/queries";
+import { PrintRoute } from "@/components/print/print-route";
+import { invoiceColumns } from "@/modules/invoices/components/print-columns";
+
+type Query = Record<string, string | string[] | undefined>;
 
 /**
  * The printable order — one route for both directions, because the paper is the
@@ -18,32 +18,40 @@ import { getPrintableOrder } from "@/modules/invoices/queries";
  * route reads it from there. Mirroring the app's URL tree here would mean two
  * routes rendering the same component and a second place to forget.
  */
-export default async function OrderPrintPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function OrderPrintPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Query>;
+}) {
   await guardPage("invoices:read");
   const { id } = await params;
   const data = await getPrintableOrder(id);
   if (!data) notFound();
-
-  const locale = await getLocale();
-
-  const calendar = await documentCalendar();
-  const dict = await getDictionary(locale);
   const isPurchase = data.direction === "PURCHASE";
 
   return (
-    <>
-      <DocumentToolbar
-        backHref={isPurchase ? `/invoices/purchases/orders/${id}` : `/invoices/orders/${id}`}
-        labels={{ back: dict.invoices.print.back, print: dict.invoices.print.print }}
-      />
-      <OrderDocument
-        doc={data.doc}
-        org={data.org}
-        isPurchase={isPurchase}
-        locale={locale}
-        calendar={calendar}
-        dict={dict}
-      />
-    </>
+    <PrintRoute
+      type="order"
+      searchParams={await searchParams}
+      backHref={isPurchase ? `/invoices/purchases/orders/${id}` : `/invoices/orders/${id}`}
+      heading={(dict) =>
+        `${isPurchase ? dict.invoices.orderDoc.titlePurchase : dict.invoices.orderDoc.titleSale} ${data.doc.ref}`
+      }
+      fileName={data.doc.ref}
+      available={invoiceColumns(data.doc.lines)}
+      render={({ view, locale, calendar, dict, terms, stamp }) => (
+        <OrderDocument
+          doc={data.doc}
+          org={data.org}
+          isPurchase={isPurchase}
+          locale={locale}
+          calendar={calendar}
+          dict={dict}
+          print={{ view, terms, stamp }}
+        />
+      )}
+    />
   );
 }

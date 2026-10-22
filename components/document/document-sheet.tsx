@@ -94,10 +94,16 @@ export type SheetSize = keyof typeof SHEET_SIZES;
 export function DocumentSheet({
   size = "A4",
   flow,
+  stamp,
   children,
 }: {
   size?: SheetSize;
   flow?: boolean;
+  /**
+   * The print screen's "Copy" stamp, already in the document's language. Fixed
+   * on paper, so Chromium repeats it on every page of a long document.
+   */
+  stamp?: string | null;
   children: React.ReactNode;
 }) {
   const paper = SHEET_SIZES[size];
@@ -115,9 +121,14 @@ export function DocumentSheet({
         }
       `}</style>
       <article
-        className={`doc-sheet${flow ? " doc-sheet-flow" : ""} mx-auto flex flex-col bg-white text-[10pt] leading-relaxed text-black`}
+        className={`doc-sheet${flow ? " doc-sheet-flow" : ""}${size === "A5" ? " doc-a5" : ""} relative mx-auto flex flex-col bg-white text-[10pt] leading-relaxed text-black`}
         style={{ padding: paper.pad }}
       >
+        {stamp && (
+          <div className="doc-copy-stamp" aria-hidden="true">
+            {stamp}
+          </div>
+        )}
         {children}
       </article>
     </>
@@ -250,4 +261,14 @@ export function DocumentNote({ label, children }: { label: string; children: Rea
       </p>
     </section>
   );
+}
+
+/**
+ * The company's terms (Settings → Preferences), printed once at the end of the
+ * documents that carry them. The document decides whether it offers terms; the
+ * print screen decides whether this print shows them.
+ */
+export function DocumentTerms({ label, text }: { label: string; text: string | null | undefined }) {
+  if (!text?.trim()) return null;
+  return <DocumentNote label={label}>{text.trim()}</DocumentNote>;
 }

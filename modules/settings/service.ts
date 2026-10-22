@@ -46,6 +46,8 @@ export type AppSettingsView = {
   defaultRetailMarginPct: string;
   invoiceFooterAr: string | null;
   invoiceFooterEn: string | null;
+  documentFooterAr: string | null;
+  documentFooterEn: string | null;
   showTaxColumn: boolean;
   documentPaperSize: string;
   allowNegativeStock: boolean;
@@ -80,6 +82,8 @@ export const DEFAULT_SETTINGS: AppSettingsView = {
   defaultRetailMarginPct: "0",
   invoiceFooterAr: null,
   invoiceFooterEn: null,
+  documentFooterAr: null,
+  documentFooterEn: null,
   showTaxColumn: true,
   documentPaperSize: "A4",
   allowNegativeStock: false,
@@ -127,6 +131,8 @@ export const getSettings = cache(async (): Promise<AppSettingsView> => {
     defaultRetailMarginPct: decimalToString(row.defaultRetailMarginPct),
     invoiceFooterAr: row.invoiceFooterAr,
     invoiceFooterEn: row.invoiceFooterEn,
+    documentFooterAr: row.documentFooterAr,
+    documentFooterEn: row.documentFooterEn,
     showTaxColumn: row.showTaxColumn,
     documentPaperSize: row.documentPaperSize,
     allowNegativeStock: row.allowNegativeStock,
@@ -184,6 +190,8 @@ function toData(input: SettingsInput) {
     defaultRetailMarginPct: new Prisma.Decimal(input.defaultRetailMarginPct),
     invoiceFooterAr: input.invoiceFooterAr ?? null,
     invoiceFooterEn: input.invoiceFooterEn ?? null,
+    documentFooterAr: input.documentFooterAr ?? null,
+    documentFooterEn: input.documentFooterEn ?? null,
     showTaxColumn: input.showTaxColumn,
     documentPaperSize: input.documentPaperSize,
     allowNegativeStock: input.allowNegativeStock,

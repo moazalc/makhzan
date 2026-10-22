@@ -1,13 +1,13 @@
 import { notFound } from "next/navigation";
-import { DocumentToolbar } from "@/components/document/document-toolbar";
-import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getLocale } from "@/lib/i18n/locale";
-import { documentCalendar } from "@/lib/preferences";
 import { guardPage } from "@/lib/rbac/guard";
+import { getLocale } from "@/lib/i18n/locale";
 import { getReport } from "@/modules/reports/registry";
 import { getPrintableReport } from "@/modules/reports/print-data";
 import { ReportDocument } from "@/components/reports/report-document";
 import { reportQuery } from "@/modules/reports/engine";
+import { PrintRoute } from "@/components/print/print-route";
+
+type Query = Record<string, string | string[] | undefined>;
 
 /**
  * ONE print route for every report, exactly as there is one screen route.
@@ -27,7 +27,7 @@ export default async function ReportPrintPage({
   searchParams,
 }: {
   params: Promise<{ key: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<Query>;
 }) {
   const { key } = await params;
   const report = getReport(key);
@@ -39,22 +39,27 @@ export default async function ReportPrintPage({
   const printable = await getPrintableReport(key, raw);
   if (!printable) notFound();
 
-  const locale = await getLocale();
-
-  const calendar = await documentCalendar();
-  const dict = await getDictionary(locale);
-
   // Back to the report the print was launched from, parameters and all — not
   // to the hub, which is not where the reader was.
   const query = reportQuery(report, printable.params).toString();
+  const uiLocale = await getLocale();
 
   return (
-    <>
-      <DocumentToolbar
-        backHref={query ? `/reports/${key}?${query}` : `/reports/${key}`}
-        labels={{ back: dict.invoices.print.back, print: dict.invoices.print.print }}
-      />
-      <ReportDocument printable={printable} locale={locale} calendar={calendar} dict={dict} />
-    </>
+    <PrintRoute
+      type="report"
+      searchParams={raw}
+      backHref={query ? `/reports/${key}?${query}` : `/reports/${key}`}
+      heading={() => report.title[uiLocale]}
+      fileName={key}
+      render={({ view, locale, calendar, dict, stamp }) => (
+        <ReportDocument
+          printable={printable}
+          locale={locale}
+          calendar={calendar}
+          dict={dict}
+          print={{ view, stamp }}
+        />
+      )}
+    />
   );
 }

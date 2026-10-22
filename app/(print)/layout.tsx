@@ -2,10 +2,15 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/rbac/session";
 
 // The chrome-free shell for printable documents. Deliberately outside (app): a
-// document page carries no topbar, sidebar or theme — what's on screen is what
-// comes out of the printer. Auth is still checked here (the service enforces the
-// permission too; this just sends a signed-out user to the login page instead of
-// throwing).
+// document page carries no topbar, sidebar or theme. Auth is still checked here
+// (the service enforces the permission too; this just sends a signed-out user to
+// the login page instead of throwing).
+//
+// Since the print engine (#2) the paper is laid out by the server's headless
+// Chromium (lib/print/pdf.ts), not by whichever browser the reader uses. The
+// print rules below were first measured against Gecko; they are kept because
+// they are right for Chromium too and harmless if someone prints a render page
+// by hand.
 export default async function PrintLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
