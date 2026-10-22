@@ -13,7 +13,7 @@ type DecimalLike = { toString(): string };
  * this document get from its total to what is still open. Two tables cannot be
  * footed together, and a refund with nowhere to appear cannot be checked at all.
  */
-export type SettlementKind = "PAYMENT" | "CREDIT_NOTE" | "REFUND";
+export type SettlementKind = "PAYMENT" | "CREDIT_NOTE" | "REFUND" | "DISCOUNT";
 
 /**
  * One row of the settlement table, already resolved to what the cell renderers
@@ -42,6 +42,8 @@ export type SettlementRow = {
   account: { id: string; name: string; nameEn: string | null } | null;
   /** Return rows only: what happened to the money (see `returnStatus`). */
   status: ReturnStatus | null;
+  /** Late discounts only: the note it was given with. */
+  note?: string | null;
   amount: string;
   amountBase: string;
   exchangeRate: string;
@@ -115,6 +117,15 @@ export type SettlementRefund = {
   account: { id: string; name: string; nameEn: string | null };
 };
 
+/** A live late discount (#21). Undone ones leave the tab; the statement keeps them. */
+export type SettlementDiscount = {
+  id: string;
+  amount: DecimalLike;
+  amountBase: DecimalLike;
+  date: Date;
+  note: string | null;
+};
+
 /** Strips the sign the ledger stores, leaving the figure the table displays. */
 function magnitude(value: DecimalLike) {
   const s = str(value);
@@ -126,11 +137,16 @@ export function settlementRows({
   allocations = [],
   creditNotes = [],
   refunds = [],
+  discounts = [],
+  exchangeRate = "1",
 }: {
   direction: "SALE" | "PURCHASE";
   allocations?: SettlementAllocation[];
   creditNotes?: SettlementCreditNote[];
   refunds?: SettlementRefund[];
+  discounts?: SettlementDiscount[];
+  /** The document's own rate — a discount is booked at it. */
+  exchangeRate?: DecimalLike;
 }): SettlementRow[] {
   const isSale = direction === "SALE";
   const docHref = (id: string) => (isSale ? `/invoices/${id}` : `/invoices/purchases/${id}`);
@@ -189,6 +205,23 @@ export function settlementRows({
       // Off the ledger's own sign, not off the direction: this is the one row
       // type where the stored figure already knows which way the cash went.
       ...cashTone(!str(r.amountDelta).startsWith("-")),
+    })),
+    ...discounts.map((d) => ({
+      id: d.id,
+      kind: "DISCOUNT" as const,
+      date: d.date,
+      ref: null,
+      externalRef: null,
+      href: null,
+      account: null,
+      status: null,
+      note: d.note,
+      amount: str(d.amount),
+      amountBase: str(d.amountBase),
+      exchangeRate: str(exchangeRate),
+      // Money let off, never collected: it costs us, like a return.
+      sign: "−" as const,
+      tone: "destructive" as const,
     })),
   ];
 

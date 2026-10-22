@@ -34,6 +34,7 @@ async function balanceOf(invoiceId: string) {
     select: {
       total: true,
       paidAmount: true,
+      lateDiscount: true,
       creditNotes: { select: { status: true, total: true, refundedAmount: true } },
     },
   });

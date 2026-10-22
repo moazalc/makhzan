@@ -753,6 +753,7 @@ const en = {
         SETTLEMENT: "Settlement",
         ADJUSTMENT: "Adjustment",
         PARTY_SETTLEMENT: "Settlement (party)",
+        DISCOUNT: "Discount",
       },
       toolbar: {
         from: "From",
@@ -792,6 +793,7 @@ const en = {
       lineKind: {
         invoice: "Invoice",
         creditNote: "Return",
+        discount: "Discount",
         payment: "Payment",
         opening: "Opening",
         adjustment: "Adjustment",
@@ -1443,6 +1445,21 @@ const en = {
       selectFromFirst: "Select the source warehouse to see stock.",
       success: "Transfer completed.",
     },
+    // The printed transfer note (#17).
+    transferDoc: {
+      title: "Stock transfer",
+      from: "From warehouse",
+      to: "To warehouse",
+      date: "Date",
+      by: "Made by",
+      taxId: "Tax ID",
+      totalQty: "Total quantity",
+      notes: "Notes",
+      issuedBy: "Handed over by",
+      receivedBy: "Received by",
+      stamp: "Company stamp",
+      print: "Print transfer",
+    },
     actions: {
       open: "Open",
       edit: "Edit",
@@ -1795,6 +1812,7 @@ const en = {
       SETTLEMENT: "Settlement",
       ADJUSTMENT: "Adjustment",
       PARTY_SETTLEMENT: "Settlement (party)",
+      DISCOUNT: "Discount",
     },
     lowBalance: "Low balance",
     empty: "No transactions yet.",
@@ -2311,6 +2329,11 @@ const en = {
       LOAN_HAS_REPAYMENTS: "This loan has repayments and can't be reversed — settle it instead.",
       EXPENSE_NOT_FOUND: "Expense not found.",
       EXPENSE_HAS_PAYMENTS: "This expense has payments and can't be edited or deleted.",
+      OVER_DISCOUNT: "The discount is more than what is still owed on this invoice.",
+      NOT_DISCOUNTABLE: "Only an issued sale invoice with something still owed can take a discount.",
+      DISCOUNT_NOT_FOUND: "That discount no longer exists.",
+      DISCOUNT_ALREADY_UNDONE: "That discount was already undone.",
+      DISCOUNT_USED_BY_RETURN: "A return made after this discount already took its share of it, so it can't be undone.",
       OVER_PAYMENT: "Amount exceeds the remaining balance.",
       EMPLOYEE_NOT_FOUND: "Employee not found.",
       PAYSLIP_NOT_FOUND: "Payslip not found.",
@@ -2358,6 +2381,9 @@ const en = {
       total: "Total",
       paid: "Paid",
       balanceDue: "Balance due",
+      // Late discounts (#21): on the invoice, and a return's share of them.
+      lateDiscount: "Discount given later",
+      lessLateDiscount: "Less its share of the later discount",
       notes: "Notes",
     },
     // The printable stock document — one shape for the delivery note (goods out
@@ -2433,6 +2459,8 @@ const en = {
       },
       total: "Return total",
       docDiscount: "Invoice discount {pct}%",
+      // The invoice's late discounts (#21), given back in proportion.
+      lessLateDiscount: "Less its share of the later discount",
       overCredit: "More than what's left to return on this line.",
       selectWarehouse: "Select a warehouse",
       noStockLine: "No stock",
@@ -2699,6 +2727,7 @@ const en = {
         PAYMENT: "Payment",
         CREDIT_NOTE: "Return",
         REFUND: "Refund",
+        DISCOUNT: "Discount",
       },
       cols: {
         date: "Date",
@@ -2743,6 +2772,9 @@ const en = {
       notDelivered: "Not delivered yet",
       viewDelivery: "Delivery note",
       registerPayment: "Register payment",
+      // Late discounts (#21).
+      lateDiscount: "Discount given later",
+      giveDiscount: "Give discount",
       payments: "Payments",
       // Said under the "Remaining" figure, because a lone `0.00` reads as a
       // missing number rather than as "there is nothing left to collect".
@@ -2801,6 +2833,24 @@ const en = {
       note: "Note",
       submit: "Record payment",
       success: "Payment recorded.",
+      // "They paid 950 of 1000, the other 50 is a discount" (#21).
+      restIsDiscount: "The rest is a discount",
+      restHint: "{amount} comes off what they owe. It lowers this invoice's profit.",
+    },
+    // A discount given after the invoice was issued (#21).
+    lateDiscount: {
+      title: "Give a discount",
+      hint: "Comes off what the customer still owes. The invoice itself stays as it was issued.",
+      field: "Discount",
+      fieldHint: "As an amount, or a percentage of the invoice total.",
+      stillOpen: "Still owed: {amount}",
+      tooLarge: "More than the whole invoice.",
+      date: "Date",
+      submit: "Give discount",
+      success: "Discount given.",
+      undo: "Undo",
+      undoConfirm: "Undo this discount? The customer will owe it again.",
+      undone: "Discount undone.",
     },
     // How far a sale has got, and when it falls due — shared by the order and
     // invoice pages (2026-09-22 redesign).
@@ -2886,6 +2936,11 @@ const en = {
       NO_DELIVERABLE_LINES: "This invoice has no deliverable products.",
       ACCOUNT_NOT_FOUND: "Account not found.",
       CURRENCY_MISMATCH: "The account currency must match the invoice.",
+      OVER_DISCOUNT: "The discount is more than what is still owed on this invoice.",
+      NOT_DISCOUNTABLE: "Only an issued sale invoice with something still owed can take a discount.",
+      DISCOUNT_NOT_FOUND: "That discount no longer exists.",
+      DISCOUNT_ALREADY_UNDONE: "That discount was already undone.",
+      DISCOUNT_USED_BY_RETURN: "A return made after this discount already took its share of it, so it can't be undone.",
       OVER_PAYMENT: "The amount exceeds what's owed.",
       INSUFFICIENT_STOCK: "Not enough stock in that warehouse.",
       INSUFFICIENT_FUNDS: "The account doesn't have enough to cover this.",

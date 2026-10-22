@@ -25,6 +25,7 @@ export async function InvoiceSettlements({
   settled,
   remaining,
   ratesToggle,
+  undoDiscountsOf,
 }: {
   rows: SettlementRow[];
   direction: "SALE" | "PURCHASE";
@@ -42,11 +43,13 @@ export async function InvoiceSettlements({
    * is in a currency where a rate column means anything.
    */
   ratesToggle?: React.ReactNode;
+  /** The invoice whose late discounts the viewer may undo, if they may. */
+  undoDiscountsOf?: string;
 }) {
   const locale = await getLocale();
   const dict = await getDictionary(locale);
   const t = dict.invoices.settlement;
-  const columns = settlementColumns({ direction, currency, baseCurrency, showBase, showRates });
+  const columns = settlementColumns({ direction, currency, baseCurrency, showBase, showRates, undoDiscountsOf });
 
   // The footer's figures belong under the amount column, wherever it has ended
   // up: the rate columns are appended AFTER it, so counting from the left is

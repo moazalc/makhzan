@@ -5,8 +5,8 @@
 // routes (server) and the PDF route all read the same list, and the parser can
 // be tested on its own.
 //
-// Adding a document (stock transfers, #17) is one entry here plus its
-// component: the screen, the parser and the PDF route need nothing else.
+// Adding a document is one entry here plus its component: the screen, the
+// parser and the PDF route need nothing else.
 // ---------------------------------------------------------------------------
 
 export type Paper = "A4" | "A5" | "A4L";
@@ -87,6 +87,21 @@ export const PRINT_DOCS = {
     columns: STOCK_LINE_COLUMNS,
     toggles: ["notes", "signature"],
     paths: [/^\/invoices\/purchases\/receipts\/[^/]+\/print$/],
+  },
+  // Between two of our own warehouses: no party, no money, no terms.
+  transfer: {
+    papers: ["A4", "A5"],
+    columns: [
+      { key: "idx" },
+      { key: "code" },
+      { key: "description", locked: true },
+      { key: "alternativeNumber" },
+      { key: "oemNumber" },
+      { key: "manufacturer" },
+      { key: "qty" },
+    ],
+    toggles: ["notes", "signature"],
+    paths: [/^\/products\/warehouses\/transfers\/[^/]+\/print$/],
   },
   // The voucher's signatures ARE the document; they are not a switch.
   voucher: {

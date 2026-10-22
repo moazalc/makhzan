@@ -94,8 +94,8 @@ export function CountSheetDocument({
               <td>
                 <bdi>{row.label}</bdi>
               </td>
-              {c("alternativeNumber") && <td className="doc-code">{row.alternativeNumber ?? "—"}</td>}
-              {c("oemNumber") && <td className="doc-code">{row.oemNumber ?? "—"}</td>}
+              {c("alternativeNumber") && <td className="doc-code"><bdi dir="ltr">{row.alternativeNumber ?? "—"}</bdi></td>}
+              {c("oemNumber") && <td className="doc-code"><bdi dir="ltr">{row.oemNumber ?? "—"}</bdi></td>}
               {c("manufacturer") && (
                 <td className="text-neutral-600">
                   <bdi>{brandOf(row, locale)}</bdi>
@@ -185,8 +185,8 @@ export function ReorderReportDocument({
                 <td>
                   <bdi>{row.label}</bdi>
                 </td>
-                {c("alternativeNumber") && <td className="doc-code">{row.alternativeNumber ?? "—"}</td>}
-                {c("oemNumber") && <td className="doc-code">{row.oemNumber ?? "—"}</td>}
+                {c("alternativeNumber") && <td className="doc-code"><bdi dir="ltr">{row.alternativeNumber ?? "—"}</bdi></td>}
+                {c("oemNumber") && <td className="doc-code"><bdi dir="ltr">{row.oemNumber ?? "—"}</bdi></td>}
                 {c("manufacturer") && (
                   <td className="text-neutral-600">
                     <bdi>{brandOf(row, locale)}</bdi>

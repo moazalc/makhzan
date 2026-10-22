@@ -132,6 +132,17 @@ export function movementColumns({
       id: "reason",
       header: header("reason"),
       cell: (row, { locale }) => {
+        // A transfer's explanation is its printed note.
+        if (row.transfer) {
+          return (
+            <Link
+              href={`/products/warehouses/transfers/${row.transfer.id}/print`}
+              className="font-mono text-xs hover:underline"
+            >
+              {row.transfer.ref}
+            </Link>
+          );
+        }
         const coded = row.reasonCode
           ? (locale === "ar" ? ar : en).warehouses.adjust.reasons[row.reasonCode]
           : null;
@@ -146,6 +157,7 @@ export function movementColumns({
       },
       exportValue: (row, { locale }) =>
         [
+          row.transfer?.ref,
           row.reasonCode
             ? (locale === "ar" ? ar : en).warehouses.adjust.reasons[row.reasonCode]
             : null,

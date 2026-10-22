@@ -9,6 +9,7 @@ import ar from "@/lib/i18n/dictionaries/ar";
 import { cn } from "@/lib/utils";
 import { returnTone } from "./status-tone";
 import type { SettlementRow } from "./settlements";
+import { UndoDiscountButton } from "./components/undo-discount-button";
 
 /**
  * The settlement table's columns — date, type, reference, account, amount.
@@ -53,6 +54,7 @@ export function settlementColumns({
   baseCurrency,
   showBase,
   showRates,
+  undoDiscountsOf,
 }: {
   direction: "SALE" | "PURCHASE";
   /** The currency the page is stating its money in right now. */
@@ -60,6 +62,8 @@ export function settlementColumns({
   baseCurrency: string;
   showBase: boolean;
   showRates: boolean;
+  /** The invoice whose late discounts the viewer may undo, if they may. */
+  undoDiscountsOf?: string;
 }): Column<SettlementRow>[] {
   const columns: Column<SettlementRow>[] = [
     {
@@ -90,6 +94,10 @@ export function settlementColumns({
       id: "reference",
       header: { en: cols.en.reference, ar: cols.ar.reference },
       cell: (row) => {
+        // A late discount has no paper of its own; its note says why.
+        if (row.kind === "DISCOUNT") {
+          return row.note ? <span className="text-xs text-muted-foreground">{row.note}</span> : <Dash />;
+        }
         if (!row.ref && !row.externalRef) return <Dash />;
         return (
           <span className="flex flex-wrap items-baseline gap-x-1.5 whitespace-nowrap">
@@ -114,7 +122,7 @@ export function settlementColumns({
         );
       },
       exportValue: (row) =>
-        [row.ref, row.externalRef].filter(Boolean).join(" · ") || null,
+        (row.kind === "DISCOUNT" ? row.note : [row.ref, row.externalRef].filter(Boolean).join(" · ")) || null,
     },
     {
       id: "account",
@@ -176,6 +184,16 @@ export function settlementColumns({
         exportValue: (row) => Number(row.amountBase),
       });
     }
+  }
+
+  if (undoDiscountsOf) {
+    columns.push({
+      id: "undo",
+      header: { en: "", ar: "" },
+      align: "end",
+      cell: (row) =>
+        row.kind === "DISCOUNT" ? <UndoDiscountButton discountId={row.id} invoiceId={undoDiscountsOf} /> : null,
+    });
   }
 
   return columns;

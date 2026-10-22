@@ -16,6 +16,7 @@ import {
   listLowStockProducts,
   getCountSheetForPrint,
   getReorderReportForPrint,
+  getTransferForPrint,
   getWarehouseFigures,
 } from "./service";
 import { getProductPulse } from "./product-pulse";
@@ -108,6 +109,11 @@ export function getLowStockProducts(take?: number) {
 /** The physical count sheet (كشف جرد) — blank quantity column, per warehouse. */
 export function getPrintableCountSheet(warehouseId?: string) {
   return getCountSheetForPrint(warehouseId);
+}
+
+/** One stock transfer as its printed note. */
+export function getPrintableTransfer(id: string) {
+  return getTransferForPrint(id);
 }
 
 /** The low-stock / reorder report, complete rather than the dashboard's top N. */

@@ -99,6 +99,7 @@ export async function getSettleableAmount(params: {
       number: true,
       total: true,
       paidAmount: true,
+      lateDiscount: true,
       // A credit note CANCELS part of an invoice, so an invoice it has paid off
       // holds no debt hostage. Forgetting these was the defect: a party whose
       // only real debt was an opening balance was told that debt was "held by

@@ -17,6 +17,7 @@ import {
 } from "@/modules/invoices/queries";
 import { InvoiceValidateButton } from "@/modules/invoices/components/invoice-validate-button";
 import { PaymentDialog } from "@/modules/invoices/components/payment-dialog";
+import { GiveDiscountDialog } from "@/modules/invoices/components/give-discount-dialog";
 import { CreditNoteValidateDialog } from "@/modules/invoices/components/credit-note-validate-dialog";
 import { ReturnsCard } from "@/modules/invoices/components/returns-card";
 import { RefundCreditNoteDialog } from "@/modules/invoices/components/refund-credit-note-dialog";
@@ -124,6 +125,7 @@ export default async function InvoiceDetailPage({
   const canValidate = can(user, "invoices:validate");
   const canUpdate = can(user, "invoices:update");
   const canDelete = can(user, "invoices:delete");
+  const canDiscount = can(user, "invoices:discount");
 
   const locale = await getLocale();
 
@@ -183,11 +185,13 @@ export default async function InvoiceDetailPage({
         tax: invoice.taxTotalBase,
         total: invoice.totalBase,
         paid: invoice.paidAmountBase,
+        lateDiscount: invoice.lateDiscountBase,
         credited: creditedBase,
         creditRefunded: creditRefundedBase,
         remaining:
           Number(invoice.totalBase) -
           Number(invoice.paidAmountBase) -
+          (isCreditNote ? 0 : Number(invoice.lateDiscountBase)) -
           creditedBase +
           creditRefundedBase,
         refunded: invoice.refundedAmountBase,
@@ -197,6 +201,7 @@ export default async function InvoiceDetailPage({
         tax: invoice.taxTotal,
         total: invoice.total,
         paid: invoice.paidAmount,
+        lateDiscount: invoice.lateDiscount,
         credited,
         creditRefunded,
         remaining,
@@ -260,6 +265,8 @@ export default async function InvoiceDetailPage({
     allocations: invoice.allocations,
     creditNotes: invoice.creditNotes,
     refunds,
+    discounts: isCreditNote ? [] : invoice.discounts,
+    exchangeRate: invoice.exchangeRate,
   });
   // What the tab foots to, taken from the SAME figures the header states rather
   // than re-summed off the rows: a draft or cancelled credit note is listed but
@@ -267,7 +274,10 @@ export default async function InvoiceDetailPage({
   // include it.
   const settledTotal = isCreditNote
     ? Number(headline.refunded)
-    : Number(headline.paid) + Number(headline.credited) - Number(headline.creditRefunded);
+    : Number(headline.paid) +
+      Number(headline.lateDiscount) +
+      Number(headline.credited) -
+      Number(headline.creditRefunded);
   const openTotal = isCreditNote
     ? Number(headline.total) - Number(headline.refunded)
     : Number(headline.remaining);
@@ -377,6 +387,12 @@ export default async function InvoiceDetailPage({
       <span>
         {t.tax} <span className="tabular-nums text-foreground">{stated(headline.tax)}</span>
       </span>
+      {!isCreditNote && Number(invoice.lateDiscount) > 0 && (
+        <span>
+          {t.lateDiscount}{" "}
+          <span className="tabular-nums text-foreground">−{stated(headline.lateDiscount)}</span>
+        </span>
+      )}
       {credited > 0 && (
         <span>
           {dict.invoices.creditNote.credited}{" "}
@@ -579,6 +595,15 @@ export default async function InvoiceDetailPage({
               currency={invoice.currency}
               accounts={payAccounts}
               dailyRates={dailyRates}
+              canDiscount={canDiscount}
+            />
+          )}
+          {canDiscount && payable && (
+            <GiveDiscountDialog
+              invoiceId={invoice.id}
+              total={invoice.total.toString()}
+              remaining={remaining.toString()}
+              currency={invoice.currency}
             />
           )}
           {canUpdate && showRefund && (
@@ -759,6 +784,7 @@ export default async function InvoiceDetailPage({
           showRates={showRates}
           settled={settledTotal}
           remaining={openTotal}
+          undoDiscountsOf={canDiscount && !isCreditNote ? invoice.id : undefined}
           ratesToggle={
             view.crossCurrency && (
               <SettlementRatesToggle

@@ -58,6 +58,9 @@ export const PERMISSIONS = {
   "invoices:update": "Edit orders, deliver goods and register payments",
   "invoices:validate": "Validate invoices (lock and post the receivable)",
   "invoices:delete": "Delete draft orders and invoices",
+  // Its own grant: a late discount lets money owed go uncollected with no
+  // goods coming back, which is not the same trust as taking a payment.
+  "invoices:discount": "Give and undo late discounts on issued invoices",
   "roles:read": "View roles",
   "roles:manage": "Create, edit and delete roles",
   "users:read": "View users",

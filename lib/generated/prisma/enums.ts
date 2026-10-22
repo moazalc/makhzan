@@ -95,7 +95,8 @@ export const CreditEntryType = {
   ACCRUED: 'ACCRUED',
   SETTLEMENT: 'SETTLEMENT',
   ADJUSTMENT: 'ADJUSTMENT',
-  PARTY_SETTLEMENT: 'PARTY_SETTLEMENT'
+  PARTY_SETTLEMENT: 'PARTY_SETTLEMENT',
+  DISCOUNT: 'DISCOUNT'
 } as const
 
 export type CreditEntryType = (typeof CreditEntryType)[keyof typeof CreditEntryType]

@@ -12,6 +12,7 @@ import {
   counterSaleSchema,
   deliveryInputSchema,
   paymentInputSchema,
+  discountInputSchema,
   vendorInvoiceValidateSchema,
   receiptInputSchema,
   returnInputSchema,
@@ -33,6 +34,8 @@ import {
   sellAtCounter,
   deliverInvoice,
   registerPayment,
+  giveDiscount,
+  undoDiscount,
   searchSellableProducts,
   getLastOrderForCustomer,
   getPartyPriceHistory,
@@ -384,7 +387,13 @@ export async function registerPaymentAction(
     date: formData.get("date") ?? "",
     note: formData.get("note") ?? "",
     externalRef: formData.get("externalRef") ?? "",
-    allocations: [{ invoiceId, amount: formData.get("amount") ?? "" }],
+    allocations: [
+      {
+        invoiceId,
+        amount: formData.get("amount") ?? "",
+        discountRest: formData.get("discountRest") === "on",
+      },
+    ],
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 
@@ -401,6 +410,53 @@ export async function registerPaymentAction(
   revalidatePath("/invoices");
   revalidatePath("/banking");
   return { ok: true, posted: cashRows([cashTxnId]) };
+}
+
+// --- Late discounts (#21) ---------------------------------------------------
+
+// The invoice page's "Give discount" dialog. The dialog sends the amount it
+// worked out (from an amount or a percentage of the total) and, when entered as
+// a percentage, that percentage for the record.
+export async function giveDiscountAction(
+  invoiceId: string,
+  _prev: DialogFormState,
+  formData: FormData,
+): Promise<DialogFormState> {
+  const parsed = discountInputSchema.safeParse({
+    invoiceId,
+    amount: formData.get("amount") ?? "",
+    pct: formData.get("pct") ?? "",
+    date: formData.get("date") ?? "",
+    note: formData.get("note") ?? "",
+  });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  try {
+    await giveDiscount(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (error instanceof InvoiceError) return invoiceErrorState(error);
+    if (error instanceof BankError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+  revalidatePath(`/invoices/${invoiceId}`);
+  revalidatePath("/invoices");
+  return { ok: true };
+}
+
+export async function undoDiscountAction(
+  discountId: string,
+  invoiceId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await undoDiscount(discountId);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return { ok: false, error: "FORBIDDEN" };
+    if (error instanceof InvoiceError) return { ok: false, error: error.code };
+    throw error;
+  }
+  revalidatePath(`/invoices/${invoiceId}`);
+  revalidatePath("/invoices");
+  return { ok: true };
 }
 
 // --- Credit notes (إشعار دائن) ----------------------------------------------
@@ -763,7 +819,13 @@ export async function payVendorAction(
     date: formData.get("date") ?? "",
     note: formData.get("note") ?? "",
     externalRef: formData.get("externalRef") ?? "",
-    allocations: [{ invoiceId, amount: formData.get("amount") ?? "" }],
+    allocations: [
+      {
+        invoiceId,
+        amount: formData.get("amount") ?? "",
+        discountRest: formData.get("discountRest") === "on",
+      },
+    ],
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
 

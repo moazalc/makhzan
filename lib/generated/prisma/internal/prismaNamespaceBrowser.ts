@@ -79,6 +79,7 @@ export const ModelName = {
   DeliveryLine: 'DeliveryLine',
   Receipt: 'Receipt',
   ReceiptLine: 'ReceiptLine',
+  InvoiceDiscount: 'InvoiceDiscount',
   PaymentAllocation: 'PaymentAllocation',
   LandedCost: 'LandedCost',
   LandedCostLine: 'LandedCostLine',
@@ -558,6 +559,8 @@ export const InvoiceScalarFieldEnum = {
   refundedAmountBase: 'refundedAmountBase',
   refundedAmount: 'refundedAmount',
   creditOpened: 'creditOpened',
+  lateDiscount: 'lateDiscount',
+  lateDiscountBase: 'lateDiscountBase',
   date: 'date',
   dueDate: 'dueDate',
   validatedAt: 'validatedAt',
@@ -646,6 +649,25 @@ export const ReceiptLineScalarFieldEnum = {
 } as const
 
 export type ReceiptLineScalarFieldEnum = (typeof ReceiptLineScalarFieldEnum)[keyof typeof ReceiptLineScalarFieldEnum]
+
+
+export const InvoiceDiscountScalarFieldEnum = {
+  id: 'id',
+  invoiceId: 'invoiceId',
+  amount: 'amount',
+  amountBase: 'amountBase',
+  pct: 'pct',
+  date: 'date',
+  note: 'note',
+  userId: 'userId',
+  creditEntryId: 'creditEntryId',
+  reversalEntryId: 'reversalEntryId',
+  cancelledAt: 'cancelledAt',
+  cancelledBy: 'cancelledBy',
+  createdAt: 'createdAt'
+} as const
+
+export type InvoiceDiscountScalarFieldEnum = (typeof InvoiceDiscountScalarFieldEnum)[keyof typeof InvoiceDiscountScalarFieldEnum]
 
 
 export const PaymentAllocationScalarFieldEnum = {

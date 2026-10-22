@@ -63,7 +63,7 @@ async function renderWalkIn(accounts: { id: string; name: string; currency: stri
           ]}
           warehouses={[]}
           accounts={accounts}
-          context={{ owed: "0", heldCredit: "0", isWalkIn: true, lineWarehouses: {} }}
+          context={{ owed: "0", heldCredit: "0", isWalkIn: true, lineWarehouses: {}, discountLeft: "0", heldValue: "0" }}
         />
       </I18nProvider>,
     );

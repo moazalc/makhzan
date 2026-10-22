@@ -50,16 +50,27 @@ Built on 2026-10-22, on this branch. Spec: `docs/superpowers/specs/2026-10-22-pr
 - **Adding a document** (e.g. #17 transfers): one entry in `PRINT_DOCS` in `lib/print/config.ts`, a document component that takes `print`, and a page that wraps it in `PrintRoute`.
 - **Dev:** set `CHROMIUM_PATH` in `.env` (e.g. `/snap/bin/chromium`).
 
+## Done: #17, print transfers
+
+Built on 2026-10-22, released as v1.0.3.
+
+- **The transfer note** (إذن تحويل مخزني): `modules/warehouses/components/transfer-document.tsx`, printed at `/products/warehouses/transfers/[id]/print`. It shows both warehouses with their addresses, who made it, the lines with their markings, the total quantity, and signature lines for the person handing over and the person receiving.
+- **Reached from** the transfer's number: in a warehouse's movements, the global movements list and a product's movements, the "T0001" links to it. A transfer still has no screen of its own.
+- **Also fixed:** on Arabic documents, part numbers such as `4-02-DT-0062-N` were reordered by right-to-left text. They now stay left-to-right on every print.
+
+## Done: #21, late discounts
+
+Built on 2026-10-22, released as v1.0.3. Spec: `docs/superpowers/specs/2026-10-22-late-discounts-design.md`. Sales only; supplier discounts were left out on purpose.
+
+- **Two ways in:** "The rest is a discount" when registering a payment, and "Give discount" on the invoice page (amount or % of the total). Needs the new permission `invoices:discount` (the migration grants it to the Administrator role).
+- **Storage:** `InvoiceDiscount` rows, a `DISCOUNT` entry on the credit ledger, and `Invoice.lateDiscount`, which `invoiceRemaining` subtracts. The invoice's total and paper don't change; its reprint shows "Discount given later" and an honest balance due.
+- **Status:** `settledStatus` (in `lib/invoice-remaining.ts`) reads Paid when payments, discounts and returns leave nothing open. Recomputed on payment, discount, undo and return.
+- **Undo:** cancels the row and posts the reversing entry; refused once a later return has taken its share.
+- **Returns after a discount** come back at what was charged (`discountShareOf`): 950 not 1000, 475 for half. The return stores its share in its own `lateDiscount`, out of its subtotal.
+- **Profit:** Sales & margin scales each line by the document's late discount, dated by the invoice.
+- **Not done:** the bulk "collect payment" screen has no "rest is a discount" option yet.
+
 ## Other remaining tasks
-
-### Invoices & orders
-
-- **#21 Discounts at any point** in an invoice's life. This needs a study of the edge cases first.
-  - It is also the root cause of part of #4: users made manual opposite-side entries to fake late discounts.
-
-### Printing
-
-- **#17 Print transfers**: the engine is ready (see "Done: #2" above).
 
 ### The user's own two
 
@@ -75,7 +86,7 @@ Built on 2026-10-22, on this branch. Spec: `docs/superpowers/specs/2026-10-22-pr
 
 ## After deploying this branch
 
-- Migrations run on deploy. New this round: `20261021092451_settings_week_start_day`, `20261021120521_invoice_credit_opened` (backfills existing returns) and `20261022100000_print_engine`.
+- Migrations run on deploy. New this round: `20261021092451_settings_week_start_day`, `20261021120521_invoice_credit_opened` (backfills existing returns) `20261022100000_print_engine` and `20261022131256_late_discounts`.
 - The Docker image now installs Chromium for printing. The first build after pulling takes longer.
 - Run `pnpm db:fix:product-names` once.
 - The user changes the prod admin password themselves.

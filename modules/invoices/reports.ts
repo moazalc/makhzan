@@ -231,13 +231,26 @@ async function runWindow(
         i."id"                                         AS invoice_id,
         ${groupExpr}                                   AS group_id,
         CASE WHEN i."type" = 'CREDIT_NOTE' THEN -1 ELSE 1 END AS sign,
-        il."lineSubtotal" * i."exchangeRate"           AS revenue_gross,
+        -- Late discounts (#21) are pre-tax revenue given up: each line of the
+        -- document keeps its share of what the document took off later — the
+        -- invoice's own discounts, or a return's share of them given back.
+        -- Dated by the DOCUMENT, so profit drops in the invoice's month.
+        il."lineSubtotal" * i."exchangeRate"
+          * CASE
+              WHEN i."lateDiscount" = 0 THEN 1
+              ELSE (nets.total - i."lateDiscount") / NULLIF(nets.total, 0)
+            END                                        AS revenue_gross,
         il."quantity"                                  AS qty,
         il."creditsLineId"                             AS credits_line_id,
         i."returnToStock"                              AS return_to_stock
       FROM "InvoiceLine" il
       JOIN "Invoice" i ON i."id" = il."invoiceId"
       LEFT JOIN "Product" p ON p."id" = il."productId"
+      -- The document's whole line total, unfiltered: a filter on brand or
+      -- product must not change how a late discount is spread.
+      LEFT JOIN LATERAL (
+        SELECT SUM(x."lineSubtotal") AS total FROM "InvoiceLine" x WHERE x."invoiceId" = i."id"
+      ) nets ON i."lateDiscount" <> 0
       WHERE i."direction" = ${direction}::"InvoiceDirection"
         AND i."status" IN ('VALIDATED', 'PARTIALLY_PAID', 'PAID')
         AND i."date" >= ${window.from}
