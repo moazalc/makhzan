@@ -485,7 +485,7 @@ export async function listProductStockLevels(
 
 /** One resolved `sourceType`/`sourceId` pair: where it points and whose it was. */
 export type MovementSource = {
-  /** null when the source has no detail page of its own (transfers). */
+  /** null when the source has no page to open. */
   href: string | null;
   ref: string;
   partyName: string | null;
@@ -596,9 +596,13 @@ export async function resolveMovementSources(
       partyName: n.customer.name,
     });
   }
-  // Transfers have no detail page — the ref still identifies the document.
+  // A transfer has no screen of its own; its paper is the document.
   for (const t of transfers) {
-    bySource.set(`TRANSFER:${t.id}`, { href: null, ref: t.ref, partyName: null });
+    bySource.set(`TRANSFER:${t.id}`, {
+      href: `/products/warehouses/transfers/${t.id}/print`,
+      ref: t.ref,
+      partyName: null,
+    });
   }
 
   const byMovement = new Map<string, MovementSource>();
@@ -662,6 +666,7 @@ export async function listProductsWithStock() {
 const movementInclude = {
   product: { select: { id: true, ref: true, label: true } },
   warehouse: { select: { id: true, ref: true, name: true } },
+  transfer: { select: { id: true, ref: true } },
 } satisfies Prisma.StockMovementInclude;
 
 export type MovementRow = Prisma.StockMovementGetPayload<{
@@ -1031,6 +1036,108 @@ export async function getCountSheetForPrint(warehouseId?: string) {
         onHand: l.quantity.toString(),
       }))
       .sort((a, b) => a.ref.localeCompare(b.ref)),
+  };
+  return { doc, org };
+}
+
+export type PrintableTransferWarehouse = {
+  id: string;
+  ref: string;
+  name: string;
+  nameEn: string | null;
+  addressLine1: string | null;
+  addressLine2: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+};
+
+export type PrintableTransfer = {
+  ref: string;
+  date: Date;
+  note: string | null;
+  from: PrintableTransferWarehouse;
+  to: PrintableTransferWarehouse;
+  /** Who made the transfer, when the user still exists. */
+  by: string | null;
+  lines: ({
+    id: string;
+    ref: string;
+    label: string;
+    quantity: string;
+  } & PrintableProductIds)[];
+};
+
+const transferWarehouseSelect = {
+  id: true,
+  ref: true,
+  name: true,
+  nameEn: true,
+  addressLine1: true,
+  addressLine2: true,
+  city: true,
+  state: true,
+  country: true,
+} as const;
+
+/**
+ * The stock transfer note (إذن تحويل مخزني, #17): the paper that travels with
+ * the goods from one of our warehouses to another and comes back signed.
+ */
+export async function getTransferForPrint(id: string) {
+  await enforce("stock:read");
+  const [transfer, org] = await Promise.all([
+    prisma.stockTransfer.findUnique({
+      where: { id },
+      select: {
+        ref: true,
+        note: true,
+        userId: true,
+        createdAt: true,
+        fromWarehouse: { select: transferWarehouseSelect },
+        toWarehouse: { select: transferWarehouseSelect },
+        lines: {
+          orderBy: { id: "asc" },
+          select: {
+            id: true,
+            quantity: true,
+            product: {
+              select: {
+                ref: true,
+                label: true,
+                alternativeNumber: true,
+                oemNumber: true,
+                manufacturer: { select: { name: true, nameEn: true } },
+              },
+            },
+          },
+        },
+      },
+    }),
+    prisma.organization.findUnique({ where: { id: "org" } }),
+  ]);
+  if (!transfer) return null;
+  const user = transfer.userId
+    ? await prisma.user.findUnique({ where: { id: transfer.userId }, select: { name: true } })
+    : null;
+
+  const doc: PrintableTransfer = {
+    ref: transfer.ref,
+    date: transfer.createdAt,
+    note: transfer.note,
+    from: transfer.fromWarehouse,
+    to: transfer.toWarehouse,
+    by: user?.name ?? null,
+    lines: transfer.lines.map((l) => ({
+      id: l.id,
+      ref: l.product.ref,
+      label: l.product.label,
+      quantity: l.quantity.toString(),
+      alternativeNumber: l.product.alternativeNumber,
+      oemNumber: l.product.oemNumber,
+      manufacturer: l.product.manufacturer?.name ?? null,
+      manufacturerEn: l.product.manufacturer?.nameEn ?? null,
+    })),
   };
   return { doc, org };
 }

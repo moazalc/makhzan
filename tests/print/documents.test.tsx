@@ -4,6 +4,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { defaultOptions, printView, type PrintOptions } from "@/lib/print/config";
 import { InvoiceDocument } from "@/modules/invoices/components/invoice-document";
 import { StockDocument } from "@/modules/invoices/components/stock-document";
+import { TransferDocument } from "@/modules/warehouses/components/transfer-document";
 
 // ---------------------------------------------------------------------------
 // The print screen's choices, as they land on paper. Pure markup: the
@@ -172,5 +173,89 @@ describe("printing a delivery note with options", () => {
     expect(html).not.toContain(">Main<");
     // code + description lead the quantity once # and warehouse are gone.
     expect(html).toContain('colSpan="2"');
+  });
+});
+
+describe("printing a stock transfer", () => {
+  const warehouse = (id: string, name: string, nameEn: string) => ({
+    id,
+    ref: id.toUpperCase(),
+    name,
+    nameEn,
+    addressLine1: null,
+    addressLine2: null,
+    city: "طرابلس",
+    state: null,
+    country: null,
+  });
+  const DOC = {
+    ref: "T0007",
+    date: new Date("2026-10-22T00:00:00Z"),
+    note: "Fragile",
+    from: warehouse("w1", "المخزن الرئيسي", "Main store"),
+    to: warehouse("w2", "فرع السوق", "Market branch"),
+    by: "Ali",
+    lines: [
+      {
+        id: "l1",
+        ref: "P0015",
+        label: "Brake pad set",
+        quantity: "3",
+        alternativeNumber: null,
+        oemNumber: "04465-02220",
+        manufacturer: "تويوتا",
+        manufacturerEn: "Toyota",
+      },
+      {
+        id: "l2",
+        ref: "P0016",
+        label: "Oil filter",
+        quantity: "5",
+        alternativeNumber: null,
+        oemNumber: null,
+        manufacturer: null,
+        manufacturerEn: null,
+      },
+    ],
+  };
+
+  async function transfer(over: Partial<PrintOptions> = {}) {
+    const dict = await getDictionary("en");
+    const opts = { ...defaultOptions("transfer", { lang: "en" }), ...over };
+    return renderToStaticMarkup(
+      <TransferDocument
+        doc={DOC}
+        org={null}
+        locale="en"
+        calendar="gregorian"
+        dict={dict}
+        print={{ view: printView("transfer", opts) }}
+      />,
+    );
+  }
+
+  it("names both warehouses in the document's language, with the lines and their total", async () => {
+    const html = await transfer();
+    expect(html).toContain("Stock transfer");
+    expect(html).toContain("<bdi>Main store</bdi>");
+    expect(html).toContain("<bdi>Market branch</bdi>");
+    // Kept left-to-right, so an Arabic page never reorders its dashed parts.
+    expect(html).toContain(`<bdi dir="ltr">04465-02220</bdi>`);
+    expect(html).toContain("<bdi>Toyota</bdi>");
+    expect(html).toContain("Total quantity");
+    expect(html).toContain(">8<");
+    expect(html).toContain("Handed over by");
+    expect(html).toContain("Fragile");
+    // No line has an alternative number, so the column never prints.
+    expect(html).not.toContain("Alternative no.");
+  });
+
+  it("honours the column, notes and signature switches", async () => {
+    const html = await transfer({ hidden: ["idx", "code"], notes: false, signature: false });
+    expect(html).not.toContain("P0015");
+    expect(html).not.toContain("Fragile");
+    expect(html).not.toContain("Handed over by");
+    // description + OEM + brand lead the quantity.
+    expect(html).toContain('colSpan="3"');
   });
 });

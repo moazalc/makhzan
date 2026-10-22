@@ -1380,6 +1380,21 @@ const ar: Dictionary = {
       selectFromFirst: "اختر المخزن المصدر لعرض المخزون.",
       success: "اكتمل التحويل.",
     },
+    // The printed transfer note (#17).
+    transferDoc: {
+      title: "إذن تحويل مخزني",
+      from: "من مخزن",
+      to: "إلى مخزن",
+      date: "التاريخ",
+      by: "بواسطة",
+      taxId: "الرقم الضريبي",
+      totalQty: "إجمالي الكمية",
+      notes: "ملاحظات",
+      issuedBy: "المُسلِّم",
+      receivedBy: "المستلم",
+      stamp: "ختم الشركة",
+      print: "طباعة التحويل",
+    },
     actions: {
       open: "فتح",
       edit: "تعديل",

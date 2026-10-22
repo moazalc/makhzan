@@ -1443,6 +1443,21 @@ const en = {
       selectFromFirst: "Select the source warehouse to see stock.",
       success: "Transfer completed.",
     },
+    // The printed transfer note (#17).
+    transferDoc: {
+      title: "Stock transfer",
+      from: "From warehouse",
+      to: "To warehouse",
+      date: "Date",
+      by: "Made by",
+      taxId: "Tax ID",
+      totalQty: "Total quantity",
+      notes: "Notes",
+      issuedBy: "Handed over by",
+      receivedBy: "Received by",
+      stamp: "Company stamp",
+      print: "Print transfer",
+    },
     actions: {
       open: "Open",
       edit: "Edit",

@@ -113,8 +113,8 @@ export function StockDocument({
               <td className="doc-desc">
                 <bdi>{l.description}</bdi>
               </td>
-              {showAlt && <td className="doc-code whitespace-nowrap">{l.alternativeNumber ?? "—"}</td>}
-              {showOem && <td className="doc-code whitespace-nowrap">{l.oemNumber ?? "—"}</td>}
+              {showAlt && <td className="doc-code whitespace-nowrap"><bdi dir="ltr">{l.alternativeNumber ?? "—"}</bdi></td>}
+              {showOem && <td className="doc-code whitespace-nowrap"><bdi dir="ltr">{l.oemNumber ?? "—"}</bdi></td>}
               {showBrand && (
                 <td className="text-neutral-600">
                   <bdi>{brandOf(l, locale) ?? "—"}</bdi>

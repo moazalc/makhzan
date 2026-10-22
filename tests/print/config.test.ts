@@ -58,6 +58,8 @@ describe("print options", () => {
     expect(docTypeForPath("/invoices/purchases/abc/print")).toBe("invoice");
     expect(docTypeForPath("/invoices/purchases/receipts/abc/print")).toBe("receipt");
     expect(docTypeForPath("/products/warehouses/count-sheet")).toBe("countSheet");
+    expect(docTypeForPath("/products/warehouses/transfers/abc/print")).toBe("transfer");
+    expect(docTypeForPath("/products/warehouses/transfers/new")).toBeNull();
     expect(docTypeForPath("/settings")).toBeNull();
     expect(docTypeForPath("/invoices/abc/print/../../settings")).toBeNull();
   });

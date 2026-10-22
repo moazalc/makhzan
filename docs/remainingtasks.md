@@ -50,16 +50,20 @@ Built on 2026-10-22, on this branch. Spec: `docs/superpowers/specs/2026-10-22-pr
 - **Adding a document** (e.g. #17 transfers): one entry in `PRINT_DOCS` in `lib/print/config.ts`, a document component that takes `print`, and a page that wraps it in `PrintRoute`.
 - **Dev:** set `CHROMIUM_PATH` in `.env` (e.g. `/snap/bin/chromium`).
 
+## Done: #17, print transfers
+
+Built on 2026-10-22, released as v1.0.3.
+
+- **The transfer note** (إذن تحويل مخزني): `modules/warehouses/components/transfer-document.tsx`, printed at `/products/warehouses/transfers/[id]/print`. It shows both warehouses with their addresses, who made it, the lines with their markings, the total quantity, and signature lines for the person handing over and the person receiving.
+- **Reached from** the transfer's number: in a warehouse's movements, the global movements list and a product's movements, the "T0001" links to it. A transfer still has no screen of its own.
+- **Also fixed:** on Arabic documents, part numbers such as `4-02-DT-0062-N` were reordered by right-to-left text. They now stay left-to-right on every print.
+
 ## Other remaining tasks
 
 ### Invoices & orders
 
 - **#21 Discounts at any point** in an invoice's life. This needs a study of the edge cases first.
   - It is also the root cause of part of #4: users made manual opposite-side entries to fake late discounts.
-
-### Printing
-
-- **#17 Print transfers**: the engine is ready (see "Done: #2" above).
 
 ### The user's own two
 

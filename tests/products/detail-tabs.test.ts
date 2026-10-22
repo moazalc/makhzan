@@ -582,9 +582,9 @@ describe("product detail — Movement tab source resolver", () => {
       ref: "CN-2026-0009",
       partyName: "Ali Trading",
     });
-    // Transfers have no detail page; the ref still names the document.
+    // A transfer has no screen of its own; its ref opens the printed note.
     expect(sources.get(rows[3].id)).toEqual({
-      href: null,
+      href: `/products/warehouses/transfers/${transfer.id}/print`,
       ref: transfer.ref,
       partyName: null,
     });
