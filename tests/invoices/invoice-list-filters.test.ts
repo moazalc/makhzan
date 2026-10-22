@@ -91,3 +91,54 @@ describe("invoice list — new filters and totals", () => {
     expect(totals[0].remaining.toString()).toBe("50"); // B: 100 − 50 returned
   });
 });
+
+describe("returns list — filtering by what happened to the money", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("finds a fully refunded return under REFUNDED, and not under CREDIT", async () => {
+    const { createReturn, getInvoiceCreditables, registerPayment } = await import(
+      "@/modules/invoices/service"
+    );
+    const { getCreditNotes } = await import("@/modules/invoices/queries");
+    const setup = await setupSale({ openingBalance: 1000 });
+
+    // Refunded in full on the spot.
+    const { invoice: a } = await makeValidatedInvoice(setup, [{ quantity: 5, unitPrice: 20 }]);
+    await registerPayment({
+      customerId: setup.customerId,
+      accountId: setup.accountId,
+      allocations: [{ invoiceId: a.id, amount: "100" }],
+    });
+    const [lineA] = await getInvoiceCreditables(a.id);
+    const { note: refunded } = await createReturn({
+      invoiceId: a.id,
+      returnToStock: false,
+      lines: [{ invoiceLineId: lineA!.lineId, quantity: "1" }],
+      refundAccountId: setup.accountId,
+      refundAmount: "20",
+    });
+
+    // Kept as credit.
+    const { invoice: b } = await makeValidatedInvoice(setup, [{ quantity: 5, unitPrice: 20 }]);
+    await registerPayment({
+      customerId: setup.customerId,
+      accountId: setup.accountId,
+      allocations: [{ invoiceId: b.id, amount: "100" }],
+    });
+    const [lineB] = await getInvoiceCreditables(b.id);
+    const { note: kept } = await createReturn({
+      invoiceId: b.id,
+      returnToStock: false,
+      lines: [{ invoiceLineId: lineB!.lineId, quantity: "1" }],
+    });
+
+    const base = { page: 1, pageSize: 50, q: "", sort: null };
+    const ids = async (returnStatus: ("REFUNDED" | "CREDIT")[]) =>
+      (await getCreditNotes({ ...base, returnStatus })).rows.map((r) => r.id);
+    expect(await ids(["REFUNDED"])).toEqual([refunded.id]);
+    expect(await ids(["CREDIT"])).toEqual([kept.id]);
+  });
+});

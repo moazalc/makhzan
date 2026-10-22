@@ -7,6 +7,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { PrintableCountSheet, PrintableReorderReport } from "../service";
+import { defaultPrint, type DocumentPrint } from "@/lib/print/config";
 
 /**
  * The brand as this locale names it, or an em dash. Both reports show it, so
@@ -33,24 +34,26 @@ const brandOf = (
 export function CountSheetDocument({
   doc,
   org,
-  showOnHand,
   locale,
   calendar,
   dict,
+  print = defaultPrint("countSheet"),
 }: {
   doc: PrintableCountSheet;
   org: DocumentOrg | null;
-  showOnHand: boolean;
   locale: Locale;
   calendar: Calendar;
   dict: Dictionary;
+  print?: DocumentPrint;
 }) {
   const t = dict.warehouses.countSheet;
+  const { view } = print;
+  const c = (key: string) => view.col(key);
   const date = (d: Date) =>
     formatDate(d, { locale, calendar });
 
   return (
-    <DocumentSheet flow size="A4L">
+    <DocumentSheet flow size={view.paper} stamp={print.stamp}>
       <DocumentHeader
         org={org}
         title={t.title}
@@ -71,44 +74,50 @@ export function CountSheetDocument({
       <table className="doc-table doc-table-plain">
         <thead>
           <tr>
-            <th className="w-[24mm]">{t.cols.code}</th>
+            {c("code") && <th className="w-[24mm]">{t.cols.code}</th>}
             <th>{t.cols.description}</th>
             {/* The numbers stamped on the box. A counter matching a shelf to a
                 line does it by the part's OWN markings, not by our ref — these
                 are what makes the sheet usable without a screen. */}
-            <th className="w-[24mm]">{t.cols.alternativeNumber}</th>
-            <th className="w-[24mm]">{t.cols.oemNumber}</th>
-            <th className="w-[24mm]">{t.cols.manufacturer}</th>
-            <th className="w-[14mm]">{t.cols.unit}</th>
-            {showOnHand && <th className="num w-[18mm]">{t.cols.system}</th>}
-            <th className="num w-[28mm]">{t.cols.counted}</th>
+            {c("alternativeNumber") && <th className="w-[24mm]">{t.cols.alternativeNumber}</th>}
+            {c("oemNumber") && <th className="w-[24mm]">{t.cols.oemNumber}</th>}
+            {c("manufacturer") && <th className="w-[24mm]">{t.cols.manufacturer}</th>}
+            {c("unit") && <th className="w-[14mm]">{t.cols.unit}</th>}
+            {c("system") && <th className="num w-[18mm]">{t.cols.system}</th>}
+            {c("counted") && <th className="num w-[28mm]">{t.cols.counted}</th>}
           </tr>
         </thead>
         <tbody>
           {doc.rows.map((row) => (
             <tr key={row.id}>
-              <td className="doc-code">{row.ref}</td>
+              {c("code") && <td className="doc-code">{row.ref}</td>}
               <td>
                 <bdi>{row.label}</bdi>
               </td>
-              <td className="doc-code">{row.alternativeNumber ?? "—"}</td>
-              <td className="doc-code">{row.oemNumber ?? "—"}</td>
-              <td className="text-neutral-600">
-                <bdi>{brandOf(row, locale)}</bdi>
-              </td>
-              <td className="text-neutral-600">{row.unit ?? "—"}</td>
-              {showOnHand && <td className="num">{Number(row.onHand)}</td>}
+              {c("alternativeNumber") && <td className="doc-code">{row.alternativeNumber ?? "—"}</td>}
+              {c("oemNumber") && <td className="doc-code">{row.oemNumber ?? "—"}</td>}
+              {c("manufacturer") && (
+                <td className="text-neutral-600">
+                  <bdi>{brandOf(row, locale)}</bdi>
+                </td>
+              )}
+              {c("unit") && <td className="text-neutral-600">{row.unit ?? "—"}</td>}
+              {c("system") && <td className="num">{Number(row.onHand)}</td>}
               {/* The blank box. A bottom rule rather than a full cell border:
                   a grid of boxes prints heavy and wastes toner on every sheet. */}
-              <td className="align-bottom">
-                <div className="h-4 border-b border-neutral-400" />
-              </td>
+              {c("counted") && (
+                <td className="align-bottom">
+                  <div className="h-4 border-b border-neutral-400" />
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
       </table>
 
-      <SignatureBlock org={org} labels={[t.countedBy, t.checkedBy, t.date]} stampLabel={t.stamp} />
+      {view.signature && (
+        <SignatureBlock org={org} labels={[t.countedBy, t.checkedBy, t.date]} stampLabel={t.stamp} />
+      )}
       <DocumentFooter org={org} />
     </DocumentSheet>
   );
@@ -127,18 +136,21 @@ export function ReorderReportDocument({
   locale,
   calendar,
   dict,
+  print = defaultPrint("reorder"),
 }: {
   doc: PrintableReorderReport;
   org: DocumentOrg | null;
   locale: Locale;
   calendar: Calendar;
   dict: Dictionary;
+  print?: DocumentPrint;
 }) {
   const t = dict.warehouses.reorderReport;
+  const c = (key: string) => print.view.col(key);
   const stamp = formatDate(doc.generatedAt, { locale, calendar, timeStyle: "short" });
 
   return (
-    <DocumentSheet flow size="A4L">
+    <DocumentSheet flow size={print.view.paper} stamp={print.stamp}>
       <DocumentHeader
         org={org}
         title={t.title}
@@ -153,34 +165,36 @@ export function ReorderReportDocument({
         <table className="doc-table mt-4">
           <thead>
             <tr>
-              <th className="w-[24mm]">{t.cols.code}</th>
+              {c("code") && <th className="w-[24mm]">{t.cols.code}</th>}
               <th>{t.cols.description}</th>
               {/* A reorder report is what somebody takes to a supplier, and a
                   supplier does not stock our references — these three are how
                   the line gets quoted against. */}
-              <th className="w-[24mm]">{t.cols.alternativeNumber}</th>
-              <th className="w-[24mm]">{t.cols.oemNumber}</th>
-              <th className="w-[24mm]">{t.cols.manufacturer}</th>
-              <th className="num w-[18mm]">{t.cols.onHand}</th>
-              <th className="num w-[18mm]">{t.cols.minStock}</th>
-              <th className="num w-[20mm]">{t.cols.shortfall}</th>
+              {c("alternativeNumber") && <th className="w-[24mm]">{t.cols.alternativeNumber}</th>}
+              {c("oemNumber") && <th className="w-[24mm]">{t.cols.oemNumber}</th>}
+              {c("manufacturer") && <th className="w-[24mm]">{t.cols.manufacturer}</th>}
+              {c("onHand") && <th className="num w-[18mm]">{t.cols.onHand}</th>}
+              {c("minStock") && <th className="num w-[18mm]">{t.cols.minStock}</th>}
+              {c("shortfall") && <th className="num w-[20mm]">{t.cols.shortfall}</th>}
             </tr>
           </thead>
           <tbody>
             {doc.rows.map((row) => (
               <tr key={row.id}>
-                <td className="doc-code">{row.ref}</td>
+                {c("code") && <td className="doc-code">{row.ref}</td>}
                 <td>
                   <bdi>{row.label}</bdi>
                 </td>
-                <td className="doc-code">{row.alternativeNumber ?? "—"}</td>
-                <td className="doc-code">{row.oemNumber ?? "—"}</td>
-                <td className="text-neutral-600">
-                  <bdi>{brandOf(row, locale)}</bdi>
-                </td>
-                <td className="num">{Number(row.onHand)}</td>
-                <td className="num text-neutral-600">{Number(row.minStock)}</td>
-                <td className="num font-semibold">{Number(row.shortfall)}</td>
+                {c("alternativeNumber") && <td className="doc-code">{row.alternativeNumber ?? "—"}</td>}
+                {c("oemNumber") && <td className="doc-code">{row.oemNumber ?? "—"}</td>}
+                {c("manufacturer") && (
+                  <td className="text-neutral-600">
+                    <bdi>{brandOf(row, locale)}</bdi>
+                  </td>
+                )}
+                {c("onHand") && <td className="num">{Number(row.onHand)}</td>}
+                {c("minStock") && <td className="num text-neutral-600">{Number(row.minStock)}</td>}
+                {c("shortfall") && <td className="num font-semibold">{Number(row.shortfall)}</td>}
               </tr>
             ))}
           </tbody>

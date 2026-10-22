@@ -18,6 +18,7 @@ import {
 import { InvoiceValidateButton } from "@/modules/invoices/components/invoice-validate-button";
 import { PaymentDialog } from "@/modules/invoices/components/payment-dialog";
 import { CreditNoteValidateDialog } from "@/modules/invoices/components/credit-note-validate-dialog";
+import { ReturnsCard } from "@/modules/invoices/components/returns-card";
 import { RefundCreditNoteDialog } from "@/modules/invoices/components/refund-credit-note-dialog";
 import { CreditNoteDiscardButton } from "@/modules/invoices/components/credit-note-discard-button";
 import { DataTable } from "@/components/data-table/data-table";
@@ -31,7 +32,7 @@ import {
 } from "@/modules/invoices/line-list";
 import { parseFilters } from "@/components/data-table/parse-filters";
 import { invoiceLineColumns } from "@/modules/invoices/invoice-line-columns";
-import { creditNoteDisplayStatus } from "@/modules/invoices/credit-note-status";
+import { returnStatus } from "@/modules/invoices/credit-note-status";
 import { settlementRows } from "@/modules/invoices/settlements";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
 import { InvoiceSettlements } from "@/modules/invoices/components/invoice-settlements";
@@ -49,7 +50,7 @@ import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { VoucherSummary } from "@/modules/invoices/components/voucher-summary";
 import { documentVouchers } from "@/modules/invoices/vouchers";
 import { Banner } from "@/components/ui/banner";
-import { paymentDocTone } from "@/modules/invoices/status-tone";
+import { paymentDocTone, returnTone } from "@/modules/invoices/status-tone";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -146,8 +147,10 @@ export default async function InvoiceDetailPage({
   const isCreditNote = invoice.type === "CREDIT_NOTE";
   // Derived from the lines, never stored — see `docDiscountAmountOf`.
   const docDiscount = docDiscountAmountOf(invoice);
-  // A credit note's stored status stays VALIDATED; its chip tracks refund progress.
-  const displayStatus = isCreditNote ? creditNoteDisplayStatus(invoice) : invoice.status;
+  // A return's chip says what happened to its money; see returnStatus.
+  const statusChip = isCreditNote
+    ? { ...returnTone(returnStatus(invoice)), label: dict.invoices.creditNote.status[returnStatus(invoice)] }
+    : { ...paymentDocTone(invoice.status), label: dict.invoices.list.status[invoice.status] };
   const validCredits = invoice.creditNotes.filter((c) => c.status === "VALIDATED");
   const credited = validCredits.reduce((s, c) => s + Number(c.total), 0);
   // Cash already handed back on those notes. It is NOT part of `credited` — the
@@ -402,6 +405,33 @@ export default async function InvoiceDetailPage({
     </>
   );
 
+  // The invoice's own Returns card — see ReturnsCard. Refund room is asked per
+  // return because each may only pay back the credit it opened itself.
+  const canRefundReturns = canUpdate && !isCreditNote && validCredits.length > 0;
+  const returnRows = isCreditNote
+    ? []
+    : await Promise.all(
+        validCredits.map(async (c) => {
+          const status = returnStatus(c);
+          const owesBack = canRefundReturns && (status === "CREDIT" || status === "PARTLY_REFUNDED");
+          return {
+            id: c.id,
+            label: c.number ?? c.ref,
+            href: `/invoices/${c.id}`,
+            date: dateFmt(c.date),
+            items: c.lines.map((l) => `${l.description} ×${Number(l.quantity)}`).join(locale === "ar" ? "، " : ", "),
+            returnToStock: c.returnToStock,
+            total: c.total.toString(),
+            status,
+            refundable: owesBack ? await getRefundableForCreditNote(c.id) : "0",
+            minDate: owesBack ? await getRefundFloorForCreditNote(c.id) : null,
+          };
+        }),
+      );
+  const returnAccounts = returnRows.some((r) => Number(r.refundable) > 0)
+    ? await getPaymentAccounts(invoice.currency)
+    : [];
+
   return (
     <Page>
       <PageHeader
@@ -412,8 +442,7 @@ export default async function InvoiceDetailPage({
         badge={
           <>
             <StatusBadge
-              {...paymentDocTone(displayStatus)}
-              label={dict.invoices.list.status[displayStatus]}
+              {...statusChip}
             />
             {isCreditNote ? (
               <>
@@ -504,7 +533,8 @@ export default async function InvoiceDetailPage({
               {dict.invoices.form.edit}
             </Link>
           )}
-          {canUpdate && canCredit && (
+          {/* Same rights as the return screen: it posts on confirm. */}
+          {canValidate && can(user, "invoices:create") && canCredit && (
             <Link
               href={`/invoices/${invoice.id}/credit`}
               className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
@@ -662,6 +692,16 @@ export default async function InvoiceDetailPage({
         {view.showBase && <Banner tone="info">{dict.common.baseViewNote}</Banner>}
         {invoice.note && <p className="text-sm text-muted-foreground">{invoice.note}</p>}
       </div>
+
+      {returnRows.length > 0 && (
+        <ReturnsCard
+          rows={returnRows}
+          currency={invoice.currency}
+          accounts={returnAccounts}
+          canRefund={canRefundReturns}
+          isPurchase={false}
+        />
+      )}
 
       {(hasSettlements || docs.show) && (
         <PageTabs>

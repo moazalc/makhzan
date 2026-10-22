@@ -3,7 +3,7 @@ import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
 import { dec, makeWarehouse } from "../helpers/fixtures";
 import { makeValidatedInvoice, reload, setupSale } from "../helpers/invoice-flow";
-import { creditNoteDisplayStatus } from "@/modules/invoices/credit-note-status";
+import { returnStatus } from "@/modules/invoices/credit-note-status";
 import {
   InvoiceError,
   createCreditNote,
@@ -261,7 +261,7 @@ describe("credit note refund progress", () => {
     await asSuperAdmin();
   });
 
-  it("a refunded note reads PAID from its derived status while the row stays VALIDATED", async () => {
+  it("a refunded return reads REFUNDED from its derived status while the row stays VALIDATED", async () => {
     const setup = await setupSale();
     const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 100 }]);
 
@@ -282,14 +282,14 @@ describe("credit note refund progress", () => {
     await validateCreditNote(note.id, { returnToStock: false });
 
     const beforeRefund = await reload(note.id);
-    expect(creditNoteDisplayStatus(beforeRefund)).toBe("VALIDATED");
+    expect(returnStatus(beforeRefund)).toBe("CREDIT");
 
     await refundCreditNote({
       creditNoteId: note.id,
       accountId: setup.accountId,
       amount: "40",
     });
-    expect(creditNoteDisplayStatus(await reload(note.id))).toBe("PARTIALLY_PAID");
+    expect(returnStatus(await reload(note.id))).toBe("PARTLY_REFUNDED");
 
     await refundCreditNote({
       creditNoteId: note.id,
@@ -302,7 +302,7 @@ describe("credit note refund progress", () => {
     // why every surface has to derive the chip rather than read `status`.
     expect(settled.status).toBe("VALIDATED");
     expect(settled.refundedAmount.equals(dec(100))).toBe(true);
-    expect(creditNoteDisplayStatus(settled)).toBe("PAID");
+    expect(returnStatus(settled)).toBe("REFUNDED");
   });
 });
 
@@ -470,5 +470,85 @@ describe("a draft credit note reserves what it claims", () => {
         lines: [{ invoiceLineId: line.lineId, quantity: "1" }],
       }),
     ).rejects.toBeInstanceOf(InvoiceError);
+  });
+});
+
+describe("what a return opened as credit", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("a return on a paid invoice records what it opened as credit", async () => {
+    const setup = await setupSale();
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 5, unitPrice: 20 }]);
+    await registerPayment({
+      customerId: setup.customerId,
+      accountId: setup.accountId,
+      allocations: [{ invoiceId: invoice.id, amount: "100" }],
+    });
+    const line = await firstCreditableLine(invoice.id);
+    const note = await createCreditNote({
+      invoiceId: invoice.id,
+      returnToStock: false,
+      lines: [{ invoiceLineId: line.lineId, quantity: "2" }],
+    });
+    await validateCreditNote(note.id, { returnToStock: false });
+
+    const after = await reload(note.id);
+    expect(after.creditOpened.equals(dec(40))).toBe(true);
+    expect(returnStatus(after)).toBe("CREDIT");
+  });
+
+  it("a return on an unpaid invoice opens no credit", async () => {
+    const setup = await setupSale();
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 5, unitPrice: 20 }]);
+    const line = await firstCreditableLine(invoice.id);
+    const note = await createCreditNote({
+      invoiceId: invoice.id,
+      returnToStock: false,
+      lines: [{ invoiceLineId: line.lineId, quantity: "2" }],
+    });
+    await validateCreditNote(note.id, { returnToStock: false });
+
+    const after = await reload(note.id);
+    expect(after.creditOpened.equals(dec(0))).toBe(true);
+    expect(returnStatus(after)).toBe("ABSORBED");
+  });
+
+  it("refunds are capped at what the return itself opened", async () => {
+    const setup = await setupSale();
+    const { invoice: paid } = await makeValidatedInvoice(setup, [{ quantity: 5, unitPrice: 20 }]);
+    await registerPayment({
+      customerId: setup.customerId,
+      accountId: setup.accountId,
+      allocations: [{ invoiceId: paid.id, amount: "100" }],
+    });
+
+    // The paid invoice's return leaves the customer 40 in credit...
+    const paidLine = await firstCreditableLine(paid.id);
+    const crossing = await createCreditNote({
+      invoiceId: paid.id,
+      returnToStock: false,
+      lines: [{ invoiceLineId: paidLine.lineId, quantity: "2" }],
+    });
+    await validateCreditNote(crossing.id, { returnToStock: false });
+
+    // Billed only now, so the 40 above had nothing to land on and stayed credit.
+    const { invoice: open } = await makeValidatedInvoice(setup, [{ quantity: 5, unitPrice: 20 }]);
+
+    // ...and the open invoice's return is swallowed by what they still owe.
+    const openLine = await firstCreditableLine(open.id);
+    const absorbed = await createCreditNote({
+      invoiceId: open.id,
+      returnToStock: false,
+      lines: [{ invoiceLineId: openLine.lineId, quantity: "1" }],
+    });
+    await validateCreditNote(absorbed.id, { returnToStock: false });
+
+    // The 40 belongs to the other return; this one put nobody in credit.
+    await expect(
+      refundCreditNote({ creditNoteId: absorbed.id, accountId: setup.accountId, amount: "10" }),
+    ).rejects.toMatchObject({ code: "OVER_REFUND" });
   });
 });

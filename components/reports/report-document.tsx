@@ -7,6 +7,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { PrintableReport } from "@/modules/reports/print-data";
+import { defaultPrint, type DocumentPrint } from "@/lib/print/config";
 
 // ---------------------------------------------------------------------------
 // Any report, on paper. One component for all of them, like the screen.
@@ -34,11 +35,13 @@ export function ReportDocument({
   locale,
   calendar,
   dict,
+  print = defaultPrint("report"),
 }: {
   printable: PrintableReport;
   locale: Locale;
   calendar: Calendar;
   dict: Dictionary;
+  print?: DocumentPrint;
 }) {
   const { report, params, result, org, generatedAt } = printable;
   const t = dict.reports;
@@ -62,7 +65,7 @@ export function ReportDocument({
   const printable_columns = columns.filter((column) => column.exportValue);
 
   return (
-    <DocumentSheet flow size="A4L">
+    <DocumentSheet flow size={print.view.paper} stamp={print.stamp}>
       <DocumentHeader
         org={org as DocumentOrg | null}
         title={report.title[locale]}
@@ -126,21 +129,19 @@ export function ReportDocument({
                 ))}
               </tr>
             ))}
-          </tbody>
-          {result.totals ? (
-            <tfoot>
-              <tr>
+            {/* The last row of the BODY, not a <tfoot>: Chromium repeats a
+                tfoot on every page, and a total at the foot of page 1 of a
+                long report states something untrue. */}
+            {result.totals ? (
+              <tr className="doc-total-row">
                 {printable_columns.map((column, index) => (
-                  <td
-                    key={column.id}
-                    className={`font-semibold${column.align === "end" ? " num" : ""}`}
-                  >
+                  <td key={column.id} className={column.align === "end" ? "num" : undefined}>
                     {index === 0 ? t.totals : render(column, result.totals)}
                   </td>
                 ))}
               </tr>
-            </tfoot>
-          ) : null}
+            ) : null}
+          </tbody>
         </table>
       )}
     </DocumentSheet>

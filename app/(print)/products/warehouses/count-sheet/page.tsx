@@ -1,18 +1,17 @@
-import { DocumentToolbar } from "@/components/document/document-toolbar";
-import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getLocale } from "@/lib/i18n/locale";
-import { documentCalendar } from "@/lib/preferences";
 import { guardPage } from "@/lib/rbac/guard";
 import { CountSheetDocument } from "@/modules/warehouses/components/stock-report-document";
 import { getPrintableCountSheet } from "@/modules/warehouses/queries";
+import { PrintRoute } from "@/components/print/print-route";
+
+type Query = Record<string, string | string[] | undefined>;
 
 /**
  * The physical count sheet. Not `[id]`-shaped, because the report is legitimate
  * for one warehouse OR for all of them, and a route that demanded an id would
  * have to invent a sentinel for "everywhere".
  *
- * `?system=1` prints the on-hand column. It is a query flag rather than the
- * default for the reason in the document itself: the number anchors the counter.
+ * The system quantity is a print-screen column that starts unticked, for the
+ * reason in the document itself: the number anchors the counter.
  *
  * NOTE the sibling `app/(app)/products/warehouses/[id]`: a static segment beats
  * a dynamic one in the App Router, so `count-sheet` and `reorder` resolve here
@@ -23,32 +22,32 @@ import { getPrintableCountSheet } from "@/modules/warehouses/queries";
 export default async function CountSheetPrintPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<Query>;
 }) {
   await guardPage("stock:read");
   const query = await searchParams;
   const warehouseId = typeof query.warehouse === "string" ? query.warehouse : undefined;
   const data = await getPrintableCountSheet(warehouseId);
 
-  const locale = await getLocale();
-
-  const calendar = await documentCalendar();
-  const dict = await getDictionary(locale);
-
   return (
-    <>
-      <DocumentToolbar
-        backHref={warehouseId ? `/products/warehouses/${warehouseId}` : "/products/warehouses"}
-        labels={{ back: dict.invoices.print.back, print: dict.invoices.print.print }}
-      />
-      <CountSheetDocument
-        doc={data.doc}
-        org={data.org}
-        showOnHand={query.system === "1"}
-        locale={locale}
-        calendar={calendar}
-        dict={dict}
-      />
-    </>
+    <PrintRoute
+      type="countSheet"
+      searchParams={query}
+      backHref={warehouseId ? `/products/warehouses/${warehouseId}` : "/products/warehouses"}
+      heading={(dict) =>
+        `${dict.warehouses.countSheet.title} · ${data.doc.warehouse?.name ?? dict.warehouses.countSheet.allWarehouses}`
+      }
+      fileName={`count-sheet${data.doc.warehouse?.ref ? `-${data.doc.warehouse.ref}` : ""}`}
+      render={({ view, locale, calendar, dict, stamp }) => (
+        <CountSheetDocument
+          doc={data.doc}
+          org={data.org}
+          locale={locale}
+          calendar={calendar}
+          dict={dict}
+          print={{ view, stamp }}
+        />
+      )}
+    />
   );
 }

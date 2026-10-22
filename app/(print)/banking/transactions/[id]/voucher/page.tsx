@@ -1,11 +1,10 @@
 import { notFound } from "next/navigation";
-import { DocumentToolbar } from "@/components/document/document-toolbar";
-import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getLocale } from "@/lib/i18n/locale";
-import { documentCalendar } from "@/lib/preferences";
 import { guardPage } from "@/lib/rbac/guard";
 import { VoucherDocument } from "@/modules/banking/components/voucher-document";
 import { getPrintableVoucher } from "@/modules/banking/queries";
+import { PrintRoute } from "@/components/print/print-route";
+
+type Query = Record<string, string | string[] | undefined>;
 
 /**
  * The printable cash voucher, keyed on the LEDGER ROW rather than on any one
@@ -20,30 +19,38 @@ export default async function VoucherPrintPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<Query>;
 }) {
   await guardPage("banking:read");
   const { id } = await params;
   const data = await getPrintableVoucher(id);
   if (!data) notFound();
-
-  const locale = await getLocale();
-
-  const calendar = await documentCalendar();
-  const dict = await getDictionary(locale);
+  const query = await searchParams;
   // The account id rides in on the query string when the link was clicked from
   // an account's ledger, so Back returns to that tab rather than the index.
-  const from = (await searchParams).from;
+  const from = query.from;
   const backHref = typeof from === "string" ? `/banking/${from}` : "/banking";
+  const isIn = data.voucher.direction === "IN";
 
   return (
-    <>
-      <DocumentToolbar
-        size="A5"
-        backHref={backHref}
-        labels={{ back: dict.banking.voucher.back, print: dict.banking.voucher.print }}
-      />
-      <VoucherDocument voucher={data.voucher} org={data.org} locale={locale} calendar={calendar} dict={dict} />
-    </>
+    <PrintRoute
+      type="voucher"
+      searchParams={query}
+      backHref={backHref}
+      heading={(dict) =>
+        `${isIn ? dict.banking.voucher.titleIn : dict.banking.voucher.titleOut} ${data.voucher.ref ?? ""}`.trim()
+      }
+      fileName={data.voucher.ref ?? "voucher"}
+      render={({ view, locale, calendar, dict, stamp }) => (
+        <VoucherDocument
+          voucher={data.voucher}
+          org={data.org}
+          locale={locale}
+          calendar={calendar}
+          dict={dict}
+          print={{ view, stamp }}
+        />
+      )}
+    />
   );
 }

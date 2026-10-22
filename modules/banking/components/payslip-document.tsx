@@ -14,6 +14,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { PrintablePayslip } from "../service";
+import { defaultPrint, type DocumentPrint } from "@/lib/print/config";
 
 /**
  * The payslip (قسيمة راتب). A5 — it is a half-sheet handed over with the cash.
@@ -32,12 +33,14 @@ export function PayslipDocument({
   locale,
   calendar,
   dict,
+  print = defaultPrint("payslip"),
 }: {
   doc: PrintablePayslip;
   org: DocumentOrg | null;
   locale: Locale;
   calendar: Calendar;
   dict: Dictionary;
+  print?: DocumentPrint;
 }) {
   const t = dict.banking.payslipDoc;
   const money = (v: string) => formatMoney(Number(v), doc.currency, locale);
@@ -45,7 +48,7 @@ export function PayslipDocument({
     formatDate(d, { locale, calendar });
 
   return (
-    <DocumentSheet size="A5">
+    <DocumentSheet size={print.view.paper} stamp={print.stamp}>
       <DocumentHeader
         org={org}
         title={t.title}
@@ -115,11 +118,11 @@ export function PayslipDocument({
         </section>
       )}
 
-      {doc.note && <DocumentNote label={t.notes}>{doc.note}</DocumentNote>}
+      {print.view.notes && doc.note && <DocumentNote label={t.notes}>{doc.note}</DocumentNote>}
 
       <SignatureBlock
         org={org}
-        compact
+        compact={print.view.paper === "A5"}
         labels={[t.employeeSignature, t.paidBy]}
         stampLabel={t.stamp}
       />

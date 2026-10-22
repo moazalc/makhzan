@@ -3,9 +3,12 @@ import {
   DocumentMetaTable,
   DocumentNote,
   DocumentSheet,
+  DocumentTerms,
   PartyBlock,
   type DocumentOrg,
 } from "@/components/document/document-sheet";
+import { defaultPrint, type DocumentPrint } from "@/lib/print/config";
+import { brandOf } from "./print-columns";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
 import { SignatureBlock } from "@/components/document/signature-block";
@@ -37,6 +40,7 @@ export function OrderDocument({
   locale,
   calendar,
   dict,
+  print = defaultPrint("order"),
 }: {
   doc: PrintableOrder;
   org: DocumentOrg | null;
@@ -44,7 +48,9 @@ export function OrderDocument({
   locale: Locale;
   calendar: Calendar;
   dict: Dictionary;
+  print?: DocumentPrint;
 }) {
+  const { view } = print;
   const t = dict.invoices.orderDoc;
   const ti = dict.invoices.print;
   const n = (v: string) => Number(v);
@@ -52,12 +58,21 @@ export function OrderDocument({
   const date = (d: Date) =>
     formatDate(d, { locale, calendar });
 
-  const anyTax = doc.lines.some((l) => n(l.taxRate) > 0);
-  const anyDiscount = doc.lines.some((l) => n(l.discountPct) > 0);
+  const anyTax = doc.lines.some((l) => n(l.taxRate) > 0) && view.col("tax");
+  const anyDiscount = doc.lines.some((l) => n(l.discountPct) > 0) && view.col("discount");
+  const showIdx = view.col("idx");
+  const showCode = view.col("code");
+  const showAlt = view.col("alternativeNumber") && doc.lines.some((l) => l.alternativeNumber);
+  const showOem = view.col("oemNumber") && doc.lines.some((l) => l.oemNumber);
+  const showBrand = view.col("manufacturer") && doc.lines.some((l) => l.manufacturer);
+  const showQty = view.col("qty");
+  const showPrice = view.col("unitPrice");
+  const showAmount = view.col("amount");
+  const columnCount = [showIdx, showCode, true, showAlt, showOem, showBrand, showQty, showPrice, anyDiscount, anyTax, showAmount].filter(Boolean).length;
   const docDiscountPct = n(doc.discountPct);
 
   return (
-    <DocumentSheet flow>
+    <DocumentSheet flow size={view.paper} stamp={print.stamp}>
       <DocumentHeader
         org={org}
         title={isPurchase ? t.titlePurchase : t.titleSale}
@@ -85,37 +100,50 @@ export function OrderDocument({
         </DocumentMetaTable>
       </section>
 
-      <table className="doc-table">
+      <table className={`doc-table${columnCount > 7 ? " doc-table-dense" : ""}`}>
         <thead>
           <tr>
-            <th className="w-[26mm]">{t.cols.code}</th>
-            <th>{ti.cols.description}</th>
-            <th className="num w-[16mm]">{ti.cols.qty}</th>
-            <th className="num w-[26mm]">{ti.cols.unitPrice}</th>
+            {showIdx && <th className="num w-[8mm]">{dict.printing.cols.idx}</th>}
+            {showCode && <th>{t.cols.code}</th>}
+            <th className="doc-desc">{ti.cols.description}</th>
+            {showAlt && <th>{dict.printing.cols.alternativeNumber}</th>}
+            {showOem && <th>{dict.printing.cols.oemNumber}</th>}
+            {showBrand && <th>{dict.printing.cols.manufacturer}</th>}
+            {showQty && <th className="num w-[16mm]">{ti.cols.qty}</th>}
+            {showPrice && <th className="num w-[26mm]">{ti.cols.unitPrice}</th>}
             {anyDiscount && <th className="num w-[15mm]">{ti.cols.discount}</th>}
             {anyTax && <th className="num w-[15mm]">{ti.cols.tax}</th>}
-            <th className="num w-[28mm]">{ti.cols.amount}</th>
+            {showAmount && <th className="num w-[28mm]">{ti.cols.amount}</th>}
           </tr>
         </thead>
         <tbody>
-          {doc.lines.map((l) => (
+          {doc.lines.map((l, index) => (
             <tr key={l.id}>
-              <td className="doc-code">{l.productRef ?? "—"}</td>
-              <td>
+              {showIdx && <td className="num text-neutral-500">{index + 1}</td>}
+              {showCode && <td className="doc-code">{l.productRef ?? "—"}</td>}
+              <td className="doc-desc">
                 <bdi>{l.description}</bdi>
               </td>
-              <td className="num">{n(l.quantity)}</td>
-              <td className="num">{money(l.unitPrice)}</td>
+              {showAlt && <td className="doc-code whitespace-nowrap">{l.alternativeNumber ?? "—"}</td>}
+              {showOem && <td className="doc-code whitespace-nowrap">{l.oemNumber ?? "—"}</td>}
+              {showBrand && (
+                <td className="text-neutral-600">
+                  <bdi>{brandOf(l, locale) ?? "—"}</bdi>
+                </td>
+              )}
+              {showQty && <td className="num">{n(l.quantity)}</td>}
+              {showPrice && <td className="num">{money(l.unitPrice)}</td>}
               {anyDiscount && (
                 <td className="num">{n(l.discountPct) ? `${n(l.discountPct)}%` : "—"}</td>
               )}
               {anyTax && <td className="num">{n(l.taxRate) ? `${n(l.taxRate)}%` : "—"}</td>}
-              <td className="num">{money(l.lineTotal)}</td>
+              {showAmount && <td className="num">{money(l.lineTotal)}</td>}
             </tr>
           ))}
         </tbody>
       </table>
 
+      {view.prices && (
       <TotalsBlock
         rows={[
           docDiscountPct > 0 && { label: ti.linesTotal, value: money(doc.grossBeforeDiscount) },
@@ -128,10 +156,19 @@ export function OrderDocument({
           { label: ti.total, value: money(doc.total), strong: true },
         ]}
       />
+      )}
 
-      {doc.note && <DocumentNote label={ti.notes}>{doc.note}</DocumentNote>}
+      {view.notes && doc.note && <DocumentNote label={ti.notes}>{doc.note}</DocumentNote>}
+      {view.terms && <DocumentTerms label={dict.printing.terms} text={print.terms} />}
 
-      <SignatureBlock org={org} labels={[t.preparedBy, t.approvedBy]} stampLabel={t.stamp} />
+      {view.signature && (
+        <SignatureBlock
+          org={org}
+          compact={view.paper === "A5"}
+          labels={[t.preparedBy, t.approvedBy]}
+          stampLabel={t.stamp}
+        />
+      )}
       <DocumentFooter org={org} />
     </DocumentSheet>
   );

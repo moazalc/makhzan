@@ -35,6 +35,12 @@ ENV HOSTNAME=0.0.0.0
 # container log names a real file and line instead of a minified chunk offset.
 ENV NODE_OPTIONS=--enable-source-maps
 RUN addgroup -g 1001 -S nodejs && adduser -u 1001 -S nextjs -G nodejs
+# Server-side PDF printing (lib/print/pdf.ts): a headless Chromium lays out
+# every printed document, so page breaks are the same whatever browser asked.
+# The Noto fonts are for the page-number footer, which Chromium draws with
+# system fonts (the documents themselves use the app's self-hosted fonts).
+RUN apk add --no-cache chromium font-noto font-noto-arabic
+ENV CHROMIUM_PATH=/usr/bin/chromium-browser
 
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./

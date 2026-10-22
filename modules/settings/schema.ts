@@ -122,6 +122,8 @@ export const settingsInputSchema = z.object({
   defaultRetailMarginPct: marginPct,
   invoiceFooterAr: text.optional(),
   invoiceFooterEn: text.optional(),
+  documentFooterAr: text.optional(),
+  documentFooterEn: text.optional(),
   showTaxColumn: flag,
   documentPaperSize: z.enum(PAPER_SIZES),
 
@@ -169,6 +171,8 @@ export function settingsFormToRaw(formData: FormData) {
     defaultRetailMarginPct: str("defaultRetailMarginPct"),
     invoiceFooterAr: str("invoiceFooterAr"),
     invoiceFooterEn: str("invoiceFooterEn"),
+    documentFooterAr: str("documentFooterAr"),
+    documentFooterEn: str("documentFooterEn"),
     showTaxColumn: box("showTaxColumn"),
     documentPaperSize: str("documentPaperSize"),
     allowNegativeStock: box("allowNegativeStock"),

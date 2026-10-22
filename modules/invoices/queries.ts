@@ -1,4 +1,5 @@
 import "server-only";
+import type { ReturnMoneyStatus } from "./credit-note-status";
 import {
   countInvoiceViews,
   countOrderViews,
@@ -37,6 +38,7 @@ import {
   listAllPaymentAccounts,
   listOpenInvoices,
   getInvoiceCreditables,
+  getReturnContext,
   getCreditNoteRefundable,
   getCreditNoteRefundFloor,
   listCreditNoteRefunds,
@@ -100,6 +102,7 @@ export function getInvoiceViewCounts(params: { customerId?: string } = {}) {
 export function getCreditNotes(
   params: ListParams & {
     status?: InvoiceStatus[];
+    returnStatus?: ReturnMoneyStatus[];
     dateFrom?: Date;
     dateTo?: Date;
     customerId?: string;
@@ -226,7 +229,13 @@ export function getVendorInvoiceViewCounts(params: { customerId?: string } = {})
 
 // Vendor credit notes (إشعارات دائنة من الموردين) — the purchase-side reversals.
 export function getVendorCreditNotes(
-  params: ListParams & { status?: InvoiceStatus[]; dateFrom?: Date; dateTo?: Date; customerId?: string },
+  params: ListParams & {
+    status?: InvoiceStatus[];
+    returnStatus?: ReturnMoneyStatus[];
+    dateFrom?: Date;
+    dateTo?: Date;
+    customerId?: string;
+  },
 ) {
   return listInvoices({ ...params, direction: "PURCHASE", type: "CREDIT_NOTE" });
 }
@@ -286,8 +295,14 @@ export function getCreditables(invoiceId: string) {
   return getInvoiceCreditables(invoiceId);
 }
 
-// How much cash can still be refunded on a credit note (customer credit still
-// owed, capped by the note's unrefunded total). "0" when nothing is refundable.
+// What the party owes and where each line's goods moved — the return screen's
+// money section and warehouse defaults.
+export function getReturnContextFor(invoiceId: string) {
+  return getReturnContext(invoiceId);
+}
+
+// How much cash can still be refunded on a return (the credit it opened, less
+// what went back already, capped by the open credit). "0" when nothing is.
 export function getRefundableForCreditNote(id: string) {
   return getCreditNoteRefundable(id);
 }

@@ -7,6 +7,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { PrintableVoucher } from "../service";
+import { defaultPrint, type DocumentPrint } from "@/lib/print/config";
 
 /**
  * The cash voucher — سند قبض when money arrived, سند صرف when it went out.
@@ -154,12 +155,14 @@ export function VoucherDocument({
   locale,
   calendar,
   dict,
+  print = defaultPrint("voucher"),
 }: {
   voucher: PrintableVoucher;
   org: DocumentOrg | null;
   locale: Locale;
   calendar: Calendar;
   dict: Dictionary;
+  print?: DocumentPrint;
 }) {
   const t = dict.banking.voucher;
   const isIn = voucher.direction === "IN";
@@ -169,7 +172,7 @@ export function VoucherDocument({
     formatDate(d, { locale, calendar });
 
   return (
-    <DocumentSheet size="A5">
+    <DocumentSheet size={print.view.paper} stamp={print.stamp}>
       <div className={`voucher-pad${locale === "ar" ? " voucher-pad-ar" : ""} flex flex-1 flex-col`}>
         <style>{PAD_CSS}</style>
 

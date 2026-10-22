@@ -6,8 +6,7 @@ import type { StatusTone } from "@/components/ui/status-badge";
 // completed hand-off on a goods receipt — same word, opposite sentiment.
 export type ResolvedStatus = { tone: StatusTone; strike?: boolean };
 
-// Invoices, vendor invoices, and credit notes — money-owed semantics.
-// (Credit-note chips pass their *derived* status; see creditNoteDisplayStatus.)
+// Invoices and vendor invoices — money-owed semantics.
 export function paymentDocTone(status: string): ResolvedStatus {
   switch (status) {
     case "VALIDATED":
@@ -19,6 +18,23 @@ export function paymentDocTone(status: string): ResolvedStatus {
     case "CANCELLED":
       return { tone: "neutral", strike: true };
     default: // DRAFT and anything new
+      return { tone: "neutral" };
+  }
+}
+
+// Returns — what happened to the money (see `returnStatus`). Nothing here is
+// a debt left unpaid, so nothing is red: credit kept is a normal outcome.
+export function returnTone(status: string): ResolvedStatus {
+  switch (status) {
+    case "REFUNDED":
+      return { tone: "success" };
+    case "PARTLY_REFUNDED":
+      return { tone: "warning" };
+    case "CREDIT":
+      return { tone: "info" };
+    case "CANCELLED":
+      return { tone: "neutral", strike: true };
+    default: // ABSORBED, DRAFT
       return { tone: "neutral" };
   }
 }

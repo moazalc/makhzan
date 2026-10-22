@@ -8,7 +8,7 @@ const nextConfig: NextConfig = {
   // Next's bundler can't follow, so bundling it leaves `require('pg')`
   // unresolved at runtime. Externalizing makes the file tracer copy the whole
   // package (with its subdeps) into .next/standalone/node_modules intact.
-  serverExternalPackages: ["pg", "@prisma/adapter-pg"],
+  serverExternalPackages: ["pg", "@prisma/adapter-pg", "puppeteer-core"],
   experimental: {
     // Enables `forbidden()` / `unauthorized()` and the `forbidden.tsx` file
     // convention, so a denied page read renders a real 403 instead of the

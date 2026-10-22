@@ -44,6 +44,39 @@ export const RELEASES: Release[] = [
     },
     items: [
       {
+        kind: "improved",
+        text: {
+          en: "Printing is new. Every Print button opens a print screen with the real PDF beside it: pick the columns, A4 or A5, Arabic or English, and whether prices, notes, the signature, the terms or a “Copy” stamp print. The pages come out the same in every browser, numbered, with the table header on each page. Your choices are remembered.",
+          ar: "الطباعة جديدة. كل زر طباعة يفتح شاشة طباعة وبجانبها ملف PDF الفعلي: اختر الأعمدة، وA4 أو A5، والعربية أو الإنجليزية، وهل تُطبع الأسعار والملاحظات والتوقيع والشروط وختم «نسخة». تخرج الصفحات نفسها في كل متصفح، مرقّمة، ورأس الجدول في كل صفحة. ويتذكّر البرنامج اختياراتك.",
+        },
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Settings → Preferences has a page footer line for every printed page, beside the terms printed at the end of invoices, orders and delivery notes.",
+          ar: "في الإعدادات ← التفضيلات سطر تذييل يُطبع أسفل كل صفحة، إلى جانب الشروط التي تُطبع في نهاية الفواتير والطلبيات وأذونات التسليم.",
+        },
+        href: "/settings/preferences",
+        permission: "settings:read",
+      },
+      {
+        kind: "improved",
+        text: {
+          en: "Returns are one screen now: pick the quantities, choose what happens to the money, confirm. The goods go back to stock by default, and the screen shows exactly how much comes off what's owed and how much goes back in cash.",
+          ar: "المرتجع أصبح شاشة واحدة: اختر الكميات، وحدد ما يحصل بالمال، ثم أكّد. تعود البضاعة إلى المخزن تلقائيًا، وتُظهر الشاشة بالضبط كم يُخصم من المستحق وكم يُعاد نقدًا.",
+        },
+        href: "/invoices/credit-notes",
+        permission: "invoices:create",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Each invoice lists its returns, with whether the money was refunded or kept as credit, and you can refund from there.",
+          ar: "كل فاتورة تعرض مرتجعاتها، وهل أُعيد المال أو بقي رصيدًا، ويمكنك الاسترداد من هناك.",
+        },
+        permission: "invoices:read",
+      },
+      {
         kind: "new",
         text: {
           en: "Sales & margin opens on each invoice with its own profit. Returns show as their own rows.",

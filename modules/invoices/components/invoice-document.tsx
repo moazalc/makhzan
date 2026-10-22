@@ -3,9 +3,13 @@ import {
   DocumentMetaTable,
   DocumentNote,
   DocumentSheet,
+  DocumentTerms,
   PartyBlock,
   type DocumentOrg,
 } from "@/components/document/document-sheet";
+import { SignatureBlock } from "@/components/document/signature-block";
+import { defaultPrint, type DocumentPrint } from "@/lib/print/config";
+import { brandOf, type LineMarkings } from "./print-columns";
 import { TotalsBlock } from "@/components/document/totals-block";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
@@ -37,8 +41,10 @@ type Party = {
   country: string | null;
 };
 
-type Line = {
+type Line = LineMarkings & {
   id: string;
+  /** Resolved by the print read; absent on a free-text line. */
+  productRef?: string | null;
   description: string;
   quantity: unknown;
   unitPrice: unknown;
@@ -81,6 +87,7 @@ export function InvoiceDocument({
   locale,
   calendar,
   dict,
+  print = defaultPrint("invoice"),
 }: {
   invoice: Invoice;
   org: DocumentOrg | null;
@@ -88,8 +95,11 @@ export function InvoiceDocument({
   locale: Locale;
   calendar: Calendar;
   dict: Dictionary;
+  print?: DocumentPrint;
 }) {
   const t = dict.invoices.print;
+  const { view } = print;
+  const cols = dict.printing.cols;
   const money = (v: unknown) => formatMoney(n(v), invoice.currency, locale);
   const date = (d: Date | null) =>
     d ? formatDate(d, { locale, calendar }) : "—";
@@ -103,8 +113,17 @@ export function InvoiceDocument({
   const docNumber = isPurchase ? invoice.vendorRef ?? invoice.ref : invoice.number ?? invoice.ref;
   const balance = n(invoice.total) - n(invoice.paidAmount);
   // A tax column is noise on the many invoices that carry no tax at all.
-  const anyTax = invoice.lines.some((l) => n(l.taxRate) > 0);
-  const anyDiscount = invoice.lines.some((l) => n(l.discountPct) > 0);
+  const anyTax = invoice.lines.some((l) => n(l.taxRate) > 0) && view.col("tax");
+  const anyDiscount = invoice.lines.some((l) => n(l.discountPct) > 0) && view.col("discount");
+  const showIdx = view.col("idx");
+  const showCode = view.col("code") && invoice.lines.some((l) => l.productRef);
+  const showAlt = view.col("alternativeNumber") && invoice.lines.some((l) => l.alternativeNumber);
+  const showOem = view.col("oemNumber") && invoice.lines.some((l) => l.oemNumber);
+  const showBrand = view.col("manufacturer") && invoice.lines.some((l) => l.manufacturer);
+  const showQty = view.col("qty");
+  const showPrice = view.col("unitPrice");
+  const showAmount = view.col("amount");
+  const columnCount = [showIdx, showCode, true, showAlt, showOem, showBrand, showQty, showPrice, anyDiscount, anyTax, showAmount].filter(Boolean).length;
   // The whole-document discount, and what the lines summed to before it. Mirrors
   // `grossBeforeDocDiscount` in the service (rounding each line the same way).
   const docDiscountPct = n(invoice.discountPct);
@@ -115,7 +134,7 @@ export function InvoiceDocument({
   );
 
   return (
-    <DocumentSheet>
+    <DocumentSheet size={view.paper} flow stamp={print.stamp}>
       <DocumentHeader
         org={org}
         title={
@@ -172,30 +191,44 @@ export function InvoiceDocument({
       </section>
 
       {/* ── Lines ──────────────────────────────────────────────────── */}
-      <table className="doc-table">
+      <table className={`doc-table${columnCount > 7 ? " doc-table-dense" : ""}`}>
         <thead>
           <tr>
-            <th>{t.cols.description}</th>
-            <th className="num w-[16mm]">{t.cols.qty}</th>
-            <th className="num w-[26mm]">{t.cols.unitPrice}</th>
+            {showIdx && <th className="num w-[8mm]">{cols.idx}</th>}
+            {showCode && <th>{cols.code}</th>}
+            <th className="doc-desc">{t.cols.description}</th>
+            {showAlt && <th>{cols.alternativeNumber}</th>}
+            {showOem && <th>{cols.oemNumber}</th>}
+            {showBrand && <th>{cols.manufacturer}</th>}
+            {showQty && <th className="num w-[16mm]">{t.cols.qty}</th>}
+            {showPrice && <th className="num w-[26mm]">{t.cols.unitPrice}</th>}
             {anyDiscount && <th className="num w-[15mm]">{t.cols.discount}</th>}
             {anyTax && <th className="num w-[15mm]">{t.cols.tax}</th>}
-            <th className="num w-[28mm]">{t.cols.amount}</th>
+            {showAmount && <th className="num w-[28mm]">{t.cols.amount}</th>}
           </tr>
         </thead>
         <tbody>
-          {invoice.lines.map((l) => (
+          {invoice.lines.map((l, index) => (
             <tr key={l.id}>
-              <td>
+              {showIdx && <td className="num text-neutral-500">{index + 1}</td>}
+              {showCode && <td className="doc-code">{l.productRef ?? "—"}</td>}
+              <td className="doc-desc">
                 <bdi>{l.description}</bdi>
               </td>
-              <td className="num">{n(l.quantity)}</td>
-              <td className="num">{money(l.unitPrice)}</td>
+              {showAlt && <td className="doc-code whitespace-nowrap">{l.alternativeNumber ?? "—"}</td>}
+              {showOem && <td className="doc-code whitespace-nowrap">{l.oemNumber ?? "—"}</td>}
+              {showBrand && (
+                <td className="text-neutral-600">
+                  <bdi>{brandOf(l, locale) ?? "—"}</bdi>
+                </td>
+              )}
+              {showQty && <td className="num">{n(l.quantity)}</td>}
+              {showPrice && <td className="num">{money(l.unitPrice)}</td>}
               {anyDiscount && (
                 <td className="num">{n(l.discountPct) ? `${n(l.discountPct)}%` : "—"}</td>
               )}
               {anyTax && <td className="num">{n(l.taxRate) ? `${n(l.taxRate)}%` : "—"}</td>}
-              <td className="num">{money(l.lineTotal)}</td>
+              {showAmount && <td className="num">{money(l.lineTotal)}</td>}
             </tr>
           ))}
         </tbody>
@@ -207,6 +240,7 @@ export function InvoiceDocument({
           to SEE the concession, so the pre-discount gross and the money taken
           off are derived here from the same lines rather than stored — the
           footer can't drift from the subtotal. */}
+      {view.prices && (
       <TotalsBlock
         rows={[
           docDiscountPct > 0 && { label: t.linesTotal, value: money(grossBeforeDiscount) },
@@ -225,9 +259,19 @@ export function InvoiceDocument({
           },
         ]}
       />
+      )}
 
-      {invoice.note && <DocumentNote label={t.notes}>{invoice.note}</DocumentNote>}
+      {view.notes && invoice.note && <DocumentNote label={t.notes}>{invoice.note}</DocumentNote>}
+      {view.terms && <DocumentTerms label={dict.printing.terms} text={print.terms} />}
 
+      {view.signature && (
+        <SignatureBlock
+          org={org}
+          compact={view.paper === "A5"}
+          labels={[dict.invoices.stockDoc.receivedBy, dict.invoices.orderDoc.preparedBy]}
+          stampLabel={dict.invoices.orderDoc.stamp}
+        />
+      )}
       <DocumentFooter org={org} />
     </DocumentSheet>
   );

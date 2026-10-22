@@ -144,6 +144,19 @@ from this list. Each prints what it would change unless given `--apply`.
   docker compose --env-file .env.production run --rm migrate pnpm db:fix:product-names --apply   # apply
   ```
 
+## Printing (PDFs)
+
+- Every printed document is a PDF made on the server by a headless Chromium
+  inside the `app` container (`lib/print/pdf.ts`). The Dockerfile installs
+  `chromium` and the Noto fonts, and sets `CHROMIUM_PATH`. Nothing else to
+  configure.
+- Chromium loads the print pages from the app itself at
+  `http://127.0.0.1:$PORT`. Override with `PRINT_INTERNAL_URL` only if the app
+  listens somewhere else inside the container.
+- At most two PDFs render at once; others wait up to 20 seconds and then get a
+  "server busy" message. The first print after a restart takes a second or two
+  longer while Chromium starts.
+
 ## Notes
 
 - Postgres data lives in the `pgdata` Docker volume — it survives

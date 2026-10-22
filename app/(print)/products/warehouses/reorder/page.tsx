@@ -1,28 +1,36 @@
-import { DocumentToolbar } from "@/components/document/document-toolbar";
-import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getLocale } from "@/lib/i18n/locale";
-import { documentCalendar } from "@/lib/preferences";
 import { guardPage } from "@/lib/rbac/guard";
 import { ReorderReportDocument } from "@/modules/warehouses/components/stock-report-document";
 import { getPrintableReorderReport } from "@/modules/warehouses/queries";
+import { PrintRoute } from "@/components/print/print-route";
+
+type Query = Record<string, string | string[] | undefined>;
 
 // The low-stock / reorder report — the dashboard widget, complete and on paper.
-export default async function ReorderReportPrintPage() {
+export default async function ReorderReportPrintPage({
+  searchParams,
+}: {
+  searchParams: Promise<Query>;
+}) {
   await guardPage("stock:read");
   const data = await getPrintableReorderReport();
 
-  const locale = await getLocale();
-
-  const calendar = await documentCalendar();
-  const dict = await getDictionary(locale);
-
   return (
-    <>
-      <DocumentToolbar
-        backHref="/products/warehouses"
-        labels={{ back: dict.invoices.print.back, print: dict.invoices.print.print }}
-      />
-      <ReorderReportDocument doc={data.doc} org={data.org} locale={locale} calendar={calendar} dict={dict} />
-    </>
+    <PrintRoute
+      type="reorder"
+      searchParams={await searchParams}
+      backHref="/products/warehouses"
+      heading={(dict) => dict.warehouses.reorderReport.title}
+      fileName="reorder"
+      render={({ view, locale, calendar, dict, stamp }) => (
+        <ReorderReportDocument
+          doc={data.doc}
+          org={data.org}
+          locale={locale}
+          calendar={calendar}
+          dict={dict}
+          print={{ view, stamp }}
+        />
+      )}
+    />
   );
 }

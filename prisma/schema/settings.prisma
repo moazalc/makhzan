@@ -37,8 +37,12 @@ model AppSettings {
   // a rule — Product.bulkMarginPct / retailMarginPct override per product.
   defaultBulkMarginPct   Decimal  @default(0) @db.Decimal(6, 3)
   defaultRetailMarginPct Decimal  @default(0) @db.Decimal(6, 3)
-  invoiceFooterAr        String? // terms printed on documents
+  invoiceFooterAr        String? // the TERMS printed at the end of invoices, orders and delivery notes
   invoiceFooterEn        String?
+  // The line printed at the foot of EVERY page of every document, beside the
+  // page number. Separate from the terms above, which print once.
+  documentFooterAr       String?
+  documentFooterEn       String?
   showTaxColumn          Boolean  @default(true)
   documentPaperSize      String   @default("A4") // A4 | A5
 
@@ -156,6 +160,12 @@ model UserPreference {
   theme    String?
   calendar String? // null = follow AppSettings.defaultCalendar
   pageSize Int? // default rows per page in DataTable
+
+  // The print screen's last choices, per document type:
+  // { "invoice": { paper, lang, hidden, prices, … }, "delivery": {…} }.
+  // Read through lib/print/config.ts `sanitizeOptions`, which drops anything
+  // stale, so the shape can grow without a migration.
+  printOptions Json?
 
   // Operational defaults — the big quality-of-life win on data entry, since a
   // clerk works out of one warehouse and one till all day.
