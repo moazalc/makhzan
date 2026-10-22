@@ -1642,10 +1642,10 @@ export async function getInvoiceForPrint(id: string) {
   return {
     invoice: {
       ...invoice,
-      lines: invoice.lines.map((l) => ({
-        ...l,
-        productRef: l.productId ? (labels.product.get(l.productId)?.ref ?? null) : null,
-      })),
+      lines: invoice.lines.map((l) => {
+        const product = l.productId ? labels.product.get(l.productId) : undefined;
+        return { ...l, productRef: product?.ref ?? null, ...productMarkings(product) };
+      }),
     },
     org,
   };
@@ -5015,7 +5015,15 @@ async function resolveLabels(productIds: string[], warehouseIds: string[]) {
   const [products, warehouses] = await Promise.all([
     prisma.product.findMany({
       where: { id: { in: [...new Set(productIds)] } },
-      select: { id: true, ref: true, label: true },
+      select: {
+        id: true,
+        ref: true,
+        label: true,
+        // The part's own markings, printed beside our ref on paper.
+        alternativeNumber: true,
+        oemNumber: true,
+        manufacturer: { select: { name: true, nameEn: true } },
+      },
     }),
     prisma.warehouse.findMany({
       where: { id: { in: [...new Set(warehouseIds)] } },
@@ -5027,6 +5035,29 @@ async function resolveLabels(productIds: string[], warehouseIds: string[]) {
     warehouse: new Map(warehouses.map((w) => [w.id, w])),
   };
 }
+
+/**
+ * The numbers stamped on the box and the brand, for a print column. Empty when
+ * the line has no catalogue product (a free-text line).
+ */
+function productMarkings(
+  product: { alternativeNumber: string | null; oemNumber: string | null; manufacturer: { name: string; nameEn: string | null } | null } | undefined,
+): PrintProductMarkings {
+  return {
+    alternativeNumber: product?.alternativeNumber ?? null,
+    oemNumber: product?.oemNumber ?? null,
+    manufacturer: product?.manufacturer?.name ?? null,
+    manufacturerEn: product?.manufacturer?.nameEn ?? null,
+  };
+}
+
+/** A product's own markings, as the print documents show them. */
+export type PrintProductMarkings = {
+  alternativeNumber: string | null;
+  oemNumber: string | null;
+  manufacturer: string | null;
+  manufacturerEn: string | null;
+};
 
 // One line of a stock document, fully denormalized for display.
 export type StockDocLine = {
@@ -5153,7 +5184,7 @@ export type PrintableStockDoc = {
   note: string | null;
   sourceRef: string;
   party: Prisma.ThirdPartyGetPayload<{ select: typeof partySelect }>;
-  lines: Omit<StockDocLine, "unitCost">[];
+  lines: (Omit<StockDocLine, "unitCost"> & PrintProductMarkings)[];
 };
 
 export async function getDeliveryForPrint(id: string) {
@@ -5199,6 +5230,7 @@ export async function getDeliveryForPrint(id: string) {
       id: l.id,
       productId: l.productId,
       productRef: labels.product.get(l.productId)?.ref ?? "—",
+      ...productMarkings(labels.product.get(l.productId)),
       description:
         (l.invoiceLineId ? byLineId.get(l.invoiceLineId) : undefined) ??
         byProductId.get(l.productId) ??
@@ -5225,6 +5257,10 @@ export async function getReceiptForPrint(id: string) {
     }),
   ]);
   if (!detail || !receipt) return null;
+  const labels = await resolveLabels(
+    detail.lines.map((l) => l.productId),
+    [],
+  );
 
   const doc: PrintableStockDoc = {
     kind: "RECEIPT",
@@ -5239,6 +5275,7 @@ export async function getReceiptForPrint(id: string) {
       id: l.id,
       productId: l.productId,
       productRef: l.productRef,
+      ...productMarkings(labels.product.get(l.productId)),
       description: l.description,
       warehouseId: l.warehouseId,
       warehouse: l.warehouse,
@@ -5567,7 +5604,7 @@ export type PrintableOrder = {
   note: string | null;
   discountPct: string;
   party: Prisma.ThirdPartyGetPayload<{ select: typeof partySelect }>;
-  lines: {
+  lines: ({
     id: string;
     productRef: string | null;
     description: string;
@@ -5576,7 +5613,7 @@ export type PrintableOrder = {
     discountPct: string;
     taxRate: string;
     lineTotal: string;
-  }[];
+  } & PrintProductMarkings)[];
   grossBeforeDiscount: string;
   subtotal: string;
   taxTotal: string;
@@ -5616,6 +5653,7 @@ export async function getOrderForPrint(id: string) {
     return {
       id: l.id,
       productRef: l.productId ? labels.product.get(l.productId)?.ref ?? null : null,
+      ...productMarkings(l.productId ? labels.product.get(l.productId) : undefined),
       description: l.description,
       quantity: l.quantity.toString(),
       unitPrice: l.unitPrice.toString(),

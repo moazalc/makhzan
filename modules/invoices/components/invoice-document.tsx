@@ -9,6 +9,7 @@ import {
 } from "@/components/document/document-sheet";
 import { SignatureBlock } from "@/components/document/signature-block";
 import { defaultPrint, type DocumentPrint } from "@/lib/print/config";
+import { brandOf, type LineMarkings } from "./print-columns";
 import { TotalsBlock } from "@/components/document/totals-block";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
@@ -40,7 +41,7 @@ type Party = {
   country: string | null;
 };
 
-type Line = {
+type Line = LineMarkings & {
   id: string;
   /** Resolved by the print read; absent on a free-text line. */
   productRef?: string | null;
@@ -116,9 +117,13 @@ export function InvoiceDocument({
   const anyDiscount = invoice.lines.some((l) => n(l.discountPct) > 0) && view.col("discount");
   const showIdx = view.col("idx");
   const showCode = view.col("code") && invoice.lines.some((l) => l.productRef);
+  const showAlt = view.col("alternativeNumber") && invoice.lines.some((l) => l.alternativeNumber);
+  const showOem = view.col("oemNumber") && invoice.lines.some((l) => l.oemNumber);
+  const showBrand = view.col("manufacturer") && invoice.lines.some((l) => l.manufacturer);
   const showQty = view.col("qty");
   const showPrice = view.col("unitPrice");
   const showAmount = view.col("amount");
+  const columnCount = [showIdx, showCode, true, showAlt, showOem, showBrand, showQty, showPrice, anyDiscount, anyTax, showAmount].filter(Boolean).length;
   // The whole-document discount, and what the lines summed to before it. Mirrors
   // `grossBeforeDocDiscount` in the service (rounding each line the same way).
   const docDiscountPct = n(invoice.discountPct);
@@ -186,12 +191,15 @@ export function InvoiceDocument({
       </section>
 
       {/* ── Lines ──────────────────────────────────────────────────── */}
-      <table className="doc-table">
+      <table className={`doc-table${columnCount > 7 ? " doc-table-dense" : ""}`}>
         <thead>
           <tr>
             {showIdx && <th className="num w-[8mm]">{cols.idx}</th>}
-            {showCode && <th className="w-[24mm]">{cols.code}</th>}
-            <th>{t.cols.description}</th>
+            {showCode && <th>{cols.code}</th>}
+            <th className="doc-desc">{t.cols.description}</th>
+            {showAlt && <th>{cols.alternativeNumber}</th>}
+            {showOem && <th>{cols.oemNumber}</th>}
+            {showBrand && <th>{cols.manufacturer}</th>}
             {showQty && <th className="num w-[16mm]">{t.cols.qty}</th>}
             {showPrice && <th className="num w-[26mm]">{t.cols.unitPrice}</th>}
             {anyDiscount && <th className="num w-[15mm]">{t.cols.discount}</th>}
@@ -204,9 +212,16 @@ export function InvoiceDocument({
             <tr key={l.id}>
               {showIdx && <td className="num text-neutral-500">{index + 1}</td>}
               {showCode && <td className="doc-code">{l.productRef ?? "—"}</td>}
-              <td>
+              <td className="doc-desc">
                 <bdi>{l.description}</bdi>
               </td>
+              {showAlt && <td className="doc-code whitespace-nowrap">{l.alternativeNumber ?? "—"}</td>}
+              {showOem && <td className="doc-code whitespace-nowrap">{l.oemNumber ?? "—"}</td>}
+              {showBrand && (
+                <td className="text-neutral-600">
+                  <bdi>{brandOf(l, locale) ?? "—"}</bdi>
+                </td>
+              )}
               {showQty && <td className="num">{n(l.quantity)}</td>}
               {showPrice && <td className="num">{money(l.unitPrice)}</td>}
               {anyDiscount && (

@@ -331,43 +331,6 @@
   .doc-rule {
     border-bottom: 1.5px solid #000;
   }
-  /* A5: the same documents on half the width. The type steps down and headers
-     may wrap, so a full set of columns still fits; when it still does not, the
-     PDF route flags it and the print screen says so — nothing is clipped. */
-  .doc-a5 .doc-table {
-    font-size: 8.5pt;
-  }
-  .doc-a5 .doc-table thead th {
-    white-space: normal;
-    font-size: 6.5pt;
-    letter-spacing: 0.04em;
-  }
-  .doc-a5 .doc-table thead th,
-  .doc-a5 .doc-table tbody td {
-    padding-inline: 1mm;
-  }
-  /* The print screen's "Copy" stamp. Fixed on paper, so it repeats on every
-     page; on screen it sits over the first page of the preview. */
-  .doc-copy-stamp {
-    position: absolute;
-    top: 38%;
-    left: 50%;
-    z-index: 1;
-    transform: translate(-50%, -50%) rotate(-18deg);
-    border: 2.5pt solid #000;
-    border-radius: 2mm;
-    padding: 1mm 8mm;
-    font-size: 30pt;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    opacity: 0.28;
-    pointer-events: none;
-  }
-  @media print {
-    .doc-copy-stamp {
-      position: fixed;
-    }
-  }
   /* A stamp that must never be mistaken for a validated document. */
   .doc-stamp {
     display: inline-block;

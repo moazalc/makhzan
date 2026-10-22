@@ -44,6 +44,10 @@ const INVOICE = {
     {
       id: "l1",
       productRef: "P-1042",
+      alternativeNumber: "7BRO-022-CHR-LH",
+      oemNumber: "68533273AB",
+      manufacturer: "سبعة برو",
+      manufacturerEn: "7BRO",
       description: "Portland cement 50 kg",
       quantity: "40",
       unitPrice: "6.5",
@@ -79,6 +83,18 @@ describe("printing an invoice with options", () => {
     expect(html).toContain("Amount");
   });
 
+  it("prints the part's own markings beside our code, the brand in the document's language", async () => {
+    const html = await invoice();
+    expect(html).toContain("7BRO-022-CHR-LH");
+    expect(html).toContain("68533273AB");
+    expect(html).toContain("<bdi>7BRO</bdi>");
+    expect(html).toContain(`class="doc-table doc-table-dense"`);
+
+    const narrow = await invoice({ hidden: ["alternativeNumber", "oemNumber", "manufacturer"] });
+    expect(narrow).not.toContain("68533273AB");
+    expect(narrow).toContain(`class="doc-table"`);
+  });
+
   it("drops an unticked column from header and rows", async () => {
     const html = await invoice({ hidden: ["code"] });
     expect(html).not.toContain("P-1042");
@@ -110,9 +126,9 @@ describe("printing an invoice with options", () => {
 
   it("prints the copy stamp and the chosen paper", async () => {
     const html = await invoice({ paper: "A5" }, { stamp: "COPY" });
-    expect(html).toContain("doc-copy-stamp");
+    expect(html).toContain(`class="doc-copy-stamp"`);
     expect(html).toContain("COPY");
-    expect(html).toContain("doc-a5");
+    expect(html).toContain(" doc-a5 ");
     expect(html).toContain("size: A5");
   });
 });
@@ -139,6 +155,10 @@ describe("printing a delivery note with options", () => {
               warehouseId: "w1",
               warehouse: "Main",
               quantity: "3",
+              alternativeNumber: null,
+              oemNumber: null,
+              manufacturer: null,
+              manufacturerEn: null,
             },
           ],
         }}

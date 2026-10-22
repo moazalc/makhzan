@@ -35,10 +35,15 @@ export type DocSpec = {
   paths: RegExp[];
 };
 
+// The part's own markings sit beside our code, as in the product picker: a
+// customer or a storeman matches a line by the numbers on the box.
 const MONEY_LINE_COLUMNS: ColumnSpec[] = [
   { key: "idx" },
   { key: "code" },
   { key: "description", locked: true },
+  { key: "alternativeNumber" },
+  { key: "oemNumber" },
+  { key: "manufacturer" },
   { key: "qty" },
   { key: "unitPrice", money: true },
   { key: "discount", money: true },
@@ -50,6 +55,9 @@ const STOCK_LINE_COLUMNS: ColumnSpec[] = [
   { key: "idx" },
   { key: "code" },
   { key: "description", locked: true },
+  { key: "alternativeNumber" },
+  { key: "oemNumber" },
+  { key: "manufacturer" },
   { key: "warehouse" },
   { key: "qty" },
 ];

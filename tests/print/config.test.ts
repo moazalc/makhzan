@@ -68,3 +68,20 @@ describe("print options", () => {
     expect(isPrintParam("from")).toBe(false);
   });
 });
+
+describe("columns offered per document", () => {
+  it("offers a marking column only when a line has it", async () => {
+    const { invoiceColumns, stockColumns } = await import("@/modules/invoices/components/print-columns");
+    const bare = { productRef: "P1", discountPct: "0", taxRate: "0" };
+    expect(invoiceColumns([bare])).not.toContain("oemNumber");
+    expect(invoiceColumns([bare, { ...bare, oemNumber: "68533273AB" }])).toContain("oemNumber");
+    expect(stockColumns([{ alternativeNumber: "7BRO-1" }])).toEqual([
+      "idx",
+      "code",
+      "description",
+      "alternativeNumber",
+      "warehouse",
+      "qty",
+    ]);
+  });
+});

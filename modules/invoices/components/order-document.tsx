@@ -8,6 +8,7 @@ import {
   type DocumentOrg,
 } from "@/components/document/document-sheet";
 import { defaultPrint, type DocumentPrint } from "@/lib/print/config";
+import { brandOf } from "./print-columns";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
 import { SignatureBlock } from "@/components/document/signature-block";
@@ -61,9 +62,13 @@ export function OrderDocument({
   const anyDiscount = doc.lines.some((l) => n(l.discountPct) > 0) && view.col("discount");
   const showIdx = view.col("idx");
   const showCode = view.col("code");
+  const showAlt = view.col("alternativeNumber") && doc.lines.some((l) => l.alternativeNumber);
+  const showOem = view.col("oemNumber") && doc.lines.some((l) => l.oemNumber);
+  const showBrand = view.col("manufacturer") && doc.lines.some((l) => l.manufacturer);
   const showQty = view.col("qty");
   const showPrice = view.col("unitPrice");
   const showAmount = view.col("amount");
+  const columnCount = [showIdx, showCode, true, showAlt, showOem, showBrand, showQty, showPrice, anyDiscount, anyTax, showAmount].filter(Boolean).length;
   const docDiscountPct = n(doc.discountPct);
 
   return (
@@ -95,12 +100,15 @@ export function OrderDocument({
         </DocumentMetaTable>
       </section>
 
-      <table className="doc-table">
+      <table className={`doc-table${columnCount > 7 ? " doc-table-dense" : ""}`}>
         <thead>
           <tr>
             {showIdx && <th className="num w-[8mm]">{dict.printing.cols.idx}</th>}
-            {showCode && <th className="w-[26mm]">{t.cols.code}</th>}
-            <th>{ti.cols.description}</th>
+            {showCode && <th>{t.cols.code}</th>}
+            <th className="doc-desc">{ti.cols.description}</th>
+            {showAlt && <th>{dict.printing.cols.alternativeNumber}</th>}
+            {showOem && <th>{dict.printing.cols.oemNumber}</th>}
+            {showBrand && <th>{dict.printing.cols.manufacturer}</th>}
             {showQty && <th className="num w-[16mm]">{ti.cols.qty}</th>}
             {showPrice && <th className="num w-[26mm]">{ti.cols.unitPrice}</th>}
             {anyDiscount && <th className="num w-[15mm]">{ti.cols.discount}</th>}
@@ -113,9 +121,16 @@ export function OrderDocument({
             <tr key={l.id}>
               {showIdx && <td className="num text-neutral-500">{index + 1}</td>}
               {showCode && <td className="doc-code">{l.productRef ?? "—"}</td>}
-              <td>
+              <td className="doc-desc">
                 <bdi>{l.description}</bdi>
               </td>
+              {showAlt && <td className="doc-code whitespace-nowrap">{l.alternativeNumber ?? "—"}</td>}
+              {showOem && <td className="doc-code whitespace-nowrap">{l.oemNumber ?? "—"}</td>}
+              {showBrand && (
+                <td className="text-neutral-600">
+                  <bdi>{brandOf(l, locale) ?? "—"}</bdi>
+                </td>
+              )}
               {showQty && <td className="num">{n(l.quantity)}</td>}
               {showPrice && <td className="num">{money(l.unitPrice)}</td>}
               {anyDiscount && (

@@ -8,6 +8,7 @@ import {
   type DocumentOrg,
 } from "@/components/document/document-sheet";
 import { defaultPrint, type DocumentPrint } from "@/lib/print/config";
+import { brandOf } from "./print-columns";
 import { SignatureBlock } from "@/components/document/signature-block";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
@@ -47,10 +48,15 @@ export function StockDocument({
   const { view, terms, stamp } = print ?? defaultPrint(isReceipt ? "receipt" : "delivery");
   const showIdx = view.col("idx");
   const showCode = view.col("code");
+  const showAlt = view.col("alternativeNumber") && doc.lines.some((l) => l.alternativeNumber);
+  const showOem = view.col("oemNumber") && doc.lines.some((l) => l.oemNumber);
+  const showBrand = view.col("manufacturer") && doc.lines.some((l) => l.manufacturer);
   const showWarehouse = view.col("warehouse");
   const showQty = view.col("qty");
   // The total row spans everything before the quantity column.
-  const leadCols = 1 + Number(showIdx) + Number(showCode) + Number(showWarehouse);
+  const leadCols =
+    1 +
+    [showIdx, showCode, showAlt, showOem, showBrand, showWarehouse].filter(Boolean).length;
   const date = (d: Date | null) =>
     d
       ? formatDate(d, { locale, calendar })
@@ -86,12 +92,15 @@ export function StockDocument({
       </section>
 
       {/* ── Lines ──────────────────────────────────────────────────── */}
-      <table className="doc-table">
+      <table className={`doc-table${leadCols + Number(showQty) > 7 ? " doc-table-dense" : ""}`}>
         <thead>
           <tr>
             {showIdx && <th className="num w-[8mm]">{dict.printing.cols.idx}</th>}
-            {showCode && <th className="w-[26mm]">{t.cols.code}</th>}
-            <th>{t.cols.description}</th>
+            {showCode && <th>{t.cols.code}</th>}
+            <th className="doc-desc">{t.cols.description}</th>
+            {showAlt && <th>{dict.printing.cols.alternativeNumber}</th>}
+            {showOem && <th>{dict.printing.cols.oemNumber}</th>}
+            {showBrand && <th>{dict.printing.cols.manufacturer}</th>}
             {showWarehouse && <th className="w-[34mm]">{t.cols.warehouse}</th>}
             {showQty && <th className="num w-[20mm]">{t.cols.qty}</th>}
           </tr>
@@ -101,9 +110,16 @@ export function StockDocument({
             <tr key={l.id}>
               {showIdx && <td className="num text-neutral-500">{index + 1}</td>}
               {showCode && <td className="doc-code">{l.productRef}</td>}
-              <td>
+              <td className="doc-desc">
                 <bdi>{l.description}</bdi>
               </td>
+              {showAlt && <td className="doc-code whitespace-nowrap">{l.alternativeNumber ?? "—"}</td>}
+              {showOem && <td className="doc-code whitespace-nowrap">{l.oemNumber ?? "—"}</td>}
+              {showBrand && (
+                <td className="text-neutral-600">
+                  <bdi>{brandOf(l, locale) ?? "—"}</bdi>
+                </td>
+              )}
               {showWarehouse && (
                 <td>
                   <bdi>{l.warehouse}</bdi>

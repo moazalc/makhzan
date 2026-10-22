@@ -3,6 +3,7 @@ import { guardPage } from "@/lib/rbac/guard";
 import { getPrintableReceipt } from "@/modules/invoices/queries";
 import { StockDocument } from "@/modules/invoices/components/stock-document";
 import { PrintRoute } from "@/components/print/print-route";
+import { stockColumns } from "@/modules/invoices/components/print-columns";
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -27,6 +28,7 @@ export default async function ReceiptPrintPage({
       backHref={`/invoices/purchases/receipts/${id}`}
       heading={(dict) => `${dict.invoices.stockDoc.titleReceipt} ${data.doc.ref}`}
       fileName={data.doc.ref}
+      available={stockColumns(data.doc.lines)}
       render={({ view, locale, calendar, dict, stamp }) => (
         <StockDocument
           doc={data.doc}

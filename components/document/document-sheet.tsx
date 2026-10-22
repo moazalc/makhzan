@@ -73,6 +73,43 @@ export const SHEET_SIZES = {
 export type SheetSize = keyof typeof SHEET_SIZES;
 
 /**
+ * The paper rules the print screen's options switch on: A5's tighter type, the
+ * compact table for many columns, the item column's floor, the "Copy" stamp.
+ * Emitted with the sheet rather than from app/globals.css so they travel with
+ * the one component every document renders — and so a document always gets the
+ * rules its options ask for, never a stale copy of the shared stylesheet.
+ */
+const OPTION_CSS = `
+  /* A5: the same documents on half the width. The type steps down and headers
+     may wrap, so a full set of columns still fits; when it still does not, the
+     PDF route flags it and the print screen says so. Nothing is clipped. */
+  .doc-a5 .doc-table { font-size: 8.5pt; }
+  .doc-a5 .doc-table thead th { white-space: normal; font-size: 6.5pt; letter-spacing: 0.04em; }
+  .doc-a5 .doc-table thead th, .doc-a5 .doc-table tbody td { padding-inline: 1mm; }
+
+  /* Many columns ticked (the product markings beside the money): a tighter
+     table, so the item name keeps a readable width instead of wrapping into a
+     strip. The item column holds a floor; the rest share what is left. */
+  .doc-table-dense { font-size: 8pt; }
+  .doc-table-dense .doc-code { font-size: 7.5pt; }
+  .doc-table-dense thead th { font-size: 6.5pt; letter-spacing: 0.04em; }
+  .doc-table-dense thead th, .doc-table-dense tbody td { padding-inline: 1mm; }
+  .doc-table .doc-desc { min-width: 48mm; }
+  .doc-a5 .doc-table .doc-desc { min-width: 32mm; }
+
+  /* The "Copy" stamp. Fixed on paper, so Chromium repeats it on every page; on
+     screen it sits over the first page. */
+  .doc-copy-stamp {
+    position: absolute; top: 38%; left: 50%; z-index: 1;
+    transform: translate(-50%, -50%) rotate(-18deg);
+    border: 2.5pt solid #000; border-radius: 2mm; padding: 1mm 8mm;
+    font-size: 30pt; font-weight: 700; letter-spacing: 0.12em;
+    opacity: 0.28; pointer-events: none;
+  }
+  @media print { .doc-copy-stamp { position: fixed; } }
+`;
+
+/**
  * One sheet of paper. `min-h` holds the page open on screen so a short document
  * still looks like paper; the print rules release it so a long one flows onto as
  * many pages as it needs.
@@ -119,6 +156,7 @@ export function DocumentSheet({
         @media screen {
           .doc-sheet { width: ${paper.width}; min-height: ${paper.minHeight}; }
         }
+        ${OPTION_CSS}
       `}</style>
       <article
         className={`doc-sheet${flow ? " doc-sheet-flow" : ""}${size === "A5" ? " doc-a5" : ""} relative mx-auto flex flex-col bg-white text-[10pt] leading-relaxed text-black`}
