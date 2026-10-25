@@ -8,6 +8,8 @@ import type { Dictionary } from "@/lib/i18n/dictionaries";
 import type { DocumentOrg, DocumentParty } from "@/components/document/document-sheet";
 import type { PartyStatement, StatementBlock, StatementSummary } from "../statement";
 import { defaultPrint, type DocumentPrint, type PrintView } from "@/lib/print/config";
+import type { Prisma } from "@/lib/generated/prisma/client";
+import { netSide } from "./net-balance";
 
 /**
  * The statement of account, on paper (كشف حساب).
@@ -17,9 +19,10 @@ import { defaultPrint, type DocumentPrint, type PrintView } from "@/lib/print/co
  * (`bg-muted`, `border-border`) that follow the viewer's dark mode — onto a
  * white sheet those render as grey slabs or vanish. Paper gets its own markup,
  * the same way the invoice document does, and the two share their meaning
- * rather than their CSS: one block per (currency, direction), a running balance
- * accumulated in value-date order, and no figure that adds currencies together
- * except the clearly-labelled indicative total.
+ * rather than their CSS: one block per currency (or per currency and side, on
+ * the split layout), a running balance accumulated in value-date order, and no
+ * figure that adds currencies together except the clearly-labelled indicative
+ * total.
  *
  * The rate columns are OFF here regardless of the screen toggle. They exist for
  * internal reconciliation; a copy handed to a customer showing the rate we
@@ -41,6 +44,7 @@ export function StatementDocument({
   calendar,
   dict,
   print = defaultPrint("statement"),
+  showNotes = false,
 }: {
   statement: PartyStatement;
   party: DocumentParty & { code: string; displayName: string | null };
@@ -49,6 +53,8 @@ export function StatementDocument({
   calendar: Calendar;
   dict: Dictionary;
   print?: DocumentPrint;
+  /** Each row's note under its description, as on the screen it was printed from. */
+  showNotes?: boolean;
 }) {
   const t = dict.thirdParties.statement;
   const date = (value: Date) =>
@@ -95,6 +101,7 @@ export function StatementDocument({
             key={`${block.currency}-${block.direction}`}
             block={block}
             showOpening={bounded}
+            showNotes={showNotes}
             view={print.view}
             locale={locale}
             calendar={calendar}
@@ -126,6 +133,7 @@ export function StatementDocument({
 function BlockTable({
   block,
   showOpening,
+  showNotes,
   view,
   locale,
   calendar,
@@ -133,6 +141,7 @@ function BlockTable({
 }: {
   block: StatementBlock;
   showOpening: boolean;
+  showNotes: boolean;
   view: PrintView;
   locale: Locale;
   calendar: Calendar;
@@ -140,6 +149,13 @@ function BlockTable({
 }) {
   const money = (value: Parameters<typeof formatMoney>[0]) =>
     formatMoney(value, block.currency, locale);
+  // On a one-table block a balance prints without its sign and names its side:
+  // "12,806.00 you owe". Paper has no colour to say it.
+  const balance = (value: Prisma.Decimal) => {
+    if (block.direction !== "NET") return money(value);
+    const side = netSide(value);
+    return side ? `${money(value.abs())} ${t.balanceSide[side]}` : money(value);
+  };
   const show = {
     date: view.col("date"),
     ref: view.col("ref"),
@@ -155,11 +171,13 @@ function BlockTable({
     <section className="mb-6">
       <h3 className="mb-1 flex items-baseline justify-between border-b border-black pb-1 text-[10.5pt] font-bold">
         <span>
-          {block.currency} — {t.direction[block.direction]}
+          {block.direction === "NET"
+            ? block.currency
+            : `${block.currency} — ${t.direction[block.direction]}`}
         </span>
         {showOpening && (
           <span className="text-[9pt] font-normal">
-            {t.openingBalance}: <span className="tabular-nums">{money(block.opening)}</span>
+            {t.openingBalance}: <span className="tabular-nums">{balance(block.opening)}</span>
           </span>
         )}
       </h3>
@@ -194,6 +212,11 @@ function BlockTable({
                 {show.ref && <td className="doc-code">{line.ref ?? "—"}</td>}
                 <td>
                   <bdi>{line.description || t.entryType[line.type]}</bdi>
+                  {showNotes && line.note && (
+                    <div className="text-[8pt] text-neutral-600">
+                      <bdi>{line.note}</bdi>
+                    </div>
+                  )}
                 </td>
                 {show.debit && (
                   <td className="num">{line.debit ? formatNumber(line.debit, locale) : ""}</td>
@@ -201,7 +224,7 @@ function BlockTable({
                 {show.credit && (
                   <td className="num">{line.credit ? formatNumber(line.credit, locale) : ""}</td>
                 )}
-                {show.balance && <td className="num">{money(line.balance)}</td>}
+                {show.balance && <td className="num">{balance(line.balance)}</td>}
               </tr>
             ))
           )}
@@ -226,7 +249,7 @@ function BlockTable({
               whichever columns were chosen. */}
           <tr className="doc-total-row">
             <td colSpan={Math.max(width - 1, 1)}>{t.closingBalance}</td>
-            <td className="num">{money(block.closing)}</td>
+            <td className="num">{balance(block.closing)}</td>
           </tr>
         </tbody>
       </table>

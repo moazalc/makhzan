@@ -576,6 +576,7 @@ export default async function ThirdPartyDetailPage({
             statement={statement}
             showRates={url.showRates}
             showLinks={url.showLinks}
+            showNotes={url.showNotes}
             partyHref={base}
             locale={locale}
             calendar={calendar}

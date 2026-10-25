@@ -3,7 +3,6 @@ import { Paperclip } from "lucide-react";
 import type { Column, CellContext } from "@/components/data-table/types";
 import { DateText } from "@/components/ui/date-text";
 import { StatusBadge } from "@/components/ui/status-badge";
-import type { CreditDirection } from "@/lib/generated/prisma/client";
 import { LINE_KIND_TONE, lineKind } from "./line-kind";
 import type { Locale } from "@/lib/i18n/config";
 import { formatMoney, formatNumber, decimalToNumber } from "@/lib/format";
@@ -13,7 +12,9 @@ import type {
   StatementLine,
   StatementExportRow,
   StatementSettlement,
+  StatementSide,
 } from "./statement";
+import { NetBalance } from "./components/net-balance";
 
 /**
  * The statement's columns: date, reference, description, debit, credit, balance —
@@ -109,18 +110,22 @@ export function statementColumns({
   baseCurrency,
   showRates,
   showLinks = false,
+  showNotes = false,
   partyHref,
 }: {
   currency: string;
   /**
    * The block's side. It names the money columns — on what a party owes us a
-   * debit is a CHARGE, on what we owe them it is a PAYMENT — and it is what
-   * tells an invoice from a credit note in the row's badge.
+   * debit is a CHARGE, on what we owe them it is a PAYMENT, and on a one-table
+   * (NET) block they are plain Debit and Credit. Each row's badge reads the
+   * row's OWN side, which on a NET block differs from row to row.
    */
-  direction: CreditDirection;
+  direction: StatementSide;
   baseCurrency: string;
   showRates: boolean;
   showLinks?: boolean;
+  /** The row's note under its description. */
+  showNotes?: boolean;
   partyHref?: string;
 }): Column<StatementLine>[] {
   const columns: Column<StatementLine>[] = [
@@ -140,7 +145,7 @@ export function statementColumns({
       // description — an invoice, a payment and a credit note otherwise look
       // identical.
       cell: (row, { locale }) => {
-        const kind = lineKind(row, direction);
+        const kind = lineKind(row, row.direction);
         const badge = <StatusBadge tone={LINE_KIND_TONE[kind]} label={kinds[locale][kind]} />;
         const ref = !row.ref ? null : !row.href ? (
           <span className="font-mono text-sm">{row.ref}</span>
@@ -164,7 +169,16 @@ export function statementColumns({
       // column carrying one icon on a handful of rows is mostly empty cells,
       // and the description is what the icon is qualifying anyway.
       cell: (row, { locale }) => {
-        const text = describe(row, locale);
+        const described = describe(row, locale);
+        const text =
+          showNotes && row.note ? (
+            <span>
+              {described}
+              <span className="block text-xs text-muted-foreground">{row.note}</span>
+            </span>
+          ) : (
+            described
+          );
         if (!showLinks || row.documentCount === 0 || !partyHref) return text;
         return (
           <span className="flex items-center gap-1.5">
@@ -257,8 +271,14 @@ export function statementColumns({
     align: "end",
     // The only column carrying its currency: the running balance is the figure
     // someone reads off in isolation, and it must never be ambiguous about
-    // which currency it is in.
-    cell: (row, { locale }) => formatMoney(row.balance, currency, locale),
+    // which currency it is in. On a NET block it also names its side — the
+    // figure alone cannot say who owes whom.
+    cell: (row, { locale }) =>
+      direction === "NET" ? (
+        <NetBalance balance={row.balance} currency={currency} locale={locale} />
+      ) : (
+        formatMoney(row.balance, currency, locale)
+      ),
   });
 
   return columns;
@@ -320,6 +340,12 @@ export function statementExportColumns(
         row.isOpening ? openingLabel(locale) : describe(row, locale),
       exportValue: (row, { locale }) =>
         row.isOpening ? openingLabel(locale) : describe(row, locale),
+    },
+    {
+      id: "note",
+      header: { en: cols.en.note, ar: cols.ar.note },
+      cell: (row) => row.note,
+      exportValue: (row) => row.note,
     },
     // Unconditional, like the rate columns below and for the same reason: the
     // toggle exists to keep a PRINTED customer copy clean, and a spreadsheet is

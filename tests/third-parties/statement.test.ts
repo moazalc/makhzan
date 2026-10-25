@@ -73,7 +73,7 @@ describe("getPartyStatement", () => {
     await post(party.id, "RECEIVABLE", dec(3000), day("2026-01-05"), { currency: "USD" });
     await post(party.id, "RECEIVABLE", dec(82000), day("2026-02-02"), { currency: "LYD" });
 
-    const statement = await getPartyStatement({ partyId: party.id, to: day("2026-03-01") });
+    const statement = await getPartyStatement({ layout: "SPLIT", partyId: party.id, to: day("2026-03-01") });
 
     expect(statement.blocks).toHaveLength(2);
     const usd = statement.blocks.find((b) => b.currency === "USD");
@@ -87,7 +87,7 @@ describe("getPartyStatement", () => {
     await post(party.id, "RECEIVABLE", dec(3000), day("2026-01-05"));
     await post(party.id, "PAYABLE", dec(5000), day("2026-01-11"));
 
-    const statement = await getPartyStatement({ partyId: party.id, to: day("2026-03-01") });
+    const statement = await getPartyStatement({ layout: "SPLIT", partyId: party.id, to: day("2026-03-01") });
 
     const receivable = statement.blocks.find((b) => b.direction === "RECEIVABLE");
     const payable = statement.blocks.find((b) => b.direction === "PAYABLE");
@@ -104,7 +104,7 @@ describe("getPartyStatement", () => {
     await post(party.id, "RECEIVABLE", dec(1000), day("2026-02-10"));
     await post(party.id, "RECEIVABLE", dec(300), day("2026-01-04"));
 
-    const statement = await getPartyStatement({ partyId: party.id, to: day("2026-03-01") });
+    const statement = await getPartyStatement({ layout: "SPLIT", partyId: party.id, to: day("2026-03-01") });
     const block = statement.blocks[0];
 
     expect(block.lines.map((line) => line.balance.toString())).toEqual(["300", "1300"]);
@@ -118,6 +118,7 @@ describe("getPartyStatement", () => {
     await post(party.id, "RECEIVABLE", dec(-1000), day("2026-01-20"));
 
     const statement = await getPartyStatement({
+      layout: "SPLIT",
       partyId: party.id,
       from: day("2026-01-01"),
       to: day("2026-01-31"),
@@ -140,6 +141,7 @@ describe("getPartyStatement", () => {
     await post(party.id, "RECEIVABLE", dec(3000), day("2025-11-02"));
 
     const statement = await getPartyStatement({
+      layout: "SPLIT",
       partyId: party.id,
       from: day("2026-01-01"),
       to: day("2026-01-31"),
@@ -159,6 +161,7 @@ describe("getPartyStatement", () => {
     await post(party.id, "RECEIVABLE", dec(-500), day("2025-11-20"));
 
     const statement = await getPartyStatement({
+      layout: "SPLIT",
       partyId: party.id,
       from: day("2026-01-01"),
       to: day("2026-01-31"),
@@ -172,6 +175,7 @@ describe("getPartyStatement", () => {
     await post(party.id, "RECEIVABLE", dec(750), day("2026-01-31"));
 
     const statement = await getPartyStatement({
+      layout: "SPLIT",
       partyId: party.id,
       from: day("2026-01-01"),
       to: day("2026-01-31"),
@@ -188,6 +192,7 @@ describe("getPartyStatement", () => {
     await post(party.id, "PAYABLE", dec(5000), day("2026-01-11"));
 
     const usdOnly = await getPartyStatement({
+      layout: "SPLIT",
       partyId: party.id,
       to: day("2026-03-01"),
       currency: ["USD"],
@@ -198,6 +203,7 @@ describe("getPartyStatement", () => {
     expect(usdOnly.currencies).toEqual(["LYD", "USD"]);
 
     const payableOnly = await getPartyStatement({
+      layout: "SPLIT",
       partyId: party.id,
       to: day("2026-03-01"),
       direction: "PAYABLE",
@@ -211,7 +217,7 @@ describe("getPartyStatement", () => {
     await post(party.id, "RECEIVABLE", dec(-900), day("2026-01-25"));
     await post(party.id, "RECEIVABLE", dec(400), day("2026-01-08"), { currency: "USD" });
 
-    const range = { partyId: party.id, from: day("2026-01-01"), to: day("2026-01-31") };
+    const range = { layout: "SPLIT" as const, partyId: party.id, from: day("2026-01-01"), to: day("2026-01-31") };
 
     // By default the settled block stays: the period is exactly what explains
     // how it reached zero, which is what someone auditing the month wants.
@@ -233,7 +239,7 @@ describe("getPartyStatement", () => {
     await post(party.id, "RECEIVABLE", dec(400), day("2026-01-05"));
     await post(party.id, "RECEIVABLE", dec(100), day("2026-01-06"), { currency: "AED" });
 
-    const statement = await getPartyStatement({ partyId: party.id, to: day("2026-02-01") });
+    const statement = await getPartyStatement({ layout: "SPLIT", partyId: party.id, to: day("2026-02-01") });
 
     // The AED block still renders with its own balance — only the indicative
     // base figure is withheld, and the summary says which currency it dropped.
@@ -266,8 +272,8 @@ describe("getPartyPositions", () => {
     await post(party.id, "RECEIVABLE", dec(-1200), day("2026-01-20"));
     await post(party.id, "PAYABLE", dec(800), day("2026-01-25"), { currency: "USD" });
 
-    const statement = await getPartyStatement({ partyId: party.id, to: day("2026-03-01") });
-    const summary = await getPartyPositions(party.id);
+    const statement = await getPartyStatement({ layout: "SPLIT", partyId: party.id, to: day("2026-03-01") });
+    const summary = await getPartyPositions(party.id, "SPLIT");
 
     const closing = (direction: "RECEIVABLE" | "PAYABLE", currency: string) =>
       statement.blocks.find((b) => b.direction === direction && b.currency === currency)!.closing;
@@ -285,7 +291,7 @@ describe("getPartyPositions", () => {
     await post(party.id, "RECEIVABLE", dec(-500), day("2026-01-06"));
     await post(party.id, "PAYABLE", dec(900), day("2026-01-07"));
 
-    const summary = await getPartyPositions(party.id);
+    const summary = await getPartyPositions(party.id, "SPLIT");
 
     expect(summary.receivable).toHaveLength(0);
     expect(summary.receivableBase.isZero()).toBe(true);
@@ -296,7 +302,7 @@ describe("getPartyPositions", () => {
     // The details tab renders this for every party that has never been sold to
     // on credit, so it must be a quiet empty rather than a throw.
     const party = await makeThirdParty();
-    const summary = await getPartyPositions(party.id);
+    const summary = await getPartyPositions(party.id, "SPLIT");
 
     expect(summary.receivable).toHaveLength(0);
     expect(summary.payable).toHaveLength(0);
@@ -309,7 +315,7 @@ describe("getPartyPositions", () => {
     await post(party.id, "RECEIVABLE", dec(400), day("2026-01-05"));
     await post(party.id, "RECEIVABLE", dec(100), day("2026-01-06"), { currency: "AED" });
 
-    const summary = await getPartyPositions(party.id);
+    const summary = await getPartyPositions(party.id, "SPLIT");
 
     expect(summary.receivable).toHaveLength(2);
     expect(summary.missingRates).toContain("AED");

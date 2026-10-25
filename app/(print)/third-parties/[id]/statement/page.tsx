@@ -62,6 +62,7 @@ export default async function StatementPrintPage({
           calendar={calendar}
           dict={dict}
           print={{ view, stamp }}
+          showNotes={url.showNotes}
         />
       )}
     />

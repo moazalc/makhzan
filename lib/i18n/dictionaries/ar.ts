@@ -236,6 +236,7 @@ const ar: Dictionary = {
         fiscalYearStartMonth: "بداية السنة المالية",
         timezone: "المنطقة الزمنية للنشاط",
         weekStartDay: "بداية الأسبوع",
+        statementLayout: "شكل كشف الحساب",
         defaultTaxRate: "نسبة الضريبة الافتراضية (%)",
         defaultBulkMarginPct: "نسبة ربح الجملة الافتراضية (%)",
         defaultRetailMarginPct: "نسبة ربح القطاعي الافتراضية (%)",
@@ -260,6 +261,8 @@ const ar: Dictionary = {
         auditRetentionMonths: "حفظ سجل التدقيق لمدة (أشهر)",
       },
       hints: {
+        statementLayout:
+          "جدول واحد: ما لك وما عليك في قائمة واحدة برصيد واحد لكل عملة. منفصل: كل جانب في جدول خاص.",
         fiscalYearStartMonth:
           "تحدد أيضاً موعد إعادة ترقيم المستندات السنوية إلى ١.",
         timezone:
@@ -281,6 +284,7 @@ const ar: Dictionary = {
         auditRetentionMonths:
           "يُحذف الناجح فقط — أما المحاولات المرفوضة والأخطاء فتُحفظ دائماً.",
       },
+      statementLayouts: { COMBINED: "جدول واحد", SPLIT: "منفصل: مستحق لنا / مستحق علينا" },
       weekdays: ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"],
       months: [
         "يناير",
@@ -697,6 +701,11 @@ const ar: Dictionary = {
         // contradiction on a block whose rows are mostly credits.
         RECEIVABLE: "مستحق لنا",
         PAYABLE: "مستحق علينا",
+        NET: "الصافي",
+      },
+      balanceSide: {
+        RECEIVABLE: "لنا",
+        PAYABLE: "علينا",
       },
       columns: {
         date: "التاريخ",
@@ -708,6 +717,7 @@ const ar: Dictionary = {
         rate: "السعر",
         valueIn: "القيمة بـ",
         settledVia: "سُدِّد عبر",
+        note: "ملاحظة",
         documents: "{count} مستند",
       },
       entryType: {
@@ -732,6 +742,7 @@ const ar: Dictionary = {
         hideSettled: "إخفاء المسدّد",
         showRates: "إظهار أسعار الصرف",
         showLinks: "إظهار تفاصيل السداد",
+        showNotes: "إظهار الملاحظات",
         reset: "إعادة تعيين",
         print: "طباعة",
         view: "العرض",
@@ -747,11 +758,14 @@ const ar: Dictionary = {
       sideColumns: {
         RECEIVABLE: { debit: "المطالبات", credit: "المدفوعات والإشعارات" },
         PAYABLE: { debit: "المدفوعات والإشعارات", credit: "المطالبات" },
+        NET: { debit: "مدين", credit: "دائن" },
       },
       strip: {
         opening: "الافتتاحي",
         charges: "+ المطالبات",
         payments: "− المدفوعات والإشعارات",
+        debits: "+ مدين",
+        credits: "− دائن",
         closing: "= الختامي",
       },
       lineKind: {
@@ -1843,6 +1857,8 @@ const ar: Dictionary = {
       // تظهر عندما يتجاوز المبلغ الرصيد ولا توجد فواتير مفتوحة تحجزه.
       creditWarning: "المبلغ أكبر مما على {party}. سيُسجَّل {amount} رصيدًا دائنًا لحسابه.",
       creditConfirm: "نعم، سجّل الزيادة رصيدًا دائنًا",
+      creditBesideInvoices:
+        "سيُحفظ {amount} رصيدًا دائنًا في حساب {party}. تبقى فواتيره المفتوحة غير مدفوعة — لسداد فاتورة استخدم «تسجيل دفعة» في الفاتورة.",
       currency: "العملة",
       direction: "الاتجاه",
       directions: { RECEIVABLE: "مستحق لنا", PAYABLE: "مستحق علينا" },
@@ -2252,7 +2268,7 @@ const ar: Dictionary = {
       FUTURE_DATE:
         "لا يمكن تأريخ حركة يدوية في المستقبل — فهي تسجل شيئًا وقع بالفعل.",
       INVOICE_BACKED:
-        "هذا الدين مرتبط بفواتير مفتوحة. سجّل الدفعة على الفواتير حتى تُقفل هي الأخرى.",
+        "هذا الدين مرتبط بفواتير مفتوحة. سجّل الدفعة على الفواتير حتى تُقفل هي الأخرى، أو فعّل الخيار لحفظها رصيدًا دائنًا في حسابه.",
       CONFIRM_CREDIT:
         "المبلغ أكبر مما على هذه الجهة. أكّد تسجيل الزيادة رصيدًا دائنًا لحسابها.",
       NOT_MANUAL: "لا يمكن عكس إلا الحركات المُدخلة يدويًا.",

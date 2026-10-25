@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { CALENDARS, LOCALES, PAPER_SIZES, THEMES, TIMEZONES } from "../schema";
+import { CALENDARS, LOCALES, PAPER_SIZES, STATEMENT_LAYOUTS, THEMES, TIMEZONES } from "../schema";
 import type { SettingsFormState } from "../actions";
 import type { AppSettingsView } from "../service";
 
@@ -114,6 +114,25 @@ export function PreferencesForm({
             {t.weekdays.map((name, day) => (
               <option key={day} value={day}>
                 {name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field
+          id="statementLayout"
+          label={t.fields.statementLayout}
+          hint={t.hints.statementLayout}
+          error={err("statementLayout")}
+        >
+          <Select
+            id="statementLayout"
+            name="statementLayout"
+            defaultValue={initial.statementLayout}
+            disabled={!canManage}
+          >
+            {STATEMENT_LAYOUTS.map((layout) => (
+              <option key={layout} value={layout}>
+                {t.statementLayouts[layout]}
               </option>
             ))}
           </Select>

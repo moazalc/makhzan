@@ -264,6 +264,7 @@ const en = {
         fiscalYearStartMonth: "Fiscal year starts",
         timezone: "Business timezone",
         weekStartDay: "Week starts on",
+        statementLayout: "Statement layout",
         defaultTaxRate: "Default tax rate (%)",
         defaultBulkMarginPct: "Default bulk margin (%)",
         defaultRetailMarginPct: "Default retail margin (%)",
@@ -294,6 +295,8 @@ const en = {
           "Decides where a day starts and ends in every report. A sale made just before midnight belongs to the day it is here, not on the server.",
         invoiceFooter: "Printed once, at the end of invoices, orders and delivery notes.",
         documentFooter: "One line printed at the foot of every page of every document, beside the page number.",
+        statementLayout:
+          "One table: what they owe you and what you owe them in one list, with one balance per currency. Split: the two sides as separate tables.",
         sessionLanguage: "Changes the language on this device only.",
         useCompanyBranding:
           "On, the top bar shows your logo and company name instead of Makhzan's. Printed documents always carry the company's own identity, whichever way this is set.",
@@ -309,6 +312,7 @@ const en = {
         auditRetentionMonths:
           "Only successful entries are pruned — denials and errors are kept forever.",
       },
+      statementLayouts: { COMBINED: "One table", SPLIT: "Split: owes you / you owe" },
       weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
       months: [
         "January",
@@ -731,6 +735,13 @@ const en = {
       direction: {
         RECEIVABLE: "Owes you",
         PAYABLE: "You owe",
+        // A one-table statement's block: both sides, netted.
+        NET: "Net",
+      },
+      // The side a one-table statement's balance falls on, beside the figure.
+      balanceSide: {
+        RECEIVABLE: "owes you",
+        PAYABLE: "you owe",
       },
       columns: {
         date: "Date",
@@ -742,6 +753,7 @@ const en = {
         rate: "Rate",
         valueIn: "Value in",
         settledVia: "Settled via",
+        note: "Note",
         documents: "{count} document(s)",
       },
       entryType: {
@@ -766,6 +778,7 @@ const en = {
         hideSettled: "Hide settled",
         showRates: "Show exchange rates",
         showLinks: "Show settlement details",
+        showNotes: "Show notes",
         reset: "Reset",
         print: "Print",
         view: "View",
@@ -783,11 +796,16 @@ const en = {
       sideColumns: {
         RECEIVABLE: { debit: "Charges", credit: "Payments & credits" },
         PAYABLE: { debit: "Payments & credits", credit: "Charges" },
+        // One table, both sides: a debit moves the balance your way (an invoice
+        // you sent, a payment you made them), a credit the other way.
+        NET: { debit: "Debit", credit: "Credit" },
       },
       strip: {
         opening: "Opening",
         charges: "+ Charges",
         payments: "− Payments & credits",
+        debits: "+ Debit",
+        credits: "− Credit",
         closing: "= Closing",
       },
       lineKind: {
@@ -1912,6 +1930,9 @@ const en = {
       creditWarning:
         "This is more than {party} owes. {amount} will be held as credit on their account.",
       creditConfirm: "Yes, record the excess as credit",
+      // The excess beside open invoices: kept as credit, the invoices untouched.
+      creditBesideInvoices:
+        "{amount} will be kept as credit on {party}'s account. Their open invoices stay unpaid — to pay one, use Register payment on the invoice.",
       currency: "Currency",
       direction: "Direction",
       directions: { RECEIVABLE: "They owe us", PAYABLE: "We owe them" },
@@ -2316,7 +2337,7 @@ const en = {
       FUTURE_DATE:
         "A manual entry can't be dated in the future — it records something that already happened.",
       INVOICE_BACKED:
-        "This debt is backed by open invoices. Record the payment against the invoices so they close too.",
+        "This debt is backed by open invoices. Record the payment against the invoices so they close too, or tick the box to keep it as credit on their account.",
       CONFIRM_CREDIT:
         "This is more than the counterparty owes. Confirm that the excess should be held as credit on their account.",
       NOT_MANUAL: "Only manually entered rows can be reversed here.",

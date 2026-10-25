@@ -36,6 +36,8 @@ export type StatementUrlParams = {
    * statement covers.
    */
   showLinks: boolean;
+  /** Show each row's note under its description. Presentation, like the two above. */
+  showNotes: boolean;
 };
 
 export function parseStatementUrl(raw: RawStatementParams): StatementUrlParams {
@@ -53,6 +55,7 @@ export function parseStatementUrl(raw: RawStatementParams): StatementUrlParams {
     hideSettled: raw.settled === "1",
     showRates: raw.rates === "1",
     showLinks: raw.links === "1",
+    showNotes: raw.notes === "1",
   };
 }
 
@@ -88,6 +91,7 @@ export function statementSearchParams(url: StatementUrlParams): URLSearchParams 
   if (url.hideSettled) query.set("settled", "1");
   if (url.showRates) query.set("rates", "1");
   if (url.showLinks) query.set("links", "1");
+  if (url.showNotes) query.set("notes", "1");
   return query;
 }
 

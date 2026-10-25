@@ -606,20 +606,121 @@ describe("manual transactions", () => {
         }),
       ).rejects.toMatchObject({ code: "INVOICE_BACKED" });
 
-      // Beyond the outstanding balance entirely. Still INVOICE_BACKED, and
-      // deliberately so (§6.2): the first 3,000 of it would consume debt the
-      // invoice is holding, and that is the actionable half of the message —
-      // record it against the invoice, where it will actually close.
-      // Acknowledging credit is NOT a way round this.
+      // Beyond the outstanding balance entirely: still INVOICE_BACKED until the
+      // credit is acknowledged.
       await expect(
         postManualTransaction({
           kind: "RECEIVE",
           accountId: acc.id,
           counterpartyId: party.id,
           amount: "4000",
-          acceptCredit: true,
         }),
       ).rejects.toMatchObject({ code: "INVOICE_BACKED" });
+    });
+
+    // #9: a payment that isn't tied to an invoice is kept as CREDIT on the
+    // party's account (client decision, 2026-10-21). It never touches the debt
+    // the open invoices hold — they stay open until a payment is recorded
+    // against them — so the money lands on the other side, as what we owe them.
+    it("keeps a payment as credit when open invoices hold the debt, once acknowledged", async () => {
+      const acc = await createAccount(account());
+      const party = await makeThirdParty();
+      await prisma.creditBalance.create({
+        data: {
+          counterpartyId: party.id,
+          currency: "LYD",
+          direction: "RECEIVABLE",
+          balance: dec(5000),
+        },
+      });
+      // 3,000 of the 5,000 is an open invoice; the other 2,000 is debt with no
+      // invoice behind it (an opening balance), which a manual receipt settles.
+      await prisma.invoice.create({
+        data: {
+          ref: "SI0012",
+          number: "INV-2026-0012",
+          direction: "SALE",
+          type: "INVOICE",
+          status: "VALIDATED",
+          customerId: party.id,
+          currency: "LYD",
+          total: dec(3000),
+          paidAmount: dec(0),
+        },
+      });
+
+      const txn = await postManualTransaction({
+        kind: "RECEIVE",
+        accountId: acc.id,
+        counterpartyId: party.id,
+        amount: "2500",
+        acceptCredit: true,
+      });
+
+      const balances = await prisma.creditBalance.findMany({
+        where: { counterpartyId: party.id },
+        orderBy: { direction: "asc" },
+      });
+      expect(balances.map((b) => [b.direction, b.balance.toString()])).toEqual([
+        ["RECEIVABLE", "3000"],
+        ["PAYABLE", "500"],
+      ]);
+      // Both legs hang off the one receipt.
+      const legs = await prisma.creditEntry.findMany({
+        where: { cashTxnId: txn.id },
+        orderBy: { direction: "asc" },
+      });
+      expect(legs.map((l) => [l.direction, l.amountDelta.toString()])).toEqual([
+        ["RECEIVABLE", "-2000"],
+        ["PAYABLE", "500"],
+      ]);
+      // The invoice is untouched.
+      const invoice = await prisma.invoice.findUniqueOrThrow({ where: { ref: "SI0012" } });
+      expect(invoice.paidAmount.toString()).toBe("0");
+    });
+
+    it("keeps all of it as credit when every bit of the debt is invoice-backed", async () => {
+      const acc = await createAccount(account({ openingBalance: "5000" }));
+      const party = await makeThirdParty();
+      await prisma.creditBalance.create({
+        data: {
+          counterpartyId: party.id,
+          currency: "LYD",
+          direction: "PAYABLE",
+          balance: dec(900),
+        },
+      });
+      await prisma.invoice.create({
+        data: {
+          ref: "PI0013",
+          number: "BILL-0013",
+          direction: "PURCHASE",
+          type: "INVOICE",
+          status: "VALIDATED",
+          customerId: party.id,
+          currency: "LYD",
+          total: dec(900),
+          paidAmount: dec(0),
+        },
+      });
+
+      // An advance paid to a vendor whose bill is still open.
+      await postManualTransaction({
+        kind: "PAY",
+        accountId: acc.id,
+        counterpartyId: party.id,
+        amount: "400",
+        acceptCredit: true,
+      });
+
+      const balances = await prisma.creditBalance.findMany({
+        where: { counterpartyId: party.id },
+        orderBy: { direction: "asc" },
+      });
+      expect(balances.map((b) => [b.direction, b.balance.toString()])).toEqual([
+        ["RECEIVABLE", "400"],
+        ["PAYABLE", "900"],
+      ]);
     });
 
     it("posts a payment against a PAYABLE", async () => {
@@ -767,7 +868,7 @@ describe("manual transactions", () => {
         }),
       );
 
-      const statement = await getPartyStatement({ partyId: party.id });
+      const statement = await getPartyStatement({ layout: "SPLIT", partyId: party.id });
       const block = statement.blocks.find(
         (b) => b.currency === "LYD" && b.direction === "RECEIVABLE",
       )!;
@@ -841,7 +942,7 @@ describe("manual transactions", () => {
         direction: "PAYABLE",
         amount: "3000",
       });
-      const statement = await getPartyStatement({ partyId: party.id });
+      const statement = await getPartyStatement({ layout: "SPLIT", partyId: party.id });
       const block = statement.blocks.find(
         (b) => b.currency === "LYD" && b.direction === "PAYABLE",
       )!;

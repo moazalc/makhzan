@@ -9,6 +9,7 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Calendar } from "@/lib/calendar/config";
 import { statementColumns } from "../statement-columns";
 import type { PartyStatement, StatementBlock, StatementSummary } from "../statement";
+import { NetBalance } from "./net-balance";
 
 /**
  * Red for what we owe, green for what is owed to us — the same pairing the
@@ -29,16 +30,41 @@ function directionTone(direction: CreditDirection) {
 }
 
 /**
+ * A block's closing figure: coloured by its side on a SPLIT block, and on a
+ * one-table (NET) block named with the side its sign falls on.
+ */
+function ClosingFigure({
+  block,
+  locale,
+  className,
+}: {
+  block: StatementBlock;
+  locale: Locale;
+  className?: string;
+}) {
+  if (block.direction === "NET") {
+    return <NetBalance balance={block.closing} currency={block.currency} locale={locale} className={className} />;
+  }
+  return (
+    <span className={cn(directionTone(block.direction), className)}>
+      {formatMoney(block.closing, block.currency, locale)}
+    </span>
+  );
+}
+
+/**
  * The statement of account, on screen.
  *
- * One block per (currency, direction), each a self-contained table with its own
- * opening row, running balance and closing figure. The blocks are never merged
- * and their balances are never added together — see the note on `getPartyStatement`.
+ * One block per currency (the one-table layout) or per (currency, direction),
+ * each a self-contained table with its own opening row, running balance and
+ * closing figure. Currencies are never added together — see the note on
+ * `getPartyStatement`.
  */
 export function PartyStatementView({
   statement,
   showRates,
   showLinks = false,
+  showNotes = false,
   partyHref,
   locale,
   calendar,
@@ -48,6 +74,8 @@ export function PartyStatementView({
   showRates: boolean;
   /** The internal view: which account settled a row, and the paperclip. */
   showLinks?: boolean;
+  /** Each row's note under its description. */
+  showNotes?: boolean;
   /** This party's own route — the paperclip links back into its Documents tab. */
   partyHref?: string;
   locale: Locale;
@@ -76,6 +104,7 @@ export function PartyStatementView({
           showOpening={statement.from !== null}
           showRates={showRates}
           showLinks={showLinks}
+          showNotes={showNotes}
           partyHref={partyHref}
           baseCurrency={statement.summary.baseCurrency}
           locale={locale}
@@ -141,6 +170,7 @@ function StatementBlockCard({
   showOpening,
   showRates,
   showLinks,
+  showNotes,
   partyHref,
   baseCurrency,
   locale,
@@ -150,6 +180,7 @@ function StatementBlockCard({
   showOpening: boolean;
   showRates: boolean;
   showLinks: boolean;
+  showNotes: boolean;
   partyHref?: string;
   baseCurrency: string;
   locale: Locale;
@@ -161,6 +192,7 @@ function StatementBlockCard({
     baseCurrency,
     showRates,
     showLinks,
+    showNotes,
     partyHref,
   });
   // Debit and credit sit at these offsets from the end: balance is last, and the
@@ -176,12 +208,15 @@ function StatementBlockCard({
       title={
         <span className="flex flex-wrap items-center gap-2">
           <span>{block.currency}</span>
-          <StatusBadge
-            tone={block.direction === "RECEIVABLE" ? "success" : "warning"}
-            label={
-              block.direction === "RECEIVABLE" ? t.direction.RECEIVABLE : t.direction.PAYABLE
-            }
-          />
+          {/* A one-table block holds both sides; its balance says which way it falls. */}
+          {block.direction !== "NET" && (
+            <StatusBadge
+              tone={block.direction === "RECEIVABLE" ? "success" : "warning"}
+              label={
+                block.direction === "RECEIVABLE" ? t.direction.RECEIVABLE : t.direction.PAYABLE
+              }
+            />
+          )}
         </span>
       }
       // The closing balance, in the heading, before the table.
@@ -195,13 +230,8 @@ function StatementBlockCard({
       actions={
         <div className="text-end">
           <p className="text-sm text-muted-foreground">{t.closingBalance}</p>
-          <p
-            className={cn(
-              "text-xl font-semibold tabular-nums",
-              directionTone(block.direction),
-            )}
-          >
-            {formatMoney(block.closing, block.currency, locale)}
+          <p className="text-xl font-semibold tabular-nums">
+            <ClosingFigure block={block} locale={locale} />
           </p>
         </div>
       }
@@ -243,9 +273,7 @@ function StatementBlockCard({
                 {t.closingBalance}
               </StatementFootLabel>
               <StaticTableFootCell align="end" emphasis>
-                <span className={directionTone(block.direction)}>
-                  {formatMoney(block.closing, block.currency, locale)}
-                </span>
+                <ClosingFigure block={block} locale={locale} />
               </StaticTableFootCell>
             </tr>
           </>
@@ -266,16 +294,45 @@ export function PeriodStrip({
   locale: Locale;
   t: Dictionary["thirdParties"]["statement"];
 }) {
-  const receivable = block.direction === "RECEIVABLE";
-  const charges = receivable ? block.totalDebit : block.totalCredit;
-  const payments = receivable ? block.totalCredit : block.totalDebit;
   const money = (v: Parameters<typeof formatMoney>[0]) => formatMoney(v, block.currency, locale);
+  // A one-table block is plain debit and credit, and its opening and closing
+  // name their side. A split block reads as charges and payments on its side.
+  const net = block.direction === "NET";
+  const receivable = block.direction === "RECEIVABLE";
   const cells = [
     // With no `from`, the opening is zero by definition — see PartyStatementView.
-    ...(showOpening ? [{ key: "opening", label: t.strip.opening, value: money(block.opening) }] : []),
-    { key: "charges", label: t.strip.charges, value: money(charges) },
-    { key: "payments", label: t.strip.payments, value: money(payments) },
-    { key: "closing", label: t.strip.closing, value: money(block.closing), strong: true },
+    ...(showOpening
+      ? [
+          {
+            key: "opening",
+            label: t.strip.opening,
+            value: net ? (
+              <NetBalance balance={block.opening} currency={block.currency} locale={locale} />
+            ) : (
+              money(block.opening)
+            ),
+          },
+        ]
+      : []),
+    net
+      ? { key: "debits", label: t.strip.debits, value: money(block.totalDebit) }
+      : {
+          key: "charges",
+          label: t.strip.charges,
+          value: money(receivable ? block.totalDebit : block.totalCredit),
+        },
+    net
+      ? { key: "credits", label: t.strip.credits, value: money(block.totalCredit) }
+      : {
+          key: "payments",
+          label: t.strip.payments,
+          value: money(receivable ? block.totalCredit : block.totalDebit),
+        },
+    {
+      key: "closing",
+      label: t.strip.closing,
+      value: <ClosingFigure block={block} locale={locale} />,
+    },
   ];
   return (
     <dl
@@ -287,12 +344,7 @@ export function PeriodStrip({
       {cells.map((cell) => (
         <div key={cell.key} className="bg-card px-3 py-2">
           <dt className="text-xs text-muted-foreground">{cell.label}</dt>
-          <dd
-            className={cn(
-              "text-base font-semibold tabular-nums",
-              cell.strong && directionTone(block.direction),
-            )}
-          >
+          <dd className="text-base font-semibold tabular-nums">
             {cell.value}
           </dd>
         </div>

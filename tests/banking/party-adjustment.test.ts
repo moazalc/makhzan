@@ -268,7 +268,8 @@ describe("credit on account", () => {
 
   // Acknowledging credit must NOT become a way past the invoice guard — that is
   // the one case where the two ledgers would silently disagree.
-  it("still refuses when an open invoice is holding the debt", async () => {
+  // Acknowledged, the same receipt is kept as credit (#9) — see manual.test.ts.
+  it("still refuses, unacknowledged, when an open invoice is holding the debt", async () => {
     const acc = await acct();
     const party = await makeThirdParty();
     await prisma.creditBalance.create({
@@ -299,7 +300,6 @@ describe("credit on account", () => {
         accountId: acc.id,
         counterpartyId: party.id,
         amount: "3000",
-        acceptCredit: true,
       }),
     ).rejects.toMatchObject({ code: "INVOICE_BACKED" });
 

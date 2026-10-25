@@ -332,6 +332,14 @@ export const SequenceReset = {
 export type SequenceReset = (typeof SequenceReset)[keyof typeof SequenceReset]
 
 
+export const StatementLayout = {
+  COMBINED: 'COMBINED',
+  SPLIT: 'SPLIT'
+} as const
+
+export type StatementLayout = (typeof StatementLayout)[keyof typeof StatementLayout]
+
+
 export const ThirdPartyKind = {
   COMPANY: 'COMPANY',
   INDIVIDUAL: 'INDIVIDUAL'

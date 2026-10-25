@@ -42,6 +42,7 @@ const marginPct = z
 export const LOCALES = ["ar", "en"] as const;
 export const THEMES = ["light", "dark"] as const;
 export const PAPER_SIZES = ["A4", "A5"] as const;
+export const STATEMENT_LAYOUTS = ["COMBINED", "SPLIT"] as const;
 export const CALENDARS = ["gregorian", "hijri", "dual"] as const;
 
 /**
@@ -108,6 +109,7 @@ export const settingsInputSchema = z.object({
     .trim()
     .regex(/^[0-6]$/, "OUT_OF_RANGE")
     .transform(Number),
+  statementLayout: z.enum(STATEMENT_LAYOUTS),
   // Money-shaped, so it stays a string to the boundary and becomes Decimal in
   // the service — same rule as every other amount in the app.
   defaultTaxRate: z
@@ -166,6 +168,7 @@ export function settingsFormToRaw(formData: FormData) {
     fiscalYearStartMonth: str("fiscalYearStartMonth"),
     timezone: str("timezone"),
     weekStartDay: str("weekStartDay"),
+    statementLayout: str("statementLayout"),
     defaultTaxRate: str("defaultTaxRate"),
     defaultBulkMarginPct: str("defaultBulkMarginPct"),
     defaultRetailMarginPct: str("defaultRetailMarginPct"),

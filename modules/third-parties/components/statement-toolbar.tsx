@@ -30,7 +30,7 @@ import {
 // the toolbar's main job. A preset only WRITES `from`/`to`: the URL means what
 // it always meant, so a link, the print route and the export are unchanged.
 //
-// The three rarely-used toggles (hide settled, rates, settlement details) live
+// The rarely-used toggles (hide settled, rates, settlement details, notes) live
 // behind one "View" menu; the controls that change WHICH money is shown
 // (currency, side) stay in sight.
 // ---------------------------------------------------------------------------
@@ -74,7 +74,7 @@ export function StatementToolbar({
   labels: Dictionary["thirdParties"]["statement"]["toolbar"];
 }) {
   const updateUrl = useTableUrl();
-  const { from, to, currency, direction, hideSettled, showRates, showLinks } = url;
+  const { from, to, currency, direction, hideSettled, showRates, showLinks, showNotes } = url;
 
   const today = new Date();
   const active = PRESETS.find((p) => {
@@ -84,7 +84,8 @@ export function StatementToolbar({
   // A range no preset produces is a custom one, so its dates are shown.
   const [customOpen, setCustomOpen] = useState(false);
   const showCustom = customOpen || !active;
-  const anyFilter = Boolean(from || to || currency || direction) || hideSettled || showRates || showLinks;
+  const anyFilter =
+    Boolean(from || to || currency || direction) || hideSettled || showRates || showLinks || showNotes;
 
   const pick = (preset: Preset) => {
     setCustomOpen(false);
@@ -180,6 +181,7 @@ export function StatementToolbar({
                 settled: null,
                 rates: null,
                 links: null,
+                notes: null,
               });
             }}
             className="flex items-center gap-1 rounded-md px-2 py-2 text-sm text-muted-foreground hover:text-foreground"
@@ -216,6 +218,12 @@ export function StatementToolbar({
                 onCheckedChange={(checked) => updateUrl({ links: checked ? "1" : null })}
               >
                 {labels.showLinks}
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuCheckboxItem
+                checked={showNotes}
+                onCheckedChange={(checked) => updateUrl({ notes: checked ? "1" : null })}
+              >
+                {labels.showNotes}
               </DropdownMenuCheckboxItem>
             </DropdownMenuContent>
           </DropdownMenu>

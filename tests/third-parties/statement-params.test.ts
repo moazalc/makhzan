@@ -24,6 +24,7 @@ describe("parseStatementUrl", () => {
         settled: "1",
         rates: "1",
         links: "1",
+        notes: "1",
       }),
     ).toEqual({
       from: "2026-01-01",
@@ -33,6 +34,7 @@ describe("parseStatementUrl", () => {
       hideSettled: true,
       showRates: true,
       showLinks: true,
+      showNotes: true,
     });
   });
 
@@ -45,6 +47,7 @@ describe("parseStatementUrl", () => {
       hideSettled: false,
       showRates: false,
       showLinks: false,
+      showNotes: false,
     });
   });
 

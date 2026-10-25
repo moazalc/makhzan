@@ -16,6 +16,7 @@ import {
 } from "@/lib/search";
 import { matchedKinds, type DupeKind } from "@/lib/dupe-keys";
 import { partyDupeKeys } from "./dedupe";
+import { netByCurrency } from "./net";
 import { getSettings } from "@/modules/settings/service";
 
 export class ThirdPartyError extends Error {
@@ -182,7 +183,18 @@ export async function listPartyFigures(
       : [],
   ]);
 
-  for (const b of balances) {
+  // The COMBINED statement layout states one position per currency, and the
+  // list beside it must agree with it.
+  const combined = (await getSettings()).statementLayout === "COMBINED";
+  const byParty = new Map<string, typeof balances>();
+  for (const b of balances) byParty.set(b.counterpartyId, [...(byParty.get(b.counterpartyId) ?? []), b]);
+  const shown = combined
+    ? [...byParty].flatMap(([counterpartyId, rows]) =>
+        netByCurrency(rows).map((net) => ({ ...net, counterpartyId })),
+      )
+    : balances;
+
+  for (const b of shown) {
     const row = out.get(b.counterpartyId)!;
     (b.direction === "RECEIVABLE" ? row.receivable : row.payable).push({
       currency: b.currency,

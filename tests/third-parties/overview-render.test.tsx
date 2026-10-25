@@ -106,10 +106,12 @@ describe("UnpaidCard", () => {
 const line = (over: Partial<StatementLine>): StatementLine => ({
   id: Math.random().toString(36).slice(2),
   valueDate: new Date("2026-09-10T10:00:00.000Z"),
+  direction: "RECEIVABLE",
   ref: null,
   href: null,
   type: "ACCRUED",
   sourceType: null,
+  note: null,
   description: null,
   debit: null,
   credit: null,
@@ -169,8 +171,20 @@ describe("statement columns and period strip", () => {
       ).replace(/<[^>]+>/g, "|");
       expect(text).toContain(`+ Charges||${money("600")}`);
       expect(text).toContain(`− Payments &amp; credits||${money("200")}`);
-      expect(text).toContain(`= Closing||${money("1400")}`);
+      expect(text).toContain(`= Closing|||${money("1400")}`);
     }
+  });
+
+  it("reads plain debit and credit on a one-table block, and names the closing side", async () => {
+    const t = (await getDictionary("en")).thirdParties.statement;
+    const money = (v: string) => formatMoney(v, "LYD", "en");
+    const net = { ...block("RECEIVABLE"), direction: "NET" as const, closing: dec("-1400") };
+    const text = renderToStaticMarkup(
+      <PeriodStrip block={net} showOpening locale="en" t={t} />,
+    ).replace(/<[^>]+>/g, "|");
+    expect(text).toContain(`+ Debit||${money("600")}`);
+    expect(text).toContain(`− Credit||${money("200")}`);
+    expect(text).toContain(`${money("1400")}|you owe`);
   });
 });
 
