@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { fill } from "@/components/dashboard/format";
 import { Select } from "@/components/ui/select";
 import { PartySelect } from "@/components/ui/party-select";
 import {
@@ -54,12 +56,15 @@ export function BulkPaymentForm({
   parties,
   accounts,
   initialPartyId,
+  canDiscount = false,
 }: {
   direction: "SALE" | "PURCHASE";
   parties: PartyOption[];
   accounts: AccountOption[];
   /** Preselected party — "Receive payment" / "Pay" from a party's page. */
   initialPartyId?: string;
+  /** May let an invoice's unpaid rest off as a late discount (`invoices:discount`). Sales only. */
+  canDiscount?: boolean;
 }) {
   const { dict, locale, calendar } = useI18n();
   const t = dict.invoices.bulkPayment;
@@ -72,6 +77,9 @@ export function BulkPaymentForm({
   );
   const [invoices, setInvoices] = useState<OpenInvoiceRow[]>([]);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
+  // Invoices whose unpaid rest is let off as a late discount, as on the
+  // single-invoice payment dialog.
+  const [discounts, setDiscounts] = useState<Record<string, boolean>>({});
   const [accountId, setAccountId] = useState("");
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
@@ -100,6 +108,7 @@ export function BulkPaymentForm({
   const pickParty = (id: string) => {
     setPartyId(id);
     setAmounts({});
+    setDiscounts({});
     setInvoices([]);
     if (!id) return;
     startLoading(async () => {
@@ -138,13 +147,21 @@ export function BulkPaymentForm({
     currency ?? (!mixed && openCurrencies.size === 1 ? [...openCurrencies][0] : null);
 
   const overFor = (i: OpenInvoiceRow) => num(amounts[i.id]) > Number(i.remaining);
+  // What paying this row would leave open — the most a "rest is a discount" lets off.
+  const restFor = (i: OpenInvoiceRow) =>
+    Math.round((Number(i.remaining) - num(amounts[i.id])) * 100) / 100;
+  const offerDiscount = (i: OpenInvoiceRow) =>
+    canDiscount && !isPurchase && num(amounts[i.id]) > 0 && restFor(i) > 0;
   const anyOver = invoices.some(overFor);
   const canSubmit =
     !!partyId && allocated.length > 0 && !anyOver && !mixed && !!accountId && !pending && !paperwork.uploading;
 
   const payAll = () =>
     setAmounts(Object.fromEntries(invoices.map((i) => [i.id, i.remaining])));
-  const clear = () => setAmounts({});
+  const clear = () => {
+    setAmounts({});
+    setDiscounts({});
+  };
 
   const err = (field: string) => {
     const code = state.errors?.[field]?.[0];
@@ -162,9 +179,14 @@ export function BulkPaymentForm({
         accountId,
         date,
         note,
-        allocations: allocated.map((i) => ({ invoiceId: i.id, amount: amounts[i.id] })),
+        allocations: allocated.map((i) => ({
+          invoiceId: i.id,
+          amount: amounts[i.id],
+          discountRest: offerDiscount(i) && !!discounts[i.id],
+        })),
       }),
-    [partyId, accountId, date, note, allocated, amounts],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- offerDiscount reads only these
+    [partyId, accountId, date, note, allocated, amounts, discounts, canDiscount, isPurchase],
   );
 
 
@@ -252,6 +274,19 @@ export function BulkPaymentForm({
                           }
                         />
                         {over && <p className="pt-1 text-xs text-destructive">{t.overRemaining}</p>}
+                        {offerDiscount(i) && (
+                          <Label className="justify-end gap-2 pt-1.5 text-xs font-normal">
+                            <Checkbox
+                              checked={!!discounts[i.id]}
+                              onCheckedChange={(on) =>
+                                setDiscounts((prev) => ({ ...prev, [i.id]: on }))
+                              }
+                            />
+                            {discounts[i.id]
+                              ? fill(t.restHint, { amount: formatMoney(restFor(i), i.currency, locale) })
+                              : t.restIsDiscount}
+                          </Label>
+                        )}
                       </td>
                     </tr>
                   );

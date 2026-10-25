@@ -68,7 +68,7 @@ Built on 2026-10-22, released as v1.0.3. Spec: `docs/superpowers/specs/2026-10-2
 - **Undo:** cancels the row and posts the reversing entry; refused once a later return has taken its share.
 - **Returns after a discount** come back at what was charged (`discountShareOf`): 950 not 1000, 475 for half. The return stores its share in its own `lateDiscount`, out of its subtotal.
 - **Profit:** Sales & margin scales each line by the document's late discount, dated by the invoice.
-- **Not done:** the bulk "collect payment" screen has no "rest is a discount" option yet.
+- **Bulk "collect payment"** has a per-invoice "rest is a discount" tick too (sales only).
 
 ## Other remaining tasks
 

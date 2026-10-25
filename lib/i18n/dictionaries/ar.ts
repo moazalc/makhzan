@@ -2509,6 +2509,8 @@ const ar: Dictionary = {
       payAll: "دفع الكل",
       clear: "مسح",
       overRemaining: "أكبر من المتبقي على هذه الفاتورة.",
+      restIsDiscount: "الباقي خصم",
+      restHint: "خصم {amount}",
       pickSomething: "أدخل مبلغًا على فاتورة واحدة على الأقل.",
       mixedCurrency: "سدِّد عملة واحدة في كل مرة — امسح البقية أولًا.",
       submitSale: "تسجيل التحصيل",

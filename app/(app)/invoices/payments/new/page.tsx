@@ -4,6 +4,8 @@ import { getCustomerOptions, getAllPaymentAccounts } from "@/modules/invoices/qu
 import { BulkPaymentForm } from "@/modules/invoices/components/bulk-payment-form";
 import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
+import { can } from "@/lib/rbac/access";
+import { getCurrentUser } from "@/lib/rbac/session";
 
 // Receive one payment from a customer and spread it over their open invoices.
 export default async function NewCustomerPaymentPage({
@@ -14,7 +16,11 @@ export default async function NewCustomerPaymentPage({
   await guardPage("invoices:read", "invoices:update");
   // Preselected when arriving from a party's page (`?party=`).
   const { party } = await searchParams;
-  const [parties, accounts] = await Promise.all([getCustomerOptions(), getAllPaymentAccounts()]);
+  const [parties, accounts, user] = await Promise.all([
+    getCustomerOptions(),
+    getAllPaymentAccounts(),
+    getCurrentUser(),
+  ]);
 
   const locale = await getLocale();
   const dict = await getDictionary(locale);
@@ -31,6 +37,7 @@ export default async function NewCustomerPaymentPage({
         direction="SALE"
         parties={parties}
         accounts={accounts}
+        canDiscount={can(user, "invoices:discount")}
         initialPartyId={typeof party === "string" ? party : undefined}
       />
     </Page>

@@ -2580,6 +2580,8 @@ const en = {
       payAll: "Pay all",
       clear: "Clear",
       overRemaining: "More than this invoice's outstanding amount.",
+      restIsDiscount: "Rest is a discount",
+      restHint: "{amount} off",
       pickSomething: "Enter an amount against at least one invoice.",
       mixedCurrency: "Settle one currency at a time — clear the others first.",
       submitSale: "Record receipt",

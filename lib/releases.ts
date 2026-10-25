@@ -43,8 +43,8 @@ export const RELEASES: Release[] = [
       {
         kind: "new",
         text: {
-          en: "Give a discount after an invoice is issued. When a customer pays, tick “The rest is a discount”, or use “Give discount” on the invoice page. It comes off what they owe, shows on their statement, lowers that invoice's profit, and can be undone.",
-          ar: "أعطِ خصمًا بعد إصدار الفاتورة. عند تسجيل الدفعة اختر «الباقي خصم»، أو استخدم «إعطاء خصم» في صفحة الفاتورة. يُخصم مما على الزبون، ويظهر في كشف حسابه، ويُنقص ربح تلك الفاتورة، ويمكن التراجع عنه.",
+          en: "Give a discount after an invoice is issued. When a customer pays, tick “The rest is a discount” (on the invoice, or per invoice on the Receive payment screen), or use “Give discount” on the invoice page. It comes off what they owe, shows on their statement, lowers that invoice's profit, and can be undone.",
+          ar: "أعطِ خصمًا بعد إصدار الفاتورة. عند تسجيل الدفعة اختر «الباقي خصم» (في الفاتورة، أو لكل فاتورة في شاشة استلام دفعة)، أو استخدم «إعطاء خصم» في صفحة الفاتورة. يُخصم مما على الزبون، ويظهر في كشف حسابه، ويُنقص ربح تلك الفاتورة، ويمكن التراجع عنه.",
         },
         href: "/invoices",
         permission: "invoices:discount",
