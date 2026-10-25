@@ -70,6 +70,20 @@ Built on 2026-10-22, released as v1.0.3. Spec: `docs/superpowers/specs/2026-10-2
 - **Profit:** Sales & margin scales each line by the document's late discount, dated by the invoice.
 - **Bulk "collect payment"** has a per-invoice "rest is a discount" tick too (sales only).
 
+## Done: statements (#4, #8, #9)
+
+Built on 2026-10-25, on branch `feat/statements`, released as v1.0.4. Not merged or deployed yet.
+
+- **One table per currency** (`AppSettings.statementLayout`, COMBINED by default). Both sides are interleaved by date, under Debit and Credit columns, with one signed balance (positive: they owe you; negative: you owe). It's display only: the ledger still keeps the two sides apart. The SPLIT setting brings back the old two tables. The party overview and the parties list show the same net figure.
+- **#8 Show notes:** the View menu toggle (`notes=1`). A settled row shows the payment's note, other rows show the source document's note. It also prints. The export always has a Note column.
+- **#9 Payment without an invoice:** the party "Receive / Pay" dialog now lets the amount go past what can be settled by hand, even beside open invoices, once the box is ticked. The excess is kept as credit on the other side, and the invoices stay unpaid.
+- **#4:** the root causes are fixed. The client's old workaround entries were left alone on purpose; the user is cleaning them up.
+- **Not done:** using a kept credit to pay an invoice. For now, a مقاصة settlement offsets it in the ledger, but the invoice stays open.
+
+## Next: profit in dollars
+
+Agreed with the user on 2026-10-25, not designed yet. The books are in LYD. Purchases are always in USD, and the dinar moves daily (the street rate), so dinar profit swells as the dinar drops. Plan: a Sales & margin view in USD that converts each sale at its own invoice rate and each cost at its purchase rate. Maybe also a one-a-day "today's rate".
+
 ## Other remaining tasks
 
 ### The user's own two
@@ -77,16 +91,10 @@ Built on 2026-10-22, released as v1.0.3. Spec: `docs/superpowers/specs/2026-10-2
 - **"How it works" docs**: the app is now too big to remember. The user wants an in-app or docs explanation of each flow.
 - **Simpler UX**: everything within 2 clicks, especially statements and warehouses. Do per-page UX passes.
 
-### At the very end: statements
-
-- **#4**: "owes you" and "you owe" sometimes don't match.
-  - Known root cause: manual opposite-side entries used as workarounds for the missing late discount (#21) and invoice-less payments (#9).
-- **#8**: a "Show notes" option in the statement's View menu.
-- **#9**: receive a payment that isn't tied to an invoice. Decided: keep it as credit.
 
 ## After deploying this branch
 
-- Migrations run on deploy. New this round: `20261021092451_settings_week_start_day`, `20261021120521_invoice_credit_opened` (backfills existing returns) `20261022100000_print_engine` and `20261022131256_late_discounts`.
+- Migrations run on deploy. New on `feat/statements`: `20261025120611_settings_statement_layout`. Already deployed earlier: `20261021092451_settings_week_start_day`, `20261021120521_invoice_credit_opened` (backfills existing returns) `20261022100000_print_engine` and `20261022131256_late_discounts`.
 - The Docker image now installs Chromium for printing. The first build after pulling takes longer.
 - Run `pnpm db:fix:product-names` once.
 - The user changes the prod admin password themselves.

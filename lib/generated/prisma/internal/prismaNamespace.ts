@@ -5192,6 +5192,7 @@ export const AppSettingsScalarFieldEnum = {
   fiscalYearStartMonth: 'fiscalYearStartMonth',
   timezone: 'timezone',
   weekStartDay: 'weekStartDay',
+  statementLayout: 'statementLayout',
   defaultTaxRate: 'defaultTaxRate',
   defaultBulkMarginPct: 'defaultBulkMarginPct',
   defaultRetailMarginPct: 'defaultRetailMarginPct',
@@ -5920,6 +5921,20 @@ export type EnumBoxTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaMo
  * Reference to a field of type 'BoxType[]'
  */
 export type ListEnumBoxTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BoxType[]'>
+    
+
+
+/**
+ * Reference to a field of type 'StatementLayout'
+ */
+export type EnumStatementLayoutFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'StatementLayout'>
+    
+
+
+/**
+ * Reference to a field of type 'StatementLayout[]'
+ */
+export type ListEnumStatementLayoutFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'StatementLayout[]'>
     
 
 

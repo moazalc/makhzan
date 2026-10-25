@@ -306,14 +306,13 @@ function PartyCashForm({
 
   const settleable = fetched && fetched.key === key ? fetched.data : null;
 
-  // Whether the typed amount would take the party into credit — which is
-  // allowed, but only once acknowledged. Invoice-backed debt is NOT this case:
-  // the service refuses it outright and no checkbox can change that.
+  // Whether the typed amount goes past what can be settled by hand. The excess
+  // is kept as credit on the party's account — allowed, but only once
+  // acknowledged. Beside open invoices it says so: they stay unpaid (#9).
   const typed = Number(amount);
-  const overSettleable =
+  const wouldCredit =
     settleable != null && Number.isFinite(typed) && typed > Number(settleable.settleable);
-  const nothingInvoiceBacked = settleable != null && Number(settleable.invoiceBacked) <= 0;
-  const wouldCredit = overSettleable && nothingInvoiceBacked;
+  const besideInvoices = settleable != null && Number(settleable.invoiceBacked) > 0;
   const excess = wouldCredit ? typed - Number(settleable.settleable) : 0;
 
   return (
@@ -379,7 +378,7 @@ function PartyCashForm({
       {wouldCredit && (
         <div className="space-y-2 rounded-md border border-dashed p-3">
           <p className="text-sm text-muted-foreground">
-            {t.creditWarning
+            {(besideInvoices ? t.creditBesideInvoices : t.creditWarning)
               .replace("{party}", partyName)
               .replace("{amount}", `${excess} ${settleable.currency}`)}
           </p>

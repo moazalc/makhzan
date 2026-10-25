@@ -897,6 +897,7 @@ export const AppSettingsScalarFieldEnum = {
   fiscalYearStartMonth: 'fiscalYearStartMonth',
   timezone: 'timezone',
   weekStartDay: 'weekStartDay',
+  statementLayout: 'statementLayout',
   defaultTaxRate: 'defaultTaxRate',
   defaultBulkMarginPct: 'defaultBulkMarginPct',
   defaultRetailMarginPct: 'defaultRetailMarginPct',

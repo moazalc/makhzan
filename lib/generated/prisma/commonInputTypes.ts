@@ -807,6 +807,23 @@ export type EnumBoxTypeNullableWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumBoxTypeNullableFilter<$PrismaModel>
 }
 
+export type EnumStatementLayoutFilter<$PrismaModel = never> = {
+  equals?: $Enums.StatementLayout | Prisma.EnumStatementLayoutFieldRefInput<$PrismaModel>
+  in?: $Enums.StatementLayout[] | Prisma.ListEnumStatementLayoutFieldRefInput<$PrismaModel>
+  notIn?: $Enums.StatementLayout[] | Prisma.ListEnumStatementLayoutFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumStatementLayoutFilter<$PrismaModel> | $Enums.StatementLayout
+}
+
+export type EnumStatementLayoutWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.StatementLayout | Prisma.EnumStatementLayoutFieldRefInput<$PrismaModel>
+  in?: $Enums.StatementLayout[] | Prisma.ListEnumStatementLayoutFieldRefInput<$PrismaModel>
+  notIn?: $Enums.StatementLayout[] | Prisma.ListEnumStatementLayoutFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumStatementLayoutWithAggregatesFilter<$PrismaModel> | $Enums.StatementLayout
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumStatementLayoutFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumStatementLayoutFilter<$PrismaModel>
+}
+
 export type EnumSequenceResetFilter<$PrismaModel = never> = {
   equals?: $Enums.SequenceReset | Prisma.EnumSequenceResetFieldRefInput<$PrismaModel>
   in?: $Enums.SequenceReset[] | Prisma.ListEnumSequenceResetFieldRefInput<$PrismaModel>
@@ -1713,6 +1730,23 @@ export type NestedEnumBoxTypeNullableWithAggregatesFilter<$PrismaModel = never> 
   _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
   _min?: Prisma.NestedEnumBoxTypeNullableFilter<$PrismaModel>
   _max?: Prisma.NestedEnumBoxTypeNullableFilter<$PrismaModel>
+}
+
+export type NestedEnumStatementLayoutFilter<$PrismaModel = never> = {
+  equals?: $Enums.StatementLayout | Prisma.EnumStatementLayoutFieldRefInput<$PrismaModel>
+  in?: $Enums.StatementLayout[] | Prisma.ListEnumStatementLayoutFieldRefInput<$PrismaModel>
+  notIn?: $Enums.StatementLayout[] | Prisma.ListEnumStatementLayoutFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumStatementLayoutFilter<$PrismaModel> | $Enums.StatementLayout
+}
+
+export type NestedEnumStatementLayoutWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.StatementLayout | Prisma.EnumStatementLayoutFieldRefInput<$PrismaModel>
+  in?: $Enums.StatementLayout[] | Prisma.ListEnumStatementLayoutFieldRefInput<$PrismaModel>
+  notIn?: $Enums.StatementLayout[] | Prisma.ListEnumStatementLayoutFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumStatementLayoutWithAggregatesFilter<$PrismaModel> | $Enums.StatementLayout
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumStatementLayoutFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumStatementLayoutFilter<$PrismaModel>
 }
 
 export type NestedEnumSequenceResetFilter<$PrismaModel = never> = {

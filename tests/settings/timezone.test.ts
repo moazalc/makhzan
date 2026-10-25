@@ -24,6 +24,7 @@ function form(over: Record<string, string> = {}) {
     fiscalYearStartMonth: "1",
     timezone: "Africa/Tripoli",
     weekStartDay: "0",
+    statementLayout: "COMBINED",
     defaultTaxRate: "0",
     defaultBulkMarginPct: "0",
     defaultRetailMarginPct: "0",

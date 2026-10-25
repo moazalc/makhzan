@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
-import { BankError, postCreditEntry, postTransaction } from "./service";
+import { BankError, oppositeDirection, postCreditEntry, postTransaction } from "./service";
 import type {
   ManualTxnInput,
   PartyAdjustmentInput,
@@ -265,29 +265,29 @@ export async function postManualTransaction(input: ManualTxnInput) {
       direction,
     });
 
-    // Three outcomes, and telling them apart is the whole point (spec §6.2).
-    //
     // Within the hand-settleable portion, nothing to decide. Above it, the
-    // question is WHY there is not enough room:
+    // excess is kept as CREDIT on the party's account (#9, client decision
+    // 2026-10-21) — but never silently: the form must come back having
+    // acknowledged it, and the refusal says why there is no room.
     //
-    //  • Open invoices are holding the debt → refuse. An invoice tracks its own
-    //    `paidAmount` through PaymentAllocation rows, so a manual settlement
-    //    that consumed invoice-backed debt would zero the party's balance while
-    //    leaving the invoice UNPAID forever. That money goes through the invoice
-    //    payment screen, and the action layer names the blocking invoices.
+    //  • Open invoices are holding the debt → INVOICE_BACKED. An invoice tracks
+    //    its own `paidAmount` through PaymentAllocation rows, so this receipt
+    //    must not consume the debt they hold: the invoices would read unpaid
+    //    forever. Acknowledged, the excess sits as credit beside them and the
+    //    invoices stay open until a payment is recorded against them. The
+    //    action layer names the invoices, so paying them instead is one click.
     //
-    //  • Nothing is invoice-backed → the party simply does not owe this much,
-    //    and the excess makes them a CREDITOR: a deposit, an advance, or a debt
-    //    that was never entered. That is a real position, not an error — credit
-    //    notes already produce it (`validateCreditNote` crosses for exactly this
-    //    reason) and `postCreditEntry` opens the excess on the opposite side as
-    //    a positive balance. It is allowed, but never silently: the form must
-    //    come back having acknowledged it.
-    let overflow: "REJECT" | "CROSS" = "REJECT";
+    //  • Nothing is invoice-backed → CONFIRM_CREDIT. The party simply does not
+    //    owe this much: a deposit, an advance, or a debt never entered.
+    //
+    // Either way the credit is the same real position credit notes already
+    // produce — what we owe them, on the opposite side.
+    let keptAsCredit = ZERO;
     if (magnitude.greaterThan(settleable)) {
-      if (invoiceBacked.greaterThan(0)) throw new BankError("INVOICE_BACKED");
-      if (!input.acceptCredit) throw new BankError("CONFIRM_CREDIT");
-      overflow = "CROSS";
+      if (!input.acceptCredit) {
+        throw new BankError(invoiceBacked.greaterThan(0) ? "INVOICE_BACKED" : "CONFIRM_CREDIT");
+      }
+      keptAsCredit = magnitude.minus(settleable);
     }
 
     const cashTxn = await postTransaction(tx, {
@@ -302,27 +302,40 @@ export async function postManualTransaction(input: ManualTxnInput) {
       userId,
     });
 
-    // The credit leg carries no `externalRef` of its own: CreditEntry has no
-    // such column, and the pair is already reachable through `cashTxnId`.
-    await postCreditEntry(tx, {
-      counterpartyId: input.counterpartyId,
-      currency: account.currency,
-      direction,
-      type: "SETTLEMENT",
-      amountDelta: magnitude.negated(),
-      // The pair needs no new correlation id: cashTxnId already links a credit
-      // entry to the cash transaction that funded it.
-      cashTxnId: cashTxn.id,
-      sourceType: "MANUAL",
-      valueDate,
-      description: input.note ?? null,
-      userId,
-      // Set to CROSS only when the user acknowledged that this takes the party
-      // into credit — see the three-outcome note above. The excess then lands
-      // on the opposite side as a real position we owe, rather than as a
-      // negative sitting in a bucket that says the opposite.
-      overflow,
-    });
+    // The credit legs carry no `externalRef` of their own: CreditEntry has no
+    // such column, and each is reachable through `cashTxnId`. Up to two of
+    // them, both linked to this one receipt — the same shape a crossing
+    // settlement writes: the hand-settleable debt paid down on its own side,
+    // the rest opened on the other side as credit.
+    const settles = magnitude.minus(keptAsCredit);
+    if (settles.greaterThan(0)) {
+      await postCreditEntry(tx, {
+        counterpartyId: input.counterpartyId,
+        currency: account.currency,
+        direction,
+        type: "SETTLEMENT",
+        amountDelta: settles.negated(),
+        cashTxnId: cashTxn.id,
+        sourceType: "MANUAL",
+        valueDate,
+        description: input.note ?? null,
+        userId,
+      });
+    }
+    if (keptAsCredit.greaterThan(0)) {
+      await postCreditEntry(tx, {
+        counterpartyId: input.counterpartyId,
+        currency: account.currency,
+        direction: oppositeDirection(direction),
+        type: "SETTLEMENT",
+        amountDelta: keptAsCredit,
+        cashTxnId: cashTxn.id,
+        sourceType: "MANUAL",
+        valueDate,
+        description: input.note ?? null,
+        userId,
+      });
+    }
 
     return cashTxn;
   });

@@ -4,11 +4,14 @@ import {
   type CreditDirection,
   type CreditEntryType,
   type Currency,
+  type StatementLayout,
 } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { getBaseCurrency, rateOnOrNull, money } from "@/lib/fx";
+import { getSettings } from "@/modules/settings/service";
 import { countAttachmentsAcross } from "@/modules/attachments/rollup";
+import { netByCurrency } from "./net";
 
 /**
  * Statement of account (كشف حساب) for one third party.
@@ -19,9 +22,16 @@ import { countAttachmentsAcross } from "@/modules/attachments/rollup";
  * cross-currency number — the indicative base total in `summary` — is display
  * only, carries the rate and the date it used, and is never persisted.
  *
- * RECEIVABLE and PAYABLE stay separate blocks even for a party that is both
- * customer and vendor. Netting them is مقاصة — a deliberate business act, not a
- * presentation choice — and it will arrive later as its own settlement document.
+ * The ledger keeps RECEIVABLE and PAYABLE apart even for a party that is both
+ * customer and vendor: offsetting one against the other is مقاصة, a business
+ * act with its own settlement document. How the statement SHOWS them is the
+ * `statementLayout` setting. SPLIT draws one block per (currency, direction).
+ * COMBINED (the default) draws one block per currency with direction "NET": the
+ * two sides interleaved by date under one signed running balance, positive when
+ * they owe us and negative when we owe them. That is display only — nothing is
+ * offset in the ledger — and it is the كشف حساب a client used to a single
+ * debit/credit table expects: a vendor we paid an advance to reads as "you owe
+ * 12,806", not as 15,000 owed to us beside 27,806 we owe.
  *
  * ## Why this does not read `CreditEntry.balanceAfter`
  *
@@ -98,9 +108,18 @@ export type StatementSettlement = {
   accountNameEn: string | null;
 };
 
+/** A block's side: one ledger direction, or both netted into one table. */
+export type StatementSide = CreditDirection | "NET";
+
 export type StatementLine = {
   id: string;
   valueDate: Date;
+  /**
+   * The ledger side this entry sits on. Equal to its block's on a SPLIT
+   * statement; on a COMBINED one it is what tells an invoice we sent from a
+   * bill we received, since both sides share the table.
+   */
+  direction: CreditDirection;
   /** The source document's own reference ("INV-2026-0001", "L0001"), if any. */
   ref: string | null;
   /** Link to the source document, when the statement can address one. */
@@ -113,9 +132,19 @@ export type StatementLine = {
    */
   sourceType: string | null;
   description: string | null;
+  /**
+   * The free-text note behind the row, shown only when asked: what was typed on
+   * the payment for a settled row, the source document's own note otherwise.
+   * Null when there is none or when it only repeats `description`.
+   */
+  note: string | null;
   debit: Prisma.Decimal | null;
   credit: Prisma.Decimal | null;
-  /** Accumulated from the opening balance in valueDate order — see the note above. */
+  /**
+   * Accumulated from the opening balance in valueDate order — see the note
+   * above. On a NET block it is signed: positive they owe us, negative we owe
+   * them.
+   */
   balance: Prisma.Decimal;
   /** The rate frozen on this entry, and its base value. Shown only when asked. */
   exchangeRate: Prisma.Decimal;
@@ -133,7 +162,8 @@ export type StatementLine = {
 
 export type StatementBlock = {
   currency: Currency;
-  direction: CreditDirection;
+  direction: StatementSide;
+  /** Signed on a NET block, like `StatementLine.balance`. */
   opening: Prisma.Decimal;
   closing: Prisma.Decimal;
   totalDebit: Prisma.Decimal;
@@ -193,6 +223,8 @@ export type PartyStatementParams = {
    * when explicitly asked for.
    */
   hideSettled?: boolean;
+  /** One table per currency, or one per side. Defaults to the company setting. */
+  layout?: StatementLayout;
 };
 
 const ZERO = new Prisma.Decimal(0);
@@ -208,9 +240,10 @@ const ZERO = new Prisma.Decimal(0);
  * if the starting position lives only in a heading. It has no date, rate or
  * base value because it is a position, not something that happened.
  */
-export type StatementExportRow = Omit<StatementLine, "valueDate"> & {
+export type StatementExportRow = Omit<StatementLine, "valueDate" | "direction"> & {
   currency: Currency;
-  direction: CreditDirection;
+  /** The line's own side; the block's (possibly NET) on the opening row. */
+  direction: StatementSide;
   valueDate: Date | null;
   isOpening: boolean;
 };
@@ -218,9 +251,9 @@ export type StatementExportRow = Omit<StatementLine, "valueDate"> & {
 /** Blocks → one flat row stream, each block's opening balance first. */
 export function flattenStatement(statement: PartyStatement): StatementExportRow[] {
   return statement.blocks.flatMap((block) => {
-    const context = { currency: block.currency, direction: block.direction };
     const opening: StatementExportRow = {
-      ...context,
+      currency: block.currency,
+      direction: block.direction,
       id: `${block.currency}-${block.direction}-opening`,
       valueDate: null,
       ref: null,
@@ -228,6 +261,7 @@ export function flattenStatement(statement: PartyStatement): StatementExportRow[
       type: "ADJUSTMENT",
       sourceType: null,
       description: null,
+      note: null,
       debit: null,
       credit: null,
       balance: block.opening,
@@ -241,7 +275,9 @@ export function flattenStatement(statement: PartyStatement): StatementExportRow[
     };
     return [
       opening,
-      ...block.lines.map((line) => ({ ...line, ...context, isOpening: false })),
+      // Each line keeps its OWN side: on a NET block the sheet still says which
+      // rows were bills received and which were invoices sent.
+      ...block.lines.map((line) => ({ ...line, currency: block.currency, isOpening: false })),
     ];
   });
 }
@@ -270,9 +306,11 @@ function bucketKey(currency: Currency, direction: CreditDirection) {
  * statement. `SETTLEMENT` was the first type to arrive after that was written,
  * and it cost exactly one arm below.
  */
+type SourceRef = { ref: string; href: string | null; note: string | null };
+
 async function resolveRefs(
   entries: { sourceType: string | null; sourceId: string | null }[],
-): Promise<Map<string, { ref: string; href: string | null }>> {
+): Promise<Map<string, SourceRef>> {
   const byType = new Map<string, Set<string>>();
   for (const entry of entries) {
     if (!entry.sourceType || !entry.sourceId) continue;
@@ -281,58 +319,60 @@ async function resolveRefs(
     byType.set(entry.sourceType, ids);
   }
 
-  const out = new Map<string, { ref: string; href: string | null }>();
-  const put = (type: string, id: string, ref: string, href: string | null) =>
-    out.set(`${type}:${id}`, { ref, href });
+  const out = new Map<string, SourceRef>();
+  const put = (type: string, id: string, ref: string, href: string | null, note: string | null) =>
+    out.set(`${type}:${id}`, { ref, href, note });
 
-  const invoiceIds = byType.get("INVOICE");
-  if (invoiceIds?.size) {
+  // A return is an Invoice row too, posted under its own source type.
+  for (const type of ["INVOICE", "CREDIT_NOTE"]) {
+    const ids = byType.get(type);
+    if (!ids?.size) continue;
     const rows = await prisma.invoice.findMany({
-      where: { id: { in: [...invoiceIds] } },
-      select: { id: true, ref: true, number: true },
+      where: { id: { in: [...ids] } },
+      select: { id: true, ref: true, number: true, note: true },
     });
     // `number` is the permanent one but is only assigned at validation, so a
     // draft still shows its internal `ref` rather than nothing.
-    for (const row of rows) put("INVOICE", row.id, row.number ?? row.ref, `/invoices/${row.id}`);
+    for (const row of rows) put(type, row.id, row.number ?? row.ref, `/invoices/${row.id}`, row.note);
   }
 
   const loanIds = byType.get("LOAN");
   if (loanIds?.size) {
     const rows = await prisma.loan.findMany({
       where: { id: { in: [...loanIds] } },
-      select: { id: true, ref: true },
+      select: { id: true, ref: true, note: true },
     });
-    for (const row of rows) put("LOAN", row.id, row.ref, `/banking/loans/${row.id}`);
+    for (const row of rows) put("LOAN", row.id, row.ref, `/banking/loans/${row.id}`, row.note);
   }
 
   const expenseIds = byType.get("EXPENSE");
   if (expenseIds?.size) {
     const rows = await prisma.expense.findMany({
       where: { id: { in: [...expenseIds] } },
-      select: { id: true, ref: true },
+      select: { id: true, ref: true, note: true },
     });
-    for (const row of rows) put("EXPENSE", row.id, row.ref, `/banking/expenses/${row.id}`);
+    for (const row of rows) put("EXPENSE", row.id, row.ref, `/banking/expenses/${row.id}`, row.note);
   }
 
   const settlementIds = byType.get("SETTLEMENT");
   if (settlementIds?.size) {
     const rows = await prisma.partySettlement.findMany({
       where: { id: { in: [...settlementIds] } },
-      select: { id: true, ref: true },
+      select: { id: true, ref: true, note: true },
     });
     for (const row of rows)
-      put("SETTLEMENT", row.id, row.ref, `/banking/settlements/${row.id}`);
+      put("SETTLEMENT", row.id, row.ref, `/banking/settlements/${row.id}`, row.note);
   }
 
   const landedIds = byType.get("LANDED_COST");
   if (landedIds?.size) {
     const rows = await prisma.landedCost.findMany({
       where: { id: { in: [...landedIds] } },
-      select: { id: true, ref: true, invoiceId: true },
+      select: { id: true, ref: true, invoiceId: true, note: true },
     });
     // A landed cost has no page of its own; it is read on its invoice.
     for (const row of rows)
-      put("LANDED_COST", row.id, row.ref, `/invoices/${row.invoiceId}`);
+      put("LANDED_COST", row.id, row.ref, `/invoices/${row.invoiceId}`, row.note);
   }
 
   return out;
@@ -353,9 +393,9 @@ async function resolveRefs(
  */
 async function resolveSettlements(
   entries: { cashTxnId: string | null }[],
-): Promise<Map<string, StatementSettlement>> {
+): Promise<Map<string, StatementSettlement & { note: string | null }>> {
   const ids = [...new Set(entries.map((e) => e.cashTxnId).filter((id) => id !== null))];
-  const out = new Map<string, StatementSettlement>();
+  const out = new Map<string, StatementSettlement & { note: string | null }>();
   if (ids.length === 0) return out;
 
   const rows = await prisma.accountTransaction.findMany({
@@ -364,6 +404,7 @@ async function resolveSettlements(
       id: true,
       ref: true,
       accountId: true,
+      description: true,
       account: { select: { name: true, nameEn: true } },
     },
   });
@@ -374,6 +415,8 @@ async function resolveSettlements(
       accountId: row.accountId,
       accountName: row.account.name,
       accountNameEn: row.account.nameEn,
+      // What was typed on the payment — the row's note (see StatementLine.note).
+      note: row.description,
     });
   }
   return out;
@@ -461,7 +504,52 @@ export async function getPartyStatement(
     })),
   );
 
-  const blocks: StatementBlock[] = [];
+  // The row as the reader sees it, minus the running balance — that depends on
+  // which block the row is drawn in, and on a COMBINED statement it is drawn in
+  // a different one than its bucket.
+  const lineOf = (entry: (typeof entries)[number]): StatementLine => {
+    const { debit, credit } = splitDebitCredit(entry.direction, entry.amountDelta);
+    const source =
+      entry.sourceType && entry.sourceId
+        ? refs.get(`${entry.sourceType}:${entry.sourceId}`)
+        : undefined;
+    const cash = entry.cashTxnId ? settlements.get(entry.cashTxnId) : undefined;
+    // A settled row's note is what was typed on the payment; the document it
+    // paid has its own row for its own note. A discount already carries its
+    // note in its description.
+    const note = cash
+      ? cash.note
+      : entry.type === "DISCOUNT"
+        ? null
+        : (source?.note ?? null);
+    return {
+      id: entry.id,
+      valueDate: entry.valueDate,
+      direction: entry.direction,
+      ref: source?.ref ?? null,
+      href: source?.href ?? null,
+      type: entry.type,
+      sourceType: entry.sourceType,
+      description: entry.description,
+      note: note && note.trim() && note.trim() !== entry.description?.trim() ? note.trim() : null,
+      debit,
+      credit,
+      balance: ZERO,
+      exchangeRate: entry.exchangeRate,
+      amountBase: entry.amountDeltaBase.abs(),
+      settledVia: cash
+        ? {
+            ref: cash.ref,
+            accountId: cash.accountId,
+            accountName: cash.accountName,
+            accountNameEn: cash.accountNameEn,
+          }
+        : null,
+      documentCount: documents.get(entry.id) ?? 0,
+    };
+  };
+
+  const split: StatementBlock[] = [];
   for (const bucket of buckets) {
     const key = bucketKey(bucket.currency, bucket.direction);
     const opening = openingByBucket.get(key) ?? ZERO;
@@ -474,41 +562,18 @@ export async function getPartyStatement(
     // is noise; the balance is zero and there is nothing to explain.
     if (rows.length === 0 && opening.isZero() && closing.isZero()) continue;
 
-    // "Hide fully settled": nothing outstanding, even though the period may
-    // explain how it got there. Only on request — see the param's note.
-    if (params.hideSettled && closing.isZero()) continue;
-
     let running = opening;
     let totalDebit = ZERO;
     let totalCredit = ZERO;
-    const lines: StatementLine[] = rows.map((entry) => {
+    const lines = rows.map((entry) => {
       running = running.plus(entry.amountDelta);
-      const { debit, credit } = splitDebitCredit(bucket.direction, entry.amountDelta);
-      if (debit) totalDebit = totalDebit.plus(debit);
-      if (credit) totalCredit = totalCredit.plus(credit);
-      const source =
-        entry.sourceType && entry.sourceId
-          ? refs.get(`${entry.sourceType}:${entry.sourceId}`)
-          : undefined;
-      return {
-        id: entry.id,
-        valueDate: entry.valueDate,
-        ref: source?.ref ?? null,
-        href: source?.href ?? null,
-        type: entry.type,
-        sourceType: entry.sourceType,
-        description: entry.description,
-        debit,
-        credit,
-        balance: running,
-        exchangeRate: entry.exchangeRate,
-        amountBase: entry.amountDeltaBase.abs(),
-        settledVia: entry.cashTxnId ? (settlements.get(entry.cashTxnId) ?? null) : null,
-        documentCount: documents.get(entry.id) ?? 0,
-      };
+      const line = lineOf(entry);
+      if (line.debit) totalDebit = totalDebit.plus(line.debit);
+      if (line.credit) totalCredit = totalCredit.plus(line.credit);
+      return { ...line, balance: running };
     });
 
-    blocks.push({
+    split.push({
       currency: bucket.currency,
       direction: bucket.direction,
       opening,
@@ -519,8 +584,18 @@ export async function getPartyStatement(
     });
   }
 
+  const layout = params.layout ?? (await getSettings()).statementLayout;
+  const rank = new Map(entries.map((entry, index) => [entry.id, index]));
+  let blocks = layout === "COMBINED" ? combineBlocks(split, rank) : split;
+
+  // "Hide fully settled": nothing outstanding, even though the period may
+  // explain how it got there. Only on request — see the param's note. On a
+  // COMBINED statement that is the NET balance: a table whose two sides cancel
+  // out has nothing outstanding either.
+  if (params.hideSettled) blocks = blocks.filter((block) => !block.closing.isZero());
+
   // Stable, readable order: what they owe us first, then what we owe them, each
-  // alphabetical by currency.
+  // alphabetical by currency. NET blocks have one side, so currency decides.
   blocks.sort(
     (a, b) =>
       (a.direction === b.direction ? 0 : a.direction === "RECEIVABLE" ? -1 : 1) ||
@@ -531,8 +606,74 @@ export async function getPartyStatement(
     from,
     to,
     blocks,
-    summary: await buildSummary(blocks, to),
+    summary: await buildSummary(blocks.map(summaryInputOf), to),
     currencies: allCurrencies.map((row) => row.currency).sort(),
+  };
+}
+
+/** What a movement or position is worth to us: a receivable up, a payable down. */
+function signed(direction: CreditDirection, amount: Prisma.Decimal) {
+  return direction === "RECEIVABLE" ? amount : amount.negated();
+}
+
+/**
+ * SPLIT blocks → one NET block per currency (the COMBINED layout).
+ *
+ * The two sides' rows are interleaved in the order the statement read them
+ * (`rank`: valueDate, then posting order) and re-accumulated under one signed
+ * balance. Debit and credit need no flipping: on either side a debit is what
+ * moves the balance our way — an invoice we sent, or our payment of their bill —
+ * so `debit − credit` is each row's effect, and the totals still reconcile:
+ * closing = opening + debits − credits.
+ */
+export function combineBlocks(
+  blocks: StatementBlock[],
+  rank: Map<string, number>,
+): StatementBlock[] {
+  const byCurrency = new Map<Currency, StatementBlock[]>();
+  for (const block of blocks) {
+    byCurrency.set(block.currency, [...(byCurrency.get(block.currency) ?? []), block]);
+  }
+
+  return [...byCurrency].map(([currency, sides]) => {
+    const opening = sides.reduce(
+      (sum, side) => sum.plus(signed(side.direction as CreditDirection, side.opening)),
+      ZERO,
+    );
+    const rows = sides
+      .flatMap((side) => side.lines)
+      .sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
+
+    let running = opening;
+    const lines = rows.map((line) => {
+      running = running.plus(line.debit ?? ZERO).minus(line.credit ?? ZERO);
+      return { ...line, balance: running };
+    });
+
+    return {
+      currency,
+      direction: "NET" as const,
+      opening,
+      closing: sides.reduce(
+        (sum, side) => sum.plus(signed(side.direction as CreditDirection, side.closing)),
+        ZERO,
+      ),
+      totalDebit: sides.reduce((sum, side) => sum.plus(side.totalDebit), ZERO),
+      totalCredit: sides.reduce((sum, side) => sum.plus(side.totalCredit), ZERO),
+      lines,
+    };
+  });
+}
+
+/** A block as the summary reads it: a NET block states its position on the side it falls. */
+function summaryInputOf(block: StatementBlock): SummaryInput {
+  if (block.direction !== "NET") {
+    return { currency: block.currency, direction: block.direction, closing: block.closing };
+  }
+  return {
+    currency: block.currency,
+    direction: block.closing.lessThan(0) ? "PAYABLE" : "RECEIVABLE",
+    closing: block.closing.abs(),
   };
 }
 
@@ -554,13 +695,19 @@ export async function getPartyStatement(
  * callers must gate the CALL too, not just the rendering, or a third-parties-only
  * viewer trips the throw on a page they are entitled to see.
  */
-export async function getPartyPositions(partyId: string): Promise<StatementSummary> {
+export async function getPartyPositions(
+  partyId: string,
+  layout?: StatementLayout,
+): Promise<StatementSummary> {
   await enforce("banking:read");
   const rows = await prisma.creditBalance.findMany({
     where: { counterpartyId: partyId, balance: { not: 0 } },
     select: { currency: true, direction: true, balance: true },
   });
-  const positions = rows
+  // The COMBINED layout states one position per currency, the same figure its
+  // statement closes on.
+  const combined = (layout ?? (await getSettings()).statementLayout) === "COMBINED";
+  const positions = (combined ? netByCurrency(rows) : rows)
     .map((row) => ({ currency: row.currency, direction: row.direction, closing: row.balance }))
     .sort(
       (a, b) =>

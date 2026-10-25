@@ -31,6 +31,11 @@ model AppSettings {
   // The day a week begins on, 0 = Sunday … 6 = Saturday. Drives the "this
   // week" / "last week" report periods and the weekly grouping.
   weekStartDay           Int      @default(0)
+  // How a party's statement is laid out. COMBINED is one debit/credit table per
+  // currency with one running balance — what they owe us and what we owe them
+  // netted for display. SPLIT keeps the two sides as separate tables. Display
+  // only: the ledger stores the two sides apart either way.
+  statementLayout        StatementLayout @default(COMBINED)
   defaultTaxRate         Decimal  @default(0) @db.Decimal(6, 3)
   // Fallback pricing policy for products that carry none of their own. Same
   // relationship defaultTaxRate has to Product.taxRate: a starting point, not
@@ -223,4 +228,9 @@ model SavedReportView {
 
   @@index([reportKey])
   @@index([ownerId])
+}
+
+enum StatementLayout {
+  COMBINED
+  SPLIT
 }

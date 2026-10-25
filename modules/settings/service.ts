@@ -16,7 +16,7 @@ import {
 import { diff } from "@/lib/audit";
 import { decimalToString } from "@/lib/format";
 import { DEFAULT_CURRENCY } from "@/lib/currencies";
-import type { Currency, SequenceReset } from "@/lib/generated/prisma/client";
+import type { Currency, SequenceReset, StatementLayout } from "@/lib/generated/prisma/client";
 import type { SequenceInput, SettingsInput } from "./schema";
 
 // Application policy (prisma/schema/settings.prisma). Addressed by a fixed id
@@ -40,6 +40,8 @@ export type AppSettingsView = {
   timezone: string;
   /** 0 = Sunday … 6 = Saturday. Where a reporting week begins. */
   weekStartDay: number;
+  /** One debit/credit table per currency, or the two sides as separate tables. */
+  statementLayout: StatementLayout;
   defaultTaxRate: string;
   /** Fallback margins for products carrying none of their own (percent OVER cost). */
   defaultBulkMarginPct: string;
@@ -77,6 +79,7 @@ export const DEFAULT_SETTINGS: AppSettingsView = {
   fiscalYearStartMonth: 1,
   timezone: "Africa/Tripoli",
   weekStartDay: 0,
+  statementLayout: "COMBINED",
   defaultTaxRate: "0",
   defaultBulkMarginPct: "0",
   defaultRetailMarginPct: "0",
@@ -126,6 +129,7 @@ export const getSettings = cache(async (): Promise<AppSettingsView> => {
     fiscalYearStartMonth: row.fiscalYearStartMonth,
     timezone: row.timezone,
     weekStartDay: row.weekStartDay,
+    statementLayout: row.statementLayout,
     defaultTaxRate: decimalToString(row.defaultTaxRate),
     defaultBulkMarginPct: decimalToString(row.defaultBulkMarginPct),
     defaultRetailMarginPct: decimalToString(row.defaultRetailMarginPct),
@@ -185,6 +189,7 @@ function toData(input: SettingsInput) {
     fiscalYearStartMonth: input.fiscalYearStartMonth,
     timezone: input.timezone,
     weekStartDay: input.weekStartDay,
+    statementLayout: input.statementLayout,
     defaultTaxRate: new Prisma.Decimal(input.defaultTaxRate),
     defaultBulkMarginPct: new Prisma.Decimal(input.defaultBulkMarginPct),
     defaultRetailMarginPct: new Prisma.Decimal(input.defaultRetailMarginPct),

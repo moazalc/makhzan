@@ -35,6 +35,38 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-10-25-statements",
+    version: "1.0.4",
+    date: "2026-10-25",
+    title: { en: "One-table statements", ar: "كشف الحساب في جدول واحد" },
+    items: [
+      {
+        kind: "improved",
+        text: {
+          en: "A statement is now one table per currency, with Debit and Credit columns and one balance that says who owes whom — for example “12,806 you owe”. An advance you paid a supplier and their bills now sit in the same table. To go back to separate “owes you” and “you owe” tables, change “Statement layout” in Settings → Preferences.",
+          ar: "أصبح كشف الحساب جدولًا واحدًا لكل عملة، بعمودي مدين ودائن ورصيد واحد يوضح لمن المبلغ — مثل «12,806 علينا». الدفعة المقدمة لمورد وفواتيره تظهر الآن في الجدول نفسه. للعودة إلى جدولين منفصلين «مستحق لنا» و«مستحق علينا» غيّر «شكل كشف الحساب» من الإعدادات ← التفضيلات.",
+        },
+        permission: "banking:read",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "“Show notes” in the statement's View menu shows the note typed on each payment or document under its line, on screen and on the printout.",
+          ar: "خيار «إظهار الملاحظات» في قائمة العرض بكشف الحساب يُظهر الملاحظة المكتوبة على كل دفعة أو مستند تحت سطره، على الشاشة وفي الطباعة.",
+        },
+        permission: "banking:read",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Receive a payment that isn't for an invoice, even when the customer has open invoices: tick the box and it is kept as credit on their account. The same works for an advance paid to a supplier.",
+          ar: "استلم دفعة غير مرتبطة بفاتورة حتى لو كانت على الزبون فواتير مفتوحة: فعّل الخيار وتُحفظ رصيدًا دائنًا في حسابه. ويعمل الأمر نفسه مع الدفعة المقدمة للمورد.",
+        },
+        permission: "banking:manual-entry",
+      },
+    ],
+  },
+  {
     id: "2026-10-22-transfer-printing",
     version: "1.0.3",
     date: "2026-10-22",
