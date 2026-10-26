@@ -369,11 +369,13 @@ export default async function ThirdPartyDetailPage({
                 title={dict.common.archiveTitle}
                 body={dict.common.archiveBody}
                 confirmLabel={t.actions.archive}
-              >
-                <Button variant="ghost" size="sm" className="text-muted-foreground">
-                  {t.actions.archive}
-                </Button>
-              </ConfirmAction>
+                trigger={{
+                  label: t.actions.archive,
+                  variant: "ghost",
+                  size: "sm",
+                  className: "text-muted-foreground",
+                }}
+              />
             )}
             {canArchive && archived && (
               <form action={restoreThirdPartyAction.bind(null, record.id)}>
