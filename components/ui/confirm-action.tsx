@@ -1,6 +1,7 @@
 "use client";
 
 import { cloneElement, type ReactElement } from "react";
+import type { VariantProps } from "class-variance-authority";
 import { AlertTriangle, OctagonAlert } from "lucide-react";
 import Link from "next/link";
 import { useDict } from "@/components/providers/i18n-provider";
@@ -54,9 +55,35 @@ type Fire =
   | { formId: string; action?: never; onConfirm?: never }
   | { onConfirm: () => void; action?: never; formId?: never };
 
-export type ConfirmActionProps = Fire & {
-  /** The trigger. A single element — usually the Button that used to be there. */
-  children: ReactElement<{ type?: "button" | "submit" | "reset" }>;
+/**
+ * The trigger, as data rather than an element. Server components MUST use this
+ * form. An element handed across the server→client boundary does not always
+ * arrive as an element: React's Flight stream may outline it into its own row,
+ * and the client then receives a lazy placeholder. `cloneElement` on that
+ * placeholder yields an element whose type is `undefined`, and the production
+ * SSR pass dies with "Element type is invalid … got: undefined". Whether it is
+ * outlined depends on the rest of the payload, so it failed only for some
+ * records (bank accounts with no colour) and never under `next dev`.
+ */
+type TriggerSpec = {
+  label: string;
+  variant?: VariantProps<typeof buttonVariants>["variant"];
+  size?: VariantProps<typeof buttonVariants>["size"];
+  className?: string;
+};
+
+type Trigger =
+  | {
+      /**
+       * The trigger as an element — usually the Button that used to be there.
+       * Client components only; see `TriggerSpec` for why.
+       */
+      children: ReactElement<{ type?: "button" | "submit" | "reset" }>;
+      trigger?: never;
+    }
+  | { trigger: TriggerSpec; children?: never };
+
+export type ConfirmActionProps = Fire & Trigger & {
   title: string;
   /** The explanation. This is the part users actually read; don't skip it. */
   body?: string;
@@ -91,6 +118,7 @@ const toneIconClass: Record<Tone, string> = {
 
 export function ConfirmAction({
   children,
+  trigger,
   title,
   body,
   tone = "default",
@@ -104,9 +132,18 @@ export function ConfirmAction({
 }: ConfirmActionProps) {
   const dict = useDict();
 
+  // Built here, on the client, so it is always a real element.
+  const triggerElement =
+    children ??
+    (
+      <Button variant={trigger.variant} size={trigger.size} className={trigger.className}>
+        {trigger.label}
+      </Button>
+    );
+
   // Nothing to confirm — hand back the trigger untouched. It keeps whatever it
   // already did (a submit button stays a submit button in its own form).
-  if (!enabled) return children;
+  if (!enabled) return triggerElement;
 
   const Icon = toneIcon[tone];
   const confirmVariant = tone === "destructive" ? "destructive" : "default";
@@ -151,7 +188,7 @@ export function ConfirmAction({
           form the dialog guards, and a submit trigger would fire the action on
           the way to asking whether to fire it. When `enabled` is false the child
           is returned untouched above, so it keeps its own type. */}
-      <AlertDialogTrigger render={cloneElement(children, { type: "button" })} />
+      <AlertDialogTrigger render={cloneElement(triggerElement, { type: "button" })} />
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center gap-2">

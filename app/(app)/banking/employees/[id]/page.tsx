@@ -115,11 +115,8 @@ export default async function EmployeeDetailPage({
                   title={dict.common.archiveTitle}
                   body={dict.common.archiveBody}
                   confirmLabel={t.actions.archive}
-                >
-                  <Button variant="outline" size="sm">
-                    {t.actions.archive}
-                  </Button>
-                </ConfirmAction>
+                  trigger={{ label: t.actions.archive, variant: "outline", size: "sm" }}
+                />
               ) : (
                 <form action={restoreEmployeeAction.bind(null, employee.id)}>
                   <Button type="submit" size="sm">

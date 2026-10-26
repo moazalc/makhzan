@@ -201,11 +201,8 @@ export default async function AccountDetailPage({
                 title={dict.common.archiveTitle}
                 body={dict.common.archiveBody}
                 confirmLabel={t.actions.archive}
-              >
-                <Button variant="outline" size="sm">
-                  {t.actions.archive}
-                </Button>
-              </ConfirmAction>
+                trigger={{ label: t.actions.archive, variant: "outline", size: "sm" }}
+              />
             )}
             {canArchive && archived && (
               <form action={restoreAccountAction.bind(null, record.id)}>

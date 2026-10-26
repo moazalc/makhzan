@@ -149,11 +149,8 @@ export default async function WarehouseDetailPage({
                 title={dict.common.archiveTitle}
                 body={dict.common.archiveBody}
                 confirmLabel={t.actions.archive}
-              >
-                <Button variant="ghost" size="sm">
-                  {t.actions.archive}
-                </Button>
-              </ConfirmAction>
+                trigger={{ label: t.actions.archive, variant: "ghost", size: "sm" }}
+              />
             )}
             {canEdit && (
               <Link

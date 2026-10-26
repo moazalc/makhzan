@@ -27,3 +27,41 @@ describe("components/ui client boundary", () => {
     expect(source.trimStart().startsWith('"use client"') || source.trimStart().startsWith("'use client'")).toBe(true);
   });
 });
+
+// ---------------------------------------------------------------------------
+// A server component must not hand `ConfirmAction` its trigger as an element.
+//
+// `ConfirmAction` clones its trigger. An element sent from a server component
+// can arrive as a lazy Flight placeholder instead of an element — depending on
+// the rest of the payload — and cloning that placeholder crashes the production
+// render with the same "Element type is invalid … got: undefined". It hit bank
+// accounts with no colour and nothing else, and never under `next dev`. Server
+// call sites pass `trigger={{ label, variant, size }}` instead, which is plain
+// data, so the button is built on the client.
+// ---------------------------------------------------------------------------
+
+function tsxFiles(root: string): string[] {
+  return readdirSync(root, { withFileTypes: true, recursive: true })
+    .filter((e) => e.isFile() && e.name.endsWith(".tsx"))
+    .map((e) => path.join(e.parentPath, e.name));
+}
+
+describe("ConfirmAction from server components", () => {
+  const repo = path.resolve(import.meta.dirname, "../..");
+  const files = ["app", "modules", "components"]
+    .flatMap((d) => tsxFiles(path.join(repo, d)))
+    .filter((f) => {
+      const source = readFileSync(f, "utf8").trimStart();
+      return (
+        source.includes("<ConfirmAction") &&
+        !source.startsWith('"use client"') &&
+        !source.startsWith("'use client'")
+      );
+    })
+    .map((f) => path.relative(repo, f));
+
+  it.each(files)("%s passes `trigger`, not children", (file) => {
+    const source = readFileSync(path.join(repo, file), "utf8");
+    expect(source).not.toContain("</ConfirmAction>");
+  });
+});
