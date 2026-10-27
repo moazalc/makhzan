@@ -67,7 +67,12 @@ async function setup() {
 /** A validated sale of `amount`, due on `dueDay`. */
 async function owe(
   s: { customerId: string; productId: string },
-  { amount, dueDay, currency = "LYD" as const, paid = 0 },
+  {
+    amount,
+    dueDay,
+    currency = "LYD",
+    paid = 0,
+  }: { amount: number; dueDay: string; currency?: "LYD" | "USD"; paid?: number },
 ) {
   const { invoice } = await makeValidatedInvoice(
     s,

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
 import { dec } from "../helpers/fixtures";
+import type { Currency } from "@/lib/generated/prisma/client";
 import { runExpenseSummary } from "@/modules/banking/reports";
 import { resolvePeriod, type PeriodSettings } from "@/lib/reports/period";
 
@@ -35,7 +36,13 @@ async function category(name: string) {
 
 async function expense(
   categoryId: string,
-  { amountBase, day, currency = "LYD" as const, amount = amountBase, rate = "1" },
+  {
+    amountBase,
+    day,
+    currency = "LYD",
+    amount = amountBase,
+    rate = "1",
+  }: { amountBase: string; day: string; currency?: Currency; amount?: string; rate?: string },
 ) {
   return prisma.expense.create({
     data: {

@@ -55,6 +55,14 @@ const ORG = {
 /** A description that is wrong on paper unless it is isolated. */
 const MIXED = "بروالتي امامي كروم دودج رام 1500 2013-2018";
 
+/** Part-number fields every printed product line carries; empty here. */
+const NO_MARKINGS = {
+  alternativeNumber: null,
+  oemNumber: null,
+  manufacturer: null,
+  manufacturerEn: null,
+};
+
 function anInvoice() {
   return {
     ref: "INV-1",
@@ -163,6 +171,7 @@ describe("the invoice on paper", () => {
         org={ORG}
         customer={CUSTOMER}
         locale="ar"
+        calendar="gregorian"
         dict={dict}
       />,
     );
@@ -178,6 +187,7 @@ describe("the invoice on paper", () => {
         org={ORG}
         customer={CUSTOMER}
         locale="en"
+        calendar="gregorian"
         dict={dict}
       />,
     );
@@ -194,7 +204,10 @@ describe("the invoice on paper", () => {
     const dict = await getDictionary("en");
     const invoice = { ...anInvoice(), status: "DRAFT" };
     const html = renderToStaticMarkup(
-      <InvoiceDocument invoice={invoice} org={ORG} customer={CUSTOMER} locale="en" dict={dict} />,
+      <InvoiceDocument invoice={invoice} org={ORG} customer={CUSTOMER} locale="en"
+        calendar="gregorian"
+        dict={dict}
+      />,
     );
     expect(html).toContain("doc-stamp");
   });
@@ -226,6 +239,7 @@ describe("the delivery note", () => {
         warehouseId: "w1",
         warehouse: "المخزن الرئيسي",
         quantity: "3",
+        ...NO_MARKINGS,
       },
       {
         id: "l2",
@@ -235,6 +249,7 @@ describe("the delivery note", () => {
         warehouseId: "w1",
         warehouse: "المخزن الرئيسي",
         quantity: "2",
+        ...NO_MARKINGS,
       },
     ],
   };
@@ -242,7 +257,7 @@ describe("the delivery note", () => {
   it("isolates descriptions and warehouse names, and totals the quantity", async () => {
     const dict = await getDictionary("ar");
     const html = renderToStaticMarkup(
-      <StockDocument doc={doc} org={ORG} locale="ar" dict={dict} />,
+      <StockDocument doc={doc} org={ORG} locale="ar" calendar="gregorian" dict={dict} />,
     );
     expect(html).toContain(`<bdi>${MIXED}</bdi>`);
     expect(html).toContain("<bdi>المخزن الرئيسي</bdi>");
@@ -284,6 +299,8 @@ describe("the statement of account", () => {
             amountBase: dec("250"),
             settledVia: null,
             documentCount: 0,
+            direction: "RECEIVABLE" as const,
+            note: null,
           },
         ],
       },
@@ -319,7 +336,7 @@ describe("the statement of account", () => {
   it("renders its blocks on the shared table, with the closing balance in the body", async () => {
     const dict = await getDictionary("ar");
     const html = renderToStaticMarkup(
-      <StatementDocument statement={statement} party={party} org={ORG} locale="ar" dict={dict} />,
+      <StatementDocument statement={statement} party={party} org={ORG} locale="ar" calendar="gregorian" dict={dict} />,
     );
     expect(html).toContain('class="doc-table text-[9pt]"');
     expect(html).toContain(`<bdi>${MIXED}</bdi>`);
@@ -358,6 +375,7 @@ describe("the remaining five", () => {
               discountPct: "0",
               taxRate: "0",
               lineTotal: "100",
+              ...NO_MARKINGS,
             },
           ],
           grossBeforeDiscount: "100",
@@ -368,6 +386,7 @@ describe("the remaining five", () => {
         org={org}
         isPurchase
         locale="ar"
+        calendar="gregorian"
         dict={dict}
       />,
     );
@@ -396,6 +415,7 @@ describe("the remaining five", () => {
         }}
         org={org}
         locale="ar"
+        calendar="gregorian"
         dict={dict}
       />,
     );
@@ -437,6 +457,7 @@ describe("the remaining five", () => {
         }}
         org={org}
         locale="ar"
+        calendar="gregorian"
         dict={dict}
       />,
     );
@@ -466,6 +487,7 @@ describe("the remaining five", () => {
         }}
         org={org}
         locale="en"
+        calendar="gregorian"
         dict={dict}
       />,
     );
@@ -503,6 +525,7 @@ describe("the remaining five", () => {
         }}
         org={org}
         locale="ar"
+        calendar="gregorian"
         dict={dict}
       />,
     );
@@ -517,11 +540,11 @@ describe("the remaining five", () => {
         doc={{
           warehouse: { ref: "W0001", name: "المخزن الرئيسي" },
           generatedAt: new Date("2026-08-18T00:00:00Z"),
-          rows: [{ id: "r1", ref: "P0015", label: MIXED, unit: "قطعة", onHand: "4" }],
+          rows: [{ id: "r1", ref: "P0015", label: MIXED, unit: "قطعة", onHand: "4", ...NO_MARKINGS }],
         }}
         org={org}
-        showOnHand={false}
         locale="ar"
+        calendar="gregorian"
         dict={dict}
       />,
     );
@@ -538,11 +561,12 @@ describe("the remaining five", () => {
         doc={{
           generatedAt: new Date("2026-08-18T00:00:00Z"),
           rows: [
-            { id: "r1", ref: "P0015", label: MIXED, minStock: "5", onHand: "0", shortfall: "5" },
+            { id: "r1", ref: "P0015", label: MIXED, minStock: "5", onHand: "0", shortfall: "5", ...NO_MARKINGS },
           ],
         }}
         org={org}
         locale="ar"
+        calendar="gregorian"
         dict={dict}
       />,
     );

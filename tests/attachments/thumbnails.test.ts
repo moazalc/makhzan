@@ -292,7 +292,7 @@ describe("the product list's photo", () => {
       page: 1,
       pageSize: 25,
       q: "",
-      sort: undefined,
+      sort: null,
     });
 
     const row = rows.find((candidate) => candidate.id === product.id);

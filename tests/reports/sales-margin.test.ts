@@ -131,7 +131,13 @@ async function dateInvoice(invoiceId: string, day: string) {
 
 async function sell(
   s: Pick<Setup, "customerId" | "productId" | "warehouseId">,
-  { quantity, unitPrice, day, deliver = true, currency = "LYD" as const },
+  {
+    quantity,
+    unitPrice,
+    day,
+    deliver = true,
+    currency = "LYD",
+  }: { quantity: number; unitPrice: number; day: string; deliver?: boolean; currency?: "LYD" | "USD" },
 ) {
   const { invoice } = await makeValidatedInvoice(
     s,

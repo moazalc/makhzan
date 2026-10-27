@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { defineReport, parseReportParams, reportHref, reportHrefWith } from "@/modules/reports/engine";
 import type { ReportSettings } from "@/modules/reports/engine";
+import type { AnyReportMeta } from "@/modules/reports/types";
 
 // ---------------------------------------------------------------------------
 // The reports engine: the part that turns a URL into resolved parameters, and a
@@ -51,13 +52,6 @@ const sliceable = defineReport<Row, { direction: "sale" | "purchase" }>({
     },
   ],
   extras: z.object({ direction: z.enum(["sale", "purchase"]).default("sale") }),
-  async run() {
-    return {
-      rows: [],
-      totals: null,
-      meta: { rowCount: 0, baseCurrency: "LYD" },
-    };
-  },
   columns: () => [],
 });
 
@@ -69,13 +63,10 @@ const fixed = defineReport<Row, Record<string, never>>({
   description: { en: "A position.", ar: "وضع." },
   section: { en: "Fixtures", ar: "نماذج" },
   compare: false,
-  async run() {
-    return { rows: [], totals: null, meta: { rowCount: 0, baseCurrency: "LYD" } };
-  },
   columns: () => [],
 });
 
-const parse = (query: string, def = sliceable) =>
+const parse = (query: string, def: AnyReportMeta = sliceable) =>
   parseReportParams(def, new URLSearchParams(query), SETTINGS, NOW);
 
 describe("parseReportParams — period", () => {
@@ -224,11 +215,8 @@ describe("defineReport — guardrails", () => {
         description: { en: "", ar: "" },
         section: { en: "Fixtures", ar: "نماذج" },
         compare: false,
-        dimensions: [{ key: "party", label: { en: "Customer", ar: "الزبون" }, chart: "bar" }],
+        dimensions: [{ key: "party", label: { en: "Customer", ar: "الزبون" }, chart: "grouped-bar" }],
         defaultDimension: "product",
-        async run() {
-          return { rows: [], totals: null, meta: { rowCount: 0, baseCurrency: "LYD" } };
-        },
         columns: () => [],
       }),
     ).toThrow(/defaultDimension/);

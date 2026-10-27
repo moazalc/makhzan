@@ -35,7 +35,7 @@ async function render(
 ): Promise<string> {
   const dict = await getDictionary(locale);
   return renderToStaticMarkup(
-    <I18nProvider value={{ locale, dir: locale === "ar" ? "rtl" : "ltr", dict }}>
+    <I18nProvider value={{ locale, dir: locale === "ar" ? "rtl" : "ltr", calendar: "gregorian", dict }}>
       <DuplicateWarning matches={matches} hrefFor={(id) => `/third-parties/${id}`} />
     </I18nProvider>,
   );

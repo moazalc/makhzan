@@ -91,7 +91,7 @@ describe("invoice payments", () => {
     const setup = await setupSale();
     const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 300 }]);
 
-    for (const amount of [100, 50, 150]) {
+    for (const amount of ["100", "50", "150"]) {
       await registerPayment({
         customerId: setup.customerId,
         accountId: setup.accountId,

@@ -107,7 +107,7 @@ describe("reading the uploaded file", () => {
 
     await asUser(["products:create", "products:read"]);
     await expect(
-      openImport({ resource: productImportResource, ...file, token: file.token }),
+      openImport({ resource: productImportResource, token: file.token, fileName: file.name }),
     ).rejects.toBeInstanceOf(ForbiddenError);
 
     await asUser(IMPORTER);

@@ -115,9 +115,9 @@ describe("opening a view", () => {
     const view = await saveView({ reportKey: "sales-margin", name: "Mine", query: "a=1" });
 
     const opened = await openSavedView(view.id);
-    expect(opened.useCount).toBe(1);
-    expect(opened.lastUsedAt).toBeInstanceOf(Date);
-    expect(opened.query).toBe("a=1");
+    expect(opened?.useCount).toBe(1);
+    expect(opened?.lastUsedAt).toBeInstanceOf(Date);
+    expect(opened?.query).toBe("a=1");
   });
 
   it("does not write an audit row for an open", async () => {

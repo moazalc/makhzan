@@ -7,8 +7,8 @@ Handover for the next session. Written 2026-10-21, at the end of release v1.0.2.
 - All work is on branch `fix/tier0-bugs`, pushed to `origin`. It is **not merged** into `master` and **not deployed**.
 - What shipped on this branch is listed in the What's New entry v1.0.2 (`lib/releases.ts`).
 - Test baseline:
-  - `npx vitest run`: everything passes except 2 known failures in `tests/invoices/credit-note-balance.test.ts` (the refund-date tests).
-  - `npx tsc --noEmit`: 69 errors, all in `tests/`, none in app code.
+  - `npx vitest run`: everything passes (1987 tests, as of 2026-10-27). Needs `.env.test` pointing at a `makhzan_test` database.
+  - `npx tsc --noEmit`: 0 errors.
 - Commit `3c70084` is named "smthn". It is a work-in-progress save from before a PC crash. Its content is completed by `d1c99d2`.
 
 ## How the user wants to work

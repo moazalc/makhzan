@@ -32,7 +32,7 @@ const columns: Column<Row>[] = [
   },
 ];
 
-const ctx = { locale: "en" as const };
+const ctx = { locale: "en" as const, calendar: "gregorian" as const };
 
 const row = (over: Partial<Row> = {}): Row => ({
   name: "Widget",
@@ -97,7 +97,7 @@ describe("toCsv", () => {
 
   it("writes the locale's headers and skips columns with no exportValue", () => {
     expect(toCsv(columns, [], ctx)).toBe(`${CSV_BOM}Name,Qty\r\n`);
-    expect(toCsv(columns, [], { locale: "ar" })).toBe(`${CSV_BOM}الاسم,الكمية\r\n`);
+    expect(toCsv(columns, [], { locale: "ar", calendar: "gregorian" })).toBe(`${CSV_BOM}الاسم,الكمية\r\n`);
   });
 
   it("writes one CRLF-terminated record per row", () => {

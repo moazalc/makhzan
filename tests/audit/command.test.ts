@@ -229,7 +229,11 @@ describe("audit serialization", () => {
   });
 
   it("diffs only what changed, ignoring the timestamps", () => {
-    const before = { name: "a", city: null, updatedAt: new Date(0) };
+    const before: { name: string; city: string | null; updatedAt: Date } = {
+      name: "a",
+      city: null,
+      updatedAt: new Date(0),
+    };
     const after = { name: "a", city: "Tripoli", updatedAt: new Date(1) };
     expect(diff(before, after)).toEqual({
       before: { city: null },

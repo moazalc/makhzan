@@ -143,7 +143,7 @@ describe("logger", () => {
     logger.info("mixed", {
       nothing: null,
       missing: undefined,
-      big: 10n,
+      big: BigInt(10),
       when: new Date("2026-07-25T00:00:00.000Z"),
     });
     const [line] = parsed();

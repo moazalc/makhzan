@@ -243,7 +243,7 @@ describe("comparison columns", () => {
     );
 
   const render1 = (column: ReturnType<typeof build>[number], r: SalesMarginRow) =>
-    renderToStaticMarkup(<>{column.cell(r, { locale: "en" })}</>);
+    renderToStaticMarkup(<>{column.cell(r, { locale: "en", calendar: "gregorian" })}</>);
 
   it("adds one change column per headline measure the report declares", () => {
     const columns = build([]);
@@ -289,7 +289,7 @@ describe("sales & margin columns", () => {
 
   const cells = (params: ReportParams<SalesMarginExtra>, r: SalesMarginRow) =>
     salesMarginColumns(params, "LYD").map((column) =>
-      renderToStaticMarkup(<>{column.cell(r, { locale: "en" })}</>),
+      renderToStaticMarkup(<>{column.cell(r, { locale: "en", calendar: "gregorian" })}</>),
     );
 
   it("renders an unknown cost as a dash, never as a zero", async () => {
@@ -387,7 +387,7 @@ describe("the printed report sheet", () => {
     const dict = await getDictionary("en");
     return renderToStaticMarkup(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ReportDocument({ printable: printable as any, locale: "en", dict }) as React.ReactElement,
+      ReportDocument({ printable: printable as any, locale: "en", calendar: "gregorian", dict }) as React.ReactElement,
     );
   };
 

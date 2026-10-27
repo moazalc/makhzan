@@ -150,7 +150,7 @@ describe("stock ledger", () => {
       await asUser(["stock:read"]);
 
       await expect(
-        receiveStock({ productId: product.id, warehouseId: warehouse.id, quantity: "5" }),
+        receiveStock({ productId: product.id, warehouseId: warehouse.id, quantity: "5", initial: false }),
       ).rejects.toThrow(ForbiddenError);
       await expect(
         adjustStock({
@@ -184,7 +184,7 @@ describe("stock ledger", () => {
     it("a decrease larger than the on-hand quantity is refused", async () => {
       const [product, warehouse] = await Promise.all([makeProduct(), makeWarehouse()]);
       await asUser(["stock:adjust", "stock:adjust-count"]);
-      await receiveStock({ productId: product.id, warehouseId: warehouse.id, quantity: "2" });
+      await receiveStock({ productId: product.id, warehouseId: warehouse.id, quantity: "2", initial: false });
 
       await expect(
         adjustStock({
@@ -204,7 +204,7 @@ describe("stock ledger", () => {
     it("moves stock between warehouses and writes an OUT + IN pair per line", async () => {
       const [product, from, to] = await Promise.all([makeProduct(), makeWarehouse(), makeWarehouse()]);
       await asSuperAdmin();
-      await receiveStock({ productId: product.id, warehouseId: from.id, quantity: "10" });
+      await receiveStock({ productId: product.id, warehouseId: from.id, quantity: "10", initial: false });
 
       const transfer = await createTransfer({
         fromWarehouseId: from.id,
@@ -233,8 +233,8 @@ describe("stock ledger", () => {
         makeWarehouse(),
       ]);
       await asSuperAdmin();
-      await receiveStock({ productId: plentiful.id, warehouseId: from.id, quantity: "10" });
-      await receiveStock({ productId: scarce.id, warehouseId: from.id, quantity: "1" });
+      await receiveStock({ productId: plentiful.id, warehouseId: from.id, quantity: "10", initial: false });
+      await receiveStock({ productId: scarce.id, warehouseId: from.id, quantity: "1", initial: false });
 
       await expect(
         createTransfer({
@@ -258,7 +258,7 @@ describe("stock ledger", () => {
     it("refuses a transfer to the same warehouse", async () => {
       const [product, warehouse] = await Promise.all([makeProduct(), makeWarehouse()]);
       await asSuperAdmin();
-      await receiveStock({ productId: product.id, warehouseId: warehouse.id, quantity: "5" });
+      await receiveStock({ productId: product.id, warehouseId: warehouse.id, quantity: "5", initial: false });
 
       await expect(
         createTransfer({
@@ -272,7 +272,7 @@ describe("stock ledger", () => {
     it("requires stock:transfer", async () => {
       const [product, from, to] = await Promise.all([makeProduct(), makeWarehouse(), makeWarehouse()]);
       await asSuperAdmin();
-      await receiveStock({ productId: product.id, warehouseId: from.id, quantity: "5" });
+      await receiveStock({ productId: product.id, warehouseId: from.id, quantity: "5", initial: false });
 
       await asUser(["stock:adjust", "stock:read"]);
       await expect(
