@@ -22,7 +22,9 @@ const isoDate = z
 
 export const exchangeRateInputSchema = z.object({
   currency: z.enum(CURRENCY_CODES, { message: "REQUIRED" }),
-  effectiveFrom: isoDate,
+  // Optional: today (or none) means "from now". An earlier day backfills a
+  // missed day from its start.
+  effectiveFrom: isoDate.optional(),
   rateToBase: rate,
   note: z
     .string()
@@ -33,12 +35,23 @@ export const exchangeRateInputSchema = z.object({
 
 export type ExchangeRateInput = z.infer<typeof exchangeRateInputSchema>;
 
+// A correction says why. "Typo" is enough — but a number that replaces another
+// one in the books without a word would be the one thing nobody can explain
+// later.
+export const exchangeRateCorrectionSchema = z.object({
+  id: z.string().min(1),
+  rateToBase: rate,
+  note: z.string().trim().min(1, { message: "REQUIRED" }),
+});
+
+export type ExchangeRateCorrectionInput = z.infer<typeof exchangeRateCorrectionSchema>;
+
 /** Read a rate submission out of FormData into the input shape. */
 export function exchangeRateFormToRaw(formData: FormData) {
   const str = (key: string) => (formData.get(key) as string | null) ?? "";
   return {
     currency: str("currency"),
-    effectiveFrom: str("effectiveFrom"),
+    effectiveFrom: str("effectiveFrom") || undefined,
     rateToBase: str("rateToBase"),
     note: str("note"),
   };

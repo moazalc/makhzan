@@ -80,6 +80,14 @@ Built on 2026-10-25, on branch `feat/statements`, released as v1.0.4. Not merged
 - **#4:** the root causes are fixed. The client's old workaround entries were left alone on purpose; the user is cleaning them up.
 - **Not done:** using a kept credit to pay an invoice. For now, a مقاصة settlement offsets it in the ledger, but the invoice stays open.
 
+## Done: rates through the day, and rate corrections
+
+Built on 2026-10-27, on branch `feat/rates-intraday`, released as v1.0.5. The rules are in `docs/how-it-works/money.md` (Rules 1, 1b and 2).
+
+- **Several rates a day.** `ExchangeRate.effectiveFrom` is a moment now. A document dated today reads the rate in force now, a backdated one the last rate of its day (`rateMoment` in `lib/fx.ts`).
+- **Every order and invoice stores `usdRate`**, LYD ones included, plus links to the rate rows it used (`rateId`, `usdRateId`). Old documents were backfilled with their day's USD rate and left unlinked.
+- **Correct** on Settings › Exchange rates: a new row with `correctsId`, a reason, and the documents that used the wrong number moved where they still can (`correctExchangeRate` in `modules/money/service.ts`).
+
 ## Next: profit in dollars
 
 Agreed with the user on 2026-10-25, not designed yet. The books are in LYD. Purchases are always in USD, and the dinar moves daily (the street rate), so dinar profit swells as the dinar drops. Plan: a Sales & margin view in USD that converts each sale at its own invoice rate and each cost at its purchase rate. Maybe also a one-a-day "today's rate".
@@ -88,13 +96,13 @@ Agreed with the user on 2026-10-25, not designed yet. The books are in LYD. Purc
 
 ### The user's own two
 
-- **"How it works" docs**: the app is now too big to remember. The user wants an in-app or docs explanation of each flow.
+- **"How it works" docs**: the app is now too big to remember. The user wants an in-app or docs explanation of each flow. Started in `docs/how-it-works/`: chapter 1 is money and rates.
 - **Simpler UX**: everything within 2 clicks, especially statements and warehouses. Do per-page UX passes.
 
 
 ## After deploying this branch
 
-- Migrations run on deploy. New on `feat/statements`: `20261025120611_settings_statement_layout`. Already deployed earlier: `20261021092451_settings_week_start_day`, `20261021120521_invoice_credit_opened` (backfills existing returns) `20261022100000_print_engine` and `20261022131256_late_discounts`.
+- Migrations run on deploy. New on `feat/rates-intraday`: `20261027120000_rates_intraday` (backfills `usdRate` on every order and invoice). New on `feat/statements`: `20261025120611_settings_statement_layout`. Already deployed earlier: `20261021092451_settings_week_start_day`, `20261021120521_invoice_credit_opened` (backfills existing returns) `20261022100000_print_engine` and `20261022131256_late_discounts`.
 - The Docker image now installs Chromium for printing. The first build after pulling takes longer.
 - Run `pnpm db:fix:product-names` once.
 - The user changes the prod admin password themselves.

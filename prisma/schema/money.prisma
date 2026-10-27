@@ -23,21 +23,34 @@ enum Currency {
   AED
 }
 
-// Manually maintained daily rates — there is no market feed and there will not
-// be one; an import business agrees a rate with an exchange house, it does not
-// read one off a screen. Append-only: a correction is a new row, so a document
-// that quoted yesterday's rate keeps quoting it. The base currency itself never
-// gets a row (its rate is always 1).
+// Manually maintained rates — there is no market feed and there will not be
+// one; an import business agrees a rate with an exchange house, it does not
+// read one off a screen. The street rate can move within a day, so a rate takes
+// effect from a MOMENT, not a day, and a day can hold several.
+//
+// Never edited. A typo is fixed by a correction: a new row pointing at the one
+// it replaces (`correctsId`), with the same moment. Lookups skip a corrected
+// row, the table keeps both, and documents that froze the wrong number can be
+// found through their `rateId` / `usdRateId` links (see modules/money). The
+// base currency itself never gets a row (its rate is always 1).
 model ExchangeRate {
   id            String   @id @default(cuid())
   currency      Currency
-  effectiveFrom DateTime @db.Date
+  effectiveFrom DateTime // the moment it takes effect; old day-only rates sit at UTC midnight
   rateToBase    Decimal  @db.Decimal(18, 6) // 1 unit of `currency` = N base
-  note          String?
+  note          String? // the reason, on a correction
   userId        String?
   user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   createdAt     DateTime @default(now())
 
-  @@unique([currency, effectiveFrom])
+  correctsId  String?       @unique
+  corrects    ExchangeRate? @relation("RateCorrection", fields: [correctsId], references: [id], onDelete: Restrict)
+  correctedBy ExchangeRate? @relation("RateCorrection")
+
+  orders           Order[]   @relation("OrderRate")
+  ordersMeasured   Order[]   @relation("OrderUsdRate")
+  invoices         Invoice[] @relation("InvoiceRate")
+  invoicesMeasured Invoice[] @relation("InvoiceUsdRate")
+
   @@index([currency, effectiveFrom])
 }

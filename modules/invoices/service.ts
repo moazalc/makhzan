@@ -5,7 +5,16 @@ import { offset, type ListParams } from "@/lib/list-params";
 import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
-import { dailyRates, getBaseCurrency, rateOn, resolveRate, toBase } from "@/lib/fx";
+import {
+  FxError,
+  MEASURE_CURRENCY,
+  dailyRates,
+  getBaseCurrency,
+  rateOn,
+  rateRowOn,
+  resolveRate,
+  toBase,
+} from "@/lib/fx";
 import {
   creditedTotal,
   discountShareOf,
@@ -133,20 +142,48 @@ const money = (v: Prisma.Decimal) => v.toDecimalPlaces(2);
 // --- Phase 3.5 money helpers -------------------------------------------------
 
 /**
- * The rate to FREEZE on a new document. A user-supplied rate wins (a rate is
- * negotiated per deal, not looked up), otherwise the day's rate is taken from
- * the ExchangeRate table. `rateOn` throws rather than defaulting to 1, so a
- * document in a currency with no rate on file cannot be saved with a silently
- * wrong base total — which is the whole failure mode this phase exists to end.
+ * The rates to FREEZE on a new document. A user-supplied rate wins (a rate is
+ * negotiated per deal, not looked up), otherwise the rate in force is taken
+ * from the ExchangeRate table. `NO_RATE` is thrown rather than defaulting to 1,
+ * so a document in a currency with no rate on file cannot be saved with a
+ * silently wrong base total — which is the whole failure mode Phase 3.5 ended.
+ *
+ * Also returns which table row the rate came from (`rateId`) and the dollar
+ * rate at the same moment (`usdRate`, on every document, LYD ones included).
+ * A supplied rate is linked only when it IS the table's number — the form sends
+ * the prefilled rate back — so a hand-typed rate never shows up in a
+ * correction's list. `previous` keeps a draft's link across an edit that left
+ * its rate alone.
  */
-async function documentRate(
+async function documentRates(
   currency: Currency,
   date: Date,
   supplied?: string | null,
-): Promise<Prisma.Decimal> {
+  previous?: { exchangeRate: Prisma.Decimal; rateId: string | null } | null,
+) {
   const base = await getBaseCurrency();
-  if (supplied) return resolveRate(currency, base, supplied);
-  return rateOn(currency, date);
+  const row = await rateRowOn(currency, date);
+  let exchangeRate: Prisma.Decimal;
+  let rateId: string | null = null;
+  if (supplied) {
+    exchangeRate = resolveRate(currency, base, supplied);
+    if (row?.id && row.rate.equals(exchangeRate)) rateId = row.id;
+    else if (previous?.rateId && previous.exchangeRate.equals(exchangeRate)) {
+      rateId = previous.rateId;
+    }
+  } else {
+    if (!row) throw new FxError("NO_RATE", currency);
+    exchangeRate = row.rate;
+    rateId = row.id;
+  }
+
+  if (currency === MEASURE_CURRENCY) {
+    return { exchangeRate, rateId, usdRate: exchangeRate, usdRateId: rateId };
+  }
+  // A measurement, so a missing dollar rate leaves it empty rather than
+  // refusing the sale.
+  const usd = await rateRowOn(MEASURE_CURRENCY, date);
+  return { exchangeRate, rateId, usdRate: usd?.rate ?? null, usdRateId: usd?.id ?? null };
 }
 
 /**
@@ -1686,7 +1723,11 @@ export async function createOrder(input: OrderInput) {
   await enforce("invoices:create");
   const user = await getCurrentUser();
   const date = input.date ? new Date(input.date) : new Date();
-  const exchangeRate = await documentRate(input.currency as Currency, date, input.exchangeRate);
+  const { exchangeRate, ...rateLinks } = await documentRates(
+    input.currency as Currency,
+    date,
+    input.exchangeRate,
+  );
   return prisma.$transaction(async (tx) => {
     const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "order.sale");
     return tx.order.create({
@@ -1697,6 +1738,7 @@ export async function createOrder(input: OrderInput) {
         customerId: input.customerId,
         currency: input.currency as Currency,
         exchangeRate,
+        ...rateLinks,
         discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -1725,7 +1767,16 @@ export async function createOrder(input: OrderInput) {
 // `direction` is checked so the sale screen can't be pointed at a PO by id.
 async function replaceOrder(id: string, input: OrderInput, direction: "SALE" | "PURCHASE") {
   const date = input.date ? new Date(input.date) : new Date();
-  const exchangeRate = await documentRate(input.currency as Currency, date, input.exchangeRate);
+  const previous = await prisma.order.findUnique({
+    where: { id },
+    select: { exchangeRate: true, rateId: true },
+  });
+  const { exchangeRate, ...rateLinks } = await documentRates(
+    input.currency as Currency,
+    date,
+    input.exchangeRate,
+    previous,
+  );
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
       where: { id },
@@ -1751,6 +1802,7 @@ async function replaceOrder(id: string, input: OrderInput, direction: "SALE" | "
         // must change the rate with it, or the draft would carry a rate for a
         // currency it is no longer denominated in.
         exchangeRate,
+        ...rateLinks,
         discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -1848,6 +1900,9 @@ export async function createInvoiceFromOrder(orderId: string) {
         // the order was raised; re-reading today's rate here would restate the
         // agreement because the paperwork was slow.
         exchangeRate: order.exchangeRate,
+        rateId: order.rateId,
+        usdRate: order.usdRate,
+        usdRateId: order.usdRateId,
         // Carried for the same reason, and previously missed: defaulting to
         // `now()` here silently discarded a backdated order's date the moment
         // its invoice was raised, so the date field on the order was never
@@ -1875,7 +1930,16 @@ export async function createInvoiceFromOrder(orderId: string) {
 // the audit trail, not a claim that the two still match.
 async function replaceInvoice(id: string, input: OrderInput, direction: "SALE" | "PURCHASE") {
   const date = input.date ? new Date(input.date) : new Date();
-  const exchangeRate = await documentRate(input.currency as Currency, date, input.exchangeRate);
+  const previous = await prisma.invoice.findUnique({
+    where: { id },
+    select: { exchangeRate: true, rateId: true },
+  });
+  const { exchangeRate, ...rateLinks } = await documentRates(
+    input.currency as Currency,
+    date,
+    input.exchangeRate,
+    previous,
+  );
   return prisma.$transaction(async (tx) => {
     const invoice = await tx.invoice.findUnique({
       where: { id },
@@ -1927,6 +1991,7 @@ async function replaceInvoice(id: string, input: OrderInput, direction: "SALE" |
         discountPct: docDiscountPct,
         // Re-frozen on every draft edit, same reasoning as replaceOrder.
         exchangeRate,
+        ...rateLinks,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         subtotal: money(subtotal),
@@ -2289,7 +2354,11 @@ export async function sellAtCounter(input: CounterSaleInput) {
 
   const walkIn = await ensureWalkInParty();
   const date = input.date ? new Date(input.date) : new Date();
-  const exchangeRate = await documentRate(input.currency as Currency, date, input.exchangeRate);
+  const { exchangeRate, ...rateLinks } = await documentRates(
+    input.currency as Currency,
+    date,
+    input.exchangeRate,
+  );
 
   return prisma.$transaction(async (tx) => {
     // --- the document -------------------------------------------------------
@@ -2329,6 +2398,7 @@ export async function sellAtCounter(input: CounterSaleInput) {
         currency: input.currency as Currency,
         discountPct: docDiscountPct,
         exchangeRate,
+        ...rateLinks,
         date,
         // No due date, ever. Nothing is owed the moment this commits, and a due
         // date on a paid invoice is a promise nobody made.
@@ -2920,7 +2990,11 @@ export async function createPurchaseOrder(input: OrderInput) {
   await enforce("invoices:create");
   const user = await getCurrentUser();
   const date = input.date ? new Date(input.date) : new Date();
-  const exchangeRate = await documentRate(input.currency as Currency, date, input.exchangeRate);
+  const { exchangeRate, ...rateLinks } = await documentRates(
+    input.currency as Currency,
+    date,
+    input.exchangeRate,
+  );
   return prisma.$transaction(async (tx) => {
     const vendor = await tx.thirdParty.findUnique({
       where: { id: input.customerId },
@@ -2937,6 +3011,7 @@ export async function createPurchaseOrder(input: OrderInput) {
         customerId: input.customerId,
         currency: input.currency as Currency,
         exchangeRate,
+        ...rateLinks,
         discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -3000,6 +3075,9 @@ export async function createInvoiceFromPO(orderId: string) {
         currency: order.currency,
         discountPct: order.discountPct, // see createInvoiceFromOrder
         exchangeRate: order.exchangeRate, // inherited, not re-read — same reason
+        rateId: order.rateId,
+        usdRate: order.usdRate,
+        usdRateId: order.usdRateId,
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
@@ -4518,6 +4596,9 @@ async function createCreditNoteTx(
       // value that was booked. Crediting at today's rate would leave a
       // residue in base on a document that fully reverses in its own currency.
       exchangeRate: invoice.exchangeRate,
+      // Its dollar rate too, but no rate links: a return follows its invoice,
+      // not the rate table, so correcting a rate never moves it on its own.
+      usdRate: invoice.usdRate,
       subtotal: money(subtotal),
       taxTotal: money(taxTotal),
       total: money(subtotal.plus(taxTotal)),

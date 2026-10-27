@@ -871,12 +871,10 @@ export type $AttachmentPayload<ExtArgs extends runtime.Types.Extensions.Internal
      *    * A small square copy of an IMAGE, for list rows and preview strips. Null on
      *    * documents, and on any image uploaded before thumbnails existed — readers
      *    * MUST fall back to `path` rather than treating null as "no picture".
-     *    *
      *    * Made by the BROWSER at upload time (lib/storage/downscale.ts), for the same
      *    * reasons the full-size downscale happens there: no native image library in
      *    * the image, and no server CPU spent decoding on a 1 vCPU VPS. Unique for the
      *    * same reason `path` is — two rows pointing at one file makes deletion unsafe.
-     *    *
      *    * prisma/storage-sweep.ts matches BOTH columns. A file listed here has no row
      *    * pointing at it under a `path`-only query, so a sweep that does not know
      *    * about this column reads every thumbnail as an orphan and deletes it.

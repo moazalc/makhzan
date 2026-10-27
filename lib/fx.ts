@@ -70,14 +70,54 @@ export const getBaseCurrency = cache(async (): Promise<Currency> => {
 /** Reads work on the global client or inside a transaction. */
 type Db = Prisma.TransactionClient | typeof prisma;
 
-/** `effectiveFrom` is `@db.Date`; compare date-only, at UTC midnight. */
-function dateOnly(date: Date): Date {
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+/** The currency every document also measures itself in (see `usdRate`). */
+export const MEASURE_CURRENCY: Currency = "USD";
+
+/**
+ * The moment a document dated `date` reads its rate at. A rate takes effect
+ * from a moment and a day can hold several, but document dates are days (UTC
+ * midnight from the picker). So: a document dated today or later reads NOW — the
+ * rate the person is looking at — and a backdated one reads the END of its day,
+ * the last rate that day ended on.
+ */
+export function rateMoment(date: Date, now: Date = new Date()): Date {
+  const endOfDay = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1) - 1,
+  );
+  return endOfDay.getTime() < now.getTime() ? endOfDay : now;
+}
+
+/** A rate and the table row it came from (null for the base currency's 1). */
+export type RateRow = { id: string | null; rate: Prisma.Decimal };
+
+/**
+ * The rate row in force for `currency` at `date` (see `rateMoment`), skipping
+ * any row that has been corrected — or null when there is none. The base
+ * currency answers 1 with no row.
+ */
+export async function rateRowOn(
+  currency: Currency,
+  date: Date,
+  db: Db = prisma,
+): Promise<RateRow | null> {
+  const base = await getBaseCurrency();
+  if (currency === base) return { id: null, rate: ONE };
+
+  const row = await db.exchangeRate.findFirst({
+    where: {
+      currency,
+      effectiveFrom: { lte: rateMoment(date) },
+      correctedBy: { is: null },
+    },
+    orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
+    select: { id: true, rateToBase: true },
+  });
+  return row ? { id: row.id, rate: row.rateToBase } : null;
 }
 
 /**
- * The rate in force for `currency` on `date` — the latest row at or before it,
- * so a day with no entry inherits yesterday's rather than having none.
+ * The rate in force for `currency` on `date` — the latest row at or before its
+ * moment, so a day with no entry inherits yesterday's rather than having none.
  *
  * Returns 1 for the base currency (which never gets a row). Throws
  * `FxError("NO_RATE")` when a non-base currency has no rate on or before the
@@ -88,16 +128,9 @@ export async function rateOn(
   date: Date,
   db: Db = prisma,
 ): Promise<Prisma.Decimal> {
-  const base = await getBaseCurrency();
-  if (currency === base) return ONE;
-
-  const row = await db.exchangeRate.findFirst({
-    where: { currency, effectiveFrom: { lte: dateOnly(date) } },
-    orderBy: { effectiveFrom: "desc" },
-    select: { rateToBase: true },
-  });
+  const row = await rateRowOn(currency, date, db);
   if (!row) throw new FxError("NO_RATE", currency);
-  return row.rateToBase;
+  return row.rate;
 }
 
 /** Today's rate, for prefilling a form. Same contract as `rateOn`. */
