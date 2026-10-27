@@ -4801,6 +4801,9 @@ export const OrderScalarFieldEnum = {
   customerId: 'customerId',
   currency: 'currency',
   exchangeRate: 'exchangeRate',
+  rateId: 'rateId',
+  usdRate: 'usdRate',
+  usdRateId: 'usdRateId',
   discountPct: 'discountPct',
   date: 'date',
   note: 'note',
@@ -4843,6 +4846,9 @@ export const InvoiceScalarFieldEnum = {
   currency: 'currency',
   discountPct: 'discountPct',
   exchangeRate: 'exchangeRate',
+  rateId: 'rateId',
+  usdRate: 'usdRate',
+  usdRateId: 'usdRateId',
   subtotal: 'subtotal',
   taxTotal: 'taxTotal',
   total: 'total',
@@ -5037,7 +5043,8 @@ export const ExchangeRateScalarFieldEnum = {
   rateToBase: 'rateToBase',
   note: 'note',
   userId: 'userId',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  correctsId: 'correctsId'
 } as const
 
 export type ExchangeRateScalarFieldEnum = (typeof ExchangeRateScalarFieldEnum)[keyof typeof ExchangeRateScalarFieldEnum]

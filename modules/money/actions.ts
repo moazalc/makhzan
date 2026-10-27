@@ -3,8 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { ForbiddenError } from "@/lib/rbac/enforce";
-import { exchangeRateInputSchema, exchangeRateFormToRaw } from "./schema";
-import { MoneyError, recordExchangeRate } from "./service";
+import {
+  exchangeRateCorrectionSchema,
+  exchangeRateFormToRaw,
+  exchangeRateInputSchema,
+} from "./schema";
+import {
+  MoneyError,
+  correctExchangeRate,
+  getRateUsage,
+  recordExchangeRate,
+  type CorrectionResult,
+  type RateUsageRow,
+} from "./service";
 
 export type MoneyFormState = {
   errors?: Record<string, string[]>;
@@ -31,15 +42,44 @@ export async function recordExchangeRateAction(
     await recordExchangeRate(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return { errors: { _form: ["FORBIDDEN"] } };
+    if (error instanceof MoneyError) return { errors: { currency: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath("/settings/exchange-rates");
+  return { ok: true };
+}
+
+export type CorrectionFormState = MoneyFormState & { result?: CorrectionResult };
+
+/** The documents a correction would touch, for the dialog to list first. */
+export async function rateUsageAction(id: string): Promise<RateUsageRow[]> {
+  return getRateUsage(id);
+}
+
+export async function correctExchangeRateAction(
+  _prev: CorrectionFormState,
+  formData: FormData,
+): Promise<CorrectionFormState> {
+  const parsed = exchangeRateCorrectionSchema.safeParse({
+    id: formData.get("id") ?? "",
+    rateToBase: formData.get("rateToBase") ?? "",
+    note: formData.get("note") ?? "",
+  });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  let result: CorrectionResult;
+  try {
+    result = await correctExchangeRate(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return { errors: { _form: ["FORBIDDEN"] } };
     if (error instanceof MoneyError) {
-      // Both codes are about the currency/date pair the user picked, so they
-      // belong on those fields rather than at the top of the form.
-      const field = error.code === "DUPLICATE_DATE" ? "effectiveFrom" : "currency";
+      const field = error.code === "SAME_RATE" ? "rateToBase" : "_form";
       return { errors: { [field]: [error.code] } };
     }
     throw error;
   }
 
   revalidatePath("/settings/exchange-rates");
-  return { ok: true };
+  return { ok: true, result };
 }

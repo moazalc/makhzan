@@ -104,6 +104,7 @@ export const AUDIT_ACTIONS = {
   "user.avatar.update": { en: "Change profile picture", ar: "تغيير الصورة الشخصية" },
 
   "exchange-rate.record": { en: "Record exchange rate", ar: "تسجيل سعر صرف" },
+  "exchange-rate.correct": { en: "Correct exchange rate", ar: "تصحيح سعر صرف" },
 
   // The file itself is never in `before`/`after` — the row records who attached
   // what to which record, and `meta` carries the name, size and sniffed type.

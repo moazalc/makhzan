@@ -42,6 +42,7 @@ export type ExchangeRateMinAggregateOutputType = {
   note: string | null
   userId: string | null
   createdAt: Date | null
+  correctsId: string | null
 }
 
 export type ExchangeRateMaxAggregateOutputType = {
@@ -52,6 +53,7 @@ export type ExchangeRateMaxAggregateOutputType = {
   note: string | null
   userId: string | null
   createdAt: Date | null
+  correctsId: string | null
 }
 
 export type ExchangeRateCountAggregateOutputType = {
@@ -62,6 +64,7 @@ export type ExchangeRateCountAggregateOutputType = {
   note: number
   userId: number
   createdAt: number
+  correctsId: number
   _all: number
 }
 
@@ -82,6 +85,7 @@ export type ExchangeRateMinAggregateInputType = {
   note?: true
   userId?: true
   createdAt?: true
+  correctsId?: true
 }
 
 export type ExchangeRateMaxAggregateInputType = {
@@ -92,6 +96,7 @@ export type ExchangeRateMaxAggregateInputType = {
   note?: true
   userId?: true
   createdAt?: true
+  correctsId?: true
 }
 
 export type ExchangeRateCountAggregateInputType = {
@@ -102,6 +107,7 @@ export type ExchangeRateCountAggregateInputType = {
   note?: true
   userId?: true
   createdAt?: true
+  correctsId?: true
   _all?: true
 }
 
@@ -199,6 +205,7 @@ export type ExchangeRateGroupByOutputType = {
   note: string | null
   userId: string | null
   createdAt: Date
+  correctsId: string | null
   _count: ExchangeRateCountAggregateOutputType | null
   _avg: ExchangeRateAvgAggregateOutputType | null
   _sum: ExchangeRateSumAggregateOutputType | null
@@ -232,7 +239,14 @@ export type ExchangeRateWhereInput = {
   note?: Prisma.StringNullableFilter<"ExchangeRate"> | string | null
   userId?: Prisma.StringNullableFilter<"ExchangeRate"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ExchangeRate"> | Date | string
+  correctsId?: Prisma.StringNullableFilter<"ExchangeRate"> | string | null
   user?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
+  corrects?: Prisma.XOR<Prisma.ExchangeRateNullableScalarRelationFilter, Prisma.ExchangeRateWhereInput> | null
+  correctedBy?: Prisma.XOR<Prisma.ExchangeRateNullableScalarRelationFilter, Prisma.ExchangeRateWhereInput> | null
+  orders?: Prisma.OrderListRelationFilter
+  ordersMeasured?: Prisma.OrderListRelationFilter
+  invoices?: Prisma.InvoiceListRelationFilter
+  invoicesMeasured?: Prisma.InvoiceListRelationFilter
 }
 
 export type ExchangeRateOrderByWithRelationInput = {
@@ -243,12 +257,19 @@ export type ExchangeRateOrderByWithRelationInput = {
   note?: Prisma.SortOrderInput | Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  correctsId?: Prisma.SortOrderInput | Prisma.SortOrder
   user?: Prisma.UserOrderByWithRelationInput
+  corrects?: Prisma.ExchangeRateOrderByWithRelationInput
+  correctedBy?: Prisma.ExchangeRateOrderByWithRelationInput
+  orders?: Prisma.OrderOrderByRelationAggregateInput
+  ordersMeasured?: Prisma.OrderOrderByRelationAggregateInput
+  invoices?: Prisma.InvoiceOrderByRelationAggregateInput
+  invoicesMeasured?: Prisma.InvoiceOrderByRelationAggregateInput
 }
 
 export type ExchangeRateWhereUniqueInput = Prisma.AtLeast<{
   id?: string
-  currency_effectiveFrom?: Prisma.ExchangeRateCurrencyEffectiveFromCompoundUniqueInput
+  correctsId?: string
   AND?: Prisma.ExchangeRateWhereInput | Prisma.ExchangeRateWhereInput[]
   OR?: Prisma.ExchangeRateWhereInput[]
   NOT?: Prisma.ExchangeRateWhereInput | Prisma.ExchangeRateWhereInput[]
@@ -259,7 +280,13 @@ export type ExchangeRateWhereUniqueInput = Prisma.AtLeast<{
   userId?: Prisma.StringNullableFilter<"ExchangeRate"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ExchangeRate"> | Date | string
   user?: Prisma.XOR<Prisma.UserNullableScalarRelationFilter, Prisma.UserWhereInput> | null
-}, "id" | "currency_effectiveFrom">
+  corrects?: Prisma.XOR<Prisma.ExchangeRateNullableScalarRelationFilter, Prisma.ExchangeRateWhereInput> | null
+  correctedBy?: Prisma.XOR<Prisma.ExchangeRateNullableScalarRelationFilter, Prisma.ExchangeRateWhereInput> | null
+  orders?: Prisma.OrderListRelationFilter
+  ordersMeasured?: Prisma.OrderListRelationFilter
+  invoices?: Prisma.InvoiceListRelationFilter
+  invoicesMeasured?: Prisma.InvoiceListRelationFilter
+}, "id" | "correctsId">
 
 export type ExchangeRateOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -269,6 +296,7 @@ export type ExchangeRateOrderByWithAggregationInput = {
   note?: Prisma.SortOrderInput | Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  correctsId?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.ExchangeRateCountOrderByAggregateInput
   _avg?: Prisma.ExchangeRateAvgOrderByAggregateInput
   _max?: Prisma.ExchangeRateMaxOrderByAggregateInput
@@ -287,6 +315,7 @@ export type ExchangeRateScalarWhereWithAggregatesInput = {
   note?: Prisma.StringNullableWithAggregatesFilter<"ExchangeRate"> | string | null
   userId?: Prisma.StringNullableWithAggregatesFilter<"ExchangeRate"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"ExchangeRate"> | Date | string
+  correctsId?: Prisma.StringNullableWithAggregatesFilter<"ExchangeRate"> | string | null
 }
 
 export type ExchangeRateCreateInput = {
@@ -297,6 +326,12 @@ export type ExchangeRateCreateInput = {
   note?: string | null
   createdAt?: Date | string
   user?: Prisma.UserCreateNestedOneWithoutExchangeRatesInput
+  corrects?: Prisma.ExchangeRateCreateNestedOneWithoutCorrectedByInput
+  correctedBy?: Prisma.ExchangeRateCreateNestedOneWithoutCorrectsInput
+  orders?: Prisma.OrderCreateNestedManyWithoutRateInput
+  ordersMeasured?: Prisma.OrderCreateNestedManyWithoutUsdRateRowInput
+  invoices?: Prisma.InvoiceCreateNestedManyWithoutRateInput
+  invoicesMeasured?: Prisma.InvoiceCreateNestedManyWithoutUsdRateRowInput
 }
 
 export type ExchangeRateUncheckedCreateInput = {
@@ -307,6 +342,12 @@ export type ExchangeRateUncheckedCreateInput = {
   note?: string | null
   userId?: string | null
   createdAt?: Date | string
+  correctsId?: string | null
+  correctedBy?: Prisma.ExchangeRateUncheckedCreateNestedOneWithoutCorrectsInput
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutRateInput
+  ordersMeasured?: Prisma.OrderUncheckedCreateNestedManyWithoutUsdRateRowInput
+  invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutRateInput
+  invoicesMeasured?: Prisma.InvoiceUncheckedCreateNestedManyWithoutUsdRateRowInput
 }
 
 export type ExchangeRateUpdateInput = {
@@ -317,6 +358,12 @@ export type ExchangeRateUpdateInput = {
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneWithoutExchangeRatesNestedInput
+  corrects?: Prisma.ExchangeRateUpdateOneWithoutCorrectedByNestedInput
+  correctedBy?: Prisma.ExchangeRateUpdateOneWithoutCorrectsNestedInput
+  orders?: Prisma.OrderUpdateManyWithoutRateNestedInput
+  ordersMeasured?: Prisma.OrderUpdateManyWithoutUsdRateRowNestedInput
+  invoices?: Prisma.InvoiceUpdateManyWithoutRateNestedInput
+  invoicesMeasured?: Prisma.InvoiceUpdateManyWithoutUsdRateRowNestedInput
 }
 
 export type ExchangeRateUncheckedUpdateInput = {
@@ -327,6 +374,12 @@ export type ExchangeRateUncheckedUpdateInput = {
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  correctsId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correctedBy?: Prisma.ExchangeRateUncheckedUpdateOneWithoutCorrectsNestedInput
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutRateNestedInput
+  ordersMeasured?: Prisma.OrderUncheckedUpdateManyWithoutUsdRateRowNestedInput
+  invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutRateNestedInput
+  invoicesMeasured?: Prisma.InvoiceUncheckedUpdateManyWithoutUsdRateRowNestedInput
 }
 
 export type ExchangeRateCreateManyInput = {
@@ -337,6 +390,7 @@ export type ExchangeRateCreateManyInput = {
   note?: string | null
   userId?: string | null
   createdAt?: Date | string
+  correctsId?: string | null
 }
 
 export type ExchangeRateUpdateManyMutationInput = {
@@ -356,6 +410,7 @@ export type ExchangeRateUncheckedUpdateManyInput = {
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  correctsId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type ExchangeRateListRelationFilter = {
@@ -368,9 +423,9 @@ export type ExchangeRateOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
-export type ExchangeRateCurrencyEffectiveFromCompoundUniqueInput = {
-  currency: $Enums.Currency
-  effectiveFrom: Date | string
+export type ExchangeRateNullableScalarRelationFilter = {
+  is?: Prisma.ExchangeRateWhereInput | null
+  isNot?: Prisma.ExchangeRateWhereInput | null
 }
 
 export type ExchangeRateCountOrderByAggregateInput = {
@@ -381,6 +436,7 @@ export type ExchangeRateCountOrderByAggregateInput = {
   note?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  correctsId?: Prisma.SortOrder
 }
 
 export type ExchangeRateAvgOrderByAggregateInput = {
@@ -395,6 +451,7 @@ export type ExchangeRateMaxOrderByAggregateInput = {
   note?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  correctsId?: Prisma.SortOrder
 }
 
 export type ExchangeRateMinOrderByAggregateInput = {
@@ -405,6 +462,7 @@ export type ExchangeRateMinOrderByAggregateInput = {
   note?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  correctsId?: Prisma.SortOrder
 }
 
 export type ExchangeRateSumOrderByAggregateInput = {
@@ -453,6 +511,118 @@ export type ExchangeRateUncheckedUpdateManyWithoutUserNestedInput = {
   deleteMany?: Prisma.ExchangeRateScalarWhereInput | Prisma.ExchangeRateScalarWhereInput[]
 }
 
+export type ExchangeRateCreateNestedOneWithoutOrdersInput = {
+  create?: Prisma.XOR<Prisma.ExchangeRateCreateWithoutOrdersInput, Prisma.ExchangeRateUncheckedCreateWithoutOrdersInput>
+  connectOrCreate?: Prisma.ExchangeRateCreateOrConnectWithoutOrdersInput
+  connect?: Prisma.ExchangeRateWhereUniqueInput
+}
+
+export type ExchangeRateCreateNestedOneWithoutOrdersMeasuredInput = {
+  create?: Prisma.XOR<Prisma.ExchangeRateCreateWithoutOrdersMeasuredInput, Prisma.ExchangeRateUncheckedCreateWithoutOrdersMeasuredInput>
+  connectOrCreate?: Prisma.ExchangeRateCreateOrConnectWithoutOrdersMeasuredInput
+  connect?: Prisma.ExchangeRateWhereUniqueInput
+}
+
+export type ExchangeRateUpdateOneWithoutOrdersNestedInput = {
+  create?: Prisma.XOR<Prisma.ExchangeRateCreateWithoutOrdersInput, Prisma.ExchangeRateUncheckedCreateWithoutOrdersInput>
+  connectOrCreate?: Prisma.ExchangeRateCreateOrConnectWithoutOrdersInput
+  upsert?: Prisma.ExchangeRateUpsertWithoutOrdersInput
+  disconnect?: Prisma.ExchangeRateWhereInput | boolean
+  delete?: Prisma.ExchangeRateWhereInput | boolean
+  connect?: Prisma.ExchangeRateWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ExchangeRateUpdateToOneWithWhereWithoutOrdersInput, Prisma.ExchangeRateUpdateWithoutOrdersInput>, Prisma.ExchangeRateUncheckedUpdateWithoutOrdersInput>
+}
+
+export type ExchangeRateUpdateOneWithoutOrdersMeasuredNestedInput = {
+  create?: Prisma.XOR<Prisma.ExchangeRateCreateWithoutOrdersMeasuredInput, Prisma.ExchangeRateUncheckedCreateWithoutOrdersMeasuredInput>
+  connectOrCreate?: Prisma.ExchangeRateCreateOrConnectWithoutOrdersMeasuredInput
+  upsert?: Prisma.ExchangeRateUpsertWithoutOrdersMeasuredInput
+  disconnect?: Prisma.ExchangeRateWhereInput | boolean
+  delete?: Prisma.ExchangeRateWhereInput | boolean
+  connect?: Prisma.ExchangeRateWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ExchangeRateUpdateToOneWithWhereWithoutOrdersMeasuredInput, Prisma.ExchangeRateUpdateWithoutOrdersMeasuredInput>, Prisma.ExchangeRateUncheckedUpdateWithoutOrdersMeasuredInput>
+}
+
+export type ExchangeRateCreateNestedOneWithoutInvoicesInput = {
+  create?: Prisma.XOR<Prisma.ExchangeRateCreateWithoutInvoicesInput, Prisma.ExchangeRateUncheckedCreateWithoutInvoicesInput>
+  connectOrCreate?: Prisma.ExchangeRateCreateOrConnectWithoutInvoicesInput
+  connect?: Prisma.ExchangeRateWhereUniqueInput
+}
+
+export type ExchangeRateCreateNestedOneWithoutInvoicesMeasuredInput = {
+  create?: Prisma.XOR<Prisma.ExchangeRateCreateWithoutInvoicesMeasuredInput, Prisma.ExchangeRateUncheckedCreateWithoutInvoicesMeasuredInput>
+  connectOrCreate?: Prisma.ExchangeRateCreateOrConnectWithoutInvoicesMeasuredInput
+  connect?: Prisma.ExchangeRateWhereUniqueInput
+}
+
+export type ExchangeRateUpdateOneWithoutInvoicesNestedInput = {
+  create?: Prisma.XOR<Prisma.ExchangeRateCreateWithoutInvoicesInput, Prisma.ExchangeRateUncheckedCreateWithoutInvoicesInput>
+  connectOrCreate?: Prisma.ExchangeRateCreateOrConnectWithoutInvoicesInput
+  upsert?: Prisma.ExchangeRateUpsertWithoutInvoicesInput
+  disconnect?: Prisma.ExchangeRateWhereInput | boolean
+  delete?: Prisma.ExchangeRateWhereInput | boolean
+  connect?: Prisma.ExchangeRateWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ExchangeRateUpdateToOneWithWhereWithoutInvoicesInput, Prisma.ExchangeRateUpdateWithoutInvoicesInput>, Prisma.ExchangeRateUncheckedUpdateWithoutInvoicesInput>
+}
+
+export type ExchangeRateUpdateOneWithoutInvoicesMeasuredNestedInput = {
+  create?: Prisma.XOR<Prisma.ExchangeRateCreateWithoutInvoicesMeasuredInput, Prisma.ExchangeRateUncheckedCreateWithoutInvoicesMeasuredInput>
+  connectOrCreate?: Prisma.ExchangeRateCreateOrConnectWithoutInvoicesMeasuredInput
+  upsert?: Prisma.ExchangeRateUpsertWithoutInvoicesMeasuredInput
+  disconnect?: Prisma.ExchangeRateWhereInput | boolean
+  delete?: Prisma.ExchangeRateWhereInput | boolean
+  connect?: Prisma.ExchangeRateWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ExchangeRateUpdateToOneWithWhereWithoutInvoicesMeasuredInput, Prisma.ExchangeRateUpdateWithoutInvoicesMeasuredInput>, Prisma.ExchangeRateUncheckedUpdateWithoutInvoicesMeasuredInput>
+}
+
+export type ExchangeRateCreateNestedOneWithoutCorrectedByInput = {
+  create?: Prisma.XOR<Prisma.ExchangeRateCreateWithoutCorrectedByInput, Prisma.ExchangeRateUncheckedCreateWithoutCorrectedByInput>
+  connectOrCreate?: Prisma.ExchangeRateCreateOrConnectWithoutCorrectedByInput
+  connect?: Prisma.ExchangeRateWhereUniqueInput
+}
+
+export type ExchangeRateCreateNestedOneWithoutCorrectsInput = {
+  create?: Prisma.XOR<Prisma.ExchangeRateCreateWithoutCorrectsInput, Prisma.ExchangeRateUncheckedCreateWithoutCorrectsInput>
+  connectOrCreate?: Prisma.ExchangeRateCreateOrConnectWithoutCorrectsInput
+  connect?: Prisma.ExchangeRateWhereUniqueInput
+}
+
+export type ExchangeRateUncheckedCreateNestedOneWithoutCorrectsInput = {
+  create?: Prisma.XOR<Prisma.ExchangeRateCreateWithoutCorrectsInput, Prisma.ExchangeRateUncheckedCreateWithoutCorrectsInput>
+  connectOrCreate?: Prisma.ExchangeRateCreateOrConnectWithoutCorrectsInput
+  connect?: Prisma.ExchangeRateWhereUniqueInput
+}
+
+export type ExchangeRateUpdateOneWithoutCorrectedByNestedInput = {
+  create?: Prisma.XOR<Prisma.ExchangeRateCreateWithoutCorrectedByInput, Prisma.ExchangeRateUncheckedCreateWithoutCorrectedByInput>
+  connectOrCreate?: Prisma.ExchangeRateCreateOrConnectWithoutCorrectedByInput
+  upsert?: Prisma.ExchangeRateUpsertWithoutCorrectedByInput
+  disconnect?: Prisma.ExchangeRateWhereInput | boolean
+  delete?: Prisma.ExchangeRateWhereInput | boolean
+  connect?: Prisma.ExchangeRateWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ExchangeRateUpdateToOneWithWhereWithoutCorrectedByInput, Prisma.ExchangeRateUpdateWithoutCorrectedByInput>, Prisma.ExchangeRateUncheckedUpdateWithoutCorrectedByInput>
+}
+
+export type ExchangeRateUpdateOneWithoutCorrectsNestedInput = {
+  create?: Prisma.XOR<Prisma.ExchangeRateCreateWithoutCorrectsInput, Prisma.ExchangeRateUncheckedCreateWithoutCorrectsInput>
+  connectOrCreate?: Prisma.ExchangeRateCreateOrConnectWithoutCorrectsInput
+  upsert?: Prisma.ExchangeRateUpsertWithoutCorrectsInput
+  disconnect?: Prisma.ExchangeRateWhereInput | boolean
+  delete?: Prisma.ExchangeRateWhereInput | boolean
+  connect?: Prisma.ExchangeRateWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ExchangeRateUpdateToOneWithWhereWithoutCorrectsInput, Prisma.ExchangeRateUpdateWithoutCorrectsInput>, Prisma.ExchangeRateUncheckedUpdateWithoutCorrectsInput>
+}
+
+export type ExchangeRateUncheckedUpdateOneWithoutCorrectsNestedInput = {
+  create?: Prisma.XOR<Prisma.ExchangeRateCreateWithoutCorrectsInput, Prisma.ExchangeRateUncheckedCreateWithoutCorrectsInput>
+  connectOrCreate?: Prisma.ExchangeRateCreateOrConnectWithoutCorrectsInput
+  upsert?: Prisma.ExchangeRateUpsertWithoutCorrectsInput
+  disconnect?: Prisma.ExchangeRateWhereInput | boolean
+  delete?: Prisma.ExchangeRateWhereInput | boolean
+  connect?: Prisma.ExchangeRateWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ExchangeRateUpdateToOneWithWhereWithoutCorrectsInput, Prisma.ExchangeRateUpdateWithoutCorrectsInput>, Prisma.ExchangeRateUncheckedUpdateWithoutCorrectsInput>
+}
+
 export type ExchangeRateCreateWithoutUserInput = {
   id?: string
   currency: $Enums.Currency
@@ -460,6 +630,12 @@ export type ExchangeRateCreateWithoutUserInput = {
   rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
   note?: string | null
   createdAt?: Date | string
+  corrects?: Prisma.ExchangeRateCreateNestedOneWithoutCorrectedByInput
+  correctedBy?: Prisma.ExchangeRateCreateNestedOneWithoutCorrectsInput
+  orders?: Prisma.OrderCreateNestedManyWithoutRateInput
+  ordersMeasured?: Prisma.OrderCreateNestedManyWithoutUsdRateRowInput
+  invoices?: Prisma.InvoiceCreateNestedManyWithoutRateInput
+  invoicesMeasured?: Prisma.InvoiceCreateNestedManyWithoutUsdRateRowInput
 }
 
 export type ExchangeRateUncheckedCreateWithoutUserInput = {
@@ -469,6 +645,12 @@ export type ExchangeRateUncheckedCreateWithoutUserInput = {
   rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
   note?: string | null
   createdAt?: Date | string
+  correctsId?: string | null
+  correctedBy?: Prisma.ExchangeRateUncheckedCreateNestedOneWithoutCorrectsInput
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutRateInput
+  ordersMeasured?: Prisma.OrderUncheckedCreateNestedManyWithoutUsdRateRowInput
+  invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutRateInput
+  invoicesMeasured?: Prisma.InvoiceUncheckedCreateNestedManyWithoutUsdRateRowInput
 }
 
 export type ExchangeRateCreateOrConnectWithoutUserInput = {
@@ -508,6 +690,463 @@ export type ExchangeRateScalarWhereInput = {
   note?: Prisma.StringNullableFilter<"ExchangeRate"> | string | null
   userId?: Prisma.StringNullableFilter<"ExchangeRate"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ExchangeRate"> | Date | string
+  correctsId?: Prisma.StringNullableFilter<"ExchangeRate"> | string | null
+}
+
+export type ExchangeRateCreateWithoutOrdersInput = {
+  id?: string
+  currency: $Enums.Currency
+  effectiveFrom: Date | string
+  rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: string | null
+  createdAt?: Date | string
+  user?: Prisma.UserCreateNestedOneWithoutExchangeRatesInput
+  corrects?: Prisma.ExchangeRateCreateNestedOneWithoutCorrectedByInput
+  correctedBy?: Prisma.ExchangeRateCreateNestedOneWithoutCorrectsInput
+  ordersMeasured?: Prisma.OrderCreateNestedManyWithoutUsdRateRowInput
+  invoices?: Prisma.InvoiceCreateNestedManyWithoutRateInput
+  invoicesMeasured?: Prisma.InvoiceCreateNestedManyWithoutUsdRateRowInput
+}
+
+export type ExchangeRateUncheckedCreateWithoutOrdersInput = {
+  id?: string
+  currency: $Enums.Currency
+  effectiveFrom: Date | string
+  rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  correctsId?: string | null
+  correctedBy?: Prisma.ExchangeRateUncheckedCreateNestedOneWithoutCorrectsInput
+  ordersMeasured?: Prisma.OrderUncheckedCreateNestedManyWithoutUsdRateRowInput
+  invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutRateInput
+  invoicesMeasured?: Prisma.InvoiceUncheckedCreateNestedManyWithoutUsdRateRowInput
+}
+
+export type ExchangeRateCreateOrConnectWithoutOrdersInput = {
+  where: Prisma.ExchangeRateWhereUniqueInput
+  create: Prisma.XOR<Prisma.ExchangeRateCreateWithoutOrdersInput, Prisma.ExchangeRateUncheckedCreateWithoutOrdersInput>
+}
+
+export type ExchangeRateCreateWithoutOrdersMeasuredInput = {
+  id?: string
+  currency: $Enums.Currency
+  effectiveFrom: Date | string
+  rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: string | null
+  createdAt?: Date | string
+  user?: Prisma.UserCreateNestedOneWithoutExchangeRatesInput
+  corrects?: Prisma.ExchangeRateCreateNestedOneWithoutCorrectedByInput
+  correctedBy?: Prisma.ExchangeRateCreateNestedOneWithoutCorrectsInput
+  orders?: Prisma.OrderCreateNestedManyWithoutRateInput
+  invoices?: Prisma.InvoiceCreateNestedManyWithoutRateInput
+  invoicesMeasured?: Prisma.InvoiceCreateNestedManyWithoutUsdRateRowInput
+}
+
+export type ExchangeRateUncheckedCreateWithoutOrdersMeasuredInput = {
+  id?: string
+  currency: $Enums.Currency
+  effectiveFrom: Date | string
+  rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  correctsId?: string | null
+  correctedBy?: Prisma.ExchangeRateUncheckedCreateNestedOneWithoutCorrectsInput
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutRateInput
+  invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutRateInput
+  invoicesMeasured?: Prisma.InvoiceUncheckedCreateNestedManyWithoutUsdRateRowInput
+}
+
+export type ExchangeRateCreateOrConnectWithoutOrdersMeasuredInput = {
+  where: Prisma.ExchangeRateWhereUniqueInput
+  create: Prisma.XOR<Prisma.ExchangeRateCreateWithoutOrdersMeasuredInput, Prisma.ExchangeRateUncheckedCreateWithoutOrdersMeasuredInput>
+}
+
+export type ExchangeRateUpsertWithoutOrdersInput = {
+  update: Prisma.XOR<Prisma.ExchangeRateUpdateWithoutOrdersInput, Prisma.ExchangeRateUncheckedUpdateWithoutOrdersInput>
+  create: Prisma.XOR<Prisma.ExchangeRateCreateWithoutOrdersInput, Prisma.ExchangeRateUncheckedCreateWithoutOrdersInput>
+  where?: Prisma.ExchangeRateWhereInput
+}
+
+export type ExchangeRateUpdateToOneWithWhereWithoutOrdersInput = {
+  where?: Prisma.ExchangeRateWhereInput
+  data: Prisma.XOR<Prisma.ExchangeRateUpdateWithoutOrdersInput, Prisma.ExchangeRateUncheckedUpdateWithoutOrdersInput>
+}
+
+export type ExchangeRateUpdateWithoutOrdersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  user?: Prisma.UserUpdateOneWithoutExchangeRatesNestedInput
+  corrects?: Prisma.ExchangeRateUpdateOneWithoutCorrectedByNestedInput
+  correctedBy?: Prisma.ExchangeRateUpdateOneWithoutCorrectsNestedInput
+  ordersMeasured?: Prisma.OrderUpdateManyWithoutUsdRateRowNestedInput
+  invoices?: Prisma.InvoiceUpdateManyWithoutRateNestedInput
+  invoicesMeasured?: Prisma.InvoiceUpdateManyWithoutUsdRateRowNestedInput
+}
+
+export type ExchangeRateUncheckedUpdateWithoutOrdersInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  correctsId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correctedBy?: Prisma.ExchangeRateUncheckedUpdateOneWithoutCorrectsNestedInput
+  ordersMeasured?: Prisma.OrderUncheckedUpdateManyWithoutUsdRateRowNestedInput
+  invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutRateNestedInput
+  invoicesMeasured?: Prisma.InvoiceUncheckedUpdateManyWithoutUsdRateRowNestedInput
+}
+
+export type ExchangeRateUpsertWithoutOrdersMeasuredInput = {
+  update: Prisma.XOR<Prisma.ExchangeRateUpdateWithoutOrdersMeasuredInput, Prisma.ExchangeRateUncheckedUpdateWithoutOrdersMeasuredInput>
+  create: Prisma.XOR<Prisma.ExchangeRateCreateWithoutOrdersMeasuredInput, Prisma.ExchangeRateUncheckedCreateWithoutOrdersMeasuredInput>
+  where?: Prisma.ExchangeRateWhereInput
+}
+
+export type ExchangeRateUpdateToOneWithWhereWithoutOrdersMeasuredInput = {
+  where?: Prisma.ExchangeRateWhereInput
+  data: Prisma.XOR<Prisma.ExchangeRateUpdateWithoutOrdersMeasuredInput, Prisma.ExchangeRateUncheckedUpdateWithoutOrdersMeasuredInput>
+}
+
+export type ExchangeRateUpdateWithoutOrdersMeasuredInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  user?: Prisma.UserUpdateOneWithoutExchangeRatesNestedInput
+  corrects?: Prisma.ExchangeRateUpdateOneWithoutCorrectedByNestedInput
+  correctedBy?: Prisma.ExchangeRateUpdateOneWithoutCorrectsNestedInput
+  orders?: Prisma.OrderUpdateManyWithoutRateNestedInput
+  invoices?: Prisma.InvoiceUpdateManyWithoutRateNestedInput
+  invoicesMeasured?: Prisma.InvoiceUpdateManyWithoutUsdRateRowNestedInput
+}
+
+export type ExchangeRateUncheckedUpdateWithoutOrdersMeasuredInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  correctsId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correctedBy?: Prisma.ExchangeRateUncheckedUpdateOneWithoutCorrectsNestedInput
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutRateNestedInput
+  invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutRateNestedInput
+  invoicesMeasured?: Prisma.InvoiceUncheckedUpdateManyWithoutUsdRateRowNestedInput
+}
+
+export type ExchangeRateCreateWithoutInvoicesInput = {
+  id?: string
+  currency: $Enums.Currency
+  effectiveFrom: Date | string
+  rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: string | null
+  createdAt?: Date | string
+  user?: Prisma.UserCreateNestedOneWithoutExchangeRatesInput
+  corrects?: Prisma.ExchangeRateCreateNestedOneWithoutCorrectedByInput
+  correctedBy?: Prisma.ExchangeRateCreateNestedOneWithoutCorrectsInput
+  orders?: Prisma.OrderCreateNestedManyWithoutRateInput
+  ordersMeasured?: Prisma.OrderCreateNestedManyWithoutUsdRateRowInput
+  invoicesMeasured?: Prisma.InvoiceCreateNestedManyWithoutUsdRateRowInput
+}
+
+export type ExchangeRateUncheckedCreateWithoutInvoicesInput = {
+  id?: string
+  currency: $Enums.Currency
+  effectiveFrom: Date | string
+  rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  correctsId?: string | null
+  correctedBy?: Prisma.ExchangeRateUncheckedCreateNestedOneWithoutCorrectsInput
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutRateInput
+  ordersMeasured?: Prisma.OrderUncheckedCreateNestedManyWithoutUsdRateRowInput
+  invoicesMeasured?: Prisma.InvoiceUncheckedCreateNestedManyWithoutUsdRateRowInput
+}
+
+export type ExchangeRateCreateOrConnectWithoutInvoicesInput = {
+  where: Prisma.ExchangeRateWhereUniqueInput
+  create: Prisma.XOR<Prisma.ExchangeRateCreateWithoutInvoicesInput, Prisma.ExchangeRateUncheckedCreateWithoutInvoicesInput>
+}
+
+export type ExchangeRateCreateWithoutInvoicesMeasuredInput = {
+  id?: string
+  currency: $Enums.Currency
+  effectiveFrom: Date | string
+  rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: string | null
+  createdAt?: Date | string
+  user?: Prisma.UserCreateNestedOneWithoutExchangeRatesInput
+  corrects?: Prisma.ExchangeRateCreateNestedOneWithoutCorrectedByInput
+  correctedBy?: Prisma.ExchangeRateCreateNestedOneWithoutCorrectsInput
+  orders?: Prisma.OrderCreateNestedManyWithoutRateInput
+  ordersMeasured?: Prisma.OrderCreateNestedManyWithoutUsdRateRowInput
+  invoices?: Prisma.InvoiceCreateNestedManyWithoutRateInput
+}
+
+export type ExchangeRateUncheckedCreateWithoutInvoicesMeasuredInput = {
+  id?: string
+  currency: $Enums.Currency
+  effectiveFrom: Date | string
+  rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  correctsId?: string | null
+  correctedBy?: Prisma.ExchangeRateUncheckedCreateNestedOneWithoutCorrectsInput
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutRateInput
+  ordersMeasured?: Prisma.OrderUncheckedCreateNestedManyWithoutUsdRateRowInput
+  invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutRateInput
+}
+
+export type ExchangeRateCreateOrConnectWithoutInvoicesMeasuredInput = {
+  where: Prisma.ExchangeRateWhereUniqueInput
+  create: Prisma.XOR<Prisma.ExchangeRateCreateWithoutInvoicesMeasuredInput, Prisma.ExchangeRateUncheckedCreateWithoutInvoicesMeasuredInput>
+}
+
+export type ExchangeRateUpsertWithoutInvoicesInput = {
+  update: Prisma.XOR<Prisma.ExchangeRateUpdateWithoutInvoicesInput, Prisma.ExchangeRateUncheckedUpdateWithoutInvoicesInput>
+  create: Prisma.XOR<Prisma.ExchangeRateCreateWithoutInvoicesInput, Prisma.ExchangeRateUncheckedCreateWithoutInvoicesInput>
+  where?: Prisma.ExchangeRateWhereInput
+}
+
+export type ExchangeRateUpdateToOneWithWhereWithoutInvoicesInput = {
+  where?: Prisma.ExchangeRateWhereInput
+  data: Prisma.XOR<Prisma.ExchangeRateUpdateWithoutInvoicesInput, Prisma.ExchangeRateUncheckedUpdateWithoutInvoicesInput>
+}
+
+export type ExchangeRateUpdateWithoutInvoicesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  user?: Prisma.UserUpdateOneWithoutExchangeRatesNestedInput
+  corrects?: Prisma.ExchangeRateUpdateOneWithoutCorrectedByNestedInput
+  correctedBy?: Prisma.ExchangeRateUpdateOneWithoutCorrectsNestedInput
+  orders?: Prisma.OrderUpdateManyWithoutRateNestedInput
+  ordersMeasured?: Prisma.OrderUpdateManyWithoutUsdRateRowNestedInput
+  invoicesMeasured?: Prisma.InvoiceUpdateManyWithoutUsdRateRowNestedInput
+}
+
+export type ExchangeRateUncheckedUpdateWithoutInvoicesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  correctsId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correctedBy?: Prisma.ExchangeRateUncheckedUpdateOneWithoutCorrectsNestedInput
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutRateNestedInput
+  ordersMeasured?: Prisma.OrderUncheckedUpdateManyWithoutUsdRateRowNestedInput
+  invoicesMeasured?: Prisma.InvoiceUncheckedUpdateManyWithoutUsdRateRowNestedInput
+}
+
+export type ExchangeRateUpsertWithoutInvoicesMeasuredInput = {
+  update: Prisma.XOR<Prisma.ExchangeRateUpdateWithoutInvoicesMeasuredInput, Prisma.ExchangeRateUncheckedUpdateWithoutInvoicesMeasuredInput>
+  create: Prisma.XOR<Prisma.ExchangeRateCreateWithoutInvoicesMeasuredInput, Prisma.ExchangeRateUncheckedCreateWithoutInvoicesMeasuredInput>
+  where?: Prisma.ExchangeRateWhereInput
+}
+
+export type ExchangeRateUpdateToOneWithWhereWithoutInvoicesMeasuredInput = {
+  where?: Prisma.ExchangeRateWhereInput
+  data: Prisma.XOR<Prisma.ExchangeRateUpdateWithoutInvoicesMeasuredInput, Prisma.ExchangeRateUncheckedUpdateWithoutInvoicesMeasuredInput>
+}
+
+export type ExchangeRateUpdateWithoutInvoicesMeasuredInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  user?: Prisma.UserUpdateOneWithoutExchangeRatesNestedInput
+  corrects?: Prisma.ExchangeRateUpdateOneWithoutCorrectedByNestedInput
+  correctedBy?: Prisma.ExchangeRateUpdateOneWithoutCorrectsNestedInput
+  orders?: Prisma.OrderUpdateManyWithoutRateNestedInput
+  ordersMeasured?: Prisma.OrderUpdateManyWithoutUsdRateRowNestedInput
+  invoices?: Prisma.InvoiceUpdateManyWithoutRateNestedInput
+}
+
+export type ExchangeRateUncheckedUpdateWithoutInvoicesMeasuredInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  correctsId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correctedBy?: Prisma.ExchangeRateUncheckedUpdateOneWithoutCorrectsNestedInput
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutRateNestedInput
+  ordersMeasured?: Prisma.OrderUncheckedUpdateManyWithoutUsdRateRowNestedInput
+  invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutRateNestedInput
+}
+
+export type ExchangeRateCreateWithoutCorrectedByInput = {
+  id?: string
+  currency: $Enums.Currency
+  effectiveFrom: Date | string
+  rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: string | null
+  createdAt?: Date | string
+  user?: Prisma.UserCreateNestedOneWithoutExchangeRatesInput
+  corrects?: Prisma.ExchangeRateCreateNestedOneWithoutCorrectedByInput
+  orders?: Prisma.OrderCreateNestedManyWithoutRateInput
+  ordersMeasured?: Prisma.OrderCreateNestedManyWithoutUsdRateRowInput
+  invoices?: Prisma.InvoiceCreateNestedManyWithoutRateInput
+  invoicesMeasured?: Prisma.InvoiceCreateNestedManyWithoutUsdRateRowInput
+}
+
+export type ExchangeRateUncheckedCreateWithoutCorrectedByInput = {
+  id?: string
+  currency: $Enums.Currency
+  effectiveFrom: Date | string
+  rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  correctsId?: string | null
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutRateInput
+  ordersMeasured?: Prisma.OrderUncheckedCreateNestedManyWithoutUsdRateRowInput
+  invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutRateInput
+  invoicesMeasured?: Prisma.InvoiceUncheckedCreateNestedManyWithoutUsdRateRowInput
+}
+
+export type ExchangeRateCreateOrConnectWithoutCorrectedByInput = {
+  where: Prisma.ExchangeRateWhereUniqueInput
+  create: Prisma.XOR<Prisma.ExchangeRateCreateWithoutCorrectedByInput, Prisma.ExchangeRateUncheckedCreateWithoutCorrectedByInput>
+}
+
+export type ExchangeRateCreateWithoutCorrectsInput = {
+  id?: string
+  currency: $Enums.Currency
+  effectiveFrom: Date | string
+  rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: string | null
+  createdAt?: Date | string
+  user?: Prisma.UserCreateNestedOneWithoutExchangeRatesInput
+  correctedBy?: Prisma.ExchangeRateCreateNestedOneWithoutCorrectsInput
+  orders?: Prisma.OrderCreateNestedManyWithoutRateInput
+  ordersMeasured?: Prisma.OrderCreateNestedManyWithoutUsdRateRowInput
+  invoices?: Prisma.InvoiceCreateNestedManyWithoutRateInput
+  invoicesMeasured?: Prisma.InvoiceCreateNestedManyWithoutUsdRateRowInput
+}
+
+export type ExchangeRateUncheckedCreateWithoutCorrectsInput = {
+  id?: string
+  currency: $Enums.Currency
+  effectiveFrom: Date | string
+  rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: string | null
+  userId?: string | null
+  createdAt?: Date | string
+  correctedBy?: Prisma.ExchangeRateUncheckedCreateNestedOneWithoutCorrectsInput
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutRateInput
+  ordersMeasured?: Prisma.OrderUncheckedCreateNestedManyWithoutUsdRateRowInput
+  invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutRateInput
+  invoicesMeasured?: Prisma.InvoiceUncheckedCreateNestedManyWithoutUsdRateRowInput
+}
+
+export type ExchangeRateCreateOrConnectWithoutCorrectsInput = {
+  where: Prisma.ExchangeRateWhereUniqueInput
+  create: Prisma.XOR<Prisma.ExchangeRateCreateWithoutCorrectsInput, Prisma.ExchangeRateUncheckedCreateWithoutCorrectsInput>
+}
+
+export type ExchangeRateUpsertWithoutCorrectedByInput = {
+  update: Prisma.XOR<Prisma.ExchangeRateUpdateWithoutCorrectedByInput, Prisma.ExchangeRateUncheckedUpdateWithoutCorrectedByInput>
+  create: Prisma.XOR<Prisma.ExchangeRateCreateWithoutCorrectedByInput, Prisma.ExchangeRateUncheckedCreateWithoutCorrectedByInput>
+  where?: Prisma.ExchangeRateWhereInput
+}
+
+export type ExchangeRateUpdateToOneWithWhereWithoutCorrectedByInput = {
+  where?: Prisma.ExchangeRateWhereInput
+  data: Prisma.XOR<Prisma.ExchangeRateUpdateWithoutCorrectedByInput, Prisma.ExchangeRateUncheckedUpdateWithoutCorrectedByInput>
+}
+
+export type ExchangeRateUpdateWithoutCorrectedByInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  user?: Prisma.UserUpdateOneWithoutExchangeRatesNestedInput
+  corrects?: Prisma.ExchangeRateUpdateOneWithoutCorrectedByNestedInput
+  orders?: Prisma.OrderUpdateManyWithoutRateNestedInput
+  ordersMeasured?: Prisma.OrderUpdateManyWithoutUsdRateRowNestedInput
+  invoices?: Prisma.InvoiceUpdateManyWithoutRateNestedInput
+  invoicesMeasured?: Prisma.InvoiceUpdateManyWithoutUsdRateRowNestedInput
+}
+
+export type ExchangeRateUncheckedUpdateWithoutCorrectedByInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  correctsId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutRateNestedInput
+  ordersMeasured?: Prisma.OrderUncheckedUpdateManyWithoutUsdRateRowNestedInput
+  invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutRateNestedInput
+  invoicesMeasured?: Prisma.InvoiceUncheckedUpdateManyWithoutUsdRateRowNestedInput
+}
+
+export type ExchangeRateUpsertWithoutCorrectsInput = {
+  update: Prisma.XOR<Prisma.ExchangeRateUpdateWithoutCorrectsInput, Prisma.ExchangeRateUncheckedUpdateWithoutCorrectsInput>
+  create: Prisma.XOR<Prisma.ExchangeRateCreateWithoutCorrectsInput, Prisma.ExchangeRateUncheckedCreateWithoutCorrectsInput>
+  where?: Prisma.ExchangeRateWhereInput
+}
+
+export type ExchangeRateUpdateToOneWithWhereWithoutCorrectsInput = {
+  where?: Prisma.ExchangeRateWhereInput
+  data: Prisma.XOR<Prisma.ExchangeRateUpdateWithoutCorrectsInput, Prisma.ExchangeRateUncheckedUpdateWithoutCorrectsInput>
+}
+
+export type ExchangeRateUpdateWithoutCorrectsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  user?: Prisma.UserUpdateOneWithoutExchangeRatesNestedInput
+  correctedBy?: Prisma.ExchangeRateUpdateOneWithoutCorrectsNestedInput
+  orders?: Prisma.OrderUpdateManyWithoutRateNestedInput
+  ordersMeasured?: Prisma.OrderUpdateManyWithoutUsdRateRowNestedInput
+  invoices?: Prisma.InvoiceUpdateManyWithoutRateNestedInput
+  invoicesMeasured?: Prisma.InvoiceUpdateManyWithoutUsdRateRowNestedInput
+}
+
+export type ExchangeRateUncheckedUpdateWithoutCorrectsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  effectiveFrom?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  correctedBy?: Prisma.ExchangeRateUncheckedUpdateOneWithoutCorrectsNestedInput
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutRateNestedInput
+  ordersMeasured?: Prisma.OrderUncheckedUpdateManyWithoutUsdRateRowNestedInput
+  invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutRateNestedInput
+  invoicesMeasured?: Prisma.InvoiceUncheckedUpdateManyWithoutUsdRateRowNestedInput
 }
 
 export type ExchangeRateCreateManyUserInput = {
@@ -517,6 +1156,7 @@ export type ExchangeRateCreateManyUserInput = {
   rateToBase: runtime.Decimal | runtime.DecimalJsLike | number | string
   note?: string | null
   createdAt?: Date | string
+  correctsId?: string | null
 }
 
 export type ExchangeRateUpdateWithoutUserInput = {
@@ -526,6 +1166,12 @@ export type ExchangeRateUpdateWithoutUserInput = {
   rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  corrects?: Prisma.ExchangeRateUpdateOneWithoutCorrectedByNestedInput
+  correctedBy?: Prisma.ExchangeRateUpdateOneWithoutCorrectsNestedInput
+  orders?: Prisma.OrderUpdateManyWithoutRateNestedInput
+  ordersMeasured?: Prisma.OrderUpdateManyWithoutUsdRateRowNestedInput
+  invoices?: Prisma.InvoiceUpdateManyWithoutRateNestedInput
+  invoicesMeasured?: Prisma.InvoiceUpdateManyWithoutUsdRateRowNestedInput
 }
 
 export type ExchangeRateUncheckedUpdateWithoutUserInput = {
@@ -535,6 +1181,12 @@ export type ExchangeRateUncheckedUpdateWithoutUserInput = {
   rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  correctsId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  correctedBy?: Prisma.ExchangeRateUncheckedUpdateOneWithoutCorrectsNestedInput
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutRateNestedInput
+  ordersMeasured?: Prisma.OrderUncheckedUpdateManyWithoutUsdRateRowNestedInput
+  invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutRateNestedInput
+  invoicesMeasured?: Prisma.InvoiceUncheckedUpdateManyWithoutUsdRateRowNestedInput
 }
 
 export type ExchangeRateUncheckedUpdateManyWithoutUserInput = {
@@ -544,8 +1196,65 @@ export type ExchangeRateUncheckedUpdateManyWithoutUserInput = {
   rateToBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  correctsId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
+
+/**
+ * Count Type ExchangeRateCountOutputType
+ */
+
+export type ExchangeRateCountOutputType = {
+  orders: number
+  ordersMeasured: number
+  invoices: number
+  invoicesMeasured: number
+}
+
+export type ExchangeRateCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  orders?: boolean | ExchangeRateCountOutputTypeCountOrdersArgs
+  ordersMeasured?: boolean | ExchangeRateCountOutputTypeCountOrdersMeasuredArgs
+  invoices?: boolean | ExchangeRateCountOutputTypeCountInvoicesArgs
+  invoicesMeasured?: boolean | ExchangeRateCountOutputTypeCountInvoicesMeasuredArgs
+}
+
+/**
+ * ExchangeRateCountOutputType without action
+ */
+export type ExchangeRateCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ExchangeRateCountOutputType
+   */
+  select?: Prisma.ExchangeRateCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * ExchangeRateCountOutputType without action
+ */
+export type ExchangeRateCountOutputTypeCountOrdersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.OrderWhereInput
+}
+
+/**
+ * ExchangeRateCountOutputType without action
+ */
+export type ExchangeRateCountOutputTypeCountOrdersMeasuredArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.OrderWhereInput
+}
+
+/**
+ * ExchangeRateCountOutputType without action
+ */
+export type ExchangeRateCountOutputTypeCountInvoicesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.InvoiceWhereInput
+}
+
+/**
+ * ExchangeRateCountOutputType without action
+ */
+export type ExchangeRateCountOutputTypeCountInvoicesMeasuredArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.InvoiceWhereInput
+}
 
 
 export type ExchangeRateSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -556,7 +1265,15 @@ export type ExchangeRateSelect<ExtArgs extends runtime.Types.Extensions.Internal
   note?: boolean
   userId?: boolean
   createdAt?: boolean
+  correctsId?: boolean
   user?: boolean | Prisma.ExchangeRate$userArgs<ExtArgs>
+  corrects?: boolean | Prisma.ExchangeRate$correctsArgs<ExtArgs>
+  correctedBy?: boolean | Prisma.ExchangeRate$correctedByArgs<ExtArgs>
+  orders?: boolean | Prisma.ExchangeRate$ordersArgs<ExtArgs>
+  ordersMeasured?: boolean | Prisma.ExchangeRate$ordersMeasuredArgs<ExtArgs>
+  invoices?: boolean | Prisma.ExchangeRate$invoicesArgs<ExtArgs>
+  invoicesMeasured?: boolean | Prisma.ExchangeRate$invoicesMeasuredArgs<ExtArgs>
+  _count?: boolean | Prisma.ExchangeRateCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["exchangeRate"]>
 
 export type ExchangeRateSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -567,7 +1284,9 @@ export type ExchangeRateSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   note?: boolean
   userId?: boolean
   createdAt?: boolean
+  correctsId?: boolean
   user?: boolean | Prisma.ExchangeRate$userArgs<ExtArgs>
+  corrects?: boolean | Prisma.ExchangeRate$correctsArgs<ExtArgs>
 }, ExtArgs["result"]["exchangeRate"]>
 
 export type ExchangeRateSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -578,7 +1297,9 @@ export type ExchangeRateSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   note?: boolean
   userId?: boolean
   createdAt?: boolean
+  correctsId?: boolean
   user?: boolean | Prisma.ExchangeRate$userArgs<ExtArgs>
+  corrects?: boolean | Prisma.ExchangeRate$correctsArgs<ExtArgs>
 }, ExtArgs["result"]["exchangeRate"]>
 
 export type ExchangeRateSelectScalar = {
@@ -589,23 +1310,39 @@ export type ExchangeRateSelectScalar = {
   note?: boolean
   userId?: boolean
   createdAt?: boolean
+  correctsId?: boolean
 }
 
-export type ExchangeRateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "currency" | "effectiveFrom" | "rateToBase" | "note" | "userId" | "createdAt", ExtArgs["result"]["exchangeRate"]>
+export type ExchangeRateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "currency" | "effectiveFrom" | "rateToBase" | "note" | "userId" | "createdAt" | "correctsId", ExtArgs["result"]["exchangeRate"]>
 export type ExchangeRateInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.ExchangeRate$userArgs<ExtArgs>
+  corrects?: boolean | Prisma.ExchangeRate$correctsArgs<ExtArgs>
+  correctedBy?: boolean | Prisma.ExchangeRate$correctedByArgs<ExtArgs>
+  orders?: boolean | Prisma.ExchangeRate$ordersArgs<ExtArgs>
+  ordersMeasured?: boolean | Prisma.ExchangeRate$ordersMeasuredArgs<ExtArgs>
+  invoices?: boolean | Prisma.ExchangeRate$invoicesArgs<ExtArgs>
+  invoicesMeasured?: boolean | Prisma.ExchangeRate$invoicesMeasuredArgs<ExtArgs>
+  _count?: boolean | Prisma.ExchangeRateCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type ExchangeRateIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.ExchangeRate$userArgs<ExtArgs>
+  corrects?: boolean | Prisma.ExchangeRate$correctsArgs<ExtArgs>
 }
 export type ExchangeRateIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.ExchangeRate$userArgs<ExtArgs>
+  corrects?: boolean | Prisma.ExchangeRate$correctsArgs<ExtArgs>
 }
 
 export type $ExchangeRatePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "ExchangeRate"
   objects: {
     user: Prisma.$UserPayload<ExtArgs> | null
+    corrects: Prisma.$ExchangeRatePayload<ExtArgs> | null
+    correctedBy: Prisma.$ExchangeRatePayload<ExtArgs> | null
+    orders: Prisma.$OrderPayload<ExtArgs>[]
+    ordersMeasured: Prisma.$OrderPayload<ExtArgs>[]
+    invoices: Prisma.$InvoicePayload<ExtArgs>[]
+    invoicesMeasured: Prisma.$InvoicePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -615,6 +1352,7 @@ export type $ExchangeRatePayload<ExtArgs extends runtime.Types.Extensions.Intern
     note: string | null
     userId: string | null
     createdAt: Date
+    correctsId: string | null
   }, ExtArgs["result"]["exchangeRate"]>
   composites: {}
 }
@@ -1010,6 +1748,12 @@ readonly fields: ExchangeRateFieldRefs;
 export interface Prisma__ExchangeRateClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
   user<T extends Prisma.ExchangeRate$userArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ExchangeRate$userArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  corrects<T extends Prisma.ExchangeRate$correctsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ExchangeRate$correctsArgs<ExtArgs>>): Prisma.Prisma__ExchangeRateClient<runtime.Types.Result.GetResult<Prisma.$ExchangeRatePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  correctedBy<T extends Prisma.ExchangeRate$correctedByArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ExchangeRate$correctedByArgs<ExtArgs>>): Prisma.Prisma__ExchangeRateClient<runtime.Types.Result.GetResult<Prisma.$ExchangeRatePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  orders<T extends Prisma.ExchangeRate$ordersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ExchangeRate$ordersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  ordersMeasured<T extends Prisma.ExchangeRate$ordersMeasuredArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ExchangeRate$ordersMeasuredArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  invoices<T extends Prisma.ExchangeRate$invoicesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ExchangeRate$invoicesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$InvoicePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  invoicesMeasured<T extends Prisma.ExchangeRate$invoicesMeasuredArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ExchangeRate$invoicesMeasuredArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$InvoicePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1046,6 +1790,7 @@ export interface ExchangeRateFieldRefs {
   readonly note: Prisma.FieldRef<"ExchangeRate", 'String'>
   readonly userId: Prisma.FieldRef<"ExchangeRate", 'String'>
   readonly createdAt: Prisma.FieldRef<"ExchangeRate", 'DateTime'>
+  readonly correctsId: Prisma.FieldRef<"ExchangeRate", 'String'>
 }
     
 
@@ -1463,6 +2208,140 @@ export type ExchangeRate$userArgs<ExtArgs extends runtime.Types.Extensions.Inter
    */
   include?: Prisma.UserInclude<ExtArgs> | null
   where?: Prisma.UserWhereInput
+}
+
+/**
+ * ExchangeRate.corrects
+ */
+export type ExchangeRate$correctsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ExchangeRate
+   */
+  select?: Prisma.ExchangeRateSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ExchangeRate
+   */
+  omit?: Prisma.ExchangeRateOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ExchangeRateInclude<ExtArgs> | null
+  where?: Prisma.ExchangeRateWhereInput
+}
+
+/**
+ * ExchangeRate.correctedBy
+ */
+export type ExchangeRate$correctedByArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ExchangeRate
+   */
+  select?: Prisma.ExchangeRateSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ExchangeRate
+   */
+  omit?: Prisma.ExchangeRateOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ExchangeRateInclude<ExtArgs> | null
+  where?: Prisma.ExchangeRateWhereInput
+}
+
+/**
+ * ExchangeRate.orders
+ */
+export type ExchangeRate$ordersArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Order
+   */
+  select?: Prisma.OrderSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Order
+   */
+  omit?: Prisma.OrderOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.OrderInclude<ExtArgs> | null
+  where?: Prisma.OrderWhereInput
+  orderBy?: Prisma.OrderOrderByWithRelationInput | Prisma.OrderOrderByWithRelationInput[]
+  cursor?: Prisma.OrderWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.OrderScalarFieldEnum | Prisma.OrderScalarFieldEnum[]
+}
+
+/**
+ * ExchangeRate.ordersMeasured
+ */
+export type ExchangeRate$ordersMeasuredArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Order
+   */
+  select?: Prisma.OrderSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Order
+   */
+  omit?: Prisma.OrderOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.OrderInclude<ExtArgs> | null
+  where?: Prisma.OrderWhereInput
+  orderBy?: Prisma.OrderOrderByWithRelationInput | Prisma.OrderOrderByWithRelationInput[]
+  cursor?: Prisma.OrderWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.OrderScalarFieldEnum | Prisma.OrderScalarFieldEnum[]
+}
+
+/**
+ * ExchangeRate.invoices
+ */
+export type ExchangeRate$invoicesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Invoice
+   */
+  select?: Prisma.InvoiceSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Invoice
+   */
+  omit?: Prisma.InvoiceOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.InvoiceInclude<ExtArgs> | null
+  where?: Prisma.InvoiceWhereInput
+  orderBy?: Prisma.InvoiceOrderByWithRelationInput | Prisma.InvoiceOrderByWithRelationInput[]
+  cursor?: Prisma.InvoiceWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.InvoiceScalarFieldEnum | Prisma.InvoiceScalarFieldEnum[]
+}
+
+/**
+ * ExchangeRate.invoicesMeasured
+ */
+export type ExchangeRate$invoicesMeasuredArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Invoice
+   */
+  select?: Prisma.InvoiceSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Invoice
+   */
+  omit?: Prisma.InvoiceOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.InvoiceInclude<ExtArgs> | null
+  where?: Prisma.InvoiceWhereInput
+  orderBy?: Prisma.InvoiceOrderByWithRelationInput | Prisma.InvoiceOrderByWithRelationInput[]
+  cursor?: Prisma.InvoiceWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.InvoiceScalarFieldEnum | Prisma.InvoiceScalarFieldEnum[]
 }
 
 /**

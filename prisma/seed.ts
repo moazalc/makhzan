@@ -55,10 +55,13 @@ async function main() {
   ];
   const epoch = new Date("1970-01-01T00:00:00.000Z");
   for (const rate of OPENING_RATES) {
-    await prisma.exchangeRate.upsert({
-      where: { currency_effectiveFrom: { currency: rate.currency, effectiveFrom: epoch } },
-      update: {},
-      create: {
+    const seeded = await prisma.exchangeRate.findFirst({
+      where: { currency: rate.currency, effectiveFrom: epoch },
+      select: { id: true },
+    });
+    if (seeded) continue;
+    await prisma.exchangeRate.create({
+      data: {
         currency: rate.currency,
         effectiveFrom: epoch,
         rateToBase: rate.rateToBase,

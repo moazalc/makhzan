@@ -63,6 +63,20 @@ model Order {
   // committed to (see receivePurchaseOrder). 1 when `currency` is the base.
   exchangeRate Decimal @default(1) @db.Decimal(18, 6)
 
+  // Which rate entry the rate above came from, when it came from the table (a
+  // hand-typed rate links to nothing). How a corrected rate finds the documents
+  // that froze the wrong number.
+  rateId String?
+  rate   ExchangeRate? @relation("OrderRate", fields: [rateId], references: [id], onDelete: SetNull)
+
+  // What one US dollar was worth in base at this document's moment, on EVERY
+  // document — LYD ones included. A measurement only: nothing owed depends on
+  // it, so it is what turns this document's base figures into dollars. Null
+  // when no USD rate existed yet. Equals `exchangeRate` on a USD document.
+  usdRate    Decimal?      @db.Decimal(18, 6)
+  usdRateId  String?
+  usdRateRow ExchangeRate? @relation("OrderUsdRate", fields: [usdRateId], references: [id], onDelete: SetNull)
+
   // A discount on the WHOLE document, on top of whatever each line already
   // discounts. Not a footer subtraction: it is folded into every line's net (see
   // `lineAmounts` in service.ts), because the purchase cost basis, the
@@ -91,6 +105,8 @@ model Order {
   @@index([customerId])
   @@index([status])
   @@index([date])
+  @@index([rateId])
+  @@index([usdRateId])
 }
 
 // One product (or free-text) line on an order. `productId` is a loose snapshot
@@ -188,6 +204,20 @@ model Invoice {
   // later. 1 when `currency` is the base currency.
   exchangeRate Decimal @default(1) @db.Decimal(18, 6)
 
+  // Which rate entry the rate above came from, when it came from the table (a
+  // hand-typed rate links to nothing). How a corrected rate finds the documents
+  // that froze the wrong number.
+  rateId String?
+  rate   ExchangeRate? @relation("InvoiceRate", fields: [rateId], references: [id], onDelete: SetNull)
+
+  // What one US dollar was worth in base at this document's moment, on EVERY
+  // document — LYD ones included. A measurement only: nothing owed depends on
+  // it, so it is what turns this document's base figures into dollars. Null
+  // when no USD rate existed yet. Equals `exchangeRate` on a USD document.
+  usdRate    Decimal?      @db.Decimal(18, 6)
+  usdRateId  String?
+  usdRateRow ExchangeRate? @relation("InvoiceUsdRate", fields: [usdRateId], references: [id], onDelete: SetNull)
+
   // money totals (computed from lines at validation, denormalized onto the row)
   subtotal   Decimal @default(0) @db.Decimal(16, 2) // sum of line nets, pre-tax
   taxTotal   Decimal @default(0) @db.Decimal(16, 2)
@@ -249,6 +279,8 @@ model Invoice {
   @@index([status])
   @@index([date])
   @@index([creditsInvoiceId])
+  @@index([rateId])
+  @@index([usdRateId])
   /// The reports module's hot path. Every margin, spend and aging query opens
   /// with the same three predicates in this order — which side of the business,
   /// which statuses count, and the window — and on a table that grows forever a

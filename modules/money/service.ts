@@ -1,23 +1,30 @@
 import "server-only";
 import { Prisma } from "@/lib/generated/prisma/client";
-import type { Currency } from "@/lib/generated/prisma/enums";
+import type { Currency, InvoiceDirection, InvoiceType } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { command } from "@/lib/command";
-import { getBaseCurrency } from "@/lib/fx";
+import { getBaseCurrency, toBase } from "@/lib/fx";
 import { decimalToString } from "@/lib/format";
 import { CURRENCIES } from "@/lib/currencies";
-import type { ExchangeRateInput } from "./schema";
-import { contains, searchWhere } from "@/lib/search";
+import type { ExchangeRateCorrectionInput, ExchangeRateInput } from "./schema";
 
 // ---------------------------------------------------------------------------
 // Exchange rates (prisma/schema/money.prisma).
 //
-// Append-only by design: there is no update and no delete. A wrong rate is
-// corrected by entering a new row, because a document that quoted yesterday's
-// rate froze that number into its `*Base` columns and must keep explaining
-// itself. Editing the rate row would leave the document's frozen total
-// unexplainable by the table it came from.
+// A rate takes effect from a moment, and a day can hold as many as the street
+// rate moves through. Rows are never edited or deleted: a document that quoted
+// a rate froze that number into its own columns and must keep explaining
+// itself, so the table that number came from keeps it too.
+//
+// Two different acts both look like "a second number today", and they mean
+// opposite things for the documents made before them:
+//
+//   - a NEW rate: the market moved. Earlier documents were right; it applies
+//     from now on.
+//   - a CORRECTION: the last number was a typo. Earlier documents froze a wrong
+//     number, so the correction lists them (through their rateId / usdRateId
+//     links) and fixes the ones that can still change.
 //
 // The base currency never gets a row — its rate is 1 by definition, and a row
 // saying otherwise would be a contradiction the FX layer would have to resolve.
@@ -27,7 +34,9 @@ export class MoneyError extends Error {
   constructor(
     public readonly code:
       | "BASE_CURRENCY" // tried to record a rate for the base currency itself
-      | "DUPLICATE_DATE", // a rate for this currency already exists on that date
+      | "NOT_FOUND" // the rate being corrected does not exist
+      | "ALREADY_CORRECTED" // that rate was corrected already: correct the correction
+      | "SAME_RATE", // the correction is the number it corrects
   ) {
     super(code);
     this.name = "MoneyError";
@@ -38,13 +47,17 @@ export class MoneyError extends Error {
 export type ExchangeRateRow = {
   id: string;
   currency: Currency;
-  effectiveFrom: string; // "YYYY-MM-DD"
+  effectiveFrom: Date;
   rateToBase: string;
   note: string | null;
   userId: string | null;
   userName: string | null;
   userImagePath: string | null;
   createdAt: Date;
+  /** The rate this row corrects, when it is a correction. */
+  corrects: string | null;
+  /** The rate that replaced this one, when it was corrected. */
+  correctedTo: string | null;
 };
 
 /** The currency's latest rate, for the "today" panel at the top of the page. */
@@ -57,31 +70,9 @@ function isoDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** Parse a "YYYY-MM-DD" form value into the UTC midnight a `@db.Date` stores. */
+/** Parse a "YYYY-MM-DD" form value into UTC midnight, the start of that day. */
 function parseDay(value: string): Date {
   return new Date(`${value}T00:00:00.000Z`);
-}
-
-function toRow(row: {
-  id: string;
-  currency: Currency;
-  effectiveFrom: Date;
-  rateToBase: Prisma.Decimal;
-  note: string | null;
-  createdAt: Date;
-  user: { id: string; name: string; imagePath: string | null } | null;
-}): ExchangeRateRow {
-  return {
-    id: row.id,
-    currency: row.currency,
-    effectiveFrom: isoDay(row.effectiveFrom),
-    rateToBase: decimalToString(row.rateToBase),
-    note: row.note,
-    userId: row.user?.id ?? null,
-    userName: row.user?.name ?? null,
-    userImagePath: row.user?.imagePath ?? null,
-    createdAt: row.createdAt,
-  };
 }
 
 const SELECT = {
@@ -92,7 +83,25 @@ const SELECT = {
   note: true,
   createdAt: true,
   user: { select: { id: true, name: true, imagePath: true } },
+  corrects: { select: { rateToBase: true } },
+  correctedBy: { select: { rateToBase: true } },
 } as const;
+
+function toRow(row: Prisma.ExchangeRateGetPayload<{ select: typeof SELECT }>): ExchangeRateRow {
+  return {
+    id: row.id,
+    currency: row.currency,
+    effectiveFrom: row.effectiveFrom,
+    rateToBase: decimalToString(row.rateToBase),
+    note: row.note,
+    userId: row.user?.id ?? null,
+    userName: row.user?.name ?? null,
+    userImagePath: row.user?.imagePath ?? null,
+    createdAt: row.createdAt,
+    corrects: row.corrects ? decimalToString(row.corrects.rateToBase) : null,
+    correctedTo: row.correctedBy ? decimalToString(row.correctedBy.rateToBase) : null,
+  };
+}
 
 /**
  * Rate history, newest first. Not a DataTable list: the whole table is a
@@ -122,7 +131,7 @@ export async function getLatestRates(): Promise<LatestRate[]> {
   const rows = await Promise.all(
     foreign.map(async (currency) => {
       const row = await prisma.exchangeRate.findFirst({
-        where: { currency, effectiveFrom: { lte: new Date() } },
+        where: { currency, effectiveFrom: { lte: new Date() }, correctedBy: { is: null } },
         orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
         select: SELECT,
       });
@@ -139,14 +148,13 @@ const recordExchangeRateCmd = command({
     const base = await getBaseCurrency();
     if (input.currency === base) throw new MoneyError("BASE_CURRENCY");
 
-    const effectiveFrom = parseDay(input.effectiveFrom);
-    const clash = await ctx.tx.exchangeRate.findUnique({
-      where: { currency_effectiveFrom: { currency: input.currency, effectiveFrom } },
-      select: { id: true },
-    });
-    // The @@unique would catch this anyway, but as a 500 rather than a field
-    // error — and "you already set USD for today" is the most likely mistake.
-    if (clash) throw new MoneyError("DUPLICATE_DATE");
+    // Today (or no day) takes effect NOW. A missed earlier day is entered from
+    // that day's start, so it covers the whole day it was missing for.
+    const now = new Date();
+    const effectiveFrom =
+      !input.effectiveFrom || input.effectiveFrom >= isoDay(now)
+        ? now
+        : parseDay(input.effectiveFrom);
 
     const row = await ctx.tx.exchangeRate.create({
       data: {
@@ -160,10 +168,10 @@ const recordExchangeRateCmd = command({
 
     ctx.audit({
       entityId: row.id,
-      entityRef: `${row.currency} ${isoDay(row.effectiveFrom)}`,
+      entityRef: `${row.currency} ${row.effectiveFrom.toISOString()}`,
       after: {
         currency: row.currency,
-        effectiveFrom: isoDay(row.effectiveFrom),
+        effectiveFrom: row.effectiveFrom.toISOString(),
         rateToBase: decimalToString(row.rateToBase),
       },
     });
@@ -173,4 +181,247 @@ const recordExchangeRateCmd = command({
 
 export function recordExchangeRate(input: ExchangeRateInput) {
   return recordExchangeRateCmd(input);
+}
+
+// --- Corrections ------------------------------------------------------------
+
+/**
+ * What a correction does to one document that froze the wrong rate:
+ *
+ *   update   still a draft (or an order nothing has been built on): its rate
+ *            and base figures are re-frozen at the corrected number.
+ *   measure  posted, but the wrong rate was only its DOLLAR rate (an LYD sale):
+ *            that is a measurement nobody owes against, so it is updated.
+ *   locked   posted, and the wrong rate decided what is owed (a USD invoice):
+ *            it stays as issued and is fixed the usual way, with a return.
+ */
+export type RateUsageAction = "update" | "measure" | "locked";
+
+export type RateUsageRow = {
+  kind: "order" | "invoice";
+  id: string;
+  label: string;
+  direction: InvoiceDirection;
+  type: InvoiceType | null;
+  partyName: string;
+  currency: Currency;
+  date: Date;
+  total: string | null;
+  action: RateUsageAction;
+};
+
+type Db = Prisma.TransactionClient | typeof prisma;
+
+/** The rate row, or NOT_FOUND. */
+async function rateOrThrow(db: Db, id: string) {
+  const row = await db.exchangeRate.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      currency: true,
+      effectiveFrom: true,
+      rateToBase: true,
+      correctedBy: { select: { id: true } },
+    },
+  });
+  if (!row) throw new MoneyError("NOT_FOUND");
+  return row;
+}
+
+/** Every order and invoice that froze rate `id`, and what a correction does to each. */
+async function usageOf(db: Db, id: string) {
+  const [orders, invoices] = await Promise.all([
+    db.order.findMany({
+      where: { OR: [{ rateId: id }, { usdRateId: id }] },
+      select: {
+        id: true,
+        ref: true,
+        direction: true,
+        currency: true,
+        date: true,
+        rateId: true,
+        usdRateId: true,
+        customer: { select: { name: true } },
+        invoice: { select: { status: true } },
+        _count: { select: { receipts: true } },
+      },
+      orderBy: { date: "asc" },
+    }),
+    db.invoice.findMany({
+      where: { OR: [{ rateId: id }, { usdRateId: id }] },
+      select: {
+        id: true,
+        ref: true,
+        number: true,
+        direction: true,
+        type: true,
+        status: true,
+        currency: true,
+        date: true,
+        total: true,
+        subtotal: true,
+        taxTotal: true,
+        rateId: true,
+        usdRateId: true,
+        customer: { select: { name: true } },
+        walkInName: true,
+      },
+      orderBy: { date: "asc" },
+    }),
+  ]);
+
+  const orderRows = orders.map((o) => {
+    // An order is still open to change until something was built on its rate:
+    // goods received at it, or an invoice issued from it.
+    const open =
+      o._count.receipts === 0 && (!o.invoice || o.invoice.status === "DRAFT");
+    const action: RateUsageAction = open ? "update" : o.rateId === id ? "locked" : "measure";
+    return { source: o, action };
+  });
+  const invoiceRows = invoices.map((i) => {
+    const action: RateUsageAction =
+      i.status === "DRAFT" ? "update" : i.rateId === id ? "locked" : "measure";
+    return { source: i, action };
+  });
+  return { orderRows, invoiceRows };
+}
+
+/**
+ * The documents that froze rate `id` — what the correction dialog lists before
+ * anything changes.
+ */
+export async function getRateUsage(id: string): Promise<RateUsageRow[]> {
+  await enforce("settings:read");
+  await rateOrThrow(prisma, id);
+  const { orderRows, invoiceRows } = await usageOf(prisma, id);
+  const rows: RateUsageRow[] = [
+    ...orderRows.map(({ source: o, action }) => ({
+      kind: "order" as const,
+      id: o.id,
+      label: o.ref,
+      direction: o.direction,
+      type: null,
+      partyName: o.customer.name,
+      currency: o.currency,
+      date: o.date,
+      total: null,
+      action,
+    })),
+    ...invoiceRows.map(({ source: i, action }) => ({
+      kind: "invoice" as const,
+      id: i.id,
+      label: i.number ?? i.ref,
+      direction: i.direction,
+      type: i.type,
+      partyName: i.walkInName ?? i.customer.name,
+      currency: i.currency,
+      date: i.date,
+      total: decimalToString(i.total),
+      action,
+    })),
+  ];
+  return rows.sort((a, b) => a.date.getTime() - b.date.getTime());
+}
+
+export type CorrectionResult = {
+  id: string;
+  updated: number;
+  measured: number;
+  locked: number;
+};
+
+const correctExchangeRateCmd = command({
+  permission: "settings:manage",
+  audit: { action: "exchange-rate.correct", entityType: "ExchangeRate" },
+  async handler(ctx, input: ExchangeRateCorrectionInput): Promise<CorrectionResult> {
+    const wrong = await rateOrThrow(ctx.tx, input.id);
+    if (wrong.correctedBy) throw new MoneyError("ALREADY_CORRECTED");
+    const rate = new Prisma.Decimal(input.rateToBase);
+    if (rate.equals(wrong.rateToBase)) throw new MoneyError("SAME_RATE");
+
+    // Same moment as the row it replaces, so it covers exactly the time the
+    // wrong number did — lookups skip the corrected row from now on.
+    const row = await ctx.tx.exchangeRate.create({
+      data: {
+        currency: wrong.currency,
+        effectiveFrom: wrong.effectiveFrom,
+        rateToBase: rate,
+        note: input.note,
+        userId: ctx.user.id,
+        correctsId: wrong.id,
+      },
+    });
+
+    const { orderRows, invoiceRows } = await usageOf(ctx.tx, wrong.id);
+    let updated = 0;
+    let measured = 0;
+    let locked = 0;
+
+    for (const { source: o, action } of orderRows) {
+      if (action === "locked") {
+        locked++;
+        continue;
+      }
+      const docRate = action === "update" && o.rateId === wrong.id;
+      await ctx.tx.order.update({
+        where: { id: o.id },
+        data: {
+          ...(docRate && { exchangeRate: rate, rateId: row.id }),
+          ...(o.usdRateId === wrong.id && { usdRate: rate, usdRateId: row.id }),
+        },
+      });
+      if (action === "update") updated++;
+      else measured++;
+    }
+
+    for (const { source: i, action } of invoiceRows) {
+      if (action === "locked") {
+        locked++;
+        continue;
+      }
+      const docRate = action === "update" && i.rateId === wrong.id;
+      // A draft's base figures were frozen at the wrong rate too. Same
+      // arithmetic as the invoice service's `baseTotals`.
+      const subtotalBase = toBase(i.subtotal, rate);
+      const taxTotalBase = toBase(i.taxTotal, rate);
+      await ctx.tx.invoice.update({
+        where: { id: i.id },
+        data: {
+          ...(docRate && {
+            exchangeRate: rate,
+            rateId: row.id,
+            subtotalBase,
+            taxTotalBase,
+            totalBase: subtotalBase.plus(taxTotalBase),
+          }),
+          ...(i.usdRateId === wrong.id && { usdRate: rate, usdRateId: row.id }),
+        },
+      });
+      if (action === "update") updated++;
+      else measured++;
+    }
+
+    ctx.audit({
+      entityId: row.id,
+      entityRef: `${row.currency} ${row.effectiveFrom.toISOString()}`,
+      before: { rateToBase: decimalToString(wrong.rateToBase) },
+      after: {
+        rateToBase: decimalToString(row.rateToBase),
+        reason: input.note,
+        documentsUpdated: updated,
+        documentsMeasured: measured,
+        documentsLocked: locked,
+      },
+    });
+    return { id: row.id, updated, measured, locked };
+  },
+});
+
+/**
+ * Fix a mistyped rate: a new row replacing it from the same moment, and every
+ * document that froze the wrong number moved to the right one where it still
+ * can be (see RateUsageAction).
+ */
+export function correctExchangeRate(input: ExchangeRateCorrectionInput) {
+  return correctExchangeRateCmd(input);
 }

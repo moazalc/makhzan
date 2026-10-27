@@ -13,9 +13,9 @@ import type { MoneyFormState } from "../actions";
 
 type Action = (state: MoneyFormState, formData: FormData) => Promise<MoneyFormState>;
 
-// Record today's rate. Deliberately an append form, not an edit form: the table
-// beneath it is history, and correcting a rate means adding a newer row (see
-// modules/money/service.ts).
+// Record a rate. Deliberately an append form, not an edit form: the table
+// beneath it is history. A new rate means the market moved; a typo is fixed
+// from the table's Correct button instead (see modules/money/service.ts).
 export function ExchangeRateForm({
   action,
   currencies,
@@ -64,7 +64,12 @@ export function ExchangeRateForm({
           </Select>
         </Field>
 
-        <Field id="effectiveFrom" label={t.fields.effectiveFrom} error={err("effectiveFrom")}>
+        <Field
+          id="effectiveFrom"
+          label={t.fields.effectiveFrom}
+          hint={t.dateHint}
+          error={err("effectiveFrom")}
+        >
           <Input id="effectiveFrom" name="effectiveFrom" type="date" defaultValue={today} required />
         </Field>
 

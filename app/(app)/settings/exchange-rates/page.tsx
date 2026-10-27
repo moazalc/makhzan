@@ -5,7 +5,8 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { getBaseCurrency } from "@/lib/fx";
-import { formatNumber } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
+import { getCalendar } from "@/lib/calendar/calendar";
 import { StaticTable } from "@/components/data-table/static-table";
 import { getLatestRates, listExchangeRates } from "@/modules/money/service";
 import { exchangeRateColumns } from "@/modules/money/columns";
@@ -24,7 +25,7 @@ export default async function ExchangeRatesPage() {
   const user = await getCurrentUser();
   const canManage = can(user, "settings:manage");
 
-  const locale = await getLocale();
+  const [locale, calendar] = await Promise.all([getLocale(), getCalendar()]);
   const dict = await getDictionary(locale);
   const t = dict.money.rates;
 
@@ -46,7 +47,10 @@ export default async function ExchangeRatesPage() {
                   {formatNumber(rate.rateToBase, locale, { maximumFractionDigits: 6 })}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {t.since.replace("{date}", rate.effectiveFrom)}
+                  {t.since.replace(
+                    "{date}",
+                    formatDate(rate.effectiveFrom, { locale, calendar, timeStyle: "short" }),
+                  )}
                 </p>
               </>
             ) : (
@@ -72,7 +76,7 @@ export default async function ExchangeRatesPage() {
         <h2 className="text-lg font-medium">{t.historyTitle}</h2>
         <p className="text-sm text-muted-foreground">{t.historyHint}</p>
         <StaticTable
-          columns={exchangeRateColumns(base)}
+          columns={exchangeRateColumns(base, canManage)}
           rows={history}
           getRowId={(row) => row.id}
           emptyLabel={t.empty}

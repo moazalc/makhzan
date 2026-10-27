@@ -35,6 +35,40 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-10-27-rates",
+    version: "1.0.5",
+    date: "2026-10-27",
+    title: { en: "Exchange rates through the day", ar: "أسعار الصرف خلال اليوم" },
+    items: [
+      {
+        kind: "improved",
+        text: {
+          en: "You can now enter a new rate any time, as many times a day as it changes. A new document takes the rate in force at that moment.",
+          ar: "يمكنك الآن إدخال سعر جديد في أي وقت، وكلما تغيّر خلال اليوم. المستند الجديد يأخذ السعر الساري في تلك اللحظة.",
+        },
+        href: "/settings/exchange-rates",
+        permission: "settings:read",
+      },
+      {
+        kind: "new",
+        text: {
+          en: "Typed a rate wrong? “Correct” next to it shows every document that used it and fixes them: drafts move to the right rate, and posted sales get their dollar rate fixed. Posted dollar invoices stay as issued.",
+          ar: "أدخلت سعرًا خطأ؟ زر «تصحيح» بجانبه يعرض كل مستند استخدمه ويصححها: المسودات تنتقل إلى السعر الصحيح، والمبيعات المرحّلة يُصحَّح سعر دولارها. فواتير الدولار المرحّلة تبقى كما صدرت.",
+        },
+        href: "/settings/exchange-rates",
+        permission: "settings:manage",
+      },
+      {
+        kind: "improved",
+        text: {
+          en: "Every sale and purchase now remembers what a dollar was worth when it was made, dinar sales included. This is the groundwork for seeing profit in dollars.",
+          ar: "كل عملية بيع وشراء تحفظ الآن قيمة الدولار وقت إنشائها، بما فيها المبيعات بالدينار. هذا هو الأساس لعرض الأرباح بالدولار.",
+        },
+        permission: "invoices:read",
+      },
+    ],
+  },
+  {
     id: "2026-10-25-statements",
     version: "1.0.4",
     date: "2026-10-25",
