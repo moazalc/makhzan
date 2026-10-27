@@ -25,7 +25,7 @@ const account = (over: Partial<Parameters<typeof createAccount>[0]> = {}) => ({
   ...over,
 });
 
-const listParams = { page: 1, pageSize: 50, q: undefined, sort: undefined };
+const listParams = { page: 1, pageSize: 50, q: "", sort: null };
 
 describe("bank account colour", () => {
   beforeEach(async () => {

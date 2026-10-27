@@ -202,6 +202,7 @@ describe("adjustment permission", () => {
         productId: product.id,
         warehouseId: warehouse.id,
         quantity: "5",
+        initial: false,
       }),
     ).resolves.toBeDefined();
   });

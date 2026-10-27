@@ -60,6 +60,15 @@ async function soldAndReturned(options: { paid?: string; payDate?: string } = {}
     lines: [{ invoiceLineId: line!.lineId, quantity: "1" }],
   });
   await validateCreditNote(note.id, { returnToStock: false });
+  // The return happens on the payment's day. Left at "now", the note's own date
+  // becomes the refund floor and outruns the fixed payment dates below as soon
+  // as the calendar passes them.
+  if (options.payDate) {
+    await prisma.invoice.update({
+      where: { id: note.id },
+      data: { date: new Date(options.payDate) },
+    });
+  }
   return { setup, invoice, note };
 }
 

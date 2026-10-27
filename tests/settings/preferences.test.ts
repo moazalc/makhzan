@@ -88,9 +88,9 @@ describe("my preferences", () => {
 
   it("round-trips a save, and clearing a field restores 'inherit'", async () => {
     const saved = {
-      locale: "ar",
-      theme: "dark",
-      calendar: "hijri",
+      locale: "ar" as const,
+      theme: "dark" as const,
+      calendar: "hijri" as const,
       pageSize: 50,
       defaultWarehouseId: null,
       defaultBankAccountId: null,

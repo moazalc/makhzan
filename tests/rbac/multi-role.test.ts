@@ -61,7 +61,7 @@ describe("multi-role assignment", () => {
     const b = await makeRole("Beta");
     await createUser(user({ name: "زينب", roleIds: [a.id, b.id] }));
 
-    const { rows } = await listUsers({ page: 1, pageSize: 20 });
+    const { rows } = await listUsers({ page: 1, pageSize: 20, q: "", sort: null });
     const row = rows.find((r) => r.name === "زينب");
     expect(row?.roles.map((r) => r.name)).toEqual(["Alpha", "Beta"]);
   });

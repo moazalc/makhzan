@@ -196,7 +196,7 @@ describe("document counts across both halves of a settled pair", () => {
     expect(counts.get(entryId)).toBe(2);
 
     // And the rollup groups them under that one line, not as two rows.
-    const groups = await getPartyLedgerDocuments(party.id, "en");
+    const groups = await getPartyLedgerDocuments(party.id, "en", "gregorian");
     expect(groups).toHaveLength(1);
     expect(groups[0].anchorId).toBe(`entry-${entryId}`);
     expect(groups[0].files.map((f) => f.originalName).sort()).toEqual([
@@ -263,7 +263,7 @@ describe("the account documents rollup", () => {
     await attach("AccountTransaction", mine.id, "mine.pdf");
     await attach("AccountTransaction", theirs.id, "theirs.pdf");
 
-    const groups = await getAccountDocuments(a.id, "en");
+    const groups = await getAccountDocuments(a.id, "en", "gregorian");
     expect(groups).toHaveLength(1);
     expect(groups[0].anchorId).toBe(`txn-${mine.id}`);
     expect(groups[0].files.map((f) => f.originalName)).toEqual(["mine.pdf"]);
@@ -277,7 +277,7 @@ describe("the account documents rollup", () => {
       openingBalance: "0",
       isDefault: false,
     });
-    await expect(getAccountDocuments(account.id, "en")).resolves.toEqual([]);
+    await expect(getAccountDocuments(account.id, "en", "gregorian")).resolves.toEqual([]);
   });
 });
 
@@ -305,7 +305,7 @@ describe("the rollup's permission gate", () => {
     // The exact seat the third-party Documents tab must not become a side door
     // for: entitled to the party, not to its ledger.
     await asUser(["third-parties:read"]);
-    await expect(getPartyLedgerDocuments(party.id, "en")).rejects.toBeInstanceOf(
+    await expect(getPartyLedgerDocuments(party.id, "en", "gregorian")).rejects.toBeInstanceOf(
       ForbiddenError,
     );
     await expect(listAttachmentsFor("CreditEntry", [entry.id])).rejects.toBeInstanceOf(
