@@ -37,6 +37,12 @@ yarn-error.log*
 !.env.production.example
 !.env.test.example
 
+# Database dumps hold production data (customers, invoices, balances): never commit one.
+*.dump
+
+# Plan-execution scratch (ledgers, briefs) written by agent tooling.
+.superpowers/
+
 # vercel
 .vercel
 

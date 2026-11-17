@@ -219,6 +219,39 @@ dropdb makhzan_drill
 
 Record every drill in §5 below.
 
+### 2.3 Staging copy for development
+
+Backfills, replays and migrations are rehearsed on a copy of production before
+they run on the real server. The copy lives on the developer's machine, in its
+own Postgres 17 container (production's version; an older `pg_restore` cannot
+read the dump: "unsupported version (1.16) in file header").
+
+```bash
+# Restore (or re-restore) a dump. Drops and recreates makhzan_staging every run,
+# then applies this branch's migrations with `prisma migrate deploy`.
+./deploy/staging-restore.sh --file ~/Downloads/makhzan-<stamp>.dump --confirm
+
+# Run the app against it. Leave every SMTP_* variable unset so mail goes to the
+# log: staging holds real customers' addresses.
+DATABASE_URL=postgresql://makhzan:staging@127.0.0.1:5434/makhzan_staging \
+BETTER_AUTH_URL=http://localhost:3100 pnpm dev -p 3100
+
+# Check the ledgers agree.
+DATABASE_URL=postgresql://makhzan:staging@127.0.0.1:5434/makhzan_staging pnpm db:reconcile
+
+# Remove it completely
+docker rm -f makhzan-staging-db && docker volume rm makhzan-staging-pgdata
+```
+
+- The script refuses any database whose name does not contain `staging`, and
+  refuses to run without `--confirm`.
+- Port 5434 by default; set `STAGING_PORT` if it is taken.
+- Uploaded files are not in a database dump, so logos and scans answer 410 on
+  staging. That is expected.
+- Production passwords come with the dump. To sign in, set a staging-only
+  password on the copy's admin account; never reuse it anywhere.
+- Never commit a dump: `*.dump` is git-ignored because it holds production data.
+
 ---
 
 ## 3. Migrations

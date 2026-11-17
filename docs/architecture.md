@@ -1,6 +1,6 @@
 # Makhzan — Architecture
 
-> Status: **draft / pre-implementation.** This document captures the agreed architecture and design decisions for Makhzan before feature code is written. It is the reference for how the project is structured and why. Update it as decisions evolve.
+> Status: **implemented.** This document records how Makhzan is built and the decisions behind it. It is the reference for how the project is structured and why, and it changes in the same commit as the decision it describes.
 
 ## 1. What Makhzan is
 
@@ -46,7 +46,7 @@ Enforced conventions that follow from this:
 
 - A React component **never** imports Prisma.
 - A page **never** contains a database query.
-- All business logic and all authorization live in the module's **`service.ts`**, which is the single entry point to the data layer. Server Actions and Route Handlers are thin wrappers over services — they never duplicate logic.
+- All business logic and all authorization live in the module's **`service.ts`**, which is the single entry point to the data layer. Server Actions and Route Handlers are thin wrappers over services — they never duplicate logic. A module whose service outgrows one file becomes a `service/` folder split by flow, with an `index.ts` that names the public surface (Invoices: `modules/invoices/service/`), so importers never change.
 
 This single discipline is the foundation of the "professional, SDLC-standard" goal.
 
@@ -281,7 +281,7 @@ The inventory pass deferred by §11 is now shipped, applying the **same ledger p
 A **two-directional** document pipeline (SALE = customer, PURCHASE = vendor), an opinionated trim of Dolibarr 3.6. It's the surface that ties Products, Warehouses and Banking together.
 
 - **Sales flow:** `Order → Invoice → Delivery → Payment`, plus **Credit notes**. Reservation = `CONFIRMED` order lines (no stock move yet); **stock moves at delivery** (via `applyMovement`). Validating an invoice posts a `CreditEntry` (receivable, §13); payment settles it against cash.
-- **Purchase flow:** `Purchase Order → Goods Receipt → Vendor Invoice → Payment`, with **landed costs** (freight/customs/clearing allocated onto the shipment) and vendor credit notes. The vendor's own invoice number is transcribed (`vendorRef`), not issued.
+- **Purchase flow:** `Purchase Order → Vendor Invoice → (Landed costs) → Goods Receipt → Payment`, with **landed costs** (freight/customs/clearing allocated onto the shipment) and vendor credit notes. Receiving needs a validated vendor invoice (`RECEIPT_NEEDS_INVOICE`), so the landed costs are known before the goods are costed. Double entry, USD measurement and the books are planned in `docs/superpowers/specs/2026-11-17-books-usd-double-entry-design.md`. The vendor's own invoice number is transcribed (`vendorRef`), not issued.
 - **Status & money:** `DRAFT → VALIDATED → PARTIALLY_PAID → PAID` (paid is **derived** from allocations, never set by hand) + `CANCELLED` via correction. Totals (`subtotal`/`taxTotal`/`total`/`paidAmount`) are denormalized onto the row at validation, when a permanent `number` (`INV-2026-0001`) is also assigned (SALE).
 - **Banking ↔ Invoices wiring** (the hook §13/old-§14 reserved) is **done:** `INVOICE_PAYMENT_IN`/`INVOICE_PAYMENT_OUT` transaction types + a `PaymentAllocation` join that **splits one real cash movement across several open invoices** (multi-invoice payment). Credit-note refunds move cash as `REFUND_OUT`, capped at the note's total.
 - **Printing:** a dedicated `(print)` route group renders invoices, deliveries and receipts.
