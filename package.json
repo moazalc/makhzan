@@ -20,7 +20,8 @@
     "db:seed:products": "tsx prisma/seed-products.ts",
     "storage:sweep": "tsx prisma/storage-sweep.ts",
     "db:backfill:dupe-keys": "tsx prisma/backfill-dupe-keys.ts",
-    "db:fix:product-names": "tsx prisma/fix-placeholder-product-names.ts"
+    "db:fix:product-names": "tsx prisma/fix-placeholder-product-names.ts",
+    "db:reconcile": "tsx prisma/reconcile.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
