@@ -1185,7 +1185,10 @@ export async function createExpense(input: ExpenseInput) {
     // Frozen on the day the expense is RAISED, not the day it is paid — the
     // obligation is incurred now (paying it later is a separate event with its
     // own rate on the cash leg).
-    const exchangeRate = await rateOn(account.currency, input.date ? new Date(input.date) : new Date(), tx);
+    const raisedOn = input.date ? new Date(input.date) : new Date();
+    const exchangeRate = await rateOn(account.currency, raisedOn, tx);
+    const usdRate = await usdRateFor(account.currency, exchangeRate, raisedOn, tx);
+    const amountBase = toBase(amount, exchangeRate);
 
     const ref = await nextRef(tx, "expense");
     return tx.expense.create({
@@ -1198,7 +1201,9 @@ export async function createExpense(input: ExpenseInput) {
         status: "UNPAID",
         currency: account.currency,
         exchangeRate,
-        amountBase: toBase(amount, exchangeRate),
+        amountBase,
+        usdRate,
+        amountUsd: toUsd(amountBase, usdRate),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         userId: user?.id ?? null,
@@ -1219,7 +1224,7 @@ export async function updateExpense(id: string, input: ExpenseInput) {
   return prisma.$transaction(async (tx) => {
     const expense = await tx.expense.findUnique({
       where: { id },
-      select: { status: true, paidAmount: true },
+      select: { status: true, paidAmount: true, date: true },
     });
     if (!expense) throw new BankError("EXPENSE_NOT_FOUND");
     if (expense.status !== "UNPAID" || !expense.paidAmount.isZero()) {
@@ -1231,13 +1236,25 @@ export async function updateExpense(id: string, input: ExpenseInput) {
     });
     if (!account) throw new BankError("ACCOUNT_NOT_FOUND");
 
+    // Amount, currency or date may all change, so the frozen rate and values
+    // are taken again for the expense as it now stands.
+    const amount = dec(input.amount);
+    const raisedOn = input.date ? new Date(input.date) : expense.date;
+    const exchangeRate = await rateOn(account.currency, raisedOn, tx);
+    const usdRate = await usdRateFor(account.currency, exchangeRate, raisedOn, tx);
+    const amountBase = toBase(amount, exchangeRate);
+
     return tx.expense.update({
       where: { id },
       data: {
         categoryId: input.categoryId,
         accountId: input.accountId,
-        amount: dec(input.amount),
+        amount,
         currency: account.currency,
+        exchangeRate,
+        amountBase,
+        usdRate,
+        amountUsd: toUsd(amountBase, usdRate),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
       },
@@ -1299,6 +1316,8 @@ export async function payExpense(id: string, input: ExpensePaymentInput) {
           : `${amount.toString()} ${expense.currency} @ ${rate.toString()}`),
       externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
+      settledAmount: amount,
+      settledRate: rate,
     });
 
     const paidAmount = expense.paidAmount.plus(amount);
@@ -1536,6 +1555,7 @@ export async function createAdvance(input: AdvanceInput) {
 
     const advanceDate = input.date ? new Date(input.date) : new Date();
     const advanceRate = await rateOn(employee.currency, advanceDate, tx);
+    const advanceUsdRate = await usdRateFor(employee.currency, advanceRate, advanceDate, tx);
 
     const ref = await nextRef(tx, "salary-advance");
     const advance = await tx.salaryAdvance.create({
@@ -1546,6 +1566,8 @@ export async function createAdvance(input: AdvanceInput) {
         currency: employee.currency,
         exchangeRate: advanceRate,
         amountBase: toBase(amount, advanceRate),
+        usdRate: advanceUsdRate,
+        amountUsd: toUsd(toBase(amount, advanceRate), advanceUsdRate),
         accountId: input.accountId,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -1590,6 +1612,7 @@ export async function createAdvanceRepayment(input: AdvanceRepaymentInput) {
 
     const repaymentDate = input.date ? new Date(input.date) : new Date();
     const repaymentRate = await rateOn(employee.currency, repaymentDate, tx);
+    const repaymentUsdRate = await usdRateFor(employee.currency, repaymentRate, repaymentDate, tx);
 
     const ref = await nextRef(tx, "advance-repayment");
     const repayment = await tx.advanceRepayment.create({
@@ -1600,6 +1623,8 @@ export async function createAdvanceRepayment(input: AdvanceRepaymentInput) {
         currency: employee.currency,
         exchangeRate: repaymentRate,
         amountBase: toBase(amount, repaymentRate),
+        usdRate: repaymentUsdRate,
+        amountUsd: toUsd(toBase(amount, repaymentRate), repaymentUsdRate),
         accountId: input.accountId,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -1706,7 +1731,9 @@ export async function createPayslip(input: PayslipInput) {
     if (existing) throw new BankError("PAYSLIP_EXISTS");
 
     const gross = input.grossSalary ? dec(input.grossSalary) : employee.baseSalary;
-    const payslipRate = await rateOn(employee.currency, new Date(), tx);
+    const issuedAt = new Date();
+    const payslipRate = await rateOn(employee.currency, issuedAt, tx);
+    const payslipUsdRate = await usdRateFor(employee.currency, payslipRate, issuedAt, tx);
 
     const ref = await nextRef(tx, "payslip");
     return tx.payslip.create({
@@ -1718,6 +1745,8 @@ export async function createPayslip(input: PayslipInput) {
         grossSalary: gross,
         exchangeRate: payslipRate,
         grossSalaryBase: toBase(gross, payslipRate),
+        usdRate: payslipUsdRate,
+        grossSalaryUsd: toUsd(toBase(gross, payslipRate), payslipUsdRate),
         note: input.note ?? null,
       },
     });
@@ -1763,6 +1792,7 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
 
     const paymentDate = input.date ? new Date(input.date) : new Date();
     const paymentRate = await rateOn(payslip.currency, paymentDate, tx);
+    const paymentUsdRate = await usdRateFor(payslip.currency, paymentRate, paymentDate, tx);
 
     const ref = await nextRef(tx, "salary-payment");
     const payment = await tx.salaryPayment.create({
@@ -1775,6 +1805,8 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
         currency: payslip.currency,
         exchangeRate: paymentRate,
         amountBase: toBase(amount, paymentRate),
+        usdRate: paymentUsdRate,
+        amountUsd: toUsd(toBase(amount, paymentRate), paymentUsdRate),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         userId: user?.id ?? null,
@@ -1885,6 +1917,7 @@ export async function createLoan(input: LoanInput) {
 
     const loanDate = input.date ? new Date(input.date) : new Date();
     const loanRate = await rateOn(input.currency, loanDate, tx);
+    const loanUsdRate = await usdRateFor(input.currency, loanRate, loanDate, tx);
 
     const ref = await nextRef(tx, "loan");
     const loan = await tx.loan.create({
@@ -1897,6 +1930,8 @@ export async function createLoan(input: LoanInput) {
         outstanding: principal,
         exchangeRate: loanRate,
         principalBase: toBase(principal, loanRate),
+        usdRate: loanUsdRate,
+        principalUsd: toUsd(toBase(principal, loanRate), loanUsdRate),
         accountId: input.accountId ?? null,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
