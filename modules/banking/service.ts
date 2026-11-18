@@ -19,7 +19,8 @@ import { decimalToString } from "@/lib/format";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
 import { countAttachmentsFor, latestAttachmentFor } from "@/modules/attachments/rollup";
 import { nextRef, peekRef } from "@/lib/sequence";
-import { dailyRates, rateOn, toBase } from "@/lib/fx";
+import { dailyRates, rateOn, toBase, usdRateFor } from "@/lib/fx";
+import { toUsd } from "@/lib/measure";
 import type {
   BankAccountInput,
   TransferInput,
@@ -142,6 +143,12 @@ export type PostTxnArgs = {
    * right for the ordinary case where no rate was negotiated.
    */
   exchangeRate?: Prisma.Decimal | null;
+  /**
+   * Expense payments only: the amount settled, in the expense's currency, and
+   * the rate from it into the account's. Written as given; null otherwise.
+   */
+  settledAmount?: Prisma.Decimal | null;
+  settledRate?: Prisma.Decimal | null;
 };
 
 // Move an account's cash balance and append the immutable ledger row. Rejects a
@@ -159,6 +166,8 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
 
   const valueDate = args.valueDate ?? new Date();
   const exchangeRate = args.exchangeRate ?? (await rateOn(account.currency, valueDate, tx));
+  // …and its USD value (lib/measure.ts), frozen at the same moment.
+  const usdRate = await usdRateFor(account.currency, exchangeRate, valueDate, tx);
 
   const balanceAfter = account.balance.plus(args.amountDelta);
   // Hard floor: the الحد الادنى المسموح, or 0 when none is set.
@@ -199,6 +208,10 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
       balanceAfter,
       exchangeRate,
       amountDeltaBase: toBase(args.amountDelta, exchangeRate),
+      usdRate,
+      amountDeltaUsd: toUsd(toBase(args.amountDelta, exchangeRate), usdRate),
+      settledAmount: args.settledAmount ?? null,
+      settledRate: args.settledRate ?? null,
       counterpartyId: args.counterpartyId ?? null,
       transferId: args.transferId ?? null,
       sourceType: args.sourceType ?? null,
@@ -286,6 +299,7 @@ async function writeCreditRow(
   amountDelta: Prisma.Decimal,
   balanceAfter: Prisma.Decimal,
   exchangeRate: Prisma.Decimal,
+  usdRate: Prisma.Decimal | null,
   reversalOfId: string | null,
 ) {
   const key = {
@@ -316,6 +330,8 @@ async function writeCreditRow(
       balanceAfter,
       exchangeRate,
       amountDeltaBase: toBase(amountDelta, exchangeRate),
+      usdRate,
+      amountDeltaUsd: toUsd(toBase(amountDelta, exchangeRate), usdRate),
       // Both halves of a crossing carry the same cash link: one payment funded
       // them, and the statement must be able to reach it from either row.
       cashTxnId: args.cashTxnId ?? null,
@@ -363,8 +379,9 @@ export async function postCreditEntry(
     args.direction,
   );
   const balanceAfter = current.plus(args.amountDelta);
-  const exchangeRate =
-    args.exchangeRate ?? (await rateOn(args.currency, args.valueDate ?? new Date(), tx));
+  const valueDate = args.valueDate ?? new Date();
+  const exchangeRate = args.exchangeRate ?? (await rateOn(args.currency, valueDate, tx));
+  const usdRate = await usdRateFor(args.currency, exchangeRate, valueDate, tx);
 
   if (!balanceAfter.lessThan(0)) {
     return writeCreditRow(
@@ -374,6 +391,7 @@ export async function postCreditEntry(
       args.amountDelta,
       balanceAfter,
       exchangeRate,
+      usdRate,
       args.reversalOfId ?? null,
     );
   }
@@ -401,6 +419,7 @@ export async function postCreditEntry(
       room.negated(),
       ZERO,
       exchangeRate,
+      usdRate,
       reversalOfId,
     );
     reversalOfId = null;
@@ -420,6 +439,7 @@ export async function postCreditEntry(
     crossed,
     otherBalance.plus(crossed),
     exchangeRate,
+    usdRate,
     reversalOfId,
   );
 }

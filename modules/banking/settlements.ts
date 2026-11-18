@@ -9,7 +9,8 @@ import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { nextRef } from "@/lib/sequence";
-import { rateOn, toBase } from "@/lib/fx";
+import { rateOn, rateRowOn, toBase, usdRateFor } from "@/lib/fx";
+import { MEASURE_CURRENCY, plusUsd, toUsd } from "@/lib/measure";
 import { contains, searchWhere } from "@/lib/search";
 import { BankError, postCreditEntry } from "./service";
 import type { PartySettlementInput } from "./schema";
@@ -263,6 +264,18 @@ export async function createPartySettlement(input: PartySettlementInput) {
       throw new BankError("SETTLEMENT_UNBALANCED");
     }
 
+    // The same gap measured in USD: each leg's base effect ÷ the USD rate its
+    // credit entry will freeze (postCreditEntry computes the identical value).
+    const fromUsdRate = await usdRateFor(input.fromCurrency, fromRate, valueDate, tx);
+    const toUsdRate = await usdRateFor(input.toCurrency, toRate, valueDate, tx);
+    const fromUsd = toUsd(toBase(fromDelta, fromRate), fromUsdRate);
+    const toUsdValue = toUsd(toBase(toDelta, toRate), toUsdRate);
+    const fxDifferenceUsd = plusUsd(
+      fromUsd && positionEffect(input.fromDirection, fromUsd),
+      toUsdValue && positionEffect(input.toDirection, toUsdValue),
+    );
+    const usdRate = (await rateRowOn(MEASURE_CURRENCY, valueDate, tx))?.rate ?? null;
+
     const ref = await nextRef(tx, "party-settlement");
     const settlement = await tx.partySettlement.create({
       data: {
@@ -277,6 +290,8 @@ export async function createPartySettlement(input: PartySettlementInput) {
         toAmount,
         rate,
         fxDifferenceBase,
+        usdRate,
+        fxDifferenceUsd,
         valueDate,
         note: input.note ?? null,
         userId: user?.id ?? null,
