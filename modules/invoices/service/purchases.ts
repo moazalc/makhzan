@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decimalToString } from "@/lib/format";
+import { plusUsd } from "@/lib/measure";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
@@ -268,7 +269,7 @@ export async function createInvoiceFromPO(orderId: string) {
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
-        ...baseTotals(money(subtotal), money(taxTotal), order.exchangeRate),
+        ...baseTotals(money(subtotal), money(taxTotal), order.exchangeRate, order.usdRate),
         note: order.note,
         userId: user?.id ?? null,
         lines: { create: lines },
@@ -581,7 +582,7 @@ export async function validateVendorInvoice(id: string, vendorRef: string) {
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total,
-        ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate),
+        ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate, invoice.usdRate),
         validatedAt: new Date(),
       },
     });
@@ -659,6 +660,8 @@ export async function payVendor(input: PaymentInput) {
           vendorRef: true,
           exchangeRate: true,
           paidAmountBase: true,
+          usdRate: true,
+          paidAmountUsd: true,
           creditNotes: { select: { status: true, total: true, refundedAmount: true } },
         },
       });
@@ -676,6 +679,8 @@ export async function payVendor(input: PaymentInput) {
         invoiceToAccount: fx.invoiceToAccount,
         accountToBase: fx.accountToBase,
         invoiceToBase: invoice.exchangeRate,
+        usdRate: cashTxn.usdRate,
+        invoiceUsdRate: invoice.usdRate,
         direction: "PURCHASE",
       });
 
@@ -687,6 +692,9 @@ export async function payVendor(input: PaymentInput) {
           exchangeRate: settled.exchangeRate,
           amountBase: settled.amountBase,
           fxGainLossBase: settled.fxGainLossBase,
+          usdRate: cashTxn.usdRate,
+          amountUsd: settled.amountUsd,
+          fxGainLossUsd: settled.fxGainLossUsd,
         },
       });
 
@@ -712,6 +720,7 @@ export async function payVendor(input: PaymentInput) {
         data: {
           paidAmount,
           paidAmountBase: invoice.paidAmountBase.plus(settled.amountBase),
+          paidAmountUsd: plusUsd(invoice.paidAmountUsd, settled.amountUsd),
           status: paidAmount.greaterThanOrEqualTo(invoice.total) ? "PAID" : "PARTIALLY_PAID",
         },
       });

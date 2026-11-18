@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { rateOn } from "@/lib/fx";
+import { plusUsd, toUsd } from "@/lib/measure";
 import { invoiceRemaining, settledStatus } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
@@ -94,7 +95,7 @@ export async function createInvoiceFromOrder(orderId: string) {
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
-        ...baseTotals(money(subtotal), money(taxTotal), order.exchangeRate),
+        ...baseTotals(money(subtotal), money(taxTotal), order.exchangeRate, order.usdRate),
         note: order.note,
         userId: user?.id ?? null,
         lines: { create: lines },
@@ -180,7 +181,7 @@ async function replaceInvoice(id: string, input: OrderInput, direction: "SALE" |
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
-        ...baseTotals(money(subtotal), money(taxTotal), exchangeRate),
+        ...baseTotals(money(subtotal), money(taxTotal), exchangeRate, rateLinks.usdRate),
         lines: { create: lines },
       },
       include: invoiceInclude,
@@ -354,7 +355,7 @@ async function validateInvoiceTx(
       // Recomputed against the invoice's OWN frozen rate, not today's — this
       // is a re-derivation of the same numbers from the same lines, which is
       // the one thing that is safe to redo.
-      ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate),
+      ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate, invoice.usdRate),
       validatedAt: new Date(),
     },
   });
@@ -588,7 +589,7 @@ export async function sellAtCounter(input: CounterSaleInput) {
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total,
-        ...baseTotals(money(subtotal), money(taxTotal), exchangeRate),
+        ...baseTotals(money(subtotal), money(taxTotal), exchangeRate, rateLinks.usdRate),
         note: input.note ?? null,
         userId,
         lines: { create: lines },
@@ -755,6 +756,8 @@ async function registerPaymentTx(
         number: true,
         exchangeRate: true,
         paidAmountBase: true,
+        usdRate: true,
+        paidAmountUsd: true,
         creditNotes: { select: { status: true, total: true, refundedAmount: true } },
       },
     });
@@ -772,6 +775,8 @@ async function registerPaymentTx(
       invoiceToAccount: fx.invoiceToAccount,
       accountToBase: fx.accountToBase,
       invoiceToBase: invoice.exchangeRate,
+      usdRate: cashTxn.usdRate,
+      invoiceUsdRate: invoice.usdRate,
       direction: "SALE",
     });
 
@@ -783,6 +788,9 @@ async function registerPaymentTx(
         exchangeRate: settled.exchangeRate,
         amountBase: settled.amountBase,
         fxGainLossBase: settled.fxGainLossBase,
+        usdRate: cashTxn.usdRate,
+        amountUsd: settled.amountUsd,
+        fxGainLossUsd: settled.fxGainLossUsd,
       },
     });
 
@@ -810,6 +818,7 @@ async function registerPaymentTx(
       data: {
         paidAmount,
         paidAmountBase: invoice.paidAmountBase.plus(settled.amountBase),
+        paidAmountUsd: plusUsd(invoice.paidAmountUsd, settled.amountUsd),
         status: settledStatus({ ...invoice, paidAmount }),
       },
     });
@@ -886,6 +895,7 @@ async function giveDiscountTx(
       status: true,
       currency: true,
       exchangeRate: true,
+      usdRate: true,
       customerId: true,
       total: true,
       paidAmount: true,
@@ -931,6 +941,8 @@ async function giveDiscountTx(
       invoiceId: invoice.id,
       amount,
       amountBase,
+      usdRate: invoice.usdRate,
+      amountUsd: toUsd(amountBase, invoice.usdRate),
       pct: input.pct ? dec(input.pct) : null,
       date,
       note: input.note || null,
@@ -940,11 +952,13 @@ async function giveDiscountTx(
   });
 
   const lateDiscount = invoice.lateDiscount.plus(amount);
+  const lateDiscountBase = invoice.lateDiscountBase.plus(amountBase);
   await tx.invoice.update({
     where: { id: invoice.id },
     data: {
       lateDiscount,
-      lateDiscountBase: invoice.lateDiscountBase.plus(amountBase),
+      lateDiscountBase,
+      lateDiscountUsd: toUsd(lateDiscountBase, invoice.usdRate),
       status: settledStatus({ ...invoice, lateDiscount }),
     },
   });
@@ -981,6 +995,7 @@ export async function undoDiscount(id: string) {
         number: true,
         currency: true,
         exchangeRate: true,
+        usdRate: true,
         customerId: true,
         total: true,
         paidAmount: true,
@@ -1014,11 +1029,13 @@ export async function undoDiscount(id: string) {
       data: { cancelledAt: new Date(), cancelledBy: user?.id ?? null, reversalEntryId: reversal.id },
     });
     const lateDiscount = invoice.lateDiscount.minus(discount.amount);
+    const lateDiscountBase = invoice.lateDiscountBase.minus(discount.amountBase);
     await tx.invoice.update({
       where: { id: invoice.id },
       data: {
         lateDiscount,
-        lateDiscountBase: invoice.lateDiscountBase.minus(discount.amountBase),
+        lateDiscountBase,
+        lateDiscountUsd: toUsd(lateDiscountBase, invoice.usdRate),
         status: settledStatus({ ...invoice, lateDiscount }),
       },
     });

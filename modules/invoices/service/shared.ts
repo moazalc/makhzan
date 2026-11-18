@@ -9,6 +9,7 @@ import {
   resolveRate,
   toBase,
 } from "@/lib/fx";
+import { plusUsd, toUsd } from "@/lib/measure";
 
 
 
@@ -198,12 +199,23 @@ export function paymentFx(args: {
   accountToBase: Prisma.Decimal;
   /** The rate the obligation was booked at — the invoice's frozen rate. */
   invoiceToBase: Prisma.Decimal;
+  /**
+   * The payment's USD rate — its cash movement's own, so the allocation and
+   * the ledger row can never disagree — and the invoice's.
+   */
+  usdRate: Prisma.Decimal | null;
+  invoiceUsdRate: Prisma.Decimal | null;
   direction: "SALE" | "PURCHASE";
 }) {
   const cash = money(args.amount.times(args.invoiceToAccount));
   const amountBase = toBase(cash, args.accountToBase);
   const bookedBase = toBase(args.amount, args.invoiceToBase);
   const delta = amountBase.minus(bookedBase);
+  // The same gap in USD: what the settlement was worth in dollars against what
+  // the obligation was booked at in dollars. Unknown if either side is.
+  const amountUsd = toUsd(amountBase, args.usdRate);
+  const bookedUsd = toUsd(bookedBase, args.invoiceUsdRate);
+  const deltaUsd = amountUsd && bookedUsd && amountUsd.minus(bookedUsd);
   return {
     cash,
     amountBase,
@@ -211,13 +223,24 @@ export function paymentFx(args: {
     // allocation so the row explains its own base figure.
     exchangeRate: args.invoiceToAccount.times(args.accountToBase),
     fxGainLossBase: args.direction === "SALE" ? delta : delta.negated(),
+    amountUsd,
+    fxGainLossUsd: deltaUsd && (args.direction === "SALE" ? deltaUsd : deltaUsd.negated()),
   };
 }
 
 /** The frozen base totals that accompany a document's own-currency totals. */
-export function baseTotals(subtotal: Prisma.Decimal, taxTotal: Prisma.Decimal, rate: Prisma.Decimal) {
+export function baseTotals(
+  subtotal: Prisma.Decimal,
+  taxTotal: Prisma.Decimal,
+  rate: Prisma.Decimal,
+  usdRate: Prisma.Decimal | null,
+) {
   const subtotalBase = toBase(subtotal, rate);
   const taxTotalBase = toBase(taxTotal, rate);
+  // Measured in USD at the document's usdRate (lib/measure.ts), summed the
+  // same way so the three agree.
+  const subtotalUsd = toUsd(subtotalBase, usdRate);
+  const taxTotalUsd = toUsd(taxTotalBase, usdRate);
   return {
     subtotalBase,
     taxTotalBase,
@@ -225,6 +248,9 @@ export function baseTotals(subtotal: Prisma.Decimal, taxTotal: Prisma.Decimal, r
     // base figures agree with each other exactly — a reader who adds the first
     // two must land on the third.
     totalBase: subtotalBase.plus(taxTotalBase),
+    subtotalUsd,
+    taxTotalUsd,
+    totalUsd: plusUsd(subtotalUsd, taxTotalUsd),
   };
 }
 
