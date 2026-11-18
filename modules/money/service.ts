@@ -478,7 +478,10 @@ const correctExchangeRateCmd = command({
           ...(i.totalUsd !== null && usdFigures),
         },
       });
-      if (usdMoved && i.totalUsd !== null) await remeasureDependents(ctx.tx, i.id, docRate ? rate : i.exchangeRate, usdRate);
+      // Its discounts and payments may be measured even when the invoice itself
+      // is not yet (written before measurement, paid after the deploy): they
+      // follow its rate regardless, or the backfill could never pass.
+      if (usdMoved) await remeasureDependents(ctx.tx, i.id, docRate ? rate : i.exchangeRate, usdRate);
       if (action === "update") updated++;
       else measured++;
     }

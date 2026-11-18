@@ -13,7 +13,7 @@ import type { OrderInput, PaymentInput, ReceiptInput } from "../schema";
 import { contains, searchWhere } from "@/lib/search";
 import { landedRateOf } from "./landed-costs";
 import { type SellableProductPage, type SellableProductRow } from "./options";
-import { dueDateAtValidation } from "./sales";
+import { dueDateAtValidation, lockInvoice } from "./sales";
 import {
   InvoiceError,
   SELLABLE_PAGE_SIZE,
@@ -646,6 +646,10 @@ export async function payVendor(input: PaymentInput) {
 
     for (const alloc of input.allocations) {
       const amount = money(dec(alloc.amount));
+      // Read under the row lock, as registerPayment does: the paid figures
+      // below are written as "what was there plus this", so they must build on
+      // what any concurrent writer (another payment, the USD backfill) commits.
+      await lockInvoice(tx, alloc.invoiceId);
       const invoice = await tx.invoice.findUnique({
         where: { id: alloc.invoiceId },
         select: {

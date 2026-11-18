@@ -311,8 +311,11 @@ docker compose --env-file .env.production run --rm migrate pnpm exec tsx --versi
 #    checks PASS.
 docker compose --env-file .env.production run --rm migrate pnpm db:backfill:usd
 
-# 6. In a quiet hour, apply.
+# 6. In a quiet hour, apply with nobody writing: stop the app for the few
+#    seconds it takes, so no payment can land mid-run.
+docker compose --env-file .env.production stop app
 docker compose --env-file .env.production run --rm migrate pnpm db:backfill:usd --apply
+docker compose --env-file .env.production start app
 
 # 7. Confirm: all five checks PASS.
 docker compose --env-file .env.production run --rm migrate pnpm db:reconcile

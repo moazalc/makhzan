@@ -231,4 +231,64 @@ describe("rate corrections", () => {
     expect(str(alloc.fxGainLossUsd)).toBe("-12.50");
     expect((await runChecks(prisma, USD_CHECKS)).filter((r) => !r.ok)).toEqual([]);
   });
+
+  it("re-measure the dependents of an invoice written before measurement", async () => {
+    await prisma.exchangeRate.deleteMany();
+    const wrong = await usdRate("10");
+    const setup = await setupSale();
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000 }]);
+    // As production looks between the deploy and the backfill.
+    await prisma.$executeRaw`UPDATE "Invoice" SET "subtotalUsd" = NULL, "taxTotalUsd" = NULL, "totalUsd" = NULL WHERE id = ${invoice.id}`;
+    const discount = await giveDiscount({ invoiceId: invoice.id, amount: "50" });
+    await registerPayment({
+      customerId: setup.customerId,
+      accountId: setup.accountId,
+      allocations: [{ invoiceId: invoice.id, amount: "500" }],
+    });
+
+    await correctExchangeRate({ id: wrong.id, rateToBase: "8", note: "Typo" });
+
+    const row = await prisma.invoiceDiscount.findUniqueOrThrow({ where: { id: discount.id } });
+    expect(row.usdRate?.toString()).toBe("8");
+    expect(str((await allocationOf(invoice.id)).fxGainLossUsd)).toBe("-12.50");
+    // The invoice's own figures are still the backfill's to fill.
+    expect((await reload(invoice.id)).totalUsd).toBeNull();
+    const measure = (await runChecks(prisma, USD_CHECKS)).find((r) => r.key === "usd-measure")!;
+    expect(measure.failures).toEqual([]);
+  });
+});
+
+describe("vendor payments", () => {
+  it("read the invoice only once its row is free, so a concurrent writer is not overwritten", async () => {
+    const vendor = await makeThirdParty();
+    const setup = await setupSale();
+    const po = await createPurchaseOrder({
+      customerId: vendor.id,
+      currency: "LYD",
+      discountPct: "0",
+      lines: [
+        { productId: setup.productId, description: "Part", quantity: "1", unitPrice: "1000", discountPct: "0", taxRate: "0" },
+      ],
+    });
+    await confirmOrder(po.id);
+    const bill = await createInvoiceFromPO(po.id);
+    await validateVendorInvoice(bill.id, "V-1");
+    const lyd = await lydAccount("5000");
+
+    // Another writer (the backfill) holds the invoice row and sets its paid
+    // figure; the payment starts meanwhile and must build on what it commits.
+    let paying: Promise<unknown> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`UPDATE "Invoice" SET "paidAmountUsd" = 7 WHERE id = ${bill.id}`;
+      paying = payVendor({
+        customerId: vendor.id,
+        accountId: lyd.id,
+        allocations: [{ invoiceId: bill.id, amount: "100" }],
+      });
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    });
+    await paying;
+
+    expect(str((await reload(bill.id)).paidAmountUsd)).toBe("17.00");
+  });
 });
