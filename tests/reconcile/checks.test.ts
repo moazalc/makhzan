@@ -1,17 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
-import { makeValidatedInvoice, setupSale } from "../helpers/invoice-flow";
-import {
-  confirmOrder,
-  createInvoiceFromPO,
-  createPurchaseOrder,
-  deliverInvoice,
-  payVendor,
-  receivePurchaseOrder,
-  registerPayment,
-  validateVendorInvoice,
-} from "@/modules/invoices/service";
+import { fullFlow } from "../helpers/reconcile-flow";
 import { runChecks } from "@/lib/reconcile/run";
 
 // ---------------------------------------------------------------------------
@@ -20,44 +10,6 @@ import { runChecks } from "@/lib/reconcile/run";
 // test drifts exactly one balance and expects exactly that check to fail, so a
 // check that is too loose (passes drift) or too eager (fails clean data) shows.
 // ---------------------------------------------------------------------------
-
-/** One purchase (PO → vendor invoice → receive → pay) and one sale (→ deliver → pay). */
-async function fullFlow() {
-  const setup = await setupSale({ openingBalance: 10000 });
-
-  const po = await createPurchaseOrder({
-    customerId: setup.customerId,
-    currency: "LYD",
-    discountPct: "0",
-    lines: [
-      { productId: setup.productId, description: "Part", quantity: "10", unitPrice: "50", discountPct: "0", taxRate: "0" },
-    ],
-  });
-  await confirmOrder(po.id);
-  const bill = await createInvoiceFromPO(po.id);
-  await validateVendorInvoice(bill.id, "V-1");
-  await receivePurchaseOrder({
-    orderId: po.id,
-    lines: [{ productId: setup.productId, warehouseId: setup.warehouseId, quantity: "10" }],
-  });
-  await payVendor({
-    customerId: setup.customerId,
-    accountId: setup.accountId,
-    allocations: [{ invoiceId: bill.id, amount: "500" }],
-  });
-
-  const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 4, unitPrice: 80 }]);
-  await deliverInvoice({
-    invoiceId: invoice.id,
-    lines: [{ productId: setup.productId, warehouseId: setup.warehouseId, quantity: "4" }],
-  });
-  await registerPayment({
-    customerId: setup.customerId,
-    accountId: setup.accountId,
-    allocations: [{ invoiceId: invoice.id, amount: "320" }],
-  });
-  return setup;
-}
 
 async function failing() {
   const results = await runChecks(prisma);
@@ -72,7 +24,13 @@ describe("reconciliation checks", () => {
 
   it("empty database passes every check", async () => {
     const results = await runChecks(prisma);
-    expect(results.map((r) => r.key).sort()).toEqual(["bank-balance", "credit-balance", "stock-level"]);
+    expect(results.map((r) => r.key).sort()).toEqual([
+      "bank-balance",
+      "credit-balance",
+      "stock-level",
+      "usd-measure",
+      "usd-rate-missing",
+    ]);
     expect(results.every((r) => r.ok)).toBe(true);
   });
 

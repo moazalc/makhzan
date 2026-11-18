@@ -6,6 +6,9 @@ import { dec, makeThirdParty } from "../helpers/fixtures";
 import { makeValidatedInvoice, reload, setupSale } from "../helpers/invoice-flow";
 import { createAccount } from "@/modules/banking/service";
 import { applyMovement } from "@/modules/warehouses/service";
+import { correctExchangeRate } from "@/modules/money/service";
+import { runChecks } from "@/lib/reconcile/run";
+import { USD_CHECKS } from "@/lib/reconcile/checks";
 import {
   confirmOrder,
   createCreditNote,
@@ -198,5 +201,34 @@ describe("discounts and refunds", () => {
     expect(str(alloc.amountUsd)).toBe("50.00");
     const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: alloc.cashTxnId! } });
     expect(str(cash.amountDeltaUsd)).toBe("50.00");
+  });
+});
+
+describe("rate corrections", () => {
+  it("re-measure an invoice, its discounts and its payments' USD gain or loss", async () => {
+    await prisma.exchangeRate.deleteMany();
+    const wrong = await usdRate("10");
+    const setup = await setupSale();
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000 }]);
+    const discount = await giveDiscount({ invoiceId: invoice.id, amount: "50" });
+    await registerPayment({
+      customerId: setup.customerId,
+      accountId: setup.accountId,
+      allocations: [{ invoiceId: invoice.id, amount: "500" }],
+    });
+
+    await correctExchangeRate({ id: wrong.id, rateToBase: "8", note: "Typo" });
+
+    const saved = await reload(invoice.id);
+    expect(saved.usdRate?.toString()).toBe("8");
+    expect(str(saved.totalUsd)).toBe("125.00");
+    expect(str(saved.lateDiscountUsd)).toBe("6.25");
+    const row = await prisma.invoiceDiscount.findUniqueOrThrow({ where: { id: discount.id } });
+    expect(str(row.amountUsd)).toBe("6.25");
+    // The cash froze its own rate and keeps it; the booked side moved.
+    const alloc = await allocationOf(invoice.id);
+    expect(str(alloc.amountUsd)).toBe("50.00");
+    expect(str(alloc.fxGainLossUsd)).toBe("-12.50");
+    expect((await runChecks(prisma, USD_CHECKS)).filter((r) => !r.ok)).toEqual([]);
   });
 });
