@@ -176,6 +176,18 @@ model AccountTransaction {
   exchangeRate    Decimal @default(1) @db.Decimal(18, 6)
   amountDeltaBase Decimal @default(0) @db.Decimal(16, 2)
 
+  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
+  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
+  // rate at its moment; null when no USD rate was on file.
+  usdRate        Decimal? @db.Decimal(18, 6)
+  amountDeltaUsd Decimal? @db.Decimal(16, 2)
+
+  // Expense payments only (payExpense): the amount settled, in the expense's
+  // currency, and the rate from it into this account's — the rate used to
+  // live only in `description`.
+  settledAmount Decimal? @db.Decimal(16, 2)
+  settledRate   Decimal? @db.Decimal(18, 6)
+
   // who the money came from / went to (nullable — fees, transfers and salaries
   // may have no third party). FK because ThirdParty already exists.
   counterpartyId String?
@@ -314,6 +326,12 @@ model CreditEntry {
   exchangeRate    Decimal @default(1) @db.Decimal(18, 6)
   amountDeltaBase Decimal @default(0) @db.Decimal(16, 2)
 
+  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
+  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
+  // rate at its moment; null when no USD rate was on file.
+  usdRate        Decimal? @db.Decimal(18, 6)
+  amountDeltaUsd Decimal? @db.Decimal(16, 2)
+
   // when this entry was matched by a cash movement, the settling transaction
   cashTxnId String?
   cashTxn   AccountTransaction? @relation("CreditSettlement", fields: [cashTxnId], references: [id], onDelete: SetNull)
@@ -387,6 +405,11 @@ model PartySettlement {
   // posted as a journal entry.
   fxDifferenceBase Decimal @default(0) @db.Decimal(16, 2)
 
+  // Measured in USD (lib/measure.ts): the table USD rate at `valueDate`, and the
+  // sum of `positionEffect(direction, amountDeltaUsd)` over its two legs.
+  usdRate         Decimal? @db.Decimal(18, 6)
+  fxDifferenceUsd Decimal? @db.Decimal(16, 2)
+
   valueDate DateTime @default(now())
   note      String?
   userId    String?
@@ -447,11 +470,17 @@ model Expense {
   // Frozen rate into base and the base value of the amount above (Phase 3.5).
   // Stored on the document, not derived from the ledger row it posts, so the
   // document explains its own number without a join.
-  exchangeRate Decimal  @default(1) @db.Decimal(18, 6)
-  amountBase   Decimal  @default(0) @db.Decimal(16, 2)
-  date         DateTime @default(now())
-  note         String?
-  userId       String?
+  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
+  amountBase   Decimal @default(0) @db.Decimal(16, 2)
+
+  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
+  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
+  // rate at its moment; null when no USD rate was on file.
+  usdRate   Decimal? @db.Decimal(18, 6)
+  amountUsd Decimal? @db.Decimal(16, 2)
+  date      DateTime @default(now())
+  note      String?
+  userId    String?
 
   createdAt DateTime @default(now())
 
@@ -512,6 +541,12 @@ model SalaryAdvance {
   exchangeRate Decimal @default(1) @db.Decimal(18, 6)
   amountBase   Decimal @default(0) @db.Decimal(16, 2)
 
+  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
+  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
+  // rate at its moment; null when no USD rate was on file.
+  usdRate   Decimal? @db.Decimal(18, 6)
+  amountUsd Decimal? @db.Decimal(16, 2)
+
   accountId String
   account   BankAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
   date      DateTime    @default(now())
@@ -540,6 +575,12 @@ model AdvanceRepayment {
   // document explains its own number without a join.
   exchangeRate Decimal @default(1) @db.Decimal(18, 6)
   amountBase   Decimal @default(0) @db.Decimal(16, 2)
+
+  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
+  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
+  // rate at its moment; null when no USD rate was on file.
+  usdRate   Decimal? @db.Decimal(18, 6)
+  amountUsd Decimal? @db.Decimal(16, 2)
 
   accountId String
   account   BankAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
@@ -575,8 +616,14 @@ model Payslip {
   // Frozen rate into base and the base value of the amount above (Phase 3.5).
   // Stored on the document, not derived from the ledger row it posts, so the
   // document explains its own number without a join.
-  exchangeRate    Decimal       @default(1) @db.Decimal(18, 6)
-  grossSalaryBase Decimal       @default(0) @db.Decimal(16, 2)
+  exchangeRate    Decimal @default(1) @db.Decimal(18, 6)
+  grossSalaryBase Decimal @default(0) @db.Decimal(16, 2)
+
+  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
+  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
+  // rate at its moment; null when no USD rate was on file.
+  usdRate         Decimal?      @db.Decimal(18, 6)
+  grossSalaryUsd  Decimal?      @db.Decimal(16, 2)
   paidAmount      Decimal       @default(0) @db.Decimal(16, 2) // اجمالي الدفعات على المرتب (cash)
   advanceDeducted Decimal       @default(0) @db.Decimal(16, 2) // اجمالي الخصومات من المرتب لسداد السلف
   status          PayslipStatus @default(UNPAID)
@@ -606,14 +653,20 @@ model SalaryPayment {
   // Frozen rate into base and the base value of the amount above (Phase 3.5).
   // Stored on the document, not derived from the ledger row it posts, so the
   // document explains its own number without a join.
-  exchangeRate Decimal      @default(1) @db.Decimal(18, 6)
-  amountBase   Decimal      @default(0) @db.Decimal(16, 2)
-  accountId    String? // null only for a deduction-only payment (no cash)
-  account      BankAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  currency     Currency
-  date         DateTime     @default(now())
-  note         String?
-  userId       String?
+  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
+  amountBase   Decimal @default(0) @db.Decimal(16, 2)
+
+  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
+  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
+  // rate at its moment; null when no USD rate was on file.
+  usdRate   Decimal?     @db.Decimal(18, 6)
+  amountUsd Decimal?     @db.Decimal(16, 2)
+  accountId String? // null only for a deduction-only payment (no cash)
+  account   BankAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  currency  Currency
+  date      DateTime     @default(now())
+  note      String?
+  userId    String?
 
   createdAt DateTime @default(now())
 
@@ -643,13 +696,19 @@ model Loan {
   // Frozen rate into base and the base value of the amount above (Phase 3.5).
   // Stored on the document, not derived from the ledger row it posts, so the
   // document explains its own number without a join.
-  exchangeRate  Decimal    @default(1) @db.Decimal(18, 6)
-  principalBase Decimal    @default(0) @db.Decimal(16, 2)
+  exchangeRate  Decimal @default(1) @db.Decimal(18, 6)
+  principalBase Decimal @default(0) @db.Decimal(16, 2)
+
+  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
+  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
+  // rate at its moment; null when no USD rate was on file.
+  usdRate      Decimal?   @db.Decimal(18, 6)
+  principalUsd Decimal?   @db.Decimal(16, 2)
   // per-loan remaining (principal − repayments). The party-level CreditBalance
   // is the aggregate across all their loans; this is THIS loan's balance, so a
   // party with several loans settles each one independently.
-  outstanding   Decimal    @db.Decimal(16, 2)
-  status        LoanStatus @default(OPEN)
+  outstanding  Decimal    @db.Decimal(16, 2)
+  status       LoanStatus @default(OPEN)
 
   // account the disbursement moved through (null = pure credit, no cash leg)
   accountId String?
