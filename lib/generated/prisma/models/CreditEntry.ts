@@ -31,6 +31,8 @@ export type CreditEntryAvgAggregateOutputType = {
   balanceAfter: runtime.Decimal | null
   exchangeRate: runtime.Decimal | null
   amountDeltaBase: runtime.Decimal | null
+  usdRate: runtime.Decimal | null
+  amountDeltaUsd: runtime.Decimal | null
 }
 
 export type CreditEntrySumAggregateOutputType = {
@@ -38,6 +40,8 @@ export type CreditEntrySumAggregateOutputType = {
   balanceAfter: runtime.Decimal | null
   exchangeRate: runtime.Decimal | null
   amountDeltaBase: runtime.Decimal | null
+  usdRate: runtime.Decimal | null
+  amountDeltaUsd: runtime.Decimal | null
 }
 
 export type CreditEntryMinAggregateOutputType = {
@@ -50,6 +54,8 @@ export type CreditEntryMinAggregateOutputType = {
   balanceAfter: runtime.Decimal | null
   exchangeRate: runtime.Decimal | null
   amountDeltaBase: runtime.Decimal | null
+  usdRate: runtime.Decimal | null
+  amountDeltaUsd: runtime.Decimal | null
   cashTxnId: string | null
   reversalOfId: string | null
   sourceType: string | null
@@ -70,6 +76,8 @@ export type CreditEntryMaxAggregateOutputType = {
   balanceAfter: runtime.Decimal | null
   exchangeRate: runtime.Decimal | null
   amountDeltaBase: runtime.Decimal | null
+  usdRate: runtime.Decimal | null
+  amountDeltaUsd: runtime.Decimal | null
   cashTxnId: string | null
   reversalOfId: string | null
   sourceType: string | null
@@ -90,6 +98,8 @@ export type CreditEntryCountAggregateOutputType = {
   balanceAfter: number
   exchangeRate: number
   amountDeltaBase: number
+  usdRate: number
+  amountDeltaUsd: number
   cashTxnId: number
   reversalOfId: number
   sourceType: number
@@ -107,6 +117,8 @@ export type CreditEntryAvgAggregateInputType = {
   balanceAfter?: true
   exchangeRate?: true
   amountDeltaBase?: true
+  usdRate?: true
+  amountDeltaUsd?: true
 }
 
 export type CreditEntrySumAggregateInputType = {
@@ -114,6 +126,8 @@ export type CreditEntrySumAggregateInputType = {
   balanceAfter?: true
   exchangeRate?: true
   amountDeltaBase?: true
+  usdRate?: true
+  amountDeltaUsd?: true
 }
 
 export type CreditEntryMinAggregateInputType = {
@@ -126,6 +140,8 @@ export type CreditEntryMinAggregateInputType = {
   balanceAfter?: true
   exchangeRate?: true
   amountDeltaBase?: true
+  usdRate?: true
+  amountDeltaUsd?: true
   cashTxnId?: true
   reversalOfId?: true
   sourceType?: true
@@ -146,6 +162,8 @@ export type CreditEntryMaxAggregateInputType = {
   balanceAfter?: true
   exchangeRate?: true
   amountDeltaBase?: true
+  usdRate?: true
+  amountDeltaUsd?: true
   cashTxnId?: true
   reversalOfId?: true
   sourceType?: true
@@ -166,6 +184,8 @@ export type CreditEntryCountAggregateInputType = {
   balanceAfter?: true
   exchangeRate?: true
   amountDeltaBase?: true
+  usdRate?: true
+  amountDeltaUsd?: true
   cashTxnId?: true
   reversalOfId?: true
   sourceType?: true
@@ -273,6 +293,8 @@ export type CreditEntryGroupByOutputType = {
   balanceAfter: runtime.Decimal
   exchangeRate: runtime.Decimal
   amountDeltaBase: runtime.Decimal
+  usdRate: runtime.Decimal | null
+  amountDeltaUsd: runtime.Decimal | null
   cashTxnId: string | null
   reversalOfId: string | null
   sourceType: string | null
@@ -316,6 +338,8 @@ export type CreditEntryWhereInput = {
   balanceAfter?: Prisma.DecimalFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.DecimalNullableFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.DecimalNullableFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: Prisma.StringNullableFilter<"CreditEntry"> | string | null
   reversalOfId?: Prisma.StringNullableFilter<"CreditEntry"> | string | null
   sourceType?: Prisma.StringNullableFilter<"CreditEntry"> | string | null
@@ -341,6 +365,8 @@ export type CreditEntryOrderByWithRelationInput = {
   balanceAfter?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountDeltaBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
+  amountDeltaUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   cashTxnId?: Prisma.SortOrderInput | Prisma.SortOrder
   reversalOfId?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceType?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -370,6 +396,8 @@ export type CreditEntryWhereUniqueInput = Prisma.AtLeast<{
   balanceAfter?: Prisma.DecimalFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.DecimalNullableFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.DecimalNullableFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: Prisma.StringNullableFilter<"CreditEntry"> | string | null
   sourceType?: Prisma.StringNullableFilter<"CreditEntry"> | string | null
   sourceId?: Prisma.StringNullableFilter<"CreditEntry"> | string | null
@@ -394,6 +422,8 @@ export type CreditEntryOrderByWithAggregationInput = {
   balanceAfter?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountDeltaBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
+  amountDeltaUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   cashTxnId?: Prisma.SortOrderInput | Prisma.SortOrder
   reversalOfId?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceType?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -422,6 +452,8 @@ export type CreditEntryScalarWhereWithAggregatesInput = {
   balanceAfter?: Prisma.DecimalWithAggregatesFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalWithAggregatesFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalWithAggregatesFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.DecimalNullableWithAggregatesFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.DecimalNullableWithAggregatesFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: Prisma.StringNullableWithAggregatesFilter<"CreditEntry"> | string | null
   reversalOfId?: Prisma.StringNullableWithAggregatesFilter<"CreditEntry"> | string | null
   sourceType?: Prisma.StringNullableWithAggregatesFilter<"CreditEntry"> | string | null
@@ -441,6 +473,8 @@ export type CreditEntryCreateInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -464,6 +498,8 @@ export type CreditEntryUncheckedCreateInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: string | null
   reversalOfId?: string | null
   sourceType?: string | null
@@ -485,6 +521,8 @@ export type CreditEntryUpdateInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -508,6 +546,8 @@ export type CreditEntryUncheckedUpdateInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -530,6 +570,8 @@ export type CreditEntryCreateManyInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: string | null
   reversalOfId?: string | null
   sourceType?: string | null
@@ -549,6 +591,8 @@ export type CreditEntryUpdateManyMutationInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -567,6 +611,8 @@ export type CreditEntryUncheckedUpdateManyInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -602,6 +648,8 @@ export type CreditEntryCountOrderByAggregateInput = {
   balanceAfter?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountDeltaBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountDeltaUsd?: Prisma.SortOrder
   cashTxnId?: Prisma.SortOrder
   reversalOfId?: Prisma.SortOrder
   sourceType?: Prisma.SortOrder
@@ -617,6 +665,8 @@ export type CreditEntryAvgOrderByAggregateInput = {
   balanceAfter?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountDeltaBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountDeltaUsd?: Prisma.SortOrder
 }
 
 export type CreditEntryMaxOrderByAggregateInput = {
@@ -629,6 +679,8 @@ export type CreditEntryMaxOrderByAggregateInput = {
   balanceAfter?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountDeltaBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountDeltaUsd?: Prisma.SortOrder
   cashTxnId?: Prisma.SortOrder
   reversalOfId?: Prisma.SortOrder
   sourceType?: Prisma.SortOrder
@@ -649,6 +701,8 @@ export type CreditEntryMinOrderByAggregateInput = {
   balanceAfter?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountDeltaBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountDeltaUsd?: Prisma.SortOrder
   cashTxnId?: Prisma.SortOrder
   reversalOfId?: Prisma.SortOrder
   sourceType?: Prisma.SortOrder
@@ -664,6 +718,8 @@ export type CreditEntrySumOrderByAggregateInput = {
   balanceAfter?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountDeltaBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountDeltaUsd?: Prisma.SortOrder
 }
 
 export type CreditEntryCreateNestedManyWithoutCashTxnInput = {
@@ -827,6 +883,8 @@ export type CreditEntryCreateWithoutCashTxnInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -849,6 +907,8 @@ export type CreditEntryUncheckedCreateWithoutCashTxnInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reversalOfId?: string | null
   sourceType?: string | null
   sourceId?: string | null
@@ -899,6 +959,8 @@ export type CreditEntryScalarWhereInput = {
   balanceAfter?: Prisma.DecimalFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.DecimalNullableFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.DecimalNullableFilter<"CreditEntry"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: Prisma.StringNullableFilter<"CreditEntry"> | string | null
   reversalOfId?: Prisma.StringNullableFilter<"CreditEntry"> | string | null
   sourceType?: Prisma.StringNullableFilter<"CreditEntry"> | string | null
@@ -918,6 +980,8 @@ export type CreditEntryCreateWithoutReversedByInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -940,6 +1004,8 @@ export type CreditEntryUncheckedCreateWithoutReversedByInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: string | null
   reversalOfId?: string | null
   sourceType?: string | null
@@ -965,6 +1031,8 @@ export type CreditEntryCreateWithoutReversalOfInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -987,6 +1055,8 @@ export type CreditEntryUncheckedCreateWithoutReversalOfInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: string | null
   sourceType?: string | null
   sourceId?: string | null
@@ -1023,6 +1093,8 @@ export type CreditEntryUpdateWithoutReversedByInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1045,6 +1117,8 @@ export type CreditEntryUncheckedUpdateWithoutReversedByInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1076,6 +1150,8 @@ export type CreditEntryUpdateWithoutReversalOfInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1098,6 +1174,8 @@ export type CreditEntryUncheckedUpdateWithoutReversalOfInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1118,6 +1196,8 @@ export type CreditEntryCreateWithoutLandedCostPaymentsInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -1140,6 +1220,8 @@ export type CreditEntryUncheckedCreateWithoutLandedCostPaymentsInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: string | null
   reversalOfId?: string | null
   sourceType?: string | null
@@ -1176,6 +1258,8 @@ export type CreditEntryUpdateWithoutLandedCostPaymentsInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1198,6 +1282,8 @@ export type CreditEntryUncheckedUpdateWithoutLandedCostPaymentsInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1218,6 +1304,8 @@ export type CreditEntryCreateWithoutCounterpartyInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   valueDate?: Date | string
@@ -1239,6 +1327,8 @@ export type CreditEntryUncheckedCreateWithoutCounterpartyInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: string | null
   reversalOfId?: string | null
   sourceType?: string | null
@@ -1287,6 +1377,8 @@ export type CreditEntryCreateManyCashTxnInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reversalOfId?: string | null
   sourceType?: string | null
   sourceId?: string | null
@@ -1305,6 +1397,8 @@ export type CreditEntryUpdateWithoutCashTxnInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1327,6 +1421,8 @@ export type CreditEntryUncheckedUpdateWithoutCashTxnInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1348,6 +1444,8 @@ export type CreditEntryUncheckedUpdateManyWithoutCashTxnInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1366,6 +1464,8 @@ export type CreditEntryCreateManyCounterpartyInput = {
   balanceAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: string | null
   reversalOfId?: string | null
   sourceType?: string | null
@@ -1385,6 +1485,8 @@ export type CreditEntryUpdateWithoutCounterpartyInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1406,6 +1508,8 @@ export type CreditEntryUncheckedUpdateWithoutCounterpartyInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1427,6 +1531,8 @@ export type CreditEntryUncheckedUpdateManyWithoutCounterpartyInput = {
   balanceAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountDeltaBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountDeltaUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   cashTxnId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reversalOfId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1478,6 +1584,8 @@ export type CreditEntrySelect<ExtArgs extends runtime.Types.Extensions.InternalA
   balanceAfter?: boolean
   exchangeRate?: boolean
   amountDeltaBase?: boolean
+  usdRate?: boolean
+  amountDeltaUsd?: boolean
   cashTxnId?: boolean
   reversalOfId?: boolean
   sourceType?: boolean
@@ -1504,6 +1612,8 @@ export type CreditEntrySelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   balanceAfter?: boolean
   exchangeRate?: boolean
   amountDeltaBase?: boolean
+  usdRate?: boolean
+  amountDeltaUsd?: boolean
   cashTxnId?: boolean
   reversalOfId?: boolean
   sourceType?: boolean
@@ -1527,6 +1637,8 @@ export type CreditEntrySelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   balanceAfter?: boolean
   exchangeRate?: boolean
   amountDeltaBase?: boolean
+  usdRate?: boolean
+  amountDeltaUsd?: boolean
   cashTxnId?: boolean
   reversalOfId?: boolean
   sourceType?: boolean
@@ -1550,6 +1662,8 @@ export type CreditEntrySelectScalar = {
   balanceAfter?: boolean
   exchangeRate?: boolean
   amountDeltaBase?: boolean
+  usdRate?: boolean
+  amountDeltaUsd?: boolean
   cashTxnId?: boolean
   reversalOfId?: boolean
   sourceType?: boolean
@@ -1560,7 +1674,7 @@ export type CreditEntrySelectScalar = {
   createdAt?: boolean
 }
 
-export type CreditEntryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "counterpartyId" | "currency" | "direction" | "type" | "amountDelta" | "balanceAfter" | "exchangeRate" | "amountDeltaBase" | "cashTxnId" | "reversalOfId" | "sourceType" | "sourceId" | "valueDate" | "description" | "userId" | "createdAt", ExtArgs["result"]["creditEntry"]>
+export type CreditEntryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "counterpartyId" | "currency" | "direction" | "type" | "amountDelta" | "balanceAfter" | "exchangeRate" | "amountDeltaBase" | "usdRate" | "amountDeltaUsd" | "cashTxnId" | "reversalOfId" | "sourceType" | "sourceId" | "valueDate" | "description" | "userId" | "createdAt", ExtArgs["result"]["creditEntry"]>
 export type CreditEntryInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   counterparty?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
   cashTxn?: boolean | Prisma.CreditEntry$cashTxnArgs<ExtArgs>
@@ -1599,6 +1713,8 @@ export type $CreditEntryPayload<ExtArgs extends runtime.Types.Extensions.Interna
     balanceAfter: runtime.Decimal
     exchangeRate: runtime.Decimal
     amountDeltaBase: runtime.Decimal
+    usdRate: runtime.Decimal | null
+    amountDeltaUsd: runtime.Decimal | null
     cashTxnId: string | null
     reversalOfId: string | null
     sourceType: string | null
@@ -2044,6 +2160,8 @@ export interface CreditEntryFieldRefs {
   readonly balanceAfter: Prisma.FieldRef<"CreditEntry", 'Decimal'>
   readonly exchangeRate: Prisma.FieldRef<"CreditEntry", 'Decimal'>
   readonly amountDeltaBase: Prisma.FieldRef<"CreditEntry", 'Decimal'>
+  readonly usdRate: Prisma.FieldRef<"CreditEntry", 'Decimal'>
+  readonly amountDeltaUsd: Prisma.FieldRef<"CreditEntry", 'Decimal'>
   readonly cashTxnId: Prisma.FieldRef<"CreditEntry", 'String'>
   readonly reversalOfId: Prisma.FieldRef<"CreditEntry", 'String'>
   readonly sourceType: Prisma.FieldRef<"CreditEntry", 'String'>
