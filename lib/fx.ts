@@ -5,6 +5,7 @@ import type { Currency } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { CURRENCY_CODES } from "@/lib/currencies";
 import { decimalToString } from "@/lib/format";
+import { MEASURE_CURRENCY, measureRate, rateMoment } from "@/lib/measure";
 import { getSettings } from "@/modules/settings/service";
 
 // ---------------------------------------------------------------------------
@@ -70,22 +71,9 @@ export const getBaseCurrency = cache(async (): Promise<Currency> => {
 /** Reads work on the global client or inside a transaction. */
 type Db = Prisma.TransactionClient | typeof prisma;
 
-/** The currency every document also measures itself in (see `usdRate`). */
-export const MEASURE_CURRENCY: Currency = "USD";
-
-/**
- * The moment a document dated `date` reads its rate at. A rate takes effect
- * from a moment and a day can hold several, but document dates are days (UTC
- * midnight from the picker). So: a document dated today or later reads NOW — the
- * rate the person is looking at — and a backdated one reads the END of its day,
- * the last rate that day ended on.
- */
-export function rateMoment(date: Date, now: Date = new Date()): Date {
-  const endOfDay = new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1) - 1,
-  );
-  return endOfDay.getTime() < now.getTime() ? endOfDay : now;
-}
+// The measurement currency and the rate moment live in `lib/measure.ts`, so
+// scripts can use them; re-exported so every existing import keeps working.
+export { MEASURE_CURRENCY, rateMoment };
 
 /** A rate and the table row it came from (null for the base currency's 1). */
 export type RateRow = { id: string | null; rate: Prisma.Decimal };
@@ -113,6 +101,23 @@ export async function rateRowOn(
     select: { id: true, rateToBase: true },
   });
   return row ? { id: row.id, rate: row.rateToBase } : null;
+}
+
+/**
+ * The rate a row dated `date` measures its base value into USD at
+ * (`lib/measure.ts`): its own `exchangeRate` when the row is in USD, else the
+ * table USD rate then. Null when no USD rate is on file — a missing measurement
+ * leaves the USD columns empty and never blocks the write.
+ */
+export async function usdRateFor(
+  currency: Currency,
+  exchangeRate: Prisma.Decimal,
+  date: Date,
+  db: Db = prisma,
+): Promise<Prisma.Decimal | null> {
+  if (currency === MEASURE_CURRENCY) return exchangeRate;
+  const tableRate = (await rateRowOn(MEASURE_CURRENCY, date, db))?.rate ?? null;
+  return measureRate(currency, exchangeRate, tableRate);
 }
 
 /**
