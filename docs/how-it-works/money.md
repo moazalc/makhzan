@@ -48,7 +48,8 @@ wrong number, and does this to each:
 - **Drafts**, and orders nothing has been built on yet: switch to the right
   rate, and their LYD totals are recalculated.
 - **Validated documents whose dollar rate was wrong** (LYD sales): the dollar
-  rate is fixed. Nothing owed changes.
+  rate is fixed, and the invoice's dollar figures with it. Nothing owed
+  changes.
 - **Validated documents in that currency** (a USD invoice): they stay as
   issued, because the rate decided what is owed. Fix them with a return.
 
@@ -173,6 +174,30 @@ One payment can only settle invoices in one currency.
   opposite entry. The original stays in the history.
 - Late discounts are undone with a reversing entry, and can't be undone after
   a later return has used them.
+
+## Also measured in dollars
+
+Every money record now also stores what it was worth in US dollars, beside
+its LYD value, and the dollar rate it used: cash movements, party ledger
+entries, invoices and their payments, discounts and refunds, landed costs,
+expenses, payroll and loans. The rule is one line (`lib/measure.ts`):
+
+- **dollars = LYD value ÷ the dollar rate**, rounded to the cent.
+- A record in USD uses its own rate, so it comes out at exactly its own amount.
+- Any other record uses the dollar rate in force at its date.
+- A payment uses its cash movement's rate, and a discount uses its invoice's.
+
+A payment also stores its exchange gain or loss in dollars: what the cash was
+worth against what the invoice was booked at. A 1,000 LYD sale booked when
+the dollar was 10 is worth $100. If it is paid after the dollar reaches 12.5,
+the payment is worth $80, a $20 loss that the LYD figures cannot show.
+
+Expense payments store the amount settled and the rate in their own columns.
+Before, the rate lived only in the description.
+
+Nothing on screen reads these figures yet. Reports switch to dollars in
+books Phase 1d. The reconciliation checks `usd-measure` and
+`usd-rate-missing` prove every record follows the rule.
 
 ## Known gaps
 
