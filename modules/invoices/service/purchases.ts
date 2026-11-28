@@ -3,6 +3,8 @@ import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decimalToString } from "@/lib/format";
 import { plusUsd } from "@/lib/measure";
+import { landedRateUsd, nextAverageUsd, receiptUnitUsd } from "@/lib/cost-usd";
+import { receivableOf } from "@/lib/purchase-cost";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
@@ -279,62 +281,6 @@ export async function createInvoiceFromPO(orderId: string) {
   });
 }
 
-// What a purchase order still owes, per product. This is the single definition of
-// "received": ordered qty minus everything VALIDATED receipts have already brought
-// in. Nothing is stored — no flag, no PO status change — so a short-shipped order
-// simply keeps a positive `remaining` until someone receives the rest.
-// `unitCost` is the PO's net unit price (after discount, before tax), the figure
-// fed to the weighted-average cost update; it's identical for every instalment.
-type Receivable = {
-  ordered: Prisma.Decimal;
-  received: Prisma.Decimal;
-  remaining: Prisma.Decimal;
-  unitCost: Prisma.Decimal;
-};
-
-// Exported for unit testing — it is pure, and it is the definition the whole
-// partial-receipt flow rests on. Not intended for use outside this module.
-export function receivableOf(
-  lines: { productId: string | null; quantity: Prisma.Decimal; unitPrice: Prisma.Decimal; discountPct: Prisma.Decimal; taxRate: Prisma.Decimal }[],
-  receipts: { lines: { productId: string; quantity: Prisma.Decimal }[] }[],
-  // The PO's whole-document discount. Passed in rather than read from a line,
-  // because it is what makes the cost basis match what the vendor actually
-  // charged — and receiving may run before any invoice exists to state it.
-  docDiscountPct: Prisma.Decimal = ZERO,
-): Map<string, Receivable> {
-  const ordered = new Map<string, { qty: Prisma.Decimal; net: Prisma.Decimal }>();
-  for (const l of lines) {
-    if (!l.productId) continue;
-    const amt = lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate, docDiscountPct);
-    const cur = ordered.get(l.productId) ?? { qty: ZERO, net: ZERO };
-    ordered.set(l.productId, {
-      qty: cur.qty.plus(l.quantity),
-      net: cur.net.plus(amt.lineSubtotal),
-    });
-  }
-
-  const received = new Map<string, Prisma.Decimal>();
-  for (const r of receipts) {
-    for (const l of r.lines) {
-      received.set(l.productId, (received.get(l.productId) ?? ZERO).plus(l.quantity));
-    }
-  }
-
-  const out = new Map<string, Receivable>();
-  for (const [productId, o] of ordered) {
-    const got = received.get(productId) ?? ZERO;
-    out.set(productId, {
-      ordered: o.qty,
-      received: got,
-      // clamped: an over-receipt can't exist through the service, but a hand-edited
-      // row shouldn't produce a negative outstanding that reads as "owed back".
-      remaining: Prisma.Decimal.max(o.qty.minus(got), ZERO),
-      unitCost: o.qty.isZero() ? ZERO : money(o.net.dividedBy(o.qty)),
-    });
-  }
-  return out;
-}
-
 // Per-product receiving progress for a purchase order, serialized for the UI
 // (Decimals → strings, so nothing Decimal crosses the RSC boundary). Drives both
 // the receive screen's outstanding column and the PO detail progress badge.
@@ -425,7 +371,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     // different base costs depending on which document happened to exist.
     const invoice = await tx.invoice.findUnique({
       where: { orderId: order.id },
-      select: { id: true, exchangeRate: true, status: true, type: true },
+      select: { id: true, exchangeRate: true, usdRate: true, subtotalUsd: true, status: true, type: true },
     });
     if (!invoice || invoice.type !== "INVOICE" || invoice.status === "DRAFT" || invoice.status === "CANCELLED")
       throw new InvoiceError("RECEIPT_NEEDS_INVOICE");
@@ -470,6 +416,25 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     // so the PO line is resolved here rather than guessed on the client.
     const sourceLine = soleLineByProduct(order.lines);
 
+    // The same cost in USD (lib/cost-usd.ts). Unknown is null and never blocks
+    // the receipt: a vendor invoice written with no cash rate on file has no
+    // usdRate, and its USD columns simply stay empty.
+    const landedUsdLines = await tx.landedCostLine.findMany({
+      where: { landedCost: { invoiceId: invoice.id } },
+      select: { amountUsd: true },
+    });
+    const landedRateUsdValue = landedRateUsd(
+      invoice.subtotalUsd,
+      landedUsdLines.map((l) => l.amountUsd),
+    );
+    const unitUsdOf = (productId: string) =>
+      receiptUnitUsd(
+        outstanding.get(productId)!.unitCost,
+        exchangeRate,
+        invoice.usdRate,
+        landedRateUsdValue,
+      );
+
     const ref = await nextRef(tx, "receipt");
     const receipt = await tx.receipt.create({
       data: {
@@ -480,6 +445,8 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
         note: input.note ?? null,
         landedRate,
         exchangeRate,
+        usdRate: invoice.usdRate,
+        landedRateUsd: landedRateUsdValue,
         userId: user?.id ?? null,
         lines: {
           create: input.lines.map((l) => ({
@@ -488,6 +455,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
             orderLineId: l.orderLineId ?? sourceLine.get(l.productId) ?? null,
             quantity: dec(l.quantity),
             unitCost: unitCostOf(l.productId),
+            unitCostUsd: unitUsdOf(l.productId),
           })),
         },
       },
@@ -506,12 +474,13 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
       }),
       tx.product.findMany({
         where: { id: { in: productIds } },
-        select: { id: true, costPriceBase: true },
+        select: { id: true, costPriceBase: true, costPriceUsd: true },
       }),
     ]);
     const onHandOf = new Map(onHandRows.map((r) => [r.productId, r._sum.quantity ?? ZERO]));
     // Both sides of the average are now base, so they are finally comparable.
     const oldCostOf = new Map(products.map((p) => [p.id, p.costPriceBase]));
+    const oldCostUsdOf = new Map(products.map((p) => [p.id, p.costPriceUsd]));
 
     for (const productId of productIds) {
       const recvQty = picked.get(productId)!;
@@ -524,7 +493,16 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
         qtyOnHand.lessThanOrEqualTo(0) || oldCost == null
           ? unitCost
           : money(qtyOnHand.times(oldCost).plus(recvQty.times(unitCost)).dividedBy(denom));
-      await tx.product.update({ where: { id: productId }, data: { costPriceBase: newCost } });
+      const newCostUsd = nextAverageUsd(
+        qtyOnHand,
+        oldCostUsdOf.get(productId) ?? null,
+        recvQty,
+        unitUsdOf(productId),
+      );
+      await tx.product.update({
+        where: { id: productId },
+        data: { costPriceBase: newCost, costPriceUsd: newCostUsd },
+      });
     }
 
     // One PURCHASE_IN movement per line (source "RECEIPT"), carrying the unit cost.
@@ -535,6 +513,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
         type: "PURCHASE_IN",
         qtyDelta: dec(l.quantity),
         unitCost: unitCostOf(l.productId),
+        unitCostUsd: unitUsdOf(l.productId),
         sourceType: "RECEIPT",
         sourceId: receipt.id,
         userId: user?.id ?? null,
@@ -732,3 +711,5 @@ export async function payVendor(input: PaymentInput) {
     return cashTxn;
   });
 }
+
+export { receivableOf };

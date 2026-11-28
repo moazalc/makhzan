@@ -58,6 +58,9 @@ Settled later the same day:
    `ExchangeRateRow` don't carry `type` yet, and there is no screen to enter bank rates.
 3. Write the plan for the rest of Phase 1, get the user's approval, then build:
    - 1b: product cost replayed in USD (`costPriceUsd`, per-line `unitCostUsd`, 10% review list).
+     **Built** on `feat/books-phase-1b-cost` (plan `docs/superpowers/plans/2026-11-28-books-phase-1b-cost-usd.md`),
+     every task reviewed, final review clean, suite green. Not merged, not deployed. Release gate:
+     rehearse 1a + 1b backfills on a fresh production dump (runbook §3.1), one window with the app stopped.
    - 1c: USD list prices (Products › Pricing), USD credit sales, selling with the two rates
      (payment method picks the rate; documents store and print the rate type and rate).
    - 1d: expense payment rate column; reports in USD with a before/after report.

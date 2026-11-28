@@ -30,12 +30,14 @@ export type StockMovementAvgAggregateOutputType = {
   qtyDelta: runtime.Decimal | null
   qtyAfter: runtime.Decimal | null
   unitCost: runtime.Decimal | null
+  unitCostUsd: runtime.Decimal | null
 }
 
 export type StockMovementSumAggregateOutputType = {
   qtyDelta: runtime.Decimal | null
   qtyAfter: runtime.Decimal | null
   unitCost: runtime.Decimal | null
+  unitCostUsd: runtime.Decimal | null
 }
 
 export type StockMovementMinAggregateOutputType = {
@@ -46,6 +48,7 @@ export type StockMovementMinAggregateOutputType = {
   qtyDelta: runtime.Decimal | null
   qtyAfter: runtime.Decimal | null
   unitCost: runtime.Decimal | null
+  unitCostUsd: runtime.Decimal | null
   sourceType: string | null
   sourceId: string | null
   transferId: string | null
@@ -63,6 +66,7 @@ export type StockMovementMaxAggregateOutputType = {
   qtyDelta: runtime.Decimal | null
   qtyAfter: runtime.Decimal | null
   unitCost: runtime.Decimal | null
+  unitCostUsd: runtime.Decimal | null
   sourceType: string | null
   sourceId: string | null
   transferId: string | null
@@ -80,6 +84,7 @@ export type StockMovementCountAggregateOutputType = {
   qtyDelta: number
   qtyAfter: number
   unitCost: number
+  unitCostUsd: number
   sourceType: number
   sourceId: number
   transferId: number
@@ -95,12 +100,14 @@ export type StockMovementAvgAggregateInputType = {
   qtyDelta?: true
   qtyAfter?: true
   unitCost?: true
+  unitCostUsd?: true
 }
 
 export type StockMovementSumAggregateInputType = {
   qtyDelta?: true
   qtyAfter?: true
   unitCost?: true
+  unitCostUsd?: true
 }
 
 export type StockMovementMinAggregateInputType = {
@@ -111,6 +118,7 @@ export type StockMovementMinAggregateInputType = {
   qtyDelta?: true
   qtyAfter?: true
   unitCost?: true
+  unitCostUsd?: true
   sourceType?: true
   sourceId?: true
   transferId?: true
@@ -128,6 +136,7 @@ export type StockMovementMaxAggregateInputType = {
   qtyDelta?: true
   qtyAfter?: true
   unitCost?: true
+  unitCostUsd?: true
   sourceType?: true
   sourceId?: true
   transferId?: true
@@ -145,6 +154,7 @@ export type StockMovementCountAggregateInputType = {
   qtyDelta?: true
   qtyAfter?: true
   unitCost?: true
+  unitCostUsd?: true
   sourceType?: true
   sourceId?: true
   transferId?: true
@@ -249,6 +259,7 @@ export type StockMovementGroupByOutputType = {
   qtyDelta: runtime.Decimal
   qtyAfter: runtime.Decimal
   unitCost: runtime.Decimal | null
+  unitCostUsd: runtime.Decimal | null
   sourceType: string | null
   sourceId: string | null
   transferId: string | null
@@ -289,6 +300,7 @@ export type StockMovementWhereInput = {
   qtyDelta?: Prisma.DecimalFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalNullableFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.DecimalNullableFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   sourceId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   transferId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
@@ -309,6 +321,7 @@ export type StockMovementOrderByWithRelationInput = {
   qtyDelta?: Prisma.SortOrder
   qtyAfter?: Prisma.SortOrder
   unitCost?: Prisma.SortOrderInput | Prisma.SortOrder
+  unitCostUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceType?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceId?: Prisma.SortOrderInput | Prisma.SortOrder
   transferId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -332,6 +345,7 @@ export type StockMovementWhereUniqueInput = Prisma.AtLeast<{
   qtyDelta?: Prisma.DecimalFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalNullableFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.DecimalNullableFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   sourceId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   transferId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
@@ -352,6 +366,7 @@ export type StockMovementOrderByWithAggregationInput = {
   qtyDelta?: Prisma.SortOrder
   qtyAfter?: Prisma.SortOrder
   unitCost?: Prisma.SortOrderInput | Prisma.SortOrder
+  unitCostUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceType?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceId?: Prisma.SortOrderInput | Prisma.SortOrder
   transferId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -377,6 +392,7 @@ export type StockMovementScalarWhereWithAggregatesInput = {
   qtyDelta?: Prisma.DecimalWithAggregatesFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalWithAggregatesFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalNullableWithAggregatesFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.DecimalNullableWithAggregatesFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.StringNullableWithAggregatesFilter<"StockMovement"> | string | null
   sourceId?: Prisma.StringNullableWithAggregatesFilter<"StockMovement"> | string | null
   transferId?: Prisma.StringNullableWithAggregatesFilter<"StockMovement"> | string | null
@@ -392,6 +408,7 @@ export type StockMovementCreateInput = {
   qtyDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   reasonCode?: $Enums.StockAdjustReason | null
@@ -411,6 +428,7 @@ export type StockMovementUncheckedCreateInput = {
   qtyDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   transferId?: string | null
@@ -426,6 +444,7 @@ export type StockMovementUpdateInput = {
   qtyDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
@@ -445,6 +464,7 @@ export type StockMovementUncheckedUpdateInput = {
   qtyDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -462,6 +482,7 @@ export type StockMovementCreateManyInput = {
   qtyDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   transferId?: string | null
@@ -477,6 +498,7 @@ export type StockMovementUpdateManyMutationInput = {
   qtyDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
@@ -493,6 +515,7 @@ export type StockMovementUncheckedUpdateManyInput = {
   qtyDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -520,6 +543,7 @@ export type StockMovementCountOrderByAggregateInput = {
   qtyDelta?: Prisma.SortOrder
   qtyAfter?: Prisma.SortOrder
   unitCost?: Prisma.SortOrder
+  unitCostUsd?: Prisma.SortOrder
   sourceType?: Prisma.SortOrder
   sourceId?: Prisma.SortOrder
   transferId?: Prisma.SortOrder
@@ -533,6 +557,7 @@ export type StockMovementAvgOrderByAggregateInput = {
   qtyDelta?: Prisma.SortOrder
   qtyAfter?: Prisma.SortOrder
   unitCost?: Prisma.SortOrder
+  unitCostUsd?: Prisma.SortOrder
 }
 
 export type StockMovementMaxOrderByAggregateInput = {
@@ -543,6 +568,7 @@ export type StockMovementMaxOrderByAggregateInput = {
   qtyDelta?: Prisma.SortOrder
   qtyAfter?: Prisma.SortOrder
   unitCost?: Prisma.SortOrder
+  unitCostUsd?: Prisma.SortOrder
   sourceType?: Prisma.SortOrder
   sourceId?: Prisma.SortOrder
   transferId?: Prisma.SortOrder
@@ -560,6 +586,7 @@ export type StockMovementMinOrderByAggregateInput = {
   qtyDelta?: Prisma.SortOrder
   qtyAfter?: Prisma.SortOrder
   unitCost?: Prisma.SortOrder
+  unitCostUsd?: Prisma.SortOrder
   sourceType?: Prisma.SortOrder
   sourceId?: Prisma.SortOrder
   transferId?: Prisma.SortOrder
@@ -573,6 +600,7 @@ export type StockMovementSumOrderByAggregateInput = {
   qtyDelta?: Prisma.SortOrder
   qtyAfter?: Prisma.SortOrder
   unitCost?: Prisma.SortOrder
+  unitCostUsd?: Prisma.SortOrder
 }
 
 export type StockMovementCreateNestedManyWithoutProductInput = {
@@ -715,6 +743,7 @@ export type StockMovementCreateWithoutProductInput = {
   qtyDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   reasonCode?: $Enums.StockAdjustReason | null
@@ -732,6 +761,7 @@ export type StockMovementUncheckedCreateWithoutProductInput = {
   qtyDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   transferId?: string | null
@@ -778,6 +808,7 @@ export type StockMovementScalarWhereInput = {
   qtyDelta?: Prisma.DecimalFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalNullableFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.DecimalNullableFilter<"StockMovement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   sourceId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
   transferId?: Prisma.StringNullableFilter<"StockMovement"> | string | null
@@ -793,6 +824,7 @@ export type StockMovementCreateWithoutWarehouseInput = {
   qtyDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   reasonCode?: $Enums.StockAdjustReason | null
@@ -810,6 +842,7 @@ export type StockMovementUncheckedCreateWithoutWarehouseInput = {
   qtyDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   transferId?: string | null
@@ -851,6 +884,7 @@ export type StockMovementCreateWithoutTransferInput = {
   qtyDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   reasonCode?: $Enums.StockAdjustReason | null
@@ -869,6 +903,7 @@ export type StockMovementUncheckedCreateWithoutTransferInput = {
   qtyDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   reasonCode?: $Enums.StockAdjustReason | null
@@ -910,6 +945,7 @@ export type StockMovementCreateManyProductInput = {
   qtyDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   transferId?: string | null
@@ -925,6 +961,7 @@ export type StockMovementUpdateWithoutProductInput = {
   qtyDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
@@ -942,6 +979,7 @@ export type StockMovementUncheckedUpdateWithoutProductInput = {
   qtyDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -958,6 +996,7 @@ export type StockMovementUncheckedUpdateManyWithoutProductInput = {
   qtyDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -974,6 +1013,7 @@ export type StockMovementCreateManyWarehouseInput = {
   qtyDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   transferId?: string | null
@@ -989,6 +1029,7 @@ export type StockMovementUpdateWithoutWarehouseInput = {
   qtyDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
@@ -1006,6 +1047,7 @@ export type StockMovementUncheckedUpdateWithoutWarehouseInput = {
   qtyDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1022,6 +1064,7 @@ export type StockMovementUncheckedUpdateManyWithoutWarehouseInput = {
   qtyDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transferId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1039,6 +1082,7 @@ export type StockMovementCreateManyTransferInput = {
   qtyDelta: runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: string | null
   sourceId?: string | null
   reasonCode?: $Enums.StockAdjustReason | null
@@ -1053,6 +1097,7 @@ export type StockMovementUpdateWithoutTransferInput = {
   qtyDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
@@ -1071,6 +1116,7 @@ export type StockMovementUncheckedUpdateWithoutTransferInput = {
   qtyDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
@@ -1087,6 +1133,7 @@ export type StockMovementUncheckedUpdateManyWithoutTransferInput = {
   qtyDelta?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   qtyAfter?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   sourceType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sourceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   reasonCode?: Prisma.NullableEnumStockAdjustReasonFieldUpdateOperationsInput | $Enums.StockAdjustReason | null
@@ -1105,6 +1152,7 @@ export type StockMovementSelect<ExtArgs extends runtime.Types.Extensions.Interna
   qtyDelta?: boolean
   qtyAfter?: boolean
   unitCost?: boolean
+  unitCostUsd?: boolean
   sourceType?: boolean
   sourceId?: boolean
   transferId?: boolean
@@ -1125,6 +1173,7 @@ export type StockMovementSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   qtyDelta?: boolean
   qtyAfter?: boolean
   unitCost?: boolean
+  unitCostUsd?: boolean
   sourceType?: boolean
   sourceId?: boolean
   transferId?: boolean
@@ -1145,6 +1194,7 @@ export type StockMovementSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   qtyDelta?: boolean
   qtyAfter?: boolean
   unitCost?: boolean
+  unitCostUsd?: boolean
   sourceType?: boolean
   sourceId?: boolean
   transferId?: boolean
@@ -1165,6 +1215,7 @@ export type StockMovementSelectScalar = {
   qtyDelta?: boolean
   qtyAfter?: boolean
   unitCost?: boolean
+  unitCostUsd?: boolean
   sourceType?: boolean
   sourceId?: boolean
   transferId?: boolean
@@ -1174,7 +1225,7 @@ export type StockMovementSelectScalar = {
   createdAt?: boolean
 }
 
-export type StockMovementOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "productId" | "warehouseId" | "type" | "qtyDelta" | "qtyAfter" | "unitCost" | "sourceType" | "sourceId" | "transferId" | "reasonCode" | "reason" | "userId" | "createdAt", ExtArgs["result"]["stockMovement"]>
+export type StockMovementOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "productId" | "warehouseId" | "type" | "qtyDelta" | "qtyAfter" | "unitCost" | "unitCostUsd" | "sourceType" | "sourceId" | "transferId" | "reasonCode" | "reason" | "userId" | "createdAt", ExtArgs["result"]["stockMovement"]>
 export type StockMovementInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   product?: boolean | Prisma.ProductDefaultArgs<ExtArgs>
   warehouse?: boolean | Prisma.WarehouseDefaultArgs<ExtArgs>
@@ -1206,6 +1257,7 @@ export type $StockMovementPayload<ExtArgs extends runtime.Types.Extensions.Inter
     qtyDelta: runtime.Decimal
     qtyAfter: runtime.Decimal
     unitCost: runtime.Decimal | null
+    unitCostUsd: runtime.Decimal | null
     sourceType: string | null
     sourceId: string | null
     transferId: string | null
@@ -1646,6 +1698,7 @@ export interface StockMovementFieldRefs {
   readonly qtyDelta: Prisma.FieldRef<"StockMovement", 'Decimal'>
   readonly qtyAfter: Prisma.FieldRef<"StockMovement", 'Decimal'>
   readonly unitCost: Prisma.FieldRef<"StockMovement", 'Decimal'>
+  readonly unitCostUsd: Prisma.FieldRef<"StockMovement", 'Decimal'>
   readonly sourceType: Prisma.FieldRef<"StockMovement", 'String'>
   readonly sourceId: Prisma.FieldRef<"StockMovement", 'String'>
   readonly transferId: Prisma.FieldRef<"StockMovement", 'String'>

@@ -16,6 +16,8 @@ import {
 import type { ProductInput, CategoryInput, ManufacturerInput } from "./schema";
 import { reconcileMargin } from "./pricing";
 import { productDupeKeys } from "./dedupe";
+import { recordHandCost } from "./cost-change";
+import { getCurrentUser } from "@/lib/rbac/session";
 import { matchedKinds, type DupeKind } from "@/lib/dupe-keys";
 
 // Columns the list may be sorted by (see the sort allowlist contract in §8).
@@ -226,9 +228,10 @@ export async function peekNextProductRef(): Promise<string> {
 
 export async function createProduct(input: ProductInput) {
   await enforce("products:create");
+  const user = await getCurrentUser();
   return prisma.$transaction(async (tx) => {
     const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "product");
-    return tx.product.create({
+    const product = await tx.product.create({
       data: {
         ref,
         ...toData(input),
@@ -242,27 +245,51 @@ export async function createProduct(input: ProductInput) {
         },
       },
     });
+    // A typed cost is a change from "none": record it in USD (same transaction).
+    if (input.costPriceBase != null) {
+      await recordHandCost(
+        tx,
+        product.id,
+        new Prisma.Decimal(input.costPriceBase).toDecimalPlaces(2),
+        "FORM",
+        user?.id ?? null,
+      );
+    }
+    return product;
   });
 }
 
 export async function updateProduct(id: string, input: ProductInput) {
   await enforce("products:update");
-  return prisma.product.update({
-    where: { id },
-    data: {
-      ...(input.ref?.trim() ? { ref: input.ref.trim() } : {}),
-      ...toData(input),
-      manufacturer: input.manufacturerId
-        ? { connect: { id: input.manufacturerId } }
-        : { disconnect: true },
-      // Reset the join rows to exactly the submitted set.
-      categories: {
-        deleteMany: {},
-        create: input.categoryIds.map((categoryId) => ({
-          category: { connect: { id: categoryId } },
-        })),
+  const user = await getCurrentUser();
+  return prisma.$transaction(async (tx) => {
+    const before = await tx.product.findUnique({ where: { id }, select: { costPriceBase: true } });
+    const product = await tx.product.update({
+      where: { id },
+      data: {
+        ...(input.ref?.trim() ? { ref: input.ref.trim() } : {}),
+        ...toData(input),
+        manufacturer: input.manufacturerId
+          ? { connect: { id: input.manufacturerId } }
+          : { disconnect: true },
+        // Reset the join rows to exactly the submitted set.
+        categories: {
+          deleteMany: {},
+          create: input.categoryIds.map((categoryId) => ({
+            category: { connect: { id: categoryId } },
+          })),
+        },
       },
-    },
+    });
+    // Only an actual change to the typed cost is recorded (70 vs "70.00" is none).
+    const next =
+      input.costPriceBase != null
+        ? new Prisma.Decimal(input.costPriceBase).toDecimalPlaces(2)
+        : null;
+    const prev = before?.costPriceBase ?? null;
+    const changed = next == null || prev == null ? next !== prev : !next.equals(prev);
+    if (changed) await recordHandCost(tx, id, next, "FORM", user?.id ?? null);
+    return product;
   });
 }
 

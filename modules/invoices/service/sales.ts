@@ -331,14 +331,18 @@ async function validateInvoiceTx(
   if (invoice.direction === "SALE" && productIds.length > 0) {
     const products = await tx.product.findMany({
       where: { id: { in: productIds } },
-      select: { id: true, costPriceBase: true },
+      select: { id: true, costPriceBase: true, costPriceUsd: true },
     });
     const costOf = new Map(products.map((p) => [p.id, p.costPriceBase]));
+    const costUsdOf = new Map(products.map((p) => [p.id, p.costPriceUsd]));
     for (const line of invoice.lines) {
       if (!line.productId) continue;
       await tx.invoiceLine.update({
         where: { id: line.id },
-        data: { expectedUnitCostBase: costOf.get(line.productId) ?? null },
+        data: {
+          expectedUnitCostBase: costOf.get(line.productId) ?? null,
+          expectedUnitCostUsd: costUsdOf.get(line.productId) ?? null,
+        },
       });
     }
   }
@@ -453,9 +457,10 @@ async function deliverInvoiceTx(
   // "cost us nothing" rather than "not known".
   const costed = await tx.product.findMany({
     where: { id: { in: [...required.keys()] } },
-    select: { id: true, costPriceBase: true },
+    select: { id: true, costPriceBase: true, costPriceUsd: true },
   });
   const unitCostOf = new Map(costed.map((p) => [p.id, p.costPriceBase]));
+  const unitCostUsdOf = new Map(costed.map((p) => [p.id, p.costPriceUsd]));
 
   const ref = await nextRef(tx, "delivery");
   const delivery = await tx.delivery.create({
@@ -477,6 +482,7 @@ async function deliverInvoiceTx(
           // back through the movement ledger's polymorphic source. Null stays
           // null: unknown cost is not free cost.
           unitCostBase: unitCostOf.get(l.productId) ?? null,
+          unitCostUsd: unitCostUsdOf.get(l.productId) ?? null,
         })),
       },
     },
@@ -490,6 +496,7 @@ async function deliverInvoiceTx(
       type: "SALE_OUT",
       qtyDelta: dec(l.quantity).negated(),
       unitCost: unitCostOf.get(l.productId) ?? null,
+      unitCostUsd: unitCostUsdOf.get(l.productId) ?? null,
       sourceType: "DELIVERY",
       sourceId: delivery.id,
       userId,

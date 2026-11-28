@@ -404,3 +404,49 @@ harder does not answer it.
 **To close.** Show an Arabic-speaking user a handful of dates spanning a few
 months and ask. Because no Hijri value is ever persisted, changing the constant
 re-renders history and migrates nothing — the whole reason it is one constant.
+
+---
+
+## `usd-cost` orders overlapping transactions by timestamp
+
+**What.** The `usd-cost` reconcile check (`lib/reconcile/cost-usd.ts`) replays
+each product's events in `createdAt` / `validatedAt` order. Two transactions
+that overlap in time are replayed in that order, which need not match what
+each one read. For example, a delivery commits while a receipt is still in
+flight: the delivery read the old average, but its movement is stamped after
+the receipt's. When that happens the check reports a `usd-cost` failure on
+live writes that were correct.
+
+The clocks also differ by column. `validatedAt`, `receivedAt` and a BACKFILL
+row's `createdAt` come from the app clock. Stock movements and
+`ProductCostChange.createdAt` use the database default, which is the
+transaction's start. If the two clocks disagree, back-to-back actions can swap
+order in the replay. On one host today they agree, so this is harmless.
+
+**How we found it.** Review of books Phase 1b, Task 5 (2026-11-28).
+
+**Why it's still open.** It needs two stock writes on the same product within
+milliseconds of each other, which is rare for this business. The cure costs
+more than the gap.
+
+**To close.** Record a commit order the replay can trust, such as a sequence
+taken under the product row lock. Or have the check retry and whitelist a
+failure whose events sit within one transaction's span.
+
+---
+
+## Imported opening stock gets no USD cost
+
+**What.** An opening-stock row in the product import carries `unitCost` but no
+`sourceType`, so its movement's `unitCostUsd` stays null. The same opening
+stock typed in the UI (an INITIAL movement with a cost, source MANUAL) gets a
+USD cost. The usd-cost replay agrees with each write, so the check passes, but
+the two paths differ.
+
+**How we found it.** Final review of books Phase 1b (2026-11-28).
+
+**Why it's still open.** Phase 1b promised no change to import behaviour, and
+nothing reads the column yet.
+
+**To close.** Give import movements a source, or have the import fill
+`unitCostUsd` the way the UI path does, and teach the replay the same rule.

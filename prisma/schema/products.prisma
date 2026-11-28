@@ -133,6 +133,8 @@ model Product {
   // into one number in no currency at all, and every margin read off it was
   // wrong by the exchange rate.
   costPriceBase Decimal? @db.Decimal(14, 2)
+  // The same moving average measured in USD (lib/cost-usd.ts). Null = unknown.
+  costPriceUsd  Decimal? @db.Decimal(18, 6)
   taxRate       Decimal? @db.Decimal(5, 2) // VAT %
 
   // PRICING POLICY — the margin over cost that PRODUCES the two prices above.
@@ -189,6 +191,7 @@ model Product {
   categories    ProductCategoryOnProduct[]
   stockLevels   StockLevel[]
   movements     StockMovement[]
+  costChanges   ProductCostChange[]
   transferLines StockTransferLine[]
 
   // DERIVED — normalized comparison keys for duplicate detection, rebuilt from
@@ -254,4 +257,26 @@ model Manufacturer {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+enum CostChangeSource {
+  FORM
+  IMPORT
+  BACKFILL
+}
+
+// Append-only record of a cost typed in by hand (form, import, backfill), so the
+// USD replay can see it as an event that sets the average.
+model ProductCostChange {
+  id        String           @id @default(cuid())
+  productId String
+  product   Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+  costBase  Decimal?         @db.Decimal(14, 2)
+  usdRate   Decimal?         @db.Decimal(18, 6)
+  costUsd   Decimal?         @db.Decimal(18, 6)
+  source    CostChangeSource
+  userId    String?
+  createdAt DateTime         @default(now())
+
+  @@index([productId, createdAt])
 }

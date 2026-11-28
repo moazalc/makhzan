@@ -1,4 +1,5 @@
 import type { Check, CheckFailure, ReconcileDb } from "./types";
+import { costUsdFailures } from "./cost-usd";
 
 // ---------------------------------------------------------------------------
 // Every ledger in Makhzan is immutable rows plus a denormalized balance written
@@ -8,7 +9,8 @@ import type { Check, CheckFailure, ReconcileDb } from "./types";
 // a one-cent drift or fail a correct balance.
 //
 // Phases 1 and 2 of the books spec add their checks to CHECKS; the USD
-// measurement checks (books Phase 1a) follow the ledger ones.
+// measurement checks (books Phase 1a) follow the ledger ones, and the USD cost
+// check (Phase 1b) follows those.
 // ---------------------------------------------------------------------------
 
 const bankBalance: Check = {
@@ -53,7 +55,7 @@ const creditBalance: Check = {
     ORDER BY p."name", b."currency", b."direction"`,
 };
 
-const stockLevel: Check = {
+export const stockLevel: Check = {
   key: "stock-level",
   title: "Stock levels equal their movements",
   // FULL JOIN so both directions show: a level its movements don't explain, and
@@ -285,4 +287,15 @@ const usdRateMissing: Check = {
 
 export const USD_CHECKS: Check[] = [usdMeasure, usdRateMissing];
 
-export const CHECKS: Check[] = [bankBalance, creditBalance, stockLevel, ...USD_CHECKS];
+// The USD moving-average cost (books Phase 1b): the stock ledger replayed
+// through lib/cost-usd.ts must land on every USD cost the live writes stored.
+// The one check done in TypeScript rather than SQL — see ./cost-usd.ts.
+const usdCost: Check = {
+  key: "usd-cost",
+  title: "USD costs follow a replay of the stock ledger",
+  run: costUsdFailures,
+};
+
+export const COST_CHECKS: Check[] = [usdCost];
+
+export const CHECKS: Check[] = [bankBalance, creditBalance, stockLevel, ...USD_CHECKS, ...COST_CHECKS];

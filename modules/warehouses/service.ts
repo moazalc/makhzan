@@ -8,6 +8,9 @@ import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
+import { rateRowOn } from "@/lib/fx";
+import { handCostUsd } from "@/lib/cost-usd";
+import { MEASURE_CURRENCY } from "@/lib/measure";
 import { getSettings } from "@/modules/settings/service";
 import { nextRef, peekRef } from "@/lib/sequence";
 import type {
@@ -729,6 +732,7 @@ export type MovementArgs = {
   type: StockMovementType;
   qtyDelta: Prisma.Decimal; // signed
   unitCost?: Prisma.Decimal | null;
+  unitCostUsd?: Prisma.Decimal | null; // the same cost in USD; null = unknown
   sourceType?: string | null;
   sourceId?: string | null;
   transferId?: string | null;
@@ -767,6 +771,7 @@ export async function applyMovement(tx: Prisma.TransactionClient, args: Movement
       qtyDelta: args.qtyDelta,
       qtyAfter,
       unitCost: args.unitCost ?? null,
+      unitCostUsd: args.unitCostUsd ?? null,
       sourceType: args.sourceType ?? null,
       sourceId: args.sourceId ?? null,
       transferId: args.transferId ?? null,
@@ -782,18 +787,27 @@ export async function applyMovement(tx: Prisma.TransactionClient, args: Movement
 export async function receiveStock(input: ReceiveStockInput) {
   await enforce("stock:adjust");
   const user = await getCurrentUser();
-  return prisma.$transaction((tx) =>
-    applyMovement(tx, {
+  return prisma.$transaction(async (tx) => {
+    const unitCost = input.unitCost != null ? new Prisma.Decimal(input.unitCost) : null;
+    // A typed cost is measured at the cash rate now — the same rule the USD
+    // replay applies to hand costs. It is recorded on the movement only: a hand
+    // entry never moves Product.costPriceUsd (that is receiving's job).
+    const unitCostUsd =
+      unitCost == null
+        ? null
+        : handCostUsd(unitCost, (await rateRowOn(MEASURE_CURRENCY, new Date(), tx))?.rate ?? null);
+    return applyMovement(tx, {
       productId: input.productId,
       warehouseId: input.warehouseId,
       type: input.initial ? "INITIAL" : "PURCHASE_IN",
       qtyDelta: new Prisma.Decimal(input.quantity),
-      unitCost: input.unitCost != null ? new Prisma.Decimal(input.unitCost) : null,
+      unitCost,
+      unitCostUsd,
       sourceType: "MANUAL",
       reason: input.reason ?? null,
       userId: user?.id ?? null,
-    }),
-  );
+    });
+  });
 }
 
 // Manual correction — damage, loss, a recount. The one write in the module that

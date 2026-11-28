@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { writeAudit } from "@/lib/audit";
 import { reserveRefs } from "@/lib/sequence";
 import { toData } from "@/modules/products/service";
+import { recordHandCosts } from "@/modules/products/cost-change";
 import { normalizeName } from "./coerce";
 import type { ImportResource } from "./fields";
 import type { ImportPlan, PlannedRow } from "./plan";
@@ -120,6 +121,20 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
       select: { id: true, ref: true },
     });
     const idByRef = new Map(created.map((row) => [row.ref, row.id]));
+
+    // 6b. Typed costs: one ProductCostChange each, converted at the cash rate.
+    await recordHandCosts(
+      tx,
+      ready.flatMap((row) => {
+        const productId = idByRef.get(row.input.ref!);
+        if (!productId || row.input.costPriceBase == null) return [];
+        return [
+          { productId, costBase: new Prisma.Decimal(row.input.costPriceBase).toDecimalPlaces(2) },
+        ];
+      }),
+      "IMPORT",
+      user?.id ?? null,
+    );
 
     // 7. Category joins.
     const joins = ready.flatMap((row) => {

@@ -305,7 +305,9 @@ DATABASE_URL=postgresql://makhzan:staging@127.0.0.1:5434/makhzan_staging pnpm db
 
 # 2. Take a backup by hand (§1.3).
 
-# 3. Deploy. The migrate service adds the columns (both migrations).
+# 3. Stop the app and deploy. The migrate service adds the columns (all the
+#    new migrations, 1a and 1b). The app stays stopped until step 8.
+docker compose --env-file .env.production stop app
 
 # 4. Check the scripts can run in the migrate image.
 docker compose --env-file .env.production run --rm migrate pnpm exec tsx --version
@@ -314,14 +316,15 @@ docker compose --env-file .env.production run --rm migrate pnpm exec tsx --versi
 #    checks PASS.
 docker compose --env-file .env.production run --rm migrate pnpm db:backfill:usd
 
-# 6. In a quiet hour, apply with nobody writing: stop the app for the few
-#    seconds it takes, so no payment can land mid-run.
-docker compose --env-file .env.production stop app
+# 6. Apply. Nobody is writing, so no payment can land mid-run.
 docker compose --env-file .env.production run --rm migrate pnpm db:backfill:usd --apply
-docker compose --env-file .env.production start app
 
-# 7. Confirm: all five checks PASS.
+# 7. Then the 1b steps below (dry run, apply), if you are releasing 1b too.
+#    Then confirm all six checks PASS. Before the 1b backfill, usd-cost is red.
 docker compose --env-file .env.production run --rm migrate pnpm db:reconcile
+
+# 8. Start the app.
+docker compose --env-file .env.production start app
 ```
 
 - Exit codes: 0 checks pass, 1 checks fail (rolled back), 2 error.
@@ -333,6 +336,53 @@ docker compose --env-file .env.production run --rm migrate pnpm db:reconcile
 **Rollback:** nothing reads the new columns yet, so redeploying the previous
 revision is a complete rollback, and the columns can stay. A backfill that
 fails its checks has already rolled itself back.
+
+**Phase 1b: USD product cost.** The `cost_usd` migration adds more columns.
+`pnpm db:backfill:cost-usd` fills them by replaying the stock ledger. It
+refuses to run while a 1a USD check or `stock-level` fails, and commits only if
+`usd-cost` passes on its own result. Release 1a and 1b in one window, with the
+app stopped from the deploy until the end. Steps 3 to 8 above become:
+stop app, deploy and migrate, 1a `--apply`, 1b dry run, 1b `--apply`,
+`pnpm db:reconcile`, start app:
+
+```bash
+docker compose --env-file .env.production run --rm migrate pnpm db:backfill:cost-usd          # dry run
+docker compose --env-file .env.production run --rm migrate pnpm db:backfill:cost-usd --apply
+docker compose --env-file .env.production run --rm migrate pnpm db:reconcile                  # all checks PASS
+```
+
+- `usd-cost` is red until the 1b backfill, because the costs are not filled
+  yet.
+- Never start the app between the deploy and the 1b apply. A receipt written
+  in that gap freezes its USD cost from an average that was still unknown. The
+  backfill only fills empty columns, so it can never repair that, and
+  `usd-cost` stays red.
+- The dry run also prints a review list: products whose typed cost and
+  replayed cost are more than 10% apart at today's rate. It is information
+  only and never blocks.
+- Running it again finds nothing to fill.
+
+**If `usd-cost` is red after the apply (wipe and refill).** Nothing reads
+these columns yet, so clear them and run the backfill again. Take a backup
+first (§1.3), stop the app, then run this in `psql`. It keeps the receipt rates
+and the FORM and IMPORT cost changes, which are facts:
+
+```sql
+BEGIN;
+UPDATE "Product" SET "costPriceUsd" = NULL;
+UPDATE "ReceiptLine" SET "unitCostUsd" = NULL;
+UPDATE "StockMovement" SET "unitCostUsd" = NULL;
+UPDATE "DeliveryLine" SET "unitCostUsd" = NULL;
+UPDATE "InvoiceLine" SET "expectedUnitCostUsd" = NULL;
+DELETE FROM "ProductCostChange" WHERE "source" = 'BACKFILL';
+COMMIT;
+```
+
+Then run the 1b dry run and apply again.
+
+**Rollback (1b):** redeploy the previous revision. The columns can stay. If
+you release 1b again later, the old revision received stock without filling
+`costPriceUsd`, so wipe and refill as above before starting the app.
 
 ---
 
