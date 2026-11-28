@@ -22,17 +22,6 @@ Read this first, then the master spec:
 ## New decisions (2026-11-28, from the user)
 
 These change the spec. **Added to it** (`7f030e5`, "Two rates" section).
-Settled later the same day:
-
-7. **Bank rate difference is its own line.** On a transfer payment, the gap between the bank and
-   cash rates (amount × (bank − cash) ÷ cash) goes to "bank rate difference", never into realised
-   FX gain or loss. Its own account in Phase 2, its own P&L line in Phase 4.
-8. **Only USD has a bank rate.** AED keeps cash rates only.
-9. **An unpaid USD credit invoice prints no LYD amount**; the LYD amount and the rate used appear
-   once it is paid.
-10. *Assumed, not yet confirmed by the user:* a counter sale paid by transfer is counted at its USD
-    price, and the extra dinars from the bank rate also go to bank rate difference (not to sales).
-    Confirm when planning 1c.
 
 1. **Two rates, both typed in by hand:** **Cash (كاش)** and **Bank (مصرف)**. Those are just the names
    used in Libya for the two rates. Nothing else: no third rate, no rate feed, and nothing to do
@@ -45,6 +34,18 @@ Settled later the same day:
    "Bank (مصرف)" and its rate. Never both.
 5. **Profit and every USD measurement use the cash rate.** A bank rate must never feed measurement.
 6. **The sale-rate buffer (D9, D11) is deferred.** Leave it out of Phase 1.
+
+Settled later the same day:
+
+7. **Bank rate difference is its own line.** On a transfer payment, the gap between the bank and
+   cash rates (amount × (bank − cash) ÷ cash) goes to "bank rate difference", never into realised
+   FX gain or loss. Its own account in Phase 2, its own P&L line in Phase 4.
+8. **Only USD has a bank rate.** AED keeps cash rates only.
+9. **An unpaid USD credit invoice prints no LYD amount**; the LYD amount and the rate used appear
+   once it is paid.
+10. *Assumed, not yet confirmed by the user:* a counter sale paid by transfer is counted at its USD
+    price, and the extra dinars from the bank rate also go to bank rate difference (not to sales).
+    Confirm when planning 1c.
 
 ## Next steps, in order
 
