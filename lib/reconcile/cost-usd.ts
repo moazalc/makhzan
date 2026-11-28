@@ -380,42 +380,61 @@ export async function loadCostEvents(db: ReconcileDb): Promise<Map<string, CostE
 
 const show = (v: D | null) => (v == null ? "null" : v.toFixed(6));
 
+/** One USD cost column on one row: what is stored, and what the replay says it should be. */
+export type CostExpectation = {
+  table: string;
+  id: string;
+  column: string;
+  stored: D | null;
+  /** Null = the replay cannot know it (never zero). */
+  expected: D | null;
+};
+
+/**
+ * The replay's expected value for every USD cost column on every row — the one
+ * place the replay's answers are read out, for the check (which compares them
+ * with what is stored) and the backfill (which fills the nulls from them).
+ */
+export async function expectedCostUsd(db: ReconcileDb): Promise<CostExpectation[]> {
+  const loaded = await load(db);
+  const replays = new Map<string, CostReplay>();
+  for (const [productId, events] of loaded.events) replays.set(productId, replayCostUsd(events));
+  const replayOf = (productId: string | null) => (productId == null ? undefined : replays.get(productId));
+
+  const out: CostExpectation[] = [];
+  const add = (table: string, id: string, column: string, storedText: string | null, expected: D | null | undefined) =>
+    out.push({ table, id, column, stored: dec(storedText), expected: expected ?? null });
+
+  for (const p of loaded.products) add("Product", p.id, "costPriceUsd", p.costPriceUsd, replayOf(p.id)?.costPriceUsd);
+  for (const l of loaded.receiptLines) {
+    add("ReceiptLine", l.id, "unitCostUsd", l.unitCostUsd, l.validated ? replayOf(l.productId)?.receiptUsd.get(l.receiptId) : null);
+  }
+  for (const m of loaded.movements) {
+    add("StockMovement", m.id, "unitCostUsd", m.unitCostUsd, replayOf(m.productId)?.movementUsd.get(m.id));
+  }
+  for (const l of loaded.deliveryLines) {
+    add("DeliveryLine", l.id, "unitCostUsd", l.unitCostUsd, replayOf(l.productId)?.deliveryLineUsd.get(l.id));
+  }
+  for (const l of loaded.invoiceLines) {
+    // Validated (not a draft) but with no validatedAt: no moment to replay at,
+    // so nothing to compare against — skipped rather than guessed.
+    if (writesExpectedCost(l) && l.status !== "DRAFT" && l.validatedAt == null) continue;
+    add("InvoiceLine", l.id, "expectedUnitCostUsd", l.expectedUnitCostUsd, replayOf(l.productId)?.invoiceLineUsd.get(l.id));
+  }
+  return out;
+}
+
 /**
  * Every stored USD cost the replay does not reproduce: a stored value that
  * differs (including one where the replay says unknown), or a stored null
  * where the replay knows the value.
  */
 export async function costUsdFailures(db: ReconcileDb): Promise<CheckFailure[]> {
-  const loaded = await load(db);
-  const replays = new Map<string, CostReplay>();
-  for (const [productId, events] of loaded.events) replays.set(productId, replayCostUsd(events));
-  const replayOf = (productId: string | null) => (productId == null ? undefined : replays.get(productId));
-
   const failures: CheckFailure[] = [];
-  const compare = (table: string, id: string, column: string, storedText: string | null, expected: D | null | undefined) => {
-    const stored = dec(storedText);
-    const want = expected ?? null;
-    const same = stored == null ? want == null : want != null && stored.equals(want);
-    if (!same) failures.push({ table, id, column, stored: show(stored), expected: show(want) });
-  };
-
-  for (const p of loaded.products) compare("Product", p.id, "costPriceUsd", p.costPriceUsd, replayOf(p.id)?.costPriceUsd);
-  for (const l of loaded.receiptLines) {
-    compare("ReceiptLine", l.id, "unitCostUsd", l.unitCostUsd, l.validated ? replayOf(l.productId)?.receiptUsd.get(l.receiptId) : null);
+  for (const { table, id, column, stored, expected } of await expectedCostUsd(db)) {
+    const same = stored == null ? expected == null : expected != null && stored.equals(expected);
+    if (!same) failures.push({ table, id, column, stored: show(stored), expected: show(expected) });
   }
-  for (const m of loaded.movements) {
-    compare("StockMovement", m.id, "unitCostUsd", m.unitCostUsd, replayOf(m.productId)?.movementUsd.get(m.id));
-  }
-  for (const l of loaded.deliveryLines) {
-    compare("DeliveryLine", l.id, "unitCostUsd", l.unitCostUsd, replayOf(l.productId)?.deliveryLineUsd.get(l.id));
-  }
-  for (const l of loaded.invoiceLines) {
-    // Validated (not a draft) but with no validatedAt: no moment to replay at,
-    // so nothing to compare against — skipped rather than guessed.
-    if (writesExpectedCost(l) && l.status !== "DRAFT" && l.validatedAt == null) continue;
-    compare("InvoiceLine", l.id, "expectedUnitCostUsd", l.expectedUnitCostUsd, replayOf(l.productId)?.invoiceLineUsd.get(l.id));
-  }
-
   return failures.sort(
     (a, b) => a.table!.localeCompare(b.table!) || a.column!.localeCompare(b.column!) || a.id!.localeCompare(b.id!),
   );

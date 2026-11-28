@@ -207,6 +207,16 @@ Nothing on screen reads these figures yet. Reports switch to dollars in
 books Phase 1d. The reconciliation checks `usd-measure` and
 `usd-rate-missing` prove every record follows the rule.
 
+## USD cost
+
+Every product also has a cost in dollars, beside its cost in dinars. It is
+replayed from the stock ledger: each receipt, manual stock-in and typed cost
+moves the average, and each sale freezes the average it left. A cost typed by
+hand is converted at the cash rate on the day it was typed. Costs typed before
+this existed were converted on the day the backfill ran. When a cost cannot be
+known, it is left empty. It is never zero. The check `usd-cost` proves every
+stored dollar cost matches the replay.
+
 ## Known gaps
 
 These are true today, and are the starting points for the next pieces of work.

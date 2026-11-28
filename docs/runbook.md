@@ -334,6 +334,34 @@ docker compose --env-file .env.production run --rm migrate pnpm db:reconcile
 revision is a complete rollback, and the columns can stay. A backfill that
 fails its checks has already rolled itself back.
 
+**Phase 1b: USD product cost.** The `cost_usd` migration adds more columns.
+`pnpm db:backfill:cost-usd` fills them by replaying the stock ledger. It
+refuses to run while a 1a USD check fails, and commits only if `usd-cost`
+passes on its own result. It runs in the same quiet window, after the 1a
+backfill:
+
+```bash
+# Stop the app, then, in order:
+docker compose --env-file .env.production stop app
+docker compose --env-file .env.production run --rm migrate pnpm db:backfill:usd --apply
+docker compose --env-file .env.production run --rm migrate pnpm db:backfill:cost-usd          # dry run
+docker compose --env-file .env.production run --rm migrate pnpm db:backfill:cost-usd --apply
+docker compose --env-file .env.production run --rm migrate pnpm db:reconcile                  # all checks PASS
+docker compose --env-file .env.production start app
+```
+
+- `usd-cost` shows red between the deploy and the 1b backfill. That is
+  expected: the costs are not filled yet.
+- A receipt written in that gap blocks the apply. Its USD cost is frozen from
+  an average that was still unknown. Do not receive stock until the backfill
+  is done.
+- The dry run also prints a review list: products whose typed cost and
+  replayed cost are more than 10% apart at today's rate. It is information
+  only and never blocks.
+- Running it again finds nothing to fill.
+
+**Rollback (1b):** redeploy the previous revision. The columns can stay.
+
 ---
 
 ## 4. Logs & diagnosis
