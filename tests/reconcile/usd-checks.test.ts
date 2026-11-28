@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
+import { dec } from "../helpers/fixtures";
 import { makeValidatedInvoice, setupSale } from "../helpers/invoice-flow";
 import { usdFlow } from "../helpers/reconcile-flow";
 import { registerPayment } from "@/modules/invoices/service";
@@ -106,6 +107,24 @@ describe("USD checks", () => {
     expect(r["usd-rate-missing"]!.failures).toEqual([
       expect.objectContaining({ table: "CreditEntry", id: entry.id }),
     ]);
+  });
+
+  it("a bank rate on file does not count as a USD rate in force", async () => {
+    await prisma.exchangeRate.deleteMany();
+    const setup = await setupSale();
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 100 }]);
+    await registerPayment({
+      customerId: setup.customerId,
+      accountId: setup.accountId,
+      allocations: [{ invoiceId: invoice.id, amount: "100" }],
+    });
+    // Written unmeasured; a bank rate backdated before them is still no measuring rate.
+    await prisma.exchangeRate.create({
+      data: { currency: "USD", type: "BANK", effectiveFrom: new Date(Date.now() - 86_400_000), rateToBase: dec(12) },
+    });
+    const r = await results();
+    expect(r["usd-measure"]!.failures).toEqual([]);
+    expect(r["usd-rate-missing"]!.failures).toEqual([]);
   });
 
   it("rows written with no USD rate on file pass", async () => {

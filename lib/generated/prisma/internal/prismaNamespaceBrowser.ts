@@ -779,6 +779,7 @@ export type LandedCostPaymentScalarFieldEnum = (typeof LandedCostPaymentScalarFi
 export const ExchangeRateScalarFieldEnum = {
   id: 'id',
   currency: 'currency',
+  type: 'type',
   effectiveFrom: 'effectiveFrom',
   rateToBase: 'rateToBase',
   note: 'note',

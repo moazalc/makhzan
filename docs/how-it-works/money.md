@@ -30,6 +30,14 @@ recalculated.
   dated an earlier day takes the **last rate of that day**.
 - If there is no rate at all by then, the app refuses to save the document
   rather than guess.
+- **Two kinds of rate, cash (كاش) and bank (مصرف).** Every rate has a type.
+  Every rate entered so far is a cash rate, and the cash rate is the only one
+  the app reads today: document rates, the dollar rate, and every USD
+  measurement. A bank rate never feeds a measurement. Only USD has bank rates,
+  and there is no screen to enter them yet. Selling at the bank rate when a
+  customer pays by transfer comes in Phase 1c of the books work
+  (`docs/superpowers/specs/2026-11-17-books-usd-double-entry-design.md`,
+  "Two rates"). A correction keeps the type of the rate it replaces.
 
 ## Rule 1b: a typo is corrected, not overwritten
 

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
 import { dec } from "../helpers/fixtures";
-import { rateMoment, rateRowOn, usdRateFor } from "@/lib/fx";
+import { rateMoment, rateOn, rateRowOn, usdRateFor } from "@/lib/fx";
 import { usdRateAt } from "@/lib/measure";
 
 // ---------------------------------------------------------------------------
@@ -90,5 +90,39 @@ describe("usdRateAt", () => {
         (await rateRowOn("USD", m))?.rate.toString(),
       );
     }
+  });
+});
+
+// Two rates: CASH (كاش) and BANK (مصرف). Measurement reads CASH only — a newer
+// BANK rate must never become "the rate in force".
+describe("bank rates never feed measurement", () => {
+  beforeEach(async () => {
+    await prisma.exchangeRate.deleteMany();
+    await prisma.exchangeRate.create({
+      data: { currency: "USD", effectiveFrom: new Date(Date.now() - 3_600_000), rateToBase: dec(10) },
+    });
+    await prisma.exchangeRate.create({
+      data: {
+        currency: "USD",
+        type: "BANK",
+        effectiveFrom: new Date(Date.now() - 600_000),
+        rateToBase: dec(12),
+      },
+    });
+  });
+
+  it("rateRowOn and rateOn skip a newer bank rate", async () => {
+    expect((await rateRowOn("USD", new Date()))?.rate.toString()).toBe("10");
+    expect((await rateOn("USD", new Date())).toString()).toBe("10");
+  });
+
+  it("usdRateFor measures at the cash rate", async () => {
+    expect((await usdRateFor("LYD", dec(1), new Date()))?.toString()).toBe("10");
+  });
+
+  it("a bank rate alone is no rate at all", async () => {
+    await prisma.exchangeRate.deleteMany({ where: { type: "CASH" } });
+    expect(await rateRowOn("USD", new Date())).toBeNull();
+    expect(await usdRateFor("LYD", dec(1), new Date())).toBeNull();
   });
 });

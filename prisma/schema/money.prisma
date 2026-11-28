@@ -23,6 +23,16 @@ enum Currency {
   AED
 }
 
+// Libya quotes two dinar rates for the dollar: CASH (كاش) and BANK (مصرف).
+// Both are typed in by hand. The rate a customer is charged follows how they
+// pay (cash → CASH, transfer → BANK); every measurement (cost, profit, every
+// *Usd column) uses CASH only. Only USD has BANK rates. Rows written before
+// 2026-11-28 are all CASH.
+enum RateType {
+  CASH
+  BANK
+}
+
 // Manually maintained rates — there is no market feed and there will not be
 // one; an import business agrees a rate with an exchange house, it does not
 // read one off a screen. The street rate can move within a day, so a rate takes
@@ -36,6 +46,7 @@ enum Currency {
 model ExchangeRate {
   id            String   @id @default(cuid())
   currency      Currency
+  type          RateType @default(CASH) // a correction keeps the type of the row it replaces
   effectiveFrom DateTime // the moment it takes effect; old day-only rates sit at UTC midnight
   rateToBase    Decimal  @db.Decimal(18, 6) // 1 unit of `currency` = N base
   note          String? // the reason, on a correction
@@ -52,5 +63,5 @@ model ExchangeRate {
   invoices         Invoice[] @relation("InvoiceRate")
   invoicesMeasured Invoice[] @relation("InvoiceUsdRate")
 
-  @@index([currency, effectiveFrom])
+  @@index([currency, type, effectiveFrom])
 }

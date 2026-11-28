@@ -208,6 +208,14 @@ export const Currency = {
 export type Currency = (typeof Currency)[keyof typeof Currency]
 
 
+export const RateType = {
+  CASH: 'CASH',
+  BANK: 'BANK'
+} as const
+
+export type RateType = (typeof RateType)[keyof typeof RateType]
+
+
 export const ProductStatus = {
   ACTIVE: 'ACTIVE',
   ARCHIVED: 'ARCHIVED'

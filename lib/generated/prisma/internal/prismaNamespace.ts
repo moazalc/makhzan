@@ -5074,6 +5074,7 @@ export type LandedCostPaymentScalarFieldEnum = (typeof LandedCostPaymentScalarFi
 export const ExchangeRateScalarFieldEnum = {
   id: 'id',
   currency: 'currency',
+  type: 'type',
   effectiveFrom: 'effectiveFrom',
   rateToBase: 'rateToBase',
   note: 'note',
@@ -5823,6 +5824,20 @@ export type EnumLandedCostStatusFieldRefInput<$PrismaModel> = FieldRefInputType<
  * Reference to a field of type 'LandedCostStatus[]'
  */
 export type ListEnumLandedCostStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'LandedCostStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'RateType'
+ */
+export type EnumRateTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RateType'>
+    
+
+
+/**
+ * Reference to a field of type 'RateType[]'
+ */
+export type ListEnumRateTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RateType[]'>
     
 
 

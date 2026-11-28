@@ -140,6 +140,35 @@ describe("USD backfill", () => {
     expect(after.amountDeltaUsd?.toFixed(2)).toBe("100.00");
   });
 
+  it("ignores bank rates: rows measure at the cash rate", async () => {
+    await prisma.exchangeRate.create({
+      data: { currency: "USD", effectiveFrom: new Date(Date.now() - 3_600_000), rateToBase: dec(10) },
+    });
+    const acc = await createAccount({
+      name: "دينار",
+      type: "CASH",
+      currency: "LYD",
+      isDefault: false,
+      openingBalance: "1200",
+    });
+    const row = await prisma.accountTransaction.findFirstOrThrow({ where: { accountId: acc.id } });
+    // A bank rate effective a minute before the movement: newer, but never a measuring rate.
+    await prisma.exchangeRate.create({
+      data: {
+        currency: "USD",
+        type: "BANK",
+        effectiveFrom: new Date(row.createdAt.getTime() - 60_000),
+        rateToBase: dec(12),
+      },
+    });
+    await wipeUsd();
+
+    expect((await backfillUsd(prisma, { apply: true })).applied).toBe(true);
+    const after = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: row.id } });
+    expect(after.usdRate?.toString()).toBe("10");
+    expect(after.amountDeltaUsd?.toFixed(2)).toBe("120.00");
+  });
+
   it("reads expense payment rates back from the description", async () => {
     const usd = await createAccount({ name: "USD", type: "CURRENT", currency: "USD", isDefault: false });
     const lyd = await createAccount({

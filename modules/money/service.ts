@@ -132,7 +132,7 @@ export async function getLatestRates(): Promise<LatestRate[]> {
   const rows = await Promise.all(
     foreign.map(async (currency) => {
       const row = await prisma.exchangeRate.findFirst({
-        where: { currency, effectiveFrom: { lte: new Date() }, correctedBy: { is: null } },
+        where: { currency, type: "CASH", effectiveFrom: { lte: new Date() }, correctedBy: { is: null } },
         orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
         select: SELECT,
       });
@@ -220,6 +220,7 @@ async function rateOrThrow(db: Db, id: string) {
     select: {
       id: true,
       currency: true,
+      type: true,
       effectiveFrom: true,
       rateToBase: true,
       correctedBy: { select: { id: true } },
@@ -412,6 +413,7 @@ const correctExchangeRateCmd = command({
     const row = await ctx.tx.exchangeRate.create({
       data: {
         currency: wrong.currency,
+        type: wrong.type,
         effectiveFrom: wrong.effectiveFrom,
         rateToBase: rate,
         note: input.note,

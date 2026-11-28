@@ -13,6 +13,7 @@ import {
 } from "@/modules/invoices/service";
 import {
   correctExchangeRate,
+  getLatestRates,
   getRateUsage,
   recordExchangeRate,
 } from "@/modules/money/service";
@@ -254,5 +255,36 @@ describe("correcting a rate", () => {
     await expect(
       correctExchangeRate({ id: wrong.id, rateToBase: "7.3", note: "Again" }),
     ).rejects.toMatchObject({ code: "ALREADY_CORRECTED" });
+  });
+});
+
+describe("two rates: cash and bank", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await prisma.exchangeRate.deleteMany();
+    await asSuperAdmin();
+  });
+
+  it("a correction keeps the type of the row it replaces", async () => {
+    const wrong = await prisma.exchangeRate.create({
+      data: { currency: "USD", type: "BANK", effectiveFrom: minutesAgo(30), rateToBase: dec("80") },
+    });
+    const result = await correctExchangeRate({ id: wrong.id, rateToBase: "8", note: "Typo" });
+    const fixed = await prisma.exchangeRate.findUniqueOrThrow({ where: { id: result.id } });
+    expect(fixed.type).toBe("BANK");
+  });
+
+  it("the rates page's current rate is the cash rate, not a newer bank rate", async () => {
+    await putRate("USD", minutesAgo(60), "7");
+    await prisma.exchangeRate.create({
+      data: { currency: "USD", type: "BANK", effectiveFrom: minutesAgo(10), rateToBase: dec("7.5") },
+    });
+    const usd = (await getLatestRates()).find((r) => r.currency === "USD")!;
+    expect(usd.rate?.rateToBase).toBe("7");
+  });
+
+  it("a recorded rate is a cash rate", async () => {
+    const row = await recordExchangeRate({ currency: "USD", rateToBase: "7" });
+    expect(row.type).toBe("CASH");
   });
 });

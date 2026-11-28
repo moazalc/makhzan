@@ -228,12 +228,13 @@ function measureSql(): string {
 }
 
 /**
- * An uncorrected USD rate was in force when a row dated `date` and written at
+ * An uncorrected USD cash rate was in force when a row dated `date` and written at
  * `t."createdAt"` read its rate — `rateMoment(date, createdAt)`, in SQL.
  */
 const rateWasInForce = (date: string) => `EXISTS (
   SELECT 1 FROM "ExchangeRate" r
   WHERE r."currency" = 'USD'
+    AND r."type" = 'CASH'
     AND NOT EXISTS (SELECT 1 FROM "ExchangeRate" c WHERE c."correctsId" = r."id")
     AND r."effectiveFrom" <= LEAST(
       t."createdAt",

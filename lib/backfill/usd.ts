@@ -70,7 +70,7 @@ async function fill<T>(
 
 async function fillAll(tx: Tx): Promise<Omit<UsdBackfillReport, "applied" | "checks">> {
   const rates: UsdRateRow[] = await tx.exchangeRate.findMany({
-    where: { currency: MEASURE_CURRENCY, correctedBy: { is: null } },
+    where: { currency: MEASURE_CURRENCY, type: "CASH", correctedBy: { is: null } },
     select: { effectiveFrom: true, createdAt: true, rateToBase: true },
   });
   /** The rate a row in `currency`, dated `date` and written at `createdAt`, measures at. */

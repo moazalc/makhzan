@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { Prisma } from "@/lib/generated/prisma/client";
-import type { Currency } from "@/lib/generated/prisma/enums";
+import type { Currency, RateType } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { CURRENCY_CODES } from "@/lib/currencies";
 import { decimalToString } from "@/lib/format";
@@ -82,11 +82,15 @@ export type RateRow = { id: string | null; rate: Prisma.Decimal };
  * The rate row in force for `currency` at `date` (see `rateMoment`), skipping
  * any row that has been corrected — or null when there is none. The base
  * currency answers 1 with no row.
+ *
+ * `type` defaults to CASH: every measurement reads cash rates only, and a bank
+ * rate (مصرف) is read only where a customer pays by transfer.
  */
 export async function rateRowOn(
   currency: Currency,
   date: Date,
   db: Db = prisma,
+  type: RateType = "CASH",
 ): Promise<RateRow | null> {
   const base = await getBaseCurrency();
   if (currency === base) return { id: null, rate: ONE };
@@ -94,6 +98,7 @@ export async function rateRowOn(
   const row = await db.exchangeRate.findFirst({
     where: {
       currency,
+      type,
       effectiveFrom: { lte: rateMoment(date) },
       correctedBy: { is: null },
     },
