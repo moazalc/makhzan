@@ -142,6 +142,22 @@ describe("commitImport", () => {
   });
 });
 
+describe("commitImport — typed costs in USD", () => {
+  it("records every distinct typed cost on its own product", async () => {
+    await prisma.exchangeRate.create({
+      data: { currency: "USD", effectiveFrom: new Date("2020-01-01T00:00:00.000Z"), rateToBase: new Prisma.Decimal("9") },
+    });
+    await planAndCommit(["label", "costPriceBase"], [["أ", "90"], ["ب", "45"], ["ج", "90"], ["د", ""]]);
+
+    const usd = async (label: string) =>
+      (await prisma.product.findFirstOrThrow({ where: { label } })).costPriceUsd?.toString() ?? null;
+    expect(await usd("أ")).toBe("10");
+    expect(await usd("ب")).toBe("5");
+    expect(await usd("ج")).toBe("10");
+    expect(await usd("د")).toBeNull();
+  });
+});
+
 describe("commitImport — opening stock (D56)", () => {
   it("writes no stock rows when no quantity column was mapped", async () => {
     await planAndCommit(["label"], [["فلتر"]]);

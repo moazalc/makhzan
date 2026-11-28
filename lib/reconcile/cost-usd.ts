@@ -150,7 +150,11 @@ export async function loadReceiptInvoiceRates(db: ReconcileDb): Promise<ReceiptI
     SELECT lc."invoiceId", l."amountUsd"::text AS "amountUsd"
     FROM "LandedCostLine" l JOIN "LandedCost" lc ON lc."id" = l."landedCostId"`;
   const landedOf = new Map<string, (D | null)[]>();
-  for (const l of landed) landedOf.set(l.invoiceId, [...(landedOf.get(l.invoiceId) ?? []), dec(l.amountUsd)]);
+  for (const l of landed) {
+    const list = landedOf.get(l.invoiceId) ?? [];
+    list.push(dec(l.amountUsd));
+    landedOf.set(l.invoiceId, list);
+  }
   return receipts.map((r) => {
     const invoiceExchangeRate = dec(r.invoiceExchangeRate);
     return {

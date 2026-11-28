@@ -24,8 +24,8 @@ export async function recordHandCost(
 
 /**
  * The same, for many products at once (the import): one rate lookup, one
- * createMany, and one updateMany per distinct USD cost — a constant number of
- * statements for the usual file, not one round trip per row.
+ * createMany and one UPDATE … FROM unnest — a constant number of statements,
+ * not one round trip per row.
  */
 export async function recordHandCosts(
   tx: Prisma.TransactionClient,
@@ -43,14 +43,9 @@ export async function recordHandCosts(
   }));
   await tx.productCostChange.createMany({ data: rows.map((r) => ({ ...r, source, userId })) });
 
-  const byCost = new Map<string, { costUsd: Prisma.Decimal | null; ids: string[] }>();
-  for (const r of rows) {
-    const key = r.costUsd?.toString() ?? "";
-    const group = byCost.get(key) ?? { costUsd: r.costUsd, ids: [] };
-    group.ids.push(r.productId);
-    byCost.set(key, group);
-  }
-  for (const { costUsd, ids } of byCost.values()) {
-    await tx.product.updateMany({ where: { id: { in: ids } }, data: { costPriceUsd: costUsd } });
-  }
+  // One statement whatever the number of distinct costs.
+  await tx.$executeRaw`
+    UPDATE "Product" p SET "costPriceUsd" = v."cost"
+    FROM unnest(${rows.map((r) => r.productId)}::text[], ${rows.map((r) => r.costUsd?.toFixed(6) ?? null)}::numeric[]) AS v("id", "cost")
+    WHERE p."id" = v."id"`;
 }

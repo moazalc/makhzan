@@ -9,10 +9,12 @@ import { productInputSchema } from "@/modules/products/schema";
 import { receiveStock } from "@/modules/warehouses/service";
 import {
   confirmOrder,
+  createCreditNote,
   createInvoiceFromPO,
   createPurchaseOrder,
   deliverInvoice,
   receivePurchaseOrder,
+  validateCreditNote,
   validateVendorInvoice,
 } from "@/modules/invoices/service";
 import { correctExchangeRate, recordExchangeRate } from "@/modules/money/service";
@@ -79,6 +81,17 @@ async function buy(s: Setup, quantity: string, unitPrice: string) {
     orderId: order.id,
     lines: [{ productId: s.productId, warehouseId: s.warehouseId, quantity }],
   });
+}
+
+/** A purchase return: a credit note on the vendor bill that sends stock back out. */
+async function returnToVendor(s: Setup, billId: string, quantity: string) {
+  const line = await prisma.invoiceLine.findFirstOrThrow({ where: { invoiceId: billId } });
+  const note = await createCreditNote({
+    invoiceId: billId,
+    returnToStock: true,
+    lines: [{ invoiceLineId: line.id, quantity, warehouseId: s.warehouseId }],
+  });
+  await validateCreditNote(note.id, { returnToStock: true, warehouseId: s.warehouseId });
 }
 
 async function sell(s: Setup, quantity: number) {
@@ -236,6 +249,24 @@ describe("usd-cost", () => {
 
   it("the full USD flow, credit note and all, passes", async () => {
     await usdFlow();
+    expect(await usdCost()).toEqual([]);
+  });
+
+  it("a purchase return between two receipts keeps live equal to the replay", async () => {
+    const s = await setup();
+    const first = await buy(s, "10", "180");
+    const bill = await prisma.invoice.findFirstOrThrow({ where: { direction: "PURCHASE" }, orderBy: { createdAt: "asc" } });
+    expect(first).toBeTruthy();
+    await returnToVendor(s, bill.id, "4");
+    await buy(s, "6", "270");
+    expect(await usdCost()).toEqual([]);
+  });
+
+  it("stock that falls to zero and is received again passes", async () => {
+    const s = await setup();
+    await buy(s, "5", "180");
+    await sell(s, 5);
+    await buy(s, "3", "270");
     expect(await usdCost()).toEqual([]);
   });
 });

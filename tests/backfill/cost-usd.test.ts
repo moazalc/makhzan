@@ -161,6 +161,18 @@ describe("USD cost backfill", () => {
     expect((await prisma.product.findUniqueOrThrow({ where: { id: s.productId } })).costPriceUsd).toBeNull();
   });
 
+  it("refuses when a stock level has drifted from its movements", async () => {
+    const s = await costFlow();
+    await prisma.$executeRaw`UPDATE "StockLevel" SET "quantity" = "quantity" + 1 WHERE "productId" = ${s.productId}`;
+    await prisma.$executeRaw`UPDATE "Product" SET "costPriceUsd" = NULL WHERE id = ${s.productId}`;
+
+    const report = await backfillCostUsd(prisma, { apply: true });
+    expect(report.refused).toBe(true);
+    expect(report.applied).toBe(false);
+    expect(report.checks.find((c) => c.key === "stock-level")!.ok).toBe(false);
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: s.productId } })).costPriceUsd).toBeNull();
+  });
+
   it("lists products more than 10% apart, without blocking", async () => {
     const s = await costFlow();
     // The typed product costs 90 LYD = 10 USD; today's 9 puts it back at 90.

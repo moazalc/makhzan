@@ -55,7 +55,7 @@ const creditBalance: Check = {
     ORDER BY p."name", b."currency", b."direction"`,
 };
 
-const stockLevel: Check = {
+export const stockLevel: Check = {
   key: "stock-level",
   title: "Stock levels equal their movements",
   // FULL JOIN so both directions show: a level its movements don't explain, and

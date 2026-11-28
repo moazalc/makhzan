@@ -1,6 +1,6 @@
 import { Prisma, type PrismaClient } from "@/lib/generated/prisma/client";
 import { handCostUsd } from "@/lib/cost-usd";
-import { COST_CHECKS, USD_CHECKS } from "@/lib/reconcile/checks";
+import { COST_CHECKS, stockLevel, USD_CHECKS } from "@/lib/reconcile/checks";
 import { expectedCostUsd, loadReceiptInvoiceRates } from "@/lib/reconcile/cost-usd";
 import { runChecks } from "@/lib/reconcile/run";
 import type { CheckResult } from "@/lib/reconcile/types";
@@ -41,7 +41,7 @@ export type CostBackfillReport = {
   /** Receipts whose own exchangeRate is not their invoice's: rates left unset, costed from the invoice. */
   receiptRatesSkipped: ReceiptRatesSkipped[];
   applied: boolean;
-  /** The 1a USD checks failed going in: nothing was written. */
+  /** A 1a USD check or stock-level failed going in: nothing was written. */
   refused: boolean;
   /** Per "Table.column". */
   columns: Record<string, ColumnReport>;
@@ -197,13 +197,14 @@ async function reviewList(tx: Tx, rate: D | null): Promise<ReviewRow[]> {
 /**
  * Fill every unset USD cost column from the replay, then run the usd-cost check
  * on the result inside the same transaction. Commits only when `apply` is set
- * AND the 1a checks passed going in AND every check passes coming out.
+ * AND the 1a and stock-level checks passed going in AND every check passes coming out.
  */
 export async function backfillCostUsd(db: PrismaClient, opts: { apply: boolean }): Promise<CostBackfillReport> {
   try {
     return await db.$transaction(
       async (tx) => {
-        const gate = await runChecks(tx, USD_CHECKS);
+        // stock-level too: the replay's on-hand is the movement sum, the live write reads StockLevel.
+        const gate = await runChecks(tx, [...USD_CHECKS, stockLevel]);
         if (!gate.every((c) => c.ok)) {
           throw new Rollback({ applied: false, refused: true, receiptRatesSkipped: [], columns: {}, backfillHandRows: 0, checks: gate, review: [] });
         }
