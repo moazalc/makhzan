@@ -15,6 +15,7 @@ import {
   receivePurchaseOrder,
   validateVendorInvoice,
 } from "@/modules/invoices/service";
+import { correctExchangeRate, recordExchangeRate } from "@/modules/money/service";
 import { runChecks } from "@/lib/reconcile/run";
 import { COST_CHECKS } from "@/lib/reconcile/checks";
 
@@ -88,12 +89,15 @@ async function sell(s: Setup, quantity: number) {
   });
 }
 
+let cashRateId: string;
+
 beforeEach(async () => {
   await resetDb();
   await asSuperAdmin();
-  await prisma.exchangeRate.create({
+  const cash = await prisma.exchangeRate.create({
     data: { currency: "USD", effectiveFrom: new Date("2020-01-01T00:00:00.000Z"), rateToBase: dec("9") },
   });
+  cashRateId = cash.id;
 });
 
 describe("usd-cost", () => {
@@ -156,12 +160,13 @@ describe("usd-cost", () => {
     const wrong = await prisma.exchangeRate.create({
       data: { currency: "USD", type: "CASH", effectiveFrom: new Date("2022-01-01T00:00:00.000Z"), rateToBase: dec("70") },
     });
-    await prisma.exchangeRate.create({
+    // A correction takes the corrected row's moment (correctExchangeRate).
+    const right = await prisma.exchangeRate.create({
       data: {
         currency: "USD",
         type: "CASH",
-        effectiveFrom: new Date("2019-01-01T00:00:00.000Z"),
-        rateToBase: dec("6"),
+        effectiveFrom: wrong.effectiveFrom,
+        rateToBase: dec("7"),
         correctsId: wrong.id,
       },
     });
@@ -176,11 +181,57 @@ describe("usd-cost", () => {
     expect(move.unitCostUsd!.equals(dec(10))).toBe(true);
     expect(await usdCost()).toEqual([]);
 
+    // Correcting the rate it was measured at, afterwards, changes nothing: the
+    // movement is judged by the rates that existed when it was written.
+    await correctExchangeRate({ id: right.id, rateToBase: "8", note: "Typo" });
+    expect(await usdCost()).toEqual([]);
+
     // Stored at the bank rate instead, the check still expects the cash one.
     await prisma.$executeRaw`UPDATE "StockMovement" SET "unitCostUsd" = 9.333333 WHERE id = ${move.id}`;
     expect(await usdCost()).toEqual([
       { table: "StockMovement", id: move.id, column: "unitCostUsd", stored: "9.333333", expected: "10.000000" },
     ]);
+  });
+
+  it("a rate correction after a receipt does not fail usd-cost", async () => {
+    // Received at the invoice's usdRate 9 (180 LYD = 20 USD). Correcting that
+    // rate re-measures the invoice, but the receipt keeps what it saw.
+    const s = await setup();
+    const receipt = await buy(s, "5", "180");
+    await correctExchangeRate({ id: cashRateId, rateToBase: "10", note: "Typo" });
+    const bill = await prisma.invoice.findFirstOrThrow({ where: { direction: "PURCHASE" } });
+    expect(bill.usdRate!.equals(dec(10))).toBe(true);
+    const line = await prisma.receiptLine.findFirstOrThrow({ where: { receiptId: receipt.id } });
+    expect(line.unitCostUsd!.equals(dec(20))).toBe(true);
+
+    expect(await usdCost()).toEqual([]);
+  });
+
+  it("a back-dated rate entered after a manual stock-in does not fail usd-cost", async () => {
+    // Measured at 9 (90 LYD = 10 USD). A missed day entered afterwards starts
+    // at that day's beginning — before the movement — but did not exist then.
+    const s = await setup();
+    const move = await receiveStock({
+      productId: s.productId,
+      warehouseId: s.warehouseId,
+      quantity: "2",
+      initial: false,
+      unitCost: "90",
+    });
+    expect(move.unitCostUsd!.equals(dec(10))).toBe(true);
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    await recordExchangeRate({ currency: "USD", effectiveFrom: yesterday, rateToBase: "10" });
+    const backdated = await prisma.exchangeRate.findFirstOrThrow({ where: { rateToBase: dec(10) } });
+    expect(backdated.effectiveFrom.getTime()).toBeLessThan(move.createdAt.getTime());
+
+    expect(await usdCost()).toEqual([]);
+  });
+
+  it("a receipt from before 1b (no frozen usdRate) is costed from its invoice", async () => {
+    const s = await setup();
+    const receipt = await buy(s, "5", "180");
+    await prisma.$executeRaw`UPDATE "Receipt" SET "usdRate" = NULL, "landedRateUsd" = NULL WHERE id = ${receipt.id}`;
+    expect(await usdCost()).toEqual([]);
   });
 
   it("the full USD flow, credit note and all, passes", async () => {

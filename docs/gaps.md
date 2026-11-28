@@ -404,3 +404,25 @@ harder does not answer it.
 **To close.** Show an Arabic-speaking user a handful of dates spanning a few
 months and ask. Because no Hijri value is ever persisted, changing the constant
 re-renders history and migrates nothing — the whole reason it is one constant.
+
+---
+
+## `usd-cost` orders overlapping transactions by timestamp
+
+**What.** The `usd-cost` reconcile check (`lib/reconcile/cost-usd.ts`) replays
+each product's events in `createdAt` / `validatedAt` order. Two transactions
+that overlap in time are replayed in that order, which need not match what
+each one read. For example, a delivery commits while a receipt is still in
+flight: the delivery read the old average, but its movement is stamped after
+the receipt's. When that happens the check reports a `usd-cost` failure on
+live writes that were correct.
+
+**How we found it.** Review of books Phase 1b, Task 5 (2026-11-28).
+
+**Why it's still open.** It needs two stock writes on the same product within
+milliseconds of each other, which is rare for this business. The cure costs
+more than the gap.
+
+**To close.** Record a commit order the replay can trust, such as a sequence
+taken under the product row lock. Or have the check retry and whitelist a
+failure whose events sit within one transaction's span.
