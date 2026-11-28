@@ -3,6 +3,8 @@ import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
 import { dec } from "../helpers/fixtures";
 import { fullFlow } from "../helpers/reconcile-flow";
+import { makeThirdParty, makeWarehouse } from "../helpers/fixtures";
+import { confirmOrder, createInvoiceFromPO, createPurchaseOrder, receivePurchaseOrder, validateVendorInvoice } from "@/modules/invoices/service";
 import { createProduct } from "@/modules/products/service";
 import { productInputSchema } from "@/modules/products/schema";
 import { receiveStock } from "@/modules/warehouses/service";
@@ -69,7 +71,7 @@ function productInput(costPriceBase: string) {
   });
 }
 
-/** The full purchase and sale flow, plus a typed-cost product that is never received. */
+/** The full purchase and sale flow, plus a typed-cost product never received on a purchase receipt. */
 async function costFlow() {
   const setup = await fullFlow();
   const typed = await createProduct(productInput("90"));
@@ -171,5 +173,42 @@ describe("USD cost backfill", () => {
     const row = report.review.find((r) => r.productId === s.typedId)!;
     expect(row).toMatchObject({ costPriceBase: "108.00", costPriceUsd: "10.000000", cashRate: "9.000000", asLyd: "90.00", diffPct: "16.67" });
     expect(report.review.find((r) => r.productId === s.productId)).toBeUndefined();
+  });
+
+  it("leaves a legacy receipt's rates alone when its exchangeRate is not the invoice's", async () => {
+    // A USD purchase at 9: 20 USD a unit. Receipts from before the money_costing
+    // migration store exchangeRate 1 (the column default), never the invoice's.
+    const [vendor, warehouse, product] = await Promise.all([
+      makeThirdParty(),
+      makeWarehouse(),
+      createProduct(productInput("")),
+    ]);
+    const order = await createPurchaseOrder({
+      customerId: vendor.id,
+      currency: "USD",
+      discountPct: "0",
+      lines: [{ productId: product.id, description: "Filter", quantity: "5", unitPrice: "20", discountPct: "0", taxRate: "0" }],
+    });
+    await confirmOrder(order.id);
+    const bill = await createInvoiceFromPO(order.id);
+    await validateVendorInvoice(bill.id, "V-LEG");
+    const receipt = await receivePurchaseOrder({
+      orderId: order.id,
+      lines: [{ productId: product.id, warehouseId: warehouse.id, quantity: "5" }],
+    });
+    await wipeCost();
+    await prisma.$executeRaw`UPDATE "Receipt" SET "exchangeRate" = 1 WHERE id = ${receipt.id}`;
+
+    const report = await backfillCostUsd(prisma, { apply: true });
+    expect(report.applied).toBe(true);
+    expect(report.checks.every((c) => c.ok)).toBe(true);
+    const after = await prisma.receipt.findUniqueOrThrow({ where: { id: receipt.id } });
+    expect(after.usdRate).toBeNull();
+    expect(after.exchangeRate.toString()).toBe("1");
+    const line = await prisma.receiptLine.findFirstOrThrow({ where: { receiptId: receipt.id } });
+    expect(line.unitCostUsd!.equals(dec(20))).toBe(true);
+    expect(report.receiptRatesSkipped).toEqual([
+      { id: receipt.id, ref: receipt.ref, receiptRate: "1.000000", invoiceRate: "9.000000" },
+    ]);
   });
 });

@@ -113,6 +113,64 @@ export function receiptRatesFromInvoice(
   };
 }
 
+/** A receipt next to what its vendor invoice implies, for the backfill of its frozen rates. */
+export type ReceiptInvoiceRates = {
+  id: string;
+  ref: string;
+  /** Receipt.exchangeRate: 1 on receipts from before it was backfilled. */
+  receiptExchangeRate: D;
+  usdRate: D | null;
+  landedRateUsd: D | null;
+  /** null = no vendor invoice. */
+  fromInvoice: ReceiptRates | null;
+  invoiceExchangeRate: D | null;
+};
+
+/** Every receipt with the rates its invoice implies (receiptRatesFromInvoice). */
+export async function loadReceiptInvoiceRates(db: ReconcileDb): Promise<ReceiptInvoiceRates[]> {
+  const receipts = await db.$queryRaw<
+    {
+      id: string;
+      ref: string;
+      exchangeRate: string;
+      usdRate: string | null;
+      landedRateUsd: string | null;
+      invoiceId: string | null;
+      invoiceExchangeRate: string | null;
+      invoiceUsdRate: string | null;
+      subtotalUsd: string | null;
+    }[]
+  >`
+    SELECT r."id", r."ref", r."exchangeRate"::text AS "exchangeRate", r."usdRate"::text AS "usdRate",
+           r."landedRateUsd"::text AS "landedRateUsd", i."id" AS "invoiceId",
+           i."exchangeRate"::text AS "invoiceExchangeRate", i."usdRate"::text AS "invoiceUsdRate",
+           i."subtotalUsd"::text AS "subtotalUsd"
+    FROM "Receipt" r LEFT JOIN "Invoice" i ON i."orderId" = r."orderId"`;
+  const landed = await db.$queryRaw<{ invoiceId: string; amountUsd: string | null }[]>`
+    SELECT lc."invoiceId", l."amountUsd"::text AS "amountUsd"
+    FROM "LandedCostLine" l JOIN "LandedCost" lc ON lc."id" = l."landedCostId"`;
+  const landedOf = new Map<string, (D | null)[]>();
+  for (const l of landed) landedOf.set(l.invoiceId, [...(landedOf.get(l.invoiceId) ?? []), dec(l.amountUsd)]);
+  return receipts.map((r) => {
+    const invoiceExchangeRate = dec(r.invoiceExchangeRate);
+    return {
+      id: r.id,
+      ref: r.ref,
+      receiptExchangeRate: new Prisma.Decimal(r.exchangeRate),
+      usdRate: dec(r.usdRate),
+      landedRateUsd: dec(r.landedRateUsd),
+      invoiceExchangeRate,
+      fromInvoice:
+        r.invoiceId == null
+          ? null
+          : receiptRatesFromInvoice(
+              { exchangeRate: invoiceExchangeRate ?? new Prisma.Decimal(0), usdRate: dec(r.invoiceUsdRate), subtotalUsd: dec(r.subtotalUsd) },
+              landedOf.get(r.invoiceId) ?? [],
+            ),
+    };
+  });
+}
+
 /** The rows one load reads; the comparison reuses them. */
 type Loaded = {
   events: Map<string, CostEvent[]>;

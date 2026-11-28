@@ -31,7 +31,16 @@ async function main() {
     const report = await backfillCostUsd(prisma, { apply });
 
     if (report.refused) console.log("REFUSED: the 1a USD checks fail. Nothing was written.");
-    console.table(Object.entries(report.columns).map(([column, c]) => ({ column, ...c })));
+    console.table(
+      Object.entries(report.columns).map(([column, c]) => ({
+        column: column === "Product.costPriceUsd" ? `${column} (includes BACKFILL hand rows)` : column,
+        ...c,
+      })),
+    );
+    if (report.receiptRatesSkipped.length > 0) {
+      console.log("Receipts whose exchangeRate is not their invoice's (rates left unset, costed from the invoice):");
+      console.table(report.receiptRatesSkipped);
+    }
     console.log(`BACKFILL hand rows written: ${report.backfillHandRows}`);
     for (const r of report.checks) {
       console.log(r.ok ? `PASS ${r.key}` : `FAIL ${r.key} (${r.failures.length})  ${r.title}`);

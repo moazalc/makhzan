@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/lib/generated/prisma/client";
 import { handCostUsd } from "@/lib/cost-usd";
 import { COST_CHECKS, USD_CHECKS } from "@/lib/reconcile/checks";
-import { expectedCostUsd, receiptRatesFromInvoice } from "@/lib/reconcile/cost-usd";
+import { expectedCostUsd, loadReceiptInvoiceRates } from "@/lib/reconcile/cost-usd";
 import { runChecks } from "@/lib/reconcile/run";
 import type { CheckResult } from "@/lib/reconcile/types";
 
@@ -35,7 +35,11 @@ export type ReviewRow = {
   diffPct: string;
 };
 
+export type ReceiptRatesSkipped = { id: string; ref: string; receiptRate: string; invoiceRate: string };
+
 export type CostBackfillReport = {
+  /** Receipts whose own exchangeRate is not their invoice's: rates left unset, costed from the invoice. */
+  receiptRatesSkipped: ReceiptRatesSkipped[];
   applied: boolean;
   /** The 1a USD checks failed going in: nothing was written. */
   refused: boolean;
@@ -53,7 +57,6 @@ class Rollback extends Error {
   }
 }
 
-const dec = (s: string | null): D | null => (s == null ? null : new Prisma.Decimal(s));
 const CHUNK = 5000;
 const REVIEW_THRESHOLD_PCT = new Prisma.Decimal(10);
 
@@ -83,63 +86,44 @@ async function setWhereNull(tx: Tx, table: string, column: string, rows: { id: s
 
 /**
  * Receipts from before 1b have no frozen USD rates: give each the values its
- * vendor invoice implies (the same fallback the check uses), so it explains its
- * own USD cost from now on.
+ * vendor invoice implies, so it explains its own USD cost from now on. Only
+ * when the receipt's own exchangeRate is the invoice's: receipts older than
+ * that column store its default (1), and the usd rate only makes sense with
+ * the right exchange rate. Those stay null and are listed; the check's invoice
+ * fallback already has the correct factor. Receipt.exchangeRate is never
+ * rewritten.
  */
-async function fillReceiptRates(tx: Tx): Promise<Record<string, ColumnReport>> {
-  const receipts = await tx.$queryRaw<
-    {
-      id: string;
-      usdRate: string | null;
-      landedRateUsd: string | null;
-      invoiceId: string | null;
-      exchangeRate: string | null;
-      invoiceUsdRate: string | null;
-      subtotalUsd: string | null;
-    }[]
-  >`
-    SELECT r."id", r."usdRate"::text AS "usdRate", r."landedRateUsd"::text AS "landedRateUsd",
-           i."id" AS "invoiceId", i."exchangeRate"::text AS "exchangeRate",
-           i."usdRate"::text AS "invoiceUsdRate", i."subtotalUsd"::text AS "subtotalUsd"
-    FROM "Receipt" r LEFT JOIN "Invoice" i ON i."orderId" = r."orderId"
-    WHERE r."usdRate" IS NULL OR r."landedRateUsd" IS NULL`;
-  const landed = await tx.$queryRaw<{ invoiceId: string; amountUsd: string | null }[]>`
-    SELECT lc."invoiceId", l."amountUsd"::text AS "amountUsd"
-    FROM "LandedCostLine" l JOIN "LandedCost" lc ON lc."id" = l."landedCostId"`;
-  const landedOf = new Map<string, (D | null)[]>();
-  for (const l of landed) landedOf.set(l.invoiceId, [...(landedOf.get(l.invoiceId) ?? []), dec(l.amountUsd)]);
-
+async function fillReceiptRates(
+  tx: Tx,
+): Promise<{ columns: Record<string, ColumnReport>; skipped: ReceiptRatesSkipped[] }> {
   const usdRates: { id: string; value: D }[] = [];
   const landedRates: { id: string; value: D }[] = [];
-  let usdCandidates = 0;
-  let landedCandidates = 0;
-  for (const r of receipts) {
-    const rates =
-      r.invoiceId == null
-        ? null
-        : receiptRatesFromInvoice(
-            {
-              exchangeRate: new Prisma.Decimal(r.exchangeRate ?? 0),
-              usdRate: dec(r.invoiceUsdRate),
-              subtotalUsd: dec(r.subtotalUsd),
-            },
-            landedOf.get(r.invoiceId) ?? [],
-          );
-    if (r.usdRate == null && rates?.usdRate != null) {
-      usdCandidates++;
-      usdRates.push({ id: r.id, value: rates.usdRate });
+  const skipped: ReceiptRatesSkipped[] = [];
+  for (const r of await loadReceiptInvoiceRates(tx)) {
+    if (r.usdRate != null && r.landedRateUsd != null) continue;
+    const rates = r.fromInvoice;
+    if (rates == null) continue;
+    if (!r.receiptExchangeRate.equals(rates.exchangeRate)) {
+      skipped.push({
+        id: r.id,
+        ref: r.ref,
+        receiptRate: r.receiptExchangeRate.toFixed(6),
+        invoiceRate: rates.exchangeRate.toFixed(6),
+      });
+      continue;
     }
-    if (r.landedRateUsd == null && rates?.landedRateUsd != null) {
-      landedCandidates++;
-      landedRates.push({ id: r.id, value: rates.landedRateUsd });
-    }
+    if (r.usdRate == null && rates.usdRate != null) usdRates.push({ id: r.id, value: rates.usdRate });
+    if (r.landedRateUsd == null && rates.landedRateUsd != null) landedRates.push({ id: r.id, value: rates.landedRateUsd });
   }
   return {
-    "Receipt.usdRate": { candidates: usdCandidates, filled: await setWhereNull(tx, "Receipt", "usdRate", usdRates) },
-    "Receipt.landedRateUsd": {
-      candidates: landedCandidates,
-      filled: await setWhereNull(tx, "Receipt", "landedRateUsd", landedRates),
+    columns: {
+      "Receipt.usdRate": { candidates: usdRates.length, filled: await setWhereNull(tx, "Receipt", "usdRate", usdRates) },
+      "Receipt.landedRateUsd": {
+        candidates: landedRates.length,
+        filled: await setWhereNull(tx, "Receipt", "landedRateUsd", landedRates),
+      },
     },
+    skipped,
   };
 }
 
@@ -195,7 +179,7 @@ async function reviewList(tx: Tx, rate: D | null): Promise<ReviewRow[]> {
     const base = new Prisma.Decimal(p.costPriceBase);
     const usd = new Prisma.Decimal(p.costPriceUsd);
     const asLyd = usd.times(rate);
-    const diffPct = asLyd.minus(base).abs().dividedBy(base).times(100).toDecimalPlaces(2);
+    const diffPct = asLyd.minus(base).abs().dividedBy(base).times(100);
     if (diffPct.lessThanOrEqualTo(REVIEW_THRESHOLD_PCT)) continue;
     out.push({
       productId: p.id,
@@ -221,10 +205,10 @@ export async function backfillCostUsd(db: PrismaClient, opts: { apply: boolean }
       async (tx) => {
         const gate = await runChecks(tx, USD_CHECKS);
         if (!gate.every((c) => c.ok)) {
-          throw new Rollback({ applied: false, refused: true, columns: {}, backfillHandRows: 0, checks: gate, review: [] });
+          throw new Rollback({ applied: false, refused: true, receiptRatesSkipped: [], columns: {}, backfillHandRows: 0, checks: gate, review: [] });
         }
 
-        const receiptColumns = await fillReceiptRates(tx);
+        const { columns: receiptColumns, skipped: receiptRatesSkipped } = await fillReceiptRates(tx);
         const { columns, replayedNull } = await fillFromReplay(tx);
         const rate = await todaysCashRate(tx);
         const backfillHandRows = await writeHandRows(tx, replayedNull, rate);
@@ -238,6 +222,7 @@ export async function backfillCostUsd(db: PrismaClient, opts: { apply: boolean }
         const report: CostBackfillReport = {
           applied: opts.apply && checks.every((c) => c.ok),
           refused: false,
+          receiptRatesSkipped,
           columns: { ...receiptColumns, ...columns },
           backfillHandRows,
           checks,
