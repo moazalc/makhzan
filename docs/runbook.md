@@ -287,7 +287,10 @@ deliberate — a half-migrated database must not serve traffic. Read
 
 ### 3.1 Releasing USD measurement (books Phase 1a)
 
-The `usd_measure` migration only adds columns. Rows written after the deploy
+The `usd_measure` and `rate_type` migrations only add columns. `rate_type`
+gives every exchange rate a type (cash or bank); existing rows become cash by
+the column default, so it needs no backfill and changes no measurement. Rows
+written after the deploy
 fill them themselves; `pnpm db:backfill:usd` fills the history. The backfill
 runs in one transaction, runs the USD checks on its own result, and commits
 only if they pass. Without `--apply` it is a dry run that prints the same
@@ -302,7 +305,7 @@ DATABASE_URL=postgresql://makhzan:staging@127.0.0.1:5434/makhzan_staging pnpm db
 
 # 2. Take a backup by hand (§1.3).
 
-# 3. Deploy. The migrate service adds the columns.
+# 3. Deploy. The migrate service adds the columns (both migrations).
 
 # 4. Check the scripts can run in the migrate image.
 docker compose --env-file .env.production run --rm migrate pnpm exec tsx --version

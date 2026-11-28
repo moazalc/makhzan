@@ -21,7 +21,18 @@ Read this first, then the master spec:
 
 ## New decisions (2026-11-28, from the user)
 
-These change the spec. Add them to it before planning the rest of Phase 1.
+These change the spec. **Added to it** (`7f030e5`, "Two rates" section).
+Settled later the same day:
+
+7. **Bank rate difference is its own line.** On a transfer payment, the gap between the bank and
+   cash rates (amount × (bank − cash) ÷ cash) goes to "bank rate difference", never into realised
+   FX gain or loss. Its own account in Phase 2, its own P&L line in Phase 4.
+8. **Only USD has a bank rate.** AED keeps cash rates only.
+9. **An unpaid USD credit invoice prints no LYD amount**; the LYD amount and the rate used appear
+   once it is paid.
+10. *Assumed, not yet confirmed by the user:* a counter sale paid by transfer is counted at its USD
+    price, and the extra dinars from the bank rate also go to bank rate difference (not to sales).
+    Confirm when planning 1c.
 
 1. **Two rates, both typed in by hand:** **Cash (كاش)** and **Bank (مصرف)**. Those are just the names
    used in Libya for the two rates. Nothing else: no third rate, no rate feed, and nothing to do
@@ -37,10 +48,13 @@ These change the spec. Add them to it before planning the rest of Phase 1.
 
 ## Next steps, in order
 
-1. Update the master spec with the decisions above (a "Two rates" section; mark the buffer deferred).
+1. ~~Update the master spec~~ **Done** (`7f030e5`).
 2. Small change to Phase 1a: the rate table gets a type column (existing rows = CASH), and
    measurement reads cash rates only. The backfill result should not change, since all stored rates
    are cash. Then merge into `master` (no deploy).
+   **Done** (`ecf2903`, migration `20261128120000_rate_type`; runbook §3.1 updated). Merged into
+   `master` locally, **not pushed, not deployed**. Gap for 1c: `listExchangeRates` /
+   `ExchangeRateRow` don't carry `type` yet, and there is no screen to enter bank rates.
 3. Write the plan for the rest of Phase 1, get the user's approval, then build:
    - 1b: product cost replayed in USD (`costPriceUsd`, per-line `unitCostUsd`, 10% review list).
    - 1c: USD list prices (Products › Pricing), USD credit sales, selling with the two rates
