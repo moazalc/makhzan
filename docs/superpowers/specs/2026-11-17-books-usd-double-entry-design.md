@@ -1,6 +1,7 @@
 # The books: USD measurement and double entry
 
 Date: 2026-11-17. Status: design approved in conversation, spec awaiting review.
+Updated 2026-11-28: two rates (cash and bank), sale-rate buffer deferred. See "Two rates".
 
 This is the master spec. It records every decision and splits the work into
 five phases. Each phase gets its own implementation plan (and, where a phase
@@ -28,16 +29,51 @@ Three things in Makhzan today no longer fit that:
 | # | Decision |
 |---|---|
 | D1 | Cost, stock value, profit and expenses are **measured in USD**. Holdings (bank accounts, what a party owes) stay in their own currency. |
-| D2 | Products are **priced in USD**. At the moment of sale the price is converted to LYD at the rate in force. |
+| D2 | Products are **priced in USD**. At the moment of sale the price is converted to LYD at the rate in force for how the customer pays (D12). |
 | D3 | **Credit debts are fixed in USD**, no exceptions. Every sale to a named customer is a USD document. |
 | D4 | **History is restated in USD** for all time, from the rates already stored. Old LYD figures stay stored, untouched. |
 | D5 | New USD list prices are **repriced from USD cost × margin**, reviewed on Products › Pricing before applying. |
 | D6 | **Full double entry**: automatic posting, journal screen, trial balance and audited manual entries, all in this round. |
 | D7 | **Closed months are locked.** Reopening needs an admin and a reason. |
 | D8 | **Approach B**: each business action posts one balanced journal entry inside its own transaction, using pure posting rules that also replay history. |
-| D9 | Exchange-risk tools: **LYD exposure figure, month-end revaluation, sale-rate buffer, convert-now alert**. |
+| D9 | Exchange-risk tools: **LYD exposure figure, month-end revaluation, convert-now alert**. The **sale-rate buffer is deferred** (2026-11-28), not in Phase 1. |
 | D10 | Manual entries **cannot touch control accounts** (cash, receivables, payables, stock, goods in transit). Above a set amount they need **a second person's approval**. |
-| D11 | The buffer applies to counter sales **and** to dinars received against a USD debt. |
+| D11 | *Deferred with the buffer (2026-11-28).* When it returns: the buffer applies to counter sales **and** to dinars received against a USD debt. |
+| D12 | **Two rates, both typed in by hand: Cash (كاش) and Bank (مصرف).** The rate charged follows how the customer pays. Measurement uses the cash rate only. See "Two rates". |
+
+## Two rates (2026-11-28)
+
+Libya quotes two dinar rates for the dollar: **Cash (كاش)** and **Bank (مصرف)**.
+Makhzan stores both. They are names for the two quotes, nothing more: there is no
+third rate, no rate feed, and neither has anything to do with how the business
+itself buys dollars.
+
+- **Both are typed in by hand**, the same way rates are entered today. Each
+  `ExchangeRate` row gains a type, `CASH` or `BANK`. Corrections stay within
+  their type. **Only USD has a bank rate**; AED keeps cash rates only.
+- **Every rate stored before this change is a cash rate.** Existing rows get
+  type `CASH`.
+- **Selling.** Products are priced in USD. The customer pays in LYD at today's
+  rate, and the rate follows how they pay: **cash → cash rate, transfer → bank
+  rate**. There are no cheques. Credit customers still owe in USD (D3); when
+  they pay, the same rule applies at the moment of payment.
+- **Documents show only the rate used.** An invoice, receipt or payment shows
+  "Cash" and its rate, or "Bank (مصرف)" and its rate. Never both. The record
+  stores the rate type and the rate it used.
+- **Measurement uses the cash rate, always.** Profit, cost, stock value and
+  every `*Usd` column convert at the cash rate. A bank rate never feeds
+  measurement.
+- **Bank rate difference.** When a USD debt is paid by transfer, the LYD
+  received is the debt × the bank rate, but its USD value is that LYD ÷ the cash
+  rate. The gap, amount × (bank − cash) ÷ cash, is booked as **bank rate
+  difference**, its own line, never inside realised FX gain or loss. Realised FX
+  keeps only the gains and losses from the rate moving over time. Example: cash
+  7.00, bank 7.50, a $1,000 debt paid by transfer brings 7,500 LYD = $1,071.43,
+  so $71.43 is bank rate difference. Counter sales paid by transfer work the
+  same way. Every payment stores the gap in USD so Phase 2 can post it.
+- **Lookups.** The "rate in force" lookup (`documentRates` and the backfill)
+  reads cash rates only. Only the selling and payment screens read the bank
+  rate, and only when the customer pays by transfer.
 
 ## Release safety (every phase)
 
@@ -59,7 +95,7 @@ Production runs at makhzan.cn7bro.com with live data, backed up on the VPS and R
 | Phase | Ships | Visible numbers change? |
 |---|---|---|
 | 0. Groundwork | `modules/invoices/service.ts` split by flow, no behaviour change; staging restore; reconciliation harness; docs corrected | No |
-| 1. USD measurement | USD columns and backfill, product cost replay, USD prices, USD credit sales, sale-rate buffer, expense payment rate column | Yes |
+| 1. USD measurement | USD columns and backfill, rate type (cash/bank), product cost replay, USD prices, USD credit sales, selling with the two rates, expense payment rate column | Yes |
 | 2. The journal | Chart of accounts, posting rules, live posting in shadow, goods in transit, history replay, nightly check | No |
 | 3. Running the books | Journal screen, trial balance, manual entries with approval, month close and lock, revaluation, late landed costs | No (new screens) |
 | 4. Reports and going live | Journal goes live, P&L, balance sheet, cash flow, LYD exposure, convert-now alert, apply credit to an invoice | Yes |
@@ -104,8 +140,12 @@ stored `*Base` value wrong.
   settlements.
 - **Conversion**: USD value = LYD value ÷ the USD rate at that moment. Orders and
   invoices already store `usdRate`. Every other record gains a stored `usdRate`;
-  the backfill fills it with the USD rate in force at the record's date and time
-  (the same lookup `documentRates` uses), and new records store it when created.
+  the backfill fills it with the USD **cash** rate in force at the record's date
+  and time (the same lookup `documentRates` uses), and new records store it when
+  created.
+- **Rate type**: `ExchangeRate` gains a `type` column (`CASH`, `BANK`); existing
+  rows are `CASH`. Measurement reads cash rates only. The backfill result does
+  not change, since every stored rate is cash.
 - **Product cost is replayed, not converted.** A backfill walks every
   `StockMovement` in time order and rebuilds a USD moving weighted average from
   each receipt's own figures: unit price in the invoice currency at the invoice
@@ -115,14 +155,17 @@ stored `*Base` value wrong.
 - **Prices**: products gain a USD list price. Products › Pricing suggests
   `costPriceUsd × (1 + margin)`; nothing changes until a user applies it.
 - **Selling**
-  - Named customers: sale orders and invoices are USD. The printed copy also
-    shows the LYD amount at today's rate. Statements show USD. Paying in dinars
+  - Named customers: sale orders and invoices are USD. An unpaid invoice prints
+    no LYD amount; the LYD amount and the rate used appear once it is paid.
+    Statements show USD. Paying in dinars
     uses the existing cross-currency payment (`paymentRates`).
-  - Counter (walk-in): LYD, paid immediately, priced at USD price × charged rate.
+  - Counter (walk-in): LYD, paid immediately, priced at USD price × the rate for
+    how they pay (cash or bank).
+  - Paying in LYD, at the counter or against a USD debt: the payment method picks
+    the rate (cash → cash rate, transfer → bank rate). The document stores and
+    prints the rate type and the rate used, never both rates.
   - LYD credit invoices issued before the switch stay LYD until settled.
-- **Sale-rate buffer**: one setting, a percentage. Charged rate = market rate ×
-  (1 + buffer). Every sale and every LYD payment against a USD debt stores both
-  rates. The difference is reported as **rate buffer income**, never inside sales.
+- **Sale-rate buffer**: deferred (2026-11-28), not in Phase 1.
 - **Expense payments** store their rate in a column. The backfill reads it from
   the description text written today (`"<amount> <currency> @ <rate>"`) where
   present.
@@ -140,7 +183,7 @@ stored `*Base` value wrong.
   INCOME, EXPENSE), a unique `systemKey` the posting rules look up, and an
   `isControl` flag. Seeded set: cash (one per bank account), receivables,
   customer credit, payables, stock, goods in transit, sales, sales returns,
-  sales discounts, cost of goods sold, rate buffer income, realised FX
+  sales discounts, cost of goods sold, bank rate difference, realised FX
   gain/loss, unrealised FX gain/loss, one per expense category, salaries,
   salary advances, loans given, loans taken, owner's capital, owner's drawings,
   opening balances, rounding. New bank accounts and expense categories create
@@ -219,7 +262,7 @@ opening entry against opening balances. Rehearsed on staging first.
   closing entries: retained earnings are computed from prior years' income and
   expense accounts.
 - **Month-end revaluation**: at close, each LYD and AED cash account and each
-  open LYD or AED party balance is revalued at the period's last rate; the
+  open LYD or AED party balance is revalued at the period's last cash rate; the
   difference posts to unrealised FX gain/loss and reverses automatically on the
   first day of the next period, so a payment's realised gain or loss stays
   measured against the original booking.
@@ -235,7 +278,7 @@ opening entry against opening balances. Rehearsed on staging first.
   LIVE, a posting failure aborts the action. Rollback is setting it back to
   SHADOW; the old reports stay available behind that setting for one month.
 - **Profit and loss** by period with comparison: sales − returns and discounts −
-  cost of goods sold = gross profit; + rate buffer income − expenses by category
+  cost of goods sold = gross profit; ± bank rate difference − expenses by category
   − salaries ± realised FX ± unrealised FX = net profit. Replaces "gross margin
   less recorded expenses".
 - **Balance sheet** at any date: assets, liabilities, equity including retained
@@ -279,7 +322,7 @@ opening entry against opening balances. Rehearsed on staging first.
 - Every posting rule has unit tests, including the full container walk-through
   (supplier invoice, freight, LYD customs, payments at a moved rate, a split
   receipt, a late storage bill, a counter sale, a USD credit sale paid in
-  dinars, month-end revaluation) with every entry balanced.
+  dinars by transfer at the bank rate, month-end revaluation) with every entry balanced.
 - Backfills and replay are tested on fixtures, then rehearsed on a staging
   restore of production with the harness passing before any production run.
 - The existing suite and `tsc` stay green at the end of every phase.
