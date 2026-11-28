@@ -10,6 +10,7 @@ import {
   toBase,
 } from "@/lib/fx";
 import { plusUsd, toUsd } from "@/lib/measure";
+import { lineAmounts } from "@/lib/purchase-cost";
 
 
 
@@ -274,40 +275,6 @@ export function soleLineByProduct(
   return out;
 }
 
-// Frozen per-line amounts:
-//
-//   net = qty * price * (1 - lineDiscount%) * (1 - docDiscount%)
-//   tax = net * taxRate%
-//
-// `docDiscountPct` is the whole-document discount (Order/Invoice header). It is
-// folded in HERE rather than subtracted from the totals at the end, and that is
-// the whole design: every consumer downstream reads line nets, not the header —
-// `receivableOf` turns a net into the purchase unit cost that feeds
-// `Product.costPriceBase`, `landedRateOf` spreads freight over Σ nets, and
-// `createCreditNote` credits at the line's own rate. A footer subtraction would
-// be invisible to all three, and would tax the undiscounted amount besides.
-//
-// Consequence worth knowing: each line is rounded to money precision after both
-// discounts, so Σ(line nets) is the definition of the document's `subtotal` (it
-// already was) and can sit a cent off `gross × (1 - docDiscount%)`. The stored
-// per-line figures are the ones that must reconcile, so they win.
-export function lineAmounts(
-  quantity: Prisma.Decimal,
-  unitPrice: Prisma.Decimal,
-  discountPct: Prisma.Decimal,
-  taxRate: Prisma.Decimal,
-  docDiscountPct: Prisma.Decimal = ZERO,
-) {
-  const gross = quantity.times(unitPrice);
-  const net = money(
-    gross
-      .times(ONE.minus(discountPct.dividedBy(HUNDRED)))
-      .times(ONE.minus(docDiscountPct.dividedBy(HUNDRED))),
-  );
-  const tax = money(net.times(taxRate.dividedBy(HUNDRED)));
-  return { lineSubtotal: net, lineTax: tax, lineTotal: money(net.plus(tax)) };
-}
-
 // The pre-document-discount gross of a set of lines — Σ(qty × price × (1 − line
 // discount%)), i.e. what `subtotal` would have been with no header discount.
 // Nothing stores it: the printed document derives its "discount" footer row as
@@ -464,3 +431,5 @@ export const partySelect = {
 } satisfies Prisma.ThirdPartySelect;
 
 export const DAY_MS = 86_400_000;
+
+export { lineAmounts };

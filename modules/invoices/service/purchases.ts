@@ -3,6 +3,7 @@ import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decimalToString } from "@/lib/format";
 import { plusUsd } from "@/lib/measure";
+import { receivableOf } from "@/lib/purchase-cost";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
@@ -277,62 +278,6 @@ export async function createInvoiceFromPO(orderId: string) {
       include: invoiceInclude,
     });
   });
-}
-
-// What a purchase order still owes, per product. This is the single definition of
-// "received": ordered qty minus everything VALIDATED receipts have already brought
-// in. Nothing is stored — no flag, no PO status change — so a short-shipped order
-// simply keeps a positive `remaining` until someone receives the rest.
-// `unitCost` is the PO's net unit price (after discount, before tax), the figure
-// fed to the weighted-average cost update; it's identical for every instalment.
-type Receivable = {
-  ordered: Prisma.Decimal;
-  received: Prisma.Decimal;
-  remaining: Prisma.Decimal;
-  unitCost: Prisma.Decimal;
-};
-
-// Exported for unit testing — it is pure, and it is the definition the whole
-// partial-receipt flow rests on. Not intended for use outside this module.
-export function receivableOf(
-  lines: { productId: string | null; quantity: Prisma.Decimal; unitPrice: Prisma.Decimal; discountPct: Prisma.Decimal; taxRate: Prisma.Decimal }[],
-  receipts: { lines: { productId: string; quantity: Prisma.Decimal }[] }[],
-  // The PO's whole-document discount. Passed in rather than read from a line,
-  // because it is what makes the cost basis match what the vendor actually
-  // charged — and receiving may run before any invoice exists to state it.
-  docDiscountPct: Prisma.Decimal = ZERO,
-): Map<string, Receivable> {
-  const ordered = new Map<string, { qty: Prisma.Decimal; net: Prisma.Decimal }>();
-  for (const l of lines) {
-    if (!l.productId) continue;
-    const amt = lineAmounts(l.quantity, l.unitPrice, l.discountPct, l.taxRate, docDiscountPct);
-    const cur = ordered.get(l.productId) ?? { qty: ZERO, net: ZERO };
-    ordered.set(l.productId, {
-      qty: cur.qty.plus(l.quantity),
-      net: cur.net.plus(amt.lineSubtotal),
-    });
-  }
-
-  const received = new Map<string, Prisma.Decimal>();
-  for (const r of receipts) {
-    for (const l of r.lines) {
-      received.set(l.productId, (received.get(l.productId) ?? ZERO).plus(l.quantity));
-    }
-  }
-
-  const out = new Map<string, Receivable>();
-  for (const [productId, o] of ordered) {
-    const got = received.get(productId) ?? ZERO;
-    out.set(productId, {
-      ordered: o.qty,
-      received: got,
-      // clamped: an over-receipt can't exist through the service, but a hand-edited
-      // row shouldn't produce a negative outstanding that reads as "owed back".
-      remaining: Prisma.Decimal.max(o.qty.minus(got), ZERO),
-      unitCost: o.qty.isZero() ? ZERO : money(o.net.dividedBy(o.qty)),
-    });
-  }
-  return out;
 }
 
 // Per-product receiving progress for a purchase order, serialized for the UI
@@ -732,3 +677,5 @@ export async function payVendor(input: PaymentInput) {
     return cashTxn;
   });
 }
+
+export { receivableOf };
