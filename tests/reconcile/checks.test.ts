@@ -28,6 +28,7 @@ describe("reconciliation checks", () => {
       "bank-balance",
       "credit-balance",
       "stock-level",
+      "usd-cost",
       "usd-measure",
       "usd-rate-missing",
     ]);
