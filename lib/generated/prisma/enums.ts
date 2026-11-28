@@ -331,6 +331,15 @@ export const BoxType = {
 export type BoxType = (typeof BoxType)[keyof typeof BoxType]
 
 
+export const CostChangeSource = {
+  FORM: 'FORM',
+  IMPORT: 'IMPORT',
+  BACKFILL: 'BACKFILL'
+} as const
+
+export type CostChangeSource = (typeof CostChangeSource)[keyof typeof CostChangeSource]
+
+
 export const SequenceReset = {
   NEVER: 'NEVER',
   YEARLY: 'YEARLY',

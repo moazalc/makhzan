@@ -213,6 +213,11 @@ export type ProductCategoryOnProduct = Prisma.ProductCategoryOnProductModel
  */
 export type Manufacturer = Prisma.ManufacturerModel
 /**
+ * Model ProductCostChange
+ * 
+ */
+export type ProductCostChange = Prisma.ProductCostChangeModel
+/**
  * Model Role
  * 
  */

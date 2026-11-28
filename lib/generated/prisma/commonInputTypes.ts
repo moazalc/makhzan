@@ -824,6 +824,23 @@ export type EnumBoxTypeNullableWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumBoxTypeNullableFilter<$PrismaModel>
 }
 
+export type EnumCostChangeSourceFilter<$PrismaModel = never> = {
+  equals?: $Enums.CostChangeSource | Prisma.EnumCostChangeSourceFieldRefInput<$PrismaModel>
+  in?: $Enums.CostChangeSource[] | Prisma.ListEnumCostChangeSourceFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CostChangeSource[] | Prisma.ListEnumCostChangeSourceFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCostChangeSourceFilter<$PrismaModel> | $Enums.CostChangeSource
+}
+
+export type EnumCostChangeSourceWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.CostChangeSource | Prisma.EnumCostChangeSourceFieldRefInput<$PrismaModel>
+  in?: $Enums.CostChangeSource[] | Prisma.ListEnumCostChangeSourceFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CostChangeSource[] | Prisma.ListEnumCostChangeSourceFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCostChangeSourceWithAggregatesFilter<$PrismaModel> | $Enums.CostChangeSource
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCostChangeSourceFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCostChangeSourceFilter<$PrismaModel>
+}
+
 export type EnumStatementLayoutFilter<$PrismaModel = never> = {
   equals?: $Enums.StatementLayout | Prisma.EnumStatementLayoutFieldRefInput<$PrismaModel>
   in?: $Enums.StatementLayout[] | Prisma.ListEnumStatementLayoutFieldRefInput<$PrismaModel>
@@ -1764,6 +1781,23 @@ export type NestedEnumBoxTypeNullableWithAggregatesFilter<$PrismaModel = never> 
   _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
   _min?: Prisma.NestedEnumBoxTypeNullableFilter<$PrismaModel>
   _max?: Prisma.NestedEnumBoxTypeNullableFilter<$PrismaModel>
+}
+
+export type NestedEnumCostChangeSourceFilter<$PrismaModel = never> = {
+  equals?: $Enums.CostChangeSource | Prisma.EnumCostChangeSourceFieldRefInput<$PrismaModel>
+  in?: $Enums.CostChangeSource[] | Prisma.ListEnumCostChangeSourceFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CostChangeSource[] | Prisma.ListEnumCostChangeSourceFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCostChangeSourceFilter<$PrismaModel> | $Enums.CostChangeSource
+}
+
+export type NestedEnumCostChangeSourceWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.CostChangeSource | Prisma.EnumCostChangeSourceFieldRefInput<$PrismaModel>
+  in?: $Enums.CostChangeSource[] | Prisma.ListEnumCostChangeSourceFieldRefInput<$PrismaModel>
+  notIn?: $Enums.CostChangeSource[] | Prisma.ListEnumCostChangeSourceFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumCostChangeSourceWithAggregatesFilter<$PrismaModel> | $Enums.CostChangeSource
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCostChangeSourceFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCostChangeSourceFilter<$PrismaModel>
 }
 
 export type NestedEnumStatementLayoutFilter<$PrismaModel = never> = {

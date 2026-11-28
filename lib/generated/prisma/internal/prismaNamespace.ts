@@ -423,6 +423,7 @@ export const ModelName = {
   ProductCategory: 'ProductCategory',
   ProductCategoryOnProduct: 'ProductCategoryOnProduct',
   Manufacturer: 'Manufacturer',
+  ProductCostChange: 'ProductCostChange',
   Role: 'Role',
   Permission: 'Permission',
   RolePermission: 'RolePermission',
@@ -452,7 +453,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "attachment" | "auditLog" | "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "partySettlement" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "invoiceDiscount" | "paymentAllocation" | "landedCost" | "landedCostLine" | "landedCostPayment" | "exchangeRate" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "role" | "permission" | "rolePermission" | "userRole" | "appSettings" | "documentSequence" | "userPreference" | "savedReportView" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
+    modelProps: "attachment" | "auditLog" | "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "partySettlement" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "invoiceDiscount" | "paymentAllocation" | "landedCost" | "landedCostLine" | "landedCostPayment" | "exchangeRate" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "productCostChange" | "role" | "permission" | "rolePermission" | "userRole" | "appSettings" | "documentSequence" | "userPreference" | "savedReportView" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -3342,6 +3343,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    ProductCostChange: {
+      payload: Prisma.$ProductCostChangePayload<ExtArgs>
+      fields: Prisma.ProductCostChangeFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ProductCostChangeFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProductCostChangePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ProductCostChangeFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProductCostChangePayload>
+        }
+        findFirst: {
+          args: Prisma.ProductCostChangeFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProductCostChangePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ProductCostChangeFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProductCostChangePayload>
+        }
+        findMany: {
+          args: Prisma.ProductCostChangeFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProductCostChangePayload>[]
+        }
+        create: {
+          args: Prisma.ProductCostChangeCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProductCostChangePayload>
+        }
+        createMany: {
+          args: Prisma.ProductCostChangeCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ProductCostChangeCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProductCostChangePayload>[]
+        }
+        delete: {
+          args: Prisma.ProductCostChangeDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProductCostChangePayload>
+        }
+        update: {
+          args: Prisma.ProductCostChangeUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProductCostChangePayload>
+        }
+        deleteMany: {
+          args: Prisma.ProductCostChangeDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ProductCostChangeUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ProductCostChangeUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProductCostChangePayload>[]
+        }
+        upsert: {
+          args: Prisma.ProductCostChangeUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ProductCostChangePayload>
+        }
+        aggregate: {
+          args: Prisma.ProductCostChangeAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateProductCostChange>
+        }
+        groupBy: {
+          args: Prisma.ProductCostChangeGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ProductCostChangeGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ProductCostChangeCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ProductCostChangeCountAggregateOutputType> | number
+        }
+      }
+    }
     Role: {
       payload: Prisma.$RolePayload<ExtArgs>
       fields: Prisma.RoleFieldRefs
@@ -4914,7 +4989,8 @@ export const InvoiceLineScalarFieldEnum = {
   lineSubtotal: 'lineSubtotal',
   lineTax: 'lineTax',
   lineTotal: 'lineTotal',
-  expectedUnitCostBase: 'expectedUnitCostBase'
+  expectedUnitCostBase: 'expectedUnitCostBase',
+  expectedUnitCostUsd: 'expectedUnitCostUsd'
 } as const
 
 export type InvoiceLineScalarFieldEnum = (typeof InvoiceLineScalarFieldEnum)[keyof typeof InvoiceLineScalarFieldEnum]
@@ -4942,7 +5018,8 @@ export const DeliveryLineScalarFieldEnum = {
   warehouseId: 'warehouseId',
   invoiceLineId: 'invoiceLineId',
   quantity: 'quantity',
-  unitCostBase: 'unitCostBase'
+  unitCostBase: 'unitCostBase',
+  unitCostUsd: 'unitCostUsd'
 } as const
 
 export type DeliveryLineScalarFieldEnum = (typeof DeliveryLineScalarFieldEnum)[keyof typeof DeliveryLineScalarFieldEnum]
@@ -4958,6 +5035,8 @@ export const ReceiptScalarFieldEnum = {
   userId: 'userId',
   landedRate: 'landedRate',
   exchangeRate: 'exchangeRate',
+  usdRate: 'usdRate',
+  landedRateUsd: 'landedRateUsd',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -4972,7 +5051,8 @@ export const ReceiptLineScalarFieldEnum = {
   warehouseId: 'warehouseId',
   orderLineId: 'orderLineId',
   quantity: 'quantity',
-  unitCost: 'unitCost'
+  unitCost: 'unitCost',
+  unitCostUsd: 'unitCostUsd'
 } as const
 
 export type ReceiptLineScalarFieldEnum = (typeof ReceiptLineScalarFieldEnum)[keyof typeof ReceiptLineScalarFieldEnum]
@@ -5129,6 +5209,7 @@ export const ProductScalarFieldEnum = {
   sellPrice: 'sellPrice',
   retailPrice: 'retailPrice',
   costPriceBase: 'costPriceBase',
+  costPriceUsd: 'costPriceUsd',
   taxRate: 'taxRate',
   bulkMarginPct: 'bulkMarginPct',
   retailMarginPct: 'retailMarginPct',
@@ -5189,6 +5270,20 @@ export const ManufacturerScalarFieldEnum = {
 } as const
 
 export type ManufacturerScalarFieldEnum = (typeof ManufacturerScalarFieldEnum)[keyof typeof ManufacturerScalarFieldEnum]
+
+
+export const ProductCostChangeScalarFieldEnum = {
+  id: 'id',
+  productId: 'productId',
+  costBase: 'costBase',
+  usdRate: 'usdRate',
+  costUsd: 'costUsd',
+  source: 'source',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type ProductCostChangeScalarFieldEnum = (typeof ProductCostChangeScalarFieldEnum)[keyof typeof ProductCostChangeScalarFieldEnum]
 
 
 export const RoleScalarFieldEnum = {
@@ -5388,6 +5483,7 @@ export const StockMovementScalarFieldEnum = {
   qtyDelta: 'qtyDelta',
   qtyAfter: 'qtyAfter',
   unitCost: 'unitCost',
+  unitCostUsd: 'unitCostUsd',
   sourceType: 'sourceType',
   sourceId: 'sourceId',
   transferId: 'transferId',
@@ -5982,6 +6078,20 @@ export type ListEnumBoxTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$Pris
 
 
 /**
+ * Reference to a field of type 'CostChangeSource'
+ */
+export type EnumCostChangeSourceFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CostChangeSource'>
+    
+
+
+/**
+ * Reference to a field of type 'CostChangeSource[]'
+ */
+export type ListEnumCostChangeSourceFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CostChangeSource[]'>
+    
+
+
+/**
  * Reference to a field of type 'StatementLayout'
  */
 export type EnumStatementLayoutFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'StatementLayout'>
@@ -6241,6 +6351,7 @@ export type GlobalOmitConfig = {
   productCategory?: Prisma.ProductCategoryOmit
   productCategoryOnProduct?: Prisma.ProductCategoryOnProductOmit
   manufacturer?: Prisma.ManufacturerOmit
+  productCostChange?: Prisma.ProductCostChangeOmit
   role?: Prisma.RoleOmit
   permission?: Prisma.PermissionOmit
   rolePermission?: Prisma.RolePermissionOmit

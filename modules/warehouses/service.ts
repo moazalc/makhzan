@@ -729,6 +729,7 @@ export type MovementArgs = {
   type: StockMovementType;
   qtyDelta: Prisma.Decimal; // signed
   unitCost?: Prisma.Decimal | null;
+  unitCostUsd?: Prisma.Decimal | null; // the same cost in USD; null = unknown
   sourceType?: string | null;
   sourceId?: string | null;
   transferId?: string | null;
@@ -767,6 +768,7 @@ export async function applyMovement(tx: Prisma.TransactionClient, args: Movement
       qtyDelta: args.qtyDelta,
       qtyAfter,
       unitCost: args.unitCost ?? null,
+      unitCostUsd: args.unitCostUsd ?? null,
       sourceType: args.sourceType ?? null,
       sourceId: args.sourceId ?? null,
       transferId: args.transferId ?? null,

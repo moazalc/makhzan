@@ -332,6 +332,8 @@ model InvoiceLine {
   // own frozen cost replaces it. Null when the product had no cost on file —
   // unknown cost is not free cost.
   expectedUnitCostBase Decimal? @db.Decimal(18, 6)
+  /// The same expected cost in USD (Phase 1b); null = unknown.
+  expectedUnitCostUsd Decimal? @db.Decimal(18, 6)
 
   @@index([invoiceId])
   @@index([productId])
@@ -395,8 +397,13 @@ model DeliveryLine {
   /// Written once, in the same transaction as the movement, and never
   /// recomputed (architecture §20). Deliveries made before this column existed
   /// keep NULL: the information needed to reconstruct them honestly was never
-  /// stored, and no backfill is attempted.
+  /// stored, and no backfill is attempted for THIS column. `unitCostUsd` below
+  /// is different: the movement ledger is complete, so the USD replay is exact
+  /// and fills it even where this one is null (USD margins on old deliveries
+  /// that have no LYD margin).
   unitCostBase Decimal? @db.Decimal(18, 6)
+  /// The same frozen cost in USD (Phase 1b); null = unknown.
+  unitCostUsd Decimal? @db.Decimal(18, 6)
 
   @@index([deliveryId])
   @@index([productId])
@@ -442,6 +449,11 @@ model Receipt {
   // moving average, and nothing has to be looked up to check it.
   exchangeRate Decimal @default(1) @db.Decimal(18, 6)
 
+  // USD twins: the invoice's usdRate and the USD landed multiplier, frozen so
+  // the receipt explains its own `unitCostUsd`. Null = unknown.
+  usdRate       Decimal? @db.Decimal(18, 6)
+  landedRateUsd Decimal? @db.Decimal(18, 6)
+
   lines ReceiptLine[]
 
   createdAt DateTime @default(now())
@@ -465,6 +477,7 @@ model ReceiptLine {
   orderLineId String? // the PO line this receipt fulfils (for reconciliation)
   quantity    Decimal @db.Decimal(14, 3)
   unitCost    Decimal @db.Decimal(14, 2)
+  unitCostUsd Decimal? @db.Decimal(18, 6) // net unit in USD incl. landed share; null = unknown
 
   @@index([receiptId])
   @@index([productId])

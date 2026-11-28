@@ -3,6 +3,7 @@ import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decimalToString } from "@/lib/format";
 import { plusUsd } from "@/lib/measure";
+import { landedRateUsd, nextAverageUsd, receiptUnitUsd } from "@/lib/cost-usd";
 import { receivableOf } from "@/lib/purchase-cost";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
@@ -370,7 +371,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     // different base costs depending on which document happened to exist.
     const invoice = await tx.invoice.findUnique({
       where: { orderId: order.id },
-      select: { id: true, exchangeRate: true, status: true, type: true },
+      select: { id: true, exchangeRate: true, usdRate: true, subtotalUsd: true, status: true, type: true },
     });
     if (!invoice || invoice.type !== "INVOICE" || invoice.status === "DRAFT" || invoice.status === "CANCELLED")
       throw new InvoiceError("RECEIPT_NEEDS_INVOICE");
@@ -415,6 +416,25 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     // so the PO line is resolved here rather than guessed on the client.
     const sourceLine = soleLineByProduct(order.lines);
 
+    // The same cost in USD (lib/cost-usd.ts). Unknown is null and never blocks
+    // the receipt: a vendor invoice written with no cash rate on file has no
+    // usdRate, and its USD columns simply stay empty.
+    const landedUsdLines = await tx.landedCostLine.findMany({
+      where: { landedCost: { invoiceId: invoice.id } },
+      select: { amountUsd: true },
+    });
+    const landedRateUsdValue = landedRateUsd(
+      invoice.subtotalUsd,
+      landedUsdLines.map((l) => l.amountUsd),
+    );
+    const unitUsdOf = (productId: string) =>
+      receiptUnitUsd(
+        outstanding.get(productId)!.unitCost,
+        exchangeRate,
+        invoice.usdRate,
+        landedRateUsdValue,
+      );
+
     const ref = await nextRef(tx, "receipt");
     const receipt = await tx.receipt.create({
       data: {
@@ -425,6 +445,8 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
         note: input.note ?? null,
         landedRate,
         exchangeRate,
+        usdRate: invoice.usdRate,
+        landedRateUsd: landedRateUsdValue,
         userId: user?.id ?? null,
         lines: {
           create: input.lines.map((l) => ({
@@ -433,6 +455,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
             orderLineId: l.orderLineId ?? sourceLine.get(l.productId) ?? null,
             quantity: dec(l.quantity),
             unitCost: unitCostOf(l.productId),
+            unitCostUsd: unitUsdOf(l.productId),
           })),
         },
       },
@@ -451,12 +474,13 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
       }),
       tx.product.findMany({
         where: { id: { in: productIds } },
-        select: { id: true, costPriceBase: true },
+        select: { id: true, costPriceBase: true, costPriceUsd: true },
       }),
     ]);
     const onHandOf = new Map(onHandRows.map((r) => [r.productId, r._sum.quantity ?? ZERO]));
     // Both sides of the average are now base, so they are finally comparable.
     const oldCostOf = new Map(products.map((p) => [p.id, p.costPriceBase]));
+    const oldCostUsdOf = new Map(products.map((p) => [p.id, p.costPriceUsd]));
 
     for (const productId of productIds) {
       const recvQty = picked.get(productId)!;
@@ -469,7 +493,16 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
         qtyOnHand.lessThanOrEqualTo(0) || oldCost == null
           ? unitCost
           : money(qtyOnHand.times(oldCost).plus(recvQty.times(unitCost)).dividedBy(denom));
-      await tx.product.update({ where: { id: productId }, data: { costPriceBase: newCost } });
+      const newCostUsd = nextAverageUsd(
+        qtyOnHand,
+        oldCostUsdOf.get(productId) ?? null,
+        recvQty,
+        unitUsdOf(productId),
+      );
+      await tx.product.update({
+        where: { id: productId },
+        data: { costPriceBase: newCost, costPriceUsd: newCostUsd },
+      });
     }
 
     // One PURCHASE_IN movement per line (source "RECEIPT"), carrying the unit cost.
@@ -480,6 +513,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
         type: "PURCHASE_IN",
         qtyDelta: dec(l.quantity),
         unitCost: unitCostOf(l.productId),
+        unitCostUsd: unitUsdOf(l.productId),
         sourceType: "RECEIPT",
         sourceId: receipt.id,
         userId: user?.id ?? null,

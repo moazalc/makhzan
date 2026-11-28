@@ -90,6 +90,7 @@ export const ModelName = {
   ProductCategory: 'ProductCategory',
   ProductCategoryOnProduct: 'ProductCategoryOnProduct',
   Manufacturer: 'Manufacturer',
+  ProductCostChange: 'ProductCostChange',
   Role: 'Role',
   Permission: 'Permission',
   RolePermission: 'RolePermission',
@@ -619,7 +620,8 @@ export const InvoiceLineScalarFieldEnum = {
   lineSubtotal: 'lineSubtotal',
   lineTax: 'lineTax',
   lineTotal: 'lineTotal',
-  expectedUnitCostBase: 'expectedUnitCostBase'
+  expectedUnitCostBase: 'expectedUnitCostBase',
+  expectedUnitCostUsd: 'expectedUnitCostUsd'
 } as const
 
 export type InvoiceLineScalarFieldEnum = (typeof InvoiceLineScalarFieldEnum)[keyof typeof InvoiceLineScalarFieldEnum]
@@ -647,7 +649,8 @@ export const DeliveryLineScalarFieldEnum = {
   warehouseId: 'warehouseId',
   invoiceLineId: 'invoiceLineId',
   quantity: 'quantity',
-  unitCostBase: 'unitCostBase'
+  unitCostBase: 'unitCostBase',
+  unitCostUsd: 'unitCostUsd'
 } as const
 
 export type DeliveryLineScalarFieldEnum = (typeof DeliveryLineScalarFieldEnum)[keyof typeof DeliveryLineScalarFieldEnum]
@@ -663,6 +666,8 @@ export const ReceiptScalarFieldEnum = {
   userId: 'userId',
   landedRate: 'landedRate',
   exchangeRate: 'exchangeRate',
+  usdRate: 'usdRate',
+  landedRateUsd: 'landedRateUsd',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -677,7 +682,8 @@ export const ReceiptLineScalarFieldEnum = {
   warehouseId: 'warehouseId',
   orderLineId: 'orderLineId',
   quantity: 'quantity',
-  unitCost: 'unitCost'
+  unitCost: 'unitCost',
+  unitCostUsd: 'unitCostUsd'
 } as const
 
 export type ReceiptLineScalarFieldEnum = (typeof ReceiptLineScalarFieldEnum)[keyof typeof ReceiptLineScalarFieldEnum]
@@ -834,6 +840,7 @@ export const ProductScalarFieldEnum = {
   sellPrice: 'sellPrice',
   retailPrice: 'retailPrice',
   costPriceBase: 'costPriceBase',
+  costPriceUsd: 'costPriceUsd',
   taxRate: 'taxRate',
   bulkMarginPct: 'bulkMarginPct',
   retailMarginPct: 'retailMarginPct',
@@ -894,6 +901,20 @@ export const ManufacturerScalarFieldEnum = {
 } as const
 
 export type ManufacturerScalarFieldEnum = (typeof ManufacturerScalarFieldEnum)[keyof typeof ManufacturerScalarFieldEnum]
+
+
+export const ProductCostChangeScalarFieldEnum = {
+  id: 'id',
+  productId: 'productId',
+  costBase: 'costBase',
+  usdRate: 'usdRate',
+  costUsd: 'costUsd',
+  source: 'source',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type ProductCostChangeScalarFieldEnum = (typeof ProductCostChangeScalarFieldEnum)[keyof typeof ProductCostChangeScalarFieldEnum]
 
 
 export const RoleScalarFieldEnum = {
@@ -1093,6 +1114,7 @@ export const StockMovementScalarFieldEnum = {
   qtyDelta: 'qtyDelta',
   qtyAfter: 'qtyAfter',
   unitCost: 'unitCost',
+  unitCostUsd: 'unitCostUsd',
   sourceType: 'sourceType',
   sourceId: 'sourceId',
   transferId: 'transferId',
