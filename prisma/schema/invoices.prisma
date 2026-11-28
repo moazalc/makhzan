@@ -235,6 +235,16 @@ model Invoice {
   paidAmountBase     Decimal @default(0) @db.Decimal(16, 2)
   refundedAmountBase Decimal @default(0) @db.Decimal(16, 2)
 
+  // Measured in USD (lib/measure.ts) at the document's `usdRate`: each figure is
+  // its base twin ÷ usdRate, `totalUsd` = subtotalUsd + taxTotalUsd, and
+  // `paidAmountUsd` is Σ the allocations' own `amountUsd`. A null `totalUsd`
+  // marks a document written before USD measurement.
+  subtotalUsd       Decimal? @db.Decimal(16, 2)
+  taxTotalUsd       Decimal? @db.Decimal(16, 2)
+  totalUsd          Decimal? @db.Decimal(16, 2)
+  paidAmountUsd     Decimal? @default(0) @db.Decimal(16, 2)
+  refundedAmountUsd Decimal? @default(0) @db.Decimal(16, 2)
+
   // Credit notes only: cash actually handed back to the customer against this
   // note (money OUT, REFUND_OUT). A validated credit note against a fully-paid
   // invoice leaves the customer in credit; refunding pays that credit down. Caps
@@ -257,8 +267,9 @@ model Invoice {
   //                bought at 1000 less 50 off return for 950, not 1000.
   // Either way it is pre-tax revenue (tax stays as issued), so the margin
   // report scales each line by (Σ line nets − lateDiscount) / Σ line nets.
-  lateDiscount     Decimal @default(0) @db.Decimal(16, 2)
-  lateDiscountBase Decimal @default(0) @db.Decimal(16, 2)
+  lateDiscount     Decimal  @default(0) @db.Decimal(16, 2)
+  lateDiscountBase Decimal  @default(0) @db.Decimal(16, 2)
+  lateDiscountUsd  Decimal? @default(0) @db.Decimal(16, 2) // ÷ usdRate, like the figures above
 
   date        DateTime  @default(now())
   dueDate     DateTime?
@@ -476,10 +487,14 @@ model InvoiceDiscount {
 
   // In the invoice's currency, and in base at the INVOICE's rate — no cash
   // moved, so there is no rate of the day and no exchange gain or loss.
-  amount     Decimal  @db.Decimal(16, 2)
-  amountBase Decimal  @db.Decimal(16, 2)
+  amount     Decimal @db.Decimal(16, 2)
+  amountBase Decimal @db.Decimal(16, 2)
+
+  // Measured in USD at its invoice's `usdRate` (lib/measure.ts).
+  usdRate   Decimal? @db.Decimal(18, 6)
+  amountUsd Decimal? @db.Decimal(16, 2)
   // The percentage of the invoice total, when it was entered as one.
-  pct        Decimal? @db.Decimal(9, 6)
+  pct       Decimal? @db.Decimal(9, 6)
 
   date   DateTime
   note   String?
@@ -519,6 +534,13 @@ model PaymentAllocation {
   // business buying at 9 and paying at 9.5 the gap is real money. One column,
   // not a general ledger — surfaced in reporting, never posted as a journal.
   fxGainLossBase Decimal @default(0) @db.Decimal(16, 2)
+
+  // Measured in USD (lib/measure.ts) at its cash movement's `usdRate`.
+  // `fxGainLossUsd` is the same gap in dollars: what the payment was worth less
+  // what the obligation was booked at (the invoice's totals ÷ its usdRate).
+  usdRate       Decimal? @db.Decimal(18, 6)
+  amountUsd     Decimal? @db.Decimal(16, 2)
+  fxGainLossUsd Decimal? @db.Decimal(16, 2)
 
   createdAt DateTime @default(now())
 
@@ -612,6 +634,12 @@ model LandedCostLine {
   // Phase 3.5, when the target changed from the invoice's currency to base.
   amountBase Decimal @db.Decimal(16, 2)
 
+  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
+  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
+  // rate at its moment; null when no USD rate was on file.
+  usdRate   Decimal? @db.Decimal(18, 6)
+  amountUsd Decimal? @db.Decimal(16, 2)
+
   // Settled so far, in THIS LINE's currency — a $2,000 freight bill is paid in
   // dollars and tracked in dollars. Kept per line because each cost on a
   // shipment is settled its own way: the freight out of the dollar account, the
@@ -670,6 +698,11 @@ model LandedCostPayment {
   // landed cost, which is only possible before the goods land.
   exchangeRate Decimal @default(1) @db.Decimal(18, 6)
   amountBase   Decimal @default(0) @db.Decimal(16, 2)
+
+  // Measured in USD (lib/measure.ts): a USD line's own rate, else its cash
+  // movement's (or credit entry's) `usdRate`.
+  usdRate   Decimal? @db.Decimal(18, 6)
+  amountUsd Decimal? @db.Decimal(16, 2)
 
   createdAt DateTime @default(now())
 

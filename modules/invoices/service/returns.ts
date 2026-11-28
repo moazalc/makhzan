@@ -5,6 +5,7 @@ import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { toBase } from "@/lib/fx";
+import { toUsd } from "@/lib/measure";
 import { creditedTotal, discountShareOf, invoiceRemaining } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry, oppositeDirection } from "@/modules/banking/service";
@@ -378,7 +379,7 @@ async function createCreditNoteTx(
       subtotal: money(subtotal),
       taxTotal: money(taxTotal),
       total: money(subtotal.plus(taxTotal)),
-      ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate),
+      ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate, invoice.usdRate),
       note: input.note ?? null,
       // The return's own day when one was given; the column defaults to now.
       ...(date && { date }),
@@ -621,9 +622,10 @@ async function validateCreditNoteTx(
       subtotal,
       taxTotal: money(taxTotal),
       total,
-      ...baseTotals(subtotal, money(taxTotal), note.exchangeRate),
+      ...baseTotals(subtotal, money(taxTotal), note.exchangeRate, note.usdRate),
       lateDiscount,
       lateDiscountBase: money(lateDiscount.times(note.exchangeRate)),
+      lateDiscountUsd: toUsd(money(lateDiscount.times(note.exchangeRate)), note.usdRate),
       validatedAt: new Date(),
     },
   });
@@ -893,6 +895,7 @@ const refundNoteSelect = {
   refundedAmountBase: true,
   creditOpened: true,
   exchangeRate: true,
+  usdRate: true,
   // The note's own date and the invoice it credits, both only so the refund can
   // be date-checked: cash cannot leave before the credit that justifies it
   // exists, nor before the cash it is reversing came in. See `refundFloor`.
@@ -1040,6 +1043,7 @@ async function postRefund(
     data: {
       refundedAmount: money(note.refundedAmount.plus(amount)),
       refundedAmountBase: note.refundedAmountBase.plus(refundBase),
+      refundedAmountUsd: toUsd(note.refundedAmountBase.plus(refundBase), note.usdRate),
     },
   });
   return { ...updated, cashTxnId: cashTxn.id };

@@ -29,12 +29,16 @@ export type AggregateInvoiceDiscount = {
 export type InvoiceDiscountAvgAggregateOutputType = {
   amount: runtime.Decimal | null
   amountBase: runtime.Decimal | null
+  usdRate: runtime.Decimal | null
+  amountUsd: runtime.Decimal | null
   pct: runtime.Decimal | null
 }
 
 export type InvoiceDiscountSumAggregateOutputType = {
   amount: runtime.Decimal | null
   amountBase: runtime.Decimal | null
+  usdRate: runtime.Decimal | null
+  amountUsd: runtime.Decimal | null
   pct: runtime.Decimal | null
 }
 
@@ -43,6 +47,8 @@ export type InvoiceDiscountMinAggregateOutputType = {
   invoiceId: string | null
   amount: runtime.Decimal | null
   amountBase: runtime.Decimal | null
+  usdRate: runtime.Decimal | null
+  amountUsd: runtime.Decimal | null
   pct: runtime.Decimal | null
   date: Date | null
   note: string | null
@@ -59,6 +65,8 @@ export type InvoiceDiscountMaxAggregateOutputType = {
   invoiceId: string | null
   amount: runtime.Decimal | null
   amountBase: runtime.Decimal | null
+  usdRate: runtime.Decimal | null
+  amountUsd: runtime.Decimal | null
   pct: runtime.Decimal | null
   date: Date | null
   note: string | null
@@ -75,6 +83,8 @@ export type InvoiceDiscountCountAggregateOutputType = {
   invoiceId: number
   amount: number
   amountBase: number
+  usdRate: number
+  amountUsd: number
   pct: number
   date: number
   note: number
@@ -91,12 +101,16 @@ export type InvoiceDiscountCountAggregateOutputType = {
 export type InvoiceDiscountAvgAggregateInputType = {
   amount?: true
   amountBase?: true
+  usdRate?: true
+  amountUsd?: true
   pct?: true
 }
 
 export type InvoiceDiscountSumAggregateInputType = {
   amount?: true
   amountBase?: true
+  usdRate?: true
+  amountUsd?: true
   pct?: true
 }
 
@@ -105,6 +119,8 @@ export type InvoiceDiscountMinAggregateInputType = {
   invoiceId?: true
   amount?: true
   amountBase?: true
+  usdRate?: true
+  amountUsd?: true
   pct?: true
   date?: true
   note?: true
@@ -121,6 +137,8 @@ export type InvoiceDiscountMaxAggregateInputType = {
   invoiceId?: true
   amount?: true
   amountBase?: true
+  usdRate?: true
+  amountUsd?: true
   pct?: true
   date?: true
   note?: true
@@ -137,6 +155,8 @@ export type InvoiceDiscountCountAggregateInputType = {
   invoiceId?: true
   amount?: true
   amountBase?: true
+  usdRate?: true
+  amountUsd?: true
   pct?: true
   date?: true
   note?: true
@@ -240,6 +260,8 @@ export type InvoiceDiscountGroupByOutputType = {
   invoiceId: string
   amount: runtime.Decimal
   amountBase: runtime.Decimal
+  usdRate: runtime.Decimal | null
+  amountUsd: runtime.Decimal | null
   pct: runtime.Decimal | null
   date: Date
   note: string | null
@@ -279,6 +301,8 @@ export type InvoiceDiscountWhereInput = {
   invoiceId?: Prisma.StringFilter<"InvoiceDiscount"> | string
   amount?: Prisma.DecimalFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.DecimalNullableFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.DecimalNullableFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: Prisma.DecimalNullableFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFilter<"InvoiceDiscount"> | Date | string
   note?: Prisma.StringNullableFilter<"InvoiceDiscount"> | string | null
@@ -296,6 +320,8 @@ export type InvoiceDiscountOrderByWithRelationInput = {
   invoiceId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
+  amountUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   pct?: Prisma.SortOrderInput | Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -318,6 +344,8 @@ export type InvoiceDiscountWhereUniqueInput = Prisma.AtLeast<{
   invoiceId?: Prisma.StringFilter<"InvoiceDiscount"> | string
   amount?: Prisma.DecimalFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.DecimalNullableFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.DecimalNullableFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: Prisma.DecimalNullableFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFilter<"InvoiceDiscount"> | Date | string
   note?: Prisma.StringNullableFilter<"InvoiceDiscount"> | string | null
@@ -333,6 +361,8 @@ export type InvoiceDiscountOrderByWithAggregationInput = {
   invoiceId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
+  amountUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   pct?: Prisma.SortOrderInput | Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -357,6 +387,8 @@ export type InvoiceDiscountScalarWhereWithAggregatesInput = {
   invoiceId?: Prisma.StringWithAggregatesFilter<"InvoiceDiscount"> | string
   amount?: Prisma.DecimalWithAggregatesFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalWithAggregatesFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.DecimalNullableWithAggregatesFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.DecimalNullableWithAggregatesFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: Prisma.DecimalNullableWithAggregatesFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeWithAggregatesFilter<"InvoiceDiscount"> | Date | string
   note?: Prisma.StringNullableWithAggregatesFilter<"InvoiceDiscount"> | string | null
@@ -372,6 +404,8 @@ export type InvoiceDiscountCreateInput = {
   id?: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date: Date | string
   note?: string | null
@@ -389,6 +423,8 @@ export type InvoiceDiscountUncheckedCreateInput = {
   invoiceId: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date: Date | string
   note?: string | null
@@ -404,6 +440,8 @@ export type InvoiceDiscountUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -421,6 +459,8 @@ export type InvoiceDiscountUncheckedUpdateInput = {
   invoiceId?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -437,6 +477,8 @@ export type InvoiceDiscountCreateManyInput = {
   invoiceId: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date: Date | string
   note?: string | null
@@ -452,6 +494,8 @@ export type InvoiceDiscountUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -468,6 +512,8 @@ export type InvoiceDiscountUncheckedUpdateManyInput = {
   invoiceId?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -494,6 +540,8 @@ export type InvoiceDiscountCountOrderByAggregateInput = {
   invoiceId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountUsd?: Prisma.SortOrder
   pct?: Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrder
@@ -508,6 +556,8 @@ export type InvoiceDiscountCountOrderByAggregateInput = {
 export type InvoiceDiscountAvgOrderByAggregateInput = {
   amount?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountUsd?: Prisma.SortOrder
   pct?: Prisma.SortOrder
 }
 
@@ -516,6 +566,8 @@ export type InvoiceDiscountMaxOrderByAggregateInput = {
   invoiceId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountUsd?: Prisma.SortOrder
   pct?: Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrder
@@ -532,6 +584,8 @@ export type InvoiceDiscountMinOrderByAggregateInput = {
   invoiceId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountUsd?: Prisma.SortOrder
   pct?: Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrder
@@ -546,6 +600,8 @@ export type InvoiceDiscountMinOrderByAggregateInput = {
 export type InvoiceDiscountSumOrderByAggregateInput = {
   amount?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountUsd?: Prisma.SortOrder
   pct?: Prisma.SortOrder
 }
 
@@ -595,6 +651,8 @@ export type InvoiceDiscountCreateWithoutInvoiceInput = {
   id?: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date: Date | string
   note?: string | null
@@ -610,6 +668,8 @@ export type InvoiceDiscountUncheckedCreateWithoutInvoiceInput = {
   id?: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date: Date | string
   note?: string | null
@@ -655,6 +715,8 @@ export type InvoiceDiscountScalarWhereInput = {
   invoiceId?: Prisma.StringFilter<"InvoiceDiscount"> | string
   amount?: Prisma.DecimalFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.DecimalNullableFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.DecimalNullableFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: Prisma.DecimalNullableFilter<"InvoiceDiscount"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFilter<"InvoiceDiscount"> | Date | string
   note?: Prisma.StringNullableFilter<"InvoiceDiscount"> | string | null
@@ -670,6 +732,8 @@ export type InvoiceDiscountCreateManyInvoiceInput = {
   id?: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date: Date | string
   note?: string | null
@@ -685,6 +749,8 @@ export type InvoiceDiscountUpdateWithoutInvoiceInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -700,6 +766,8 @@ export type InvoiceDiscountUncheckedUpdateWithoutInvoiceInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -715,6 +783,8 @@ export type InvoiceDiscountUncheckedUpdateManyWithoutInvoiceInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   pct?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -733,6 +803,8 @@ export type InvoiceDiscountSelect<ExtArgs extends runtime.Types.Extensions.Inter
   invoiceId?: boolean
   amount?: boolean
   amountBase?: boolean
+  usdRate?: boolean
+  amountUsd?: boolean
   pct?: boolean
   date?: boolean
   note?: boolean
@@ -750,6 +822,8 @@ export type InvoiceDiscountSelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   invoiceId?: boolean
   amount?: boolean
   amountBase?: boolean
+  usdRate?: boolean
+  amountUsd?: boolean
   pct?: boolean
   date?: boolean
   note?: boolean
@@ -767,6 +841,8 @@ export type InvoiceDiscountSelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   invoiceId?: boolean
   amount?: boolean
   amountBase?: boolean
+  usdRate?: boolean
+  amountUsd?: boolean
   pct?: boolean
   date?: boolean
   note?: boolean
@@ -784,6 +860,8 @@ export type InvoiceDiscountSelectScalar = {
   invoiceId?: boolean
   amount?: boolean
   amountBase?: boolean
+  usdRate?: boolean
+  amountUsd?: boolean
   pct?: boolean
   date?: boolean
   note?: boolean
@@ -795,7 +873,7 @@ export type InvoiceDiscountSelectScalar = {
   createdAt?: boolean
 }
 
-export type InvoiceDiscountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "invoiceId" | "amount" | "amountBase" | "pct" | "date" | "note" | "userId" | "creditEntryId" | "reversalEntryId" | "cancelledAt" | "cancelledBy" | "createdAt", ExtArgs["result"]["invoiceDiscount"]>
+export type InvoiceDiscountOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "invoiceId" | "amount" | "amountBase" | "usdRate" | "amountUsd" | "pct" | "date" | "note" | "userId" | "creditEntryId" | "reversalEntryId" | "cancelledAt" | "cancelledBy" | "createdAt", ExtArgs["result"]["invoiceDiscount"]>
 export type InvoiceDiscountInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
 }
@@ -816,6 +894,8 @@ export type $InvoiceDiscountPayload<ExtArgs extends runtime.Types.Extensions.Int
     invoiceId: string
     amount: runtime.Decimal
     amountBase: runtime.Decimal
+    usdRate: runtime.Decimal | null
+    amountUsd: runtime.Decimal | null
     pct: runtime.Decimal | null
     date: Date
     note: string | null
@@ -1253,6 +1333,8 @@ export interface InvoiceDiscountFieldRefs {
   readonly invoiceId: Prisma.FieldRef<"InvoiceDiscount", 'String'>
   readonly amount: Prisma.FieldRef<"InvoiceDiscount", 'Decimal'>
   readonly amountBase: Prisma.FieldRef<"InvoiceDiscount", 'Decimal'>
+  readonly usdRate: Prisma.FieldRef<"InvoiceDiscount", 'Decimal'>
+  readonly amountUsd: Prisma.FieldRef<"InvoiceDiscount", 'Decimal'>
   readonly pct: Prisma.FieldRef<"InvoiceDiscount", 'Decimal'>
   readonly date: Prisma.FieldRef<"InvoiceDiscount", 'DateTime'>
   readonly note: Prisma.FieldRef<"InvoiceDiscount", 'String'>

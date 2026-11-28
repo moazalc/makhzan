@@ -31,6 +31,8 @@ export type SalaryPaymentAvgAggregateOutputType = {
   advanceDeduction: runtime.Decimal | null
   exchangeRate: runtime.Decimal | null
   amountBase: runtime.Decimal | null
+  usdRate: runtime.Decimal | null
+  amountUsd: runtime.Decimal | null
 }
 
 export type SalaryPaymentSumAggregateOutputType = {
@@ -38,6 +40,8 @@ export type SalaryPaymentSumAggregateOutputType = {
   advanceDeduction: runtime.Decimal | null
   exchangeRate: runtime.Decimal | null
   amountBase: runtime.Decimal | null
+  usdRate: runtime.Decimal | null
+  amountUsd: runtime.Decimal | null
 }
 
 export type SalaryPaymentMinAggregateOutputType = {
@@ -48,6 +52,8 @@ export type SalaryPaymentMinAggregateOutputType = {
   advanceDeduction: runtime.Decimal | null
   exchangeRate: runtime.Decimal | null
   amountBase: runtime.Decimal | null
+  usdRate: runtime.Decimal | null
+  amountUsd: runtime.Decimal | null
   accountId: string | null
   currency: $Enums.Currency | null
   date: Date | null
@@ -64,6 +70,8 @@ export type SalaryPaymentMaxAggregateOutputType = {
   advanceDeduction: runtime.Decimal | null
   exchangeRate: runtime.Decimal | null
   amountBase: runtime.Decimal | null
+  usdRate: runtime.Decimal | null
+  amountUsd: runtime.Decimal | null
   accountId: string | null
   currency: $Enums.Currency | null
   date: Date | null
@@ -80,6 +88,8 @@ export type SalaryPaymentCountAggregateOutputType = {
   advanceDeduction: number
   exchangeRate: number
   amountBase: number
+  usdRate: number
+  amountUsd: number
   accountId: number
   currency: number
   date: number
@@ -95,6 +105,8 @@ export type SalaryPaymentAvgAggregateInputType = {
   advanceDeduction?: true
   exchangeRate?: true
   amountBase?: true
+  usdRate?: true
+  amountUsd?: true
 }
 
 export type SalaryPaymentSumAggregateInputType = {
@@ -102,6 +114,8 @@ export type SalaryPaymentSumAggregateInputType = {
   advanceDeduction?: true
   exchangeRate?: true
   amountBase?: true
+  usdRate?: true
+  amountUsd?: true
 }
 
 export type SalaryPaymentMinAggregateInputType = {
@@ -112,6 +126,8 @@ export type SalaryPaymentMinAggregateInputType = {
   advanceDeduction?: true
   exchangeRate?: true
   amountBase?: true
+  usdRate?: true
+  amountUsd?: true
   accountId?: true
   currency?: true
   date?: true
@@ -128,6 +144,8 @@ export type SalaryPaymentMaxAggregateInputType = {
   advanceDeduction?: true
   exchangeRate?: true
   amountBase?: true
+  usdRate?: true
+  amountUsd?: true
   accountId?: true
   currency?: true
   date?: true
@@ -144,6 +162,8 @@ export type SalaryPaymentCountAggregateInputType = {
   advanceDeduction?: true
   exchangeRate?: true
   amountBase?: true
+  usdRate?: true
+  amountUsd?: true
   accountId?: true
   currency?: true
   date?: true
@@ -247,6 +267,8 @@ export type SalaryPaymentGroupByOutputType = {
   advanceDeduction: runtime.Decimal
   exchangeRate: runtime.Decimal
   amountBase: runtime.Decimal
+  usdRate: runtime.Decimal | null
+  amountUsd: runtime.Decimal | null
   accountId: string | null
   currency: $Enums.Currency
   date: Date
@@ -286,6 +308,8 @@ export type SalaryPaymentWhereInput = {
   advanceDeduction?: Prisma.DecimalFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.DecimalNullableFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.DecimalNullableFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.StringNullableFilter<"SalaryPayment"> | string | null
   currency?: Prisma.EnumCurrencyFilter<"SalaryPayment"> | $Enums.Currency
   date?: Prisma.DateTimeFilter<"SalaryPayment"> | Date | string
@@ -304,6 +328,8 @@ export type SalaryPaymentOrderByWithRelationInput = {
   advanceDeduction?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
+  amountUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   accountId?: Prisma.SortOrderInput | Prisma.SortOrder
   currency?: Prisma.SortOrder
   date?: Prisma.SortOrder
@@ -325,6 +351,8 @@ export type SalaryPaymentWhereUniqueInput = Prisma.AtLeast<{
   advanceDeduction?: Prisma.DecimalFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.DecimalNullableFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.DecimalNullableFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.StringNullableFilter<"SalaryPayment"> | string | null
   currency?: Prisma.EnumCurrencyFilter<"SalaryPayment"> | $Enums.Currency
   date?: Prisma.DateTimeFilter<"SalaryPayment"> | Date | string
@@ -343,6 +371,8 @@ export type SalaryPaymentOrderByWithAggregationInput = {
   advanceDeduction?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
+  amountUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   accountId?: Prisma.SortOrderInput | Prisma.SortOrder
   currency?: Prisma.SortOrder
   date?: Prisma.SortOrder
@@ -367,6 +397,8 @@ export type SalaryPaymentScalarWhereWithAggregatesInput = {
   advanceDeduction?: Prisma.DecimalWithAggregatesFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalWithAggregatesFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalWithAggregatesFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.DecimalNullableWithAggregatesFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.DecimalNullableWithAggregatesFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.StringNullableWithAggregatesFilter<"SalaryPayment"> | string | null
   currency?: Prisma.EnumCurrencyWithAggregatesFilter<"SalaryPayment"> | $Enums.Currency
   date?: Prisma.DateTimeWithAggregatesFilter<"SalaryPayment"> | Date | string
@@ -382,6 +414,8 @@ export type SalaryPaymentCreateInput = {
   advanceDeduction?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency: $Enums.Currency
   date?: Date | string
   note?: string | null
@@ -399,6 +433,8 @@ export type SalaryPaymentUncheckedCreateInput = {
   advanceDeduction?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: string | null
   currency: $Enums.Currency
   date?: Date | string
@@ -414,6 +450,8 @@ export type SalaryPaymentUpdateInput = {
   advanceDeduction?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -431,6 +469,8 @@ export type SalaryPaymentUncheckedUpdateInput = {
   advanceDeduction?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -447,6 +487,8 @@ export type SalaryPaymentCreateManyInput = {
   advanceDeduction?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: string | null
   currency: $Enums.Currency
   date?: Date | string
@@ -462,6 +504,8 @@ export type SalaryPaymentUpdateManyMutationInput = {
   advanceDeduction?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -477,6 +521,8 @@ export type SalaryPaymentUncheckedUpdateManyInput = {
   advanceDeduction?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -503,6 +549,8 @@ export type SalaryPaymentCountOrderByAggregateInput = {
   advanceDeduction?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountUsd?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   date?: Prisma.SortOrder
@@ -516,6 +564,8 @@ export type SalaryPaymentAvgOrderByAggregateInput = {
   advanceDeduction?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountUsd?: Prisma.SortOrder
 }
 
 export type SalaryPaymentMaxOrderByAggregateInput = {
@@ -526,6 +576,8 @@ export type SalaryPaymentMaxOrderByAggregateInput = {
   advanceDeduction?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountUsd?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   date?: Prisma.SortOrder
@@ -542,6 +594,8 @@ export type SalaryPaymentMinOrderByAggregateInput = {
   advanceDeduction?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountUsd?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   date?: Prisma.SortOrder
@@ -555,6 +609,8 @@ export type SalaryPaymentSumOrderByAggregateInput = {
   advanceDeduction?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
+  usdRate?: Prisma.SortOrder
+  amountUsd?: Prisma.SortOrder
 }
 
 export type SalaryPaymentCreateNestedManyWithoutAccountInput = {
@@ -648,6 +704,8 @@ export type SalaryPaymentCreateWithoutAccountInput = {
   advanceDeduction?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency: $Enums.Currency
   date?: Date | string
   note?: string | null
@@ -664,6 +722,8 @@ export type SalaryPaymentUncheckedCreateWithoutAccountInput = {
   advanceDeduction?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency: $Enums.Currency
   date?: Date | string
   note?: string | null
@@ -708,6 +768,8 @@ export type SalaryPaymentScalarWhereInput = {
   advanceDeduction?: Prisma.DecimalFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.DecimalNullableFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.DecimalNullableFilter<"SalaryPayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.StringNullableFilter<"SalaryPayment"> | string | null
   currency?: Prisma.EnumCurrencyFilter<"SalaryPayment"> | $Enums.Currency
   date?: Prisma.DateTimeFilter<"SalaryPayment"> | Date | string
@@ -723,6 +785,8 @@ export type SalaryPaymentCreateWithoutPayslipInput = {
   advanceDeduction?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency: $Enums.Currency
   date?: Date | string
   note?: string | null
@@ -738,6 +802,8 @@ export type SalaryPaymentUncheckedCreateWithoutPayslipInput = {
   advanceDeduction?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: string | null
   currency: $Enums.Currency
   date?: Date | string
@@ -780,6 +846,8 @@ export type SalaryPaymentCreateManyAccountInput = {
   advanceDeduction?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency: $Enums.Currency
   date?: Date | string
   note?: string | null
@@ -794,6 +862,8 @@ export type SalaryPaymentUpdateWithoutAccountInput = {
   advanceDeduction?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -810,6 +880,8 @@ export type SalaryPaymentUncheckedUpdateWithoutAccountInput = {
   advanceDeduction?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -825,6 +897,8 @@ export type SalaryPaymentUncheckedUpdateManyWithoutAccountInput = {
   advanceDeduction?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -839,6 +913,8 @@ export type SalaryPaymentCreateManyPayslipInput = {
   advanceDeduction?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: string | null
   currency: $Enums.Currency
   date?: Date | string
@@ -854,6 +930,8 @@ export type SalaryPaymentUpdateWithoutPayslipInput = {
   advanceDeduction?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -869,6 +947,8 @@ export type SalaryPaymentUncheckedUpdateWithoutPayslipInput = {
   advanceDeduction?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -884,6 +964,8 @@ export type SalaryPaymentUncheckedUpdateManyWithoutPayslipInput = {
   advanceDeduction?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -902,6 +984,8 @@ export type SalaryPaymentSelect<ExtArgs extends runtime.Types.Extensions.Interna
   advanceDeduction?: boolean
   exchangeRate?: boolean
   amountBase?: boolean
+  usdRate?: boolean
+  amountUsd?: boolean
   accountId?: boolean
   currency?: boolean
   date?: boolean
@@ -920,6 +1004,8 @@ export type SalaryPaymentSelectCreateManyAndReturn<ExtArgs extends runtime.Types
   advanceDeduction?: boolean
   exchangeRate?: boolean
   amountBase?: boolean
+  usdRate?: boolean
+  amountUsd?: boolean
   accountId?: boolean
   currency?: boolean
   date?: boolean
@@ -938,6 +1024,8 @@ export type SalaryPaymentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types
   advanceDeduction?: boolean
   exchangeRate?: boolean
   amountBase?: boolean
+  usdRate?: boolean
+  amountUsd?: boolean
   accountId?: boolean
   currency?: boolean
   date?: boolean
@@ -956,6 +1044,8 @@ export type SalaryPaymentSelectScalar = {
   advanceDeduction?: boolean
   exchangeRate?: boolean
   amountBase?: boolean
+  usdRate?: boolean
+  amountUsd?: boolean
   accountId?: boolean
   currency?: boolean
   date?: boolean
@@ -964,7 +1054,7 @@ export type SalaryPaymentSelectScalar = {
   createdAt?: boolean
 }
 
-export type SalaryPaymentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "payslipId" | "amount" | "advanceDeduction" | "exchangeRate" | "amountBase" | "accountId" | "currency" | "date" | "note" | "userId" | "createdAt", ExtArgs["result"]["salaryPayment"]>
+export type SalaryPaymentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "payslipId" | "amount" | "advanceDeduction" | "exchangeRate" | "amountBase" | "usdRate" | "amountUsd" | "accountId" | "currency" | "date" | "note" | "userId" | "createdAt", ExtArgs["result"]["salaryPayment"]>
 export type SalaryPaymentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   payslip?: boolean | Prisma.PayslipDefaultArgs<ExtArgs>
   account?: boolean | Prisma.SalaryPayment$accountArgs<ExtArgs>
@@ -992,6 +1082,8 @@ export type $SalaryPaymentPayload<ExtArgs extends runtime.Types.Extensions.Inter
     advanceDeduction: runtime.Decimal
     exchangeRate: runtime.Decimal
     amountBase: runtime.Decimal
+    usdRate: runtime.Decimal | null
+    amountUsd: runtime.Decimal | null
     accountId: string | null
     currency: $Enums.Currency
     date: Date
@@ -1430,6 +1522,8 @@ export interface SalaryPaymentFieldRefs {
   readonly advanceDeduction: Prisma.FieldRef<"SalaryPayment", 'Decimal'>
   readonly exchangeRate: Prisma.FieldRef<"SalaryPayment", 'Decimal'>
   readonly amountBase: Prisma.FieldRef<"SalaryPayment", 'Decimal'>
+  readonly usdRate: Prisma.FieldRef<"SalaryPayment", 'Decimal'>
+  readonly amountUsd: Prisma.FieldRef<"SalaryPayment", 'Decimal'>
   readonly accountId: Prisma.FieldRef<"SalaryPayment", 'String'>
   readonly currency: Prisma.FieldRef<"SalaryPayment", 'Currency'>
   readonly date: Prisma.FieldRef<"SalaryPayment", 'DateTime'>

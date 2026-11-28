@@ -285,6 +285,55 @@ compose refuses to start `app` (`service_completed_successfully`). That is
 deliberate — a half-migrated database must not serve traffic. Read
 `docker compose logs migrate`.
 
+### 3.1 Releasing USD measurement (books Phase 1a)
+
+The `usd_measure` and `rate_type` migrations only add columns. `rate_type`
+gives every exchange rate a type (cash or bank); existing rows become cash by
+the column default, so it needs no backfill and changes no measurement. Rows
+written after the deploy
+fill them themselves; `pnpm db:backfill:usd` fills the history. The backfill
+runs in one transaction, runs the USD checks on its own result, and commits
+only if they pass. Without `--apply` it is a dry run that prints the same
+report and rolls back.
+
+```bash
+# 1. Rehearse on a staging restore of last night's dump (§2.3), and get a
+#    passing report before going further:
+DATABASE_URL=postgresql://makhzan:staging@127.0.0.1:5434/makhzan_staging pnpm db:backfill:usd
+DATABASE_URL=postgresql://makhzan:staging@127.0.0.1:5434/makhzan_staging pnpm db:backfill:usd --apply
+DATABASE_URL=postgresql://makhzan:staging@127.0.0.1:5434/makhzan_staging pnpm db:reconcile
+
+# 2. Take a backup by hand (§1.3).
+
+# 3. Deploy. The migrate service adds the columns (both migrations).
+
+# 4. Check the scripts can run in the migrate image.
+docker compose --env-file .env.production run --rm migrate pnpm exec tsx --version
+
+# 5. Dry run. Read the report: every table's noRate should be 0, and both USD
+#    checks PASS.
+docker compose --env-file .env.production run --rm migrate pnpm db:backfill:usd
+
+# 6. In a quiet hour, apply with nobody writing: stop the app for the few
+#    seconds it takes, so no payment can land mid-run.
+docker compose --env-file .env.production stop app
+docker compose --env-file .env.production run --rm migrate pnpm db:backfill:usd --apply
+docker compose --env-file .env.production start app
+
+# 7. Confirm: all five checks PASS.
+docker compose --env-file .env.production run --rm migrate pnpm db:reconcile
+```
+
+- Exit codes: 0 checks pass, 1 checks fail (rolled back), 2 error.
+- Running it again is safe: it only touches rows whose USD columns are unset,
+  so a second run reports 0 candidates.
+- Expense payments whose rate could not be read back from their description
+  are listed and left unset. They don't fail the checks.
+
+**Rollback:** nothing reads the new columns yet, so redeploying the previous
+revision is a complete rollback, and the columns can stay. A backfill that
+fails its checks has already rolled itself back.
+
 ---
 
 ## 4. Logs & diagnosis

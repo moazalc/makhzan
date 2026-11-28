@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { command } from "@/lib/command";
 import { getBaseCurrency, toBase } from "@/lib/fx";
+import { plusUsd, toUsd } from "@/lib/measure";
 import { decimalToString } from "@/lib/format";
 import { CURRENCIES } from "@/lib/currencies";
 import type { ExchangeRateCorrectionInput, ExchangeRateInput } from "./schema";
@@ -131,7 +132,7 @@ export async function getLatestRates(): Promise<LatestRate[]> {
   const rows = await Promise.all(
     foreign.map(async (currency) => {
       const row = await prisma.exchangeRate.findFirst({
-        where: { currency, effectiveFrom: { lte: new Date() }, correctedBy: { is: null } },
+        where: { currency, type: "CASH", effectiveFrom: { lte: new Date() }, correctedBy: { is: null } },
         orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
         select: SELECT,
       });
@@ -219,6 +220,7 @@ async function rateOrThrow(db: Db, id: string) {
     select: {
       id: true,
       currency: true,
+      type: true,
       effectiveFrom: true,
       rateToBase: true,
       correctedBy: { select: { id: true } },
@@ -263,6 +265,13 @@ async function usageOf(db: Db, id: string) {
         taxTotal: true,
         rateId: true,
         usdRateId: true,
+        exchangeRate: true,
+        usdRate: true,
+        subtotalBase: true,
+        taxTotalBase: true,
+        refundedAmountBase: true,
+        lateDiscountBase: true,
+        totalUsd: true,
         customer: { select: { name: true } },
         walkInName: true,
       },
@@ -323,6 +332,66 @@ export async function getRateUsage(id: string): Promise<RateUsageRow[]> {
   return rows.sort((a, b) => a.date.getTime() - b.date.getTime());
 }
 
+/** An invoice's USD figures at `usdRate`, the way the invoice service writes them. */
+function measureInvoice(i: {
+  subtotalBase: Prisma.Decimal;
+  taxTotalBase: Prisma.Decimal;
+  refundedAmountBase: Prisma.Decimal;
+  lateDiscountBase: Prisma.Decimal;
+  usdRate: Prisma.Decimal | null;
+}) {
+  const subtotalUsd = toUsd(i.subtotalBase, i.usdRate);
+  const taxTotalUsd = toUsd(i.taxTotalBase, i.usdRate);
+  return {
+    subtotalUsd,
+    taxTotalUsd,
+    totalUsd: plusUsd(subtotalUsd, taxTotalUsd),
+    refundedAmountUsd: toUsd(i.refundedAmountBase, i.usdRate),
+    lateDiscountUsd: toUsd(i.lateDiscountBase, i.usdRate),
+  };
+}
+
+/**
+ * What hangs off an invoice's USD rate: its discounts are measured at it, and
+ * each payment's USD gain or loss is booked against it. The payments' own USD
+ * value stays — it is the cash row's, frozen when the money moved.
+ */
+async function remeasureDependents(
+  tx: Prisma.TransactionClient,
+  invoiceId: string,
+  exchangeRate: Prisma.Decimal,
+  usdRate: Prisma.Decimal | null,
+) {
+  const invoice = await tx.invoice.findUniqueOrThrow({
+    where: { id: invoiceId },
+    select: { direction: true },
+  });
+  const discounts = await tx.invoiceDiscount.findMany({
+    where: { invoiceId, usdRate: { not: null } },
+    select: { id: true, amountBase: true },
+  });
+  for (const d of discounts) {
+    await tx.invoiceDiscount.update({
+      where: { id: d.id },
+      data: { usdRate, amountUsd: toUsd(d.amountBase, usdRate) },
+    });
+  }
+  const allocations = await tx.paymentAllocation.findMany({
+    where: { invoiceId, usdRate: { not: null } },
+    select: { id: true, amount: true, amountUsd: true },
+  });
+  for (const a of allocations) {
+    const booked = toUsd(toBase(a.amount, exchangeRate), usdRate);
+    const delta = a.amountUsd && booked && a.amountUsd.minus(booked);
+    await tx.paymentAllocation.update({
+      where: { id: a.id },
+      data: {
+        fxGainLossUsd: delta && (invoice.direction === "SALE" ? delta : delta.negated()),
+      },
+    });
+  }
+}
+
 export type CorrectionResult = {
   id: string;
   updated: number;
@@ -344,6 +413,7 @@ const correctExchangeRateCmd = command({
     const row = await ctx.tx.exchangeRate.create({
       data: {
         currency: wrong.currency,
+        type: wrong.type,
         effectiveFrom: wrong.effectiveFrom,
         rateToBase: rate,
         note: input.note,
@@ -384,6 +454,18 @@ const correctExchangeRateCmd = command({
       // arithmetic as the invoice service's `baseTotals`.
       const subtotalBase = toBase(i.subtotal, rate);
       const taxTotalBase = toBase(i.taxTotal, rate);
+      // Its USD figures follow whichever of its two rates moved (lib/measure.ts).
+      // An invoice not yet measured (`totalUsd` null) is left to the backfill,
+      // which reads the rate as it then stands.
+      const usdMoved = i.usdRateId === wrong.id;
+      const usdRate = usdMoved ? rate : i.usdRate;
+      const usdFigures = measureInvoice({
+        subtotalBase: docRate ? subtotalBase : i.subtotalBase,
+        taxTotalBase: docRate ? taxTotalBase : i.taxTotalBase,
+        refundedAmountBase: i.refundedAmountBase,
+        lateDiscountBase: i.lateDiscountBase,
+        usdRate,
+      });
       await ctx.tx.invoice.update({
         where: { id: i.id },
         data: {
@@ -395,8 +477,13 @@ const correctExchangeRateCmd = command({
             totalBase: subtotalBase.plus(taxTotalBase),
           }),
           ...(i.usdRateId === wrong.id && { usdRate: rate, usdRateId: row.id }),
+          ...(i.totalUsd !== null && usdFigures),
         },
       });
+      // Its discounts and payments may be measured even when the invoice itself
+      // is not yet (written before measurement, paid after the deploy): they
+      // follow its rate regardless, or the backfill could never pass.
+      if (usdMoved) await remeasureDependents(ctx.tx, i.id, docRate ? rate : i.exchangeRate, usdRate);
       if (action === "update") updated++;
       else measured++;
     }

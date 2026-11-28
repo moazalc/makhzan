@@ -5,7 +5,8 @@ import { offset, type ListParams } from "@/lib/list-params";
 import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
-import { getBaseCurrency, resolveRate, toBase } from "@/lib/fx";
+import { getBaseCurrency, rateRowOn, resolveRate, toBase } from "@/lib/fx";
+import { MEASURE_CURRENCY, measureRate, toUsd } from "@/lib/measure";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
@@ -110,16 +111,27 @@ async function assertLandedCostWritable(tx: Prisma.TransactionClient, invoiceId:
 // converts at 1 regardless of what the form sent; a row in another currency MUST
 // carry a real rate — `resolveRate` is the single guard that enforces it, since
 // defaulting to 1 would silently record a $1,000 freight bill as 1,000 dinars.
-function convertLandedLines(input: LandedCostInput, base: Currency) {
+//
+// Each row is also measured in USD (lib/measure.ts): a dollar row at its own
+// rate, any other at `tableUsdRate`, the table USD rate on the document's date.
+function convertLandedLines(
+  input: LandedCostInput,
+  base: Currency,
+  tableUsdRate: Prisma.Decimal | null,
+) {
   return input.lines.map((l) => {
     const rate = resolveRate(l.currency as Currency, base, l.exchangeRate);
+    const amountBase = toBase(dec(l.amount), rate);
+    const usdRate = measureRate(l.currency as Currency, rate, tableUsdRate);
     return {
       label: l.label,
       categoryId: l.categoryId,
       amount: money(dec(l.amount)),
       currency: l.currency as Currency,
       exchangeRate: rate,
-      amountBase: toBase(dec(l.amount), rate),
+      amountBase,
+      usdRate,
+      amountUsd: toUsd(amountBase, usdRate),
     };
   });
 }
@@ -130,7 +142,9 @@ export async function createLandedCost(input: LandedCostInput) {
   const base = await getBaseCurrency();
   return prisma.$transaction(async (tx) => {
     await assertLandedCostWritable(tx, input.invoiceId);
-    const lines = convertLandedLines(input, base);
+    const date = input.date ? new Date(input.date) : new Date();
+    const tableUsdRate = (await rateRowOn(MEASURE_CURRENCY, date, tx))?.rate ?? null;
+    const lines = convertLandedLines(input, base, tableUsdRate);
     const total = lines.reduce((s, l) => s.plus(l.amountBase), ZERO);
 
     const ref = await nextRef(tx, "landed-cost");
@@ -167,13 +181,15 @@ export async function updateLandedCost(id: string, input: LandedCostInput) {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.landedCost.findUnique({
       where: { id },
-      select: { invoiceId: true, paidAmount: true },
+      select: { invoiceId: true, paidAmount: true, date: true },
     });
     if (!existing) throw new InvoiceError("LANDED_COST_NOT_FOUND");
     await assertLandedCostWritable(tx, existing.invoiceId);
     if (existing.paidAmount.greaterThan(0)) throw new InvoiceError("LANDED_COST_PAID");
 
-    const lines = convertLandedLines(input, base);
+    const date = input.date ? new Date(input.date) : existing.date;
+    const tableUsdRate = (await rateRowOn(MEASURE_CURRENCY, date, tx))?.rate ?? null;
+    const lines = convertLandedLines(input, base, tableUsdRate);
     const total = money(lines.reduce((s, l) => s.plus(l.amountBase), ZERO));
     // Editing down past what's already been paid would leave the document
     // over-settled with no way to express the refund.
@@ -311,6 +327,9 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
 
       let cashTxnId: string | null = null;
       let creditEntryId: string | null = null;
+      // A dollar line keeps its own rate, like its base value; anything else is
+      // measured at the USD rate its cash row (or credit entry) froze.
+      let usdRate: Prisma.Decimal | null = line.currency === MEASURE_CURRENCY ? rate : null;
 
       if (s.method === "CASH") {
         if (!s.accountId) throw new InvoiceError("ACCOUNT_NOT_FOUND");
@@ -342,6 +361,7 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
         });
         cashTxnId = txn.id;
         cashTxnIds.push(txn.id);
+        if (line.currency !== MEASURE_CURRENCY) usdRate = txn.usdRate;
       } else {
         // VENDOR: the obligation moves rather than being discharged. It lands on
         // the vendor of the invoice these costs belong to, in the LINE's
@@ -361,6 +381,7 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
           userId: user?.id ?? null,
         });
         creditEntryId = entry.id;
+        if (line.currency !== MEASURE_CURRENCY) usdRate = entry.usdRate;
       }
 
       await tx.landedCostPayment.create({
@@ -374,6 +395,8 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
           lineCurrency: line.currency,
           exchangeRate: rate,
           amountBase,
+          usdRate,
+          amountUsd: toUsd(amountBase, usdRate),
         },
       });
 
