@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
+import { saleCurrencyAllowed } from "./service/orders";
 import { ForbiddenError } from "@/lib/rbac/enforce";
 import { StockError } from "@/modules/warehouses/service";
 import { BankError } from "@/modules/banking/service";
@@ -121,6 +123,11 @@ export async function createOrderAction(
 
   const parsed = orderInputSchema.safeParse(raw);
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  // Named customers buy in dollars (Phase 1c, Decision 9) — here, not in the
+  // service, which stays general for the LYD documents already written.
+  if (!saleCurrencyAllowed(parsed.data.currency, null)) {
+    return { errors: { _form: ["SALE_MUST_BE_USD"] } };
+  }
 
   let created: Awaited<ReturnType<typeof createOrder>>;
   try {
@@ -179,7 +186,18 @@ export async function updateOrderAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  return runDraftUpdate(formData, updateOrder, (id) => `/invoices/orders/${id}`);
+  return runDraftUpdate(
+    formData,
+    async (id, input) => {
+      // A draft may keep the currency it has; it may not move to another non-USD one.
+      const stored = await prisma.order.findUnique({ where: { id }, select: { currency: true } });
+      if (!saleCurrencyAllowed(input.currency, stored?.currency ?? null)) {
+        throw new InvoiceError("SALE_MUST_BE_USD");
+      }
+      return updateOrder(id, input);
+    },
+    (id) => `/invoices/orders/${id}`,
+  );
 }
 
 export async function updatePurchaseOrderAction(

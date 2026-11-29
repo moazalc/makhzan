@@ -11,6 +11,15 @@ import { receivableOf } from "./purchases";
 import { InvoiceError, ZERO, dec, documentRates, lineAmounts, money, orderInclude } from "./shared";
 
 
+/**
+ * Named customers buy in dollars (Phase 1c, Decision 9). A sale order may be
+ * USD, or keep the currency an existing draft already has. The sale actions ask
+ * this; the service stays general so older LYD documents keep working.
+ */
+export function saleCurrencyAllowed(next: Currency, current: Currency | null): boolean {
+  return next === "USD" || next === current;
+}
+
 export type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;
 // The list row adds a computed item count and grand total (as a string, so no
 // Decimal has to cross the RSC boundary and be re-summed on the client).

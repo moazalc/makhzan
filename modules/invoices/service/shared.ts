@@ -70,7 +70,8 @@ export class InvoiceError extends Error {
       | "RATE_REQUIRED" // a cross-currency amount arrived without an exchange rate
       | "MIXED_CURRENCIES" // one payment tried to settle invoices in different currencies
       | "PAYMENT_METHOD_REQUIRED" // a USD debt paid in dinars must say cash or transfer
-      | "NO_BANK_RATE_TODAY", // a transfer, and no USD bank rate entered on its day
+      | "NO_BANK_RATE_TODAY" // a transfer, and no USD bank rate entered on its day
+      | "SALE_MUST_BE_USD", // a sale order outside USD that is not an existing draft's own
     /**
      * One piece of context the message needs to be actionable — currently the
      * earliest date a refund may carry. Without it REFUND_BEFORE_SETTLEMENT

@@ -161,9 +161,6 @@ export function OrderBuilder({
   const [discountPct, setDiscountPct] = useState(edit?.discountPct ?? "0");
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [lines, setLines] = useState<Line[]>(edit?.lines ?? []);
-  const [currencyOverride, setCurrencyOverride] = useState<string | null>(
-    edit?.currency ?? null,
-  );
   const [exchangeRate, setExchangeRate] = useState(edit?.exchangeRate ?? "");
   // The line most recently added, so the order pane can scroll it into view and
   // tint it — with the panes side by side the new line lands off-screen as soon
@@ -287,11 +284,9 @@ export function OrderBuilder({
     };
   }, [customerId, isEdit]);
 
-  // The customer's currency is a SUGGESTION, not a lock (spec §3.5.10): the
-  // same customer can be billed in dollars one month and dinars the next, and
-  // the document decides. `currencyOverride` is null until the user picks.
-  const suggested = customers.find((c) => c.id === customerId)?.currency ?? baseCurrency;
-  const currency = currencyOverride ?? suggested;
+  // Named customers buy in dollars (Phase 1c, Decision 9): a new order opens in
+  // USD with no picker, and an existing draft shows the currency it already has.
+  const currency = edit?.currency ?? "USD";
   const dailyRate = dailyRates[currency] ?? null;
   // The rate THIS DOCUMENT converts at: the one typed into the rate chip, else
   // the day's. It lives up here rather than beside its field because the
@@ -511,16 +506,11 @@ export function OrderBuilder({
             />
           </DocField>
 
-          <DocField label={dict.money.rates.fields.currency} htmlFor="currency" className="w-32">
-            <CurrencySelect
-              id="currency"
-              value={currency}
-              onChange={(e) => {
-                setCurrencyOverride(e.target.value);
-                setExchangeRate("");
-              }}
-            />
-          </DocField>
+          {edit && (
+            <DocField label={dict.money.rates.fields.currency} htmlFor="currency" className="w-32">
+              <CurrencySelect id="currency" value={currency} disabled />
+            </DocField>
+          )}
 
           {/* RateField renders nothing when the document is already in base
               currency, so the chip only appears when there is a rate to set. */}
