@@ -23,6 +23,7 @@ export {
   listWarehouseStockForProducts,
   listPaymentAccounts,
   listDailyRates,
+  listDailyBankRate,
   listAllPaymentAccounts,
   listOpenInvoices,
 } from "./options";

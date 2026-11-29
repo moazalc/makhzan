@@ -656,6 +656,7 @@ export async function sellAtCounter(input: CounterSaleInput) {
           allocations: [{ invoiceId: draft.id, amount: total.toString() }],
         },
         userId,
+        { counter: true },
       );
     }
 
@@ -717,6 +718,8 @@ async function registerPaymentTx(
   tx: Prisma.TransactionClient,
   input: PaymentInput,
   userId: string | null,
+  /** `counter`: the rate is derived from the sale itself, so no method is asked. */
+  options: { counter?: boolean } = {},
 ) {
   const account = await tx.bankAccount.findUnique({
     where: { id: input.accountId },
@@ -729,6 +732,8 @@ async function registerPaymentTx(
     allocations: input.allocations,
     accountCurrency: account.currency,
     suppliedRate: input.rate,
+    rateType: input.rateType,
+    askMethod: !options.counter,
     on: valueDate ?? new Date(),
   });
 
@@ -785,6 +790,8 @@ async function registerPaymentTx(
       usdRate: cashTxn.usdRate,
       invoiceUsdRate: invoice.usdRate,
       direction: "SALE",
+      rateType: fx.rateType,
+      cashInvoiceToAccount: fx.cashInvoiceToAccount,
     });
 
     await tx.paymentAllocation.create({
@@ -798,6 +805,8 @@ async function registerPaymentTx(
         usdRate: cashTxn.usdRate,
         amountUsd: settled.amountUsd,
         fxGainLossUsd: settled.fxGainLossUsd,
+        rateType: fx.rateType,
+        bankRateDiffUsd: settled.bankRateDiffUsd,
       },
     });
 

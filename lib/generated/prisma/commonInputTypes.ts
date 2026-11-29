@@ -603,6 +603,23 @@ export type EnumReceiptStatusWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumReceiptStatusFilter<$PrismaModel>
 }
 
+export type EnumRateTypeNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.RateType | Prisma.EnumRateTypeFieldRefInput<$PrismaModel> | null
+  in?: $Enums.RateType[] | Prisma.ListEnumRateTypeFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.RateType[] | Prisma.ListEnumRateTypeFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumRateTypeNullableFilter<$PrismaModel> | $Enums.RateType | null
+}
+
+export type EnumRateTypeNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.RateType | Prisma.EnumRateTypeFieldRefInput<$PrismaModel> | null
+  in?: $Enums.RateType[] | Prisma.ListEnumRateTypeFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.RateType[] | Prisma.ListEnumRateTypeFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumRateTypeNullableWithAggregatesFilter<$PrismaModel> | $Enums.RateType | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumRateTypeNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumRateTypeNullableFilter<$PrismaModel>
+}
+
 export type EnumLandedCostStatusFilter<$PrismaModel = never> = {
   equals?: $Enums.LandedCostStatus | Prisma.EnumLandedCostStatusFieldRefInput<$PrismaModel>
   in?: $Enums.LandedCostStatus[] | Prisma.ListEnumLandedCostStatusFieldRefInput<$PrismaModel>
@@ -1560,6 +1577,23 @@ export type NestedEnumReceiptStatusWithAggregatesFilter<$PrismaModel = never> = 
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumReceiptStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumReceiptStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumRateTypeNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.RateType | Prisma.EnumRateTypeFieldRefInput<$PrismaModel> | null
+  in?: $Enums.RateType[] | Prisma.ListEnumRateTypeFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.RateType[] | Prisma.ListEnumRateTypeFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumRateTypeNullableFilter<$PrismaModel> | $Enums.RateType | null
+}
+
+export type NestedEnumRateTypeNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.RateType | Prisma.EnumRateTypeFieldRefInput<$PrismaModel> | null
+  in?: $Enums.RateType[] | Prisma.ListEnumRateTypeFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.RateType[] | Prisma.ListEnumRateTypeFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumRateTypeNullableWithAggregatesFilter<$PrismaModel> | $Enums.RateType | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumRateTypeNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumRateTypeNullableFilter<$PrismaModel>
 }
 
 export type NestedEnumLandedCostStatusFilter<$PrismaModel = never> = {

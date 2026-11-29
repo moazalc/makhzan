@@ -135,6 +135,7 @@ async function fillAll(tx: Tx): Promise<Omit<UsdBackfillReport, "applied" | "che
           id: true,
           amount: true,
           amountBase: true,
+          bankRateDiffUsd: true,
           cashTxn: { select: { usdRate: true } },
           invoice: { select: { direction: true, exchangeRate: true, usdRate: true } },
         },
@@ -150,7 +151,9 @@ async function fillAll(tx: Tx): Promise<Omit<UsdBackfillReport, "applied" | "che
           data: {
             usdRate,
             amountUsd,
-            fxGainLossUsd: delta && (a.invoice.direction === "SALE" ? delta : delta.negated()),
+            // Less the bank rate difference a transfer books on its own (1c).
+            fxGainLossUsd:
+              delta && (a.invoice.direction === "SALE" ? delta : delta.negated()).minus(a.bankRateDiffUsd ?? 0),
           },
         });
         return true;

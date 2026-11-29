@@ -555,6 +555,15 @@ model PaymentAllocation {
   amountUsd     Decimal? @db.Decimal(16, 2)
   fxGainLossUsd Decimal? @db.Decimal(16, 2)
 
+  // How a USD debt paid in dinars was paid (Phase 1c): CASH at today's cash
+  // rate, BANK (a transfer) at today's bank rate. Null when no method applies,
+  // and on every payment before 1c (read as cash).
+  rateType RateType?
+  // The part of the USD gain that came from the bank rate rather than the
+  // dollar moving: the dinars received above the cash-rate value, in USD at
+  // `usdRate`. Already taken out of fxGainLossUsd/fxGainLossBase. Null unless BANK.
+  bankRateDiffUsd Decimal? @db.Decimal(18, 2)
+
   createdAt DateTime @default(now())
 
   @@index([invoiceId])

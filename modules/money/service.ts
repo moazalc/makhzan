@@ -416,7 +416,7 @@ async function remeasureDependents(
   }
   const allocations = await tx.paymentAllocation.findMany({
     where: { invoiceId, usdRate: { not: null } },
-    select: { id: true, amount: true, amountUsd: true },
+    select: { id: true, amount: true, amountUsd: true, bankRateDiffUsd: true },
   });
   for (const a of allocations) {
     const booked = toUsd(toBase(a.amount, exchangeRate), usdRate);
@@ -424,7 +424,10 @@ async function remeasureDependents(
     await tx.paymentAllocation.update({
       where: { id: a.id },
       data: {
-        fxGainLossUsd: delta && (invoice.direction === "SALE" ? delta : delta.negated()),
+        // Less the bank rate difference a transfer books on its own (1c): it
+        // follows the cash row, not the invoice's rate, so it stays as it is.
+        fxGainLossUsd:
+          delta && (invoice.direction === "SALE" ? delta : delta.negated()).minus(a.bankRateDiffUsd ?? 0),
       },
     });
   }

@@ -384,6 +384,9 @@ export async function registerPaymentAction(
     // Empty unless the paying account is in another currency — RateField only
     // renders (and only submits) on a cross-currency pair.
     rate: formData.get("rate") ?? "",
+    // Cash or transfer — sent only when a USD debt is paid in dinars; the
+    // server then reads that type's rate and ignores `rate`.
+    rateType: formData.get("rateType") || undefined,
     date: formData.get("date") ?? "",
     note: formData.get("note") ?? "",
     externalRef: formData.get("externalRef") ?? "",

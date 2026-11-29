@@ -2896,6 +2896,12 @@ const en = {
       // "They paid 950 of 1000, the other 50 is a discount" (#21).
       restIsDiscount: "The rest is a discount",
       restHint: "{amount} comes off what they owe. It lowers this invoice's profit.",
+      // A USD debt paid in dinars: how it was paid picks the rate (Phase 1c).
+      method: "How they paid",
+      methodCash: "Cash",
+      methodTransfer: "Transfer",
+      noBankRateToday: "Transfer needs today's bank rate. Enter it under Exchange rates first.",
+      methodAmount: "{amount} at {rate}",
     },
     // A discount given after the invoice was issued (#21).
     lateDiscount: {
@@ -3024,6 +3030,8 @@ const en = {
       LANDED_COST_PAID: "This document has been paid; correct it by editing rather than deleting.",
       RATE_REQUIRED: "Enter an exchange rate for the amount in another currency.",
       MIXED_CURRENCIES: "One payment cannot settle invoices in different currencies.",
+      PAYMENT_METHOD_REQUIRED: "Choose how the customer paid: cash or transfer.",
+      NO_BANK_RATE_TODAY: "No bank rate has been entered for today. Enter it before taking a transfer.",
       OVER_SETTLEMENT:
         "There is nothing left owing to credit against — the balance is already settled.",
       NOT_REFUNDABLE: "Only a return that left money owed back can be refunded.",

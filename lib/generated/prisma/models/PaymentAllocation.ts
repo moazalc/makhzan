@@ -34,6 +34,7 @@ export type PaymentAllocationAvgAggregateOutputType = {
   usdRate: runtime.Decimal | null
   amountUsd: runtime.Decimal | null
   fxGainLossUsd: runtime.Decimal | null
+  bankRateDiffUsd: runtime.Decimal | null
 }
 
 export type PaymentAllocationSumAggregateOutputType = {
@@ -44,6 +45,7 @@ export type PaymentAllocationSumAggregateOutputType = {
   usdRate: runtime.Decimal | null
   amountUsd: runtime.Decimal | null
   fxGainLossUsd: runtime.Decimal | null
+  bankRateDiffUsd: runtime.Decimal | null
 }
 
 export type PaymentAllocationMinAggregateOutputType = {
@@ -57,6 +59,8 @@ export type PaymentAllocationMinAggregateOutputType = {
   usdRate: runtime.Decimal | null
   amountUsd: runtime.Decimal | null
   fxGainLossUsd: runtime.Decimal | null
+  rateType: $Enums.RateType | null
+  bankRateDiffUsd: runtime.Decimal | null
   createdAt: Date | null
 }
 
@@ -71,6 +75,8 @@ export type PaymentAllocationMaxAggregateOutputType = {
   usdRate: runtime.Decimal | null
   amountUsd: runtime.Decimal | null
   fxGainLossUsd: runtime.Decimal | null
+  rateType: $Enums.RateType | null
+  bankRateDiffUsd: runtime.Decimal | null
   createdAt: Date | null
 }
 
@@ -85,6 +91,8 @@ export type PaymentAllocationCountAggregateOutputType = {
   usdRate: number
   amountUsd: number
   fxGainLossUsd: number
+  rateType: number
+  bankRateDiffUsd: number
   createdAt: number
   _all: number
 }
@@ -98,6 +106,7 @@ export type PaymentAllocationAvgAggregateInputType = {
   usdRate?: true
   amountUsd?: true
   fxGainLossUsd?: true
+  bankRateDiffUsd?: true
 }
 
 export type PaymentAllocationSumAggregateInputType = {
@@ -108,6 +117,7 @@ export type PaymentAllocationSumAggregateInputType = {
   usdRate?: true
   amountUsd?: true
   fxGainLossUsd?: true
+  bankRateDiffUsd?: true
 }
 
 export type PaymentAllocationMinAggregateInputType = {
@@ -121,6 +131,8 @@ export type PaymentAllocationMinAggregateInputType = {
   usdRate?: true
   amountUsd?: true
   fxGainLossUsd?: true
+  rateType?: true
+  bankRateDiffUsd?: true
   createdAt?: true
 }
 
@@ -135,6 +147,8 @@ export type PaymentAllocationMaxAggregateInputType = {
   usdRate?: true
   amountUsd?: true
   fxGainLossUsd?: true
+  rateType?: true
+  bankRateDiffUsd?: true
   createdAt?: true
 }
 
@@ -149,6 +163,8 @@ export type PaymentAllocationCountAggregateInputType = {
   usdRate?: true
   amountUsd?: true
   fxGainLossUsd?: true
+  rateType?: true
+  bankRateDiffUsd?: true
   createdAt?: true
   _all?: true
 }
@@ -250,6 +266,8 @@ export type PaymentAllocationGroupByOutputType = {
   usdRate: runtime.Decimal | null
   amountUsd: runtime.Decimal | null
   fxGainLossUsd: runtime.Decimal | null
+  rateType: $Enums.RateType | null
+  bankRateDiffUsd: runtime.Decimal | null
   createdAt: Date
   _count: PaymentAllocationCountAggregateOutputType | null
   _avg: PaymentAllocationAvgAggregateOutputType | null
@@ -287,6 +305,8 @@ export type PaymentAllocationWhereInput = {
   usdRate?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.EnumRateTypeNullableFilter<"PaymentAllocation"> | $Enums.RateType | null
+  bankRateDiffUsd?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFilter<"PaymentAllocation"> | Date | string
   invoice?: Prisma.XOR<Prisma.InvoiceScalarRelationFilter, Prisma.InvoiceWhereInput>
   cashTxn?: Prisma.XOR<Prisma.AccountTransactionScalarRelationFilter, Prisma.AccountTransactionWhereInput>
@@ -303,6 +323,8 @@ export type PaymentAllocationOrderByWithRelationInput = {
   usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
   amountUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   fxGainLossUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  rateType?: Prisma.SortOrderInput | Prisma.SortOrder
+  bankRateDiffUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   invoice?: Prisma.InvoiceOrderByWithRelationInput
   cashTxn?: Prisma.AccountTransactionOrderByWithRelationInput
@@ -322,6 +344,8 @@ export type PaymentAllocationWhereUniqueInput = Prisma.AtLeast<{
   usdRate?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.EnumRateTypeNullableFilter<"PaymentAllocation"> | $Enums.RateType | null
+  bankRateDiffUsd?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFilter<"PaymentAllocation"> | Date | string
   invoice?: Prisma.XOR<Prisma.InvoiceScalarRelationFilter, Prisma.InvoiceWhereInput>
   cashTxn?: Prisma.XOR<Prisma.AccountTransactionScalarRelationFilter, Prisma.AccountTransactionWhereInput>
@@ -338,6 +362,8 @@ export type PaymentAllocationOrderByWithAggregationInput = {
   usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
   amountUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   fxGainLossUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  rateType?: Prisma.SortOrderInput | Prisma.SortOrder
+  bankRateDiffUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.PaymentAllocationCountOrderByAggregateInput
   _avg?: Prisma.PaymentAllocationAvgOrderByAggregateInput
@@ -360,6 +386,8 @@ export type PaymentAllocationScalarWhereWithAggregatesInput = {
   usdRate?: Prisma.DecimalNullableWithAggregatesFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: Prisma.DecimalNullableWithAggregatesFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: Prisma.DecimalNullableWithAggregatesFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.EnumRateTypeNullableWithAggregatesFilter<"PaymentAllocation"> | $Enums.RateType | null
+  bankRateDiffUsd?: Prisma.DecimalNullableWithAggregatesFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"PaymentAllocation"> | Date | string
 }
 
@@ -372,6 +400,8 @@ export type PaymentAllocationCreateInput = {
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: $Enums.RateType | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   invoice: Prisma.InvoiceCreateNestedOneWithoutAllocationsInput
   cashTxn: Prisma.AccountTransactionCreateNestedOneWithoutInvoiceAllocationsInput
@@ -388,6 +418,8 @@ export type PaymentAllocationUncheckedCreateInput = {
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: $Enums.RateType | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
 }
 
@@ -400,6 +432,8 @@ export type PaymentAllocationUpdateInput = {
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   invoice?: Prisma.InvoiceUpdateOneRequiredWithoutAllocationsNestedInput
   cashTxn?: Prisma.AccountTransactionUpdateOneRequiredWithoutInvoiceAllocationsNestedInput
@@ -416,6 +450,8 @@ export type PaymentAllocationUncheckedUpdateInput = {
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -430,6 +466,8 @@ export type PaymentAllocationCreateManyInput = {
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: $Enums.RateType | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
 }
 
@@ -442,6 +480,8 @@ export type PaymentAllocationUpdateManyMutationInput = {
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -456,6 +496,8 @@ export type PaymentAllocationUncheckedUpdateManyInput = {
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -480,6 +522,8 @@ export type PaymentAllocationCountOrderByAggregateInput = {
   usdRate?: Prisma.SortOrder
   amountUsd?: Prisma.SortOrder
   fxGainLossUsd?: Prisma.SortOrder
+  rateType?: Prisma.SortOrder
+  bankRateDiffUsd?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -491,6 +535,7 @@ export type PaymentAllocationAvgOrderByAggregateInput = {
   usdRate?: Prisma.SortOrder
   amountUsd?: Prisma.SortOrder
   fxGainLossUsd?: Prisma.SortOrder
+  bankRateDiffUsd?: Prisma.SortOrder
 }
 
 export type PaymentAllocationMaxOrderByAggregateInput = {
@@ -504,6 +549,8 @@ export type PaymentAllocationMaxOrderByAggregateInput = {
   usdRate?: Prisma.SortOrder
   amountUsd?: Prisma.SortOrder
   fxGainLossUsd?: Prisma.SortOrder
+  rateType?: Prisma.SortOrder
+  bankRateDiffUsd?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -518,6 +565,8 @@ export type PaymentAllocationMinOrderByAggregateInput = {
   usdRate?: Prisma.SortOrder
   amountUsd?: Prisma.SortOrder
   fxGainLossUsd?: Prisma.SortOrder
+  rateType?: Prisma.SortOrder
+  bankRateDiffUsd?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -529,6 +578,7 @@ export type PaymentAllocationSumOrderByAggregateInput = {
   usdRate?: Prisma.SortOrder
   amountUsd?: Prisma.SortOrder
   fxGainLossUsd?: Prisma.SortOrder
+  bankRateDiffUsd?: Prisma.SortOrder
 }
 
 export type PaymentAllocationCreateNestedManyWithoutCashTxnInput = {
@@ -615,6 +665,10 @@ export type PaymentAllocationUncheckedUpdateManyWithoutInvoiceNestedInput = {
   deleteMany?: Prisma.PaymentAllocationScalarWhereInput | Prisma.PaymentAllocationScalarWhereInput[]
 }
 
+export type NullableEnumRateTypeFieldUpdateOperationsInput = {
+  set?: $Enums.RateType | null
+}
+
 export type PaymentAllocationCreateWithoutCashTxnInput = {
   id?: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -624,6 +678,8 @@ export type PaymentAllocationCreateWithoutCashTxnInput = {
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: $Enums.RateType | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   invoice: Prisma.InvoiceCreateNestedOneWithoutAllocationsInput
 }
@@ -638,6 +694,8 @@ export type PaymentAllocationUncheckedCreateWithoutCashTxnInput = {
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: $Enums.RateType | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
 }
 
@@ -681,6 +739,8 @@ export type PaymentAllocationScalarWhereInput = {
   usdRate?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.EnumRateTypeNullableFilter<"PaymentAllocation"> | $Enums.RateType | null
+  bankRateDiffUsd?: Prisma.DecimalNullableFilter<"PaymentAllocation"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFilter<"PaymentAllocation"> | Date | string
 }
 
@@ -693,6 +753,8 @@ export type PaymentAllocationCreateWithoutInvoiceInput = {
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: $Enums.RateType | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   cashTxn: Prisma.AccountTransactionCreateNestedOneWithoutInvoiceAllocationsInput
 }
@@ -707,6 +769,8 @@ export type PaymentAllocationUncheckedCreateWithoutInvoiceInput = {
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: $Enums.RateType | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
 }
 
@@ -746,6 +810,8 @@ export type PaymentAllocationCreateManyCashTxnInput = {
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: $Enums.RateType | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
 }
 
@@ -758,6 +824,8 @@ export type PaymentAllocationUpdateWithoutCashTxnInput = {
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   invoice?: Prisma.InvoiceUpdateOneRequiredWithoutAllocationsNestedInput
 }
@@ -772,6 +840,8 @@ export type PaymentAllocationUncheckedUpdateWithoutCashTxnInput = {
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -785,6 +855,8 @@ export type PaymentAllocationUncheckedUpdateManyWithoutCashTxnInput = {
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -798,6 +870,8 @@ export type PaymentAllocationCreateManyInvoiceInput = {
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: $Enums.RateType | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
 }
 
@@ -810,6 +884,8 @@ export type PaymentAllocationUpdateWithoutInvoiceInput = {
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   cashTxn?: Prisma.AccountTransactionUpdateOneRequiredWithoutInvoiceAllocationsNestedInput
 }
@@ -824,6 +900,8 @@ export type PaymentAllocationUncheckedUpdateWithoutInvoiceInput = {
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -837,6 +915,8 @@ export type PaymentAllocationUncheckedUpdateManyWithoutInvoiceInput = {
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxGainLossUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  rateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -853,6 +933,8 @@ export type PaymentAllocationSelect<ExtArgs extends runtime.Types.Extensions.Int
   usdRate?: boolean
   amountUsd?: boolean
   fxGainLossUsd?: boolean
+  rateType?: boolean
+  bankRateDiffUsd?: boolean
   createdAt?: boolean
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
   cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
@@ -869,6 +951,8 @@ export type PaymentAllocationSelectCreateManyAndReturn<ExtArgs extends runtime.T
   usdRate?: boolean
   amountUsd?: boolean
   fxGainLossUsd?: boolean
+  rateType?: boolean
+  bankRateDiffUsd?: boolean
   createdAt?: boolean
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
   cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
@@ -885,6 +969,8 @@ export type PaymentAllocationSelectUpdateManyAndReturn<ExtArgs extends runtime.T
   usdRate?: boolean
   amountUsd?: boolean
   fxGainLossUsd?: boolean
+  rateType?: boolean
+  bankRateDiffUsd?: boolean
   createdAt?: boolean
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
   cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
@@ -901,10 +987,12 @@ export type PaymentAllocationSelectScalar = {
   usdRate?: boolean
   amountUsd?: boolean
   fxGainLossUsd?: boolean
+  rateType?: boolean
+  bankRateDiffUsd?: boolean
   createdAt?: boolean
 }
 
-export type PaymentAllocationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "invoiceId" | "cashTxnId" | "amount" | "exchangeRate" | "amountBase" | "fxGainLossBase" | "usdRate" | "amountUsd" | "fxGainLossUsd" | "createdAt", ExtArgs["result"]["paymentAllocation"]>
+export type PaymentAllocationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "invoiceId" | "cashTxnId" | "amount" | "exchangeRate" | "amountBase" | "fxGainLossBase" | "usdRate" | "amountUsd" | "fxGainLossUsd" | "rateType" | "bankRateDiffUsd" | "createdAt", ExtArgs["result"]["paymentAllocation"]>
 export type PaymentAllocationInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
   cashTxn?: boolean | Prisma.AccountTransactionDefaultArgs<ExtArgs>
@@ -935,6 +1023,8 @@ export type $PaymentAllocationPayload<ExtArgs extends runtime.Types.Extensions.I
     usdRate: runtime.Decimal | null
     amountUsd: runtime.Decimal | null
     fxGainLossUsd: runtime.Decimal | null
+    rateType: $Enums.RateType | null
+    bankRateDiffUsd: runtime.Decimal | null
     createdAt: Date
   }, ExtArgs["result"]["paymentAllocation"]>
   composites: {}
@@ -1371,6 +1461,8 @@ export interface PaymentAllocationFieldRefs {
   readonly usdRate: Prisma.FieldRef<"PaymentAllocation", 'Decimal'>
   readonly amountUsd: Prisma.FieldRef<"PaymentAllocation", 'Decimal'>
   readonly fxGainLossUsd: Prisma.FieldRef<"PaymentAllocation", 'Decimal'>
+  readonly rateType: Prisma.FieldRef<"PaymentAllocation", 'RateType'>
+  readonly bankRateDiffUsd: Prisma.FieldRef<"PaymentAllocation", 'Decimal'>
   readonly createdAt: Prisma.FieldRef<"PaymentAllocation", 'DateTime'>
 }
     

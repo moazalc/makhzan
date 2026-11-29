@@ -721,6 +721,8 @@ export const PaymentAllocationScalarFieldEnum = {
   usdRate: 'usdRate',
   amountUsd: 'amountUsd',
   fxGainLossUsd: 'fxGainLossUsd',
+  rateType: 'rateType',
+  bankRateDiffUsd: 'bankRateDiffUsd',
   createdAt: 'createdAt'
 } as const
 

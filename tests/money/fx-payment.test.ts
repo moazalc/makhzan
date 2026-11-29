@@ -53,7 +53,9 @@ describe("cross-currency payment", () => {
     await registerPayment({
       customerId: usd.customerId,
       accountId: lyd.id,
-      rate: "9", // 1 USD buys 9 LYD
+      // Cash at today's cash rate — 1 USD buys 9 LYD. The method decides the
+      // rate on this pair (Phase 1c); a typed one is ignored.
+      rateType: "CASH",
       allocations: [{ invoiceId: invoice.id, amount: "100" }],
     });
 
@@ -76,7 +78,7 @@ describe("cross-currency payment", () => {
     await registerPayment({
       customerId: usd.customerId,
       accountId: lyd.id,
-      rate: "9",
+      rateType: "CASH",
       allocations: [{ invoiceId: invoice.id, amount: "100" }],
     });
 
@@ -92,11 +94,15 @@ describe("cross-currency payment", () => {
     const usd = await setupSale({ currency: "USD" });
     const { invoice } = await makeValidatedInvoice(usd, [{ quantity: 1, unitPrice: 100 }], "USD");
     const lyd = await createAccount({ name: "ص", type: "CASH", currency: "LYD", isDefault: false });
+    // The dollar's cash rate has moved to 9.5 by the day they pay.
+    await prisma.exchangeRate.create({
+      data: { currency: "USD", effectiveFrom: new Date(), rateToBase: dec("9.5") },
+    });
 
     await registerPayment({
       customerId: usd.customerId,
       accountId: lyd.id,
-      rate: "9.5",
+      rateType: "CASH",
       allocations: [{ invoiceId: invoice.id, amount: "100" }],
     });
 
@@ -116,11 +122,15 @@ describe("cross-currency payment", () => {
     const usd = await setupSale({ currency: "USD" });
     const { invoice } = await makeValidatedInvoice(usd, [{ quantity: 1, unitPrice: 100 }], "USD");
     const lyd = await createAccount({ name: "ص", type: "CASH", currency: "LYD", isDefault: false });
+    // The dollar's cash rate has moved to 8.5 by the day they pay.
+    await prisma.exchangeRate.create({
+      data: { currency: "USD", effectiveFrom: new Date(), rateToBase: dec("8.5") },
+    });
 
     await registerPayment({
       customerId: usd.customerId,
       accountId: lyd.id,
-      rate: "8.5",
+      rateType: "CASH",
       allocations: [{ invoiceId: invoice.id, amount: "100" }],
     });
 

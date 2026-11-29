@@ -1,7 +1,8 @@
 import "server-only";
-import { Prisma, type Currency } from "@/lib/generated/prisma/client";
+import { Prisma, type Currency, type RateType } from "@/lib/generated/prisma/client";
 import {
   FxError,
+  bankRateForDay,
   MEASURE_CURRENCY,
   getBaseCurrency,
   rateOn,
@@ -11,6 +12,9 @@ import {
 } from "@/lib/fx";
 import { plusUsd, toUsd } from "@/lib/measure";
 import { lineAmounts } from "@/lib/purchase-cost";
+import { paymentRatesNeedMethod } from "../payment-defaults";
+
+export { paymentRatesNeedMethod };
 
 
 
@@ -64,7 +68,9 @@ export class InvoiceError extends Error {
       | "DUPLICATE_LINE" // one submission settled the same cost twice
       | "VENDOR_REQUIRED" // "the vendor paid it" needs a vendor on the invoice
       | "RATE_REQUIRED" // a cross-currency amount arrived without an exchange rate
-      | "MIXED_CURRENCIES", // one payment tried to settle invoices in different currencies
+      | "MIXED_CURRENCIES" // one payment tried to settle invoices in different currencies
+      | "PAYMENT_METHOD_REQUIRED" // a USD debt paid in dinars must say cash or transfer
+      | "NO_BANK_RATE_TODAY", // a transfer, and no USD bank rate entered on its day
     /**
      * One piece of context the message needs to be actionable — currently the
      * earliest date a refund may carry. Without it REFUND_BEFORE_SETTLEMENT
@@ -151,6 +157,13 @@ export async function documentRates(
  * cannot settle a USD invoice and an LYD invoice at a single rate, and pretending
  * otherwise would silently mis-state one of them. The UI already groups the
  * picker by currency, so this is a guard, not a restriction.
+ *
+ * A customer paying a USD debt in dinars says HOW (Phase 1c, Decisions 4–6):
+ * cash at the cash rate in force, a transfer at its day's bank rate (مصرف). The
+ * rate comes from the table and a typed one is ignored. `cashInvoiceToAccount`
+ * is the cash rate for the same pair either way — what `paymentFx` measures the
+ * bank rate difference against. Purchases, the counter and every other pair
+ * keep the supplied rate, with no method.
  */
 export async function paymentRates(
   tx: Prisma.TransactionClient,
@@ -158,6 +171,13 @@ export async function paymentRates(
     allocations: { invoiceId: string }[];
     accountCurrency: Currency;
     suppliedRate?: string | null;
+    rateType?: RateType | null;
+    /**
+     * Whether this payment may be asked cash-or-transfer at all: a customer
+     * paying. Not a vendor payment, and not the counter, which derives its rate
+     * from the sale it settles in the same transaction.
+     */
+    askMethod: boolean;
     on: Date;
   },
 ) {
@@ -169,12 +189,33 @@ export async function paymentRates(
   if (currencies.size > 1) throw new InvoiceError("MIXED_CURRENCIES");
   const invoiceCurrency = [...currencies][0] ?? args.accountCurrency;
 
+  if (!args.askMethod || !paymentRatesNeedMethod(invoiceCurrency, args.accountCurrency)) {
+    return {
+      invoiceCurrency,
+      // The negotiated leg: what the invoice's currency bought in the account's.
+      invoiceToAccount: resolveRate(invoiceCurrency, args.accountCurrency, args.suppliedRate),
+      // The measurement leg: what the account's currency is worth in base today.
+      accountToBase: await rateOn(args.accountCurrency, args.on, tx),
+      rateType: null,
+      cashInvoiceToAccount: null,
+    };
+  }
+
+  if (!args.rateType) throw new InvoiceError("PAYMENT_METHOD_REQUIRED");
+  // Always the CASH table rate — the one the cash row's usdRate is read at.
+  const cash = await rateOn(invoiceCurrency, args.on, tx);
+  let invoiceToAccount = cash;
+  if (args.rateType === "BANK") {
+    const bank = await bankRateForDay(tx, args.on);
+    if (!bank) throw new InvoiceError("NO_BANK_RATE_TODAY");
+    invoiceToAccount = bank;
+  }
   return {
     invoiceCurrency,
-    // The negotiated leg: what the invoice's currency bought in the account's.
-    invoiceToAccount: resolveRate(invoiceCurrency, args.accountCurrency, args.suppliedRate),
-    // The measurement leg: what the account's currency is worth in base today.
+    invoiceToAccount,
     accountToBase: await rateOn(args.accountCurrency, args.on, tx),
+    rateType: args.rateType,
+    cashInvoiceToAccount: cash,
   };
 }
 
@@ -207,16 +248,29 @@ export function paymentFx(args: {
   usdRate: Prisma.Decimal | null;
   invoiceUsdRate: Prisma.Decimal | null;
   direction: "SALE" | "PURCHASE";
+  /** How it was paid, when a method applies (see `paymentRates`). */
+  rateType?: RateType | null;
+  /** The cash rate for the same pair, when a method applies. */
+  cashInvoiceToAccount?: Prisma.Decimal | null;
 }) {
   const cash = money(args.amount.times(args.invoiceToAccount));
   const amountBase = toBase(cash, args.accountToBase);
   const bookedBase = toBase(args.amount, args.invoiceToBase);
-  const delta = amountBase.minus(bookedBase);
+  // A transfer brings in more dinars than the debt was worth at the cash rate.
+  // That gap is the bank rate difference (Decision 8), not FX: booked on its
+  // own and taken out of both FX figures. In base it is the dinars above the
+  // cash-rate value; in USD that gap at the payment's usdRate.
+  const bankRateDiffBase =
+    args.rateType === "BANK" && args.cashInvoiceToAccount
+      ? toBase(cash.minus(money(args.amount.times(args.cashInvoiceToAccount))), args.accountToBase)
+      : null;
+  const bankRateDiffUsd = bankRateDiffBase && toUsd(bankRateDiffBase, args.usdRate);
+  const delta = amountBase.minus(bookedBase).minus(bankRateDiffBase ?? 0);
   // The same gap in USD: what the settlement was worth in dollars against what
   // the obligation was booked at in dollars. Unknown if either side is.
   const amountUsd = toUsd(amountBase, args.usdRate);
   const bookedUsd = toUsd(bookedBase, args.invoiceUsdRate);
-  const deltaUsd = amountUsd && bookedUsd && amountUsd.minus(bookedUsd);
+  const deltaUsd = amountUsd && bookedUsd && amountUsd.minus(bookedUsd).minus(bankRateDiffUsd ?? 0);
   return {
     cash,
     amountBase,
@@ -226,6 +280,8 @@ export function paymentFx(args: {
     fxGainLossBase: args.direction === "SALE" ? delta : delta.negated(),
     amountUsd,
     fxGainLossUsd: deltaUsd && (args.direction === "SALE" ? deltaUsd : deltaUsd.negated()),
+    bankRateDiffBase,
+    bankRateDiffUsd,
   };
 }
 

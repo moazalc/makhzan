@@ -15,7 +15,12 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { AmountField } from "@/components/ui/amount-field";
-import { defaultPaymentAccountId } from "../payment-defaults";
+import {
+  defaultPaymentAccountId,
+  defaultPaymentRateType,
+  paymentRatesNeedMethod,
+} from "../payment-defaults";
+import { PaymentMethodField, type PaymentRateType } from "./payment-method-field";
 import { NoteField } from "@/components/ui/note-field";
 import {
   PaymentPaperworkFields,
@@ -39,6 +44,8 @@ export type PaymentAccount = {
   name: string;
   currency: string;
   color: string | null;
+  /** CASH / CURRENT / SAVINGS — picks cash or transfer by default (Phase 1c). */
+  type?: string;
 };
 
 // `remaining` pre-fills the amount so a single click settles the invoice in full.
@@ -55,6 +62,7 @@ export function PaymentDialog({
   currency,
   accounts,
   dailyRates,
+  dailyBankRate = null,
   canDiscount = false,
 }: {
   invoiceId: string;
@@ -65,6 +73,8 @@ export function PaymentDialog({
   accounts: PaymentAccount[];
   /** Today's rate per currency code, for prefilling. Null where none is on file. */
   dailyRates: Record<string, string | null>;
+  /** Today's USD bank rate (مصرف), or null when none is entered today. */
+  dailyBankRate?: string | null;
   /** May let the unpaid rest off as a late discount (`invoices:discount`). */
   canDiscount?: boolean;
 }) {
@@ -76,6 +86,10 @@ export function PaymentDialog({
   const [amount, setAmount] = useState(remaining);
   const [accountId, setAccountId] = useState(() => defaultPaymentAccountId(accounts, currency));
   const accountCurrency = accounts.find((a) => a.id === accountId)?.currency ?? currency;
+  // A USD debt paid in dinars asks cash or transfer instead of a rate.
+  const needsMethod = paymentRatesNeedMethod(currency, accountCurrency);
+  const methodFor = (id: string) => defaultPaymentRateType(accounts.find((a) => a.id === id)?.type);
+  const [rateType, setRateType] = useState<PaymentRateType>(() => methodFor(accountId));
   // The rate that turns the INVOICE's currency into the ACCOUNT's, derived from
   // the two currencies' rates against base — which is all we store.
   const crossRate = (() => {
@@ -99,7 +113,9 @@ export function PaymentDialog({
   const handleOpenChange = (next: boolean) => {
     if (next) {
       setAmount(remaining);
-      setAccountId(defaultPaymentAccountId(accounts, currency));
+      const initial = defaultPaymentAccountId(accounts, currency);
+      setAccountId(initial);
+      setRateType(methodFor(initial));
       setRate("");
       setDiscountRest(false);
     }
@@ -179,6 +195,7 @@ export function PaymentDialog({
               value={accountId}
               onChange={(e) => {
                 setAccountId(e.target.value);
+                setRateType(methodFor(e.target.value));
                 setRate("");
               }}
             >
@@ -195,17 +212,30 @@ export function PaymentDialog({
             {err("accountId") && <p className="text-sm text-destructive">{err("accountId")}</p>}
           </div>
 
-          <RateField
-            id="pay-rate"
-            name="rate"
-            from={currency}
-            to={accountCurrency}
-            amount={amount}
-            dailyRate={crossRate}
-            value={rate || crossRate || ""}
-            onValueChange={setRate}
-            error={err("rate")}
-          />
+          {needsMethod ? (
+            <PaymentMethodField
+              id="pay-method"
+              name="rateType"
+              value={rateType}
+              onValueChange={setRateType}
+              amount={Number(amount) || 0}
+              accountCurrency={accountCurrency}
+              cashRate={crossRate}
+              bankRate={dailyBankRate}
+            />
+          ) : (
+            <RateField
+              id="pay-rate"
+              name="rate"
+              from={currency}
+              to={accountCurrency}
+              amount={amount}
+              dailyRate={crossRate}
+              value={rate || crossRate || ""}
+              onValueChange={setRate}
+              error={err("rate")}
+            />
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="pay-date">{t.date}</Label>
@@ -226,7 +256,12 @@ export function PaymentDialog({
             <DialogClose render={<Button type="button" variant="outline" />}>
               {dict.common.cancel}
             </DialogClose>
-            <Button type="submit" disabled={pending || paperwork.uploading}>
+            <Button
+              type="submit"
+              disabled={
+                pending || paperwork.uploading || (needsMethod && rateType === "BANK" && !dailyBankRate)
+              }
+            >
               {t.submit}
             </Button>
           </DialogFooter>

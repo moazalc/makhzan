@@ -23,6 +23,7 @@ import {
   listWarehouseStockForProducts,
   listPaymentAccounts,
   listDailyRates,
+  listDailyBankRate,
   listLandedCosts,
   listLandedCostVendorOptions,
   listVendorOptions,
@@ -177,6 +178,11 @@ export function getPaymentAccounts(currency: Currency) {
 /** Today's rate per currency, for prefilling a document's rate field. */
 export function getDailyRates() {
   return listDailyRates();
+}
+
+/** Today's USD bank rate, for a transfer on the payment forms. */
+export function getDailyBankRate() {
+  return listDailyBankRate();
 }
 
 // --- Landed costs: the front door (spec §3.5.8) ------------------------------

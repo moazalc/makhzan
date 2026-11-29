@@ -3,7 +3,7 @@ import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
-import { dailyRates } from "@/lib/fx";
+import { dailyRates, todaysBankRate } from "@/lib/fx";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
 import {
   getAvailabilityFor,
@@ -402,7 +402,7 @@ export async function listPaymentAccounts(currency: Currency) {
   const accounts = await prisma.bankAccount.findMany({
     where: { status: "ACTIVE" },
     orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-    select: { id: true, ref: true, name: true, currency: true, color: true },
+    select: { id: true, ref: true, name: true, currency: true, color: true, type: true },
   });
   return [
     ...accounts.filter((a) => a.currency === currency),
@@ -420,6 +420,15 @@ export async function listDailyRates(): Promise<Record<string, string | null>> {
   return dailyRates();
 }
 
+/**
+ * Today's USD bank rate (مصرف), or null when none is entered today — what the
+ * payment forms show a transfer at, and why they disable it when missing.
+ */
+export async function listDailyBankRate(): Promise<string | null> {
+  await enforce("invoices:read");
+  return decimalToString(await todaysBankRate()) || null;
+}
+
 // Every active account, for the multi-invoice payment screen. The currency isn't
 // known until the party's invoices load, so the filtering happens on the client
 // against `currency` here rather than in the query (see listPaymentAccounts,
@@ -429,7 +438,7 @@ export async function listAllPaymentAccounts() {
   return prisma.bankAccount.findMany({
     where: { status: "ACTIVE" },
     orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-    select: { id: true, ref: true, name: true, currency: true, color: true },
+    select: { id: true, ref: true, name: true, currency: true, color: true, type: true },
   });
 }
 

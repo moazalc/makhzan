@@ -118,12 +118,33 @@ export async function todaysBankRate(
   db: Db = prisma,
   now: Date = new Date(),
 ): Promise<Prisma.Decimal | null> {
+  return bankRateForDay(db, now, now);
+}
+
+/**
+ * The USD bank rate for a payment dated `on`: the latest uncorrected BANK row
+ * entered on `on`'s business day, and not after `now`. Null when that day has
+ * none — a bank rate never carries over from an earlier day.
+ *
+ * Why a whole day rather than "at or before `on`": a payment's date comes from
+ * a date picker as UTC midnight (02:00 in Tripoli), so a rate typed in at 09:00
+ * the same day would otherwise be missed.
+ */
+export async function bankRateForDay(
+  db: Db = prisma,
+  on: Date,
+  now: Date = new Date(),
+): Promise<Prisma.Decimal | null> {
   const { timezone } = await getSettings();
+  const start = businessDayStart(on, timezone);
+  // 36h lands safely inside the next day whatever the DST shift, and its own
+  // start is the end of this one.
+  const nextStart = businessDayStart(new Date(start.getTime() + 36 * 3_600_000), timezone);
   const row = await db.exchangeRate.findFirst({
     where: {
       currency: "USD",
       type: "BANK",
-      effectiveFrom: { gte: businessDayStart(now, timezone), lte: now },
+      effectiveFrom: { gte: start, lt: nextStart, lte: now },
       correctedBy: { is: null },
     },
     orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],

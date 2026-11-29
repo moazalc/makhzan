@@ -190,9 +190,15 @@ function measureSql(): string {
   );
 
   // The USD gain or loss: what the payment was worth less what the obligation
-  // was booked at, both in dollars, signed like fxGainLossBase.
+  // was booked at, both in dollars, signed like fxGainLossBase — less the bank
+  // rate difference a transfer books on its own (null before 1c, read as 0).
   const booked = `ROUND(ROUND(t."amount" * i."exchangeRate", 2) / i."usdRate", 2)`;
-  const fx = `(CASE WHEN i."direction" = 'SALE' THEN 1 ELSE -1 END) * (t."amountUsd" - ${booked})`;
+  const fx = `(CASE WHEN i."direction" = 'SALE' THEN 1 ELSE -1 END) * (t."amountUsd" - ${booked}) - COALESCE(t."bankRateDiffUsd", 0)`;
+  parts.push(
+    `SELECT ${failure("PaymentAllocation", "bankRateDiffUsd", `t."bankRateDiffUsd"`, "NULL")}
+     FROM "PaymentAllocation" t
+     WHERE t."bankRateDiffUsd" IS NOT NULL AND t."rateType" IS DISTINCT FROM 'BANK'`,
+  );
   parts.push(
     `SELECT ${failure("PaymentAllocation", "fxGainLossUsd", `t."fxGainLossUsd"`, fx)}
      FROM "PaymentAllocation" t JOIN "Invoice" i ON i."id" = t."invoiceId"

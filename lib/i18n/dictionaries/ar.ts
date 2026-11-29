@@ -2811,6 +2811,12 @@ const ar: Dictionary = {
       // "They paid 950 of 1000, the other 50 is a discount" (#21).
       restIsDiscount: "الباقي خصم",
       restHint: "{amount} يُخصم مما عليه، ويُنقص ربح هذه الفاتورة.",
+      // دين بالدولار يُدفع بالدينار: طريقة الدفع تحدد السعر (المرحلة 1ج).
+      method: "طريقة الدفع",
+      methodCash: "كاش",
+      methodTransfer: "تحويل مصرفي",
+      noBankRateToday: "التحويل يحتاج سعر المصرف لليوم. أدخله في أسعار الصرف أولًا.",
+      methodAmount: "{amount} بسعر {rate}",
     },
     // A discount given after the invoice was issued (#21).
     lateDiscount: {
@@ -2938,6 +2944,8 @@ const ar: Dictionary = {
       LANDED_COST_PAID: "تم دفع هذا المستند؛ صححه بالتعديل بدل الحذف.",
       RATE_REQUIRED: "أدخل سعر الصرف للمبلغ المحرر بعملة أخرى.",
       MIXED_CURRENCIES: "لا يمكن لدفعة واحدة تسوية فواتير بعملات مختلفة.",
+      PAYMENT_METHOD_REQUIRED: "اختر طريقة دفع الزبون: كاش أو تحويل مصرفي.",
+      NO_BANK_RATE_TODAY: "لم يُدخل سعر المصرف لليوم. أدخله قبل قبول تحويل.",
       OVER_SETTLEMENT:
         "لا يوجد رصيد مستحق للخصم منه — تمت تسوية الرصيد بالكامل.",
       NOT_REFUNDABLE: "لا يمكن الاسترداد إلا على مرتجع ترك رصيدًا مستحقًا.",
