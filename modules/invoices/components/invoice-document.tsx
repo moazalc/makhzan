@@ -14,6 +14,8 @@ import { TotalsBlock } from "@/components/document/totals-block";
 import { DocumentFooter } from "@/components/document/document-footer";
 import { DocumentHeader } from "@/components/document/document-header";
 import { formatDate, formatMoney } from "@/lib/format";
+import { rateLabel } from "@/modules/money/rate-label";
+import type { DinarPayment } from "../service/invoice-reads";
 import type { Locale } from "@/lib/i18n/config";
 import type { Calendar } from "@/lib/calendar/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries";
@@ -78,6 +80,11 @@ type Invoice = {
   walkInPhone?: string | null;
   lines: Line[];
   delivery: { ref: string; deliveredAt: Date | null } | null;
+  /** Counter sales: the rate the parts were priced at (Decision 11). */
+  priceRateType?: "CASH" | "BANK" | null;
+  priceRate?: unknown;
+  /** Payments whose cash moved in another currency, with the rate each used. */
+  dinarPayments?: DinarPayment[];
 };
 
 const n = (d: unknown) => Number(String(d));
@@ -139,6 +146,20 @@ export function InvoiceDocument({
       s + Math.round(n(l.quantity) * n(l.unitPrice) * (1 - n(l.discountPct) / 100) * 100) / 100,
     0,
   );
+
+  const counterRate =
+    invoice.priceRateType && invoice.priceRate != null
+      ? t.pricedAt.replace("{rate}", rateLabel(invoice.priceRateType, String(invoice.priceRate), dict))
+      : null;
+  const rateLines = counterRate
+    ? [counterRate]
+    : isPurchase
+      ? []
+      : (invoice.dinarPayments ?? []).map((p) =>
+          t.paidIn
+            .replace("{amount}", formatMoney(n(p.amount), p.currency, locale))
+            .replace("{rate}", rateLabel(p.rateType, p.rate, dict)),
+        );
 
   return (
     <DocumentSheet size={view.paper} flow stamp={print.stamp}>
@@ -271,6 +292,19 @@ export function InvoiceDocument({
           },
         ]}
       />
+      )}
+
+      {/* Decision 11: one rate, once. A counter receipt states the rate it was
+          priced at; an invoice states the rate of each payment in dinars. An
+          unpaid dollar invoice has neither, and prints dollars only. */}
+      {view.prices && rateLines.length > 0 && (
+        <div className="pt-2 text-end text-[9pt] text-neutral-600">
+          {rateLines.map((line) => (
+            <p key={line}>
+              <bdi>{line}</bdi>
+            </p>
+          ))}
+        </div>
       )}
 
       {view.notes && invoice.note && <DocumentNote label={t.notes}>{invoice.note}</DocumentNote>}

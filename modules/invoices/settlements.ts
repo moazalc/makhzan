@@ -47,6 +47,8 @@ export type SettlementRow = {
   amount: string;
   amountBase: string;
   exchangeRate: string;
+  /** Payments only: the method a dollar debt was paid by, when one applies. */
+  rateType?: "CASH" | "BANK" | null;
   /** How the figure reads against this document. */
   sign: "+" | "−";
   /** Green when the movement is in our favour, red when it is not. */
@@ -77,6 +79,8 @@ export type SettlementAllocation = {
   amount: DecimalLike;
   amountBase: DecimalLike;
   exchangeRate: DecimalLike;
+  /** How a USD debt paid in dinars was paid; null when no method applies. */
+  rateType?: "CASH" | "BANK" | null;
   createdAt: Date;
   cashTxn: {
     ref: string | null;
@@ -167,6 +171,7 @@ export function settlementRows({
       amount: str(a.amount),
       amountBase: str(a.amountBase),
       exchangeRate: str(a.exchangeRate),
+      rateType: a.rateType ?? null,
       // Cash on a sale comes IN; on a purchase it goes OUT.
       ...cashTone(isSale),
     })),

@@ -78,6 +78,12 @@ export function settlementColumns({
       cell: (row, { locale }) => (
         <span className="flex flex-wrap items-center gap-1.5 whitespace-nowrap">
           {t[locale].kind[row.kind]}
+          {/* A dollar debt paid in dinars: how — cash or transfer. */}
+          {row.rateType && (
+            <span className="text-xs text-muted-foreground">
+              {(locale === "ar" ? ar : en).money.rates[row.rateType === "BANK" ? "typeBank" : "typeCash"]}
+            </span>
+          )}
           {/* Returns only. The chip says what happened to the money, which is
               the one thing about a return that changes after it is raised. */}
           {row.status && (

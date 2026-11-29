@@ -1994,6 +1994,7 @@ const en = {
       padToAccount: "In cash, to account",
       padDated: "Dated",
       padVia: "By",
+      padRate: "Paid in dinars at {rate}",
       padFx: "Equivalent to {amount} at an agreed rate of {rate}",
       forWhat: "Being",
       settles: "Settles",
@@ -2437,6 +2438,8 @@ const en = {
       // Late discounts (#21): on the invoice, and a return's share of them.
       lateDiscount: "Discount given later",
       lessLateDiscount: "Less its share of the later discount",
+      paidIn: "Paid {amount} · {rate}",
+      pricedAt: "Priced at {rate}",
       notes: "Notes",
     },
     // The printable stock document — one shape for the delivery note (goods out

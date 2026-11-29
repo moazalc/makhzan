@@ -1921,6 +1921,7 @@ const ar: Dictionary = {
       padToAccount: "نقداً بحساب",
       padDated: "بتاريخ",
       padVia: "بواسطة",
+      padRate: "دُفع بالدينار على سعر {rate}",
       padFx: "يعادل {amount} بسعر صرف معتمد {rate}",
       forWhat: "وذلك عن",
       settles: "سداداً عن",
@@ -2370,6 +2371,8 @@ const ar: Dictionary = {
       // Late discounts (#21): on the invoice, and a return's share of them.
       lateDiscount: "خصم لاحق",
       lessLateDiscount: "ناقص حصته من الخصم اللاحق",
+      paidIn: "المدفوع {amount} · {rate}",
+      pricedAt: "التسعير على {rate}",
       notes: "ملاحظات",
     },
     orderDoc: {
