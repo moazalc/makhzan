@@ -108,10 +108,13 @@ describe("USD checks", () => {
   it("a bank rate difference that does not follow fails", async () => {
     const allocId = await transferPayment();
     await prisma.$executeRaw`UPDATE "PaymentAllocation" SET "bankRateDiffUsd" = "bankRateDiffUsd" + 0.01 WHERE id = ${allocId}`;
+    // Both the FX figure (which subtracts the gap) and the gap's own replay
+    // (Decision 8) no longer follow.
     const failures = await onlyMeasureFails();
-    expect(failures).toHaveLength(1);
-    expect(failures[0]).toMatchObject({ table: "PaymentAllocation", id: allocId });
-    expect(["fxGainLossUsd", "bankRateDiffUsd"]).toContain(failures[0]!.column);
+    expect(failures.map((f) => [f.table, f.id, f.column]).sort()).toEqual([
+      ["PaymentAllocation", allocId, "bankRateDiffUsd"],
+      ["PaymentAllocation", allocId, "fxGainLossUsd"],
+    ]);
   });
 
   it("a bank rate difference on a cash payment fails", async () => {

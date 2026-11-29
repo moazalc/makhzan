@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
-import { asSuperAdmin } from "../helpers/auth";
+import { asSuperAdmin, asUser } from "../helpers/auth";
 import { setupSale } from "../helpers/invoice-flow";
-import { createOrder } from "@/modules/invoices/service";
+import { confirmOrder, createInvoiceFromOrder, createOrder } from "@/modules/invoices/service";
 
 // Phase 1c, Decision 9: named customers buy in dollars. The rule lives in the
 // two sale-order actions; the service stays general so the LYD documents already
@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
-const { createOrderAction, updateOrderAction, createPurchaseOrderAction } = await import(
+const { createOrderAction, updateOrderAction, updateInvoiceAction, createPurchaseOrderAction } = await import(
   "@/modules/invoices/actions"
 );
 const { saleCurrencyAllowed } = await import("@/modules/invoices/service/orders");
@@ -88,11 +88,65 @@ describe("sale order currency", () => {
     expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).currency).toBe("LYD");
   });
 
+  it("an order edit without permission is refused before the currency is judged", async () => {
+    const setup = await setupSale();
+    const order = await createOrder(payload(setup, "LYD"));
+    await asUser([]);
+
+    const state = await updateOrderAction({}, form(payload(setup, "AED"), order.id));
+    expect(state.errors?._form?.[0]).toBe("FORBIDDEN");
+  });
+
   it("purchase orders are unaffected", async () => {
     const setup = await setupSale();
     await expect(
       createPurchaseOrderAction({}, form(payload(setup, "LYD"))),
     ).rejects.toThrow("NEXT_REDIRECT");
     expect(await prisma.order.count()).toBe(1);
+  });
+});
+
+describe("sale invoice draft currency", () => {
+  async function draftInvoice(currency: "LYD" | "USD") {
+    const setup = await setupSale();
+    const order = await createOrder(payload(setup, currency));
+    await confirmOrder(order.id);
+    return { setup, invoice: await createInvoiceFromOrder(order.id) };
+  }
+
+  it("an LYD draft cannot move to another non-USD currency", async () => {
+    const { setup, invoice } = await draftInvoice("LYD");
+
+    const state = await updateInvoiceAction({}, form(payload(setup, "AED"), invoice.id));
+    expect(state.errors?._form?.[0]).toBe("SALE_MUST_BE_USD");
+    expect((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).currency).toBe("LYD");
+  });
+
+  it("a USD draft stays USD", async () => {
+    const { setup, invoice } = await draftInvoice("USD");
+
+    await expect(
+      updateInvoiceAction({}, form({ ...payload(setup, "USD"), note: "edited" }, invoice.id)),
+    ).rejects.toThrow("NEXT_REDIRECT");
+    const saved = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
+    expect(saved.currency).toBe("USD");
+    expect(saved.note).toBe("edited");
+  });
+
+  it("an LYD draft may keep its currency", async () => {
+    const { setup, invoice } = await draftInvoice("LYD");
+
+    await expect(
+      updateInvoiceAction({}, form({ ...payload(setup, "LYD"), note: "edited" }, invoice.id)),
+    ).rejects.toThrow("NEXT_REDIRECT");
+    expect((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).currency).toBe("LYD");
+  });
+
+  it("an edit without permission is refused before the currency is judged", async () => {
+    const { setup, invoice } = await draftInvoice("LYD");
+    await asUser([]);
+
+    const state = await updateInvoiceAction({}, form(payload(setup, "AED"), invoice.id));
+    expect(state.errors?._form?.[0]).toBe("FORBIDDEN");
   });
 });

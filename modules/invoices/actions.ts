@@ -6,7 +6,7 @@ import { z } from "zod";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { saleCurrencyAllowed } from "./service/orders";
-import { ForbiddenError } from "@/lib/rbac/enforce";
+import { ForbiddenError, enforce } from "@/lib/rbac/enforce";
 import { StockError } from "@/modules/warehouses/service";
 import { BankError } from "@/modules/banking/service";
 import {
@@ -189,9 +189,12 @@ export async function updateOrderAction(
   return runDraftUpdate(
     formData,
     async (id, input) => {
-      // A draft may keep the currency it has; it may not move to another non-USD one.
+      // Permission first, so nobody without it learns anything about the
+      // draft. Then: a draft may keep the currency it has; it may not move to
+      // another non-USD one. A missing draft is the service's ORDER_NOT_FOUND.
+      await enforce("invoices:update");
       const stored = await prisma.order.findUnique({ where: { id }, select: { currency: true } });
-      if (!saleCurrencyAllowed(input.currency, stored?.currency ?? null)) {
+      if (stored && !saleCurrencyAllowed(input.currency, stored.currency)) {
         throw new InvoiceError("SALE_MUST_BE_USD");
       }
       return updateOrder(id, input);
@@ -215,7 +218,21 @@ export async function updateInvoiceAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  return runDraftUpdate(formData, updateInvoice, (id) => `/invoices/${id}`);
+  return runDraftUpdate(
+    formData,
+    async (id, input) => {
+      // The same rule as a sale order draft (Phase 1c, Decision 9): this screen
+      // edits SALE invoice drafts only, which may keep their own currency or
+      // move to USD. Permission first; a missing draft is INVOICE_NOT_FOUND.
+      await enforce("invoices:update");
+      const stored = await prisma.invoice.findUnique({ where: { id }, select: { currency: true } });
+      if (stored && !saleCurrencyAllowed(input.currency, stored.currency)) {
+        throw new InvoiceError("SALE_MUST_BE_USD");
+      }
+      return updateInvoice(id, input);
+    },
+    (id) => `/invoices/${id}`,
+  );
 }
 
 export async function updateVendorInvoiceAction(

@@ -7,6 +7,8 @@ import { makeValidatedInvoice, setupSale } from "../helpers/invoice-flow";
 import { createAccount } from "@/modules/banking/service";
 import { registerPayment } from "@/modules/invoices/service";
 import { businessDayStart } from "@/lib/reports/period";
+import { runChecks } from "@/lib/reconcile/run";
+import { USD_CHECKS } from "@/lib/reconcile/checks";
 
 // ---------------------------------------------------------------------------
 // A USD debt paid in dinars, by cash or by transfer (Phase 1c, Decisions 4–8).
@@ -229,6 +231,30 @@ describe("paying a USD debt in dinars", () => {
     expect(alloc.bankRateDiffUsd).toBeNull();
   });
 
+  it("a typed rate still applies where no method is asked", async () => {
+    // An LYD sale invoice paid from a USD account: not a USD debt paid in
+    // dinars, so no cash-or-transfer — the typed LYD→USD rate decides.
+    await rate("CASH", "7");
+    await rate("BANK", "7.5");
+    const setup = await setupSale();
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 700 }]);
+    const usd = await createAccount({ name: "Dollars", type: "CASH", currency: "USD", isDefault: false });
+
+    await registerPayment({
+      customerId: setup.customerId,
+      accountId: usd.id,
+      rate: "0.125",
+      allocations: [{ invoiceId: invoice.id, amount: "700" }],
+    });
+
+    expect(await balanceOf(usd.id)).toBe("87.50");
+    const alloc = await allocationOf(invoice.id);
+    expect(alloc.rateType).toBeNull();
+    expect(alloc.bankRateDiffUsd).toBeNull();
+    // 87.50 USD at the cash rate 7.
+    expect(str(alloc.amountBase)).toBe("612.50");
+  });
+
   it("the method is required for a USD debt paid in dinars", async () => {
     const { setup, invoices, lyd } = await usdDebt();
 
@@ -240,5 +266,88 @@ describe("paying a USD debt in dinars", () => {
         allocations: [{ invoiceId: invoices[0]!.id, amount: "1000" }],
       }),
     ).rejects.toMatchObject({ code: "PAYMENT_METHOD_REQUIRED" });
+  });
+});
+
+describe("payment bank rate difference reconcile", () => {
+  const measureFailures = async () =>
+    (await runChecks(prisma, USD_CHECKS)).find((r) => r.key === "usd-measure")!.failures;
+
+  async function transfer(amounts: number[] = [1000]) {
+    const debt = await usdDebt(amounts);
+    await rate("BANK", "7.5");
+    await registerPayment({
+      customerId: debt.setup.customerId,
+      accountId: debt.lyd.id,
+      rateType: "BANK",
+      allocations: debt.invoices.map((i, n) => ({ invoiceId: i.id, amount: String(amounts[n]) })),
+    });
+    return debt;
+  }
+
+  it("transfers, single and split, pass the checks", async () => {
+    await transfer([600, 400]);
+    expect(await measureFailures()).toEqual([]);
+  });
+
+  it("a backdated transfer measures against the cash rate its day ended on", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-29T08:00:00.000Z"));
+    await rate("CASH", "7", new Date("2026-11-28T06:00:00.000Z"));
+    await rate("BANK", "7.5", new Date("2026-11-28T07:00:00.000Z"));
+    // A later cash rate the same day: the day ENDED on 7.2.
+    await rate("CASH", "7.2", new Date("2026-11-28T13:00:00.000Z"));
+    const setup = await setupSale({ currency: "USD" });
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000 }], "USD");
+    const lyd = await lydAccount();
+
+    await registerPayment({
+      customerId: setup.customerId,
+      accountId: lyd.id,
+      rateType: "BANK",
+      date: "2026-11-28",
+      allocations: [{ invoiceId: invoice.id, amount: "1000" }],
+    });
+
+    const alloc = await allocationOf(invoice.id);
+    expect(alloc.usdRate?.toString()).toBe("7.2");
+    // (7500 − 7200) ÷ 7.2
+    expect(str(alloc.bankRateDiffUsd)).toBe("41.67");
+    expect(await measureFailures()).toEqual([]);
+  });
+
+  it("a bank rate difference that drifts with its FX figure is caught", async () => {
+    const { invoices } = await transfer();
+    const alloc = await allocationOf(invoices[0]!.id);
+    // Moved together, the FX check (which subtracts the gap) still balances.
+    await prisma.paymentAllocation.update({
+      where: { id: alloc.id },
+      data: {
+        bankRateDiffUsd: alloc.bankRateDiffUsd!.plus("1"),
+        fxGainLossUsd: alloc.fxGainLossUsd!.minus("1"),
+      },
+    });
+
+    expect(await measureFailures()).toEqual([
+      expect.objectContaining({
+        table: "PaymentAllocation",
+        id: alloc.id,
+        column: "bankRateDiffUsd",
+        expected: "71.43",
+      }),
+    ]);
+  });
+
+  it("a transfer with no bank rate difference is caught", async () => {
+    const { invoices } = await transfer();
+    const alloc = await allocationOf(invoices[0]!.id);
+    await prisma.paymentAllocation.update({
+      where: { id: alloc.id },
+      data: { bankRateDiffUsd: null, fxGainLossUsd: alloc.fxGainLossUsd!.plus(alloc.bankRateDiffUsd!) },
+    });
+
+    expect(await measureFailures()).toEqual([
+      expect.objectContaining({ table: "PaymentAllocation", id: alloc.id, column: "bankRateDiffUsd" }),
+    ]);
   });
 });

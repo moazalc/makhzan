@@ -199,6 +199,30 @@ function measureSql(): string {
      FROM "PaymentAllocation" t
      WHERE t."bankRateDiffUsd" IS NOT NULL AND t."rateType" IS DISTINCT FROM 'BANK'`,
   );
+  // The bank rate difference itself (Decision 8), replayed from the stored
+  // allocation rather than trusted: a transfer of a USD debt into a base
+  // account brought in `amountBase` dinars at the bank rate; at the cash rate
+  // the same dollars were worth round(amount × usdRate, 2) — the allocation's
+  // usdRate IS the cash rate, inherited from its cash row, which read the
+  // same table row `paymentFx` measured against. The gap, in USD at that rate:
+  //   round((amountBase − round(amount × usdRate, 2)) ÷ usdRate, 2)
+  // Checked on its own so a gap moved together with fxGainLossUsd (which the
+  // FX check subtracts it from) is still caught. A measured transfer with no
+  // gap at all is caught too.
+  const baseCurrency = `COALESCE((SELECT s."baseCurrency"::text FROM "AppSettings" s LIMIT 1), 'LYD')`;
+  const bankGap = `ROUND((t."amountBase" - ROUND(t."amount" * t."usdRate", 2)) / t."usdRate", 2)`;
+  parts.push(
+    `SELECT ${failure("PaymentAllocation", "bankRateDiffUsd", `t."bankRateDiffUsd"`, bankGap)}
+     FROM "PaymentAllocation" t
+     JOIN "AccountTransaction" c ON c."id" = t."cashTxnId"
+     JOIN "BankAccount" b ON b."id" = c."accountId"
+     WHERE t."rateType" = 'BANK' AND t."usdRate" IS NOT NULL AND t."bankRateDiffUsd" IS NOT NULL
+       AND b."currency"::text = ${baseCurrency}
+       AND t."bankRateDiffUsd" IS DISTINCT FROM ${bankGap}`,
+    `SELECT ${failure("PaymentAllocation", "bankRateDiffUsd", `t."bankRateDiffUsd"`, bankGap)}
+     FROM "PaymentAllocation" t
+     WHERE t."rateType" = 'BANK' AND t."usdRate" IS NOT NULL AND t."bankRateDiffUsd" IS NULL`,
+  );
   parts.push(
     `SELECT ${failure("PaymentAllocation", "fxGainLossUsd", `t."fxGainLossUsd"`, fx)}
      FROM "PaymentAllocation" t JOIN "Invoice" i ON i."id" = t."invoiceId"

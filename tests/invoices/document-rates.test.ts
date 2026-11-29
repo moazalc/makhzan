@@ -64,6 +64,21 @@ describe("the invoice read", () => {
     expect(read!.invoice.dinarPayments).toEqual([]);
   });
 
+  it("an LYD invoice paid from a USD account is not a dinar payment", async () => {
+    await rate("CASH", "7");
+    const setup = await setupSale();
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 700 }]);
+    const usd = await createAccount({ name: "Dollars", type: "CASH", currency: "USD", isDefault: false });
+    await registerPayment({
+      customerId: setup.customerId,
+      accountId: usd.id,
+      rate: "0.142857",
+      allocations: [{ invoiceId: invoice.id, amount: "700" }],
+    });
+    const read = await getInvoiceForPrint(invoice.id);
+    expect(read!.invoice.dinarPayments).toEqual([]);
+  });
+
   it("a counter sale carries its price rate", async () => {
     await rate("BANK", "7.5");
     const setup = await setupSale();
