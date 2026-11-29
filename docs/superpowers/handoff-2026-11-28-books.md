@@ -76,11 +76,15 @@ Settled later the same day:
      - A bank rate for a payment is the latest uncorrected USD bank row on the payment's business day,
        capped at now (a date-only input parses to UTC midnight, so the plain "today" window would miss
        an earlier rate).
-     - A counter sale's gap uses its stored `totalUsd`: `totalUsd - round(totalBase / priceRate, 2)`.
+     - A counter sale's gap covers only the lines priced from a USD list price at the bank rate
+       (`InvoiceLine.bankPriced`, decided by the server); one formula, `counterBankRateDiffUsd` in
+       `lib/measure.ts`, serves the sale, its credit notes, the cash-rate correction and reconcile.
      - A cash-rate correction recomputes a counter sale's `bankRateDiffUsd` (keeps reconcile true).
+     - The counter and payment screens send the bank rate they showed; a transfer dated today is
+       refused with `BANK_RATE_CHANGED` when the server would use another.
      - **USD suggested prices round to the cent, not to whole dollars.** Whole-dollar rounding turned
        $1.20 at 30% into $2 (67% margin). The user may want to revisit this and round dollars instead
-       (`PRICE_ROUNDING_DP`); it is easy to change.
+       (`USD_PRICE_ROUNDING_DP` in `modules/products/pricing.ts`); it is easy to change.
    - 1d: expense payment rate column; reports in USD with a before/after report.
 4. Then Phases 2–4 as in the spec.
 

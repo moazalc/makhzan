@@ -144,6 +144,13 @@ a USD account) still uses the typed rate.
   the table and ignores any typed rate. Transfer is refused with
   `NO_BANK_RATE_TODAY` when no bank rate was entered today; yesterday's is not
   used. Cash keeps the latest cash rate on file.
+- **The screen's bank rate must still be the server's.** The payment dialog,
+  the multi-invoice payment screen and the counter send the bank rate they
+  showed. If a newer bank rate was entered while the screen was open, a
+  transfer dated today is refused with `BANK_RATE_CHANGED` ("The bank rate
+  changed; reload the page"), instead of being booked at a rate the customer
+  was never shown. A backdated transfer settles at its own day's rate and is
+  not compared with today's.
 - **The window** for a bank rate is the payment's (or the sale's) business
   day, capped at now: the latest uncorrected USD bank rate from the start of
   that day to the earlier of the day's end and now. A later bank rate entered
@@ -159,19 +166,40 @@ a USD account) still uses the typed rate.
   7,500 LYD, worth $1,071.43, so $71.43 is bank rate difference. A payment over
   several invoices splits the gap per invoice, and the parts add up to the
   whole.
-- **Counter sales.** Prices are converted at the cash rate, or at the bank rate
-  when paid by transfer. The invoice stores `priceRateType` and `priceRate`,
-  and its `usdRate` stays the cash rate, so measurement is unchanged. It is
-  counted at its USD price (`totalUsd`); the extra dinars from the bank rate
-  are `bankRateDiffUsd = totalUsd - round(totalBase / priceRate, 2)`. A full
-  refund reverses at the sale's frozen figures and carries its own rate type,
-  rate and gap, so the two cancel.
+- **Counter sales.** Parts listed in USD are converted at the cash rate, or at
+  the bank rate when paid by transfer; parts listed in LYD keep their dinar
+  price either way. The invoice stores `priceRateType` and `priceRate`, and
+  its `usdRate` stays the cash rate, so measurement is unchanged.
+  - **Only bank-priced lines carry a gap.** The server marks a line
+    `bankPriced` when the product is listed in USD and the line's price equals
+    its USD retail or bulk price times the bank rate, rounded to the cent
+    exactly as the screen rounds. It does not take the screen's word for it.
+    An LYD-listed part, or a price typed by hand, costs the same dinars by cash
+    or transfer, so it has no gap.
+  - **The gap.** Over the bank-priced lines only:
+    `bankBase = round(sum of their net amounts, 2) + round(sum of their tax, 2)`
+    (in base), and
+    `bankRateDiffUsd = round(bankBase / usdRate, 2) - round(bankBase / priceRate, 2)`.
+    It is null when no line is bank-priced. Example: cash 7.00, bank 7.50, a $100
+    part at 750 LYD plus an LYD-listed part at 140 LYD: the sale is 890 LYD and
+    its gap is 107.14 - 100.00 = $7.14, from the 750 alone.
+  - **Refunds.** A credit note's lines inherit `bankPriced` from the lines they
+    credit and the note computes its gap the same way, so a full refund
+    cancels the sale's gap. One function (`counterBankRateDiffUsd` in
+    `lib/measure.ts`) serves the sale, credit notes, the cash-rate correction
+    and the reconcile check.
+  - A transfer is allowed on a counter sale in the base currency only
+    (`COUNTER_MUST_BE_LYD`).
 - **Nothing before 1c is rewritten.** Earlier payments and counter sales have
   no rate type, which reads as cash, and a null `bankRateDiffUsd` counts as 0.
-- **Documents** print only the rate used, never both: a sale invoice prints one
-  line per dinar payment ("Paid 750.00 LYD · Bank (مصرف) 7.50"), a counter
-  receipt its rate type and rate once, a payment voucher its rate when its
-  allocations have one.
+- **Documents** print only the rate used, never both: a USD sale invoice
+  prints one line per payment received in dinars ("Paid 750.00 LYD · Bank
+  (مصرف) 7.50"; a payment with no rate type reads as Cash), a counter receipt
+  its rate type and rate once, a payment voucher its rate when its allocations
+  have one. Other cross-currency payments (an LYD invoice paid from a dollar
+  account) print no such line: their rate was typed. A printed rate shows at
+  least two and at most six decimals, trailing zeros past the second trimmed
+  (7.50, 4.8363), so the amount printed equals the amount times the rate.
 
 **List prices in USD.** **Products › Pricing** suggests
 `costPriceUsd x (1 + margin)` and applying writes USD prices. USD prices round
@@ -261,7 +289,13 @@ Before, the rate lived only in the description.
 
 Nothing on screen reads these figures yet. Reports switch to dollars in
 books Phase 1d. The reconciliation checks `usd-measure` and
-`usd-rate-missing` prove every record follows the rule.
+`usd-rate-missing` prove every record follows the rule. For the two rates,
+`usd-measure` also replays both bank rate differences from stored columns:
+a counter sale's from its bank-priced lines (above), and a transfer's from its
+allocation, `round((amountBase - round(amount x usdRate, 2)) / usdRate, 2)` for
+a transfer into a base-currency account. That catches a gap that drifted
+together with `fxGainLossUsd`, which the FX check alone would miss. A measured
+transfer with no gap at all fails too.
 
 ## USD cost
 

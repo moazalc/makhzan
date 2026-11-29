@@ -381,9 +381,10 @@ COMMIT;
 Then run the 1b dry run and apply again.
 
 **Phase 1c: selling with two rates.** Two migrations add nullable columns
-only: `20261129100000_payment_rate_type` (`PaymentAllocation.rateType`,
+or defaulted only: `20261129100000_payment_rate_type` (`PaymentAllocation.rateType`,
 `bankRateDiffUsd`) and `20261129110000_counter_rate_type`
-(`Invoice.priceRateType`, `priceRate`, `bankRateDiffUsd`). There is **no
+(`Invoice.priceRateType`, `priceRate`, `bankRateDiffUsd`, and
+`InvoiceLine.bankPriced`, default false). There is **no
 backfill**: every earlier payment and counter sale is null, which reads as
 cash with no bank rate difference. They apply on the normal deploy.
 

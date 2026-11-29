@@ -453,21 +453,27 @@ nothing reads the column yet.
 
 ---
 
-## A refund of a USD invoice paid by transfer returns at the refund's own typed rate
+## A USD sale paid in dinars by transfer can only be refunded in dollars
 
-**What.** A USD invoice paid in dinars by transfer is settled at the bank rate
-(books Phase 1c). If it is later refunded, the refund is an ordinary
-cross-currency payment out, so it asks for a typed rate and returns the dinars
-at that rate, not the bank rate the customer paid at. The refund does not
-reverse the payment's `bankRateDiffUsd`.
+**What.** A USD invoice paid in dinars by transfer is settled at the bank rate,
+and its payment books a bank rate difference (`bankRateDiffUsd`, books Phase
+1c). A refund of it is a credit note in USD, and a credit note can only be
+refunded from an account in its own currency (`postRefund` refuses anything
+else with `CURRENCY_MISMATCH`), at the note's frozen rate with no typed rate.
+So the customer who paid dinars can only be given dollars back, and the
+payment's `bankRateDiffUsd` is never reversed: the books keep a bank rate
+difference on dinars that, in effect, went back out as dollars.
 
-**How we found it.** Planning books Phase 1c (2026-11-29).
+**How we found it.** Planning books Phase 1c (2026-11-29); mechanism corrected
+in the Phase 1c final review.
 
 **Why it's still open.** Refunds of paid USD sale invoices are rare, and the
 user chose to keep 1c to payments and the counter.
 
-**To close.** Make the refund read the original payment's rate type and rate,
-and reverse its bank rate difference with it.
+**To close.** Allow a USD credit note to be refunded from a base-currency
+account by the method the customer originally paid (cash or transfer), at that
+method's rate, and reverse the original payment's bank rate difference in
+proportion to what is refunded.
 
 ---
 
@@ -494,7 +500,10 @@ reversal and re-entry.
 latest bank rate (capped at now), but its cash rate is read at the end of the
 UTC day of the date, so the two rates can come from different moments of the
 day. Separately, the payment and counter forms preview today's rates even when
-the date is backdated; the server's figure is the one stored.
+the date is backdated; the server's figure is the one stored. (The screens
+send the bank rate they showed, and a transfer dated today is refused with
+`BANK_RATE_CHANGED` if it changed; a backdated one is deliberately not
+compared, since the screen showed today's rate, not that day's.)
 
 **How we found it.** Review of books Phase 1c, Task 3 (2026-11-29).
 
@@ -507,22 +516,6 @@ the server for the rates of the chosen date.
 
 ---
 
-## The counter screen prices with the bank rate from page load
-
-**What.** The counter converts prices with the bank rate it loaded with the
-page, but the server stores the latest bank rate of the day when the sale is
-saved. If the rate changes while a sale is open, the customer sees one total
-and the invoice stores another.
-
-**How we found it.** Review of books Phase 1c, Task 4 (2026-11-29).
-
-**Why it's still open.** Rates change a few times a day at most, and a sale
-takes a minute.
-
-**To close.** Have the screen send the `priceRate` it showed and have the
-server refuse on a mismatch, or refresh the rate on submit.
-
----
 
 ## A cash-rate correction moves a counter sale's gap but not its credit note's
 
@@ -540,21 +533,6 @@ a refunded counter sale paid by transfer.
 
 ---
 
-## A sale invoice draft's currency is locked in the UI only
-
-**What.** Named-customer sales must be USD. The edit screen shows an existing
-draft's currency read-only, but `updateOrderAction` and the service accept a
-changed currency on an existing non-USD draft. Old LYD invoices are meant to
-keep working, so the service stays general.
-
-**How we found it.** Review of books Phase 1c, Task 5 (2026-11-29).
-
-**Why it's still open.** Only the screens are meant to enforce this, and the
-only way in is those screens.
-
-**To close.** Refuse a currency change on a draft in the update action.
-
----
 
 ## The credit-notes test "fills only the gaps" is flaky
 
