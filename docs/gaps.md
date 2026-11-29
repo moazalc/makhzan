@@ -450,3 +450,120 @@ nothing reads the column yet.
 
 **To close.** Give import movements a source, or have the import fill
 `unitCostUsd` the way the UI path does, and teach the replay the same rule.
+
+---
+
+## A refund of a USD invoice paid by transfer returns at the refund's own typed rate
+
+**What.** A USD invoice paid in dinars by transfer is settled at the bank rate
+(books Phase 1c). If it is later refunded, the refund is an ordinary
+cross-currency payment out, so it asks for a typed rate and returns the dinars
+at that rate, not the bank rate the customer paid at. The refund does not
+reverse the payment's `bankRateDiffUsd`.
+
+**How we found it.** Planning books Phase 1c (2026-11-29).
+
+**Why it's still open.** Refunds of paid USD sale invoices are rare, and the
+user chose to keep 1c to payments and the counter.
+
+**To close.** Make the refund read the original payment's rate type and rate,
+and reverse its bank rate difference with it.
+
+---
+
+## A corrected bank rate does not restate past payments
+
+**What.** Correcting a bank rate (Settings › Exchange rates) only affects later
+lookups. Payments and counter sales already settled at the wrong rate keep
+it, with their `bankRateDiffUsd`. Unlike a cash-rate correction, the
+correction screen does not list them.
+
+**How we found it.** Planning books Phase 1c (2026-11-29).
+
+**Why it's still open.** Payments are never edited here (Rule 9); the cure is a
+reversing entry, and nothing needs it yet.
+
+**To close.** List the payments that used a corrected bank rate, and offer a
+reversal and re-entry.
+
+---
+
+## A backdated bank payment mixes two day boundaries, and forms preview today's rates
+
+**What.** A transfer payment dated an earlier day takes that business day's
+latest bank rate (capped at now), but its cash rate is read at the end of the
+UTC day of the date, so the two rates can come from different moments of the
+day. Separately, the payment and counter forms preview today's rates even when
+the date is backdated; the server's figure is the one stored.
+
+**How we found it.** Review of books Phase 1c, Task 3 (2026-11-29).
+
+**Why it's still open.** Backdated transfers are rare and the difference is a
+few minutes of a day's rates. The stored figures are consistent, only the
+preview differs.
+
+**To close.** Read both rates through one day window, and have the forms ask
+the server for the rates of the chosen date.
+
+---
+
+## The counter screen prices with the bank rate from page load
+
+**What.** The counter converts prices with the bank rate it loaded with the
+page, but the server stores the latest bank rate of the day when the sale is
+saved. If the rate changes while a sale is open, the customer sees one total
+and the invoice stores another.
+
+**How we found it.** Review of books Phase 1c, Task 4 (2026-11-29).
+
+**Why it's still open.** Rates change a few times a day at most, and a sale
+takes a minute.
+
+**To close.** Have the screen send the `priceRate` it showed and have the
+server refuse on a mismatch, or refresh the rate on submit.
+
+---
+
+## A cash-rate correction moves a counter sale's gap but not its credit note's
+
+**What.** Correcting a cash rate recomputes the bank rate difference of the
+counter sales that used it (`Invoice.bankRateDiffUsd`), but not that of their
+credit notes. After the correction, a sale and its full refund no longer cancel
+exactly.
+
+**How we found it.** Review of books Phase 1c, Task 4 (2026-11-29).
+
+**Why it's still open.** It needs a cash-rate correction on a day that also had
+a refunded counter sale paid by transfer.
+
+**To close.** Recompute the credit notes' gaps in the same correction.
+
+---
+
+## A sale invoice draft's currency is locked in the UI only
+
+**What.** Named-customer sales must be USD. The edit screen shows an existing
+draft's currency read-only, but `updateOrderAction` and the service accept a
+changed currency on an existing non-USD draft. Old LYD invoices are meant to
+keep working, so the service stays general.
+
+**How we found it.** Review of books Phase 1c, Task 5 (2026-11-29).
+
+**Why it's still open.** Only the screens are meant to enforce this, and the
+only way in is those screens.
+
+**To close.** Refuse a currency change on a draft in the update action.
+
+---
+
+## The credit-notes test "fills only the gaps" is flaky
+
+**What.** The test orders its rows by `description`, which is not unique, so
+the order can differ between runs. It failed once during 1c and passed on a
+re-run.
+
+**How we found it.** Task 3 of books Phase 1c (2026-11-29).
+
+**Why it's still open.** It is a test-ordering problem, not a product bug.
+
+**To close.** Order by a unique column, or give the rows distinct descriptions.
