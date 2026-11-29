@@ -96,6 +96,30 @@ describe("paying a USD debt in dinars", () => {
     expect(await balanceOf(lyd.id)).toBe("0.00");
   });
 
+  it("a backdated transfer is not judged against today's shown rate", async () => {
+    // The form shows TODAY's bank rate; a payment dated yesterday is settled at
+    // yesterday's, which the form never claimed to show.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-29T08:00:00.000Z"));
+    await rate("CASH", "7", new Date("2026-11-28T06:00:00.000Z"));
+    await rate("BANK", "7.5", new Date("2026-11-28T07:00:00.000Z"));
+    await rate("BANK", "7.6", new Date("2026-11-29T07:00:00.000Z"));
+    const setup = await setupSale({ currency: "USD" });
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000 }], "USD");
+    const lyd = await lydAccount();
+
+    await registerPayment({
+      customerId: setup.customerId,
+      accountId: lyd.id,
+      rateType: "BANK",
+      shownRate: "7.6",
+      date: "2026-11-28",
+      allocations: [{ invoiceId: invoice.id, amount: "1000" }],
+    });
+
+    expect(await balanceOf(lyd.id)).toBe("7500.00");
+  });
+
   it("a transfer at the bank rate the form showed goes through", async () => {
     const { setup, invoices, lyd } = await usdDebt();
     await rate("BANK", "7.5");

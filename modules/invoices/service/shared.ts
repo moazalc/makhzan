@@ -11,6 +11,8 @@ import {
   toBase,
 } from "@/lib/fx";
 import { plusUsd, toUsd } from "@/lib/measure";
+import { businessDayStart } from "@/lib/reports/period";
+import { getSettings } from "@/modules/settings/service";
 import { lineAmounts } from "@/lib/purchase-cost";
 import { paymentRatesNeedMethod } from "../payment-defaults";
 
@@ -170,13 +172,22 @@ export async function documentRates(
  */
 /**
  * Refuse a transfer struck at a bank rate the server would no longer use
- * (Phase 1c): the screen sends the bank rate it showed (`shown`), and if a new
- * one was entered since, the dinar figures on that screen are stale. Absent
- * `shown` (a caller with no screen) is not checked. Compared as numbers, so
- * "7.5" and "7.500000" agree; something that is not a number never does.
+ * (Phase 1c): the screen sends the bank rate it showed (`shown`) — today's —
+ * and if a new one was entered since, the dinar figures on that screen are
+ * stale. Only judged for a transfer dated today (business timezone): a
+ * backdated one settles at its own day's rate, which the screen never showed.
+ * Absent `shown` (a caller with no screen) is not checked. Compared as
+ * numbers, so "7.5" and "7.500000" agree; something not a number never does.
  */
-export function assertShownBankRate(shown: string | null | undefined, rate: Prisma.Decimal) {
+export async function assertShownBankRate(
+  shown: string | null | undefined,
+  rate: Prisma.Decimal,
+  on: Date,
+  now: Date = new Date(),
+) {
   if (shown == null) return;
+  const { timezone } = await getSettings();
+  if (businessDayStart(on, timezone).getTime() !== businessDayStart(now, timezone).getTime()) return;
   let same = false;
   try {
     same = new Prisma.Decimal(shown).equals(rate);
@@ -231,7 +242,7 @@ export async function paymentRates(
   if (args.rateType === "BANK") {
     const bank = await bankRateForDay(tx, args.on);
     if (!bank) throw new InvoiceError("NO_BANK_RATE_TODAY");
-    assertShownBankRate(args.shownRate, bank);
+    await assertShownBankRate(args.shownRate, bank, args.on);
     invoiceToAccount = bank;
   }
   return {

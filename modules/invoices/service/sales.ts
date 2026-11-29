@@ -575,7 +575,7 @@ export async function sellAtCounter(input: CounterSaleInput) {
     // would now use another (a new rate entered mid-sale), the dinar prices on
     // the screen are stale: refuse rather than book them at a rate they were
     // not struck at. Compared as numbers — "7.5" and "7.500000" are one rate.
-    assertShownBankRate(input.shownRate, priceRate);
+    await assertShownBankRate(input.shownRate, priceRate, date);
     const bankRate = priceRate.toString();
     const productIds = [...new Set(input.lines.flatMap((l) => (l.productId ? [l.productId] : [])))];
     const products = await prisma.product.findMany({
