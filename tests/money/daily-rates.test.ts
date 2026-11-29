@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin, asUser } from "../helpers/auth";
 import { ForbiddenError } from "@/lib/rbac/enforce";
+import { dailyRatesSchema } from "@/modules/money/schema";
+import { businessDayStart } from "@/lib/reports/period";
 import { correctExchangeRate } from "@/modules/money/service";
 import { missingDailyRates, recordDailyRates } from "@/modules/money/daily";
-
-const DAY = 24 * 60 * 60 * 1000;
 
 describe("the daily rate prompt", () => {
   beforeEach(async () => {
@@ -19,7 +19,8 @@ describe("the daily rate prompt", () => {
   });
 
   it("yesterday's rates do not count", async () => {
-    const yesterday = new Date(Date.now() - 2 * DAY);
+    // Just before today's business-day start: the previous evening.
+    const yesterday = new Date(businessDayStart(new Date(), "Africa/Tripoli").getTime() - 30 * 60 * 1000);
     for (const type of ["CASH", "BANK"] as const) {
       await prisma.exchangeRate.create({
         data: { currency: "USD", type, effectiveFrom: yesterday, rateToBase: "7" },
@@ -46,6 +47,12 @@ describe("the daily rate prompt", () => {
     const cash = await prisma.exchangeRate.findFirstOrThrow({ where: { type: "CASH" } });
     await correctExchangeRate({ id: cash.id, rateToBase: "7.1", note: "typo" });
     expect((await missingDailyRates()).cash).toBe(false);
+  });
+
+  it("a blank submit errors on _form, which the dialog always shows", () => {
+    const r = dailyRatesSchema.safeParse({ cash: "", bank: "" });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0].path).toEqual(["_form"]);
   });
 
   it("only settings:manage may record", async () => {

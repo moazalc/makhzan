@@ -49,6 +49,8 @@ export async function recordExchangeRateAction(
   }
 
   revalidatePath("/settings/exchange-rates");
+  // The daily prompt lives in the shared layout.
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 
@@ -83,6 +85,8 @@ export async function correctExchangeRateAction(
   }
 
   revalidatePath("/settings/exchange-rates");
+  // The daily prompt lives in the shared layout.
+  revalidatePath("/", "layout");
   return { ok: true, result };
 }
 

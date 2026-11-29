@@ -73,7 +73,5 @@ export const dailyRatesSchema = z
   .object({ cash: optionalRate.optional(), bank: optionalRate.optional() })
   .refine((v) => v.cash !== undefined || v.bank !== undefined, {
     message: "REQUIRED",
-    path: ["cash"],
+    path: ["_form"],
   });
-
-export type DailyRatesInput = z.input<typeof dailyRatesSchema>;
