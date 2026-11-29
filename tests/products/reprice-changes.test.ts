@@ -29,6 +29,15 @@ describe("rowChange", () => {
     expect(rowChange(row({ currency: "USD" }), draft()).changed).toBe(false);
   });
 
+  it("gives no up/down direction when the currency changes — 130 LYD to 25 USD is not a price cut", () => {
+    const change = rowChange(row({ currency: "LYD" }), draft({ bulkPrice: "25", retailPrice: "30" }));
+    expect(change).toMatchObject({ changed: true, direction: "none", crossCurrency: true });
+    expect(rowChange(row({ currency: "USD" }), draft({ bulkPrice: "140" }))).toMatchObject({
+      direction: "up",
+      crossCurrency: false,
+    });
+  });
+
   it("is no change when the proposal is today's price — 130 and 130.00 agree", () => {
     expect(rowChange(row(), draft())).toMatchObject({ changed: false, direction: "none" });
   });

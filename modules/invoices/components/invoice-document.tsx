@@ -299,8 +299,9 @@ export function InvoiceDocument({
           unpaid dollar invoice has neither, and prints dollars only. */}
       {view.prices && rateLines.length > 0 && (
         <div className="pt-2 text-end text-[9pt] text-neutral-600">
-          {rateLines.map((line) => (
-            <p key={line}>
+          {/* By position: two equal instalments print the same line twice. */}
+          {rateLines.map((line, i) => (
+            <p key={i}>
               <bdi>{line}</bdi>
             </p>
           ))}

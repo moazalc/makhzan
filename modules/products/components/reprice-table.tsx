@@ -445,6 +445,8 @@ export function RepriceTable({
                         // price is in the cost's currency.
                         cost={row.currency === PRICING_CURRENCY ? cost : null}
                         change={change[tier]}
+                        // LYD today, USD after Apply: no arrow between currencies.
+                        showDirection={!change.crossCurrency}
                         disabled={disabled}
                         usingDefault={tier === "bulk" ? row.usingDefaultBulk : row.usingDefaultRetail}
                         onMargin={(v) => setMargin(row, tier, v)}
@@ -544,6 +546,7 @@ function TierCell({
   current,
   cost,
   change,
+  showDirection,
   disabled,
   usingDefault,
   onMargin,
@@ -556,6 +559,7 @@ function TierCell({
   current: string | null;
   cost: number | null;
   change: TierChange;
+  showDirection: boolean;
   disabled: boolean;
   usingDefault: boolean;
   onMargin: (v: string) => void;
@@ -604,6 +608,7 @@ function TierCell({
           </span>
         )}
         {moved &&
+          showDirection &&
           (up ? (
             <ArrowUp className="size-3.5 text-success" aria-label={t.upLabel} />
           ) : (

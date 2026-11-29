@@ -13,6 +13,7 @@ import { getBaseCurrency, toBase } from "@/lib/fx";
 import { counterBankRateDiffUsd, plusUsd, toUsd } from "@/lib/measure";
 import { decimalToString } from "@/lib/format";
 import { CURRENCIES } from "@/lib/currencies";
+import { getSettings } from "@/modules/settings/service";
 import type { ExchangeRateCorrectionInput, ExchangeRateInput } from "./schema";
 
 // ---------------------------------------------------------------------------
@@ -78,8 +79,14 @@ export type LatestRate = {
   bank: ExchangeRateRow | null;
 };
 
-function isoDay(date: Date): string {
-  return date.toISOString().slice(0, 10);
+/**
+ * `date`'s calendar day ("YYYY-MM-DD") in the business timezone — what the
+ * form's date picker means by "today". The UTC day would call 01:00 in Tripoli
+ * yesterday, and take a rate entered for yesterday's local date as today's.
+ */
+function businessIsoDay(date: Date, timezone: string): string {
+  // en-CA formats as yyyy-mm-dd.
+  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(date);
 }
 
 /** Parse a "YYYY-MM-DD" form value into UTC midnight, the start of that day. */
@@ -182,8 +189,9 @@ export async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
   // Today (or no day) takes effect NOW. A missed earlier day is entered from
   // that day's start, so it covers the whole day it was missing for.
   const now = new Date();
+  const { timezone } = await getSettings();
   const effectiveFrom =
-    !input.effectiveFrom || input.effectiveFrom >= isoDay(now)
+    !input.effectiveFrom || input.effectiveFrom >= businessIsoDay(now, timezone)
       ? now
       : parseDay(input.effectiveFrom);
 

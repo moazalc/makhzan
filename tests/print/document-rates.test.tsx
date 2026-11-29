@@ -56,4 +56,5 @@ describe("rates on the invoice document", () => {
     });
     expect(html.match(/Bank \(مصرف\) 7\.50/g)).toHaveLength(1);
   });
+
 });

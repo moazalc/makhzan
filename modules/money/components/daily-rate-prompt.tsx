@@ -21,9 +21,12 @@ import { recordDailyRatesAction, type MoneyFormState } from "../actions";
 // day can't quietly pass without a rate.
 export function DailyRatePrompt({
   missing,
+  latest,
   baseCurrency,
 }: {
   missing: { cash: boolean; bank: boolean };
+  /** The latest rate of each type on file, for RateField's deviation hint. */
+  latest: { cash: string | null; bank: string | null };
   baseCurrency: string;
 }) {
   const dict = useDict();
@@ -69,7 +72,7 @@ export function DailyRatePrompt({
                 from="USD"
                 to={baseCurrency}
                 amount="1"
-                dailyRate={null}
+                dailyRate={latest.cash}
                 value={cash}
                 onValueChange={setCash}
                 error={err("cash")}
@@ -85,7 +88,7 @@ export function DailyRatePrompt({
                 from="USD"
                 to={baseCurrency}
                 amount="1"
-                dailyRate={null}
+                dailyRate={latest.bank}
                 value={bank}
                 onValueChange={setBank}
                 error={err("bank")}

@@ -5,7 +5,7 @@ import { ForbiddenError } from "@/lib/rbac/enforce";
 import { dailyRatesSchema } from "@/modules/money/schema";
 import { businessDayStart } from "@/lib/reports/period";
 import { correctExchangeRate } from "@/modules/money/service";
-import { missingDailyRates, recordDailyRates } from "@/modules/money/daily";
+import { latestDailyRates, missingDailyRates, recordDailyRates } from "@/modules/money/daily";
 
 describe("the daily rate prompt", () => {
   beforeEach(async () => {
@@ -47,6 +47,15 @@ describe("the daily rate prompt", () => {
     const cash = await prisma.exchangeRate.findFirstOrThrow({ where: { type: "CASH" } });
     await correctExchangeRate({ id: cash.id, rateToBase: "7.1", note: "typo" });
     expect((await missingDailyRates()).cash).toBe(false);
+  });
+
+  it("hands the dialog the latest rate of each type, for the deviation hint", async () => {
+    expect(await latestDailyRates()).toEqual({ cash: null, bank: null });
+    // Yesterday's are the latest on file this morning.
+    const yesterday = new Date(businessDayStart(new Date(), "Africa/Tripoli").getTime() - 30 * 60 * 1000);
+    await prisma.exchangeRate.create({ data: { currency: "USD", type: "CASH", effectiveFrom: yesterday, rateToBase: "7" } });
+    await prisma.exchangeRate.create({ data: { currency: "USD", type: "BANK", effectiveFrom: yesterday, rateToBase: "7.5" } });
+    expect(await latestDailyRates()).toEqual({ cash: "7", bank: "7.5" });
   });
 
   it("a blank submit errors on _form, which the dialog always shows", () => {

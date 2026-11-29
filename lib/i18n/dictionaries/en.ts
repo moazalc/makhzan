@@ -1169,7 +1169,7 @@ const en = {
         example:
           "Example: at 30% a part cost 100 and sold for 130. A dearer container made it cost 115, so it should now sell for 150 — but it is still on the shelf at 130, earning 13% instead of 30%.",
         excluded:
-          "Parts priced by hand, never purchased, or listed in another currency are left out.",
+          "Parts priced by hand, or with no USD cost yet, are left out. A part still listed in dinars always counts as out of step until it is repriced in dollars.",
       },
       searchPlaceholder: "Search by name, ref, OEM or alternative number…",
       allCategories: "All categories",

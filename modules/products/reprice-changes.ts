@@ -26,6 +26,12 @@ export type RowChange = {
   changed: boolean;
   /** Net direction, for the "N up · N down" summary. */
   direction: "up" | "down" | "mixed" | "none";
+  /**
+   * Applying moves the product into USD from another currency. Its old and new
+   * prices are in different currencies, so neither is "up" or "down" from the
+   * other: the direction is "none" and the screen draws no arrow.
+   */
+  crossCurrency: boolean;
 };
 
 const num = (v: string | null | undefined): number | null => {
@@ -68,8 +74,10 @@ export function rowChange(
       retail: { ...none, from: num(row.retailPrice) },
       changed: false,
       direction: "none",
+      crossCurrency: false,
     };
   }
+  const crossCurrency = row.currency != null && row.currency !== "USD";
   const bulk = tier(row.sellPrice, { margin: draft.bulkMargin, price: draft.bulkPrice }, row.bulkMarginPct);
   const retail = tier(
     row.retailPrice,
@@ -80,13 +88,13 @@ export function rowChange(
     c.from === null || c.to === null || samePrice(c.from, c.to) ? 0 : Math.sign(c.to - c.from);
   const signs = [sign(bulk), sign(retail)].filter((s) => s !== 0);
   const direction =
-    signs.length === 0
+    crossCurrency || signs.length === 0
       ? "none"
       : signs.every((s) => s > 0)
         ? "up"
         : signs.every((s) => s < 0)
           ? "down"
           : "mixed";
-  const toUsd = row.currency != null && row.currency !== "USD" && (bulk.to !== null || retail.to !== null);
-  return { bulk, retail, changed: bulk.changed || retail.changed || toUsd, direction };
+  const toUsd = crossCurrency && (bulk.to !== null || retail.to !== null);
+  return { bulk, retail, changed: bulk.changed || retail.changed || toUsd, direction, crossCurrency };
 }

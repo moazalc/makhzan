@@ -1,6 +1,7 @@
 import "server-only";
 import { command } from "@/lib/command";
 import { prisma } from "@/lib/prisma";
+import { rateRowOn } from "@/lib/fx";
 import { businessDayStart } from "@/lib/reports/period";
 import { getSettings } from "@/modules/settings/service";
 import { MoneyError, writeRate } from "./service";
@@ -25,6 +26,21 @@ export async function missingDailyRates(
   });
   const have = new Set(rows.map((r) => r.type));
   return { cash: !have.has("CASH"), bank: !have.has("BANK") };
+}
+
+/**
+ * The latest uncorrected USD rate of each type on file — yesterday's, while
+ * today's is still to be entered. The prompt hands it to each RateField so a
+ * figure far from it (a slipped digit) gets the deviation hint.
+ */
+export async function latestDailyRates(
+  now: Date = new Date(),
+): Promise<{ cash: string | null; bank: string | null }> {
+  const [cash, bank] = await Promise.all([
+    rateRowOn("USD", now, prisma, "CASH"),
+    rateRowOn("USD", now, prisma, "BANK"),
+  ]);
+  return { cash: cash?.rate.toString() ?? null, bank: bank?.rate.toString() ?? null };
 }
 
 const recordDailyRatesCmd = command({
