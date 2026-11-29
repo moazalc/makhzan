@@ -56,6 +56,8 @@ export function rowChange(
     bulkMarginPct: string;
     retailMarginPct: string;
     skip: string | null;
+    /** Applying moves a non-USD product to USD, so that alone is a change. */
+    currency?: string;
   },
   draft: { bulkMargin: string; retailMargin: string; bulkPrice: string; retailPrice: string },
 ): RowChange {
@@ -85,5 +87,6 @@ export function rowChange(
         : signs.every((s) => s < 0)
           ? "down"
           : "mixed";
-  return { bulk, retail, changed: bulk.changed || retail.changed, direction };
+  const toUsd = row.currency != null && row.currency !== "USD" && (bulk.to !== null || retail.to !== null);
+  return { bulk, retail, changed: bulk.changed || retail.changed || toUsd, direction };
 }

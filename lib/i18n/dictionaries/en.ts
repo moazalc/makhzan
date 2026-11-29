@@ -1190,7 +1190,6 @@ const en = {
       },
       skip: {
         LOCKED: "Priced by hand",
-        FOREIGN_CURRENCY: "Listed in {currency} — cost is in {base}",
         NO_COST: "Never purchased — no cost yet",
       },
       // What the ⚠ on a locked-out row says when opened. `skip` above is the
@@ -1201,10 +1200,6 @@ const en = {
         LOCKED: {
           why: "This part's price is held by hand, so bulk repricing deliberately steps over it.",
           fix: "Untick “price locked” on the product if it should follow a margin again.",
-        },
-        FOREIGN_CURRENCY: {
-          why: "The part lists in {currency}, but its average cost is kept in {base}. Applying a margin would mark up a {base} cost and stamp the result {currency}.",
-          fix: "Set the part's price currency to {base} on the product form, or keep pricing it by hand. Its currency is the LIST-price currency only — buying it in {currency} is recorded on the purchase.",
         },
         NO_COST: {
           why: "There is no average cost to apply a margin to — this part has never been received on a purchase.",

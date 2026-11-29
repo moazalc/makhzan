@@ -263,12 +263,12 @@ export async function updateProduct(id: string, input: ProductInput) {
   await enforce("products:update");
   const user = await getCurrentUser();
   return prisma.$transaction(async (tx) => {
-    const before = await tx.product.findUnique({ where: { id }, select: { costPriceBase: true } });
+    const before = await tx.product.findUnique({ where: { id }, select: { costPriceBase: true, costPriceUsd: true } });
     const product = await tx.product.update({
       where: { id },
       data: {
         ...(input.ref?.trim() ? { ref: input.ref.trim() } : {}),
-        ...toData(input),
+        ...toData(input, before?.costPriceUsd ?? null),
         manufacturer: input.manufacturerId
           ? { connect: { id: input.manufacturerId } }
           : { disconnect: true },
@@ -316,8 +316,19 @@ export async function restoreProduct(id: string) {
 // products in bulk and so cannot call `createProduct` per row. Sharing THIS is
 // the point: the import inherits the price/margin reconciliation rather than
 // reimplementing it, which is what keeps `reconcileMargin` defined once.
-export function toData(input: ProductInput) {
-  const cost = input.costPriceBase != null ? new Prisma.Decimal(input.costPriceBase) : null;
+//
+// `costPriceUsd` is the product's stored USD cost. A product listed in USD has
+// dollar prices, so its margins reconcile against that cost; one listed in any
+// other currency reconciles against the typed base cost as before. With no USD
+// cost known yet (a new product, an import) a USD-listed product's submitted
+// margin simply stands.
+export function toData(input: ProductInput, costPriceUsd: Prisma.Decimal | null = null) {
+  const cost =
+    input.currency === "USD"
+      ? costPriceUsd
+      : input.costPriceBase != null
+        ? new Prisma.Decimal(input.costPriceBase)
+        : null;
   const price = (v: string | undefined) => (v != null ? new Prisma.Decimal(v) : null);
   const pct = (v: string | undefined) => (v != null ? new Prisma.Decimal(v) : null);
   return {

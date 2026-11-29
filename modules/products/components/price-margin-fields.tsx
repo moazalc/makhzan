@@ -129,6 +129,10 @@ export function PriceMarginFields({
 }: {
   initial: {
     costPriceBase: string;
+    /** The USD moving-average cost; what a USD-listed product's margin reads. */
+    costPriceUsd: string;
+    /** The product's list currency as saved. */
+    currency: string;
     sellPrice: string;
     retailPrice: string;
     bulkMarginPct: string;
@@ -140,7 +144,13 @@ export function PriceMarginFields({
   const dict = useDict();
   const t = dict.products;
   const [cost, setCost] = useState(initial.costPriceBase);
-  const parsedCost = num(cost);
+  // A USD-listed product's prices are dollars, so its margin is measured
+  // against the USD cost — the base-currency box below would compare dinars
+  // with dollars. An LYD-listed (not yet repriced) product keeps reading the
+  // cost box: the form has no rates to convert with, and its price and that
+  // cost are both dinars.
+  const usdListed = initial.currency === "USD" && num(initial.costPriceUsd) != null;
+  const parsedCost = usdListed ? num(initial.costPriceUsd) : num(cost);
 
   return (
     <div className="grid gap-5 sm:col-span-full sm:grid-cols-2 lg:grid-cols-3">

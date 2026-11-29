@@ -75,21 +75,15 @@ describe("marginFromPrice", () => {
 });
 
 describe("isRepriceable", () => {
-  const base = "LYD";
-
-  it("needs a cost", () => {
-    expect(isRepriceable({ costPriceBase: null, currency: "LYD", baseCurrency: base })).toBe(false);
-    expect(isRepriceable({ costPriceBase: d(0), currency: "LYD", baseCurrency: base })).toBe(false);
+  it("needs a USD cost", () => {
+    expect(isRepriceable({ costPriceUsd: null })).toBe(false);
+    expect(isRepriceable({ costPriceUsd: d(0) })).toBe(false);
   });
 
-  it("refuses a product listed in a currency the cost is not in", () => {
-    // costPriceBase is base by definition. Marking up a dinar cost and stamping
-    // the result as dollars is the order-builder bug in a different place.
-    expect(isRepriceable({ costPriceBase: d(100), currency: "USD", baseCurrency: base })).toBe(false);
-  });
-
-  it("allows a base-currency product with a cost", () => {
-    expect(isRepriceable({ costPriceBase: d(100), currency: "LYD", baseCurrency: base })).toBe(true);
+  it("allows any product with a USD cost, whatever it is listed in today", () => {
+    // Applying a price switches the product to USD, so an LYD-listed part is
+    // repriced rather than skipped.
+    expect(isRepriceable({ costPriceUsd: d(10) })).toBe(true);
   });
 });
 

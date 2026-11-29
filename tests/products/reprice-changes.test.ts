@@ -24,6 +24,11 @@ const draft = (over: Partial<Parameters<typeof rowChange>[1]> = {}) => ({
 });
 
 describe("rowChange", () => {
+  it("counts an LYD-listed row as a change even at the same number — applying switches it to USD", () => {
+    expect(rowChange(row({ currency: "LYD" }), draft()).changed).toBe(true);
+    expect(rowChange(row({ currency: "USD" }), draft()).changed).toBe(false);
+  });
+
   it("is no change when the proposal is today's price — 130 and 130.00 agree", () => {
     expect(rowChange(row(), draft())).toMatchObject({ changed: false, direction: "none" });
   });

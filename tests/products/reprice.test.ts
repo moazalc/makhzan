@@ -19,6 +19,9 @@ import {
 } from "@/modules/products/reprice";
 
 // ---------------------------------------------------------------------------
+// Prices are USD (Phase 1c): every cost below is a USD purchase, so the cost
+// the margins read (`costPriceUsd`) is the dollar figure that was typed.
+//
 // Repricing: the rule ("cost + 30%") lives on the PRODUCT, and prices move only
 // when a human applies them.
 //
@@ -39,7 +42,7 @@ type Setup = Awaited<ReturnType<typeof setup>>;
 async function buyAndReceive(
   s: Setup,
   productId: string,
-  { currency = "LYD", unitPrice, quantity }: { currency?: "LYD" | "USD"; unitPrice: string; quantity: string },
+  { currency = "USD", unitPrice, quantity }: { currency?: "LYD" | "USD"; unitPrice: string; quantity: string },
 ) {
   const order = await createPurchaseOrder({
     customerId: s.vendorId,
@@ -87,14 +90,14 @@ describe("repricing", () => {
   describe("receiving does not move prices", () => {
     it("leaves the selling prices untouched when goods arrive", async () => {
       const s = await setup();
-      const product = await makeProduct({ sellPrice: dec(130), retailPrice: dec(150) });
+      const product = await makeProduct({ currency: "USD", sellPrice: dec(130), retailPrice: dec(150) });
       await setDefaults("25", "40");
 
       await buyAndReceive(s, product.id, { unitPrice: "100", quantity: "50" });
 
       const after = await reload(product.id);
       // Cost moved…
-      expect(after.costPriceBase!.equals(dec(100))).toBe(true);
+      expect(after.costPriceUsd!.equals(dec(100))).toBe(true);
       // …and the prices did not. THIS is the guard: a fat-fingered rate on the
       // purchase must not become a wrong shelf price with nobody looking.
       expect(after.sellPrice!.equals(dec(130))).toBe(true);
@@ -105,7 +108,7 @@ describe("repricing", () => {
   describe("getShipmentPricing", () => {
     it("lists what landed, with the shipment's cost and the suggested prices", async () => {
       const s = await setup();
-      const product = await makeProduct({ sellPrice: dec(130), retailPrice: dec(150) });
+      const product = await makeProduct({ currency: "USD", sellPrice: dec(130), retailPrice: dec(150) });
       await setDefaults("25", "40");
 
       const { invoice } = await buyAndReceive(s, product.id, {
@@ -119,10 +122,10 @@ describe("repricing", () => {
       // and the import share is nothing.
       expect(row.receivedQuantity).toBe("50");
       expect(row.purchaseUnitPrice).toBe("100");
-      expect(row.purchaseCurrency).toBe("LYD");
+      expect(row.purchaseCurrency).toBe("USD");
       // Nothing was added on top, so the landed cost IS the purchase price.
-      expect(row.landedUnitCost).toBe("100");
-      expect(row.costPriceBase).toBe("100");
+      expect(row.purchaseUnitCostUsd).toBe("100");
+      expect(row.costPriceUsd).toBe("100");
       expect(row.sellPrice).toBe("130");
       // No margin of its own — but it is already priced at 130 on a cost of
       // 100, so what is in force is the 30% it is REALLY making, not the app
@@ -159,7 +162,7 @@ describe("repricing", () => {
 
     it("opening the screen and applying without edits changes nothing", async () => {
       const s = await setup();
-      const product = await makeProduct({ sellPrice: dec(130), retailPrice: dec(150) });
+      const product = await makeProduct({ currency: "USD", sellPrice: dec(130), retailPrice: dec(150) });
       await setDefaults("25", "40");
       const { invoice } = await buyAndReceive(s, product.id, {
         unitPrice: "100",
@@ -188,11 +191,11 @@ describe("repricing", () => {
       const category = await prisma.expenseCategory.create({ data: { name: "شحن" } });
       const product = await makeProduct();
 
-      // 100 parts at 100 LYD = 10,000 goods, plus 2,000 LYD of freight → a
-      // landed rate of 1.2, so each unit costs 120 with 20 of that being import.
+      // 100 parts at $100 = $10,000 goods, plus $2,000 of freight → a landed
+      // rate of 1.2, so each unit costs $120 with $20 of that being import.
       const order = await createPurchaseOrder({
         customerId: s.vendorId,
-        currency: "LYD",
+        currency: "USD",
         discountPct: "0",
         lines: [
           {
@@ -215,8 +218,8 @@ describe("repricing", () => {
             label: "Freight",
             categoryId: category.id,
             amount: "2000",
-            currency: "LYD",
-            exchangeRate: "1",
+            currency: "USD",
+            exchangeRate: "9",
           },
         ],
       });
@@ -237,8 +240,8 @@ describe("repricing", () => {
       // from "it cost 120", and only the first says which lever moved.
       expect(row.purchaseUnitPrice).toBe("100");
       // All-in: the vendor's 100 plus its share of the freight.
-      expect(row.landedUnitCost).toBe("120");
-      expect(row.costPriceBase).toBe("120");
+      expect(row.purchaseUnitCostUsd).toBe("120");
+      expect(row.costPriceUsd).toBe("120");
     });
 
     it("shows the vendor's price in the ORDER's currency, never converted", async () => {
@@ -298,22 +301,22 @@ describe("repricing", () => {
       // screen full of dinars, matching nothing on the Items tab.
       expect(row.purchaseUnitPrice).toBe("23");
       expect(row.purchaseCurrency).toBe("USD");
-      // The landed cost is the ALL-IN figure — the vendor's $23 converted at 9
-      // (207) plus its 180 share of the freight — not the uplift on its own.
-      // It is base, because that is the only denomination a cost spread over a
-      // whole shipment can have.
-      expect(row.landedUnitCost).toBe("387");
+      // The landed cost is the ALL-IN figure in USD: the vendor's $23 plus its
+      // $20 share of the $1,000 freight over 50 units.
+      expect(row.purchaseUnitCostUsd).toBe("43");
       // Same number, because this is the first purchase of this part: the
       // moving average has nothing else to blend with yet.
-      expect(row.costPriceBase).toBe("387");
+      // (stored to six places, so the landed rate's rounding shows: 42.999995)
+      expect(Number(row.costPriceUsd)).toBeCloseTo(43, 4);
     });
 
-    it("converts a USD purchase before suggesting a dinar price", async () => {
+    it("suggests USD prices from USD cost", async () => {
       const s = await setup();
       const product = await makeProduct();
       await setDefaults("30", "50");
 
-      // $10 at rate 9 → 90 LYD landed. A 30% margin on that is 117, not 13.
+      // $10 landed. A 30% margin on that is $13 — not the 117 dinars the old
+      // LYD basis suggested.
       const { invoice } = await buyAndReceive(s, product.id, {
         currency: "USD",
         unitPrice: "10",
@@ -321,8 +324,8 @@ describe("repricing", () => {
       });
 
       const [row] = await getShipmentPricing(invoice.id);
-      expect(row.costPriceBase).toBe("90");
-      expect(row.suggestedSellPrice).toBe("117");
+      expect(row.costPriceUsd).toBe("10");
+      expect(row.suggestedSellPrice).toBe("13");
     });
 
     it("separates THIS container's cost from the running average", async () => {
@@ -335,12 +338,12 @@ describe("repricing", () => {
 
       const [row] = await getShipmentPricing(second.invoice.id);
       // What THIS container cost…
-      expect(row.landedUnitCost).toBe("130");
+      expect(row.purchaseUnitCostUsd).toBe("130");
       // …versus what the part is worth now, blended across both. The two
       // columns exist for exactly this gap: pricing off 130 when the shelf is
       // half full of 100s overprices, and off 100 when the next container is
       // 130 means you cannot restock.
-      expect(row.costPriceBase).toBe("115");
+      expect(row.costPriceUsd).toBe("115");
     });
 
     it("shows only what was actually received, not what was merely ordered", async () => {
@@ -379,7 +382,7 @@ describe("repricing", () => {
   describe("repriceProducts", () => {
     it("stores the margin as policy and applies the prices it implies", async () => {
       const s = await setup();
-      const product = await makeProduct({ sellPrice: dec(130), retailPrice: dec(150) });
+      const product = await makeProduct({ currency: "USD", sellPrice: dec(130), retailPrice: dec(150) });
       await buyAndReceive(s, product.id, { unitPrice: "100", quantity: "50" });
 
       const result = await repriceProducts([
@@ -398,6 +401,7 @@ describe("repricing", () => {
     it("neither writes nor counts an item that would change nothing", async () => {
       const s = await setup();
       const product = await makeProduct({
+        currency: "USD",
         sellPrice: dec(130),
         retailPrice: dec(150),
         bulkMarginPct: dec(30),
@@ -434,7 +438,7 @@ describe("repricing", () => {
       const product = await makeProduct();
       await buyAndReceive(s, product.id, { unitPrice: "100", quantity: "100" });
       await buyAndReceive(s, product.id, { unitPrice: "130", quantity: "100" });
-      expect((await reload(product.id)).costPriceBase!.equals(dec(115))).toBe(true);
+      expect((await reload(product.id)).costPriceUsd!.equals(dec(115))).toBe(true);
 
       await repriceProducts([{ productId: product.id, bulkMarginPct: "30" }]);
 
@@ -444,7 +448,7 @@ describe("repricing", () => {
 
     it("skips a product priced by hand, and says so", async () => {
       const s = await setup();
-      const product = await makeProduct({ sellPrice: dec(999), priceLocked: true });
+      const product = await makeProduct({ currency: "USD", sellPrice: dec(999), priceLocked: true });
       await buyAndReceive(s, product.id, { unitPrice: "100", quantity: "10" });
 
       const result = await repriceProducts([
@@ -458,21 +462,40 @@ describe("repricing", () => {
       expect((await reload(product.id)).sellPrice!.equals(dec(999))).toBe(true);
     });
 
-    it("refuses a product listed in a currency its cost is not in", async () => {
+    it("applying switches the product to USD", async () => {
       const s = await setup();
-      const product = await makeProduct({ currency: "USD", sellPrice: dec(20) });
-      await buyAndReceive(s, product.id, { unitPrice: "100", quantity: "10" });
+      // Listed in dinars, as every product was before 1c.
+      const product = await makeProduct({ currency: "LYD", sellPrice: dec(900) });
+      await buyAndReceive(s, product.id, { unitPrice: "10", quantity: "10" });
 
       const result = await repriceProducts([
-        { productId: product.id, bulkMarginPct: "25" },
+        { productId: product.id, bulkMarginPct: "30", retailMarginPct: "50" },
       ]);
 
-      // costPriceBase is dinars; marking it up and stamping the result "USD"
-      // is the order-builder bug in a different place.
-      expect(result.skipped).toEqual([
-        { productId: product.id, reason: "FOREIGN_CURRENCY" },
+      expect(result.updated).toBe(1);
+      const after = await reload(product.id);
+      expect(after.currency).toBe("USD");
+      expect(after.sellPrice!.equals(dec(13))).toBe(true);
+      expect(after.retailPrice!.equals(dec(15))).toBe(true);
+    });
+
+    it("moves a USD-priced product with a no-change margin only when something differs", async () => {
+      const s = await setup();
+      // Already USD at exactly the policy: applying again is a no-op, so the
+      // switch to USD is what counts as a change for the LYD one above.
+      const product = await makeProduct({
+        currency: "USD",
+        sellPrice: dec(13),
+        retailPrice: dec(15),
+        bulkMarginPct: dec(30),
+        retailMarginPct: dec(50),
+      });
+      await buyAndReceive(s, product.id, { unitPrice: "10", quantity: "10" });
+
+      const result = await repriceProducts([
+        { productId: product.id, bulkMarginPct: "30", retailMarginPct: "50" },
       ]);
-      expect((await reload(product.id)).sellPrice!.equals(dec(20))).toBe(true);
+      expect(result.updated).toBe(0);
     });
 
     it("refuses a product that has never been purchased", async () => {
@@ -525,16 +548,43 @@ describe("repricing", () => {
       expect(drifted.rows[0].suggestedSellPrice).toBe("150"); // 115 x 1.30
     });
 
+    it("drift compares USD prices with USD cost", async () => {
+      const s = await setup();
+      // Priced 12 at cost 10 and 30%: the 30% rule says 13, so it has drifted.
+      const product = await makeProduct({
+        currency: "USD",
+        sellPrice: dec(12),
+        retailPrice: dec(15),
+        bulkMarginPct: dec(30),
+        retailMarginPct: dec(50),
+      });
+      await buyAndReceive(s, product.id, { unitPrice: "10", quantity: "10" });
+
+      expect(await countPriceDrift()).toBe(1);
+      const [row] = (await getRepriceCandidates({ driftedOnly: true })).rows;
+      expect(row.suggestedSellPrice).toBe("13");
+    });
+
+    it("an LYD-listed product with a USD cost counts as drifted until it is repriced", async () => {
+      const s = await setup();
+      const product = await makeProduct({ currency: "LYD", sellPrice: dec(117) });
+      await buyAndReceive(s, product.id, { unitPrice: "10", quantity: "10" });
+
+      expect(await countPriceDrift()).toBe(1);
+      await repriceProducts([{ productId: product.id, bulkMarginPct: "30", retailMarginPct: "50" }]);
+      expect(await countPriceDrift()).toBe(0);
+    });
+
     it("ignores a hand-priced product — being out of step is the point of the lock", async () => {
       const s = await setup();
-      const product = await makeProduct({ sellPrice: dec(999), priceLocked: true });
+      const product = await makeProduct({ currency: "USD", sellPrice: dec(999), priceLocked: true });
       await buyAndReceive(s, product.id, { unitPrice: "100", quantity: "10" });
 
       expect(await countPriceDrift()).toBe(0);
     });
 
     it("ignores products with no cost — there is nothing to be out of step with", async () => {
-      await makeProduct({ sellPrice: dec(50) });
+      await makeProduct({ currency: "USD", sellPrice: dec(50) });
       expect(await countPriceDrift()).toBe(0);
     });
   });
