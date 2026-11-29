@@ -12,6 +12,10 @@ import { getBrandingPaths, getOrganizationName } from "@/modules/organization/se
 import { getSettings } from "@/modules/settings/service";
 import { getWhatsNew } from "@/modules/whats-new/service";
 import { WhatsNewToast } from "@/modules/whats-new/components/whats-new-toast";
+import { can } from "@/lib/rbac/access";
+import { getBaseCurrency } from "@/lib/fx";
+import { missingDailyRates } from "@/modules/money/daily";
+import { DailyRatePrompt } from "@/modules/money/components/daily-rate-prompt";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { fill } from "@/components/dashboard/format";
@@ -43,6 +47,10 @@ export default async function AppLayout({
     getWhatsNew(),
     getLocale(),
   ]);
+  // Only those who can enter a rate are asked for one.
+  const [dailyMissing, baseCurrency] = can(user, "settings:manage")
+    ? await Promise.all([missingDailyRates(), getBaseCurrency()])
+    : [null, null];
   // One toast however many updates were missed: the newest, or a count.
   const wn = (await getDictionary(locale)).whatsNew;
   const newest = whatsNew.unseen[0];
@@ -86,6 +94,9 @@ export default async function AppLayout({
         <NavProvider initialState={sidebarState}>
           {announcement && (
             <WhatsNewToast {...announcement} seeLabel={wn.see} dismissLabel={wn.dismiss} />
+          )}
+          {dailyMissing && baseCurrency && (dailyMissing.cash || dailyMissing.bank) && (
+            <DailyRatePrompt missing={dailyMissing} baseCurrency={baseCurrency} />
           )}
           <div className="flex min-h-0 flex-1 flex-col">
             <Topbar

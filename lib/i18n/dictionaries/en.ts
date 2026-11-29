@@ -1694,6 +1694,15 @@ const en = {
     },
   },
   money: {
+    daily: {
+      title: "Today's rates",
+      intro: "Enter today's dollar rates before you start. Cash is the street rate; bank is the transfer rate.",
+      cash: "Cash rate (1 USD)",
+      bank: "Bank rate (1 USD, مصرف)",
+      save: "Save rates",
+      saving: "Saving…",
+      later: "Later",
+    },
     rates: {
       title: "Exchange rates",
       subtitle:

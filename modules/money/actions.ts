@@ -2,8 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { recordDailyRates } from "./daily";
 import { ForbiddenError } from "@/lib/rbac/enforce";
 import {
+  dailyRatesSchema,
   exchangeRateCorrectionSchema,
   exchangeRateFormToRaw,
   exchangeRateInputSchema,
@@ -82,4 +84,27 @@ export async function correctExchangeRateAction(
 
   revalidatePath("/settings/exchange-rates");
   return { ok: true, result };
+}
+
+/** The daily prompt: today's cash and/or bank dollar rate, from the shell dialog. */
+export async function recordDailyRatesAction(
+  _prev: MoneyFormState,
+  formData: FormData,
+): Promise<MoneyFormState> {
+  const parsed = dailyRatesSchema.safeParse({
+    cash: (formData.get("cash") as string | null) ?? "",
+    bank: (formData.get("bank") as string | null) ?? "",
+  });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+
+  try {
+    await recordDailyRates(parsed.data);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return { errors: { _form: ["FORBIDDEN"] } };
+    if (error instanceof MoneyError) return { errors: { _form: [error.code] } };
+    throw error;
+  }
+
+  revalidatePath("/", "layout");
+  return { ok: true };
 }

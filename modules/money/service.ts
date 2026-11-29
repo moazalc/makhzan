@@ -8,7 +8,7 @@ import type {
 } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
-import { command } from "@/lib/command";
+import { command, type CommandCtx } from "@/lib/command";
 import { getBaseCurrency, toBase } from "@/lib/fx";
 import { plusUsd, toUsd } from "@/lib/measure";
 import { decimalToString } from "@/lib/format";
@@ -43,6 +43,7 @@ export class MoneyError extends Error {
       | "BANK_RATE_USD_ONLY" // only the dollar has a bank rate
       | "NOT_FOUND" // the rate being corrected does not exist
       | "ALREADY_CORRECTED" // that rate was corrected already: correct the correction
+      | "REQUIRED" // the daily prompt was submitted with no rate at all
       | "SAME_RATE", // the correction is the number it corrects
   ) {
     super(code);
@@ -166,47 +167,55 @@ export async function getLatestRates(): Promise<LatestRate[]> {
   return rows;
 }
 
+/**
+ * The one place a rate row is written, so the one-rate form and the daily
+ * prompt share every rule (base refused, bank is USD-only, "today" is now).
+ */
+export async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
+  const base = await getBaseCurrency();
+  if (input.currency === base) throw new MoneyError("BASE_CURRENCY");
+  const type = input.type ?? "CASH";
+  if (type === "BANK" && input.currency !== "USD") {
+    throw new MoneyError("BANK_RATE_USD_ONLY");
+  }
+
+  // Today (or no day) takes effect NOW. A missed earlier day is entered from
+  // that day's start, so it covers the whole day it was missing for.
+  const now = new Date();
+  const effectiveFrom =
+    !input.effectiveFrom || input.effectiveFrom >= isoDay(now)
+      ? now
+      : parseDay(input.effectiveFrom);
+
+  const row = await ctx.tx.exchangeRate.create({
+    data: {
+      currency: input.currency,
+      type,
+      effectiveFrom,
+      rateToBase: new Prisma.Decimal(input.rateToBase),
+      note: input.note ?? null,
+      userId: ctx.user.id,
+    },
+  });
+
+  ctx.audit({
+    entityId: row.id,
+    entityRef: `${row.currency} ${row.effectiveFrom.toISOString()}`,
+    after: {
+      currency: row.currency,
+      type: row.type,
+      effectiveFrom: row.effectiveFrom.toISOString(),
+      rateToBase: decimalToString(row.rateToBase),
+    },
+  });
+  return row;
+}
+
 const recordExchangeRateCmd = command({
   permission: "settings:manage",
   audit: { action: "exchange-rate.record", entityType: "ExchangeRate" },
   async handler(ctx, input: ExchangeRateInput) {
-    const base = await getBaseCurrency();
-    if (input.currency === base) throw new MoneyError("BASE_CURRENCY");
-    const type = input.type ?? "CASH";
-    if (type === "BANK" && input.currency !== "USD") {
-      throw new MoneyError("BANK_RATE_USD_ONLY");
-    }
-
-    // Today (or no day) takes effect NOW. A missed earlier day is entered from
-    // that day's start, so it covers the whole day it was missing for.
-    const now = new Date();
-    const effectiveFrom =
-      !input.effectiveFrom || input.effectiveFrom >= isoDay(now)
-        ? now
-        : parseDay(input.effectiveFrom);
-
-    const row = await ctx.tx.exchangeRate.create({
-      data: {
-        currency: input.currency,
-        type,
-        effectiveFrom,
-        rateToBase: new Prisma.Decimal(input.rateToBase),
-        note: input.note ?? null,
-        userId: ctx.user.id,
-      },
-    });
-
-    ctx.audit({
-      entityId: row.id,
-      entityRef: `${row.currency} ${row.effectiveFrom.toISOString()}`,
-      after: {
-        currency: row.currency,
-        type: row.type,
-        effectiveFrom: row.effectiveFrom.toISOString(),
-        rateToBase: decimalToString(row.rateToBase),
-      },
-    });
-    return row;
+    return writeRate(ctx, input);
   },
 });
 

@@ -60,3 +60,20 @@ export function exchangeRateFormToRaw(formData: FormData) {
     note: str("note"),
   };
 }
+
+// The daily prompt: a cash and a bank dollar rate, either of which may be left
+// blank when it is already entered today — but not both.
+const optionalRate = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" ? undefined : v))
+  .pipe(rate.optional());
+
+export const dailyRatesSchema = z
+  .object({ cash: optionalRate.optional(), bank: optionalRate.optional() })
+  .refine((v) => v.cash !== undefined || v.bank !== undefined, {
+    message: "REQUIRED",
+    path: ["cash"],
+  });
+
+export type DailyRatesInput = z.input<typeof dailyRatesSchema>;
