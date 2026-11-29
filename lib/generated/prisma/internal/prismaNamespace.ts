@@ -4958,6 +4958,9 @@ export const InvoiceScalarFieldEnum = {
   totalUsd: 'totalUsd',
   paidAmountUsd: 'paidAmountUsd',
   refundedAmountUsd: 'refundedAmountUsd',
+  priceRateType: 'priceRateType',
+  priceRate: 'priceRate',
+  bankRateDiffUsd: 'bankRateDiffUsd',
   refundedAmount: 'refundedAmount',
   creditOpened: 'creditOpened',
   lateDiscount: 'lateDiscount',
@@ -5884,6 +5887,20 @@ export type ListEnumInvoiceStatusFieldRefInput<$PrismaModel> = FieldRefInputType
 
 
 /**
+ * Reference to a field of type 'RateType'
+ */
+export type EnumRateTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RateType'>
+    
+
+
+/**
+ * Reference to a field of type 'RateType[]'
+ */
+export type ListEnumRateTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RateType[]'>
+    
+
+
+/**
  * Reference to a field of type 'DeliveryStatus'
  */
 export type EnumDeliveryStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'DeliveryStatus'>
@@ -5908,20 +5925,6 @@ export type EnumReceiptStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$Pr
  * Reference to a field of type 'ReceiptStatus[]'
  */
 export type ListEnumReceiptStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ReceiptStatus[]'>
-    
-
-
-/**
- * Reference to a field of type 'RateType'
- */
-export type EnumRateTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RateType'>
-    
-
-
-/**
- * Reference to a field of type 'RateType[]'
- */
-export type ListEnumRateTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RateType[]'>
     
 
 

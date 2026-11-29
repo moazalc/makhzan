@@ -3,6 +3,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { getBaseCurrency } from "@/lib/fx";
 import { guardPage } from "@/lib/rbac/guard";
 import {
+  getDailyBankRate,
   getDailyRates,
   getPaymentAccounts,
   getSellableProductPage,
@@ -26,7 +27,7 @@ export default async function CounterSalePage() {
 
   const locale = await getLocale();
   const baseCurrency = await getBaseCurrency();
-  const [dict, firstPage, warehouses, accounts, dailyRates] = await Promise.all([
+  const [dict, firstPage, warehouses, accounts, dailyRates, dailyBankRate] = await Promise.all([
     getDictionary(locale),
     // Only the first page: the builder searches the rest through a server
     // action rather than shipping the whole catalogue to the counter.
@@ -38,11 +39,18 @@ export default async function CounterSalePage() {
     getWarehouseStockForProducts([]),
     getPaymentAccounts(baseCurrency),
     getDailyRates(),
+    // A transfer is priced at today's bank rate (مصرف), and refused without one.
+    getDailyBankRate(),
   ]);
   const t = dict.invoices.counter;
 
   const shelves = warehouses.warehouses.map((w) => ({ id: w.id, name: w.name }));
-  const drawers = accounts.map((a) => ({ id: a.id, name: a.name, currency: a.currency }));
+  const drawers = accounts.map((a) => ({
+    id: a.id,
+    name: a.name,
+    currency: a.currency,
+    type: a.type,
+  }));
 
   // A counter sale cannot happen without somewhere to sell from and somewhere
   // to put the cash. Said here rather than letting the form submit into a
@@ -68,6 +76,7 @@ export default async function CounterSalePage() {
         initialTotal={firstPage.total}
         locale={locale}
         dailyRates={dailyRates}
+        dailyBankRate={dailyBankRate}
       />
     </Page>
   );

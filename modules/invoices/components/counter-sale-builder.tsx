@@ -8,9 +8,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { CurrencySelect } from "@/components/ui/currency-select";
-import { RateField } from "@/components/ui/rate-field";
 import { Textarea } from "@/components/ui/textarea";
+import { fill } from "@/components/dashboard/format";
 import { formatMoney, formatNumber } from "@/lib/format";
 import type { Locale } from "@/lib/i18n/config";
 import { cn } from "@/lib/utils";
@@ -37,6 +36,8 @@ import {
 } from "@/components/builder/workspace";
 import { LineList, LineTotals, PotentialProfit, type BuilderLine } from "./document-lines";
 import { orderProfit } from "../order-profit";
+import { defaultPaymentRateType } from "../payment-defaults";
+import { PaymentMethodField, type PaymentRateType } from "./payment-method-field";
 import { searchProductsAction, sellAtCounterAction, type FormState } from "../actions";
 
 // ---------------------------------------------------------------------------
@@ -58,7 +59,10 @@ type CounterProduct = Awaited<ReturnType<typeof searchProductsAction>>["rows"][n
 type Line = BuilderLine;
 
 export type WarehouseOption = { id: string; name: string };
-export type AccountOption = { id: string; name: string; currency: string };
+export type AccountOption = { id: string; name: string; currency: string; type?: string | null };
+
+/** A counter sale is always an LYD document (Phase 1c, Decision 7). */
+const COUNTER_CURRENCY = "LYD";
 
 const SEARCH_DEBOUNCE_MS = 300;
 /** Mirrors SELLABLE_PAGE_SIZE in the service, which drives the picker's paging. */
@@ -84,6 +88,7 @@ export function CounterSaleBuilder({
   initialTotal,
   locale,
   dailyRates,
+  dailyBankRate,
 }: {
   warehouses: WarehouseOption[];
   accounts: AccountOption[];
@@ -91,8 +96,10 @@ export function CounterSaleBuilder({
   initialProducts: CounterProduct[];
   initialTotal: number;
   locale: Locale;
-  /** Today's rate per currency code, for the rate chip and the catalogue. */
+  /** Today's (cash) rate per currency code, for the catalogue. */
   dailyRates: Record<string, string | null>;
+  /** Today's USD bank rate (مصرف); null while none is entered today. */
+  dailyBankRate: string | null;
 }) {
   const dict = useDict();
   const t = dict.invoices.counter;
@@ -113,13 +120,20 @@ export function CounterSaleBuilder({
   const [walkInPhone, setWalkInPhone] = useState("");
   const [note, setNote] = useState("");
   const [discountPct, setDiscountPct] = useState("0");
-  // A counter sale is normally in the books' own currency, but an importer's
-  // counter does take dollars. The document decides, exactly as it does on an
-  // order — the rate is frozen onto the invoice at submit.
-  const [currency, setCurrency] = useState(baseCurrency);
-  const [exchangeRate, setExchangeRate] = useState("");
+  // Always dinars (Phase 1c, Decision 7). How the customer pays decides which
+  // USD rate the dollar-listed parts are converted at: cash at the cash rate,
+  // a transfer at today's bank rate (مصرف). Defaulted from the drawer — a cash
+  // drawer takes cash, a bank account a transfer (Decision 5).
+  const currency = COUNTER_CURRENCY;
+  const methodFor = (id: string) =>
+    defaultPaymentRateType(accounts.find((a) => a.id === id)?.type);
+  const [rateType, setRateType] = useState<PaymentRateType>(() => methodFor(accounts[0]?.id ?? ""));
 
   const [lines, setLines] = useState<Line[]>([]);
+  // The list price each auto-priced line came from, so switching cash and
+  // transfer re-converts it at the new rate instead of leaving the old figure
+  // under the new rate type. A price typed by hand drops out of here and stays.
+  const [sources, setSources] = useState<Record<string, { amount: string; from: string }>>({});
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [lastAdded, setLastAdded] = useState<string | null>(null);
 
@@ -170,40 +184,47 @@ export function CounterSaleBuilder({
   }, [query, page]);
 
   // --- Currency ------------------------------------------------------------
-  const dailyRate = dailyRates[currency] ?? null;
-  // The rate THIS DOCUMENT converts at: the one typed into the rate chip, else
-  // the day's. The catalogue below is quoted through it.
-  const effectiveRate = exchangeRate || dailyRate || "";
-
-  // A line is denominated in the DOCUMENT's currency; a catalogue price is
-  // denominated in the PRODUCT's. Copying the figure across untouched is how a
-  // part listed at 140 LYD becomes $140 on a dollar sale — a one-click ~9x
-  // overcharge with nothing on screen to catch it. Same guard the order builder
-  // carries, for the same reason.
-  //
-  // Both hops go through base, the only currency every rate is quoted against
-  // (`rateToBase` is "1 unit of X = N base"):
+  // A line is denominated in dinars; a catalogue price in the PRODUCT's
+  // currency. Both hops go through base, the only currency every rate is quoted
+  // against (`rateToBase` is "1 unit of X = N base"):
   //   base = amount x rate(from)        doc = base / rate(to)
-  const rateOf = (code: string): number | null => {
+  // The dollar takes the rate of the chosen method — cash or bank (مصرف) — and
+  // the server stores that type and rate on the invoice as given.
+  const rateOf = (code: string, type: PaymentRateType = rateType): number | null => {
     if (code === baseCurrency) return 1;
-    // The document's own currency takes the DOCUMENT's rate, never the day's,
-    // so the price on the button is the price the invoice freezes.
-    const raw = code === currency ? effectiveRate : dailyRates[code];
+    const raw = code === "USD" && type === "BANK" ? dailyBankRate : dailyRates[code];
     const n = Number(raw);
     return raw && Number.isFinite(n) && n > 0 ? n : null;
   };
+  const usdPriceRate = rateType === "BANK" ? dailyBankRate : (dailyRates.USD ?? null);
 
-  /** `amount` (denominated in `from`) restated in the document's currency.
-   *  Null when a rate is missing — a silent 1 is exactly how a 140-dinar part
-   *  becomes $140, so a missing rate has to stay visible. */
-  const inDocCurrency = (amount: string, from: string): string | null => {
+  /** `amount` (denominated in `from`) restated in dinars at `type`'s rate.
+   *  Null when a rate is missing — a silent 1 is exactly how a $14 part
+   *  becomes 14 dinars, so a missing rate has to stay visible. */
+  const inDocCurrency = (
+    amount: string,
+    from: string,
+    type: PaymentRateType = rateType,
+  ): string | null => {
     const n = Number(amount);
     if (!amount || !Number.isFinite(n)) return null;
     if (from === currency) return amount; // already there — don't round a typed figure
-    const fromRate = rateOf(from);
-    const toRate = rateOf(currency);
+    const fromRate = rateOf(from, type);
+    const toRate = rateOf(currency, type);
     if (fromRate == null || toRate == null) return null;
     return ((n * fromRate) / toRate).toFixed(2);
+  };
+
+  /** Switch cash/transfer, re-pricing every line still at its converted list price. */
+  const changeRateType = (next: PaymentRateType) => {
+    setRateType(next);
+    setLines((prev) =>
+      prev.map((l) => {
+        const src = sources[l.productId];
+        if (!src || src.from === currency) return l;
+        return { ...l, unitPrice: inDocCurrency(src.amount, src.from, next) ?? "0" };
+      }),
+    );
   };
 
   const listPriceOf = (p: CounterProduct, tier: "retail" | "bulk") =>
@@ -233,6 +254,15 @@ export function CounterSaleBuilder({
     // the sale, priced 0, for the clerk to fill in: an empty price is a visible
     // gap, a wrong one is not.
     const unitPrice = priceOf(p, tier) ?? "0";
+    // Only a NEW line records where its price came from: adding more of a part
+    // already on the sale keeps that line's price, so it must keep its source
+    // too (or its lack of one, when the clerk typed the price).
+    if (!lines.some((l) => l.productId === productId)) {
+      setSources((prev) => ({
+        ...prev,
+        [productId]: { amount: listPriceOf(p, tier), from: p.currency },
+      }));
+    }
     setLines((prev) => {
       const existing = prev.find((l) => l.productId === productId);
       if (existing) {
@@ -267,10 +297,22 @@ export function CounterSaleBuilder({
     searchRef.current?.select();
   };
 
-  const patchLine = (productId: string, patch: Partial<Line>) =>
+  const dropSource = (productId: string) =>
+    setSources((prev) => {
+      const rest = { ...prev };
+      delete rest[productId];
+      return rest;
+    });
+  const patchLine = (productId: string, patch: Partial<Line>) => {
+    // A price typed by hand is the clerk's, not a conversion: leave it alone
+    // when the method changes.
+    if (patch.unitPrice !== undefined) dropSource(productId);
     setLines((prev) => prev.map((l) => (l.productId === productId ? { ...l, ...patch } : l)));
-  const removeLine = (productId: string) =>
+  };
+  const removeLine = (productId: string) => {
+    dropSource(productId);
     setLines((prev) => prev.filter((l) => l.productId !== productId));
+  };
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const docDiscount = Number(discountPct) || 0;
@@ -296,7 +338,7 @@ export function CounterSaleBuilder({
     warehouseId,
     accountId,
     currency,
-    exchangeRate,
+    rateType,
     discountPct: discountPct || "0",
     walkInName: walkInName.trim(),
     walkInPhone: walkInPhone.trim(),
@@ -309,7 +351,14 @@ export function CounterSaleBuilder({
   const errorText = formError
     ? ((dict.invoices.errors as Record<string, string>)[formError] ?? formError)
     : null;
-  const canSubmit = lines.length > 0 && Boolean(warehouseId) && Boolean(accountId);
+  // A transfer with no bank rate today would be refused by the server; say so
+  // here by not letting it go (the method field explains why).
+  const canSubmit =
+    lines.length > 0 &&
+    Boolean(warehouseId) &&
+    Boolean(accountId) &&
+    !(rateType === "BANK" && !dailyBankRate);
+  const rateTypeLabel = rateType === "BANK" ? dict.money.rates.typeBank : dict.money.rates.typeCash;
 
   const lineLabels = {
     quantity: ob.quantity,
@@ -336,6 +385,15 @@ export function CounterSaleBuilder({
               <span className="font-medium text-foreground">
                 {formatMoney(grandTotal, currency, locale)}
               </span>
+              {usdPriceRate && (
+                <span className="ms-2">
+                  ·{" "}
+                  {fill(t.priceRate, {
+                    type: rateTypeLabel,
+                    rate: formatNumber(Number(usdPriceRate), locale, { maximumFractionDigits: 6 }),
+                  })}
+                </span>
+              )}
             </p>
           ) : undefined
         }
@@ -379,7 +437,10 @@ export function CounterSaleBuilder({
           <Select
             id="counter-account"
             value={accountId}
-            onChange={(e) => setAccountId(e.target.value)}
+            onChange={(e) => {
+              setAccountId(e.target.value);
+              changeRateType(methodFor(e.target.value));
+            }}
           >
             {accounts.map((a) => (
               <option key={a.id} value={a.id}>
@@ -389,46 +450,19 @@ export function CounterSaleBuilder({
           </Select>
         </DocField>
 
-        <DocField
-          label={dict.money.rates.fields.currency}
-          htmlFor="counter-currency"
-          className="w-32"
-        >
-          <CurrencySelect
-            id="counter-currency"
-            value={currency}
-            onChange={(e) => {
-              setCurrency(e.target.value);
-              setExchangeRate("");
-            }}
+        {/* Cash or transfer: decides the dollar rate the parts are priced at.
+            The dinars it comes to are the total itself, so no amount here. */}
+        <div className="w-full sm:w-auto">
+          <PaymentMethodField
+            id="counter-method"
+            value={rateType}
+            onValueChange={changeRateType}
+            amount={0}
+            accountCurrency={currency}
+            cashRate={dailyRates.USD ?? null}
+            bankRate={dailyBankRate}
           />
-        </DocField>
-
-        {/* Only when there is a rate to set: a dinar sale on dinar books needs
-            no chip at all, which is the overwhelmingly common case here. */}
-        {currency !== baseCurrency && (
-          <DocPopover
-            label={dict.money.rates.fields.rateToBase}
-            summary={
-              effectiveRate
-                ? `${formatNumber(1, locale)} ${currency} = ${formatNumber(effectiveRate, locale, { maximumFractionDigits: 6 })} ${baseCurrency}`
-                : undefined
-            }
-            filled={Boolean(effectiveRate)}
-          >
-            <RateField
-              id="counter-rate"
-              name="exchangeRateDisplay"
-              from={currency}
-              to={baseCurrency}
-              amount={String(grandTotal)}
-              dailyRate={dailyRate}
-              value={effectiveRate}
-              onValueChange={setExchangeRate}
-              error={err("exchangeRate")}
-            />
-          </DocPopover>
-        )}
+        </div>
 
         {/* Optional, and behind a chip rather than on the face of the bar —
             most walk-ins do not give a name, and a field sitting open in the

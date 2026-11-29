@@ -245,6 +245,17 @@ model Invoice {
   paidAmountUsd     Decimal? @default(0) @db.Decimal(16, 2)
   refundedAmountUsd Decimal? @default(0) @db.Decimal(16, 2)
 
+  // Counter sales (Phase 1c, Decision 7): which USD rate the clerk converted
+  // the listed prices at — CASH, or BANK (مصرف) for a transfer — and that rate.
+  // `usdRate` above stays the cash rate, so measurement never reads a bank rate.
+  // `bankRateDiffUsd` is the part of `totalUsd` that came from the bank rate:
+  // totalUsd − round(totalBase ÷ priceRate, 2). Null unless BANK. A credit note
+  // copies the type and rate and works out its own difference from its totals.
+  // All null before 1c and on every other document (read as cash).
+  priceRateType   RateType?
+  priceRate       Decimal?  @db.Decimal(18, 6)
+  bankRateDiffUsd Decimal?  @db.Decimal(18, 2)
+
   // Credit notes only: cash actually handed back to the customer against this
   // note (money OUT, REFUND_OUT). A validated credit note against a fully-paid
   // invoice leaves the customer in credit; refunding pays that credit down. Caps

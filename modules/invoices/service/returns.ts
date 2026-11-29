@@ -1,5 +1,5 @@
 import "server-only";
-import { Prisma, type Currency } from "@/lib/generated/prisma/client";
+import { Prisma, type Currency, type RateType } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
@@ -13,7 +13,16 @@ import { applyMovement } from "@/modules/warehouses/service";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
 import type { CreditNoteInput, ReturnInput, RefundInput } from "../schema";
 import { lockInvoice, refreshSettledStatus } from "./sales";
-import { InvoiceError, ZERO, baseTotals, dec, invoiceInclude, lineAmounts, money } from "./shared";
+import {
+  InvoiceError,
+  ZERO,
+  baseTotals,
+  counterBankRateDiffUsd,
+  dec,
+  invoiceInclude,
+  lineAmounts,
+  money,
+} from "./shared";
 
 
 // ===========================================================================
@@ -357,6 +366,7 @@ async function createCreditNoteTx(
 
   const isSale = invoice.direction === "SALE";
   const ref = await nextRef(tx, isSale ? "credit-note.sale" : "credit-note.purchase");
+  const totals = baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate, invoice.usdRate);
 
   return tx.invoice.create({
     data: {
@@ -379,7 +389,14 @@ async function createCreditNoteTx(
       subtotal: money(subtotal),
       taxTotal: money(taxTotal),
       total: money(subtotal.plus(taxTotal)),
-      ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate, invoice.usdRate),
+      ...totals,
+      // A counter sale's price rate goes with it (Phase 1c, Decision 7), and the
+      // note works out its own bank rate difference from its own totals — so a
+      // full return cancels the sale's exactly. Refreshed at validation, which
+      // rewrites the totals.
+      priceRateType: invoice.priceRateType,
+      priceRate: invoice.priceRate,
+      bankRateDiffUsd: bankRateDiffOf(invoice, totals),
       note: input.note ?? null,
       // The return's own day when one was given; the column defaults to now.
       ...(date && { date }),
@@ -388,6 +405,16 @@ async function createCreditNoteTx(
     },
     include: invoiceInclude,
   });
+}
+
+/** A document's bank rate difference at `totals` — null unless priced at BANK. */
+function bankRateDiffOf(
+  doc: { priceRateType: RateType | null; priceRate: Prisma.Decimal | null },
+  totals: { totalBase: Prisma.Decimal; totalUsd: Prisma.Decimal | null },
+) {
+  return doc.priceRateType === "BANK" && doc.priceRate
+    ? counterBankRateDiffUsd(totals.totalBase, totals.totalUsd, doc.priceRate)
+    : null;
 }
 
 export type CreditNoteValidateOptions = {
@@ -613,6 +640,7 @@ async function validateCreditNoteTx(
   // recorded not issued, exactly like a vendor bill.
   const number = isSale ? await nextRef(tx, "credit-note.number") : null;
 
+  const totals = baseTotals(subtotal, money(taxTotal), note.exchangeRate, note.usdRate);
   const updated = await tx.invoice.update({
     where: { id },
     data: {
@@ -622,7 +650,8 @@ async function validateCreditNoteTx(
       subtotal,
       taxTotal: money(taxTotal),
       total,
-      ...baseTotals(subtotal, money(taxTotal), note.exchangeRate, note.usdRate),
+      ...totals,
+      bankRateDiffUsd: bankRateDiffOf(note, totals),
       lateDiscount,
       lateDiscountBase: money(lateDiscount.times(note.exchangeRate)),
       lateDiscountUsd: toUsd(money(lateDiscount.times(note.exchangeRate)), note.usdRate),

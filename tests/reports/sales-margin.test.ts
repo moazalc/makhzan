@@ -173,6 +173,7 @@ async function sellOverCounter(
     warehouseId: s.warehouseId,
     accountId: account.id,
     currency: "LYD",
+    rateType: "CASH",
     discountPct: "0",
     lines: [
       {

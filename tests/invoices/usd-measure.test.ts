@@ -195,6 +195,7 @@ describe("discounts and refunds", () => {
       warehouseId: setup.warehouseId,
       accountId: setup.accountId,
       currency: "LYD",
+      rateType: "CASH",
       discountPct: "0",
       lines: [
         { productId: setup.productId, description: "Part", quantity: "1", unitPrice: "500", discountPct: "0", taxRate: "0" },

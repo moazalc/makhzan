@@ -220,6 +220,17 @@ function measureSql(): string {
      WHERE ${measuredInvoice} AND t."paidAmountUsd" IS DISTINCT FROM ${paid}`,
   );
 
+  // A counter sale priced at the bank rate (Phase 1c, Decision 7): the part of
+  // its USD total that came from the bank rate. Null on everything else.
+  const counterGap = `CASE WHEN t."totalUsd" IS NULL OR t."priceRate" IS NULL THEN NULL
+    ELSE t."totalUsd" - ROUND(t."totalBase" / t."priceRate", 2) END`;
+  parts.push(
+    `SELECT ${failure("Invoice", "bankRateDiffUsd", `t."bankRateDiffUsd"`, counterGap)} FROM "Invoice" t
+     WHERE t."priceRateType" = 'BANK' AND t."bankRateDiffUsd" IS DISTINCT FROM ${counterGap}`,
+    `SELECT ${failure("Invoice", "bankRateDiffUsd", `t."bankRateDiffUsd"`, "NULL")} FROM "Invoice" t
+     WHERE t."priceRateType" IS DISTINCT FROM 'BANK' AND t."bankRateDiffUsd" IS NOT NULL`,
+  );
+
   // A settlement's USD difference is the sum of its two legs' position effects.
   const legs = `(SELECT ${sumUsd(
     `CASE WHEN e."direction" = 'RECEIVABLE' THEN e."amountDeltaUsd" ELSE -e."amountDeltaUsd" END`,

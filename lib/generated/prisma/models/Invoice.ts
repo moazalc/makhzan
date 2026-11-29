@@ -44,6 +44,8 @@ export type InvoiceAvgAggregateOutputType = {
   totalUsd: runtime.Decimal | null
   paidAmountUsd: runtime.Decimal | null
   refundedAmountUsd: runtime.Decimal | null
+  priceRate: runtime.Decimal | null
+  bankRateDiffUsd: runtime.Decimal | null
   refundedAmount: runtime.Decimal | null
   creditOpened: runtime.Decimal | null
   lateDiscount: runtime.Decimal | null
@@ -69,6 +71,8 @@ export type InvoiceSumAggregateOutputType = {
   totalUsd: runtime.Decimal | null
   paidAmountUsd: runtime.Decimal | null
   refundedAmountUsd: runtime.Decimal | null
+  priceRate: runtime.Decimal | null
+  bankRateDiffUsd: runtime.Decimal | null
   refundedAmount: runtime.Decimal | null
   creditOpened: runtime.Decimal | null
   lateDiscount: runtime.Decimal | null
@@ -110,6 +114,9 @@ export type InvoiceMinAggregateOutputType = {
   totalUsd: runtime.Decimal | null
   paidAmountUsd: runtime.Decimal | null
   refundedAmountUsd: runtime.Decimal | null
+  priceRateType: $Enums.RateType | null
+  priceRate: runtime.Decimal | null
+  bankRateDiffUsd: runtime.Decimal | null
   refundedAmount: runtime.Decimal | null
   creditOpened: runtime.Decimal | null
   lateDiscount: runtime.Decimal | null
@@ -158,6 +165,9 @@ export type InvoiceMaxAggregateOutputType = {
   totalUsd: runtime.Decimal | null
   paidAmountUsd: runtime.Decimal | null
   refundedAmountUsd: runtime.Decimal | null
+  priceRateType: $Enums.RateType | null
+  priceRate: runtime.Decimal | null
+  bankRateDiffUsd: runtime.Decimal | null
   refundedAmount: runtime.Decimal | null
   creditOpened: runtime.Decimal | null
   lateDiscount: runtime.Decimal | null
@@ -206,6 +216,9 @@ export type InvoiceCountAggregateOutputType = {
   totalUsd: number
   paidAmountUsd: number
   refundedAmountUsd: number
+  priceRateType: number
+  priceRate: number
+  bankRateDiffUsd: number
   refundedAmount: number
   creditOpened: number
   lateDiscount: number
@@ -240,6 +253,8 @@ export type InvoiceAvgAggregateInputType = {
   totalUsd?: true
   paidAmountUsd?: true
   refundedAmountUsd?: true
+  priceRate?: true
+  bankRateDiffUsd?: true
   refundedAmount?: true
   creditOpened?: true
   lateDiscount?: true
@@ -265,6 +280,8 @@ export type InvoiceSumAggregateInputType = {
   totalUsd?: true
   paidAmountUsd?: true
   refundedAmountUsd?: true
+  priceRate?: true
+  bankRateDiffUsd?: true
   refundedAmount?: true
   creditOpened?: true
   lateDiscount?: true
@@ -306,6 +323,9 @@ export type InvoiceMinAggregateInputType = {
   totalUsd?: true
   paidAmountUsd?: true
   refundedAmountUsd?: true
+  priceRateType?: true
+  priceRate?: true
+  bankRateDiffUsd?: true
   refundedAmount?: true
   creditOpened?: true
   lateDiscount?: true
@@ -354,6 +374,9 @@ export type InvoiceMaxAggregateInputType = {
   totalUsd?: true
   paidAmountUsd?: true
   refundedAmountUsd?: true
+  priceRateType?: true
+  priceRate?: true
+  bankRateDiffUsd?: true
   refundedAmount?: true
   creditOpened?: true
   lateDiscount?: true
@@ -402,6 +425,9 @@ export type InvoiceCountAggregateInputType = {
   totalUsd?: true
   paidAmountUsd?: true
   refundedAmountUsd?: true
+  priceRateType?: true
+  priceRate?: true
+  bankRateDiffUsd?: true
   refundedAmount?: true
   creditOpened?: true
   lateDiscount?: true
@@ -537,6 +563,9 @@ export type InvoiceGroupByOutputType = {
   totalUsd: runtime.Decimal | null
   paidAmountUsd: runtime.Decimal | null
   refundedAmountUsd: runtime.Decimal | null
+  priceRateType: $Enums.RateType | null
+  priceRate: runtime.Decimal | null
+  bankRateDiffUsd: runtime.Decimal | null
   refundedAmount: runtime.Decimal
   creditOpened: runtime.Decimal
   lateDiscount: runtime.Decimal
@@ -608,6 +637,9 @@ export type InvoiceWhereInput = {
   totalUsd?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.EnumRateTypeNullableFilter<"Invoice"> | $Enums.RateType | null
+  priceRate?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -667,6 +699,9 @@ export type InvoiceOrderByWithRelationInput = {
   totalUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   paidAmountUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   refundedAmountUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  priceRateType?: Prisma.SortOrderInput | Prisma.SortOrder
+  priceRate?: Prisma.SortOrderInput | Prisma.SortOrder
+  bankRateDiffUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   refundedAmount?: Prisma.SortOrder
   creditOpened?: Prisma.SortOrder
   lateDiscount?: Prisma.SortOrder
@@ -729,6 +764,9 @@ export type InvoiceWhereUniqueInput = Prisma.AtLeast<{
   totalUsd?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.EnumRateTypeNullableFilter<"Invoice"> | $Enums.RateType | null
+  priceRate?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -788,6 +826,9 @@ export type InvoiceOrderByWithAggregationInput = {
   totalUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   paidAmountUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   refundedAmountUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  priceRateType?: Prisma.SortOrderInput | Prisma.SortOrder
+  priceRate?: Prisma.SortOrderInput | Prisma.SortOrder
+  bankRateDiffUsd?: Prisma.SortOrderInput | Prisma.SortOrder
   refundedAmount?: Prisma.SortOrder
   creditOpened?: Prisma.SortOrder
   lateDiscount?: Prisma.SortOrder
@@ -844,6 +885,9 @@ export type InvoiceScalarWhereWithAggregatesInput = {
   totalUsd?: Prisma.DecimalNullableWithAggregatesFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.DecimalNullableWithAggregatesFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.DecimalNullableWithAggregatesFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.EnumRateTypeNullableWithAggregatesFilter<"Invoice"> | $Enums.RateType | null
+  priceRate?: Prisma.DecimalNullableWithAggregatesFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.DecimalNullableWithAggregatesFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalWithAggregatesFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalWithAggregatesFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalWithAggregatesFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -887,6 +931,9 @@ export type InvoiceCreateInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -946,6 +993,9 @@ export type InvoiceUncheckedCreateInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -995,6 +1045,9 @@ export type InvoiceUpdateInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1054,6 +1107,9 @@ export type InvoiceUncheckedUpdateInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1108,6 +1164,9 @@ export type InvoiceCreateManyInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1151,6 +1210,9 @@ export type InvoiceUpdateManyMutationInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1199,6 +1261,9 @@ export type InvoiceUncheckedUpdateManyInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1262,6 +1327,9 @@ export type InvoiceCountOrderByAggregateInput = {
   totalUsd?: Prisma.SortOrder
   paidAmountUsd?: Prisma.SortOrder
   refundedAmountUsd?: Prisma.SortOrder
+  priceRateType?: Prisma.SortOrder
+  priceRate?: Prisma.SortOrder
+  bankRateDiffUsd?: Prisma.SortOrder
   refundedAmount?: Prisma.SortOrder
   creditOpened?: Prisma.SortOrder
   lateDiscount?: Prisma.SortOrder
@@ -1294,6 +1362,8 @@ export type InvoiceAvgOrderByAggregateInput = {
   totalUsd?: Prisma.SortOrder
   paidAmountUsd?: Prisma.SortOrder
   refundedAmountUsd?: Prisma.SortOrder
+  priceRate?: Prisma.SortOrder
+  bankRateDiffUsd?: Prisma.SortOrder
   refundedAmount?: Prisma.SortOrder
   creditOpened?: Prisma.SortOrder
   lateDiscount?: Prisma.SortOrder
@@ -1335,6 +1405,9 @@ export type InvoiceMaxOrderByAggregateInput = {
   totalUsd?: Prisma.SortOrder
   paidAmountUsd?: Prisma.SortOrder
   refundedAmountUsd?: Prisma.SortOrder
+  priceRateType?: Prisma.SortOrder
+  priceRate?: Prisma.SortOrder
+  bankRateDiffUsd?: Prisma.SortOrder
   refundedAmount?: Prisma.SortOrder
   creditOpened?: Prisma.SortOrder
   lateDiscount?: Prisma.SortOrder
@@ -1383,6 +1456,9 @@ export type InvoiceMinOrderByAggregateInput = {
   totalUsd?: Prisma.SortOrder
   paidAmountUsd?: Prisma.SortOrder
   refundedAmountUsd?: Prisma.SortOrder
+  priceRateType?: Prisma.SortOrder
+  priceRate?: Prisma.SortOrder
+  bankRateDiffUsd?: Prisma.SortOrder
   refundedAmount?: Prisma.SortOrder
   creditOpened?: Prisma.SortOrder
   lateDiscount?: Prisma.SortOrder
@@ -1415,6 +1491,8 @@ export type InvoiceSumOrderByAggregateInput = {
   totalUsd?: Prisma.SortOrder
   paidAmountUsd?: Prisma.SortOrder
   refundedAmountUsd?: Prisma.SortOrder
+  priceRate?: Prisma.SortOrder
+  bankRateDiffUsd?: Prisma.SortOrder
   refundedAmount?: Prisma.SortOrder
   creditOpened?: Prisma.SortOrder
   lateDiscount?: Prisma.SortOrder
@@ -1485,6 +1563,10 @@ export type EnumInvoiceTypeFieldUpdateOperationsInput = {
 
 export type EnumInvoiceStatusFieldUpdateOperationsInput = {
   set?: $Enums.InvoiceStatus
+}
+
+export type NullableEnumRateTypeFieldUpdateOperationsInput = {
+  set?: $Enums.RateType | null
 }
 
 export type InvoiceUpdateOneWithoutCreditNotesNestedInput = {
@@ -1750,6 +1832,9 @@ export type InvoiceCreateWithoutOrderInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1807,6 +1892,9 @@ export type InvoiceUncheckedCreateWithoutOrderInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1872,6 +1960,9 @@ export type InvoiceUpdateWithoutOrderInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1929,6 +2020,9 @@ export type InvoiceUncheckedUpdateWithoutOrderInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1978,6 +2072,9 @@ export type InvoiceCreateWithoutCreditNotesInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2036,6 +2133,9 @@ export type InvoiceUncheckedCreateWithoutCreditNotesInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2089,6 +2189,9 @@ export type InvoiceCreateWithoutCreditsInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2146,6 +2249,9 @@ export type InvoiceUncheckedCreateWithoutCreditsInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2216,6 +2322,9 @@ export type InvoiceUpdateWithoutCreditNotesInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2274,6 +2383,9 @@ export type InvoiceUncheckedUpdateWithoutCreditNotesInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2346,6 +2458,9 @@ export type InvoiceScalarWhereInput = {
   totalUsd?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.EnumRateTypeNullableFilter<"Invoice"> | $Enums.RateType | null
+  priceRate?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.DecimalNullableFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFilter<"Invoice"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2389,6 +2504,9 @@ export type InvoiceCreateWithoutLinesInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2447,6 +2565,9 @@ export type InvoiceUncheckedCreateWithoutLinesInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2511,6 +2632,9 @@ export type InvoiceUpdateWithoutLinesInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2569,6 +2693,9 @@ export type InvoiceUncheckedUpdateWithoutLinesInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2617,6 +2744,9 @@ export type InvoiceCreateWithoutDeliveryInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2675,6 +2805,9 @@ export type InvoiceUncheckedCreateWithoutDeliveryInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2739,6 +2872,9 @@ export type InvoiceUpdateWithoutDeliveryInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2797,6 +2933,9 @@ export type InvoiceUncheckedUpdateWithoutDeliveryInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2845,6 +2984,9 @@ export type InvoiceCreateWithoutDiscountsInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2903,6 +3045,9 @@ export type InvoiceUncheckedCreateWithoutDiscountsInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2967,6 +3112,9 @@ export type InvoiceUpdateWithoutDiscountsInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3025,6 +3173,9 @@ export type InvoiceUncheckedUpdateWithoutDiscountsInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3073,6 +3224,9 @@ export type InvoiceCreateWithoutAllocationsInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3131,6 +3285,9 @@ export type InvoiceUncheckedCreateWithoutAllocationsInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3195,6 +3352,9 @@ export type InvoiceUpdateWithoutAllocationsInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3253,6 +3413,9 @@ export type InvoiceUncheckedUpdateWithoutAllocationsInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3301,6 +3464,9 @@ export type InvoiceCreateWithoutLandedCostsInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3359,6 +3525,9 @@ export type InvoiceUncheckedCreateWithoutLandedCostsInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3423,6 +3592,9 @@ export type InvoiceUpdateWithoutLandedCostsInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3481,6 +3653,9 @@ export type InvoiceUncheckedUpdateWithoutLandedCostsInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3529,6 +3704,9 @@ export type InvoiceCreateWithoutRateInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3586,6 +3764,9 @@ export type InvoiceUncheckedCreateWithoutRateInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3645,6 +3826,9 @@ export type InvoiceCreateWithoutUsdRateRowInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3702,6 +3886,9 @@ export type InvoiceUncheckedCreateWithoutUsdRateRowInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3793,6 +3980,9 @@ export type InvoiceCreateWithoutCustomerInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3850,6 +4040,9 @@ export type InvoiceUncheckedCreateWithoutCustomerInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3929,6 +4122,9 @@ export type InvoiceCreateManyCreditsInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -3972,6 +4168,9 @@ export type InvoiceUpdateWithoutCreditsInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4029,6 +4228,9 @@ export type InvoiceUncheckedUpdateWithoutCreditsInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4082,6 +4284,9 @@ export type InvoiceUncheckedUpdateManyWithoutCreditsInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4129,6 +4334,9 @@ export type InvoiceCreateManyRateInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4176,6 +4384,9 @@ export type InvoiceCreateManyUsdRateRowInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4219,6 +4430,9 @@ export type InvoiceUpdateWithoutRateInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4276,6 +4490,9 @@ export type InvoiceUncheckedUpdateWithoutRateInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4329,6 +4546,9 @@ export type InvoiceUncheckedUpdateManyWithoutRateInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4372,6 +4592,9 @@ export type InvoiceUpdateWithoutUsdRateRowInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4429,6 +4652,9 @@ export type InvoiceUncheckedUpdateWithoutUsdRateRowInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4482,6 +4708,9 @@ export type InvoiceUncheckedUpdateManyWithoutUsdRateRowInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4529,6 +4758,9 @@ export type InvoiceCreateManyCustomerInput = {
   totalUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: $Enums.RateType | null
+  priceRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4572,6 +4804,9 @@ export type InvoiceUpdateWithoutCustomerInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4629,6 +4864,9 @@ export type InvoiceUncheckedUpdateWithoutCustomerInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4682,6 +4920,9 @@ export type InvoiceUncheckedUpdateManyWithoutCustomerInput = {
   totalUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceRateType?: Prisma.NullableEnumRateTypeFieldUpdateOperationsInput | $Enums.RateType | null
+  priceRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankRateDiffUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   refundedAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   creditOpened?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lateDiscount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -4797,6 +5038,9 @@ export type InvoiceSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   totalUsd?: boolean
   paidAmountUsd?: boolean
   refundedAmountUsd?: boolean
+  priceRateType?: boolean
+  priceRate?: boolean
+  bankRateDiffUsd?: boolean
   refundedAmount?: boolean
   creditOpened?: boolean
   lateDiscount?: boolean
@@ -4857,6 +5101,9 @@ export type InvoiceSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   totalUsd?: boolean
   paidAmountUsd?: boolean
   refundedAmountUsd?: boolean
+  priceRateType?: boolean
+  priceRate?: boolean
+  bankRateDiffUsd?: boolean
   refundedAmount?: boolean
   creditOpened?: boolean
   lateDiscount?: boolean
@@ -4910,6 +5157,9 @@ export type InvoiceSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   totalUsd?: boolean
   paidAmountUsd?: boolean
   refundedAmountUsd?: boolean
+  priceRateType?: boolean
+  priceRate?: boolean
+  bankRateDiffUsd?: boolean
   refundedAmount?: boolean
   creditOpened?: boolean
   lateDiscount?: boolean
@@ -4963,6 +5213,9 @@ export type InvoiceSelectScalar = {
   totalUsd?: boolean
   paidAmountUsd?: boolean
   refundedAmountUsd?: boolean
+  priceRateType?: boolean
+  priceRate?: boolean
+  bankRateDiffUsd?: boolean
   refundedAmount?: boolean
   creditOpened?: boolean
   lateDiscount?: boolean
@@ -4977,7 +5230,7 @@ export type InvoiceSelectScalar = {
   updatedAt?: boolean
 }
 
-export type InvoiceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "number" | "vendorRef" | "direction" | "type" | "status" | "orderId" | "creditsInvoiceId" | "returnToStock" | "customerId" | "walkInName" | "walkInPhone" | "currency" | "discountPct" | "exchangeRate" | "rateId" | "usdRate" | "usdRateId" | "subtotal" | "taxTotal" | "total" | "paidAmount" | "subtotalBase" | "taxTotalBase" | "totalBase" | "paidAmountBase" | "refundedAmountBase" | "subtotalUsd" | "taxTotalUsd" | "totalUsd" | "paidAmountUsd" | "refundedAmountUsd" | "refundedAmount" | "creditOpened" | "lateDiscount" | "lateDiscountBase" | "lateDiscountUsd" | "date" | "dueDate" | "validatedAt" | "note" | "userId" | "createdAt" | "updatedAt", ExtArgs["result"]["invoice"]>
+export type InvoiceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "number" | "vendorRef" | "direction" | "type" | "status" | "orderId" | "creditsInvoiceId" | "returnToStock" | "customerId" | "walkInName" | "walkInPhone" | "currency" | "discountPct" | "exchangeRate" | "rateId" | "usdRate" | "usdRateId" | "subtotal" | "taxTotal" | "total" | "paidAmount" | "subtotalBase" | "taxTotalBase" | "totalBase" | "paidAmountBase" | "refundedAmountBase" | "subtotalUsd" | "taxTotalUsd" | "totalUsd" | "paidAmountUsd" | "refundedAmountUsd" | "priceRateType" | "priceRate" | "bankRateDiffUsd" | "refundedAmount" | "creditOpened" | "lateDiscount" | "lateDiscountBase" | "lateDiscountUsd" | "date" | "dueDate" | "validatedAt" | "note" | "userId" | "createdAt" | "updatedAt", ExtArgs["result"]["invoice"]>
 export type InvoiceInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   order?: boolean | Prisma.Invoice$orderArgs<ExtArgs>
   credits?: boolean | Prisma.Invoice$creditsArgs<ExtArgs>
@@ -5056,6 +5309,9 @@ export type $InvoicePayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     totalUsd: runtime.Decimal | null
     paidAmountUsd: runtime.Decimal | null
     refundedAmountUsd: runtime.Decimal | null
+    priceRateType: $Enums.RateType | null
+    priceRate: runtime.Decimal | null
+    bankRateDiffUsd: runtime.Decimal | null
     refundedAmount: runtime.Decimal
     creditOpened: runtime.Decimal
     lateDiscount: runtime.Decimal
@@ -5535,6 +5791,9 @@ export interface InvoiceFieldRefs {
   readonly totalUsd: Prisma.FieldRef<"Invoice", 'Decimal'>
   readonly paidAmountUsd: Prisma.FieldRef<"Invoice", 'Decimal'>
   readonly refundedAmountUsd: Prisma.FieldRef<"Invoice", 'Decimal'>
+  readonly priceRateType: Prisma.FieldRef<"Invoice", 'RateType'>
+  readonly priceRate: Prisma.FieldRef<"Invoice", 'Decimal'>
+  readonly bankRateDiffUsd: Prisma.FieldRef<"Invoice", 'Decimal'>
   readonly refundedAmount: Prisma.FieldRef<"Invoice", 'Decimal'>
   readonly creditOpened: Prisma.FieldRef<"Invoice", 'Decimal'>
   readonly lateDiscount: Prisma.FieldRef<"Invoice", 'Decimal'>

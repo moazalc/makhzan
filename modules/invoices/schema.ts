@@ -80,6 +80,10 @@ export const counterSaleSchema = z.object({
   // The drawer the cash goes into.
   accountId: z.string().min(1, { message: "REQUIRED" }),
   currency,
+  // How the customer pays (Phase 1c, Decision 7): CASH prices the USD-listed
+  // parts at the cash rate, BANK (a transfer, مصرف) at today's bank rate. No
+  // default — the two give different dinar prices, so the counter must say.
+  rateType: z.enum(["CASH", "BANK"], { message: "REQUIRED" }),
   exchangeRate: text.optional(),
   date: text.optional(),
   note: text.optional(),

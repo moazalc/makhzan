@@ -310,7 +310,10 @@ async function usageOf(db: Db, id: string) {
         taxTotalBase: true,
         refundedAmountBase: true,
         lateDiscountBase: true,
+        totalBase: true,
         totalUsd: true,
+        priceRateType: true,
+        priceRate: true,
         customer: { select: { name: true } },
         walkInName: true,
       },
@@ -519,6 +522,19 @@ const correctExchangeRateCmd = command({
           }),
           ...(i.usdRateId === wrong.id && { usdRate: rate, usdRateId: row.id }),
           ...(i.totalUsd !== null && usdFigures),
+          // A counter sale priced at the bank rate measures its bank rate
+          // difference against `totalUsd`, so it follows it (Phase 1c,
+          // Decision 7 — `counterBankRateDiffUsd` in the invoice service).
+          ...(i.totalUsd !== null &&
+            i.priceRateType === "BANK" &&
+            i.priceRate && {
+              bankRateDiffUsd:
+                usdFigures.totalUsd === null
+                  ? null
+                  : usdFigures.totalUsd.minus(
+                      toUsd(docRate ? subtotalBase.plus(taxTotalBase) : i.totalBase, i.priceRate)!,
+                    ),
+            }),
         },
       });
       // Its discounts and payments may be measured even when the invoice itself

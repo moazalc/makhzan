@@ -2693,6 +2693,7 @@ const en = {
       walkIn: "Cash customer",
       noWarehouses: "Create a warehouse before selling over the counter.",
       noAccounts: "Create a cash account before selling over the counter.",
+      priceRate: "Priced at {type} {rate}",
     },
     form: {
       title: "New order",
@@ -3032,6 +3033,7 @@ const en = {
       MIXED_CURRENCIES: "One payment cannot settle invoices in different currencies.",
       PAYMENT_METHOD_REQUIRED: "Choose how the customer paid: cash or transfer.",
       NO_BANK_RATE_TODAY: "No bank rate has been entered for today. Enter it before taking a transfer.",
+      COUNTER_MUST_BE_LYD: "A counter sale is always in dinars (LYD).",
       OVER_SETTLEMENT:
         "There is nothing left owing to credit against — the balance is already settled.",
       NOT_REFUNDABLE: "Only a return that left money owed back can be refunded.",

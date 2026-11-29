@@ -285,6 +285,24 @@ export function paymentFx(args: {
   };
 }
 
+/**
+ * A counter sale's bank rate difference (Phase 1c, Decision 7): the part of its
+ * USD total that came from pricing at the bank rate rather than the cash rate —
+ * `totalUsd − round(totalBase ÷ priceRate, 2)`. Takes the document's STORED
+ * `totalUsd` (round(subtotal) + round(tax), see `baseTotals`) rather than
+ * re-deriving it from `usdRate`, so the figure matches the reconcile check to
+ * the cent on a taxed sale. Null when the document is not measured (no USD
+ * rate on file). Callers pass it only for `priceRateType = BANK`.
+ */
+export function counterBankRateDiffUsd(
+  totalBase: Prisma.Decimal,
+  totalUsd: Prisma.Decimal | null,
+  priceRate: Prisma.Decimal,
+): Prisma.Decimal | null {
+  if (totalUsd === null) return null;
+  return totalUsd.minus(toUsd(totalBase, priceRate)!);
+}
+
 /** The frozen base totals that accompany a document's own-currency totals. */
 export function baseTotals(
   subtotal: Prisma.Decimal,

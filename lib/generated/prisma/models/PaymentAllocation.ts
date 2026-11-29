@@ -665,10 +665,6 @@ export type PaymentAllocationUncheckedUpdateManyWithoutInvoiceNestedInput = {
   deleteMany?: Prisma.PaymentAllocationScalarWhereInput | Prisma.PaymentAllocationScalarWhereInput[]
 }
 
-export type NullableEnumRateTypeFieldUpdateOperationsInput = {
-  set?: $Enums.RateType | null
-}
-
 export type PaymentAllocationCreateWithoutCashTxnInput = {
   id?: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string

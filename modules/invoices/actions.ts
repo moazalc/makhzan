@@ -345,6 +345,10 @@ export async function sellAtCounterAction(
 
   const parsed = counterSaleSchema.safeParse(raw);
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  // A counter sale is an LYD document (Phase 1c, Decisions 7 and 9): a dollar
+  // one could not be refunded from the dinar drawer. Enforced here rather than
+  // in the service, which stays general for the documents already written.
+  if (parsed.data.currency !== "LYD") return { errors: { _form: ["COUNTER_MUST_BE_LYD"] } };
 
   let sold: Awaited<ReturnType<typeof sellAtCounter>>;
   try {
