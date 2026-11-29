@@ -29,6 +29,13 @@ export default async function ExchangeRatesPage() {
   const dict = await getDictionary(locale);
   const t = dict.money.rates;
 
+  // One card per rate: cash for every currency, plus the bank rate (مصرف)
+  // for the dollar, shown even when missing.
+  const cards = latest.flatMap(({ currency, rate, bank }) => [
+    { currency, rate, label: t.typeCash },
+    ...(currency === "USD" ? [{ currency, rate: bank, label: t.typeBank }] : []),
+  ]);
+
   return (
     <Page>
       <PageHeader title={t.title} subtitle={t.subtitle.replace("{base}", base)} />
@@ -36,20 +43,26 @@ export default async function ExchangeRatesPage() {
       {/* Today's rate per currency. A currency with no rate is shown, not
           hidden — the gap is what makes a purchase order in it fail. */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {latest.map(({ currency, rate }) => (
-          <div key={currency} className="rounded-lg border p-4">
+        {cards.map(({ currency, rate, label }) => (
+          <div key={`${currency}-${label}`} className="rounded-lg border p-4">
             <p className="text-sm text-muted-foreground">
-              1 {currency} = ? {base}
+              1 {currency} = ? {base} · {label}
             </p>
             {rate ? (
               <>
                 <p className="mt-1 text-2xl font-semibold tabular-nums">
-                  {formatNumber(rate.rateToBase, locale, { maximumFractionDigits: 6 })}
+                  {formatNumber(rate.rateToBase, locale, {
+                    maximumFractionDigits: 6,
+                  })}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {t.since.replace(
                     "{date}",
-                    formatDate(rate.effectiveFrom, { locale, calendar, timeStyle: "short" }),
+                    formatDate(rate.effectiveFrom, {
+                      locale,
+                      calendar,
+                      timeStyle: "short",
+                    }),
                   )}
                 </p>
               </>

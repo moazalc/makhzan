@@ -7,6 +7,7 @@ import { CURRENCY_CODES } from "@/lib/currencies";
 import { decimalToString } from "@/lib/format";
 import { MEASURE_CURRENCY, measureRate, rateMoment } from "@/lib/measure";
 import { getSettings } from "@/modules/settings/service";
+import { businessDayStart } from "@/lib/reports/period";
 
 // ---------------------------------------------------------------------------
 // The FX chokepoint (spec §3.5.5).
@@ -106,6 +107,29 @@ export async function rateRowOn(
     select: { id: true, rateToBase: true },
   });
   return row ? { id: row.id, rate: row.rateToBase } : null;
+}
+
+/**
+ * Today's USD bank rate (مصرف): the latest uncorrected BANK row effective since
+ * the business day began, or null. Yesterday's rate is deliberately not
+ * "today's": a transfer is refused until today's is entered.
+ */
+export async function todaysBankRate(
+  db: Db = prisma,
+  now: Date = new Date(),
+): Promise<Prisma.Decimal | null> {
+  const { timezone } = await getSettings();
+  const row = await db.exchangeRate.findFirst({
+    where: {
+      currency: "USD",
+      type: "BANK",
+      effectiveFrom: { gte: businessDayStart(now, timezone), lte: now },
+      correctedBy: { is: null },
+    },
+    orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
+    select: { rateToBase: true },
+  });
+  return row?.rateToBase ?? null;
 }
 
 /**

@@ -144,6 +144,11 @@ function startOfDay({ year, month, day }: Civil, timezone: string): Date {
   return new Date(secondPass);
 }
 
+/** The instant the business day containing `now` began, in the business timezone. */
+export function businessDayStart(now: Date, timezone: string): Date {
+  return startOfDay(civilOf(now, timezone), timezone);
+}
+
 const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
 
 /** Month arithmetic that clamps rather than overflowing: 31 Mar − 1 month = 28/29 Feb. */
