@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { command, type CommandCtx } from "@/lib/command";
 import { getBaseCurrency, toBase } from "@/lib/fx";
-import { plusUsd, toUsd } from "@/lib/measure";
+import { counterBankRateDiffUsd, plusUsd, toUsd } from "@/lib/measure";
 import { decimalToString } from "@/lib/format";
 import { CURRENCIES } from "@/lib/currencies";
 import type { ExchangeRateCorrectionInput, ExchangeRateInput } from "./schema";
@@ -314,6 +314,7 @@ async function usageOf(db: Db, id: string) {
         totalUsd: true,
         priceRateType: true,
         priceRate: true,
+        lines: { select: { lineSubtotal: true, lineTax: true, bankPriced: true } },
         customer: { select: { name: true } },
         walkInName: true,
       },
@@ -523,17 +524,17 @@ const correctExchangeRateCmd = command({
           ...(i.usdRateId === wrong.id && { usdRate: rate, usdRateId: row.id }),
           ...(i.totalUsd !== null && usdFigures),
           // A counter sale priced at the bank rate measures its bank rate
-          // difference against `totalUsd`, so it follows it (Phase 1c,
-          // Decision 7 — `counterBankRateDiffUsd` in the invoice service).
+          // difference at its cash USD rate, so it follows it — the one
+          // formula the sale, its credit notes and the reconcile check use
+          // (Phase 1c, `counterBankRateDiffUsd` in lib/measure.ts).
           ...(i.totalUsd !== null &&
-            i.priceRateType === "BANK" &&
-            i.priceRate && {
-              bankRateDiffUsd:
-                usdFigures.totalUsd === null
-                  ? null
-                  : usdFigures.totalUsd.minus(
-                      toUsd(docRate ? subtotalBase.plus(taxTotalBase) : i.totalBase, i.priceRate)!,
-                    ),
+            i.priceRateType === "BANK" && {
+              bankRateDiffUsd: counterBankRateDiffUsd({
+                lines: i.lines,
+                exchangeRate: docRate ? rate : i.exchangeRate,
+                usdRate,
+                priceRate: i.priceRate,
+              }),
             }),
         },
       });

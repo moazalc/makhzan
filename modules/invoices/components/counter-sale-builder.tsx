@@ -38,6 +38,7 @@ import { LineList, LineTotals, PotentialProfit, type BuilderLine } from "./docum
 import { orderProfit } from "../order-profit";
 import { defaultPaymentRateType } from "../payment-defaults";
 import { PaymentMethodField, type PaymentRateType } from "./payment-method-field";
+import { priceAtRate } from "../price-at-rate";
 import { searchProductsAction, sellAtCounterAction, type FormState } from "../actions";
 
 // ---------------------------------------------------------------------------
@@ -190,11 +191,15 @@ export function CounterSaleBuilder({
   //   base = amount x rate(from)        doc = base / rate(to)
   // The dollar takes the rate of the chosen method — cash or bank (مصرف) — and
   // the server stores that type and rate on the invoice as given.
-  const rateOf = (code: string, type: PaymentRateType = rateType): number | null => {
-    if (code === baseCurrency) return 1;
+  const rawRateOf = (code: string, type: PaymentRateType = rateType): string | null => {
+    if (code === baseCurrency) return "1";
     const raw = code === "USD" && type === "BANK" ? dailyBankRate : dailyRates[code];
     const n = Number(raw);
-    return raw && Number.isFinite(n) && n > 0 ? n : null;
+    return raw && Number.isFinite(n) && n > 0 ? raw : null;
+  };
+  const rateOf = (code: string, type: PaymentRateType = rateType): number | null => {
+    const raw = rawRateOf(code, type);
+    return raw === null ? null : Number(raw);
   };
   const usdPriceRate = rateType === "BANK" ? dailyBankRate : (dailyRates.USD ?? null);
 
@@ -209,10 +214,13 @@ export function CounterSaleBuilder({
     const n = Number(amount);
     if (!amount || !Number.isFinite(n)) return null;
     if (from === currency) return amount; // already there — don't round a typed figure
-    const fromRate = rateOf(from, type);
+    const fromRate = rawRateOf(from, type);
     const toRate = rateOf(currency, type);
     if (fromRate == null || toRate == null) return null;
-    return ((n * fromRate) / toRate).toFixed(2);
+    // Into base (the counter's dinars): the exact decimal rounding the server
+    // repeats to decide a line was priced at the bank rate (`priceAtRate`).
+    if (currency === baseCurrency) return priceAtRate(amount, fromRate);
+    return ((n * Number(fromRate)) / toRate).toFixed(2);
   };
 
   /** Switch cash/transfer, re-pricing every line still at its converted list price. */
@@ -339,6 +347,9 @@ export function CounterSaleBuilder({
     accountId,
     currency,
     rateType,
+    // The bank rate these prices were struck at: the server refuses the sale
+    // (BANK_RATE_CHANGED) if a newer one was entered since the page loaded.
+    shownRate: rateType === "BANK" ? dailyBankRate : undefined,
     discountPct: discountPct || "0",
     walkInName: walkInName.trim(),
     walkInPhone: walkInPhone.trim(),

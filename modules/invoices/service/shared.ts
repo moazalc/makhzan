@@ -71,7 +71,9 @@ export class InvoiceError extends Error {
       | "MIXED_CURRENCIES" // one payment tried to settle invoices in different currencies
       | "PAYMENT_METHOD_REQUIRED" // a USD debt paid in dinars must say cash or transfer
       | "NO_BANK_RATE_TODAY" // a transfer, and no USD bank rate entered on its day
-      | "SALE_MUST_BE_USD", // a sale order outside USD that is not an existing draft's own
+      | "SALE_MUST_BE_USD" // a sale order outside USD that is not an existing draft's own
+      | "COUNTER_MUST_BE_LYD" // a transfer on a counter sale that is not in base currency
+      | "BANK_RATE_CHANGED", // the screen's bank rate is no longer the one the server would use
     /**
      * One piece of context the message needs to be actionable — currently the
      * earliest date a refund may carry. Without it REFUND_BEFORE_SETTLEMENT
@@ -166,6 +168,24 @@ export async function documentRates(
  * bank rate difference against. Purchases, the counter and every other pair
  * keep the supplied rate, with no method.
  */
+/**
+ * Refuse a transfer struck at a bank rate the server would no longer use
+ * (Phase 1c): the screen sends the bank rate it showed (`shown`), and if a new
+ * one was entered since, the dinar figures on that screen are stale. Absent
+ * `shown` (a caller with no screen) is not checked. Compared as numbers, so
+ * "7.5" and "7.500000" agree; something that is not a number never does.
+ */
+export function assertShownBankRate(shown: string | null | undefined, rate: Prisma.Decimal) {
+  if (shown == null) return;
+  let same = false;
+  try {
+    same = new Prisma.Decimal(shown).equals(rate);
+  } catch {
+    same = false;
+  }
+  if (!same) throw new InvoiceError("BANK_RATE_CHANGED");
+}
+
 export async function paymentRates(
   tx: Prisma.TransactionClient,
   args: {
@@ -173,6 +193,8 @@ export async function paymentRates(
     accountCurrency: Currency;
     suppliedRate?: string | null;
     rateType?: RateType | null;
+    /** The bank rate the payment screen showed — see `assertShownBankRate`. */
+    shownRate?: string | null;
     /**
      * Whether this payment may be asked cash-or-transfer at all: a customer
      * paying. Not a vendor payment, and not the counter, which derives its rate
@@ -209,6 +231,7 @@ export async function paymentRates(
   if (args.rateType === "BANK") {
     const bank = await bankRateForDay(tx, args.on);
     if (!bank) throw new InvoiceError("NO_BANK_RATE_TODAY");
+    assertShownBankRate(args.shownRate, bank);
     invoiceToAccount = bank;
   }
   return {
@@ -284,24 +307,6 @@ export function paymentFx(args: {
     bankRateDiffBase,
     bankRateDiffUsd,
   };
-}
-
-/**
- * A counter sale's bank rate difference (Phase 1c, Decision 7): the part of its
- * USD total that came from pricing at the bank rate rather than the cash rate —
- * `totalUsd − round(totalBase ÷ priceRate, 2)`. Takes the document's STORED
- * `totalUsd` (round(subtotal) + round(tax), see `baseTotals`) rather than
- * re-deriving it from `usdRate`, so the figure matches the reconcile check to
- * the cent on a taxed sale. Null when the document is not measured (no USD
- * rate on file). Callers pass it only for `priceRateType = BANK`.
- */
-export function counterBankRateDiffUsd(
-  totalBase: Prisma.Decimal,
-  totalUsd: Prisma.Decimal | null,
-  priceRate: Prisma.Decimal,
-): Prisma.Decimal | null {
-  if (totalUsd === null) return null;
-  return totalUsd.minus(toUsd(totalBase, priceRate)!);
 }
 
 /** The frozen base totals that accompany a document's own-currency totals. */

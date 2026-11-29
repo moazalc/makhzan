@@ -84,6 +84,9 @@ export const counterSaleSchema = z.object({
   // parts at the cash rate, BANK (a transfer, مصرف) at today's bank rate. No
   // default — the two give different dinar prices, so the counter must say.
   rateType: z.enum(["CASH", "BANK"], { message: "REQUIRED" }),
+  // The bank rate the screen priced the parts at. On a transfer the server
+  // refuses with BANK_RATE_CHANGED if it would use another one.
+  shownRate: text.optional(),
   exchangeRate: text.optional(),
   date: text.optional(),
   note: text.optional(),
@@ -289,6 +292,9 @@ export const paymentInputSchema = z.object({
   // transfer). When it applies the server reads that type's rate from the
   // table and ignores `rate`; elsewhere it is ignored.
   rateType: z.enum(["CASH", "BANK"]).optional(),
+  // The bank rate the screen showed. On a transfer the server refuses with
+  // BANK_RATE_CHANGED if it would use another one.
+  shownRate: text.optional(),
   date: text.optional(),
   note: text.optional(),
   /** The bank's reference (or SWIFT) for this movement — what we RECORD, not issue. */

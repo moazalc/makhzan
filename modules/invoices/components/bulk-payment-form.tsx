@@ -215,6 +215,9 @@ export function BulkPaymentForm({
         accountId,
         // Cash or transfer, only where it applies; the server reads the rate.
         rateType: needsMethod ? rateType : undefined,
+        // The bank rate this screen showed; the server refuses a transfer
+        // (BANK_RATE_CHANGED) if a newer one was entered since.
+        shownRate: needsMethod && rateType === "BANK" ? dailyBankRate : undefined,
         date,
         note,
         allocations: allocated.map((i) => ({
@@ -224,7 +227,7 @@ export function BulkPaymentForm({
         })),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- offerDiscount reads only these
-    [partyId, accountId, needsMethod, rateType, date, note, allocated, amounts, discounts, canDiscount, isPurchase],
+    [partyId, accountId, needsMethod, rateType, dailyBankRate, date, note, allocated, amounts, discounts, canDiscount, isPurchase],
   );
 
 

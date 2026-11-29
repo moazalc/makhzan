@@ -92,3 +92,55 @@ export function usdRateAt(
   }
   return best ? best.rateToBase : null;
 }
+
+/** A document line as the counter bank rate difference reads it. */
+export type BankPricedLine = {
+  lineSubtotal: Prisma.Decimal;
+  lineTax: Prisma.Decimal;
+  bankPriced: boolean;
+};
+
+/**
+ * A counter sale's bank rate difference (Phase 1c, Decision 7 as refined by
+ * the final review): the part of its USD value that came from pricing at the
+ * bank rate rather than the cash rate — over the lines priced FROM A USD LIST
+ * PRICE AT THE BANK RATE only (`bankPriced`). An LYD-listed part or a
+ * hand-typed price costs the same dinars by cash or transfer, so it carries
+ * none.
+ *
+ *   bankBase = round(Σ lineSubtotal × rate, 2) + round(Σ lineTax × rate, 2)
+ *   gap      = round(bankBase ÷ usdRate, 2) − round(bankBase ÷ priceRate, 2)
+ *
+ * over the bank-priced lines — the same rounding `baseTotals` gives a whole
+ * document, so an all-bank-priced sale's gap is `totalUsd − round(totalBase ÷
+ * priceRate, 2)` to the cent. Built from LINES rather than the invoice's
+ * totals, so a credit note (whose lines inherit the flag), a cash-rate
+ * correction and the reconcile check all land on the same figure from stored
+ * columns. A late discount is not in it: a counter sale is paid in full the
+ * moment it exists, so it never gets one.
+ *
+ * Null when no line is bank-priced, the document has no price rate, or it is
+ * not measured (no USD rate on file).
+ */
+export function counterBankRateDiffUsd(args: {
+  lines: BankPricedLine[];
+  /** The document's own rate into base. */
+  exchangeRate: Prisma.Decimal;
+  /** The document's (cash) USD rate — what it is measured at. */
+  usdRate: Prisma.Decimal | null;
+  /** The rate its prices were converted at (`Invoice.priceRate`). */
+  priceRate: Prisma.Decimal | null;
+}): Prisma.Decimal | null {
+  const { usdRate, priceRate } = args;
+  if (usdRate === null || priceRate === null) return null;
+  const bank = args.lines.filter((l) => l.bankPriced);
+  if (bank.length === 0) return null;
+  const zero = new Prisma.Decimal(0);
+  const subtotal = bank.reduce((s, l) => s.plus(l.lineSubtotal), zero);
+  const tax = bank.reduce((s, l) => s.plus(l.lineTax), zero);
+  const bankBase = subtotal
+    .times(args.exchangeRate)
+    .toDecimalPlaces(2)
+    .plus(tax.times(args.exchangeRate).toDecimalPlaces(2));
+  return toUsd(bankBase, usdRate)!.minus(toUsd(bankBase, priceRate)!);
+}

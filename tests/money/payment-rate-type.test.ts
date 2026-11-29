@@ -75,6 +75,40 @@ describe("paying a USD debt in dinars", () => {
     expect(str(alloc.fxGainLossBase)).toBe("0.00");
   });
 
+  it("a transfer at a bank rate the server no longer uses is refused", async () => {
+    const { setup, invoices, lyd } = await usdDebt();
+    await rate("BANK", "7.5");
+    // The form showed 7.5; a newer bank rate was entered before it was sent.
+    await rate("BANK", "7.6");
+
+    await expect(
+      registerPayment({
+        customerId: setup.customerId,
+        accountId: lyd.id,
+        rateType: "BANK",
+        shownRate: "7.5",
+        allocations: [{ invoiceId: invoices[0]!.id, amount: "1000" }],
+      }),
+    ).rejects.toMatchObject({ code: "BANK_RATE_CHANGED" });
+    expect(await prisma.paymentAllocation.count()).toBe(0);
+    expect(await balanceOf(lyd.id)).toBe("0.00");
+  });
+
+  it("a transfer at the bank rate the form showed goes through", async () => {
+    const { setup, invoices, lyd } = await usdDebt();
+    await rate("BANK", "7.5");
+
+    await registerPayment({
+      customerId: setup.customerId,
+      accountId: lyd.id,
+      rateType: "BANK",
+      shownRate: "7.50",
+      allocations: [{ invoiceId: invoices[0]!.id, amount: "1000" }],
+    });
+
+    expect(await balanceOf(lyd.id)).toBe("7500.00");
+  });
+
   it("cash pays at the cash rate", async () => {
     const { setup, invoices, lyd } = await usdDebt();
     await rate("BANK", "7.5");

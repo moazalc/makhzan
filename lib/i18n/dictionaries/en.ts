@@ -3033,6 +3033,7 @@ const en = {
       NO_BANK_RATE_TODAY: "No bank rate has been entered for today. Enter it before taking a transfer.",
       SALE_MUST_BE_USD: "Sales to named customers are in US dollars (USD).",
       COUNTER_MUST_BE_LYD: "A counter sale is always in dinars (LYD).",
+      BANK_RATE_CHANGED: "The bank rate changed since this page was opened. Reload the page and try again.",
       OVER_SETTLEMENT:
         "There is nothing left owing to credit against — the balance is already settled.",
       NOT_REFUNDABLE: "Only a return that left money owed back can be refunded.",

@@ -409,6 +409,8 @@ export async function registerPaymentAction(
     // Cash or transfer — sent only when a USD debt is paid in dinars; the
     // server then reads that type's rate and ignores `rate`.
     rateType: formData.get("rateType") || undefined,
+    // The bank rate the dialog showed, sent only on a transfer.
+    shownRate: formData.get("shownRate") ?? "",
     date: formData.get("date") ?? "",
     note: formData.get("note") ?? "",
     externalRef: formData.get("externalRef") ?? "",

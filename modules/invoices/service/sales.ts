@@ -3,8 +3,8 @@ import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
-import { bankRateForDay, rateOn } from "@/lib/fx";
-import { plusUsd, toUsd } from "@/lib/measure";
+import { bankRateForDay, getBaseCurrency, rateOn } from "@/lib/fx";
+import { MEASURE_CURRENCY, counterBankRateDiffUsd, plusUsd, toUsd } from "@/lib/measure";
 import { invoiceRemaining, settledStatus } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
@@ -19,11 +19,12 @@ import type {
   DiscountInput,
 } from "../schema";
 import { createReturn } from "./returns";
+import { priceAtRate } from "../price-at-rate";
 import {
   InvoiceError,
+  assertShownBankRate,
   ZERO,
   baseTotals,
-  counterBankRateDiffUsd,
   dec,
   documentRates,
   invoiceInclude,
@@ -557,9 +558,40 @@ export async function sellAtCounter(input: CounterSaleInput) {
   // written (the walk-in party included), so a refusal leaves no trace.
   const priceRateType = input.rateType;
   let priceRate = rateLinks.usdRate;
+  // Which lines were priced FROM A USD LIST PRICE AT THE BANK RATE — the only
+  // ones whose share of the total carries a bank rate difference. Decided here,
+  // from the product as it stands: listed in USD, and the line's price is its
+  // retail or bulk price × the bank rate, rounded exactly as the screen rounds
+  // (`priceAtRate`). An LYD-listed part or a price typed by hand costs the same
+  // dinars by cash or transfer, so it carries none. The screen's say is not taken.
+  const bankPriced = new Set<number>();
   if (priceRateType === "BANK") {
+    // A transfer only re-prices dollar parts into dinars: a counter document in
+    // any other currency has nothing for the bank rate to do (Decision 7).
+    if (input.currency !== (await getBaseCurrency())) throw new InvoiceError("COUNTER_MUST_BE_LYD");
     priceRate = await bankRateForDay(prisma, date);
     if (!priceRate) throw new InvoiceError("NO_BANK_RATE_TODAY");
+    // The screen priced the parts at the bank rate it showed. If the server
+    // would now use another (a new rate entered mid-sale), the dinar prices on
+    // the screen are stale: refuse rather than book them at a rate they were
+    // not struck at. Compared as numbers — "7.5" and "7.500000" are one rate.
+    assertShownBankRate(input.shownRate, priceRate);
+    const bankRate = priceRate.toString();
+    const productIds = [...new Set(input.lines.flatMap((l) => (l.productId ? [l.productId] : [])))];
+    const products = await prisma.product.findMany({
+      where: { id: { in: productIds } },
+      select: { id: true, currency: true, retailPrice: true, sellPrice: true },
+    });
+    const productOf = new Map(products.map((p) => [p.id, p]));
+    input.lines.forEach((l, i) => {
+      const p = l.productId ? productOf.get(l.productId) : undefined;
+      if (!p || p.currency !== MEASURE_CURRENCY) return;
+      const listed = [p.retailPrice, p.sellPrice].flatMap((price) => {
+        const converted = price ? priceAtRate(price.toString(), bankRate) : null;
+        return converted === null ? [] : [dec(converted)];
+      });
+      if (listed.some((price) => price.equals(dec(l.unitPrice)))) bankPriced.add(i);
+    });
   }
 
   const walkIn = await ensureWalkInParty();
@@ -569,7 +601,7 @@ export async function sellAtCounter(input: CounterSaleInput) {
     const docDiscountPct = dec(input.discountPct);
     let subtotal = ZERO;
     let taxTotal = ZERO;
-    const lines = input.lines.map((l) => {
+    const lines = input.lines.map((l, i) => {
       const amt = lineAmounts(
         dec(l.quantity),
         dec(l.unitPrice),
@@ -587,6 +619,7 @@ export async function sellAtCounter(input: CounterSaleInput) {
         discountPct: dec(l.discountPct),
         taxRate: dec(l.taxRate),
         ...amt,
+        bankPriced: bankPriced.has(i),
       };
     });
     const total = money(subtotal.plus(taxTotal));
@@ -616,8 +649,8 @@ export async function sellAtCounter(input: CounterSaleInput) {
         priceRateType,
         priceRate,
         bankRateDiffUsd:
-          priceRateType === "BANK" && priceRate
-            ? counterBankRateDiffUsd(totals.totalBase, totals.totalUsd, priceRate)
+          priceRateType === "BANK"
+            ? counterBankRateDiffUsd({ lines, exchangeRate, usdRate: rateLinks.usdRate, priceRate })
             : null,
         note: input.note ?? null,
         userId,
@@ -761,6 +794,7 @@ async function registerPaymentTx(
     accountCurrency: account.currency,
     suppliedRate: input.rate,
     rateType: input.rateType,
+    shownRate: input.shownRate,
     askMethod: !options.counter,
     on: valueDate ?? new Date(),
   });

@@ -212,6 +212,11 @@ export function PaymentDialog({
             {err("accountId") && <p className="text-sm text-destructive">{err("accountId")}</p>}
           </div>
 
+          {needsMethod && rateType === "BANK" && dailyBankRate && (
+            // The bank rate this dialog showed; the server refuses a transfer
+            // (BANK_RATE_CHANGED) if a newer one was entered since.
+            <input type="hidden" name="shownRate" value={dailyBankRate} />
+          )}
           {needsMethod ? (
             <PaymentMethodField
               id="pay-method"

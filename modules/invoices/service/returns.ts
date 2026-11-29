@@ -5,7 +5,7 @@ import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { toBase } from "@/lib/fx";
-import { toUsd } from "@/lib/measure";
+import { counterBankRateDiffUsd, toUsd, type BankPricedLine } from "@/lib/measure";
 import { creditedTotal, discountShareOf, invoiceRemaining } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry, oppositeDirection } from "@/modules/banking/service";
@@ -17,7 +17,6 @@ import {
   InvoiceError,
   ZERO,
   baseTotals,
-  counterBankRateDiffUsd,
   dec,
   invoiceInclude,
   lineAmounts,
@@ -360,6 +359,9 @@ async function createCreditNoteTx(
         discountPct: src.discountPct,
         taxRate: src.taxRate,
         ...amt,
+        // Priced at the bank rate on the sale, so its share reverses the
+        // sale's bank rate difference (Phase 1c).
+        bankPriced: src.bankPriced,
       };
     });
   if (lines.length === 0) throw new InvoiceError("NO_LINES");
@@ -391,12 +393,12 @@ async function createCreditNoteTx(
       total: money(subtotal.plus(taxTotal)),
       ...totals,
       // A counter sale's price rate goes with it (Phase 1c, Decision 7), and the
-      // note works out its own bank rate difference from its own totals — so a
-      // full return cancels the sale's exactly. Refreshed at validation, which
-      // rewrites the totals.
+      // note works out its own bank rate difference from its own lines, which
+      // carry the sale lines' `bankPriced` — so a full return cancels the sale's
+      // exactly. Refreshed at validation.
       priceRateType: invoice.priceRateType,
       priceRate: invoice.priceRate,
-      bankRateDiffUsd: bankRateDiffOf(invoice, totals),
+      bankRateDiffUsd: bankRateDiffOf(invoice, lines),
       note: input.note ?? null,
       // The return's own day when one was given; the column defaults to now.
       ...(date && { date }),
@@ -407,13 +409,23 @@ async function createCreditNoteTx(
   });
 }
 
-/** A document's bank rate difference at `totals` — null unless priced at BANK. */
+/** A document's bank rate difference over `lines` — null unless priced at BANK. */
 function bankRateDiffOf(
-  doc: { priceRateType: RateType | null; priceRate: Prisma.Decimal | null },
-  totals: { totalBase: Prisma.Decimal; totalUsd: Prisma.Decimal | null },
+  doc: {
+    priceRateType: RateType | null;
+    priceRate: Prisma.Decimal | null;
+    exchangeRate: Prisma.Decimal;
+    usdRate: Prisma.Decimal | null;
+  },
+  lines: BankPricedLine[],
 ) {
-  return doc.priceRateType === "BANK" && doc.priceRate
-    ? counterBankRateDiffUsd(totals.totalBase, totals.totalUsd, doc.priceRate)
+  return doc.priceRateType === "BANK"
+    ? counterBankRateDiffUsd({
+        lines,
+        exchangeRate: doc.exchangeRate,
+        usdRate: doc.usdRate,
+        priceRate: doc.priceRate,
+      })
     : null;
 }
 
@@ -651,7 +663,7 @@ async function validateCreditNoteTx(
       taxTotal: money(taxTotal),
       total,
       ...totals,
-      bankRateDiffUsd: bankRateDiffOf(note, totals),
+      bankRateDiffUsd: bankRateDiffOf(note, note.lines),
       lateDiscount,
       lateDiscountBase: money(lateDiscount.times(note.exchangeRate)),
       lateDiscountUsd: toUsd(money(lateDiscount.times(note.exchangeRate)), note.usdRate),

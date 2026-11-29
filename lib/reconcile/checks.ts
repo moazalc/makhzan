@@ -221,9 +221,13 @@ function measureSql(): string {
   );
 
   // A counter sale priced at the bank rate (Phase 1c, Decision 7): the part of
-  // its USD total that came from the bank rate. Null on everything else.
-  const counterGap = `CASE WHEN t."totalUsd" IS NULL OR t."priceRate" IS NULL THEN NULL
-    ELSE t."totalUsd" - ROUND(t."totalBase" / t."priceRate", 2) END`;
+  // its USD value that came from the bank rate, over the lines priced from a USD
+  // list price at that rate (`bankPriced`) — `counterBankRateDiffUsd` in
+  // lib/measure.ts, replayed from the stored lines. NULL when no line is
+  // bank-priced (SUM over no rows), and on everything not priced at BANK.
+  const bankBase = `(SELECT ROUND(SUM(l."lineSubtotal") * t."exchangeRate", 2) + ROUND(SUM(l."lineTax") * t."exchangeRate", 2)
+    FROM "InvoiceLine" l WHERE l."invoiceId" = t."id" AND l."bankPriced")`;
+  const counterGap = `(ROUND(${bankBase} / t."usdRate", 2) - ROUND(${bankBase} / t."priceRate", 2))`;
   parts.push(
     `SELECT ${failure("Invoice", "bankRateDiffUsd", `t."bankRateDiffUsd"`, counterGap)} FROM "Invoice" t
      WHERE t."priceRateType" = 'BANK' AND t."bankRateDiffUsd" IS DISTINCT FROM ${counterGap}`,
