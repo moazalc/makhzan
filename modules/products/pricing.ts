@@ -38,8 +38,12 @@ const money = (v: Prisma.Decimal) => v.toDecimalPlaces(2);
  */
 export const PRICE_ROUNDING_DP = 0;
 
-export function roundPrice(value: Prisma.Decimal): Prisma.Decimal {
-  return value.toDecimalPlaces(PRICE_ROUNDING_DP, Prisma.Decimal.ROUND_HALF_UP);
+/** Dollars are priced to the cent: $1.20 at 30% is $1.56, not $2. */
+export const USD_PRICE_ROUNDING_DP = 2;
+
+export function roundPrice(value: Prisma.Decimal, currency = "LYD"): Prisma.Decimal {
+  const dp = currency === "USD" ? USD_PRICE_ROUNDING_DP : PRICE_ROUNDING_DP;
+  return value.toDecimalPlaces(dp, Prisma.Decimal.ROUND_HALF_UP);
 }
 
 /** Percentages are stored to three places (DECIMAL(6,3)), like taxRate. */
@@ -59,8 +63,9 @@ export function isRepriceable(input: { costPriceUsd: Prisma.Decimal | null }): b
 export function priceFromMargin(
   cost: Prisma.Decimal,
   marginPct: Prisma.Decimal,
+  currency = "LYD",
 ): Prisma.Decimal {
-  return roundPrice(cost.times(dec(100).plus(marginPct)).dividedBy(100));
+  return roundPrice(cost.times(dec(100).plus(marginPct)).dividedBy(100), currency);
 }
 
 /**
@@ -111,10 +116,11 @@ export type SuggestedPrices = { sellPrice: Prisma.Decimal; retailPrice: Prisma.D
 export function suggestPrices(
   cost: Prisma.Decimal,
   policy: MarginPolicy,
+  currency = "LYD",
 ): SuggestedPrices {
   return {
-    sellPrice: priceFromMargin(cost, policy.bulkMarginPct),
-    retailPrice: priceFromMargin(cost, policy.retailMarginPct),
+    sellPrice: priceFromMargin(cost, policy.bulkMarginPct, currency),
+    retailPrice: priceFromMargin(cost, policy.retailMarginPct, currency),
   };
 }
 
@@ -142,11 +148,12 @@ export function reconcileMargin(
   cost: Prisma.Decimal | null,
   price: Prisma.Decimal | null,
   submittedMargin: Prisma.Decimal | null,
+  currency = "LYD",
 ): Prisma.Decimal | null {
   if (cost == null || cost.lessThanOrEqualTo(0) || price == null) {
     return submittedMargin;
   }
-  if (submittedMargin != null && priceFromMargin(cost, submittedMargin).equals(roundPrice(price))) {
+  if (submittedMargin != null && priceFromMargin(cost, submittedMargin, currency).equals(roundPrice(price, currency))) {
     return submittedMargin;
   }
   return marginFromPrice(cost, price);

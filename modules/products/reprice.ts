@@ -157,7 +157,7 @@ function toRow(
       ? "NO_COST"
       : null;
 
-  const suggested = skip == null ? suggestPrices(p.costPriceUsd!, policy) : null;
+  const suggested = skip == null ? suggestPrices(p.costPriceUsd!, policy, "USD") : null;
 
   return {
     productId: p.id,
@@ -466,7 +466,7 @@ const repriceProductsCmd = command({
       const inForce = effectivePolicy(p, defaults);
       const bulkMarginPct = parsePct(item.bulkMarginPct) ?? inForce.bulkMarginPct;
       const retailMarginPct = parsePct(item.retailMarginPct) ?? inForce.retailMarginPct;
-      const suggested = suggestPrices(p.costPriceUsd!, { bulkMarginPct, retailMarginPct });
+      const suggested = suggestPrices(p.costPriceUsd!, { bulkMarginPct, retailMarginPct }, "USD");
 
       // A no-op is not an update. Nothing is written and nothing is counted, so
       // "N products repriced" means N prices or rules actually moved — it used

@@ -187,3 +187,10 @@ describe("reconcileMargin", () => {
     }
   });
 });
+
+describe("USD rounding", () => {
+  it("prices USD to the cent", () => {
+    expect(priceFromMargin(d("1.2"), d(30), "USD").toString()).toBe("1.56");
+    expect(priceFromMargin(d("1.2"), d(30)).toString()).toBe("2");
+  });
+});

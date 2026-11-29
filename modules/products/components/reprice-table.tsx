@@ -50,9 +50,9 @@ import { rowChange, type TierChange } from "../reprice-changes";
 // fat-fingered exchange rate on a purchase and a wrong price at the counter.
 // ---------------------------------------------------------------------------
 
-/** Mirrors priceFromMargin(): cost x (1 + pct/100), rounded to a whole unit. */
+/** Mirrors priceFromMargin() in USD: cost x (1 + pct/100), rounded to the cent. */
 function priceFromMargin(cost: number, marginPct: number): string {
-  return String(Math.round(cost * (1 + marginPct / 100)));
+  return String(Math.round(cost * (1 + marginPct / 100) * 100) / 100);
 }
 
 /** Mirrors marginFromPrice(), to the three decimals the column holds. */

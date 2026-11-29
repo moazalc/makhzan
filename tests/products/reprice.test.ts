@@ -328,6 +328,19 @@ describe("repricing", () => {
       expect(row.suggestedSellPrice).toBe("13");
     });
 
+    it("rounds a USD suggestion to cents, not whole dollars", async () => {
+      const s = await setup();
+      const product = await makeProduct();
+      await buyAndReceive(s, product.id, { unitPrice: "1.20", quantity: "10" });
+
+      const { rows } = await getRepriceCandidates({});
+      const row = rows.find((r) => r.productId === product.id)!;
+      expect(row.costPriceUsd).toBe("1.2");
+      // $1.20 at 30% is $1.56 — whole-unit rounding would have said $2.
+      await repriceProducts([{ productId: product.id, bulkMarginPct: "30" }]);
+      expect((await reload(product.id)).sellPrice!.toString()).toBe("1.56");
+    });
+
     it("separates THIS container's cost from the running average", async () => {
       const s = await setup();
       const product = await makeProduct();
@@ -433,7 +446,7 @@ describe("repricing", () => {
       expect(after.sellPrice!.equals(dec(120))).toBe(true);
     });
 
-    it("rounds to a whole unit rather than inheriting the average's decimals", async () => {
+    it("rounds to the cent rather than inheriting the average's decimals", async () => {
       const s = await setup();
       const product = await makeProduct();
       await buyAndReceive(s, product.id, { unitPrice: "100", quantity: "100" });
@@ -442,8 +455,8 @@ describe("repricing", () => {
 
       await repriceProducts([{ productId: product.id, bulkMarginPct: "30" }]);
 
-      // 115 x 1.30 = 149.5 → 150, not 149.50.
-      expect((await reload(product.id)).sellPrice!.equals(dec(150))).toBe(true);
+      // 115 x 1.30 = 149.5 exactly; and a cost with more decimals lands on cents.
+      expect((await reload(product.id)).sellPrice!.equals(dec("149.5"))).toBe(true);
     });
 
     it("skips a product priced by hand, and says so", async () => {
@@ -545,7 +558,7 @@ describe("repricing", () => {
       const drifted = await getRepriceCandidates({ driftedOnly: true });
       expect(drifted.truncated).toBe(false);
       expect(drifted.rows.map((r) => r.productId)).toEqual([product.id]);
-      expect(drifted.rows[0].suggestedSellPrice).toBe("150"); // 115 x 1.30
+      expect(drifted.rows[0].suggestedSellPrice).toBe("149.5"); // 115 x 1.30
     });
 
     it("drift compares USD prices with USD cost", async () => {

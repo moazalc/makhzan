@@ -23,9 +23,10 @@ import { useDict } from "@/components/providers/i18n-provider";
 // lag, it can never disagree.
 // ---------------------------------------------------------------------------
 
-/** Mirrors priceFromMargin(): cost x (1 + pct/100), rounded to a whole unit. */
-function priceFrom(cost: number, marginPct: number): string {
-  return String(Math.round(cost * (1 + marginPct / 100)));
+/** Mirrors priceFromMargin(): cost x (1 + pct/100), rounded to the cent (USD) or a whole unit. */
+function priceFrom(cost: number, marginPct: number, dp: number): string {
+  const f = 10 ** dp;
+  return String(Math.round(cost * (1 + marginPct / 100) * f) / f);
 }
 
 /** Mirrors marginFromPrice(), to the same three decimals the column holds. */
@@ -61,6 +62,7 @@ function Tier({
   marginId,
   labels,
   cost,
+  dp,
   initialPrice,
   initialMargin,
 }: {
@@ -68,6 +70,8 @@ function Tier({
   marginId: string;
   labels: Labels;
   cost: number | null;
+  /** Price decimals: 2 for a USD-listed product, whole units otherwise. */
+  dp: number;
   initialPrice: string;
   initialMargin: string;
 }) {
@@ -88,7 +92,7 @@ function Tier({
   const onMargin = (next: string) => {
     setMargin(next);
     const m = num(next);
-    if (linked && m != null) setPrice(priceFrom(cost, m));
+    if (linked && m != null) setPrice(priceFrom(cost, m, dp));
   };
 
   return (
@@ -178,6 +182,7 @@ export function PriceMarginFields({
         priceId="sellPrice"
         marginId="bulkMarginPct"
         cost={parsedCost}
+        dp={usdListed ? 2 : 0}
         initialPrice={initial.sellPrice}
         initialMargin={initial.bulkMarginPct}
         labels={{
@@ -191,6 +196,7 @@ export function PriceMarginFields({
         priceId="retailPrice"
         marginId="retailMarginPct"
         cost={parsedCost}
+        dp={usdListed ? 2 : 0}
         initialPrice={initial.retailPrice}
         initialMargin={initial.retailMarginPct}
         labels={{
