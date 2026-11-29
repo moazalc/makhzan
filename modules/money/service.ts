@@ -14,6 +14,7 @@ import { counterBankRateDiffUsd, plusUsd, toUsd } from "@/lib/measure";
 import { decimalToString } from "@/lib/format";
 import { CURRENCIES } from "@/lib/currencies";
 import { getSettings } from "@/modules/settings/service";
+import { businessIsoDay } from "@/lib/reports/period";
 import type { ExchangeRateCorrectionInput, ExchangeRateInput } from "./schema";
 
 // ---------------------------------------------------------------------------
@@ -78,16 +79,6 @@ export type LatestRate = {
   /** The bank (مصرف) rate: always null for a currency other than USD. */
   bank: ExchangeRateRow | null;
 };
-
-/**
- * `date`'s calendar day ("YYYY-MM-DD") in the business timezone — what the
- * form's date picker means by "today". The UTC day would call 01:00 in Tripoli
- * yesterday, and take a rate entered for yesterday's local date as today's.
- */
-function businessIsoDay(date: Date, timezone: string): string {
-  // en-CA formats as yyyy-mm-dd.
-  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(date);
-}
 
 /** Parse a "YYYY-MM-DD" form value into UTC midnight, the start of that day. */
 function parseDay(value: string): Date {

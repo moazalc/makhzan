@@ -304,6 +304,31 @@ describe("counter sale with two rates", () => {
     expect(await prisma.invoice.count()).toBe(0);
   });
 
+  it("the counter action passes the rate the screen showed, and a changed one is refused", async () => {
+    const setup = await counter();
+    await rate("BANK", "7.6");
+    const form = new FormData();
+    form.set(
+      "payload",
+      JSON.stringify({
+        warehouseId: setup.warehouseId,
+        accountId: setup.accountId,
+        currency: "LYD",
+        rateType: "BANK",
+        shownRate: "7.5",
+        discountPct: "0",
+        lines: [
+          { productId: setup.productId, description: "Part", quantity: "1", unitPrice: "750", discountPct: "0", taxRate: "0" },
+        ],
+      }),
+    );
+
+    const state = await sellAtCounterAction({}, form);
+
+    expect(state.errors?._form?.[0]).toBe("BANK_RATE_CHANGED");
+    expect(await prisma.invoice.count()).toBe(0);
+  });
+
   it("the counter action refuses a non-LYD sale", async () => {
     const setup = await counter();
     const form = new FormData();

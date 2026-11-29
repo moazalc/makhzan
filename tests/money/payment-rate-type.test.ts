@@ -20,6 +20,15 @@ import { USD_CHECKS } from "@/lib/reconcile/checks";
 // paid at the dollar's own rate stays 0.
 // ---------------------------------------------------------------------------
 
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`NEXT_REDIRECT:${url}`);
+  },
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+
+const { registerPaymentAction, registerBulkPaymentAction } = await import("@/modules/invoices/actions");
+
 const str = (value: Prisma.Decimal | null) => (value === null ? null : value.toFixed(2));
 
 const rate = (type: "CASH" | "BANK", rateToBase: string, effectiveFrom = new Date()) =>
@@ -118,6 +127,47 @@ describe("paying a USD debt in dinars", () => {
     });
 
     expect(await balanceOf(lyd.id)).toBe("7500.00");
+  });
+
+  it("the payment dialog sends the rate it showed, and a changed one is refused", async () => {
+    const { setup, invoices, lyd } = await usdDebt();
+    await rate("BANK", "7.5");
+    await rate("BANK", "7.6");
+    const form = new FormData();
+    form.set("accountId", lyd.id);
+    form.set("rateType", "BANK");
+    form.set("shownRate", "7.5");
+    form.set("amount", "1000");
+
+    const state = await registerPaymentAction(invoices[0]!.id, setup.customerId, {}, form);
+
+    expect(state.errors?._form?.[0]).toBe("BANK_RATE_CHANGED");
+    expect(await prisma.paymentAllocation.count()).toBe(0);
+  });
+
+  it("the multi-invoice screen sends the rate it showed, and a changed one is refused", async () => {
+    const { setup, invoices, lyd } = await usdDebt([600, 400]);
+    await rate("BANK", "7.5");
+    await rate("BANK", "7.6");
+    const form = new FormData();
+    form.set(
+      "payload",
+      JSON.stringify({
+        customerId: setup.customerId,
+        accountId: lyd.id,
+        rateType: "BANK",
+        shownRate: "7.5",
+        allocations: [
+          { invoiceId: invoices[0]!.id, amount: "600" },
+          { invoiceId: invoices[1]!.id, amount: "400" },
+        ],
+      }),
+    );
+
+    const state = await registerBulkPaymentAction("SALE", {}, form);
+
+    expect(state.errors?._form?.[0]).toBe("BANK_RATE_CHANGED");
+    expect(await prisma.paymentAllocation.count()).toBe(0);
   });
 
   it("a transfer at the bank rate the form showed goes through", async () => {

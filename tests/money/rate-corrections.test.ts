@@ -4,6 +4,7 @@ import { asSuperAdmin } from "../helpers/auth";
 import { dec } from "../helpers/fixtures";
 import { makeValidatedInvoice, setupSale } from "../helpers/invoice-flow";
 import { rateMoment, rateOn } from "@/lib/fx";
+import { businessIsoDay } from "@/lib/reports/period";
 import {
   confirmOrder,
   createCreditNote,
@@ -94,6 +95,11 @@ describe("several rates in one day", () => {
   describe("just after midnight in Tripoli", () => {
     afterEach(() => {
       vi.useRealTimers();
+    });
+
+    it("the form's default day is the Tripoli day", () => {
+      expect(businessIsoDay(new Date("2026-11-29T23:00:00.000Z"), "Africa/Tripoli")).toBe("2026-11-30");
+      expect(businessIsoDay(new Date("2026-11-29T21:00:00.000Z"), "Africa/Tripoli")).toBe("2026-11-29");
     });
 
     it("yesterday's local date is backfilled, not taken as today", async () => {

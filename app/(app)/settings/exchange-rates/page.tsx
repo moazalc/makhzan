@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
 import { getBaseCurrency } from "@/lib/fx";
+import { businessIsoDay } from "@/lib/reports/period";
+import { getSettings } from "@/modules/settings/service";
 import { formatDate, formatNumber } from "@/lib/format";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { StaticTable } from "@/components/data-table/static-table";
@@ -16,10 +18,11 @@ import { ExchangeRateForm } from "@/modules/money/components/exchange-rate-form"
 export default async function ExchangeRatesPage() {
   await guardPage("settings:read");
 
-  const [base, latest, history] = await Promise.all([
+  const [base, latest, history, settings] = await Promise.all([
     getBaseCurrency(),
     getLatestRates(),
     listExchangeRates(),
+    getSettings(),
   ]);
 
   const user = await getCurrentUser();
@@ -80,7 +83,9 @@ export default async function ExchangeRatesPage() {
             action={recordExchangeRateAction}
             currencies={latest.map((r) => r.currency)}
             baseCurrency={base}
-            today={new Date().toISOString().slice(0, 10)}
+            // Today in the business timezone: the service takes this day as
+            // "now", and an earlier one as a backfill from that day's start.
+            today={businessIsoDay(new Date(), settings.timezone)}
           />
         </section>
       )}
