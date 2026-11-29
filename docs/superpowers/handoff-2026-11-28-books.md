@@ -43,9 +43,12 @@ Settled later the same day:
 8. **Only USD has a bank rate.** AED keeps cash rates only.
 9. **An unpaid USD credit invoice prints no LYD amount**; the LYD amount and the rate used appear
    once it is paid.
-10. *Assumed, not yet confirmed by the user:* a counter sale paid by transfer is counted at its USD
-    price, and the extra dinars from the bank rate also go to bank rate difference (not to sales).
-    Confirm when planning 1c.
+10. **Confirmed 2026-11-29:** a counter sale paid by transfer is counted at its USD price, and the
+    extra dinars from the bank rate go to bank rate difference (not to sales).
+11. **A USD price change affects new documents only.** Issued invoices keep their prices.
+12. **Daily rate prompt:** the first page of the day asks for today's USD cash and bank rates (users
+    with `settings:manage` only). It can be closed but returns on every page until both are entered.
+13. **A transfer payment is refused if no bank rate was entered today.** Cash keeps the latest cash rate.
 
 ## Next steps, in order
 
@@ -61,7 +64,8 @@ Settled later the same day:
      **Built** on `feat/books-phase-1b-cost` (plan `docs/superpowers/plans/2026-11-28-books-phase-1b-cost-usd.md`),
      every task reviewed, final review clean, suite green. Not merged, not deployed. Release gate:
      rehearse 1a + 1b backfills on a fresh production dump (runbook §3.1), one window with the app stopped.
-   - 1c: USD list prices (Products › Pricing), USD credit sales, selling with the two rates
+   - 1c: plan `docs/superpowers/plans/2026-11-29-books-phase-1c-selling.md` (awaiting approval).
+     USD list prices (Products › Pricing), USD credit sales, selling with the two rates
      (payment method picks the rate; documents store and print the rate type and rate).
    - 1d: expense payment rate column; reports in USD with a before/after report.
 4. Then Phases 2–4 as in the spec.
