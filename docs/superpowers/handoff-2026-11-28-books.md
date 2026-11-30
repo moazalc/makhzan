@@ -106,6 +106,29 @@ Settled later the same day:
      reviewer per task, a whole-branch review at the end).
 4. Then Phases 2–4 as in the spec.
 
+## Things that live only on the original PC (not in git)
+
+Copy these by hand; a new machine will not have them otherwise.
+
+- **`.env` and `.env.test`.** Required for the app and the tests.
+- **Claude's memory notes**: 32 files in `~/.claude/projects/-home-moaz-projects-makhzan/memory/`,
+  packed as `~/makhzan-claude-memory.tar.gz` on the original PC.
+  - Unpack into `~/.claude/projects/<project-path-with-slashes-as-dashes>/memory/` on the new PC.
+    The folder name follows where the repo is checked out.
+  - They hold working knowledge not written anywhere else. The most important is the staging setup
+    (`staging-demo.md`): prod and staging share the hetzner VPS; always use `deploy/staging/dc`;
+    build images locally; never run `deploy/install-backup-watcher.sh` from staging; the nightly
+    staging reset is disabled while a client evaluates.
+  - The test harness, verifying without a dev server, and regenerating Prisma after migrations are
+    covered there too.
+- **`deploy/staging/` scripts.** Untracked on purpose (listed in `.git/info/exclude`); a backup is
+  in `~/makhzan-staging-scripts-backup`. They also exist on the VPS checkout `~/projects/makhzan-staging`.
+- **`graphify-out/`** (the knowledge graph CLAUDE.md asks for) is gitignored. Rebuild it on the new
+  PC with `/graphify` (full build), then `graphify update .` after code changes.
+- **`.claude/settings.local.json`** holds local permission settings. Optional.
+- **SSH access to the VPS** (`ssh hetzner`) and to GitHub are per machine.
+- **A stash** on `ui/page-templates` (`stash@{0}`) is old UI work, unrelated to the books.
+
 ## Working setup
 
 - Tests use `makhzan_test` (serial). Copy `.env` and `.env.test` by hand; they are not in git.
