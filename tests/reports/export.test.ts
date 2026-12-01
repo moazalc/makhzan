@@ -37,6 +37,7 @@ const SETTINGS = {
   timezone: "Africa/Tripoli",
   weekStartDay: 0,
   baseCurrency: "LYD",
+  measureCurrency: "USD",
 };
 const on = (day: string) => new Date(`${day}T10:00:00.000Z`);
 
@@ -163,7 +164,7 @@ describe("the export is what the screen showed", () => {
     await aSale();
     const resource = findExportable("report-sales-margin")!;
     const columns = await resource.columns(raw({ direction: "purchase" }));
-    expect(columns.map((c) => c.id)).not.toContain("marginBase");
+    expect(columns.map((c) => c.id)).not.toContain("marginUsd");
   });
 });
 
@@ -219,10 +220,10 @@ describe("the export follows the table: filters, search and sort", () => {
   it("comes out in the order the screen is sorted in", async () => {
     await aSale();
     await aSale();
-    const asc = (await load({ by: "party", sort: "revenueBase.asc" })).rows as { revenueBase: string }[];
+    const asc = (await load({ by: "party", sort: "revenueUsd.asc" })).rows as { revenueUsd: string }[];
     const desc = (await load({ by: "party", sort: "label.desc" })).rows as { label: string }[];
     expect(asc).toHaveLength(2);
-    expect(Number(asc[0].revenueBase)).toBeLessThanOrEqual(Number(asc[1].revenueBase));
+    expect(Number(asc[0].revenueUsd)).toBeLessThanOrEqual(Number(asc[1].revenueUsd));
     expect(desc[0].label.localeCompare(desc[1].label)).toBeGreaterThanOrEqual(0);
   });
 

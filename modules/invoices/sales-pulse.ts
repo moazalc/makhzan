@@ -1,5 +1,6 @@
 import "server-only";
 import { getSettings } from "@/modules/settings/service";
+import { MEASURE_CURRENCY } from "@/lib/measure";
 import { resolvePeriod, type PeriodSettings } from "@/lib/reports/period";
 import type { ReportParams } from "@/modules/reports/types";
 import { runSalesMargin, type SalesMarginExtra, type SalesMarginRow } from "./reports";
@@ -57,7 +58,7 @@ export function shiftMonth(month: string, delta: number): string {
 }
 
 export type SalesFigures = {
-  /** Base currency, net of tax and credit notes. */
+  /** Dollars (the measurement currency), net of tax and credit notes. */
   revenue: string;
   /** Null when any line behind it has no known cost (R3). */
   margin: string | null;
@@ -78,9 +79,9 @@ const EMPTY: SalesFigures = { revenue: "0", margin: "0", marginPct: null, uncost
 const figures = (row: SalesMarginRow | null | undefined): SalesFigures =>
   row
     ? {
-        revenue: row.revenueBase,
-        margin: row.marginBase,
-        marginPct: row.marginPct,
+        revenue: row.revenueUsd,
+        margin: row.marginUsd,
+        marginPct: row.marginPctUsd,
         uncostedLines: row.uncostedLines,
       }
     : EMPTY;
@@ -102,6 +103,7 @@ function windowParams(
   };
   return {
     baseCurrency: settings.baseCurrency,
+    measureCurrency: MEASURE_CURRENCY,
     period: resolvePeriod({ period: "custom", from, to }, periodSettings, now),
     previous: null,
     compare: "none",
@@ -130,8 +132,8 @@ function monthlyTrend(rows: SalesMarginRow[], firstMonth: string): TrendPoint[] 
     const row = byMonth.get(month);
     return {
       month,
-      revenue: row ? Number(row.revenueBase) : 0,
-      margin: row ? (row.marginBase === null ? null : Number(row.marginBase)) : 0,
+      revenue: row ? Number(row.revenueUsd) : 0,
+      margin: row ? (row.marginUsd === null ? null : Number(row.marginUsd)) : 0,
     };
   });
 }
@@ -163,7 +165,7 @@ export async function getSalesPulse(now: Date = new Date()) {
   ]);
 
   return {
-    currency: settings.baseCurrency,
+    currency: MEASURE_CURRENCY,
     month: figures(trendRun.rows.find((row) => row.id === thisMonth)),
     previous: figures(previousRun.totals),
     comparison,
@@ -197,11 +199,11 @@ export async function getPartyHistory(
   // starts eleven months back, which is never later than January.
   const year = thisMonth.slice(0, 4);
   const thisYear = run.rows.filter((row) => row.id.startsWith(`${year}-`));
-  const yearRevenue = thisYear.reduce((sum, row) => sum + Number(row.revenueBase), 0);
+  const yearRevenue = thisYear.reduce((sum, row) => sum + Number(row.revenueUsd), 0);
   const yearDocuments = thisYear.reduce((sum, row) => sum + row.documents, 0);
 
   return {
-    currency: settings.baseCurrency,
+    currency: MEASURE_CURRENCY,
     trend: monthlyTrend(run.rows, firstMonth),
     thisYear: yearRevenue,
     averageDocument: yearDocuments > 0 ? yearRevenue / yearDocuments : null,

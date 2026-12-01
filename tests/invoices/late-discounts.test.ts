@@ -255,6 +255,7 @@ describe("profit after a late discount", () => {
     const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
     return {
       baseCurrency: "LYD",
+      measureCurrency: "USD",
       period: resolvePeriod(
         { period: "custom", from: `${month}-01`, to: `${month}-${lastDay}` },
         { fiscalYearStartMonth: 1, timezone: "Africa/Tripoli", weekStartDay: 0 },

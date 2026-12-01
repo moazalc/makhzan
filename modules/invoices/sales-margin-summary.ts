@@ -23,6 +23,9 @@ const cents = (value: string) => Math.round(Number(value) * 100);
 const milli = (value: string) => Math.round(Number(value) * 1000);
 // Spelled the way the query spells a Decimal: no trailing zeros ("603.7").
 const money = (c: number) => String(c / 100);
+// Margin over the costed revenue; undefined at zero revenue.
+const pct = (margin: number | null, revenue: number) =>
+  margin === null || revenue === 0 ? null : String(Math.round((margin / revenue) * 10_000) / 100);
 
 export function summarizeSalesMargin(rows: SalesMarginRow[]): SalesMarginRow | null {
   if (rows.length === 0) return null;
@@ -33,15 +36,26 @@ export function summarizeSalesMargin(rows: SalesMarginRow[]): SalesMarginRow | n
   const costedRevenue = costed.reduce((sum, r) => sum + cents(r.costedRevenueBase), 0);
   const margin = cogs === null ? null : costedRevenue - cogs;
 
+  // The same rules in dollars, over the rows with a known dollar cost.
+  const revenueUsd = rows.reduce((sum, r) => sum + cents(r.revenueUsd), 0);
+  const costedUsd = rows.filter((r) => r.cogsUsd !== null);
+  const cogsUsd = costedUsd.length === 0 ? null : costedUsd.reduce((sum, r) => sum + cents(r.cogsUsd!), 0);
+  const costedRevenueUsd = costedUsd.reduce((sum, r) => sum + cents(r.costedRevenueUsd), 0);
+  const marginUsd = cogsUsd === null ? null : costedRevenueUsd - cogsUsd;
+
   return {
     id: "__total__",
     label: "",
     revenueBase: money(revenue),
     cogsBase: cogs === null ? null : money(cogs),
     marginBase: margin === null ? null : money(margin),
-    marginPct:
-      margin === null || costedRevenue === 0 ? null : String(Math.round((margin / costedRevenue) * 10_000) / 100),
+    marginPct: pct(margin, costedRevenue),
     costedRevenueBase: money(costedRevenue),
+    revenueUsd: money(revenueUsd),
+    cogsUsd: cogsUsd === null ? null : money(cogsUsd),
+    marginUsd: marginUsd === null ? null : money(marginUsd),
+    marginPctUsd: pct(marginUsd, costedRevenueUsd),
+    costedRevenueUsd: money(costedRevenueUsd),
     quantity: String(rows.reduce((sum, r) => sum + milli(r.quantity), 0) / 1000),
     documents: rows.reduce((sum, r) => sum + r.documents, 0),
     uncostedLines: rows.reduce((sum, r) => sum + r.uncostedLines, 0),

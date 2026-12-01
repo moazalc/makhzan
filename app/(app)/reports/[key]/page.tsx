@@ -19,6 +19,7 @@ import { ReportCards } from "@/components/reports/report-cards";
 import { ReportTabs, GrainSwitch } from "@/components/reports/report-tabs";
 import { SavedViewsMenu } from "@/components/reports/saved-views-menu";
 import { CoverageNote, PositionNotes } from "@/components/reports/coverage-note";
+import { UnmeasuredNote } from "@/components/reports/unmeasured-note";
 import { comparisonColumns } from "@/components/reports/comparison-columns";
 import { ReportChart } from "@/components/reports/report-chart";
 import { chartDataFor } from "@/modules/reports/chart-data";
@@ -128,6 +129,7 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
     locale,
   );
   const help = report.help?.(parsed) ?? null;
+  const currency = String(parsed.extra.currency ?? parsed.measureCurrency);
   const query = reportQuery(report, parsed).toString();
   const grain = report.dimensions?.some((d) => d.key === "time") && parsed.dimension?.key === "time"
     ? (parsed.extra as { grain?: string }).grain ?? "auto"
@@ -139,7 +141,9 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
         title={report.title[locale]}
         subtitle={[
           report.compare ? parsed.period.label[locale] : null,
-          result.meta.baseCurrency,
+          // A position names the currency it is reported in; anything else is
+          // measured in dollars.
+          currency,
           dict.reports.rowsShown.replace("{count}", String(result.meta.rowCount)),
         ]
           .filter(Boolean)
@@ -182,9 +186,11 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
 
       <CoverageNote coverage={result.meta.coverage} locale={locale} />
 
+      <UnmeasuredNote unmeasured={result.meta.unmeasured} locale={locale} />
+
       <PositionNotes
         meta={result.meta}
-        currency={String(parsed.extra.currency ?? parsed.baseCurrency)}
+        currency={currency}
         locale={locale}
       />
 

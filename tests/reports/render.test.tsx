@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CustomRange, ParameterBar, periodGroups } from "@/components/reports/parameter-bar";
 import { ReportTabs } from "@/components/reports/report-tabs";
 import { CoverageNote } from "@/components/reports/coverage-note";
+import { UnmeasuredNote } from "@/components/reports/unmeasured-note";
 import { comparisonColumns } from "@/components/reports/comparison-columns";
 import { chartDataFor } from "@/modules/reports/chart-data";
 import { ReportDocument } from "@/components/reports/report-document";
@@ -35,6 +36,7 @@ const SETTINGS: ReportSettings = {
   timezone: "Africa/Tripoli",
   weekStartDay: 0,
   baseCurrency: "LYD",
+  measureCurrency: "USD",
 };
 const NOW = new Date("2026-09-15T09:00:00.000Z");
 
@@ -167,6 +169,18 @@ describe("the coverage note", () => {
   });
 });
 
+describe("the unmeasured note", () => {
+  it("says how many documents have no dollar rate", async () => {
+    const html = await render(UnmeasuredNote({ locale: "en", unmeasured: 3 }));
+    expect(html).toContain("3 document(s) have no dollar rate");
+  });
+
+  it("renders nothing when every document is measured", async () => {
+    expect(await render(UnmeasuredNote({ locale: "en", unmeasured: 0 }))).toBe("");
+    expect(await render(UnmeasuredNote({ locale: "en", unmeasured: undefined }))).toBe("");
+  });
+});
+
 describe("chartDataFor", () => {
   const row = (id: string, revenue: string, margin: string | null): SalesMarginRow => ({
     id,
@@ -176,6 +190,11 @@ describe("chartDataFor", () => {
     cogsBase: margin === null ? null : "1",
     marginBase: margin,
     marginPct: null,
+    revenueUsd: revenue,
+    costedRevenueUsd: revenue,
+    cogsUsd: margin === null ? null : "1",
+    marginUsd: margin,
+    marginPctUsd: null,
     quantity: "1",
     documents: 1,
     uncostedLines: 0,
@@ -194,16 +213,16 @@ describe("chartDataFor", () => {
 
   it("plots one point per row, with one value per declared measure", () => {
     const data = chartDataFor(report, params(), [row("a", "1000", "400")]);
-    expect(data.series.map((s) => s.id)).toEqual(["revenueBase", "marginBase"]);
-    expect(data.points[0]).toMatchObject({ id: "a", revenueBase: 1000, marginBase: 400 });
+    expect(data.series.map((s) => s.id)).toEqual(["revenueUsd", "marginUsd"]);
+    expect(data.points[0]).toMatchObject({ id: "a", revenueUsd: 1000, marginUsd: 400 });
   });
 
   it("plots an unknown measure as null, so the chart shows a gap not a zero", () => {
     // A bar at the baseline claims we earned nothing. That is a different and
     // wrong statement from "we do not know what this cost".
     const data = chartDataFor(report, params(), [row("a", "1000", null)]);
-    expect(data.points[0].marginBase).toBeNull();
-    expect(data.points[0].revenueBase).toBe(1000);
+    expect(data.points[0].marginUsd).toBeNull();
+    expect(data.points[0].revenueUsd).toBe(1000);
   });
 
   it("caps a ranking at the dimension's top-N", () => {
@@ -230,6 +249,11 @@ describe("comparison columns", () => {
     cogsBase: margin === null ? null : "1",
     marginBase: margin,
     marginPct: null,
+    revenueUsd: revenue,
+    costedRevenueUsd: revenue,
+    cogsUsd: margin === null ? null : "1",
+    marginUsd: margin,
+    marginPctUsd: null,
     quantity: "1",
     documents: 1,
     uncostedLines: 0,
@@ -247,7 +271,7 @@ describe("comparison columns", () => {
 
   it("adds one change column per headline measure the report declares", () => {
     const columns = build([]);
-    expect(columns.map((c) => c.id)).toEqual(["revenueBase__delta", "marginBase__delta"]);
+    expect(columns.map((c) => c.id)).toEqual(["revenueUsd__delta", "marginUsd__delta"]);
   });
 
   it("shows the change against the matching row in the previous window", () => {
@@ -281,6 +305,11 @@ describe("sales & margin columns", () => {
     cogsBase: "600",
     marginBase: "400",
     marginPct: "40",
+    revenueUsd: "100",
+    costedRevenueUsd: "100",
+    cogsUsd: "60",
+    marginUsd: "40",
+    marginPctUsd: "40",
     quantity: "10",
     documents: 1,
     uncostedLines: 0,
@@ -288,13 +317,13 @@ describe("sales & margin columns", () => {
   });
 
   const cells = (params: ReportParams<SalesMarginExtra>, r: SalesMarginRow) =>
-    salesMarginColumns(params, "LYD").map((column) =>
+    salesMarginColumns(params, "USD").map((column) =>
       renderToStaticMarkup(<>{column.cell(r, { locale: "en", calendar: "gregorian" })}</>),
     );
 
   it("renders an unknown cost as a dash, never as a zero", async () => {
     const params = paramsFor("by=party") as unknown as ReportParams<SalesMarginExtra>;
-    const rendered = cells(params, row({ cogsBase: null, marginBase: null, marginPct: null }));
+    const rendered = cells(params, row({ cogsUsd: null, marginUsd: null, marginPctUsd: null }));
 
     // A zero here is a 100% margin on goods whose cost was never recorded —
     // the single most dangerous number this module could print.
@@ -312,8 +341,8 @@ describe("sales & margin columns", () => {
     // than present and full of dashes.
     const params = paramsFor("by=party&direction=purchase") as unknown as ReportParams<SalesMarginExtra>;
     const ids = salesMarginColumns(params, "LYD").map((c) => c.id);
-    expect(ids).not.toContain("marginBase");
-    expect(ids).not.toContain("cogsBase");
+    expect(ids).not.toContain("marginUsd");
+    expect(ids).not.toContain("cogsUsd");
     expect(salesMarginColumns(params, "LYD")[1].header.en).toBe("Spend");
   });
 
@@ -362,6 +391,11 @@ describe("the printed report sheet", () => {
     cogsBase: margin === null ? null : "600",
     marginBase: margin,
     marginPct: margin === null ? null : "40",
+    revenueUsd: revenue,
+    costedRevenueUsd: revenue,
+    cogsUsd: margin === null ? null : "600",
+    marginUsd: margin,
+    marginPctUsd: margin === null ? null : "40",
     quantity: "10",
     documents: 1,
     uncostedLines: margin === null ? 1 : 0,
@@ -420,6 +454,23 @@ describe("the printed report sheet", () => {
     });
     expect(html).toContain("4");
     expect(html).toContain("5");
+  });
+
+  it("prints how many documents are left out of the dollar figures", async () => {
+    const html = await sheet({
+      result: {
+        rows: [row("a", "1000", "400")],
+        totals: row("__total__", "1000", "400"),
+        meta: { rowCount: 1, baseCurrency: "LYD", unmeasured: 3 },
+      },
+    });
+    expect(html).toContain("3 document(s) have no dollar rate");
+  });
+
+  it("prints money in the measurement currency", async () => {
+    const html = await sheet();
+    expect(html).toContain("USD 1,000.00");
+    expect(html).not.toContain("LYD");
   });
 
   it("prints the period it covers", async () => {

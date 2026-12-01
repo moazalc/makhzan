@@ -3,7 +3,8 @@ import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
 import { createAccount } from "@/modules/banking/service";
 import { dec, makeProduct, makeThirdParty, makeWarehouse } from "../helpers/fixtures";
-import { makeValidatedInvoice, makeDraftInvoice } from "../helpers/invoice-flow";
+import { makeValidatedInvoice, makeDraftInvoice, setupSale } from "../helpers/invoice-flow";
+import { applyMovement } from "@/modules/warehouses/service";
 import {
   confirmOrder,
   createCreditNote,
@@ -15,11 +16,13 @@ import {
   validateCreditNote,
   validateVendorInvoice,
   sellAtCounter,
+  giveDiscount,
+  refundAtCounter,
 } from "@/modules/invoices/service";
 import { runSalesMargin, salesMarginFilters } from "@/modules/invoices/reports";
 import { registerPayment } from "@/modules/invoices/service";
 import { summarizeSalesMargin } from "@/modules/invoices/sales-margin-summary";
-import type { SalesMarginExtra } from "@/modules/invoices/reports";
+import type { SalesMarginExtra, SalesMarginRow } from "@/modules/invoices/reports";
 import type { ReportParams } from "@/modules/reports/types";
 import { comparisonFor, resolvePeriod, type PeriodSettings } from "@/lib/reports/period";
 
@@ -55,6 +58,7 @@ function params(
   );
   return {
     baseCurrency: "LYD",
+    measureCurrency: "USD",
     period,
     previous: null,
     compare: "none",
@@ -1004,5 +1008,221 @@ describe("sales margin — filters", () => {
     await sell(s, { quantity: 7, unitPrice: 101.13, day: "2026-05-11" });
     const result = await runSalesMargin(filtered({}));
     expect(summarizeSalesMargin(result.rows)).toEqual(result.totals);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Phase 1d: every figure is also measured in dollars, in the same statement.
+// A USD figure divides by the document's cash `usdRate`, except a bank-priced
+// counter line, which divides by its `priceRate` so the bank part stays out of
+// sales (Decision 5). A document with no dollar rate is left out and counted.
+// ---------------------------------------------------------------------------
+
+describe("sales margin — measured in dollars", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+    await prisma.exchangeRate.create({
+      data: { currency: "USD", effectiveFrom: on("2020-01-01"), rateToBase: dec("10") },
+    });
+  });
+
+  it("measures revenue and margin in dollars", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "600", quantity: "1" });
+    await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10" });
+
+    const [row] = (await runSalesMargin(params("2026-05"))).rows;
+    expect(row.revenueBase).toBe("1000");
+    expect(row.revenueUsd).toBe("100");
+    expect(row.cogsUsd).toBe("60");
+    expect(row.marginUsd).toBe("40");
+    expect(row.marginPctUsd).toBe("40");
+  });
+
+  it("a USD invoice measures to its own amount", async () => {
+    const s = await setup();
+    const invoice = await sell(s, { quantity: 1, unitPrice: 250, day: "2026-05-10", deliver: false, currency: "USD" });
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { exchangeRate: dec("7"), usdRate: dec("7") } });
+
+    const [row] = (await runSalesMargin(params("2026-05"))).rows;
+    expect(row.revenueUsd).toBe("250");
+  });
+
+  it("an undelivered line uses its expected USD cost", async () => {
+    const s = await setup();
+    const invoice = await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10", deliver: false });
+    await prisma.invoiceLine.updateMany({
+      where: { invoiceId: invoice.id },
+      data: { expectedUnitCostUsd: dec("45") },
+    });
+
+    const [row] = (await runSalesMargin(params("2026-05"))).rows;
+    expect(row.cogsUsd).toBe("45");
+  });
+
+  it("a delivery with no LYD cost can still be costed in USD", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "600", quantity: "1" });
+    await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10" });
+    await prisma.deliveryLine.updateMany({ data: { unitCostBase: null, unitCostUsd: dec("50") } });
+
+    const [row] = (await runSalesMargin(params("2026-05"))).rows;
+    expect(row.cogsBase).toBeNull();
+    expect(row.cogsUsd).toBe("50");
+  });
+
+  it("an invoice with no dollar rate is left out and counted", async () => {
+    const s = await setup();
+    await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10", deliver: false });
+    const unmeasured = await sell(s, { quantity: 1, unitPrice: 500, day: "2026-05-11", deliver: false });
+    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { usdRate: null } });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(result.totals!.revenueBase).toBe("1500");
+    expect(result.totals!.revenueUsd).toBe("100");
+    expect(result.meta.unmeasured).toBe(1);
+  });
+
+  it("counts an unmeasured invoice once though it spans several rows", async () => {
+    const s = await setup();
+    const second = await makeProduct();
+    const { invoice } = await makeValidatedInvoice(s, [{ quantity: 1, unitPrice: 100 }]);
+    const [line] = await prisma.invoiceLine.findMany({ where: { invoiceId: invoice.id } });
+    // A second line, on another product, of the same document.
+    const { id: _id, ...copy } = line;
+    void _id;
+    await prisma.invoiceLine.create({ data: { ...copy, productId: second.id, description: "Second part" } });
+    await dateInvoice(invoice.id, "2026-05-10");
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { usdRate: null } });
+
+    const result = await runSalesMargin(by("product"));
+    expect(result.rows).toHaveLength(2);
+    expect(result.meta.unmeasured).toBe(1);
+  });
+
+  it("a late discount reduces USD revenue", async () => {
+    const s = await setup();
+    const invoice = await sell(s, { quantity: 1, unitPrice: 200, day: "2026-05-10", deliver: false, currency: "USD" });
+    await giveDiscount({ invoiceId: invoice.id, amount: "20", note: "Loyal customer" });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(result.totals!.revenueUsd).toBe("180");
+  });
+
+  it("purchases are measured in dollars", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "2000", quantity: "1" });
+    await prisma.invoice.updateMany({ where: { direction: "PURCHASE" }, data: { date: on("2026-05-05") } });
+
+    const result = await runSalesMargin(params("2026-05", { extra: { direction: "purchase" } }));
+    expect(result.totals!.revenueBase).toBe("2000");
+    expect(result.totals!.revenueUsd).toBe("200");
+  });
+
+  it("summarize sums the dollar fields", () => {
+    const row = (over: Partial<SalesMarginRow>): SalesMarginRow => ({
+      id: "x",
+      label: "x",
+      revenueBase: "0",
+      cogsBase: null,
+      marginBase: null,
+      marginPct: null,
+      costedRevenueBase: "0",
+      revenueUsd: "0",
+      cogsUsd: null,
+      marginUsd: null,
+      marginPctUsd: null,
+      costedRevenueUsd: "0",
+      quantity: "1",
+      documents: 1,
+      uncostedLines: 0,
+      ...over,
+    });
+    const total = summarizeSalesMargin([
+      row({ revenueUsd: "100.10", costedRevenueUsd: "100.10", cogsUsd: "50", marginUsd: "50.1" }),
+      // As the query spells a row with no known dollar cost: its revenue is
+      // not part of the costed revenue.
+      row({ revenueUsd: "0.20", costedRevenueUsd: "0", cogsUsd: null }),
+    ])!;
+    expect(total.revenueUsd).toBe("100.3");
+    expect(total.cogsUsd).toBe("50");
+    expect(total.marginUsd).toBe("50.1");
+    expect(total.costedRevenueUsd).toBe("100.1");
+    expect(total.marginPctUsd).toBe("50.05");
+  });
+});
+
+describe("sales margin — a transfer counter sale in dollars", () => {
+  // Cash 7, bank 7.5: a part listed at $100 sells for 750 LYD by transfer.
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+    await prisma.exchangeRate.create({
+      data: { currency: "USD", type: "CASH", effectiveFrom: new Date(), rateToBase: dec("7") },
+    });
+    await prisma.exchangeRate.create({
+      data: { currency: "USD", type: "BANK", effectiveFrom: new Date(Date.now() - 1000), rateToBase: dec("7.5") },
+    });
+  });
+
+  async function transferSale() {
+    const s = await setupSale();
+    await prisma.product.update({
+      where: { id: s.productId },
+      data: { currency: "USD", retailPrice: dec("100"), sellPrice: dec("90") },
+    });
+    await applyMovement(prisma, {
+      productId: s.productId,
+      warehouseId: s.warehouseId,
+      type: "ADJUSTMENT",
+      qtyDelta: dec(5),
+      unitCost: dec(10),
+      sourceType: "ADJUSTMENT",
+      sourceId: null,
+      userId: null,
+    });
+    const invoice = await sellAtCounter({
+      warehouseId: s.warehouseId,
+      accountId: s.accountId,
+      currency: "LYD",
+      rateType: "BANK",
+      discountPct: "0",
+      lines: [
+        {
+          productId: s.productId,
+          description: "Part",
+          quantity: "1",
+          unitPrice: "750",
+          discountPct: "0",
+          taxRate: "0",
+        },
+      ],
+    });
+    await dateInvoice(invoice.id, "2026-05-10");
+    return { s, invoice };
+  }
+
+  it("a transfer counter sale counts at its USD price", async () => {
+    await transferSale();
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(result.totals!.revenueBase).toBe("750");
+    expect(result.totals!.revenueUsd).toBe("100");
+  });
+
+  it("a refunded transfer counter sale nets to zero", async () => {
+    const { s, invoice } = await transferSale();
+    const line = await prisma.invoiceLine.findFirstOrThrow({ where: { invoiceId: invoice.id } });
+    const note = await refundAtCounter({
+      invoiceId: invoice.id,
+      accountId: s.accountId,
+      returnToStock: true,
+      lines: [{ invoiceLineId: line.id, quantity: "1", warehouseId: s.warehouseId }],
+    });
+    await dateInvoice(note.id, "2026-05-12");
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(result.totals!.revenueUsd).toBe("0");
   });
 });

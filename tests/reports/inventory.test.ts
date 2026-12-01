@@ -29,6 +29,7 @@ function params(over: Partial<ReportParams<InventoryExtra>> = {}): ReportParams<
   );
   return {
     baseCurrency: "LYD",
+    measureCurrency: "USD",
     period,
     previous: null,
     compare: "none",

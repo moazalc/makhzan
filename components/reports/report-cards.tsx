@@ -45,7 +45,7 @@ export async function ReportCards({
   const figure = (column: Column<unknown>) => (row: unknown) => Number(column.exportValue?.(row, ctx) ?? Number.NaN);
   const previous = result.previous?.totals ?? undefined;
 
-  const margin = (totals as { marginBase?: string | null }).marginBase ?? null;
+  const margin = (totals as { marginUsd?: string | null }).marginUsd ?? null;
   const net = expenses ? expenses.marginLessExpenses(margin) : null;
 
   return (

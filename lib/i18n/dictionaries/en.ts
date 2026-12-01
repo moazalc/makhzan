@@ -3717,6 +3717,8 @@ const en = {
       "Profit is calculated on {costed} of {total} lines. {uncosted} have no recorded cost, so their sales count but they are left out of profit.",
     coverageNone:
       "No line in this period has a recorded cost, so no profit can be calculated. A product needs a cost before its sales can show a profit.",
+    // Documents with no dollar rate: in the dinar figures, out of the dollar ones.
+    unmeasured: "{n} document(s) have no dollar rate and are left out of the dollar figures.",
     aging: {
       title: "Who owes us",
       description:
