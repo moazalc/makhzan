@@ -26,9 +26,9 @@ describe("warehouse summary", () => {
   it("values the stock, counts the uncosted, and finds what needs reordering", async () => {
     const [here, there] = await Promise.all([makeWarehouse(), makeWarehouse()]);
     const [split, plenty, uncosted, empty, elsewhere] = await Promise.all([
-      makeProduct({ minStock: dec(10), costPriceBase: dec(5) }), // 3 here + 4 there = 7 < 10
-      makeProduct({ minStock: dec(5), costPriceBase: dec(2) }), // 20 here
-      makeProduct({ costPriceBase: null }), // 2 here, no cost
+      makeProduct({ minStock: dec(10), costPriceBase: dec(5), costPriceUsd: dec(5) }), // 3 here + 4 there = 7 < 10
+      makeProduct({ minStock: dec(5), costPriceBase: dec(2), costPriceUsd: dec(2) }), // 20 here
+      makeProduct({ costPriceBase: dec(40), costPriceUsd: null }), // 2 here, dinar cost only
       makeProduct({ minStock: dec(1), costPriceBase: dec(9) }), // 0 here
       makeProduct({ minStock: dec(10), costPriceBase: dec(1) }), // low, but held only there
     ]);
@@ -54,7 +54,7 @@ describe("warehouse summary", () => {
 
     const summary = await getWarehouseStockSummary(here.id);
 
-    expect(Number(summary.totalCost)).toBe(3 * 5 + 20 * 2); // the uncosted part adds nothing…
+    expect(Number(summary.totalCost)).toBe(3 * 5 + 20 * 2); // dollars; the part with no USD cost adds nothing…
     expect(summary.uncosted).toBe(1); // …and says so
     expect(summary.productCount).toBe(3);
     // `empty` is below its minimum of 1 too — 0 in total — and out here.

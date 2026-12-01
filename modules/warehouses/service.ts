@@ -301,7 +301,7 @@ export async function getWarehouseStockSummary(warehouseId: string) {
       where: { warehouseId, quantity: { gt: 0 } },
       select: {
         quantity: true,
-        product: { select: { costPriceBase: true } },
+        product: { select: { costPriceUsd: true } },
       },
     }),
     productsBelowMinimum(warehouseId),
@@ -331,8 +331,8 @@ export async function getWarehouseStockSummary(warehouseId: string) {
   let uncosted = 0;
   for (const l of levels) {
     totalQuantity = totalQuantity.plus(l.quantity);
-    if (l.product.costPriceBase != null) {
-      totalCost = totalCost.plus(l.product.costPriceBase.times(l.quantity));
+    if (l.product.costPriceUsd != null) {
+      totalCost = totalCost.plus(l.product.costPriceUsd.times(l.quantity));
     } else {
       uncosted += 1;
     }

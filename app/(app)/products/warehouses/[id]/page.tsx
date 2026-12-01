@@ -199,7 +199,7 @@ export default async function WarehouseDetailPage({
         <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))]">
           <Tile label={ts.value}>
             <div className="text-2xl font-semibold tabular-nums">
-              {formatMoney(summary.totalCost, baseCurrency, locale)}
+              {formatMoney(summary.totalCost, MEASURE_CURRENCY, locale)}
             </div>
             <p className={cn("text-sm", summary.uncosted > 0 ? "text-warning" : "text-muted-foreground")}>
               {summary.uncosted > 0

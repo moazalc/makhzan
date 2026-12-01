@@ -76,7 +76,7 @@ describe("stock valuation", () => {
     // multiplying it out to zero is how a business concludes it is holding
     // nothing.
     const warehouse = await makeWarehouse();
-    const known = await makeProduct({ costPriceBase: dec(25) });
+    const known = await makeProduct({ costPriceBase: dec(25), costPriceUsd: dec(5) });
     const unknown = await makeProduct();
     await stock(known.id, warehouse.id, 40);
     await stock(unknown.id, warehouse.id, 10);
@@ -290,5 +290,49 @@ describe("stock value in dollars", () => {
     });
     expect(summarizeInventory([row("100"), row("20.5")])?.valueUsd).toBe("120.5");
     expect(summarizeInventory([row("100"), row(null)])?.valueUsd).toBeNull();
+  });
+});
+
+describe("stock value in dollars: coverage and ranking", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("a dinar-only product is counted as uncosted", async () => {
+    const warehouse = await makeWarehouse();
+    const costed = await makeProduct({ costPriceBase: dec(70), costPriceUsd: dec(10) });
+    const dinarOnly = await makeProduct({ costPriceBase: dec(50), costPriceUsd: null });
+    await stock(costed.id, warehouse.id, 1);
+    await stock(dinarOnly.id, warehouse.id, 1);
+
+    const result = await runInventory(by("product"));
+
+    expect(result.meta.coverage).toEqual({ costed: 1, uncosted: 1 });
+  });
+
+  it("ranks by dollar value, not dinar value", async () => {
+    const warehouse = await makeWarehouse();
+    const cheapInDinars = await makeProduct({ costPriceBase: dec(1), costPriceUsd: dec(100) });
+    const dearInDinars = await makeProduct({ costPriceBase: dec(1000), costPriceUsd: dec(2) });
+    await stock(cheapInDinars.id, warehouse.id, 1);
+    await stock(dearInDinars.id, warehouse.id, 1);
+
+    const result = await runInventory(by("product"));
+
+    expect(result.rows.map((r) => r.id)).toEqual([cheapInDinars.id, dearInDinars.id]);
+  });
+
+  it("rows with unknown dollar value sort last", async () => {
+    const warehouse = await makeWarehouse();
+    const unknown = await makeProduct({ costPriceBase: dec(5000), costPriceUsd: null });
+    const known = await makeProduct({ costPriceBase: dec(1), costPriceUsd: dec(1) });
+    await stock(unknown.id, warehouse.id, 1);
+    await stock(known.id, warehouse.id, 1);
+
+    const result = await runInventory(by("product"));
+
+    expect(result.rows.map((r) => r.id)).toEqual([known.id, unknown.id]);
+    expect(result.rows[1].valueUsd).toBeNull();
   });
 });

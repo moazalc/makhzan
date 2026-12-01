@@ -130,8 +130,10 @@ export async function runInventory(
       CASE WHEN bool_or(unit_cost_usd IS NULL) THEN NULL
            ELSE SUM(quantity * unit_cost_usd) END         AS value_usd,
       COUNT(*)                                            AS products,
-      COUNT(*) FILTER (WHERE unit_cost IS NULL)           AS uncosted,
-      COUNT(*) FILTER (WHERE unit_cost IS NOT NULL)       AS costed,
+      -- Coverage follows the figure the report shows: a dinar-only cost is
+      -- unknown in dollars, so it is uncosted here.
+      COUNT(*) FILTER (WHERE unit_cost_usd IS NULL)       AS uncosted,
+      COUNT(*) FILTER (WHERE unit_cost_usd IS NOT NULL)   AS costed,
       MAX(last_sale)                                      AS last_sale
     FROM filtered
     GROUP BY group_id
