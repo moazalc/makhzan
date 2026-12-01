@@ -553,19 +553,17 @@ re-run.
 
 **What.**
 
-- The sales coverage note ("profit on X of Y lines") still counts uncosted
-  lines by the dinar rule, so it can be slightly off for the dollar margin.
 - The bank rate difference card is not in the export or on the print sheet.
 - Credit-note refund payouts are summed without a sign on that card. None
   carries a bank rate difference today.
-- The before/after page shows month ids and raw currency codes, and its
-  "uncosted" note wording is terse.
-- A few stale "base currency" comments remain in the stock code.
+- The before/after page shows raw currency codes, its months carry the sales
+  report's own label (a bare "2026-05", not a month name), and its "uncosted"
+  note wording is terse.
 
 **How we found it.** Review of books Phase 1d (2026-12-01).
 
 **Why it's still open.** None changes a figure; they are wording and
 completeness.
 
-**To close.** Count coverage by the dollar cost, add the card to the export if
-the client wants it, and tidy the wording.
+**To close.** Add the card to the export if the client wants it, and tidy the
+wording.

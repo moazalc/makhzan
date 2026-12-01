@@ -344,7 +344,12 @@ out of sales and show on the bank rate difference card.
   nothing in the window is measured, the totals are unknown too.
 - Expenses with no dollar value are left out and counted the same way. A
   category with none measured shows unknown, and the "margin less expenses"
-  card carries the same note.
+  card carries the same note. When the period has expenses and none is
+  measured, the dollar total and "margin less expenses" are unknown (a dash);
+  a period with no expenses at all is 0.
+- The coverage note ("profit on X of Y lines") counts by the dollar cost, over
+  the lines of documents that have a dollar rate, since the margin shown is the
+  dollar one.
 - A product with a dinar cost but no dollar cost has an unknown dollar value,
   and so does the stock total.
 
@@ -364,8 +369,12 @@ figures side by side, so the owner can see what the switch changed:
 
 - Monthly sales and margin in LYD and in USD, with totals.
 - Expenses in both, and today's stock value in LYD and in USD, plus the USD
-  value in LYD at today's cash rate (a dash when no rate was entered today).
-- Notes for what is unmeasured or uncosted.
+  value in LYD at the cash rate in force today: the latest one on or before
+  today, shown with the date it took effect, since it may be an older rate. A
+  dash only when no cash rate exists on or before today.
+- Notes for what is unmeasured or uncosted, and the sales coverage of each
+  side: costed lines of all lines in LYD, and in USD over the documents that
+  have a dollar rate.
 - It needs `reports:sales` and `invoices:read`. The expenses section also needs
   `expenses:manage`; the stock section needs `stock:read` and
   `reports:inventory`. A section the viewer may not see is left out.
