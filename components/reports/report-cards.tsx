@@ -97,7 +97,14 @@ export async function ReportCards({
           <SummaryItem
             label={t.netCard}
             value={net === null ? "—" : formatMoney(net, "USD", ctx.locale)}
-            hint={<InfoTooltip label={t.netCard}>{t.caveat}</InfoTooltip>}
+            hint={
+              <span className="flex flex-col">
+                {expenses.unmeasured > 0 && (
+                  <span>{dict.reports.unmeasured.replace("{n}", String(expenses.unmeasured))}</span>
+                )}
+                <InfoTooltip label={t.netCard}>{t.caveat}</InfoTooltip>
+              </span>
+            }
           />
         </>
       )}

@@ -30,8 +30,8 @@ export type ExpenseSummaryRow = {
   id: string;
   label: string;
   amountBase: string;
-  /** Σ the category's dollar values; expenses with none are left out (see `unmeasured`). */
-  amountUsd: string;
+  /** Σ the category's dollar values; null when none of its expenses has one. */
+  amountUsd: string | null;
   count: number;
 };
 
@@ -87,12 +87,12 @@ export async function runExpenseSummary(period: ResolvedPeriod): Promise<Expense
     // English name when there is one, matching how categories read elsewhere.
     label: row.name_en || row.name,
     amountBase: (row.total ?? ZERO).toDecimalPlaces(2).toString(),
-    amountUsd: (row.total_usd ?? ZERO).toDecimalPlaces(2).toString(),
+    amountUsd: row.total_usd === null ? null : row.total_usd.toDecimalPlaces(2).toString(),
     count: Number(row.count),
   }));
 
   const total = summary.reduce((sum, row) => sum.plus(row.amountBase), ZERO);
-  const totalUsd = summary.reduce((sum, row) => sum.plus(row.amountUsd), ZERO);
+  const totalUsd = summary.reduce((sum, row) => row.amountUsd === null ? sum : sum.plus(row.amountUsd), ZERO);
   const unmeasured = rows.reduce((n, row) => n + Number(row.unmeasured), 0);
 
   return {

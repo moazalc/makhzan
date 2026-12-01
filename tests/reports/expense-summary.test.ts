@@ -151,6 +151,19 @@ describe("expense summary — in dollars", () => {
     expect(num(result.totalBase)).toBe(890);
   });
 
+  it("a category with no measured expense has a null dollar amount", async () => {
+    const rent = await category("Rent");
+    const fuel = await category("Fuel");
+    await expense(rent.id, { amountBase: "700", amountUsd: "100", day: "2026-05-02" });
+    await expense(fuel.id, { amountBase: "50", day: "2026-05-04" });
+
+    const result = await runExpenseSummary(may);
+    expect(result.rows.find((r) => r.label === "Fuel")!.amountUsd).toBeNull();
+    expect(result.rows.find((r) => r.label === "Rent")!.amountUsd).toBe("100");
+    expect(result.totalUsd).toBe("100");
+    expect(result.unmeasured).toBe(1);
+  });
+
   it("margin less expenses in dollars", async () => {
     const rent = await category("Rent");
     await expense(rent.id, { amountBase: "700", amountUsd: "100", day: "2026-05-02" });
