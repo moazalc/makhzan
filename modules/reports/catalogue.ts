@@ -174,14 +174,15 @@ export const CATALOGUE = {
             {
               id: "revenueUsd",
               label: { en: t.en.salesMargin.columns.spend, ar: t.ar.salesMargin.columns.spend },
-              value: (row: SalesMarginRow) => Number(row.revenueUsd),
+              value: (row: SalesMarginRow) => (row.revenueUsd === null ? Number.NaN : Number(row.revenueUsd)),
             },
           ]
         : [
             {
               id: "revenueUsd",
               label: { en: t.en.salesMargin.columns.revenue, ar: t.ar.salesMargin.columns.revenue },
-              value: (row: SalesMarginRow) => Number(row.revenueUsd),
+              // Unknown (no dollar rate) plots as a gap, like a blank margin.
+              value: (row: SalesMarginRow) => (row.revenueUsd === null ? Number.NaN : Number(row.revenueUsd)),
             },
             {
               id: "marginUsd",

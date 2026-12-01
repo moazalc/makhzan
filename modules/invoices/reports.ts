@@ -64,12 +64,16 @@ export type SalesMarginRow = {
   marginPct: string | null;
   /** Base. The part of `revenueBase` whose cost is known — what margin is measured on. */
   costedRevenueBase: string;
-  /** The same five figures in dollars (R5). Documents with no dollar rate are left out. */
-  revenueUsd: string;
+  /**
+   * The same five figures in dollars (R5). Documents with no dollar rate are
+   * left out; a row made only of such documents has an UNKNOWN dollar revenue
+   * (null, never "0"), and so does everything derived from it.
+   */
+  revenueUsd: string | null;
   cogsUsd: string | null;
   marginUsd: string | null;
   marginPctUsd: string | null;
-  costedRevenueUsd: string;
+  costedRevenueUsd: string | null;
   quantity: string;
   documents: number;
   /** Lines behind this row whose cost is not known. Drives the row's caveat. */
@@ -416,10 +420,12 @@ function toRow(
   const cogs = raw.cogs;
   const costedRevenue = raw.costed_revenue ?? ZERO;
   const margin = cogs === null ? null : costedRevenue.minus(cogs);
-  const revenueUsd = raw.revenue_usd ?? ZERO;
-  const cogsUsd = raw.cogs_usd;
-  const costedRevenueUsd = raw.costed_revenue_usd ?? ZERO;
-  const marginUsd = cogsUsd === null ? null : costedRevenueUsd.minus(cogsUsd);
+  // NULL revenue: every document behind the row is unmeasured. Its cost is then
+  // out too (the query filters it to measured lines), so everything is unknown.
+  const revenueUsd = raw.revenue_usd;
+  const cogsUsd = revenueUsd === null ? null : raw.cogs_usd;
+  const costedRevenueUsd = revenueUsd === null ? null : (raw.costed_revenue_usd ?? ZERO);
+  const marginUsd = cogsUsd === null || costedRevenueUsd === null ? null : costedRevenueUsd.minus(cogsUsd);
 
   return {
     id,
@@ -429,11 +435,11 @@ function toRow(
     marginBase: margin === null ? null : str(margin),
     marginPct: marginPct(costedRevenue, margin),
     costedRevenueBase: str(costedRevenue),
-    revenueUsd: str(revenueUsd),
+    revenueUsd: revenueUsd === null ? null : str(revenueUsd),
     cogsUsd: cogsUsd === null ? null : str(cogsUsd),
     marginUsd: marginUsd === null ? null : str(marginUsd),
-    marginPctUsd: marginPct(costedRevenueUsd, marginUsd),
-    costedRevenueUsd: str(costedRevenueUsd),
+    marginPctUsd: costedRevenueUsd === null ? null : marginPct(costedRevenueUsd, marginUsd),
+    costedRevenueUsd: costedRevenueUsd === null ? null : str(costedRevenueUsd),
     quantity: (raw.quantity ?? ZERO).toDecimalPlaces(3).toString(),
     documents: Number(raw.documents),
     uncostedLines: Number(raw.uncosted_lines),
@@ -468,11 +474,15 @@ function totalsOf(rows: SalesMarginRow[]): SalesMarginRow | null {
   const costedRevenue = costed.reduce((sum, r) => sum.plus(r.costedRevenueBase), ZERO);
   const margin = cogs === null ? null : costedRevenue.minus(cogs);
 
-  const revenueUsd = rows.reduce((sum, r) => sum.plus(r.revenueUsd), ZERO);
-  const costedUsd = rows.filter((r) => r.cogsUsd !== null);
+  // In dollars, over the MEASURED rows only; unknown when no row is measured,
+  // the same rule a row follows.
+  const measured = rows.filter((r) => r.revenueUsd !== null);
+  const revenueUsd = measured.length === 0 ? null : measured.reduce((sum, r) => sum.plus(r.revenueUsd!), ZERO);
+  const costedUsd = measured.filter((r) => r.cogsUsd !== null);
   const cogsUsd = costedUsd.length === 0 ? null : costedUsd.reduce((sum, r) => sum.plus(r.cogsUsd!), ZERO);
-  const costedRevenueUsd = costedUsd.reduce((sum, r) => sum.plus(r.costedRevenueUsd), ZERO);
-  const marginUsd = cogsUsd === null ? null : costedRevenueUsd.minus(cogsUsd);
+  const costedRevenueUsd =
+    measured.length === 0 ? null : costedUsd.reduce((sum, r) => sum.plus(r.costedRevenueUsd!), ZERO);
+  const marginUsd = cogsUsd === null || costedRevenueUsd === null ? null : costedRevenueUsd.minus(cogsUsd);
 
   return {
     id: "__total__",
@@ -482,11 +492,11 @@ function totalsOf(rows: SalesMarginRow[]): SalesMarginRow | null {
     marginBase: margin === null ? null : str(margin),
     marginPct: marginPct(costedRevenue, margin),
     costedRevenueBase: str(costedRevenue),
-    revenueUsd: str(revenueUsd),
+    revenueUsd: revenueUsd === null ? null : str(revenueUsd),
     cogsUsd: cogsUsd === null ? null : str(cogsUsd),
     marginUsd: marginUsd === null ? null : str(marginUsd),
-    marginPctUsd: marginPct(costedRevenueUsd, marginUsd),
-    costedRevenueUsd: str(costedRevenueUsd),
+    marginPctUsd: costedRevenueUsd === null ? null : marginPct(costedRevenueUsd, marginUsd),
+    costedRevenueUsd: costedRevenueUsd === null ? null : str(costedRevenueUsd),
     quantity: rows
       .reduce((sum, r) => sum.plus(r.quantity), ZERO)
       .toDecimalPlaces(3)
@@ -515,8 +525,14 @@ function sortRows(rows: SalesMarginRow[], grouping: GroupingKey) {
     return;
   }
   // The counter row first: it is not part of the ranking, and pinned it can
-  // never be mistaken for the biggest customer.
-  rows.sort((a, b) => Number(!!b.counter) - Number(!!a.counter) || Number(b.revenueUsd) - Number(a.revenueUsd));
+  // never be mistaken for the biggest customer. A row with no dollar revenue
+  // cannot be ranked, so it goes last rather than in among the zeros.
+  rows.sort(
+    (a, b) =>
+      Number(!!b.counter) - Number(!!a.counter) ||
+      Number(a.revenueUsd === null) - Number(b.revenueUsd === null) ||
+      Number(b.revenueUsd ?? 0) - Number(a.revenueUsd ?? 0),
+  );
 }
 
 const sumBig = (rows: RawRow[], pick: (row: RawRow) => bigint) =>

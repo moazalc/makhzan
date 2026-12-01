@@ -1084,6 +1084,50 @@ describe("sales margin — measured in dollars", () => {
     expect(result.meta.unmeasured).toBe(1);
   });
 
+  it("by invoice: an invoice with no dollar rate has an unknown dollar revenue, never zero", async () => {
+    const s = await setup();
+    await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10", deliver: false });
+    const unmeasured = await sell(s, { quantity: 1, unitPrice: 500, day: "2026-05-11", deliver: false });
+    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { usdRate: null } });
+
+    const result = await runSalesMargin(by("invoice"));
+    const row = result.rows.find((r) => r.id === unmeasured.id)!;
+    expect(row.revenueBase).toBe("500");
+    expect(row.revenueUsd).toBeNull();
+    expect(row.costedRevenueUsd).toBeNull();
+    expect(row.marginUsd).toBeNull();
+    expect(row.marginPctUsd).toBeNull();
+    // The footer covers the measured invoice only.
+    expect(result.totals!.revenueUsd).toBe("100");
+    expect(summarizeSalesMargin(result.rows)).toEqual(result.totals);
+  });
+
+  it("a ranking puts a row with an unknown dollar revenue last", async () => {
+    const s = await setup();
+    const other = await makeThirdParty();
+    await sell(s, { quantity: 1, unitPrice: 100, day: "2026-05-10", deliver: false });
+    // Bigger in dinars, but not measurable in dollars.
+    const unmeasured = await sell({ ...s, customerId: other.id }, { quantity: 1, unitPrice: 5000, day: "2026-05-11", deliver: false });
+    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { usdRate: null } });
+
+    const result = await runSalesMargin(by("party"));
+    expect(result.rows.map((r) => r.id)).toEqual([s.customerId, other.id]);
+    expect(result.rows[1].revenueUsd).toBeNull();
+  });
+
+  it("a window with no measured document has unknown dollar totals", async () => {
+    const s = await setup();
+    const unmeasured = await sell(s, { quantity: 1, unitPrice: 500, day: "2026-05-11", deliver: false });
+    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { usdRate: null } });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(result.totals!.revenueBase).toBe("500");
+    expect(result.totals!.revenueUsd).toBeNull();
+    expect(result.totals!.costedRevenueUsd).toBeNull();
+    expect(result.totals!.marginUsd).toBeNull();
+    expect(result.meta.unmeasured).toBe(1);
+  });
+
   it("counts an unmeasured invoice once though it spans several rows", async () => {
     const s = await setup();
     const second = await makeProduct();
@@ -1150,6 +1194,38 @@ describe("sales margin — measured in dollars", () => {
     expect(total.marginUsd).toBe("50.1");
     expect(total.costedRevenueUsd).toBe("100.1");
     expect(total.marginPctUsd).toBe("50.05");
+  });
+
+  it("summarize skips a row with an unknown dollar revenue", () => {
+    const row = (over: Partial<SalesMarginRow>): SalesMarginRow => ({
+      id: "x",
+      label: "x",
+      revenueBase: "500",
+      cogsBase: null,
+      marginBase: null,
+      marginPct: null,
+      costedRevenueBase: "0",
+      revenueUsd: null,
+      cogsUsd: null,
+      marginUsd: null,
+      marginPctUsd: null,
+      costedRevenueUsd: null,
+      quantity: "1",
+      documents: 1,
+      uncostedLines: 0,
+      ...over,
+    });
+    const measured = row({ revenueUsd: "100", costedRevenueUsd: "100", cogsUsd: "60", marginUsd: "40" });
+    const total = summarizeSalesMargin([measured, row({})])!;
+    expect(total.revenueUsd).toBe("100");
+    expect(total.costedRevenueUsd).toBe("100");
+    expect(total.marginUsd).toBe("40");
+    expect(total.marginPctUsd).toBe("40");
+    // Nothing measured at all: unknown, not zero.
+    const none = summarizeSalesMargin([row({}), row({})])!;
+    expect(none.revenueUsd).toBeNull();
+    expect(none.costedRevenueUsd).toBeNull();
+    expect(none.marginUsd).toBeNull();
   });
 });
 

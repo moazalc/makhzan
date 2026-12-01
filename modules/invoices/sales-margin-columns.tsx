@@ -84,7 +84,10 @@ export function salesMarginColumns(
       id: "revenueUsd",
       header: isPurchase ? header("spend") : header("revenue"),
       align: "end",
-      cell: (row, { locale }) => formatMoney(row.revenueUsd, currency, locale),
+      // Unknown — every document behind the row has no dollar rate — is a
+      // dash, never a zero.
+      cell: (row, { locale }) =>
+        row.revenueUsd === null ? unknown : formatMoney(row.revenueUsd, currency, locale),
       exportValue: (row) => decimalToNumber(row.revenueUsd),
       exportFormat: "money",
     },

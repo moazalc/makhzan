@@ -91,6 +91,17 @@ describe("getSalesPulse", () => {
     expect(pulse.month.revenue).toBe("100");
   });
 
+  it("a month with no dollar rate reads unknown, not zero", async () => {
+    await sell(1000, "2026-05-10");
+    await prisma.invoice.updateMany({ data: { usdRate: null } });
+
+    const pulse = await getSalesPulse(on("2026-05-20"));
+
+    expect(pulse.month.revenue).toBeNull();
+    expect(pulse.month.margin).toBeNull();
+    expect(pulse.trend.at(-1)).toMatchObject({ month: "2026-05", revenue: null, margin: null });
+  });
+
   it("is refused without the sales report permission", async () => {
     await asUser(["invoices:read"]);
     await expect(getSalesPulse(on("2026-05-20"))).rejects.toThrow(ForbiddenError);

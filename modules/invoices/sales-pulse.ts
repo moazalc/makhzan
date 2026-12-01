@@ -58,8 +58,11 @@ export function shiftMonth(month: string, delta: number): string {
 }
 
 export type SalesFigures = {
-  /** Dollars (the measurement currency), net of tax and credit notes. */
-  revenue: string;
+  /**
+   * Dollars (the measurement currency), net of tax and credit notes. Null when
+   * no document behind it has a dollar rate — unknown, not zero.
+   */
+  revenue: string | null;
   /** Null when any line behind it has no known cost (R3). */
   margin: string | null;
   marginPct: string | null;
@@ -69,7 +72,8 @@ export type SalesFigures = {
 export type TrendPoint = {
   /** "2026-09". */
   month: string;
-  revenue: number;
+  /** Null where no document that month has a dollar rate — a gap, not a zero. */
+  revenue: number | null;
   /** Null where the margin is not known — the chart leaves a gap, not a zero. */
   margin: number | null;
 };
@@ -132,7 +136,7 @@ function monthlyTrend(rows: SalesMarginRow[], firstMonth: string): TrendPoint[] 
     const row = byMonth.get(month);
     return {
       month,
-      revenue: row ? Number(row.revenueUsd) : 0,
+      revenue: row ? (row.revenueUsd === null ? null : Number(row.revenueUsd)) : 0,
       margin: row ? (row.marginUsd === null ? null : Number(row.marginUsd)) : 0,
     };
   });
@@ -198,14 +202,17 @@ export async function getPartyHistory(
   // The window always contains the whole of the current calendar year: it
   // starts eleven months back, which is never later than January.
   const year = thisMonth.slice(0, 4);
+  // Over the months that are measured in dollars. A year with sales but none
+  // measurable is unknown, not zero.
   const thisYear = run.rows.filter((row) => row.id.startsWith(`${year}-`));
-  const yearRevenue = thisYear.reduce((sum, row) => sum + Number(row.revenueUsd), 0);
-  const yearDocuments = thisYear.reduce((sum, row) => sum + row.documents, 0);
+  const measured = thisYear.filter((row) => row.revenueUsd !== null);
+  const yearRevenue = measured.reduce((sum, row) => sum + Number(row.revenueUsd), 0);
+  const yearDocuments = measured.reduce((sum, row) => sum + row.documents, 0);
 
   return {
     currency: MEASURE_CURRENCY,
     trend: monthlyTrend(run.rows, firstMonth),
-    thisYear: yearRevenue,
+    thisYear: thisYear.length > 0 && measured.length === 0 ? null : yearRevenue,
     averageDocument: yearDocuments > 0 ? yearRevenue / yearDocuments : null,
   };
 }

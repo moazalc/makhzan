@@ -50,14 +50,22 @@ export function KpiTiles({ sales, cash, cashFlow, credit, aging, month, locale, 
     <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))]">
       {sales && (
         <Tile href="/reports/sales-margin?by=month&period=last-12-months" label={fill(k.sales, { month: currentMonth })}>
-          <Big>{money(sales.month.revenue, sales.currency)}</Big>
-          <Change
-            current={Number(sales.month.revenue)}
-            previous={Number(sales.previous.revenue)}
-            caption={fill(k.vsLastMonth, { month: lastMonth })}
-            empty={fill(k.noPrevious, { month: lastMonth })}
-            locale={locale}
-          />
+          {/* Null: nothing this month has a dollar rate. Unknown, not zero. */}
+          {sales.month.revenue === null ? (
+            <Big muted>—</Big>
+          ) : (
+            <>
+              <Big>{money(sales.month.revenue, sales.currency)}</Big>
+              <Change
+                current={Number(sales.month.revenue)}
+                // No measurable comparison reads as "no previous", never as a zero to grow from.
+                previous={sales.previous.revenue === null ? 0 : Number(sales.previous.revenue)}
+                caption={fill(k.vsLastMonth, { month: lastMonth })}
+                empty={fill(k.noPrevious, { month: lastMonth })}
+                locale={locale}
+              />
+            </>
+          )}
         </Tile>
       )}
 

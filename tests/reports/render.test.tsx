@@ -331,6 +331,24 @@ describe("sales & margin columns", () => {
     expect(rendered.join(" ")).not.toMatch(/\b0\.00\b/);
   });
 
+  it("renders an unknown dollar revenue as a dash, never as a zero", () => {
+    const params = paramsFor("by=party") as unknown as ReportParams<SalesMarginExtra>;
+    const unmeasured = row({
+      revenueUsd: null,
+      costedRevenueUsd: null,
+      cogsUsd: null,
+      marginUsd: null,
+      marginPctUsd: null,
+    });
+    const columns = salesMarginColumns(params, "USD");
+    const revenue = columns.find((c) => c.id === "revenueUsd")!;
+    expect(renderToStaticMarkup(<>{revenue.cell(unmeasured, { locale: "en", calendar: "gregorian" })}</>)).toBe("—");
+    expect(revenue.exportValue!(unmeasured, { locale: "en", calendar: "gregorian" })).toBeNull();
+    // The chart leaves a gap rather than a bar at zero.
+    const data = chartDataFor(report, paramsFor("by=party") as ReportParams<Record<string, unknown>>, [unmeasured]);
+    expect(data.points[0].revenueUsd).toBeNull();
+  });
+
   it("names the grouped column after the active dimension", async () => {
     const params = paramsFor("by=product") as unknown as ReportParams<SalesMarginExtra>;
     expect(salesMarginColumns(params, "LYD")[0].header.en).toBe("Product");
