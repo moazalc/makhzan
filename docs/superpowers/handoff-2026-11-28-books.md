@@ -3,26 +3,45 @@
 Read this first, then the master spec:
 `docs/superpowers/specs/2026-11-17-books-usd-double-entry-design.md`.
 
-## Where things stand (updated 2026-12-01)
+## Where things stand (updated 2026-12-01, evening)
 
-- **Phases 0, 1a, 1b, 1c, 1d: merged, pushed and deployed to production on 2026-12-01**
-  (`origin/master` = `8bcfe7e`, the 1d merge; 1c merge `40f4fec`). Release followed runbook §3.1:
-  rehearsed on a local staging restore of that morning's production dump, then one window with the
-  app stopped on the hetzner VPS (`~/projects/makhzan`): backup, the five new migrations, 1a and 1b
-  backfills (dry run then apply), `db:reconcile` with all six checks PASS, app started. Downtime
-  about 3–4 minutes. The 1b review list flagged 134 products about 12% apart (received at a lower
-  rate than today's 11.5); information only.
-  - Backups on the VPS: `~/backups/makhzan-window-20261201-075441.dump` (app stopped, just before
-    the migrations) and `~/backups/makhzan-predeploy-1d-20261201-075008.dump`.
-  - After release: the client must enter today's USD bank and cash rates (transfers are refused
-    with `NO_BANK_RATE_TODAY` until a bank rate exists), and `/reports/before-after/print` goes to
-    the client. Month labels still read "2026-05" (see `docs/gaps.md`).
-  - Rollback: redeploy the previous revision (`e10790e`); the new columns can stay. Releasing 1b
-    again after a rollback needs the wipe and refill in runbook §3.1.
+- **Phases 0, 1a, 1b, 1c, 1d: merged and pushed** (`origin/master` has them; 1d merge `8bcfe7e`).
+  **Production does NOT run them.** They were deployed on the morning of 2026-12-01 and **rolled
+  back the same day** at the client's request: the client wants to evaluate Phase 1 on a separate
+  staging copy first.
+  - Production (hetzner VPS, `~/projects/makhzan`) runs `e10790e` on a **detached HEAD**. Do not
+    `git pull` there: that would bring Phase 1 back. Its database was swapped back to the window
+    backup taken just before the migrations (63 migrations, last `20261027120000_rates_intraday`).
+    No client data was lost (nothing was written between release and rollback).
+  - How the rollback was done: `deploy/restore.sh` (`pg_restore --clean --if-exists`) over a
+    database with newer tables fails (27 errors), because tables with incoming foreign keys from
+    the new tables cannot be dropped. Instead: restore the dump into a fresh database
+    (`makhzan_drill`), compare counts, stop the app, `DROP DATABASE makhzan`,
+    `ALTER DATABASE makhzan_drill RENAME TO makhzan`, start the app. Worth adding to the runbook.
+  - Backups in `~/backups` on the VPS: `makhzan-predeploy-1d-20261201-075008.dump`,
+    `makhzan-window-20261201-075441.dump` (the pre-release state production now matches) and
+    `makhzan-before-rollback-20261201-094903.dump` (production with Phase 1 applied).
+  - The release procedure itself worked (runbook §3.1: backup, five migrations, 1a and 1b
+    backfills dry run then apply, `db:reconcile` six checks PASS, about 3–4 minutes down). Reuse it
+    for the next attempt. After release the client must enter today's USD bank and cash rates
+    (transfers are refused with `NO_BANK_RATE_TODAY` until a bank rate exists).
   - Gotcha: running a release script as `ssh host 'bash -s' <<EOF` breaks, because
     `docker compose exec -T` reads the rest of the script from stdin. Copy the script over and
     run it, or give each docker command `< /dev/null`.
-- **Phases 2–4:** no plans written yet.
+- **On hold: a third copy for the client to evaluate Phase 1.** The existing staging
+  (`~/projects/makhzan-staging`, port 3301) belongs to another potential client and must not be
+  touched. Proposal: `~/projects/makhzan-preview`, compose project `-p makhzan-preview`,
+  `.env.preview` with every `SMTP_*` unset, app on `127.0.0.1:3302`, studio on 5568, its own
+  volume restored from a fresh production dump, then the Phase 1 release steps there. Needs a
+  subdomain + DNS A record to `157.180.122.183`, and the user runs the nginx/certbot `sudo` steps.
+  The server has room (about 3 GB RAM free; one copy uses about 0.5 GB).
+- **Phase 2a plan written, not started:**
+  `docs/superpowers/plans/2026-12-01-books-phase-2a-journal-foundation.md` (journal tables and
+  database rules, chart of accounts, `postJournal`; no visible change). Awaiting the user's review.
+  Suggested split for the rest of Phase 2: 2b sales and purchase posting rules with goods in
+  transit, 2c money/salary/loan/bank rules, 2d shadow mode, history replay and nightly check.
+  Phase 2 cannot reach production until Phase 1 is back there.
+- **Phases 3–4:** no plans written yet.
 
 Starting on another machine: `git fetch && git checkout master`, copy `.env` and `.env.test` by
 hand, `pnpm install`, then `pnpm test` (it migrates `makhzan_test`).
