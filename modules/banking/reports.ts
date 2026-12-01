@@ -39,8 +39,12 @@ export type ExpenseSummary = {
   rows: ExpenseSummaryRow[];
   totalBase: string;
   baseCurrency: string;
-  /** Σ the dollar values; an expense with no dollar value is left out, never counted as zero. */
-  totalUsd: string;
+  /**
+   * Σ the dollar values; an expense with no dollar value is left out, never
+   * counted as zero. Null when the window HAS expenses and none of them is
+   * measured — unknown, not zero. A window with no expenses at all is "0".
+   */
+  totalUsd: string | null;
   /** Expenses in the window with no dollar value. */
   unmeasured: number;
   measureCurrency: string;
@@ -52,7 +56,7 @@ export type ExpenseSummary = {
    * invent a number that looks authoritative.
    */
   marginLessExpenses: (marginBase: string | null) => string | null;
-  /** The same line in dollars, from the dollar margin and the dollar total. */
+  /** The same line in dollars, from the dollar margin and the dollar total; null when either is unknown. */
   marginLessExpensesUsd: (marginUsd: string | null) => string | null;
 };
 
@@ -92,14 +96,19 @@ export async function runExpenseSummary(period: ResolvedPeriod): Promise<Expense
   }));
 
   const total = summary.reduce((sum, row) => sum.plus(row.amountBase), ZERO);
-  const totalUsd = summary.reduce((sum, row) => row.amountUsd === null ? sum : sum.plus(row.amountUsd), ZERO);
+  const measured = summary.filter((row) => row.amountUsd !== null);
+  // Expenses recorded, none measured: an unknown total, never a zero one.
+  const totalUsd =
+    summary.length > 0 && measured.length === 0
+      ? null
+      : measured.reduce((sum, row) => sum.plus(row.amountUsd!), ZERO);
   const unmeasured = rows.reduce((n, row) => n + Number(row.unmeasured), 0);
 
   return {
     rows: summary,
     totalBase: total.toDecimalPlaces(2).toString(),
     baseCurrency: settings.baseCurrency,
-    totalUsd: totalUsd.toDecimalPlaces(2).toString(),
+    totalUsd: totalUsd === null ? null : totalUsd.toDecimalPlaces(2).toString(),
     unmeasured,
     measureCurrency: MEASURE_CURRENCY,
     marginLessExpenses: (marginBase) =>
@@ -107,7 +116,7 @@ export async function runExpenseSummary(period: ResolvedPeriod): Promise<Expense
         ? null
         : new Prisma.Decimal(marginBase).minus(total).toDecimalPlaces(2).toString(),
     marginLessExpensesUsd: (marginUsd) =>
-      marginUsd === null
+      marginUsd === null || totalUsd === null
         ? null
         : new Prisma.Decimal(marginUsd).minus(totalUsd).toDecimalPlaces(2).toString(),
   };

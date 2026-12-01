@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
-import { MEASURE_CURRENCY, rateOnOrNull } from "@/lib/fx";
+import { MEASURE_CURRENCY, rateRowOn } from "@/lib/fx";
 import {
   parsePeriodParams,
   periodQuery,
@@ -38,13 +38,35 @@ export type Side = { revenue: string; margin: string | null; marginPct: string |
 /** Dollar revenue can be unknown — a month whose documents carry no dollar rate. */
 export type UsdSide = { revenue: string | null; margin: string | null; marginPct: string | null };
 
+/** Sales lines behind a margin: how many have a cost in that measure, of how many counted. */
+export type LineCoverage = { costed: number; total: number };
+
 export type BeforeAfter = {
-  months: { month: string; lyd: Side; usd: UsdSide }[];
+  /** `month` is the row's id ("2026-05"), for keys and order; `label` is what the sales report shows. */
+  months: { month: string; label: string; lyd: Side; usd: UsdSide }[];
   total: { lyd: Side; usd: UsdSide };
-  /** Null without `expenses:manage`. */
-  expenses: { lyd: string; usd: string; marginLessLyd: string | null; marginLessUsd: string | null } | null;
-  /** Today's holding. Null without `stock:read` and `reports:inventory`. */
-  stock: { lyd: string | null; usd: string | null; usdInLydToday: string | null; cashRateToday: string | null } | null;
+  /**
+   * Null without `expenses:manage`. `usd` is null when the period has expenses
+   * and none is measured in dollars — and the line built on it with it.
+   */
+  expenses: { lyd: string; usd: string | null; marginLessLyd: string | null; marginLessUsd: string | null } | null;
+  /**
+   * Today's holding. Null without `stock:read` and `reports:inventory`. The
+   * cash rate is the latest on or before today, which may be an old one, so
+   * its business-day date (yyyy-mm-dd) travels with it.
+   */
+  stock: {
+    lyd: string | null;
+    usd: string | null;
+    usdInLydToday: string | null;
+    cashRateToday: string | null;
+    cashRateDate: string | null;
+  } | null;
+  /**
+   * Sales coverage for each side, off the same run: dinars over every line,
+   * dollars over the lines of documents with a dollar rate.
+   */
+  coverage: { lyd: LineCoverage; usd: LineCoverage };
   unmeasured: { documents: number; expenses: number };
   /** Stock products with no cost in each measure; null alongside `stock`. */
   uncosted: { lyd: number; usd: number } | null;
@@ -79,14 +101,24 @@ export async function getBeforeAfter(period: ResolvedPeriod, now: Date = new Dat
   const stock = mayStock ? await runInventory(inventoryParams(settings, now)) : null;
 
   const total = sales.totals ? { lyd: lydSide(sales.totals), usd: usdSide(sales.totals) } : { lyd: EMPTY, usd: EMPTY };
-  const cashRate = mayStock ? await rateOnOrNull(MEASURE_CURRENCY, now) : null;
+  // One lookup gives the rate and the day it took effect: "today's" rate is
+  // the latest on or before today, and it may be weeks old.
+  const cashRow = mayStock ? await rateRowOn(MEASURE_CURRENCY, now) : null;
+  const cashRate = cashRow?.rate ?? null;
+  const cashRateDate = cashRow?.effectiveFrom
+    ? new Intl.DateTimeFormat("en-CA", { timeZone: settings.timezone }).format(cashRow.effectiveFrom)
+    : null;
+  const lineCoverage = (counts: { costed: number; uncosted: number } | undefined): LineCoverage => ({
+    costed: counts?.costed ?? 0,
+    total: (counts?.costed ?? 0) + (counts?.uncosted ?? 0),
+  });
   // An empty warehouse holds nothing (zero); a holding with one uncosted
   // product is unknown (null), which the totals already say.
   const stockLyd = stock ? (stock.totals ? stock.totals.valueBase : "0") : null;
   const stockUsd = stock ? (stock.totals ? stock.totals.valueUsd : "0") : null;
 
   return {
-    months: sales.rows.map((row) => ({ month: row.id, lyd: lydSide(row), usd: usdSide(row) })),
+    months: sales.rows.map((row) => ({ month: row.id, label: row.label, lyd: lydSide(row), usd: usdSide(row) })),
     total,
     expenses: expenses
       ? {
@@ -105,8 +137,10 @@ export async function getBeforeAfter(period: ResolvedPeriod, now: Date = new Dat
               ? null
               : new Prisma.Decimal(stockUsd).times(cashRate).toDecimalPlaces(2).toString(),
           cashRateToday: cashRate === null ? null : cashRate.toString(),
+          cashRateDate,
         }
       : null,
+    coverage: { lyd: lineCoverage(sales.meta.coverageBase), usd: lineCoverage(sales.meta.coverage) },
     unmeasured: { documents: sales.meta.unmeasured ?? 0, expenses: expenses?.unmeasured ?? 0 },
     uncosted: stock
       ? { lyd: stock.meta.uncostedBase ?? 0, usd: stock.meta.coverage?.uncosted ?? 0 }

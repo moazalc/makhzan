@@ -288,12 +288,13 @@ export async function listStockLevels(
 // Header stats for a warehouse: how many distinct products are stocked (qty > 0),
 // the combined quantity, and the quantity-weighted average purchase price.
 //
-// ALL IN BASE CURRENCY (Phase 3.5). This used to sum `costPrice × qty` across
-// products in different currencies and then null out the label when they
-// disagreed — a number that was wrong when it had a label and unreadable when
-// it didn't. Stock value is a MEASUREMENT, not a holding: there is exactly one
-// honest denomination for it, and `Product.costPriceBase` is already in it. The
-// `currency` return field is gone; callers format against the base currency.
+// ALL IN DOLLARS, the measurement currency (Phase 1d). This used to sum
+// `costPrice × qty` across products in different currencies and then null out
+// the label when they disagreed — a number that was wrong when it had a label
+// and unreadable when it didn't. Stock value is a MEASUREMENT, not a holding:
+// there is exactly one honest denomination for it, and `Product.costPriceUsd` is
+// already in it. There is no `currency` return field; callers format against
+// MEASURE_CURRENCY.
 export async function getWarehouseStockSummary(warehouseId: string) {
   await enforce("stock:read");
   const [levels, belowMin, outHere, lastMovement] = await Promise.all([

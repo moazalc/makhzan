@@ -76,7 +76,11 @@ export type SalesMarginRow = {
   costedRevenueUsd: string | null;
   quantity: string;
   documents: number;
-  /** Lines behind this row whose cost is not known. Drives the row's caveat. */
+  /**
+   * Measured lines behind this row with no known DOLLAR cost — the lines left
+   * out of `marginUsd`. Drives the row's caveat. Lines of a document with no
+   * dollar rate are not counted: they are out of the dollar figures entirely.
+   */
   uncostedLines: number;
   /** The "by invoice" grouping only: the document the row IS. */
   document?: SalesMarginDocument;
@@ -143,8 +147,12 @@ type RawRow = {
   unmeasured: bigint;
   quantity: Prisma.Decimal;
   documents: bigint;
+  /** Coverage of the DOLLAR margin: measured lines with / without a dollar cost. */
   uncosted_lines: bigint;
   costed_lines: bigint;
+  /** Coverage of the dinar margin, every line: the before/after page reads it. */
+  uncosted_lines_base: bigint;
+  costed_lines_base: bigint;
 };
 
 const ZERO = new Prisma.Decimal(0);
@@ -365,8 +373,15 @@ async function runWindow(
                                                         AS unmeasured,
       SUM(quantity)                                     AS quantity,
       COUNT(DISTINCT invoice_id)                        AS documents,
-      COUNT(*) FILTER (WHERE cogs IS NULL)              AS uncosted_lines,
-      COUNT(*) FILTER (WHERE cogs IS NOT NULL)          AS costed_lines
+      -- Coverage follows the margin it qualifies. The dollar margin is built
+      -- on the measured lines only, so its caveat counts those alone; a line
+      -- of a document with no dollar rate is counted in "unmeasured", not here.
+      COUNT(*) FILTER (WHERE revenue_usd IS NOT NULL AND cogs_usd IS NULL)
+                                                        AS uncosted_lines,
+      COUNT(*) FILTER (WHERE revenue_usd IS NOT NULL AND cogs_usd IS NOT NULL)
+                                                        AS costed_lines,
+      COUNT(*) FILTER (WHERE cogs IS NULL)              AS uncosted_lines_base,
+      COUNT(*) FILTER (WHERE cogs IS NOT NULL)          AS costed_lines_base
     FROM priced
     GROUP BY group_id
   `;
@@ -406,6 +421,12 @@ async function runWindow(
         : {
             costed: sumBig(rows, (r) => r.costed_lines),
             uncosted: sumBig(rows, (r) => r.uncosted_lines),
+          },
+      coverageBase: isPurchase
+        ? undefined
+        : {
+            costed: sumBig(rows, (r) => r.costed_lines_base),
+            uncosted: sumBig(rows, (r) => r.uncosted_lines_base),
           },
     },
   };

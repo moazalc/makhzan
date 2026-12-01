@@ -7,7 +7,6 @@ import { getCalendar } from "@/lib/calendar/calendar";
 import { parseListParams } from "@/lib/list-params";
 import { countryName } from "@/lib/countries";
 import { formatDate, formatNumber, formatMoney, decimalToString } from "@/lib/format";
-import { getBaseCurrency } from "@/lib/fx";
 import { MEASURE_CURRENCY } from "@/lib/measure";
 import type { StockMovementType } from "@/lib/generated/prisma/client";
 import {
@@ -78,9 +77,8 @@ export default async function WarehouseDetailPage({
   const canAdjust = can(user, "stock:adjust-count");
   const canReadStock = can(user, "stock:read");
 
-  const [summary, baseCurrency, products] = await Promise.all([
+  const [summary, products] = await Promise.all([
     canReadStock ? getWarehouseSummary(id) : null,
-    getBaseCurrency(),
     canReceive ? getProductOptions() : Promise.resolve([]),
   ]);
 
@@ -191,7 +189,7 @@ export default async function WarehouseDetailPage({
         }
       />
 
-      {/* Money here is base currency — stock value is a measurement, not a
+      {/* Money here is dollars, the measurement currency — stock value is a measurement, not a
           holding. The old strip summed pieces, kilos and bottles into one
           "total quantity" and averaged cost across unrelated parts; neither
           answered anything. The value was computed and never shown. */}

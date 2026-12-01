@@ -89,7 +89,7 @@ export async function ReportCards({
               <span className="flex flex-col">
                 <span>{t.entries.replace("{count}", String(expenses.rows.reduce((n, r) => n + r.count, 0)))}</span>
                 {expenses.unmeasured > 0 && (
-                  <span>{dict.reports.unmeasured.replace("{n}", String(expenses.unmeasured))}</span>
+                  <span>{dict.reports.beforeAfter.unmeasuredExpenses.replace("{n}", String(expenses.unmeasured))}</span>
                 )}
               </span>
             }
@@ -100,7 +100,7 @@ export async function ReportCards({
             hint={
               <span className="flex flex-col">
                 {expenses.unmeasured > 0 && (
-                  <span>{dict.reports.unmeasured.replace("{n}", String(expenses.unmeasured))}</span>
+                  <span>{dict.reports.beforeAfter.unmeasuredExpenses.replace("{n}", String(expenses.unmeasured))}</span>
                 )}
                 <InfoTooltip label={t.netCard}>{t.caveat}</InfoTooltip>
               </span>

@@ -76,8 +76,12 @@ type Db = Prisma.TransactionClient | typeof prisma;
 // scripts can use them; re-exported so every existing import keeps working.
 export { MEASURE_CURRENCY, rateMoment };
 
-/** A rate and the table row it came from (null for the base currency's 1). */
-export type RateRow = { id: string | null; rate: Prisma.Decimal };
+/**
+ * A rate, the table row it came from and the moment that row took effect (both
+ * null for the base currency's 1). The date matters to a display: the rate "in
+ * force today" may have been entered weeks ago.
+ */
+export type RateRow = { id: string | null; rate: Prisma.Decimal; effectiveFrom: Date | null };
 
 /**
  * The rate row in force for `currency` at `date` (see `rateMoment`), skipping
@@ -94,7 +98,7 @@ export async function rateRowOn(
   type: RateType = "CASH",
 ): Promise<RateRow | null> {
   const base = await getBaseCurrency();
-  if (currency === base) return { id: null, rate: ONE };
+  if (currency === base) return { id: null, rate: ONE, effectiveFrom: null };
 
   const row = await db.exchangeRate.findFirst({
     where: {
@@ -104,9 +108,9 @@ export async function rateRowOn(
       correctedBy: { is: null },
     },
     orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
-    select: { id: true, rateToBase: true },
+    select: { id: true, rateToBase: true, effectiveFrom: true },
   });
-  return row ? { id: row.id, rate: row.rateToBase } : null;
+  return row ? { id: row.id, rate: row.rateToBase, effectiveFrom: row.effectiveFrom } : null;
 }
 
 /**

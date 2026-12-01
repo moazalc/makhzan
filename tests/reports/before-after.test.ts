@@ -103,6 +103,49 @@ describe("before/after", () => {
     expect(result.unmeasured.documents).toBe(1);
   });
 
+  it("shows sales coverage for each side, from the same run", async () => {
+    await sell(1000, "2026-05-10");
+    await sell(450, "2026-05-12", { cost: false });
+    const unmeasured = await sell(500, "2026-05-20");
+    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { usdRate: null } });
+
+    const [result, report] = await Promise.all([getBeforeAfter(may), runSalesMargin(reportParams())]);
+
+    // Dinars: all three lines, two costed. Dollars: the unmeasured one is out.
+    expect(result.coverage).toEqual({ lyd: { costed: 2, total: 3 }, usd: { costed: 1, total: 2 } });
+    expect(result.coverage.lyd.costed).toBe(report.meta.coverageBase!.costed);
+    expect(result.coverage.usd.costed).toBe(report.meta.coverage!.costed);
+  });
+
+  it("labels each month the way the sales report does, keyed by its id", async () => {
+    await sell(1000, "2026-05-10");
+
+    const [month] = (await getBeforeAfter(may)).months;
+    expect(month.month).toBe("2026-05");
+    expect(month.label).toBe("2026-05");
+  });
+
+  it("an expense period with nothing measured has unknown dollar figures", async () => {
+    const rent = await prisma.expenseCategory.create({ data: { name: "Rent", nameEn: "Rent" } });
+    await prisma.expense.create({
+      data: {
+        ref: "E-unmeasured",
+        categoryId: rent.id,
+        amount: dec(50),
+        amountBase: dec(50),
+        amountUsd: null,
+        exchangeRate: dec(1),
+        currency: "LYD",
+        status: "PAID",
+        date: on("2026-05-04"),
+      },
+    });
+    await sell(1000, "2026-05-10");
+
+    const result = await getBeforeAfter(may);
+    expect(result.expenses).toEqual({ lyd: "50", usd: null, marginLessLyd: "350", marginLessUsd: null });
+  });
+
   it("stock today in both measures", async () => {
     await prisma.exchangeRate.create({
       data: { currency: "USD", effectiveFrom: on("2021-01-01"), rateToBase: dec("7.2") },
@@ -113,7 +156,14 @@ describe("before/after", () => {
 
     const result = await getBeforeAfter(may);
 
-    expect(result.stock).toEqual({ lyd: "700", usd: "100", usdInLydToday: "720", cashRateToday: "7.2" });
+    expect(result.stock).toEqual({
+      lyd: "700",
+      usd: "100",
+      usdInLydToday: "720",
+      cashRateToday: "7.2",
+      // The rate in force today may be an old one: its date travels with it.
+      cashRateDate: "2021-01-01",
+    });
     expect(result.uncosted).toEqual({ lyd: 0, usd: 0 });
   });
 

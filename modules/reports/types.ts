@@ -97,6 +97,12 @@ export type ReportMeta = {
    */
   coverage?: { costed: number; uncosted: number };
   /**
+   * Sales only: the same counts for the DINAR margin, where `coverage` counts
+   * the dollar margin the report shows (over measured documents only). Read by
+   * the before/after page, which sets the two measures side by side.
+   */
+  coverageBase?: { costed: number; uncosted: number };
+  /**
    * Stock only: holdings with no DINAR cost, where `coverage` counts on the
    * dollar cost the report shows. Read by the before/after page, which sets
    * the two measures side by side.

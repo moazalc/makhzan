@@ -3738,8 +3738,10 @@ const en = {
       stock: "Stock today",
       stockAtCost: "At {currency} cost",
       stockUsdInLyd: "Dollar value at today's cash rate",
-      cashRate: "Today's cash rate: {rate}",
-      noCashRate: "No cash rate on file for today.",
+      cashRate: "Cash rate {rate} (as of {date})",
+      noCashRate: "No cash rate on file on or before today.",
+      coverage:
+        "Sales lines with a cost: {lydCosted} of {lydTotal} in dinars; {usdCosted} of {usdTotal} in dollars (documents with a dollar rate only).",
       unmeasuredExpenses: "{n} expense(s) have no dollar value and are left out of the dollar figures.",
       uncosted: "Stock with no cost: {lyd} product(s) in dinars, {usd} in dollars.",
     },
@@ -3791,7 +3793,7 @@ const en = {
         issued: "Profit shows as soon as the invoice is issued, whether it is paid or not.",
         cost: "Until the goods are delivered, it uses the product's cost on the day the invoice was issued. After delivery, the real cost replaces it.",
         returns: "Returns reduce profit in the month of the return.",
-        dash: "A dash (—) means the products have no cost recorded, so their profit can't be calculated.",
+        dash: "A dash (—) means the products have no cost recorded, or the document has no dollar rate, so their profit can't be calculated.",
       },
       description:
         "What you sold, what those goods cost you, and what is left — by customer, product, brand or month.",

@@ -164,6 +164,23 @@ describe("expense summary — in dollars", () => {
     expect(result.unmeasured).toBe(1);
   });
 
+  it("a period whose expenses all lack a dollar value has an unknown dollar total, never zero", async () => {
+    const rent = await category("Rent");
+    await expense(rent.id, { amountBase: "50", day: "2026-05-04" });
+
+    const result = await runExpenseSummary(may);
+    expect(result.totalUsd).toBeNull();
+    expect(result.unmeasured).toBe(1);
+    // Nothing to subtract from a known margin: the line is unknown too.
+    expect(result.marginLessExpensesUsd("400")).toBeNull();
+  });
+
+  it("a period with no expenses at all has a dollar total of zero", async () => {
+    const result = await runExpenseSummary(may);
+    expect(result.totalUsd).toBe("0");
+    expect(result.marginLessExpensesUsd("400")).toBe("400");
+  });
+
   it("margin less expenses in dollars", async () => {
     const rent = await category("Rent");
     await expense(rent.id, { amountBase: "700", amountUsd: "100", day: "2026-05-02" });

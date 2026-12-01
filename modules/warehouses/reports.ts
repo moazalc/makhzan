@@ -9,10 +9,10 @@ import type { ReportParams, ReportResult } from "@/modules/reports/types";
 // Stock valuation and dead stock — two lenses on one dataset, in one report,
 // because the second is only ever read as a follow-up to the first.
 //
-// `Product.costPriceBase` is already base currency by construction
-// (architecture §20 removed the mixed-currency bug from
-// getWarehouseStockSummary), so nothing is converted here and nothing needs to
-// be.
+// Value is measured in dollars (Phase 1d) from `Product.costPriceUsd`, frozen
+// when the stock was costed, with the dinar figure from `costPriceBase` carried
+// beside it for the before/after page. Both are stored, never converted at read
+// time: nothing here reads a rate.
 //
 // R3 in its other form: a product with no recorded cost is NOT a free product.
 // It is listed with its quantity and no value, and counted, so the reader can

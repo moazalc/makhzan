@@ -43,8 +43,9 @@ export function BeforeAfterView({
   const head = print ? "" : "border-b px-3 py-2 text-start font-medium text-muted-foreground";
   const headNum = print ? "num" : "border-b px-3 py-2 text-end font-medium text-muted-foreground";
 
-  const row = (label: string, side: BeforeAfter["total"], className?: string) => (
-    <tr key={label} className={className}>
+  // Keyed by the row's id ("2026-05"), shown by its label.
+  const row = (label: string, side: BeforeAfter["total"], className?: string, key: string = label) => (
+    <tr key={key} className={className}>
       <td className={cell}>{label}</td>
       <td className={num}>{money(side.lyd.revenue, lyd)}</td>
       <td className={num}>{money(side.usd.revenue, usd)}</td>
@@ -87,7 +88,7 @@ export function BeforeAfterView({
               </tr>
             </thead>
             <tbody>
-              {data.months.map((month) => row(month.month, month))}
+              {data.months.map((month) => row(month.label, month, undefined, month.month))}
               {/* The last row of the body, not a <tfoot>: on paper a tfoot
                   repeats on every page, and a total at the foot of page 1
                   states something untrue. */}
@@ -122,12 +123,23 @@ export function BeforeAfterView({
             <p className={cn("text-xs", muted)}>
               {data.stock.cashRateToday === null
                 ? t.noCashRate
-                : t.cashRate.replace("{rate}", formatNumber(data.stock.cashRateToday, locale, { maximumFractionDigits: 6 }))}
+                : t.cashRate
+                    .replace("{rate}", formatNumber(data.stock.cashRateToday, locale, { maximumFractionDigits: 6 }))
+                    .replace("{date}", data.stock.cashRateDate ?? "—")}
             </p>
           </Block>
         )}
       </div>
 
+      {(data.coverage.lyd.total > 0 || data.coverage.usd.total > 0) && (
+        <p role="note" className={note}>
+          {t.coverage
+            .replace("{lydCosted}", String(data.coverage.lyd.costed))
+            .replace("{lydTotal}", String(data.coverage.lyd.total))
+            .replace("{usdCosted}", String(data.coverage.usd.costed))
+            .replace("{usdTotal}", String(data.coverage.usd.total))}
+        </p>
+      )}
       {data.unmeasured.documents > 0 && (
         <p role="note" className={note}>
           {dict.reports.unmeasured.replace("{n}", String(data.unmeasured.documents))}

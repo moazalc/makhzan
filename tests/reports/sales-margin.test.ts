@@ -1072,6 +1072,54 @@ describe("sales margin — measured in dollars", () => {
     expect(row.cogsUsd).toBe("50");
   });
 
+  // The coverage caveat follows the margin it qualifies: the dollar one.
+  it("dollar coverage: a line with a dinar cost but no dollar cost is uncosted", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "600", quantity: "1" });
+    await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10" });
+    await prisma.deliveryLine.updateMany({ data: { unitCostUsd: null } });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(result.rows[0].cogsBase).toBe("600");
+    expect(result.rows[0].cogsUsd).toBeNull();
+    expect(result.meta.coverage).toEqual({ costed: 0, uncosted: 1 });
+    expect(result.meta.coverageBase).toEqual({ costed: 1, uncosted: 0 });
+    expect(result.rows[0].uncostedLines).toBe(1);
+    expect(result.totals!.uncostedLines).toBe(1);
+    expect(summarizeSalesMargin(result.rows)).toEqual(result.totals);
+  });
+
+  it("dollar coverage: a line with a dollar cost but no dinar cost is costed", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "600", quantity: "1" });
+    await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10" });
+    await prisma.deliveryLine.updateMany({ data: { unitCostBase: null, unitCostUsd: dec("50") } });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(result.meta.coverage).toEqual({ costed: 1, uncosted: 0 });
+    expect(result.meta.coverageBase).toEqual({ costed: 0, uncosted: 1 });
+    expect(result.rows[0].uncostedLines).toBe(0);
+    expect(summarizeSalesMargin(result.rows)).toEqual(result.totals);
+  });
+
+  it("dollar coverage leaves out the lines of a document with no dollar rate", async () => {
+    const s = await setup();
+    await buyAndReceive(s, { unitPrice: "600", quantity: "2" });
+    await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10" });
+    const unmeasured = await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-11" });
+    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { usdRate: null } });
+    // Uncosted in dollars too, so a count that let it in would show it.
+    await prisma.deliveryLine.updateMany({
+      where: { delivery: { invoiceId: unmeasured.id } },
+      data: { unitCostUsd: null },
+    });
+
+    const result = await runSalesMargin(params("2026-05"));
+    expect(result.meta.coverage).toEqual({ costed: 1, uncosted: 0 });
+    expect(result.meta.coverageBase).toEqual({ costed: 2, uncosted: 0 });
+    expect(result.totals!.uncostedLines).toBe(0);
+  });
+
   it("an invoice with no dollar rate is left out and counted", async () => {
     const s = await setup();
     await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10", deliver: false });
@@ -1246,7 +1294,8 @@ describe("sales margin — a transfer counter sale in dollars", () => {
     const s = await setupSale();
     await prisma.product.update({
       where: { id: s.productId },
-      data: { currency: "USD", retailPrice: dec("100"), sellPrice: dec("90") },
+      // A known dollar cost, so the refund has a cost to reverse.
+      data: { currency: "USD", retailPrice: dec("100"), sellPrice: dec("90"), costPriceUsd: dec("60") },
     });
     await applyMovement(prisma, {
       productId: s.productId,
@@ -1300,5 +1349,8 @@ describe("sales margin — a transfer counter sale in dollars", () => {
 
     const result = await runSalesMargin(params("2026-05"));
     expect(result.totals!.revenueUsd).toBe("0");
+    // The goods came back: their dollar cost is reversed with the revenue.
+    expect(result.totals!.cogsUsd).toBe("0");
+    expect(result.totals!.marginUsd).toBe("0");
   });
 });
