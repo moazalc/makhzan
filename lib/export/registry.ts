@@ -9,6 +9,7 @@ import {
 import { decimalToNumber } from "@/lib/format";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { getBaseCurrency } from "@/lib/fx";
+import { MEASURE_CURRENCY } from "@/lib/measure";
 import { getInvoiceDetailById, getInvoiceLandedCosts, getOrderById } from "@/modules/invoices/queries";
 import { invoiceLineColumns } from "@/modules/invoices/invoice-line-columns";
 import { invoiceMoneyView, wantsBaseView } from "@/modules/invoices/money-view";
@@ -287,12 +288,12 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     columns: async () => [
       // The row-actions column carries no `exportValue`, so neither the empty
       // warehouse list nor `canAdjust` it would otherwise need ever matters —
-      // a spreadsheet has no menus. `baseCurrency` does matter: the cost and
+      // a spreadsheet has no menus. `measureCurrency` does matter: the cost and
       // stock-value columns are denominated in it.
       ...stockColumns({
         warehouses: [],
         canAdjust: false,
-        baseCurrency: await getBaseCurrency(),
+        measureCurrency: MEASURE_CURRENCY,
       }),
       exportOnlyColumn<StockLevelRow>({
         id: "warehouse",

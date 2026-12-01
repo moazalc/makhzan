@@ -102,8 +102,8 @@ export async function getWarehouseFigures(warehouseIds: string[]) {
   const [values, below] = await Promise.all([
     prisma.$queryRaw<{ id: string; value: Prisma.Decimal | null; uncosted: bigint }[]>`
       SELECT sl."warehouseId" AS id,
-             SUM(sl."quantity" * p."costPriceBase") AS value,
-             COUNT(*) FILTER (WHERE p."costPriceBase" IS NULL) AS uncosted
+             SUM(sl."quantity" * p."costPriceUsd") AS value,
+             COUNT(*) FILTER (WHERE p."costPriceUsd" IS NULL) AS uncosted
       FROM "StockLevel" sl
       JOIN "Product" p ON p."id" = sl."productId"
       WHERE sl."warehouseId" IN (${Prisma.join(warehouseIds)})
@@ -223,6 +223,7 @@ const stockLevelInclude = {
       unit: true,
       oemNumber: true,
       costPriceBase: true,
+      costPriceUsd: true,
       sellPrice: true,
       currency: true,
       manufacturer: { select: { name: true } },

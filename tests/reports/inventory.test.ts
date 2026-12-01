@@ -142,7 +142,7 @@ describe("stock valuation", () => {
 
   it("ranks by value so the reader starts where the money is", async () => {
     const [a, b] = await Promise.all([makeWarehouse(), makeWarehouse()]);
-    const product = await makeProduct({ costPriceBase: dec(10) });
+    const product = await makeProduct({ costPriceBase: dec(10), costPriceUsd: dec(2) });
     await stock(product.id, a.id, 2);
     await stock(product.id, b.id, 9);
 
@@ -221,8 +221,8 @@ describe("dead stock", () => {
 
   it("ranks by value at risk, which is the order anyone would act in", async () => {
     const warehouse = await makeWarehouse();
-    const cheap = await makeProduct({ costPriceBase: dec(1) });
-    const dear = await makeProduct({ costPriceBase: dec(100) });
+    const cheap = await makeProduct({ costPriceBase: dec(1), costPriceUsd: dec(0.2) });
+    const dear = await makeProduct({ costPriceBase: dec(100), costPriceUsd: dec(20) });
     await stock(cheap.id, warehouse.id, 50);
     await stock(dear.id, warehouse.id, 50);
 
@@ -241,5 +241,54 @@ describe("dead stock", () => {
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0].valueBase).toBeNull();
     expect(num(result.rows[0].quantity)).toBe(20);
+  });
+});
+
+describe("stock value in dollars", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  it("stock is valued at USD cost", async () => {
+    const warehouse = await makeWarehouse();
+    const product = await makeProduct({ costPriceBase: dec(70), costPriceUsd: dec(10) });
+    await stock(product.id, warehouse.id, 10);
+
+    const result = await runInventory(params());
+
+    expect(result.rows[0].valueBase).toBe("700");
+    expect(result.rows[0].valueUsd).toBe("100");
+  });
+
+  it("no USD cost means unknown value", async () => {
+    const warehouse = await makeWarehouse();
+    const known = await makeProduct({ costPriceBase: dec(70), costPriceUsd: dec(10) });
+    const unknown = await makeProduct({ costPriceBase: dec(50), costPriceUsd: null });
+    await stock(known.id, warehouse.id, 10);
+    await stock(unknown.id, warehouse.id, 10);
+
+    const result = await runInventory(by("product"));
+    const rows = Object.fromEntries(result.rows.map((r) => [r.id, r]));
+
+    expect(rows[unknown.id].valueUsd).toBeNull();
+    expect(rows[unknown.id].valueBase).toBe("500");
+    expect(rows[known.id].valueUsd).toBe("100");
+    expect(result.totals?.valueUsd).toBeNull();
+    expect(result.totals?.valueBase).toBe("1200");
+  });
+
+  it("summarize uses dollar values", () => {
+    const row = (valueUsd: string | null) => ({
+      id: "x",
+      label: "x",
+      quantity: "1",
+      valueBase: "1",
+      valueUsd,
+      daysSinceSale: null,
+      products: 1,
+    });
+    expect(summarizeInventory([row("100"), row("20.5")])?.valueUsd).toBe("120.5");
+    expect(summarizeInventory([row("100"), row(null)])?.valueUsd).toBeNull();
   });
 });

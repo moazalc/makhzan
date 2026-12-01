@@ -18,7 +18,7 @@ const defaultLabel = { en: en.warehouses.default, ar: ar.warehouses.default };
 /** A list row, plus its stock figures when the viewer may read stock. */
 export type WarehouseTableRow = WarehouseListRow & {
   figures: WarehouseFigures | null;
-  baseCurrency: string;
+  measureCurrency: string;
 };
 
 export const warehouseColumns: Column<WarehouseTableRow>[] = [
@@ -71,7 +71,7 @@ export const warehouseColumns: Column<WarehouseTableRow>[] = [
     cell: (row, { locale }) =>
       row.figures ? (
         <span className="tabular-nums">
-          {formatMoney(row.figures.value, row.baseCurrency, locale)}
+          {formatMoney(row.figures.value, row.measureCurrency, locale)}
           {row.figures.uncosted > 0 && <span className="text-warning"> *</span>}
         </span>
       ) : (

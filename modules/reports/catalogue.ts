@@ -335,19 +335,19 @@ export const CATALOGUE = {
       lens: z.enum(["value", "dead"]).catch("value").default("value"),
       idleDays: z.coerce.number().int().min(1).max(3650).catch(180).default(180),
     }),
-    columns: (params) => inventoryColumns(params, params.baseCurrency),
+    columns: (params) => inventoryColumns(params, params.measureCurrency),
     rowId: (row) => row.id,
     rowLabel: (row) => row.label,
     searchText: (row) => row.label,
     summarize: summarizeInventory,
     chartSeries: () => [
       {
-        id: "valueBase",
+        id: "valueUsd",
         label: { en: t.en.inventory.columns.value, ar: t.ar.inventory.columns.value },
         value: (row: InventoryRow) =>
           // Unknown value plots as a gap, not a zero-height bar: "nobody has
           // costed this shelf" is not "this shelf is worth nothing".
-          row.valueBase === null ? Number.NaN : Number(row.valueBase),
+          row.valueUsd === null ? Number.NaN : Number(row.valueUsd),
       },
     ],
     drillTo: (row, params) =>

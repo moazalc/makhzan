@@ -8,6 +8,7 @@ import { parseListParams } from "@/lib/list-params";
 import { countryName } from "@/lib/countries";
 import { formatDate, formatNumber, formatMoney, decimalToString } from "@/lib/format";
 import { getBaseCurrency } from "@/lib/fx";
+import { MEASURE_CURRENCY } from "@/lib/measure";
 import type { StockMovementType } from "@/lib/generated/prisma/client";
 import {
   getWarehouseById,
@@ -315,8 +316,7 @@ async function StockTab({
   canAdjust: boolean;
 }) {
   const listParams = parseListParams(raw, { sortable: [] });
-  // Cost and stock-value columns are base-denominated (Phase 3.5).
-  const baseCurrency = await getBaseCurrency();
+  // Cost and stock-value columns are measured in dollars.
   const [{ rows, total }, warehouses] = await Promise.all([
     getStockLevels({ ...listParams, warehouseId, state: state ?? undefined }),
     getWarehouseOptions(),
@@ -357,7 +357,7 @@ async function StockTab({
         })}
       </div>
       <DataTable
-        columns={stockColumns({ warehouses, baseCurrency, canAdjust })}
+        columns={stockColumns({ warehouses, measureCurrency: MEASURE_CURRENCY, canAdjust })}
         rows={rows}
         total={total}
         page={listParams.page}
