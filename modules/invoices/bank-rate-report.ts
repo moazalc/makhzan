@@ -42,6 +42,7 @@ export async function runBankRateDifference(period: ResolvedPeriod): Promise<Ban
     JOIN "Invoice" i ON i."id" = a."invoiceId"
     JOIN "AccountTransaction" t ON t."id" = a."cashTxnId"
     WHERE i."direction" = 'SALE'
+      AND i."status" IN ('VALIDATED', 'PARTIALLY_PAID', 'PAID')
       AND t."valueDate" >= ${period.from}
       AND t."valueDate" <  ${period.to}
   `;

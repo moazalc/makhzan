@@ -31,7 +31,7 @@ describe("bank rate difference", () => {
     });
   });
 
-  async function transferSale(day = "2026-05-10") {
+  async function transferSale(day: string | Date = "2026-05-10") {
     const s = await setupSale();
     await prisma.product.update({
       where: { id: s.productId },
@@ -57,12 +57,12 @@ describe("bank rate difference", () => {
         { productId: s.productId, description: "Part", quantity: "1", unitPrice: "750", discountPct: "0", taxRate: "0" },
       ],
     });
-    await prisma.invoice.update({ where: { id: invoice.id }, data: { date: on(day) } });
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { date: typeof day === "string" ? on(day) : day } });
     return { s, invoice };
   }
 
   /** A credit-sale payment whose allocation carries a hand-set bank rate difference. */
-  async function transferPayment(day: string, over: { direction?: "PURCHASE" } = {}) {
+  async function transferPayment(day: string | Date, over: { direction?: "PURCHASE" } = {}) {
     const s = await setupSale();
     const { invoice } = await makeValidatedInvoice(s, [{ quantity: 1, unitPrice: 100 }]);
     await registerPayment({
@@ -72,7 +72,7 @@ describe("bank rate difference", () => {
     });
     const alloc = await prisma.paymentAllocation.findFirstOrThrow({ where: { invoiceId: invoice.id } });
     await prisma.paymentAllocation.update({ where: { id: alloc.id }, data: { bankRateDiffUsd: dec("3.50") } });
-    await prisma.accountTransaction.update({ where: { id: alloc.cashTxnId }, data: { valueDate: on(day) } });
+    await prisma.accountTransaction.update({ where: { id: alloc.cashTxnId }, data: { valueDate: typeof day === "string" ? on(day) : day } });
     if (over.direction) {
       await prisma.invoice.update({ where: { id: invoice.id }, data: { direction: over.direction } });
     }
@@ -110,5 +110,14 @@ describe("bank rate difference", () => {
     await transferPayment("2026-05-12", { direction: "PURCHASE" });
 
     expect(await runBankRateDifference(may)).toEqual({ counterUsd: "0", paymentsUsd: "0", totalUsd: "0" });
+  });
+
+  it("the period is half-open: from is counted, to is not", async () => {
+    await transferSale(may.from);
+    await transferSale(may.to);
+    await transferPayment(may.from);
+    await transferPayment(may.to);
+
+    expect(await runBankRateDifference(may)).toEqual({ counterUsd: "7.14", paymentsUsd: "3.5", totalUsd: "10.64" });
   });
 });
