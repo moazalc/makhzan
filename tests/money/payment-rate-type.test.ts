@@ -34,6 +34,10 @@ const str = (value: Prisma.Decimal | null) => (value === null ? null : value.toF
 const rate = (type: "CASH" | "BANK", rateToBase: string, effectiveFrom = new Date()) =>
   prisma.exchangeRate.create({ data: { currency: "USD", type, effectiveFrom, rateToBase: dec(rateToBase) } });
 
+// Rates are stamped to the millisecond, so two typed back to back can tie; the
+// one a test treats as older is stamped a second earlier.
+const aSecondAgo = () => new Date(Date.now() - 1000);
+
 const lydAccount = () =>
   createAccount({ name: "مصرف الجمهورية", type: "CURRENT", currency: "LYD", isDefault: false });
 
@@ -88,7 +92,7 @@ describe("paying a USD debt in dinars", () => {
 
   it("a transfer at a bank rate the server no longer uses is refused", async () => {
     const { setup, invoices, lyd } = await usdDebt();
-    await rate("BANK", "7.5");
+    await rate("BANK", "7.5", aSecondAgo());
     // The form showed 7.5; a newer bank rate was entered before it was sent.
     await rate("BANK", "7.6");
 
@@ -131,7 +135,7 @@ describe("paying a USD debt in dinars", () => {
 
   it("the payment dialog sends the rate it showed, and a changed one is refused", async () => {
     const { setup, invoices, lyd } = await usdDebt();
-    await rate("BANK", "7.5");
+    await rate("BANK", "7.5", aSecondAgo());
     await rate("BANK", "7.6");
     const form = new FormData();
     form.set("accountId", lyd.id);
@@ -147,7 +151,7 @@ describe("paying a USD debt in dinars", () => {
 
   it("the multi-invoice screen sends the rate it showed, and a changed one is refused", async () => {
     const { setup, invoices, lyd } = await usdDebt([600, 400]);
-    await rate("BANK", "7.5");
+    await rate("BANK", "7.5", aSecondAgo());
     await rate("BANK", "7.6");
     const form = new FormData();
     form.set(

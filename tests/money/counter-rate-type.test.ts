@@ -34,9 +34,9 @@ const { sellAtCounterAction } = await import("@/modules/invoices/actions");
 
 const str = (value: Prisma.Decimal | null) => (value === null ? null : value.toFixed(2));
 
-const rate = (type: "CASH" | "BANK", rateToBase: string) =>
+const rate = (type: "CASH" | "BANK", rateToBase: string, effectiveFrom = new Date()) =>
   prisma.exchangeRate.create({
-    data: { currency: "USD", type, effectiveFrom: new Date(), rateToBase: dec(rateToBase) },
+    data: { currency: "USD", type, effectiveFrom, rateToBase: dec(rateToBase) },
   });
 
 async function stock(productId: string, warehouseId: string) {
@@ -54,7 +54,9 @@ async function stock(productId: string, warehouseId: string) {
 
 async function counter({ bank = true }: { bank?: boolean } = {}) {
   await rate("CASH", "7");
-  if (bank) await rate("BANK", "7.5");
+  // A second earlier, so a newer rate a test types next can never tie with it
+  // (rates are stamped to the millisecond).
+  if (bank) await rate("BANK", "7.5", new Date(Date.now() - 1000));
   const setup = await setupSale();
   // The part is listed in USD: $100 retail, $90 bulk.
   await prisma.product.update({
