@@ -51,7 +51,7 @@ export async function ReportCards({
   const previous = result.previous?.totals ?? undefined;
 
   const margin = (totals as { marginUsd?: string | null }).marginUsd ?? null;
-  const net = expenses ? expenses.marginLessExpenses(margin) : null;
+  const net = expenses ? expenses.marginLessExpensesUsd(margin) : null;
 
   return (
     <SummaryStrip>
@@ -84,12 +84,19 @@ export async function ReportCards({
         <>
           <SummaryItem
             label={t.card}
-            value={formatMoney(expenses.totalBase, expenses.baseCurrency, ctx.locale)}
-            hint={t.entries.replace("{count}", String(expenses.rows.reduce((n, r) => n + r.count, 0)))}
+            value={formatMoney(expenses.totalUsd, "USD", ctx.locale)}
+            hint={
+              <span className="flex flex-col">
+                <span>{t.entries.replace("{count}", String(expenses.rows.reduce((n, r) => n + r.count, 0)))}</span>
+                {expenses.unmeasured > 0 && (
+                  <span>{dict.reports.unmeasured.replace("{n}", String(expenses.unmeasured))}</span>
+                )}
+              </span>
+            }
           />
           <SummaryItem
             label={t.netCard}
-            value={net === null ? "—" : formatMoney(net, expenses.baseCurrency, ctx.locale)}
+            value={net === null ? "—" : formatMoney(net, "USD", ctx.locale)}
             hint={<InfoTooltip label={t.netCard}>{t.caveat}</InfoTooltip>}
           />
         </>
