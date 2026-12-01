@@ -1,7 +1,7 @@
 # Money and rates
 
 How money is recorded, which rate each thing uses, and where the numbers on
-reports come from. Checked against the code on 2026-11-29.
+reports come from. Checked against the code on 2026-12-01.
 
 ## The two kinds of money figures
 
@@ -11,8 +11,9 @@ Every figure in the app is one of two kinds:
 - **Holdings stay in their own currency.** A USD bank account holds dollars. A
   customer who owes on a USD invoice owes dollars. Statements, bank balances
   and what a party owes are always shown per currency and never added together.
-- **Measurements are in LYD.** Cost, profit, stock value, expenses and "how did
-  we do this month" are all in LYD, so they can be added up.
+- **Measurements are in USD.** Cost, profit, stock value, expenses and "how did
+  we do this month" are all in dollars on the reports, so they can be added up.
+  The books are still kept in LYD underneath (see "Reports in dollars").
 
 So every money record stores three things: the amount in its own currency, the
 rate to LYD, and the LYD value. The LYD value is calculated once and never
@@ -225,8 +226,9 @@ before until repriced; a product without a USD cost is skipped.
 - When the goods are delivered, the delivery's own frozen cost replaces it.
 - A return reverses its share of revenue and cost, as its own negative row.
 - A late discount scales the line revenue down. It is dated by the invoice.
-- **Sales & margin** is all in LYD: revenue at each invoice's rate, cost at the
-  frozen LYD cost.
+- **Sales & margin** is in USD on the reports: revenue at each invoice's dollar
+  rate, cost at the frozen USD cost. The LYD figures are still stored (see
+  "Reports in dollars").
 
 ## Rule 6: what a party owes is kept per currency
 
@@ -287,8 +289,7 @@ the payment is worth $80, a $20 loss that the LYD figures cannot show.
 Expense payments store the amount settled and the rate in their own columns.
 Before, the rate lived only in the description.
 
-Nothing on screen reads these figures yet. Reports switch to dollars in
-books Phase 1d. The reconciliation checks `usd-measure` and
+The reports read these figures (see "Reports in dollars"). The reconciliation checks `usd-measure` and
 `usd-rate-missing` prove every record follows the rule. For the two rates,
 `usd-measure` also replays both bank rate differences from stored columns:
 a counter sale's from its bank-priced lines (above), and a transfer's from its
@@ -307,15 +308,77 @@ this existed were converted on the day the backfill ran. When a cost cannot be
 known, it is left empty. It is never zero. The check `usd-cost` proves every
 stored dollar cost matches the replay.
 
+## Reports in dollars
+
+Books Phase 1d switched the reports from LYD to USD. It needed no migration and
+no backfill: every figure was already stored (see "Also measured in dollars"
+and "USD cost").
+
+**What is in dollars now**
+
+- **Sales & margin**, in every view: the report, the chart, the KPI cards, the
+  export and the print sheet. The dashboard Sales and Margin tiles and the
+  12-month history on a party's page are in dollars too.
+- **Expense summary**, and "margin less expenses".
+- **Stock value**: the inventory report, the stock-levels page, the warehouse
+  list, the value tile on a warehouse's page, and the per-warehouse cost and
+  value columns and cost summary on a product's page. The coverage banner counts
+  products with no stock cost by their dollar cost.
+
+**What stays per currency.** Holdings are unchanged: cash and bank balances,
+what a party owes, aging, statements and documents. A USD account still holds
+dollars and an LYD invoice is still owed in dinars. Nothing is converted
+there.
+
+**A counter sale counts at its USD price.** A counter sale paid by transfer
+brings more dinars than its price, because of the bank rate. Sales counts it at
+its USD price (the line subtotal divided by `priceRate`). The extra dinars stay
+out of sales and show on the bank rate difference card.
+
+**Unmeasured documents.**
+
+- An invoice with no dollar rate cannot be put in dollars. It is left out of
+  the USD figures and counted, and a note says so on screen and on the print
+  sheet.
+- A row made up only of such invoices shows a dash (unknown), not 0. When
+  nothing in the window is measured, the totals are unknown too.
+- Expenses with no dollar value are left out and counted the same way. A
+  category with none measured shows unknown, and the "margin less expenses"
+  card carries the same note.
+- A product with a dinar cost but no dollar cost has an unknown dollar value,
+  and so does the stock total.
+
+**The bank rate difference card.** Sales & margin has one more card, "Bank rate
+difference", on the report page only (not in the export or print). It is the
+gap between the bank rate and the cash rate (Rule 3b), added up for the period:
+
+- It sums the sale invoices' `bankRateDiffUsd` (credit notes subtract) and the
+  payments' `PaymentAllocation.bankRateDiffUsd`, for sale payments whose cash
+  moved in the period.
+- Only validated, partially paid and paid invoices count.
+- It is not part of margin. Margin stays at the cash rate.
+
+**The before/after page.** `/reports/before-after` (a card on the reports hub,
+and a print sheet at `/reports/before-after/print`) puts the old and new
+figures side by side, so the owner can see what the switch changed:
+
+- Monthly sales and margin in LYD and in USD, with totals.
+- Expenses in both, and today's stock value in LYD and in USD, plus the USD
+  value in LYD at today's cash rate (a dash when no rate was entered today).
+- Notes for what is unmeasured or uncosted.
+- It needs `reports:sales` and `invoices:read`. The expenses section also needs
+  `expenses:manage`; the stock section needs `stock:read` and
+  `reports:inventory`. A section the viewer may not see is left out.
+
 ## Known gaps
 
 These are true today, and are the starting points for the next pieces of work.
 
-1. **No dollar view on reports yet.** Every order and invoice now stores its
-   dollar rate, but no report reads it yet.
-2. **A falling dinar inflates LYD profit.** Cost is frozen in old, stronger
-   dinars while sales come in weaker ones. The dollar rate on each sale is what
-   will show the real picture.
+1. ~~**No dollar view on reports yet.**~~ Closed in books Phase 1d: sales,
+   margin, expenses and stock value are in dollars (see "Reports in dollars").
+2. ~~**A falling dinar inflates LYD profit.**~~ Closed in 1d. The dollar figures
+   show the real picture, and the before/after page shows the difference. The
+   LYD figures are still stored and still show the inflation.
 3. **Exchange gains and losses are stored but never shown.** Every payment
    records one, but no report or page displays them. For this business most of
    them are measurement only (see Rule 3).

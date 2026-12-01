@@ -545,3 +545,27 @@ re-run.
 **Why it's still open.** It is a test-ordering problem, not a product bug.
 
 **To close.** Order by a unique column, or give the rows distinct descriptions.
+
+---
+
+
+## Reports in dollars: small leftovers from 1d
+
+**What.**
+
+- The sales coverage note ("profit on X of Y lines") still counts uncosted
+  lines by the dinar rule, so it can be slightly off for the dollar margin.
+- The bank rate difference card is not in the export or on the print sheet.
+- Credit-note refund payouts are summed without a sign on that card. None
+  carries a bank rate difference today.
+- The before/after page shows month ids and raw currency codes, and its
+  "uncosted" note wording is terse.
+- A few stale "base currency" comments remain in the stock code.
+
+**How we found it.** Review of books Phase 1d (2026-12-01).
+
+**Why it's still open.** None changes a figure; they are wording and
+completeness.
+
+**To close.** Count coverage by the dollar cost, add the card to the export if
+the client wants it, and tidy the wording.
