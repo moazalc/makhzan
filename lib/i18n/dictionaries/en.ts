@@ -3809,6 +3809,10 @@ const en = {
       counterSales: "Counter sales",
       counterSalesHint:
         "Every walk-in sale books against one shared customer, so it is shown here rather than competing with named customers in the ranking. It is included in the total.",
+      bankRateDiff: {
+        card: "Bank rate difference",
+        hint: "Extra dinars from transfers at the bank rate. Not part of margin.",
+      },
       expenses: {
         title: "Expenses in this period",
         empty: "No expenses recorded in this period.",

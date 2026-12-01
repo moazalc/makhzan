@@ -25,6 +25,7 @@ import { ReportChart } from "@/components/reports/report-chart";
 import { chartDataFor } from "@/modules/reports/chart-data";
 import { listSavedViews } from "@/modules/reports/saved-views";
 import { runExpenseSummary } from "@/modules/banking/reports";
+import { runBankRateDifference } from "@/modules/invoices/bank-rate-report";
 import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import type { CellContext, Column } from "@/components/data-table/types";
@@ -122,6 +123,12 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
       ? await runExpenseSummary(parsed.period)
       : null;
 
+  // The bank rate difference, sale direction only; kept out of margin.
+  const bankRateDiff =
+    report.key === "sales-margin" && (parsed.extra as { direction?: string }).direction !== "purchase"
+      ? await runBankRateDifference(parsed.period)
+      : null;
+
   const chart = chartDataFor(
     report,
     parsed as ReportParams<Record<string, unknown>>,
@@ -181,6 +188,7 @@ export default async function ReportPage({ params: route, searchParams }: RouteP
         columns={columns}
         result={result}
         expenses={expenses}
+        bankRateDiff={bankRateDiff}
         ctx={ctx}
       />
 

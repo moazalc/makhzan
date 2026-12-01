@@ -5,6 +5,7 @@ import { getDictionary } from "@/lib/i18n/dictionaries";
 import { cn } from "@/lib/utils";
 import type { CellContext, Column } from "@/components/data-table/types";
 import type { ExpenseSummary } from "@/modules/banking/reports";
+import type { BankRateDifference } from "@/modules/invoices/bank-rate-report";
 import type { AnyReportMeta, ReportParams, ReportResult } from "@/modules/reports/types";
 import { change } from "./comparison-columns";
 
@@ -24,6 +25,7 @@ export async function ReportCards({
   columns,
   result,
   expenses,
+  bankRateDiff,
   ctx,
 }: {
   report: AnyReportMeta;
@@ -32,12 +34,15 @@ export async function ReportCards({
   result: ReportResult<unknown>;
   /** The period's recorded expenses, for viewers allowed to see them. */
   expenses: ExpenseSummary | null;
+  /** The extra dollars transfers brought in at the bank rate; sale direction only. */
+  bankRateDiff: BankRateDifference | null;
   ctx: CellContext;
 }) {
   const totals = result.totals;
   if (totals == null) return null;
   const dict = await getDictionary(ctx.locale);
   const t = dict.reports.salesMargin.expenses;
+  const b = dict.reports.salesMargin.bankRateDiff;
 
   const ids = report.kpis?.(params) ?? columns.filter((c) => c.align === "end").slice(0, 4).map((c) => c.id);
   const cards = ids.map((id) => columns.find((c) => c.id === id)).filter((c): c is Column<unknown> => !!c);
@@ -88,6 +93,13 @@ export async function ReportCards({
             hint={<InfoTooltip label={t.netCard}>{t.caveat}</InfoTooltip>}
           />
         </>
+      )}
+      {bankRateDiff && (
+        <SummaryItem
+          label={b.card}
+          value={formatMoney(bankRateDiff.totalUsd, "USD", ctx.locale)}
+          hint={b.hint}
+        />
       )}
     </SummaryStrip>
   );
