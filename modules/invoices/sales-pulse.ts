@@ -1,7 +1,7 @@
 import "server-only";
 import { getSettings } from "@/modules/settings/service";
 import { MEASURE_CURRENCY } from "@/lib/measure";
-import { resolvePeriod, type PeriodSettings } from "@/lib/reports/period";
+import { resolvePeriod, type PeriodSettings, type ResolvedPeriod } from "@/lib/reports/period";
 import type { ReportParams } from "@/modules/reports/types";
 import { runSalesMargin, type SalesMarginExtra, type SalesMarginRow } from "./reports";
 
@@ -92,23 +92,21 @@ const figures = (row: SalesMarginRow | null | undefined): SalesFigures =>
 
 type Settings = Awaited<ReturnType<typeof getSettings>>;
 
-/** A sales-margin run's parameters for one window — what the engine would build from a URL. */
-function windowParams(
-  settings: Settings,
-  now: Date,
-  from: CivilDate,
-  to: CivilDate,
+/**
+ * A sale-or-purchase run's parameters over a resolved period — what the engine
+ * would build from a URL. Exported so every page that reads `runSalesMargin`
+ * outside the report screen (the dashboard, the party page, the before/after
+ * page) asks it the same question the same way.
+ */
+export function salesMarginParams(
+  settings: Pick<Settings, "baseCurrency">,
+  period: ResolvedPeriod,
   { byMonth, direction }: { byMonth: boolean; direction: SalesMarginExtra["direction"] },
 ): ReportParams<SalesMarginExtra> {
-  const periodSettings: PeriodSettings = {
-    fiscalYearStartMonth: settings.fiscalYearStartMonth,
-    timezone: settings.timezone,
-    weekStartDay: settings.weekStartDay,
-  };
   return {
     baseCurrency: settings.baseCurrency,
     measureCurrency: MEASURE_CURRENCY,
-    period: resolvePeriod({ period: "custom", from, to }, periodSettings, now),
+    period,
     previous: null,
     compare: "none",
     // The label is never rendered; only the key reaches the query.
@@ -120,6 +118,26 @@ function windowParams(
     search: new URLSearchParams(),
     q: "",
   };
+}
+
+/** A sales-margin run's parameters for one window of civil dates. */
+function windowParams(
+  settings: Settings,
+  now: Date,
+  from: CivilDate,
+  to: CivilDate,
+  options: { byMonth: boolean; direction: SalesMarginExtra["direction"] },
+): ReportParams<SalesMarginExtra> {
+  const periodSettings: PeriodSettings = {
+    fiscalYearStartMonth: settings.fiscalYearStartMonth,
+    timezone: settings.timezone,
+    weekStartDay: settings.weekStartDay,
+  };
+  return salesMarginParams(
+    settings,
+    resolvePeriod({ period: "custom", from, to }, periodSettings, now),
+    options,
+  );
 }
 
 /**

@@ -97,6 +97,12 @@ export type ReportMeta = {
    */
   coverage?: { costed: number; uncosted: number };
   /**
+   * Stock only: holdings with no DINAR cost, where `coverage` counts on the
+   * dollar cost the report shows. Read by the before/after page, which sets
+   * the two measures side by side.
+   */
+  uncostedBase?: number;
+  /**
    * A figure that had to be converted at read time to be shown at all, with the
    * rate and date it used. Display-only, never persisted (architecture §21).
    */

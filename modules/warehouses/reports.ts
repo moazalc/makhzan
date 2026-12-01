@@ -60,6 +60,7 @@ type RawRow = {
   value_usd: Prisma.Decimal | null;
   products: bigint;
   uncosted: bigint;
+  uncosted_base: bigint;
   costed: bigint;
   last_sale: Date | null;
 };
@@ -134,6 +135,8 @@ export async function runInventory(
       -- unknown in dollars, so it is uncosted here.
       COUNT(*) FILTER (WHERE unit_cost_usd IS NULL)       AS uncosted,
       COUNT(*) FILTER (WHERE unit_cost_usd IS NOT NULL)   AS costed,
+      -- The same count on the dinar cost, for the before/after page.
+      COUNT(*) FILTER (WHERE unit_cost IS NULL)           AS uncosted_base,
       MAX(last_sale)                                      AS last_sale
     FROM filtered
     GROUP BY group_id
@@ -172,6 +175,7 @@ export async function runInventory(
         costed: rows.reduce((sum, r) => sum + Number(r.costed), 0),
         uncosted: rows.reduce((sum, r) => sum + Number(r.uncosted), 0),
       },
+      uncostedBase: rows.reduce((sum, r) => sum + Number(r.uncosted_base), 0),
     },
   };
 }
