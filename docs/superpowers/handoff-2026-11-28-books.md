@@ -5,28 +5,27 @@ Read this first, then the master spec:
 
 ## Where things stand (updated 2026-12-01)
 
-- **Phase 0, 1a, 1b:** merged into `master` and pushed (`origin/master` = `8719072`).
-  **Not deployed.** Release gate: rehearse the 1a + 1b backfills on a fresh production dump
-  (runbook §3.1), one window with the app stopped. Do not deploy without the user saying so.
-- **Phase 1c (selling with two rates):** built, every task reviewed, final whole-branch review and
-  its fix wave re-reviewed clean. **Merged into `master` locally on 2026-12-01** (merge `40f4fec`,
-  with the rate-tie test fix `2d6df8b`). **Local `master` is not pushed: `origin/master` is still
-  `8719072`.** Not deployed. Details under "Next steps" below.
-- **Phase 1d (reports in dollars):** built on `feat/books-phase-1d-reports` (plan
-  `docs/superpowers/plans/2026-12-01-books-phase-1d-usd-reports.md`): sales and margin, expense
-  summary and stock value in USD, the bank rate difference card, and the before/after page. Tasks
-  1-5 reviewed. The expense payment rate column was already done in 1a. No migration, no backfill.
-  Whole-branch review done (approved with fixes); its fixes are applied on the branch. Full suite
-  green: 2,370 passed, 6 skipped (182 files); `tsc` and `pnpm build` clean. Not merged, not
-  deployed. How it works: `docs/how-it-works/money.md` "Reports in dollars". Release step:
-  runbook §3.1.
+- **Phases 0, 1a, 1b, 1c, 1d: merged, pushed and deployed to production on 2026-12-01**
+  (`origin/master` = `8bcfe7e`, the 1d merge; 1c merge `40f4fec`). Release followed runbook §3.1:
+  rehearsed on a local staging restore of that morning's production dump, then one window with the
+  app stopped on the hetzner VPS (`~/projects/makhzan`): backup, the five new migrations, 1a and 1b
+  backfills (dry run then apply), `db:reconcile` with all six checks PASS, app started. Downtime
+  about 3–4 minutes. The 1b review list flagged 134 products about 12% apart (received at a lower
+  rate than today's 11.5); information only.
+  - Backups on the VPS: `~/backups/makhzan-window-20261201-075441.dump` (app stopped, just before
+    the migrations) and `~/backups/makhzan-predeploy-1d-20261201-075008.dump`.
+  - After release: the client must enter today's USD bank and cash rates (transfers are refused
+    with `NO_BANK_RATE_TODAY` until a bank rate exists), and `/reports/before-after/print` goes to
+    the client. Month labels still read "2026-05" (see `docs/gaps.md`).
+  - Rollback: redeploy the previous revision (`e10790e`); the new columns can stay. Releasing 1b
+    again after a rollback needs the wipe and refill in runbook §3.1.
+  - Gotcha: running a release script as `ssh host 'bash -s' <<EOF` breaks, because
+    `docker compose exec -T` reads the rest of the script from stdin. Copy the script over and
+    run it, or give each docker command `< /dev/null`.
 - **Phases 2–4:** no plans written yet.
 
-Starting on another machine: `git fetch && git checkout feat/books-phase-1d-reports` (it is built on
-local `master`, which includes the 1c merge `40f4fec`), copy `.env` and `.env.test` by hand,
-`pnpm install`, then `pnpm test` (it migrates `makhzan_test`). Note: the 1c merge exists only in the
-original PC's local `master` until someone pushes it; `origin/master` is still `8719072`, so on a
-new machine check out the 1d branch (if pushed) or push local `master` first.
+Starting on another machine: `git fetch && git checkout master`, copy `.env` and `.env.test` by
+hand, `pnpm install`, then `pnpm test` (it migrates `makhzan_test`).
 
 ## New decisions (2026-11-28, from the user)
 
@@ -65,17 +64,17 @@ Settled later the same day:
 2. Small change to Phase 1a: the rate table gets a type column (existing rows = CASH), and
    measurement reads cash rates only. The backfill result should not change, since all stored rates
    are cash. Then merge into `master` (no deploy).
-   **Done** (`ecf2903`, migration `20261128120000_rate_type`; runbook §3.1 updated). Merged into
-   `master` locally, **not pushed, not deployed**. Gap for 1c: `listExchangeRates` /
+   **Done** (`ecf2903`, migration `20261128120000_rate_type`; runbook §3.1 updated). Merged, pushed
+   and **deployed 2026-12-01**. Gap for 1c: `listExchangeRates` /
    `ExchangeRateRow` don't carry `type` yet, and there is no screen to enter bank rates.
 3. Write the plan for the rest of Phase 1, get the user's approval, then build:
    - 1b: product cost replayed in USD (`costPriceUsd`, per-line `unitCostUsd`, 10% review list).
      **Built** on `feat/books-phase-1b-cost` (plan `docs/superpowers/plans/2026-11-28-books-phase-1b-cost-usd.md`),
-     every task reviewed, final review clean, suite green. Not merged, not deployed. Release gate:
-     rehearse 1a + 1b backfills on a fresh production dump (runbook §3.1), one window with the app stopped.
+     every task reviewed, final review clean, suite green. **Deployed 2026-12-01** with 1a in one
+     window after a staging rehearsal (runbook §3.1); all six checks PASS on production.
    - 1c: **Built** on `feat/books-phase-1c-selling` (plan `docs/superpowers/plans/2026-11-29-books-phase-1c-selling.md`),
-     every task reviewed, final review + fix wave clean. **Merged into `master` locally (`40f4fec`),
-     not pushed (`origin/master` is still `8719072`), not deployed.** Full suite green at merge:
+     every task reviewed, final review + fix wave clean. **Merged into `master` (`40f4fec`),
+     pushed and deployed 2026-12-01.** Full suite green at merge:
      2,319 passed.
      Two migrations (`20261129100000_payment_rate_type`, `20261129110000_counter_rate_type`), no backfill;
      after release enter today's USD bank rate, since transfers are refused until then (runbook §3.1).
@@ -101,7 +100,7 @@ Settled later the same day:
      - Printed rates show 2 to 6 decimals (`rateLabel`), so amount × printed rate equals the amount.
      - "Today" for a typed rate is the business-timezone day (`writeRate`, and the rate form's default).
      - Migration `20261129110000_counter_rate_type` was edited in place during the fix wave (adds
-       `InvoiceLine.bankPriced`). It has never been deployed. On the original dev PC `makhzan_test`
+       `InvoiceLine.bankPriced`). It was first deployed on 2026-12-01 in its final form. On the original dev PC `makhzan_test`
        got the column by hand (checksum differs, `migrate deploy` accepts it); a fresh DB is fine.
      Open items found in the last review (not done, judge whether 1c needs them before merge):
      - Check which day the payment forms default to. If it is the UTC day, a transfer entered between
@@ -112,11 +111,10 @@ Settled later the same day:
        (submit is blocked); a USD-listed product with no USD cost links the dinar cost box to a USD
        price in the product form; a cash-rate correction moves a counter sale's gap but not its
        credit note's (in `docs/gaps.md`).
-     1c is merged into `master` locally (`40f4fec`), not pushed: `origin/master` is still `8719072`.
-     To finish 1c: the user decides on pushing `master`; release with 1a + 1b per runbook §3.1.
+     1c is deployed (2026-12-01). Still to do: the client enters today's USD bank rate.
    - 1d: **Built** on `feat/books-phase-1d-reports`: reports in USD with a before/after report.
      (The expense payment rate column was already done in 1a.) Whole-branch review done and its
-     fixes applied; the user decides on merging. Leftovers: `docs/gaps.md`.
+     fixes applied; merged (`8bcfe7e`), pushed and deployed 2026-12-01. Leftovers: `docs/gaps.md`.
 4. Then Phases 2–4 as in the spec.
 
 ## Things that live only on the original PC (not in git)
