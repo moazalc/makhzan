@@ -27,7 +27,8 @@ import { cn } from "@/lib/utils";
 export type TrendChartPoint = {
   month: string;
   label: string;
-  revenue: number;
+  /** Null where the month has no dollar rate: a gap, not a zero bar. */
+  revenue: number | null;
   margin: number | null;
 };
 

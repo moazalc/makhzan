@@ -86,12 +86,14 @@ describe("party history and invoice list", () => {
 
     const history = await getPartyHistory(ours.id, "sale", NOW);
 
+    // In dollars, at the seeded rate of 5.
+    expect(history.currency).toBe("USD");
     expect(history.trend.map((p) => [p.month, p.revenue])).toEqual([
-      ["2026-08", 400],
-      ["2026-09", 600],
+      ["2026-08", 80],
+      ["2026-09", 120],
     ]);
-    expect(history.thisYear).toBe(1000);
-    expect(history.averageDocument).toBe(500);
+    expect(history.thisYear).toBe(200);
+    expect(history.averageDocument).toBe(100);
   });
 
   it("is refused without the sales report permission", async () => {

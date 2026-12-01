@@ -14,7 +14,7 @@ const never = { en: en.reports.inventory.never, ar: ar.reports.inventory.never }
 
 export function inventoryColumns(
   params: ReportParams<InventoryExtra>,
-  baseCurrency: string,
+  measureCurrency: string,
 ): Column<InventoryRow>[] {
   const columns: Column<InventoryRow>[] = [
     {
@@ -32,14 +32,14 @@ export function inventoryColumns(
       exportFormat: "number",
     },
     {
-      id: "valueBase",
+      id: "valueUsd",
       header: header("value"),
       align: "end",
       // A dash, never a zero. An unknown cost is not a free product, and a
       // zero here is how a business concludes it is holding nothing.
       cell: (row, { locale }) =>
-        row.valueBase === null ? "—" : formatMoney(row.valueBase, baseCurrency, locale),
-      exportValue: (row) => decimalToNumber(row.valueBase),
+        row.valueUsd === null ? "—" : formatMoney(row.valueUsd, measureCurrency, locale),
+      exportValue: (row) => decimalToNumber(row.valueUsd),
       exportFormat: "money",
     },
   ];

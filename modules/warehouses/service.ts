@@ -102,8 +102,8 @@ export async function getWarehouseFigures(warehouseIds: string[]) {
   const [values, below] = await Promise.all([
     prisma.$queryRaw<{ id: string; value: Prisma.Decimal | null; uncosted: bigint }[]>`
       SELECT sl."warehouseId" AS id,
-             SUM(sl."quantity" * p."costPriceBase") AS value,
-             COUNT(*) FILTER (WHERE p."costPriceBase" IS NULL) AS uncosted
+             SUM(sl."quantity" * p."costPriceUsd") AS value,
+             COUNT(*) FILTER (WHERE p."costPriceUsd" IS NULL) AS uncosted
       FROM "StockLevel" sl
       JOIN "Product" p ON p."id" = sl."productId"
       WHERE sl."warehouseId" IN (${Prisma.join(warehouseIds)})
@@ -223,6 +223,7 @@ const stockLevelInclude = {
       unit: true,
       oemNumber: true,
       costPriceBase: true,
+      costPriceUsd: true,
       sellPrice: true,
       currency: true,
       manufacturer: { select: { name: true } },
@@ -287,12 +288,13 @@ export async function listStockLevels(
 // Header stats for a warehouse: how many distinct products are stocked (qty > 0),
 // the combined quantity, and the quantity-weighted average purchase price.
 //
-// ALL IN BASE CURRENCY (Phase 3.5). This used to sum `costPrice × qty` across
-// products in different currencies and then null out the label when they
-// disagreed — a number that was wrong when it had a label and unreadable when
-// it didn't. Stock value is a MEASUREMENT, not a holding: there is exactly one
-// honest denomination for it, and `Product.costPriceBase` is already in it. The
-// `currency` return field is gone; callers format against the base currency.
+// ALL IN DOLLARS, the measurement currency (Phase 1d). This used to sum
+// `costPrice × qty` across products in different currencies and then null out
+// the label when they disagreed — a number that was wrong when it had a label
+// and unreadable when it didn't. Stock value is a MEASUREMENT, not a holding:
+// there is exactly one honest denomination for it, and `Product.costPriceUsd` is
+// already in it. There is no `currency` return field; callers format against
+// MEASURE_CURRENCY.
 export async function getWarehouseStockSummary(warehouseId: string) {
   await enforce("stock:read");
   const [levels, belowMin, outHere, lastMovement] = await Promise.all([
@@ -300,7 +302,7 @@ export async function getWarehouseStockSummary(warehouseId: string) {
       where: { warehouseId, quantity: { gt: 0 } },
       select: {
         quantity: true,
-        product: { select: { costPriceBase: true } },
+        product: { select: { costPriceUsd: true } },
       },
     }),
     productsBelowMinimum(warehouseId),
@@ -330,8 +332,8 @@ export async function getWarehouseStockSummary(warehouseId: string) {
   let uncosted = 0;
   for (const l of levels) {
     totalQuantity = totalQuantity.plus(l.quantity);
-    if (l.product.costPriceBase != null) {
-      totalCost = totalCost.plus(l.product.costPriceBase.times(l.quantity));
+    if (l.product.costPriceUsd != null) {
+      totalCost = totalCost.plus(l.product.costPriceUsd.times(l.quantity));
     } else {
       uncosted += 1;
     }

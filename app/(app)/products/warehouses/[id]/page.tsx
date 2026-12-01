@@ -7,7 +7,7 @@ import { getCalendar } from "@/lib/calendar/calendar";
 import { parseListParams } from "@/lib/list-params";
 import { countryName } from "@/lib/countries";
 import { formatDate, formatNumber, formatMoney, decimalToString } from "@/lib/format";
-import { getBaseCurrency } from "@/lib/fx";
+import { MEASURE_CURRENCY } from "@/lib/measure";
 import type { StockMovementType } from "@/lib/generated/prisma/client";
 import {
   getWarehouseById,
@@ -77,9 +77,8 @@ export default async function WarehouseDetailPage({
   const canAdjust = can(user, "stock:adjust-count");
   const canReadStock = can(user, "stock:read");
 
-  const [summary, baseCurrency, products] = await Promise.all([
+  const [summary, products] = await Promise.all([
     canReadStock ? getWarehouseSummary(id) : null,
-    getBaseCurrency(),
     canReceive ? getProductOptions() : Promise.resolve([]),
   ]);
 
@@ -190,7 +189,7 @@ export default async function WarehouseDetailPage({
         }
       />
 
-      {/* Money here is base currency — stock value is a measurement, not a
+      {/* Money here is dollars, the measurement currency — stock value is a measurement, not a
           holding. The old strip summed pieces, kilos and bottles into one
           "total quantity" and averaged cost across unrelated parts; neither
           answered anything. The value was computed and never shown. */}
@@ -198,7 +197,7 @@ export default async function WarehouseDetailPage({
         <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))]">
           <Tile label={ts.value}>
             <div className="text-2xl font-semibold tabular-nums">
-              {formatMoney(summary.totalCost, baseCurrency, locale)}
+              {formatMoney(summary.totalCost, MEASURE_CURRENCY, locale)}
             </div>
             <p className={cn("text-sm", summary.uncosted > 0 ? "text-warning" : "text-muted-foreground")}>
               {summary.uncosted > 0
@@ -315,8 +314,7 @@ async function StockTab({
   canAdjust: boolean;
 }) {
   const listParams = parseListParams(raw, { sortable: [] });
-  // Cost and stock-value columns are base-denominated (Phase 3.5).
-  const baseCurrency = await getBaseCurrency();
+  // Cost and stock-value columns are measured in dollars.
   const [{ rows, total }, warehouses] = await Promise.all([
     getStockLevels({ ...listParams, warehouseId, state: state ?? undefined }),
     getWarehouseOptions(),
@@ -357,7 +355,7 @@ async function StockTab({
         })}
       </div>
       <DataTable
-        columns={stockColumns({ warehouses, baseCurrency, canAdjust })}
+        columns={stockColumns({ warehouses, measureCurrency: MEASURE_CURRENCY, canAdjust })}
         rows={rows}
         total={total}
         page={listParams.page}

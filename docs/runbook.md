@@ -396,6 +396,13 @@ cash with no bank rate difference. They apply on the normal deploy.
 - Rollback: redeploy the previous revision; the columns can stay. Payments
   made by transfer in the meantime keep their stored rate and gap.
 
+**Phase 1d: reports in dollars.** No migration and no backfill. It reads
+columns that 1a and 1b already fill, so it deploys with them. After the
+rehearsal restore, open `/reports/before-after` on staging and check it reads
+sensibly. Before go-live, print it (its print sheet is
+`/reports/before-after/print`) and give it to the client, so they see what the
+switch to dollars changed. Rollback: redeploy the previous revision.
+
 **Rollback (1b):** redeploy the previous revision. The columns can stay. If
 you release 1b again later, the old revision received stock without filling
 `costPriceUsd`, so wipe and refill as above before starting the app.

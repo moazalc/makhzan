@@ -23,7 +23,8 @@ const unknown = "—";
 
 export function salesMarginColumns(
   params: ReportParams<SalesMarginExtra>,
-  baseCurrency: string,
+  /** The measurement currency: every money column is a dollar figure. */
+  currency: string,
 ): Column<SalesMarginRow>[] {
   const isPurchase = params.extra.direction === "purchase";
   const dimension = params.dimension;
@@ -80,11 +81,14 @@ export function salesMarginColumns(
 
   columns.push(
     {
-      id: "revenueBase",
+      id: "revenueUsd",
       header: isPurchase ? header("spend") : header("revenue"),
       align: "end",
-      cell: (row, { locale }) => formatMoney(row.revenueBase, baseCurrency, locale),
-      exportValue: (row) => decimalToNumber(row.revenueBase),
+      // Unknown — every document behind the row has no dollar rate — is a
+      // dash, never a zero.
+      cell: (row, { locale }) =>
+        row.revenueUsd === null ? unknown : formatMoney(row.revenueUsd, currency, locale),
+      exportValue: (row) => decimalToNumber(row.revenueUsd),
       exportFormat: "money",
     },
   );
@@ -94,30 +98,30 @@ export function salesMarginColumns(
   if (!isPurchase) {
     columns.push(
       {
-        id: "cogsBase",
+        id: "cogsUsd",
         header: header("cogs"),
         align: "end",
         cell: (row, { locale }) =>
-          row.cogsBase === null ? unknown : formatMoney(row.cogsBase, baseCurrency, locale),
-        exportValue: (row) => decimalToNumber(row.cogsBase),
+          row.cogsUsd === null ? unknown : formatMoney(row.cogsUsd, currency, locale),
+        exportValue: (row) => decimalToNumber(row.cogsUsd),
         exportFormat: "money",
       },
       {
-        id: "marginBase",
+        id: "marginUsd",
         header: header("margin"),
         align: "end",
         cell: (row, { locale }) =>
-          row.marginBase === null ? unknown : formatMoney(row.marginBase, baseCurrency, locale),
-        exportValue: (row) => decimalToNumber(row.marginBase),
+          row.marginUsd === null ? unknown : formatMoney(row.marginUsd, currency, locale),
+        exportValue: (row) => decimalToNumber(row.marginUsd),
         exportFormat: "money",
       },
       {
-        id: "marginPct",
+        id: "marginPctUsd",
         header: header("marginPct"),
         align: "end",
         cell: (row, { locale }) =>
-          row.marginPct === null ? unknown : `${formatNumber(row.marginPct, locale)}%`,
-        exportValue: (row) => decimalToNumber(row.marginPct),
+          row.marginPctUsd === null ? unknown : `${formatNumber(row.marginPctUsd, locale)}%`,
+        exportValue: (row) => decimalToNumber(row.marginPctUsd),
         exportFormat: "number",
       },
     );

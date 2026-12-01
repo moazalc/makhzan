@@ -8,7 +8,7 @@ import { DataTable } from "@/components/data-table/data-table";
 import { Page, PageHeader } from "@/components/layout/page";
 import { buttonVariants } from "@/components/ui/button";
 import { getWarehouseListFigures, getWarehouses } from "@/modules/warehouses/queries";
-import { getBaseCurrency } from "@/lib/fx";
+import { MEASURE_CURRENCY } from "@/lib/measure";
 import { WAREHOUSE_SORTABLE } from "@/modules/warehouses/service";
 import { warehouseColumns } from "@/modules/warehouses/columns";
 import { warehouseFilters } from "@/modules/warehouses/filters";
@@ -40,14 +40,13 @@ export default async function WarehousesPage({
   const canCreate = can(user, "warehouses:create");
   // Value and reorder counts are stock figures; without `stock:read` the
   // columns stay empty rather than the page refusing.
-  const [figures, baseCurrency] = await Promise.all([
-    can(user, "stock:read") ? getWarehouseListFigures(rows.map((r) => r.id)) : null,
-    getBaseCurrency(),
-  ]);
+  const figures = can(user, "stock:read")
+    ? await getWarehouseListFigures(rows.map((r) => r.id))
+    : null;
   const listRows = rows.map((row) => ({
     ...row,
     figures: figures?.get(row.id) ?? null,
-    baseCurrency,
+    measureCurrency: MEASURE_CURRENCY,
   }));
 
   const locale = await getLocale();

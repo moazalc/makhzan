@@ -33,11 +33,13 @@ export function summarizeInventory(rows: InventoryRow[]): InventoryRow | null {
   if (rows.length === 0) return null;
   // One product without a cost makes the total unknown — never a partial sum.
   const anyUnknown = rows.some((row) => row.valueBase === null);
+  const anyUnknownUsd = rows.some((row) => row.valueUsd === null);
   return {
     id: "__total__",
     label: "",
     quantity: sum(rows.map((r) => r.quantity), 1000),
     valueBase: anyUnknown ? null : sum(rows.map((r) => r.valueBase!), 100),
+    valueUsd: anyUnknownUsd ? null : sum(rows.map((r) => r.valueUsd!), 100),
     daysSinceSale: null,
     products: rows.reduce((acc, row) => acc + row.products, 0),
   };

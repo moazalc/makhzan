@@ -545,3 +545,25 @@ re-run.
 **Why it's still open.** It is a test-ordering problem, not a product bug.
 
 **To close.** Order by a unique column, or give the rows distinct descriptions.
+
+---
+
+
+## Reports in dollars: small leftovers from 1d
+
+**What.**
+
+- The bank rate difference card is not in the export or on the print sheet.
+- Credit-note refund payouts are summed without a sign on that card. None
+  carries a bank rate difference today.
+- The before/after page shows raw currency codes, its months carry the sales
+  report's own label (a bare "2026-05", not a month name), and its "uncosted"
+  note wording is terse.
+
+**How we found it.** Review of books Phase 1d (2026-12-01).
+
+**Why it's still open.** None changes a figure; they are wording and
+completeness.
+
+**To close.** Add the card to the export if the client wants it, and tidy the
+wording.

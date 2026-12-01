@@ -97,6 +97,18 @@ export type ReportMeta = {
    */
   coverage?: { costed: number; uncosted: number };
   /**
+   * Sales only: the same counts for the DINAR margin, where `coverage` counts
+   * the dollar margin the report shows (over measured documents only). Read by
+   * the before/after page, which sets the two measures side by side.
+   */
+  coverageBase?: { costed: number; uncosted: number };
+  /**
+   * Stock only: holdings with no DINAR cost, where `coverage` counts on the
+   * dollar cost the report shows. Read by the before/after page, which sets
+   * the two measures side by side.
+   */
+  uncostedBase?: number;
+  /**
    * A figure that had to be converted at read time to be shown at all, with the
    * rate and date it used. Display-only, never persisted (architecture §21).
    */
@@ -113,6 +125,12 @@ export type ReportMeta = {
    * `dueDate` is nullable and often unset in practice.
    */
   agedFromInvoiceDate?: number;
+  /**
+   * Documents in the window with no dollar rate on file. They count in the
+   * base figures but are left out of every dollar figure — never measured as
+   * zero — and the screen and the print sheet say how many.
+   */
+  unmeasured?: number;
 };
 
 /**
@@ -151,6 +169,12 @@ export type ReportParams<Extra> = {
    * business's figures with a dinar sign on every report at once.
    */
   baseCurrency: string;
+  /**
+   * The currency the business is MEASURED in (`MEASURE_CURRENCY`): what a
+   * report of flows (sales, margin, stock value) is shown in. Holdings stay in
+   * their own currency.
+   */
+  measureCurrency: string;
   period: ResolvedPeriod;
   /** The comparison window, or null. */
   previous: ResolvedPeriod | null;

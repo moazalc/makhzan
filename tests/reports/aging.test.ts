@@ -43,6 +43,7 @@ function params(over: Partial<ReportParams<AgingExtra>> = {}): ReportParams<Agin
   );
   return {
     baseCurrency: "LYD",
+    measureCurrency: "USD",
     period,
     previous: null,
     compare: "none",

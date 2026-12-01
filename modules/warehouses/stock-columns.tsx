@@ -22,13 +22,13 @@ export type WarehousePickOption = { id: string; ref: string; name: string };
 // Decimals, not as floats: `Number(32.98) * Number(10)` is 329.79999999999995,
 // which formatMoney hides but the spreadsheet export would print in full.
 const lineValue = (
-  price: StockLevelRow["product"]["costPriceBase"],
+  price: StockLevelRow["product"]["costPriceUsd"],
   qty: StockLevelRow["quantity"],
 ) => (price == null ? null : price.mul(qty));
 
 export function stockColumns({
   warehouses,
-  baseCurrency,
+  measureCurrency,
   canAdjust,
 }: {
   warehouses: WarehousePickOption[];
@@ -39,12 +39,12 @@ export function stockColumns({
    */
   canAdjust: boolean;
   /**
-   * The books' currency. Cost and stock value are MEASUREMENTS and are always
-   * base (Phase 3.5) — they used to be labelled with `product.currency`, which
+   * The measurement currency (USD). Cost and stock value are MEASUREMENTS and
+   * are always in it (Phase 3.5) — they used to be labelled with `product.currency`, which
    * is the LIST-PRICE currency and had nothing to do with the stored cost.
    * Sell/retail below still use `product.currency`, correctly.
    */
-  baseCurrency: string;
+  measureCurrency: string;
 }): Column<StockLevelRow>[] {
   return [
     {
@@ -108,10 +108,10 @@ export function stockColumns({
       align: "end",
       cell: (row, { locale }) => (
         <span className="whitespace-nowrap tabular-nums">
-          {formatMoney(row.product.costPriceBase, baseCurrency, locale)}
+          {formatMoney(row.product.costPriceUsd, measureCurrency, locale)}
         </span>
       ),
-      exportValue: (row) => decimalToNumber(row.product.costPriceBase),
+      exportValue: (row) => decimalToNumber(row.product.costPriceUsd),
       exportFormat: "money",
     },
     {
@@ -120,10 +120,10 @@ export function stockColumns({
       align: "end",
       cell: (row, { locale }) => (
         <span className="whitespace-nowrap tabular-nums">
-          {formatMoney(lineValue(row.product.costPriceBase, row.quantity), baseCurrency, locale)}
+          {formatMoney(lineValue(row.product.costPriceUsd, row.quantity), measureCurrency, locale)}
         </span>
       ),
-      exportValue: (row) => decimalToNumber(lineValue(row.product.costPriceBase, row.quantity)),
+      exportValue: (row) => decimalToNumber(lineValue(row.product.costPriceUsd, row.quantity)),
       exportFormat: "money",
     },
     {

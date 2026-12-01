@@ -162,35 +162,36 @@ export const CATALOGUE = {
     // The till is one enormous "customer"; in a top-10 chart it drowns everyone.
     inChart: (row) => !row.counter,
     kpis: (params) =>
-      params.extra.direction === "purchase" ? ["revenueBase", "quantity"] : ["revenueBase", "cogsBase", "marginBase"],
+      params.extra.direction === "purchase" ? ["revenueUsd", "quantity"] : ["revenueUsd", "cogsUsd", "marginUsd"],
     kpiNote: (id, totals) =>
-      id === "marginBase" && totals.marginPct !== null ? `${totals.marginPct}%` : null,
-    columns: (params) => salesMarginColumns(params, params.baseCurrency),
+      id === "marginUsd" && totals.marginPctUsd !== null ? `${totals.marginPctUsd}%` : null,
+    columns: (params) => salesMarginColumns(params, params.measureCurrency),
     rowId: (row) => row.id,
     rowLabel: (row) => row.label,
     chartSeries: (params) =>
       params.extra.direction === "purchase"
         ? [
             {
-              id: "revenueBase",
+              id: "revenueUsd",
               label: { en: t.en.salesMargin.columns.spend, ar: t.ar.salesMargin.columns.spend },
-              value: (row: SalesMarginRow) => Number(row.revenueBase),
+              value: (row: SalesMarginRow) => (row.revenueUsd === null ? Number.NaN : Number(row.revenueUsd)),
             },
           ]
         : [
             {
-              id: "revenueBase",
+              id: "revenueUsd",
               label: { en: t.en.salesMargin.columns.revenue, ar: t.ar.salesMargin.columns.revenue },
-              value: (row: SalesMarginRow) => Number(row.revenueBase),
+              // Unknown (no dollar rate) plots as a gap, like a blank margin.
+              value: (row: SalesMarginRow) => (row.revenueUsd === null ? Number.NaN : Number(row.revenueUsd)),
             },
             {
-              id: "marginBase",
+              id: "marginUsd",
               label: { en: t.en.salesMargin.columns.margin, ar: t.ar.salesMargin.columns.margin },
               // A blank margin plots as nothing rather than as zero: a bar at
               // the baseline reads as "we made nothing", which is a different
               // and wrong claim from "we do not know".
               value: (row: SalesMarginRow) =>
-                row.marginBase === null ? Number.NaN : Number(row.marginBase),
+                row.marginUsd === null ? Number.NaN : Number(row.marginUsd),
             },
           ],
     /**
@@ -334,19 +335,19 @@ export const CATALOGUE = {
       lens: z.enum(["value", "dead"]).catch("value").default("value"),
       idleDays: z.coerce.number().int().min(1).max(3650).catch(180).default(180),
     }),
-    columns: (params) => inventoryColumns(params, params.baseCurrency),
+    columns: (params) => inventoryColumns(params, params.measureCurrency),
     rowId: (row) => row.id,
     rowLabel: (row) => row.label,
     searchText: (row) => row.label,
     summarize: summarizeInventory,
     chartSeries: () => [
       {
-        id: "valueBase",
+        id: "valueUsd",
         label: { en: t.en.inventory.columns.value, ar: t.ar.inventory.columns.value },
         value: (row: InventoryRow) =>
           // Unknown value plots as a gap, not a zero-height bar: "nobody has
           // costed this shelf" is not "this shelf is worth nothing".
-          row.valueBase === null ? Number.NaN : Number(row.valueBase),
+          row.valueUsd === null ? Number.NaN : Number(row.valueUsd),
       },
     ],
     drillTo: (row, params) =>

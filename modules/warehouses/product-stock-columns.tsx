@@ -22,8 +22,8 @@ const unitLabel = (unit: string, locale: "en" | "ar") =>
  */
 export type ProductPricing = {
   unit: string;
-  /** Already in base currency — cost is a measurement, and always has been. */
-  costPriceBase: Prisma.Decimal | null;
+  /** Cost is a measurement, always in dollars. Null when no dollar cost is known. */
+  costPriceUsd: Prisma.Decimal | null;
   retailPrice: Prisma.Decimal | null;
   /** "Bulk" in the UI — the wholesale price carrying `bulkMarginPct`. */
   sellPrice: Prisma.Decimal | null;
@@ -56,10 +56,10 @@ const atRate = (price: Prisma.Decimal | null, rate: Prisma.Decimal) =>
   price == null ? null : price.mul(rate);
 
 export function productStockColumns({
-  baseCurrency,
+  measureCurrency,
   pricing,
 }: {
-  baseCurrency: string;
+  measureCurrency: string;
   pricing: ProductPricing;
 }): Column<ProductStockRow>[] {
   const { priceRate, priceCurrency } = pricing;
@@ -108,8 +108,8 @@ export function productStockColumns({
       id: "avgCost",
       header: header("avgCost"),
       align: "end",
-      cell: (_row, { locale }) => money(pricing.costPriceBase, baseCurrency, locale),
-      exportValue: () => decimalToNumber(pricing.costPriceBase),
+      cell: (_row, { locale }) => money(pricing.costPriceUsd, measureCurrency, locale),
+      exportValue: () => decimalToNumber(pricing.costPriceUsd),
       exportFormat: "money",
     },
     {
@@ -117,8 +117,8 @@ export function productStockColumns({
       header: header("totalCost"),
       align: "end",
       cell: (row, { locale }) =>
-        money(costValue(pricing.costPriceBase, row.quantity), baseCurrency, locale),
-      exportValue: (row) => decimalToNumber(costValue(pricing.costPriceBase, row.quantity)),
+        money(costValue(pricing.costPriceUsd, row.quantity), measureCurrency, locale),
+      exportValue: (row) => decimalToNumber(costValue(pricing.costPriceUsd, row.quantity)),
       exportFormat: "money",
     },
     {

@@ -12,6 +12,7 @@ import {
 } from "@/lib/format";
 import { countryName } from "@/lib/countries";
 import { getBaseCurrency, currentRateOrNull } from "@/lib/fx";
+import { MEASURE_CURRENCY } from "@/lib/measure";
 import { getProductById } from "@/modules/products/queries";
 import {
   getProductStock,
@@ -597,7 +598,7 @@ async function InvoicesTab({
 /**
  * Where the stock is and what it is worth, warehouse by warehouse.
  *
- * The cost is the company's one cost (`costPriceBase`) and is already base, so
+ * The cost is the company's one cost, measured in dollars (`costPriceUsd`), so
  * it is never converted. The list prices are the product's own currency and are
  * converted at TODAY's rate — a price is live policy, not a frozen document
  * figure. With no rate on file there is nothing honest to convert with, so the
@@ -651,7 +652,7 @@ async function WarehousesTab({
         />
         <SummaryItem
           label={t.totals.cost}
-          value={formatMoney(valueAt(product.costPriceBase, false), baseCurrency, locale)}
+          value={formatMoney(valueAt(product.costPriceUsd, false), MEASURE_CURRENCY, locale)}
         />
         <SummaryItem
           label={t.totals.retail}
@@ -665,10 +666,10 @@ async function WarehousesTab({
 
       <DataTable
         columns={productStockColumns({
-          baseCurrency,
+          measureCurrency: MEASURE_CURRENCY,
           pricing: {
             unit: product.unit,
-            costPriceBase: product.costPriceBase,
+            costPriceUsd: product.costPriceUsd,
             retailPrice: product.retailPrice,
             sellPrice: product.sellPrice,
             priceRate,

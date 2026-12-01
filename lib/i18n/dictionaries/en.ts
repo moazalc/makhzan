@@ -3717,6 +3717,34 @@ const en = {
       "Profit is calculated on {costed} of {total} lines. {uncosted} have no recorded cost, so their sales count but they are left out of profit.",
     coverageNone:
       "No line in this period has a recorded cost, so no profit can be calculated. A product needs a cost before its sales can show a profit.",
+    // Documents with no dollar rate: in the dinar figures, out of the dollar ones.
+    unmeasured: "{n} document(s) have no dollar rate and are left out of the dollar figures.",
+    // The one-off page that sets the old dinar figures beside the new dollar ones.
+    beforeAfter: {
+      title: "Dollar switch: before and after",
+      description: "The old dinar figures beside the new dollar ones, month by month, for the period you pick.",
+      section: "Switching to dollars",
+      explanation:
+        "Before: profit was counted in dinars, with stock costed in the dinars it was bought with. After: everything is counted in dollars at the cash rate of the day it happened, so a falling dinar no longer looks like profit.",
+      before: "Before",
+      after: "After",
+      month: "Month",
+      sales: "Sales {currency}",
+      margin: "Margin {currency}",
+      marginPct: "Margin %",
+      expenses: "Expenses",
+      expensesTotal: "Recorded expenses",
+      marginLess: "Gross margin less recorded expenses",
+      stock: "Stock today",
+      stockAtCost: "At {currency} cost",
+      stockUsdInLyd: "Dollar value at today's cash rate",
+      cashRate: "Cash rate {rate} (as of {date})",
+      noCashRate: "No cash rate on file on or before today.",
+      coverage:
+        "Sales lines with a cost: {lydCosted} of {lydTotal} in dinars; {usdCosted} of {usdTotal} in dollars (documents with a dollar rate only).",
+      unmeasuredExpenses: "{n} expense(s) have no dollar value and are left out of the dollar figures.",
+      uncosted: "Stock with no cost: {lyd} product(s) in dinars, {usd} in dollars.",
+    },
     aging: {
       title: "Who owes us",
       description:
@@ -3765,7 +3793,7 @@ const en = {
         issued: "Profit shows as soon as the invoice is issued, whether it is paid or not.",
         cost: "Until the goods are delivered, it uses the product's cost on the day the invoice was issued. After delivery, the real cost replaces it.",
         returns: "Returns reduce profit in the month of the return.",
-        dash: "A dash (—) means the products have no cost recorded, so their profit can't be calculated.",
+        dash: "A dash (—) means the products have no cost recorded, or the document has no dollar rate, so their profit can't be calculated.",
       },
       description:
         "What you sold, what those goods cost you, and what is left — by customer, product, brand or month.",
@@ -3807,6 +3835,10 @@ const en = {
       counterSales: "Counter sales",
       counterSalesHint:
         "Every walk-in sale books against one shared customer, so it is shown here rather than competing with named customers in the ranking. It is included in the total.",
+      bankRateDiff: {
+        card: "Bank rate difference",
+        hint: "Extra dinars from transfers at the bank rate. Not part of margin.",
+      },
       expenses: {
         title: "Expenses in this period",
         empty: "No expenses recorded in this period.",

@@ -46,7 +46,8 @@ export function ReportDocument({
   const { report, params, result, org, generatedAt } = printable;
   const t = dict.reports;
   const columns = report.columns(params) as Column<unknown>[];
-  const currency = String(params.extra.currency ?? params.baseCurrency);
+  // A position keeps its own currency; every other report is measured in dollars.
+  const currency = String(params.extra.currency ?? params.measureCurrency);
 
   const stamp = formatDate(generatedAt, { locale, calendar, timeStyle: "short" });
 
@@ -92,6 +93,14 @@ export function ReportDocument({
                 .replace("{uncosted}", String(result.meta.coverage.uncosted))}
         </p>
       )}
+
+      {/* Documents left out of the dollar figures print too, for the same
+          reason the coverage caveat does. */}
+      {result.meta.unmeasured ? (
+        <p className="mt-3 border-s-2 border-neutral-400 ps-2 text-[9pt] text-neutral-700">
+          {t.unmeasured.replace("{n}", String(result.meta.unmeasured))}
+        </p>
+      ) : null}
 
       {result.asides?.map((aside) => (
         <p key={aside.label.en} className="mt-2 text-[9pt] text-neutral-700">

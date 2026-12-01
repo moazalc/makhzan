@@ -23,6 +23,7 @@ const SETTINGS: ReportSettings = {
   timezone: "Africa/Tripoli",
   weekStartDay: 0,
   baseCurrency: "LYD",
+  measureCurrency: "USD",
 };
 const NOW = new Date("2026-09-15T09:00:00.000Z");
 

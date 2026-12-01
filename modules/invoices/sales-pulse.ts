@@ -1,6 +1,7 @@
 import "server-only";
 import { getSettings } from "@/modules/settings/service";
-import { resolvePeriod, type PeriodSettings } from "@/lib/reports/period";
+import { MEASURE_CURRENCY } from "@/lib/measure";
+import { resolvePeriod, type PeriodSettings, type ResolvedPeriod } from "@/lib/reports/period";
 import type { ReportParams } from "@/modules/reports/types";
 import { runSalesMargin, type SalesMarginExtra, type SalesMarginRow } from "./reports";
 
@@ -57,8 +58,11 @@ export function shiftMonth(month: string, delta: number): string {
 }
 
 export type SalesFigures = {
-  /** Base currency, net of tax and credit notes. */
-  revenue: string;
+  /**
+   * Dollars (the measurement currency), net of tax and credit notes. Null when
+   * no document behind it has a dollar rate — unknown, not zero.
+   */
+  revenue: string | null;
   /** Null when any line behind it has no known cost (R3). */
   margin: string | null;
   marginPct: string | null;
@@ -68,7 +72,8 @@ export type SalesFigures = {
 export type TrendPoint = {
   /** "2026-09". */
   month: string;
-  revenue: number;
+  /** Null where no document that month has a dollar rate — a gap, not a zero. */
+  revenue: number | null;
   /** Null where the margin is not known — the chart leaves a gap, not a zero. */
   margin: number | null;
 };
@@ -78,31 +83,30 @@ const EMPTY: SalesFigures = { revenue: "0", margin: "0", marginPct: null, uncost
 const figures = (row: SalesMarginRow | null | undefined): SalesFigures =>
   row
     ? {
-        revenue: row.revenueBase,
-        margin: row.marginBase,
-        marginPct: row.marginPct,
+        revenue: row.revenueUsd,
+        margin: row.marginUsd,
+        marginPct: row.marginPctUsd,
         uncostedLines: row.uncostedLines,
       }
     : EMPTY;
 
 type Settings = Awaited<ReturnType<typeof getSettings>>;
 
-/** A sales-margin run's parameters for one window — what the engine would build from a URL. */
-function windowParams(
-  settings: Settings,
-  now: Date,
-  from: CivilDate,
-  to: CivilDate,
+/**
+ * A sale-or-purchase run's parameters over a resolved period — what the engine
+ * would build from a URL. Exported so every page that reads `runSalesMargin`
+ * outside the report screen (the dashboard, the party page, the before/after
+ * page) asks it the same question the same way.
+ */
+export function salesMarginParams(
+  settings: Pick<Settings, "baseCurrency">,
+  period: ResolvedPeriod,
   { byMonth, direction }: { byMonth: boolean; direction: SalesMarginExtra["direction"] },
 ): ReportParams<SalesMarginExtra> {
-  const periodSettings: PeriodSettings = {
-    fiscalYearStartMonth: settings.fiscalYearStartMonth,
-    timezone: settings.timezone,
-    weekStartDay: settings.weekStartDay,
-  };
   return {
     baseCurrency: settings.baseCurrency,
-    period: resolvePeriod({ period: "custom", from, to }, periodSettings, now),
+    measureCurrency: MEASURE_CURRENCY,
+    period,
     previous: null,
     compare: "none",
     // The label is never rendered; only the key reaches the query.
@@ -114,6 +118,26 @@ function windowParams(
     search: new URLSearchParams(),
     q: "",
   };
+}
+
+/** A sales-margin run's parameters for one window of civil dates. */
+function windowParams(
+  settings: Settings,
+  now: Date,
+  from: CivilDate,
+  to: CivilDate,
+  options: { byMonth: boolean; direction: SalesMarginExtra["direction"] },
+): ReportParams<SalesMarginExtra> {
+  const periodSettings: PeriodSettings = {
+    fiscalYearStartMonth: settings.fiscalYearStartMonth,
+    timezone: settings.timezone,
+    weekStartDay: settings.weekStartDay,
+  };
+  return salesMarginParams(
+    settings,
+    resolvePeriod({ period: "custom", from, to }, periodSettings, now),
+    options,
+  );
 }
 
 /**
@@ -130,8 +154,8 @@ function monthlyTrend(rows: SalesMarginRow[], firstMonth: string): TrendPoint[] 
     const row = byMonth.get(month);
     return {
       month,
-      revenue: row ? Number(row.revenueBase) : 0,
-      margin: row ? (row.marginBase === null ? null : Number(row.marginBase)) : 0,
+      revenue: row ? (row.revenueUsd === null ? null : Number(row.revenueUsd)) : 0,
+      margin: row ? (row.marginUsd === null ? null : Number(row.marginUsd)) : 0,
     };
   });
 }
@@ -163,7 +187,7 @@ export async function getSalesPulse(now: Date = new Date()) {
   ]);
 
   return {
-    currency: settings.baseCurrency,
+    currency: MEASURE_CURRENCY,
     month: figures(trendRun.rows.find((row) => row.id === thisMonth)),
     previous: figures(previousRun.totals),
     comparison,
@@ -196,14 +220,17 @@ export async function getPartyHistory(
   // The window always contains the whole of the current calendar year: it
   // starts eleven months back, which is never later than January.
   const year = thisMonth.slice(0, 4);
+  // Over the months that are measured in dollars. A year with sales but none
+  // measurable is unknown, not zero.
   const thisYear = run.rows.filter((row) => row.id.startsWith(`${year}-`));
-  const yearRevenue = thisYear.reduce((sum, row) => sum + Number(row.revenueBase), 0);
-  const yearDocuments = thisYear.reduce((sum, row) => sum + row.documents, 0);
+  const measured = thisYear.filter((row) => row.revenueUsd !== null);
+  const yearRevenue = measured.reduce((sum, row) => sum + Number(row.revenueUsd), 0);
+  const yearDocuments = measured.reduce((sum, row) => sum + row.documents, 0);
 
   return {
-    currency: settings.baseCurrency,
+    currency: MEASURE_CURRENCY,
     trend: monthlyTrend(run.rows, firstMonth),
-    thisYear: yearRevenue,
+    thisYear: thisYear.length > 0 && measured.length === 0 ? null : yearRevenue,
     averageDocument: yearDocuments > 0 ? yearRevenue / yearDocuments : null,
   };
 }

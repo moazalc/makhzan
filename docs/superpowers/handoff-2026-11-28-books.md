@@ -3,19 +3,30 @@
 Read this first, then the master spec:
 `docs/superpowers/specs/2026-11-17-books-usd-double-entry-design.md`.
 
-## Where things stand (updated 2026-11-30)
+## Where things stand (updated 2026-12-01)
 
 - **Phase 0, 1a, 1b:** merged into `master` and pushed (`origin/master` = `8719072`).
   **Not deployed.** Release gate: rehearse the 1a + 1b backfills on a fresh production dump
   (runbook §3.1), one window with the app stopped. Do not deploy without the user saying so.
 - **Phase 1c (selling with two rates):** built, every task reviewed, final whole-branch review and
-  its fix wave re-reviewed clean. Branch `feat/books-phase-1c-selling` is **pushed, not merged into
-  `master`, not deployed**. Full suite green: 2,319 passed (179 files); `tsc` and `pnpm build` clean.
-  Details under "Next steps" below.
-- **Phase 1d, Phases 2–4:** no plans written yet. **1d is next** (see "Next steps").
+  its fix wave re-reviewed clean. **Merged into `master` locally on 2026-12-01** (merge `40f4fec`,
+  with the rate-tie test fix `2d6df8b`). **Local `master` is not pushed: `origin/master` is still
+  `8719072`.** Not deployed. Details under "Next steps" below.
+- **Phase 1d (reports in dollars):** built on `feat/books-phase-1d-reports` (plan
+  `docs/superpowers/plans/2026-12-01-books-phase-1d-usd-reports.md`): sales and margin, expense
+  summary and stock value in USD, the bank rate difference card, and the before/after page. Tasks
+  1-5 reviewed. The expense payment rate column was already done in 1a. No migration, no backfill.
+  Whole-branch review done (approved with fixes); its fixes are applied on the branch. Full suite
+  green: 2,370 passed, 6 skipped (182 files); `tsc` and `pnpm build` clean. Not merged, not
+  deployed. How it works: `docs/how-it-works/money.md` "Reports in dollars". Release step:
+  runbook §3.1.
+- **Phases 2–4:** no plans written yet.
 
-Starting on another machine: `git fetch && git checkout feat/books-phase-1c-selling`, copy `.env`
-and `.env.test` by hand, `pnpm install`, then `pnpm test` (it migrates `makhzan_test`).
+Starting on another machine: `git fetch && git checkout feat/books-phase-1d-reports` (it is built on
+local `master`, which includes the 1c merge `40f4fec`), copy `.env` and `.env.test` by hand,
+`pnpm install`, then `pnpm test` (it migrates `makhzan_test`). Note: the 1c merge exists only in the
+original PC's local `master` until someone pushes it; `origin/master` is still `8719072`, so on a
+new machine check out the 1d branch (if pushed) or push local `master` first.
 
 ## New decisions (2026-11-28, from the user)
 
@@ -63,8 +74,9 @@ Settled later the same day:
      every task reviewed, final review clean, suite green. Not merged, not deployed. Release gate:
      rehearse 1a + 1b backfills on a fresh production dump (runbook §3.1), one window with the app stopped.
    - 1c: **Built** on `feat/books-phase-1c-selling` (plan `docs/superpowers/plans/2026-11-29-books-phase-1c-selling.md`),
-     every task reviewed, final review + fix wave clean. **Pushed, not merged, not deployed.**
-     Full suite green: 2,319 passed.
+     every task reviewed, final review + fix wave clean. **Merged into `master` locally (`40f4fec`),
+     not pushed (`origin/master` is still `8719072`), not deployed.** Full suite green at merge:
+     2,319 passed.
      Two migrations (`20261129100000_payment_rate_type`, `20261129110000_counter_rate_type`), no backfill;
      after release enter today's USD bank rate, since transfers are refused until then (runbook §3.1).
      Built: bank rates and the daily prompt, payment method (Cash/Transfer) with the rate read from
@@ -100,10 +112,11 @@ Settled later the same day:
        (submit is blocked); a USD-listed product with no USD cost links the dinar cost box to a USD
        price in the product form; a cash-rate correction moves a counter sale's gap but not its
        credit note's (in `docs/gaps.md`).
-     To finish 1c: the user decides on merging into `master`; release with 1a + 1b per runbook §3.1.
-   - 1d (**next**): expense payment rate column; reports in USD with a before/after report.
-     Write the plan, get the user's approval, then build (same method as 1b/1c: a builder and a
-     reviewer per task, a whole-branch review at the end).
+     1c is merged into `master` locally (`40f4fec`), not pushed: `origin/master` is still `8719072`.
+     To finish 1c: the user decides on pushing `master`; release with 1a + 1b per runbook §3.1.
+   - 1d: **Built** on `feat/books-phase-1d-reports`: reports in USD with a before/after report.
+     (The expense payment rate column was already done in 1a.) Whole-branch review done and its
+     fixes applied; the user decides on merging. Leftovers: `docs/gaps.md`.
 4. Then Phases 2–4 as in the spec.
 
 ## Things that live only on the original PC (not in git)

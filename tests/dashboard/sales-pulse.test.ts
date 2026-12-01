@@ -59,8 +59,9 @@ describe("getSalesPulse", () => {
 
     const pulse = await getSalesPulse(on("2026-05-20"));
 
-    expect(Number(pulse.month.revenue)).toBe(1000);
-    expect(Number(pulse.previous.revenue)).toBe(500);
+    // In dollars, at the seeded rate of 5.
+    expect(Number(pulse.month.revenue)).toBe(200);
+    expect(Number(pulse.previous.revenue)).toBe(100);
   });
 
   it("returns a chronological trend with empty months filled and leading ones trimmed", async () => {
@@ -75,7 +76,30 @@ describe("getSalesPulse", () => {
       "2026-04",
       "2026-05",
     ]);
-    expect(pulse.trend.map((p) => p.revenue)).toEqual([300, 0, 0, 1000]);
+    expect(pulse.trend.map((p) => p.revenue)).toEqual([60, 0, 0, 200]);
+  });
+
+  it("the dashboard tiles read dollars", async () => {
+    await prisma.exchangeRate.create({
+      data: { currency: "USD", effectiveFrom: on("2020-01-01"), rateToBase: "10" },
+    });
+    await sell(1000, "2026-05-10");
+
+    const pulse = await getSalesPulse(on("2026-05-20"));
+
+    expect(pulse.currency).toBe("USD");
+    expect(pulse.month.revenue).toBe("100");
+  });
+
+  it("a month with no dollar rate reads unknown, not zero", async () => {
+    await sell(1000, "2026-05-10");
+    await prisma.invoice.updateMany({ data: { usdRate: null } });
+
+    const pulse = await getSalesPulse(on("2026-05-20"));
+
+    expect(pulse.month.revenue).toBeNull();
+    expect(pulse.month.margin).toBeNull();
+    expect(pulse.trend.at(-1)).toMatchObject({ month: "2026-05", revenue: null, margin: null });
   });
 
   it("is refused without the sales report permission", async () => {

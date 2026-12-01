@@ -259,7 +259,7 @@ export function HistoryCard({
   locale: Locale;
   t: T["overview"];
 }) {
-  const money = (v: number) => formatMoney(v, history.currency, locale);
+  const money = (v: number | null) => formatMoney(v, history.currency, locale);
   const stats = [
     { label: t.thisYear, value: money(history.thisYear) },
     {
