@@ -60,6 +60,7 @@ const FUNCTIONS = [
   "listCostCategoryOptions",
   "listCreditNoteRefunds",
   "listCustomerOptions",
+  "listDailyBankRate",
   "listDailyRates",
   "listInvoices",
   "listLandedCostVendorOptions",

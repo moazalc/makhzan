@@ -3,8 +3,8 @@ import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
-import { rateOn } from "@/lib/fx";
-import { plusUsd, toUsd } from "@/lib/measure";
+import { bankRateForDay, getBaseCurrency, rateOn } from "@/lib/fx";
+import { MEASURE_CURRENCY, counterBankRateDiffUsd, plusUsd, toUsd } from "@/lib/measure";
 import { invoiceRemaining, settledStatus } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
@@ -19,8 +19,10 @@ import type {
   DiscountInput,
 } from "../schema";
 import { createReturn } from "./returns";
+import { priceAtRate } from "../price-at-rate";
 import {
   InvoiceError,
+  assertShownBankRate,
   ZERO,
   baseTotals,
   dec,
@@ -543,20 +545,63 @@ export async function sellAtCounter(input: CounterSaleInput) {
   const user = await getCurrentUser();
   const userId = user?.id ?? null;
 
-  const walkIn = await ensureWalkInParty();
   const date = input.date ? new Date(input.date) : new Date();
   const { exchangeRate, ...rateLinks } = await documentRates(
     input.currency as Currency,
     date,
     input.exchangeRate,
   );
+  // The USD rate the clerk priced the parts at (Phase 1c, Decision 7). Cash:
+  // the document's own cash USD rate — the same one it is measured at, null
+  // when none is on file. A transfer: the bank rate (مصرف) entered on the
+  // sale's business day, or the sale is refused. Resolved before anything is
+  // written (the walk-in party included), so a refusal leaves no trace.
+  const priceRateType = input.rateType;
+  let priceRate = rateLinks.usdRate;
+  // Which lines were priced FROM A USD LIST PRICE AT THE BANK RATE — the only
+  // ones whose share of the total carries a bank rate difference. Decided here,
+  // from the product as it stands: listed in USD, and the line's price is its
+  // retail or bulk price × the bank rate, rounded exactly as the screen rounds
+  // (`priceAtRate`). An LYD-listed part or a price typed by hand costs the same
+  // dinars by cash or transfer, so it carries none. The screen's say is not taken.
+  const bankPriced = new Set<number>();
+  if (priceRateType === "BANK") {
+    // A transfer only re-prices dollar parts into dinars: a counter document in
+    // any other currency has nothing for the bank rate to do (Decision 7).
+    if (input.currency !== (await getBaseCurrency())) throw new InvoiceError("COUNTER_MUST_BE_LYD");
+    priceRate = await bankRateForDay(prisma, date);
+    if (!priceRate) throw new InvoiceError("NO_BANK_RATE_TODAY");
+    // The screen priced the parts at the bank rate it showed. If the server
+    // would now use another (a new rate entered mid-sale), the dinar prices on
+    // the screen are stale: refuse rather than book them at a rate they were
+    // not struck at. Compared as numbers — "7.5" and "7.500000" are one rate.
+    await assertShownBankRate(input.shownRate, priceRate, date);
+    const bankRate = priceRate.toString();
+    const productIds = [...new Set(input.lines.flatMap((l) => (l.productId ? [l.productId] : [])))];
+    const products = await prisma.product.findMany({
+      where: { id: { in: productIds } },
+      select: { id: true, currency: true, retailPrice: true, sellPrice: true },
+    });
+    const productOf = new Map(products.map((p) => [p.id, p]));
+    input.lines.forEach((l, i) => {
+      const p = l.productId ? productOf.get(l.productId) : undefined;
+      if (!p || p.currency !== MEASURE_CURRENCY) return;
+      const listed = [p.retailPrice, p.sellPrice].flatMap((price) => {
+        const converted = price ? priceAtRate(price.toString(), bankRate) : null;
+        return converted === null ? [] : [dec(converted)];
+      });
+      if (listed.some((price) => price.equals(dec(l.unitPrice)))) bankPriced.add(i);
+    });
+  }
+
+  const walkIn = await ensureWalkInParty();
 
   return prisma.$transaction(async (tx) => {
     // --- the document -------------------------------------------------------
     const docDiscountPct = dec(input.discountPct);
     let subtotal = ZERO;
     let taxTotal = ZERO;
-    const lines = input.lines.map((l) => {
+    const lines = input.lines.map((l, i) => {
       const amt = lineAmounts(
         dec(l.quantity),
         dec(l.unitPrice),
@@ -574,9 +619,11 @@ export async function sellAtCounter(input: CounterSaleInput) {
         discountPct: dec(l.discountPct),
         taxRate: dec(l.taxRate),
         ...amt,
+        bankPriced: bankPriced.has(i),
       };
     });
     const total = money(subtotal.plus(taxTotal));
+    const totals = baseTotals(money(subtotal), money(taxTotal), exchangeRate, rateLinks.usdRate);
 
     const draft = await tx.invoice.create({
       data: {
@@ -596,7 +643,15 @@ export async function sellAtCounter(input: CounterSaleInput) {
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total,
-        ...baseTotals(money(subtotal), money(taxTotal), exchangeRate, rateLinks.usdRate),
+        ...totals,
+        // The gap lives HERE, on the invoice — its LYD→LYD payment carries no
+        // rate type and no bank rate difference of its own.
+        priceRateType,
+        priceRate,
+        bankRateDiffUsd:
+          priceRateType === "BANK"
+            ? counterBankRateDiffUsd({ lines, exchangeRate, usdRate: rateLinks.usdRate, priceRate })
+            : null,
         note: input.note ?? null,
         userId,
         lines: { create: lines },
@@ -656,6 +711,7 @@ export async function sellAtCounter(input: CounterSaleInput) {
           allocations: [{ invoiceId: draft.id, amount: total.toString() }],
         },
         userId,
+        { counter: true },
       );
     }
 
@@ -717,6 +773,14 @@ async function registerPaymentTx(
   tx: Prisma.TransactionClient,
   input: PaymentInput,
   userId: string | null,
+  /**
+   * `counter`: the rate is derived from the sale itself, so no method is asked.
+   * The counter screen only sells LYD into an LYD drawer, where no method
+   * applies anyway; this still matters for a USD counter sale paid into a dinar
+   * drawer, which the service keeps allowing (Decision 9) — its cash-or-transfer
+   * choice is the sale's `priceRateType`, not a second one on the payment.
+   */
+  options: { counter?: boolean } = {},
 ) {
   const account = await tx.bankAccount.findUnique({
     where: { id: input.accountId },
@@ -729,6 +793,9 @@ async function registerPaymentTx(
     allocations: input.allocations,
     accountCurrency: account.currency,
     suppliedRate: input.rate,
+    rateType: input.rateType,
+    shownRate: input.shownRate,
+    askMethod: !options.counter,
     on: valueDate ?? new Date(),
   });
 
@@ -785,6 +852,8 @@ async function registerPaymentTx(
       usdRate: cashTxn.usdRate,
       invoiceUsdRate: invoice.usdRate,
       direction: "SALE",
+      rateType: fx.rateType,
+      cashInvoiceToAccount: fx.cashInvoiceToAccount,
     });
 
     await tx.paymentAllocation.create({
@@ -798,6 +867,8 @@ async function registerPaymentTx(
         usdRate: cashTxn.usdRate,
         amountUsd: settled.amountUsd,
         fxGainLossUsd: settled.fxGainLossUsd,
+        rateType: fx.rateType,
+        bankRateDiffUsd: settled.bankRateDiffUsd,
       },
     });
 

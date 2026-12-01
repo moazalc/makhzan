@@ -190,9 +190,39 @@ function measureSql(): string {
   );
 
   // The USD gain or loss: what the payment was worth less what the obligation
-  // was booked at, both in dollars, signed like fxGainLossBase.
+  // was booked at, both in dollars, signed like fxGainLossBase — less the bank
+  // rate difference a transfer books on its own (null before 1c, read as 0).
   const booked = `ROUND(ROUND(t."amount" * i."exchangeRate", 2) / i."usdRate", 2)`;
-  const fx = `(CASE WHEN i."direction" = 'SALE' THEN 1 ELSE -1 END) * (t."amountUsd" - ${booked})`;
+  const fx = `(CASE WHEN i."direction" = 'SALE' THEN 1 ELSE -1 END) * (t."amountUsd" - ${booked}) - COALESCE(t."bankRateDiffUsd", 0)`;
+  parts.push(
+    `SELECT ${failure("PaymentAllocation", "bankRateDiffUsd", `t."bankRateDiffUsd"`, "NULL")}
+     FROM "PaymentAllocation" t
+     WHERE t."bankRateDiffUsd" IS NOT NULL AND t."rateType" IS DISTINCT FROM 'BANK'`,
+  );
+  // The bank rate difference itself (Decision 8), replayed from the stored
+  // allocation rather than trusted: a transfer of a USD debt into a base
+  // account brought in `amountBase` dinars at the bank rate; at the cash rate
+  // the same dollars were worth round(amount × usdRate, 2) — the allocation's
+  // usdRate IS the cash rate, inherited from its cash row, which read the
+  // same table row `paymentFx` measured against. The gap, in USD at that rate:
+  //   round((amountBase − round(amount × usdRate, 2)) ÷ usdRate, 2)
+  // Checked on its own so a gap moved together with fxGainLossUsd (which the
+  // FX check subtracts it from) is still caught. A measured transfer with no
+  // gap at all is caught too.
+  const baseCurrency = `COALESCE((SELECT s."baseCurrency"::text FROM "AppSettings" s LIMIT 1), 'LYD')`;
+  const bankGap = `ROUND((t."amountBase" - ROUND(t."amount" * t."usdRate", 2)) / t."usdRate", 2)`;
+  parts.push(
+    `SELECT ${failure("PaymentAllocation", "bankRateDiffUsd", `t."bankRateDiffUsd"`, bankGap)}
+     FROM "PaymentAllocation" t
+     JOIN "AccountTransaction" c ON c."id" = t."cashTxnId"
+     JOIN "BankAccount" b ON b."id" = c."accountId"
+     WHERE t."rateType" = 'BANK' AND t."usdRate" IS NOT NULL AND t."bankRateDiffUsd" IS NOT NULL
+       AND b."currency"::text = ${baseCurrency}
+       AND t."bankRateDiffUsd" IS DISTINCT FROM ${bankGap}`,
+    `SELECT ${failure("PaymentAllocation", "bankRateDiffUsd", `t."bankRateDiffUsd"`, bankGap)}
+     FROM "PaymentAllocation" t
+     WHERE t."rateType" = 'BANK' AND t."usdRate" IS NOT NULL AND t."bankRateDiffUsd" IS NULL`,
+  );
   parts.push(
     `SELECT ${failure("PaymentAllocation", "fxGainLossUsd", `t."fxGainLossUsd"`, fx)}
      FROM "PaymentAllocation" t JOIN "Invoice" i ON i."id" = t."invoiceId"
@@ -212,6 +242,21 @@ function measureSql(): string {
      WHERE ${measuredInvoice} AND t."totalUsd" IS DISTINCT FROM t."subtotalUsd" + t."taxTotalUsd"`,
     `SELECT ${failure("Invoice", "paidAmountUsd", `t."paidAmountUsd"`, paid)} FROM "Invoice" t
      WHERE ${measuredInvoice} AND t."paidAmountUsd" IS DISTINCT FROM ${paid}`,
+  );
+
+  // A counter sale priced at the bank rate (Phase 1c, Decision 7): the part of
+  // its USD value that came from the bank rate, over the lines priced from a USD
+  // list price at that rate (`bankPriced`) — `counterBankRateDiffUsd` in
+  // lib/measure.ts, replayed from the stored lines. NULL when no line is
+  // bank-priced (SUM over no rows), and on everything not priced at BANK.
+  const bankBase = `(SELECT ROUND(SUM(l."lineSubtotal") * t."exchangeRate", 2) + ROUND(SUM(l."lineTax") * t."exchangeRate", 2)
+    FROM "InvoiceLine" l WHERE l."invoiceId" = t."id" AND l."bankPriced")`;
+  const counterGap = `(ROUND(${bankBase} / t."usdRate", 2) - ROUND(${bankBase} / t."priceRate", 2))`;
+  parts.push(
+    `SELECT ${failure("Invoice", "bankRateDiffUsd", `t."bankRateDiffUsd"`, counterGap)} FROM "Invoice" t
+     WHERE t."priceRateType" = 'BANK' AND t."bankRateDiffUsd" IS DISTINCT FROM ${counterGap}`,
+    `SELECT ${failure("Invoice", "bankRateDiffUsd", `t."bankRateDiffUsd"`, "NULL")} FROM "Invoice" t
+     WHERE t."priceRateType" IS DISTINCT FROM 'BANK' AND t."bankRateDiffUsd" IS NOT NULL`,
   );
 
   // A settlement's USD difference is the sum of its two legs' position effects.

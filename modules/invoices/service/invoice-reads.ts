@@ -1,9 +1,11 @@
 import "server-only";
-import { Prisma, type Currency } from "@/lib/generated/prisma/client";
+import { Prisma, type Currency, type RateType } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
+import { getBaseCurrency } from "@/lib/fx";
+import { MEASURE_CURRENCY } from "@/lib/measure";
 import { getSettings } from "@/modules/settings/service";
 import type { ReturnMoneyStatus } from "../credit-note-status";
 import {
@@ -503,6 +505,16 @@ export async function getInvoiceForPrint(id: string) {
       include: {
         lines: true,
         delivery: { select: { ref: true, deliveredAt: true } },
+        // The rate each dinar payment was computed at (Decision 11).
+        allocations: {
+          select: {
+            amount: true,
+            exchangeRate: true,
+            rateType: true,
+            cashTxn: { select: { exchangeRate: true, account: { select: { currency: true } } } },
+          },
+          orderBy: { createdAt: "asc" },
+        },
         customer: {
           select: {
             code: true,
@@ -528,9 +540,11 @@ export async function getInvoiceForPrint(id: string) {
     invoice.lines.map((l) => l.productId).filter((v): v is string => Boolean(v)),
     [],
   );
+  const { allocations, ...rest } = invoice;
   return {
     invoice: {
-      ...invoice,
+      ...rest,
+      dinarPayments: dinarPayments(invoice.currency, await getBaseCurrency(), allocations),
       lines: invoice.lines.map((l) => {
         const product = l.productId ? labels.product.get(l.productId) : undefined;
         return { ...l, productRef: product?.ref ?? null, ...productMarkings(product) };
@@ -538,4 +552,48 @@ export async function getInvoiceForPrint(id: string) {
     },
     org,
   };
+}
+
+export type DinarPayment = {
+  /** What actually moved, in the account's currency. */
+  amount: string;
+  currency: Currency;
+  rateType: RateType | null;
+  /** Invoice currency → account currency: the rate the dinars were computed at. */
+  rate: string;
+};
+
+/**
+ * The payments of a USD invoice whose cash moved in dinars — base currency
+ * (Phase 1c, Decision 11): the only payments that were struck at a cash or a
+ * bank (مصرف) rate. Each carries the one rate it used: the allocation stores
+ * invoice→base, the cash movement account→base, so their quotient is
+ * invoice→account. Anything else is left out — a payment in the invoice's own
+ * currency has no such rate, and any other pair (an LYD invoice paid from a
+ * dollar account) was paid at a typed rate that is neither "Cash" nor "Bank".
+ * A dinar payment with no rate type predates 1c and reads as Cash.
+ */
+export function dinarPayments(
+  invoiceCurrency: Currency,
+  baseCurrency: Currency,
+  allocations: {
+    amount: Prisma.Decimal;
+    exchangeRate: Prisma.Decimal;
+    rateType: RateType | null;
+    cashTxn: { exchangeRate: Prisma.Decimal; account: { currency: Currency } } | null;
+  }[],
+): DinarPayment[] {
+  const out: DinarPayment[] = [];
+  for (const a of allocations) {
+    if (invoiceCurrency !== MEASURE_CURRENCY) continue;
+    if (!a.cashTxn || a.cashTxn.account.currency !== baseCurrency) continue;
+    const rate = a.exchangeRate.dividedBy(a.cashTxn.exchangeRate);
+    out.push({
+      amount: a.amount.times(rate).toFixed(2),
+      currency: a.cashTxn.account.currency,
+      rateType: a.rateType,
+      rate: rate.toString(),
+    });
+  }
+  return out;
 }

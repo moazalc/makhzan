@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
@@ -31,6 +31,7 @@ export function ExchangeRateForm({
 }) {
   const dict = useDict();
   const t = dict.money.rates;
+  const [currency, setCurrency] = useState<Currency>(currencies[0]);
   const [state, formAction, pending] = useActionState<MoneyFormState, FormData>(action, {});
 
   const err = (field: string) => {
@@ -46,16 +47,20 @@ export function ExchangeRateForm({
 
   return (
     <form action={formAction} className="space-y-4" key={state.ok ? "saved" : "editing"}>
-      {formError && (
-        <ErrorBanner>{formError}</ErrorBanner>
-      )}
+      {formError && <ErrorBanner>{formError}</ErrorBanner>}
       {state.ok && (
         <p className="rounded-md border bg-muted px-3 py-2 text-sm text-success">{t.saved}</p>
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field id="currency" label={t.fields.currency} error={err("currency")}>
-          <Select id="currency" name="currency" defaultValue={currencies[0]} required>
+          <Select
+            id="currency"
+            name="currency"
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as Currency)}
+            required
+          >
             {CURRENCIES.filter((c) => currencies.includes(c.code)).map((c) => (
               <option key={c.code} value={c.code}>
                 {c.code}
@@ -64,13 +69,31 @@ export function ExchangeRateForm({
           </Select>
         </Field>
 
+        {/* Only the dollar has a bank rate; any other currency submits CASH. */}
+        {currency === "USD" ? (
+          <Field id="type" label={t.fields.type} hint={t.typeHint} error={err("type")}>
+            <Select id="type" name="type" defaultValue="CASH">
+              <option value="CASH">{t.typeCash}</option>
+              <option value="BANK">{t.typeBank}</option>
+            </Select>
+          </Field>
+        ) : (
+          <input type="hidden" name="type" value="CASH" />
+        )}
+
         <Field
           id="effectiveFrom"
           label={t.fields.effectiveFrom}
           hint={t.dateHint}
           error={err("effectiveFrom")}
         >
-          <Input id="effectiveFrom" name="effectiveFrom" type="date" defaultValue={today} required />
+          <Input
+            id="effectiveFrom"
+            name="effectiveFrom"
+            type="date"
+            defaultValue={today}
+            required
+          />
         </Field>
 
         <Field

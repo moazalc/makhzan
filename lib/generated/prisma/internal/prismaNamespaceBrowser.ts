@@ -589,6 +589,9 @@ export const InvoiceScalarFieldEnum = {
   totalUsd: 'totalUsd',
   paidAmountUsd: 'paidAmountUsd',
   refundedAmountUsd: 'refundedAmountUsd',
+  priceRateType: 'priceRateType',
+  priceRate: 'priceRate',
+  bankRateDiffUsd: 'bankRateDiffUsd',
   refundedAmount: 'refundedAmount',
   creditOpened: 'creditOpened',
   lateDiscount: 'lateDiscount',
@@ -621,7 +624,8 @@ export const InvoiceLineScalarFieldEnum = {
   lineTax: 'lineTax',
   lineTotal: 'lineTotal',
   expectedUnitCostBase: 'expectedUnitCostBase',
-  expectedUnitCostUsd: 'expectedUnitCostUsd'
+  expectedUnitCostUsd: 'expectedUnitCostUsd',
+  bankPriced: 'bankPriced'
 } as const
 
 export type InvoiceLineScalarFieldEnum = (typeof InvoiceLineScalarFieldEnum)[keyof typeof InvoiceLineScalarFieldEnum]
@@ -721,6 +725,8 @@ export const PaymentAllocationScalarFieldEnum = {
   usdRate: 'usdRate',
   amountUsd: 'amountUsd',
   fxGainLossUsd: 'fxGainLossUsd',
+  rateType: 'rateType',
+  bankRateDiffUsd: 'bankRateDiffUsd',
   createdAt: 'createdAt'
 } as const
 

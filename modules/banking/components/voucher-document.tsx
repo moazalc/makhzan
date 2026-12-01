@@ -2,6 +2,7 @@ import { DocumentSheet, type DocumentOrg } from "@/components/document/document-
 import { DocumentFooter } from "@/components/document/document-footer";
 import { formatDate, formatMoney } from "@/lib/format";
 import { amountInWords } from "@/lib/number-to-words";
+import { rateLabel } from "@/modules/money/rate-label";
 import { orgName } from "@/lib/org-name";
 import type { Locale } from "@/lib/i18n/config";
 import type { Calendar } from "@/lib/calendar/config";
@@ -234,6 +235,12 @@ export function VoucherDocument({
             {t.padFx
               .replace("{amount}", money(voucher.base.amount, voucher.base.currency))
               .replace("{rate}", voucher.base.rate)}
+          </p>
+        )}
+
+        {voucher.rate && (
+          <p className="pad-fx">
+            {t.padRate.replace("{rate}", rateLabel(voucher.rate.type, voucher.rate.value, dict))}
           </p>
         )}
 

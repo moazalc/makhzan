@@ -120,6 +120,7 @@ describe("counter sale", () => {
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
         currency: "LYD",
+        rateType: "CASH",
         discountPct: "0",
         lines: [
           {
@@ -163,6 +164,7 @@ describe("counter sale", () => {
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
         currency: "LYD",
+        rateType: "CASH",
         discountPct: "0",
         lines: [
           {
@@ -199,6 +201,7 @@ describe("counter sale", () => {
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
         currency: "LYD",
+        rateType: "CASH",
         discountPct: "0",
         walkInName: "أحمد",
         walkInPhone: "0912345678",
@@ -233,6 +236,7 @@ describe("counter sale", () => {
           warehouseId: setup.warehouseId,
           accountId: setup.accountId,
           currency: "LYD",
+          rateType: "CASH",
           discountPct: "0",
           lines: [
             {
@@ -265,6 +269,7 @@ describe("counter sale", () => {
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
         currency: "LYD",
+        rateType: "CASH",
         discountPct: "0",
         lines: [
           {
@@ -296,6 +301,7 @@ describe("counter sale", () => {
         warehouseId: setup.warehouseId,
         accountId: setup.accountId, // a LYD account
         currency: "USD",
+        rateType: "CASH",
         exchangeRate: "5",
         discountPct: "0",
         lines: [
@@ -342,6 +348,7 @@ describe("counter sale", () => {
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
         currency: "LYD",
+        rateType: "CASH",
         discountPct: "0",
         walkInName: "أحمد",
         walkInPhone: "091-234 5678",
@@ -375,6 +382,7 @@ describe("counter sale", () => {
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
         currency: "LYD",
+        rateType: "CASH",
         discountPct: "0",
         walkInName: "سالم",
         walkInPhone: "٠٩١٢٣٤٥٦٧٨",
@@ -419,6 +427,7 @@ describe("counter sale", () => {
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
         currency: "LYD",
+        rateType: "CASH",
         discountPct: "0",
         lines: [
           {
@@ -457,6 +466,7 @@ describe("counter sale", () => {
         warehouseId: setup.warehouseId,
         accountId: setup.accountId,
         currency: "LYD",
+        rateType: "CASH",
         discountPct: "0",
         lines: [
           {

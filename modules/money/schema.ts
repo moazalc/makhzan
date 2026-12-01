@@ -26,6 +26,8 @@ export const exchangeRateInputSchema = z.object({
   // missed day from its start.
   effectiveFrom: isoDate.optional(),
   rateToBase: rate,
+  // Cash is the street rate; bank (مصرف) is the transfer rate, USD only.
+  type: z.enum(["CASH", "BANK"]).default("CASH"),
   note: z
     .string()
     .trim()
@@ -33,7 +35,8 @@ export const exchangeRateInputSchema = z.object({
     .optional(),
 });
 
-export type ExchangeRateInput = z.infer<typeof exchangeRateInputSchema>;
+// z.input: `type` is optional for callers (defaults to CASH).
+export type ExchangeRateInput = z.input<typeof exchangeRateInputSchema>;
 
 // A correction says why. "Typo" is enough — but a number that replaces another
 // one in the books without a word would be the one thing nobody can explain
@@ -53,6 +56,22 @@ export function exchangeRateFormToRaw(formData: FormData) {
     currency: str("currency"),
     effectiveFrom: str("effectiveFrom") || undefined,
     rateToBase: str("rateToBase"),
+    type: str("type") || "CASH",
     note: str("note"),
   };
 }
+
+// The daily prompt: a cash and a bank dollar rate, either of which may be left
+// blank when it is already entered today — but not both.
+const optionalRate = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" ? undefined : v))
+  .pipe(rate.optional());
+
+export const dailyRatesSchema = z
+  .object({ cash: optionalRate.optional(), bank: optionalRate.optional() })
+  .refine((v) => v.cash !== undefined || v.bank !== undefined, {
+    message: "REQUIRED",
+    path: ["_form"],
+  });

@@ -245,6 +245,17 @@ model Invoice {
   paidAmountUsd     Decimal? @default(0) @db.Decimal(16, 2)
   refundedAmountUsd Decimal? @default(0) @db.Decimal(16, 2)
 
+  // Counter sales (Phase 1c, Decision 7): which USD rate the clerk converted
+  // the listed prices at — CASH, or BANK (مصرف) for a transfer — and that rate.
+  // `usdRate` above stays the cash rate, so measurement never reads a bank rate.
+  // `bankRateDiffUsd` is the part of `totalUsd` that came from the bank rate:
+  // totalUsd − round(totalBase ÷ priceRate, 2). Null unless BANK. A credit note
+  // copies the type and rate and works out its own difference from its totals.
+  // All null before 1c and on every other document (read as cash).
+  priceRateType   RateType?
+  priceRate       Decimal?  @db.Decimal(18, 6)
+  bankRateDiffUsd Decimal?  @db.Decimal(18, 2)
+
   // Credit notes only: cash actually handed back to the customer against this
   // note (money OUT, REFUND_OUT). A validated credit note against a fully-paid
   // invoice leaves the customer in credit; refunding pays that credit down. Caps
@@ -334,6 +345,12 @@ model InvoiceLine {
   expectedUnitCostBase Decimal? @db.Decimal(18, 6)
   /// The same expected cost in USD (Phase 1b); null = unknown.
   expectedUnitCostUsd Decimal? @db.Decimal(18, 6)
+
+  /// Counter sales only (Phase 1c): this line's price is the product's USD list
+  /// price converted at the bank rate (مصرف), so its share of the total carries
+  /// a bank rate difference. Decided by the server, never the client; a credit
+  /// note's line inherits it from the line it credits. False everywhere else.
+  bankPriced Boolean @default(false)
 
   @@index([invoiceId])
   @@index([productId])
@@ -554,6 +571,15 @@ model PaymentAllocation {
   usdRate       Decimal? @db.Decimal(18, 6)
   amountUsd     Decimal? @db.Decimal(16, 2)
   fxGainLossUsd Decimal? @db.Decimal(16, 2)
+
+  // How a USD debt paid in dinars was paid (Phase 1c): CASH at today's cash
+  // rate, BANK (a transfer) at today's bank rate. Null when no method applies,
+  // and on every payment before 1c (read as cash).
+  rateType RateType?
+  // The part of the USD gain that came from the bank rate rather than the
+  // dollar moving: the dinars received above the cash-rate value, in USD at
+  // `usdRate`. Already taken out of fxGainLossUsd/fxGainLossBase. Null unless BANK.
+  bankRateDiffUsd Decimal? @db.Decimal(18, 2)
 
   createdAt DateTime @default(now())
 

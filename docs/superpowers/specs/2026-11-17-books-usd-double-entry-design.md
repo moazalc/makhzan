@@ -71,6 +71,17 @@ itself buys dollars.
   7.00, bank 7.50, a $1,000 debt paid by transfer brings 7,500 LYD = $1,071.43,
   so $71.43 is bank rate difference. Counter sales paid by transfer work the
   same way. Every payment stores the gap in USD so Phase 2 can post it.
+- **The daily prompt (1c).** The first page of the day asks users with
+  `settings:manage` for today's USD cash and bank rates. It can be closed but
+  returns on every page until both are entered; others see nothing. A
+  transfer payment is refused when no bank rate was entered today (business
+  timezone); cash keeps the latest cash rate.
+- **The counter gap on the invoice (1c).** A counter sale stays an LYD
+  document. It stores the rate type and rate its prices were converted at
+  (`priceRateType`, `priceRate`) and its own gap,
+  `bankRateDiffUsd = totalUsd - round(totalBase / priceRate, 2)`; `usdRate`
+  stays the cash rate. It is counted at its USD price and the extra dinars go
+  to bank rate difference, not to sales.
 - **Lookups.** The "rate in force" lookup (`documentRates` and the backfill)
   reads cash rates only. Only the selling and payment screens read the bank
   rate, and only when the customer pays by transfer.

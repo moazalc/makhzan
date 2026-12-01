@@ -131,6 +131,7 @@ describe("createReturn", () => {
       warehouseId: setup.warehouseId,
       accountId: setup.accountId,
       currency: "LYD",
+      rateType: "CASH",
       discountPct: "0",
       lines: [
         {

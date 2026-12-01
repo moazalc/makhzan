@@ -450,3 +450,98 @@ nothing reads the column yet.
 
 **To close.** Give import movements a source, or have the import fill
 `unitCostUsd` the way the UI path does, and teach the replay the same rule.
+
+---
+
+## A USD sale paid in dinars by transfer can only be refunded in dollars
+
+**What.** A USD invoice paid in dinars by transfer is settled at the bank rate,
+and its payment books a bank rate difference (`bankRateDiffUsd`, books Phase
+1c). A refund of it is a credit note in USD, and a credit note can only be
+refunded from an account in its own currency (`postRefund` refuses anything
+else with `CURRENCY_MISMATCH`), at the note's frozen rate with no typed rate.
+So the customer who paid dinars can only be given dollars back, and the
+payment's `bankRateDiffUsd` is never reversed: the books keep a bank rate
+difference on dinars that, in effect, went back out as dollars.
+
+**How we found it.** Planning books Phase 1c (2026-11-29); mechanism corrected
+in the Phase 1c final review.
+
+**Why it's still open.** Refunds of paid USD sale invoices are rare, and the
+user chose to keep 1c to payments and the counter.
+
+**To close.** Allow a USD credit note to be refunded from a base-currency
+account by the method the customer originally paid (cash or transfer), at that
+method's rate, and reverse the original payment's bank rate difference in
+proportion to what is refunded.
+
+---
+
+## A corrected bank rate does not restate past payments
+
+**What.** Correcting a bank rate (Settings › Exchange rates) only affects later
+lookups. Payments and counter sales already settled at the wrong rate keep
+it, with their `bankRateDiffUsd`. Unlike a cash-rate correction, the
+correction screen does not list them.
+
+**How we found it.** Planning books Phase 1c (2026-11-29).
+
+**Why it's still open.** Payments are never edited here (Rule 9); the cure is a
+reversing entry, and nothing needs it yet.
+
+**To close.** List the payments that used a corrected bank rate, and offer a
+reversal and re-entry.
+
+---
+
+## A backdated bank payment mixes two day boundaries, and forms preview today's rates
+
+**What.** A transfer payment dated an earlier day takes that business day's
+latest bank rate (capped at now), but its cash rate is read at the end of the
+UTC day of the date, so the two rates can come from different moments of the
+day. Separately, the payment and counter forms preview today's rates even when
+the date is backdated; the server's figure is the one stored. (The screens
+send the bank rate they showed, and a transfer dated today is refused with
+`BANK_RATE_CHANGED` if it changed; a backdated one is deliberately not
+compared, since the screen showed today's rate, not that day's.)
+
+**How we found it.** Review of books Phase 1c, Task 3 (2026-11-29).
+
+**Why it's still open.** Backdated transfers are rare and the difference is a
+few minutes of a day's rates. The stored figures are consistent, only the
+preview differs.
+
+**To close.** Read both rates through one day window, and have the forms ask
+the server for the rates of the chosen date.
+
+---
+
+
+## A cash-rate correction moves a counter sale's gap but not its credit note's
+
+**What.** Correcting a cash rate recomputes the bank rate difference of the
+counter sales that used it (`Invoice.bankRateDiffUsd`), but not that of their
+credit notes. After the correction, a sale and its full refund no longer cancel
+exactly.
+
+**How we found it.** Review of books Phase 1c, Task 4 (2026-11-29).
+
+**Why it's still open.** It needs a cash-rate correction on a day that also had
+a refunded counter sale paid by transfer.
+
+**To close.** Recompute the credit notes' gaps in the same correction.
+
+---
+
+
+## The credit-notes test "fills only the gaps" is flaky
+
+**What.** The test orders its rows by `description`, which is not unique, so
+the order can differ between runs. It failed once during 1c and passed on a
+re-run.
+
+**How we found it.** Task 3 of books Phase 1c (2026-11-29).
+
+**Why it's still open.** It is a test-ordering problem, not a product bug.
+
+**To close.** Order by a unique column, or give the rows distinct descriptions.

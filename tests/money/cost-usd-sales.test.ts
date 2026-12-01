@@ -74,6 +74,7 @@ describe("the sale side freezes the USD cost", () => {
       warehouseId: setup.warehouseId,
       accountId: setup.accountId,
       currency: "LYD",
+      rateType: "CASH",
       discountPct: "0",
       lines: [
         { productId: setup.productId, description: "Part", quantity: "2", unitPrice: "200", discountPct: "0", taxRate: "0" },

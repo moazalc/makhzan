@@ -50,9 +50,9 @@ import { rowChange, type TierChange } from "../reprice-changes";
 // fat-fingered exchange rate on a purchase and a wrong price at the counter.
 // ---------------------------------------------------------------------------
 
-/** Mirrors priceFromMargin(): cost x (1 + pct/100), rounded to a whole unit. */
+/** Mirrors priceFromMargin() in USD: cost x (1 + pct/100), rounded to the cent. */
 function priceFromMargin(cost: number, marginPct: number): string {
-  return String(Math.round(cost * (1 + marginPct / 100)));
+  return String(Math.round(cost * (1 + marginPct / 100) * 100) / 100);
 }
 
 /** Mirrors marginFromPrice(), to the three decimals the column holds. */
@@ -75,6 +75,9 @@ type Draft = {
   retailPrice: string;
 };
 
+/** Prices and costs on this screen are USD (Phase 1c, Decision 10). */
+const PRICING_CURRENCY = "USD";
+
 type Tier = "bulk" | "retail";
 const MARGIN_KEY = { bulk: "bulkMargin", retail: "retailMargin" } as const;
 const PRICE_KEY = { bulk: "bulkPrice", retail: "retailPrice" } as const;
@@ -85,8 +88,8 @@ const PRICE_KEY = { bulk: "bulkPrice", retail: "retailPrice" } as const;
  * change, and the current figure is one line below the box.
  */
 function seed(row: RepriceRow): Draft {
-  const cost = Number(row.costPriceBase);
-  const priced = row.costPriceBase != null && Number.isFinite(cost) && cost > 0;
+  const cost = Number(row.costPriceUsd);
+  const priced = row.costPriceUsd != null && Number.isFinite(cost) && cost > 0;
   const price = (margin: string) => {
     const m = num(margin);
     return priced && m != null ? priceFromMargin(cost, m) : "";
@@ -176,8 +179,8 @@ export function RepriceTable({
   );
 
   const costOf = (row: RepriceRow) => {
-    const c = Number(row.costPriceBase);
-    return row.costPriceBase != null && Number.isFinite(c) && c > 0 ? c : null;
+    const c = Number(row.costPriceUsd);
+    return row.costPriceUsd != null && Number.isFinite(c) && c > 0 ? c : null;
   };
 
   /** Edit a margin → the price follows. */
@@ -243,11 +246,15 @@ export function RepriceTable({
   });
 
   const fill = (s: string, row: RepriceRow) =>
-    s.replaceAll("{currency}", row.currency).replaceAll("{base}", baseCurrency);
+    s.replaceAll("{currency}", row.currency);
   const skipLabel = (row: RepriceRow, reason: SkipReason) => fill(t.skip[reason], row);
   const count = (n: number) => formatNumber(n, locale, { maximumFractionDigits: 0 });
 
-  const money = (v: string | null) => (v == null ? "—" : formatMoney(v, baseCurrency, locale));
+  // Costs and suggested prices are USD. A product's CURRENT price is in its own
+  // list currency (LYD until it is first repriced), so it is formatted per row.
+  const usd = (v: string | null) => (v == null ? "—" : formatMoney(v, PRICING_CURRENCY, locale));
+  const own = (row: RepriceRow) => (v: string | null) =>
+    v == null ? "—" : formatMoney(v, row.currency, locale);
   const brand = (row: RepriceRow) =>
     (locale === "en" ? (row.manufacturerEn ?? row.manufacturer) : row.manufacturer) ?? null;
 
@@ -342,18 +349,18 @@ export function RepriceTable({
                     <ColHeader label={t.columns.purchasePrice} currency={purchaseCurrency} />
                   </th>
                   <th className={cn(TH, "text-end")}>
-                    <ColHeader label={t.columns.landedCost} currency={baseCurrency} />
+                    <ColHeader label={t.columns.landedCost} currency={PRICING_CURRENCY} />
                   </th>
                 </>
               )}
               <th className={cn(TH, "text-end")}>
-                <ColHeader label={t.columns.averageCost} currency={baseCurrency} />
+                <ColHeader label={t.columns.averageCost} currency={PRICING_CURRENCY} />
               </th>
               <th className={cn(TH, "text-end")}>
-                <ColHeader label={t.columns.bulk} currency={`${t.columns.margin} → ${baseCurrency}`} />
+                <ColHeader label={t.columns.bulk} currency={`${t.columns.margin} → ${PRICING_CURRENCY}`} />
               </th>
               <th className={cn(TH, "text-end")}>
-                <ColHeader label={t.columns.retail} currency={`${t.columns.margin} → ${baseCurrency}`} />
+                <ColHeader label={t.columns.retail} currency={`${t.columns.margin} → ${PRICING_CURRENCY}`} />
               </th>
             </tr>
           </thead>
@@ -421,12 +428,12 @@ export function RepriceTable({
                             )}
                       </td>
                       <td className={cn(TD, "text-end tabular-nums text-muted-foreground")}>
-                        {money(row.landedUnitCost)}
+                        {usd(row.purchaseUnitCostUsd)}
                       </td>
                     </>
                   )}
 
-                  <td className={cn(TD, "text-end tabular-nums")}>{money(row.costPriceBase)}</td>
+                  <td className={cn(TD, "text-end tabular-nums")}>{usd(row.costPriceUsd)}</td>
 
                   {(["bulk", "retail"] as const).map((tier) => (
                     <td key={tier} className={cn(TD, "text-end")}>
@@ -434,13 +441,17 @@ export function RepriceTable({
                         margin={d[MARGIN_KEY[tier]]}
                         price={d[PRICE_KEY[tier]]}
                         current={tier === "bulk" ? row.sellPrice : row.retailPrice}
-                        cost={cost}
+                        // "What today's price earns" is only meaningful when the
+                        // price is in the cost's currency.
+                        cost={row.currency === PRICING_CURRENCY ? cost : null}
                         change={change[tier]}
+                        // LYD today, USD after Apply: no arrow between currencies.
+                        showDirection={!change.crossCurrency}
                         disabled={disabled}
                         usingDefault={tier === "bulk" ? row.usingDefaultBulk : row.usingDefaultRetail}
                         onMargin={(v) => setMargin(row, tier, v)}
                         onPrice={(v) => setPrice(row, tier, v)}
-                        money={money}
+                        money={own(row)}
                         locale={locale}
                       />
                     </td>
@@ -535,6 +546,7 @@ function TierCell({
   current,
   cost,
   change,
+  showDirection,
   disabled,
   usingDefault,
   onMargin,
@@ -547,6 +559,7 @@ function TierCell({
   current: string | null;
   cost: number | null;
   change: TierChange;
+  showDirection: boolean;
   disabled: boolean;
   usingDefault: boolean;
   onMargin: (v: string) => void;
@@ -595,6 +608,7 @@ function TierCell({
           </span>
         )}
         {moved &&
+          showDirection &&
           (up ? (
             <ArrowUp className="size-3.5 text-success" aria-label={t.upLabel} />
           ) : (
@@ -693,14 +707,14 @@ function ExportMenu({
         ? [
             t.columns.quantity,
             `${t.columns.purchasePrice} (${purchaseCurrency})`,
-            `${t.columns.landedCost} (${baseCurrency})`,
+            `${t.columns.landedCost} (${PRICING_CURRENCY})`,
           ]
         : []),
-      `${t.columns.averageCost} (${baseCurrency})`,
+      `${t.columns.averageCost} (${PRICING_CURRENCY})`,
       `${t.columns.margin} · ${t.columns.bulk}`,
       `${t.columns.margin} · ${t.columns.retail}`,
-      `${t.columns.bulkPrice} (${baseCurrency})`,
-      `${t.columns.retailPrice} (${baseCurrency})`,
+      `${t.columns.bulkPrice} (${PRICING_CURRENCY})`,
+      `${t.columns.retailPrice} (${PRICING_CURRENCY})`,
     ];
     const body = rows.map((row) => {
       const d = draft[row.productId] ?? seed(row);
@@ -711,9 +725,9 @@ function ExportMenu({
         row.oemNumber ?? "",
         row.manufacturer ?? "",
         ...(showShipmentCosts
-          ? [row.receivedQuantity ?? "", row.purchaseUnitPrice ?? "", row.landedUnitCost ?? ""]
+          ? [row.receivedQuantity ?? "", row.purchaseUnitPrice ?? "", row.purchaseUnitCostUsd ?? ""]
           : []),
-        row.costPriceBase ?? "",
+        row.costPriceUsd ?? "",
         d.bulkMargin,
         d.retailMargin,
         d.bulkPrice,

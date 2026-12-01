@@ -52,6 +52,7 @@ describe("invoice list — new filters and totals", () => {
       warehouseId: s.warehouseId,
       accountId: other.id,
       currency: "LYD",
+      rateType: "CASH",
       discountPct: "0",
       lines: [
         { productId: s.productId, description: "Part", quantity: "1", unitPrice: "30", discountPct: "0", taxRate: "0" },

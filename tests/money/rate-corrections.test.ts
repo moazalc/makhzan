@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
 import { dec } from "../helpers/fixtures";
 import { makeValidatedInvoice, setupSale } from "../helpers/invoice-flow";
 import { rateMoment, rateOn } from "@/lib/fx";
+import { businessIsoDay } from "@/lib/reports/period";
 import {
   confirmOrder,
   createCreditNote,
@@ -82,12 +83,36 @@ describe("several rates in one day", () => {
   });
 
   it("records a second rate on the same day instead of refusing it", async () => {
-    const day = new Date().toISOString().slice(0, 10);
+    // Today in the business timezone — what the form's date picker sends.
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Tripoli" }).format(new Date());
     await recordExchangeRate({ currency: "USD", effectiveFrom: day, rateToBase: "9" });
     await recordExchangeRate({ currency: "USD", effectiveFrom: day, rateToBase: "9.2" });
 
     expect(await prisma.exchangeRate.count({ where: { currency: "USD" } })).toBe(2);
     expect((await rateOn("USD", new Date())).equals(dec("9.2"))).toBe(true);
+  });
+
+  describe("just after midnight in Tripoli", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("the form's default day is the Tripoli day", () => {
+      expect(businessIsoDay(new Date("2026-11-29T23:00:00.000Z"), "Africa/Tripoli")).toBe("2026-11-30");
+      expect(businessIsoDay(new Date("2026-11-29T21:00:00.000Z"), "Africa/Tripoli")).toBe("2026-11-29");
+    });
+
+    it("yesterday's local date is backfilled, not taken as today", async () => {
+      // 01:00 on 30 Nov in Tripoli is still 29 Nov in UTC.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-29T23:00:00.000Z"));
+
+      const yesterday = await recordExchangeRate({ currency: "USD", effectiveFrom: "2026-11-29", rateToBase: "9" });
+      expect(yesterday.effectiveFrom.toISOString()).toBe("2026-11-29T00:00:00.000Z");
+
+      const today = await recordExchangeRate({ currency: "USD", effectiveFrom: "2026-11-30", rateToBase: "9.1" });
+      expect(today.effectiveFrom.toISOString()).toBe("2026-11-29T23:00:00.000Z");
+    });
   });
 
   it("backfills a missed earlier day from that day's start", async () => {

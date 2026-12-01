@@ -1,6 +1,11 @@
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { getCustomerOptions, getAllPaymentAccounts } from "@/modules/invoices/queries";
+import {
+  getCustomerOptions,
+  getAllPaymentAccounts,
+  getDailyRates,
+  getDailyBankRate,
+} from "@/modules/invoices/queries";
 import { BulkPaymentForm } from "@/modules/invoices/components/bulk-payment-form";
 import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
@@ -16,10 +21,13 @@ export default async function NewCustomerPaymentPage({
   await guardPage("invoices:read", "invoices:update");
   // Preselected when arriving from a party's page (`?party=`).
   const { party } = await searchParams;
-  const [parties, accounts, user] = await Promise.all([
+  const [parties, accounts, user, dailyRates, dailyBankRate] = await Promise.all([
     getCustomerOptions(),
     getAllPaymentAccounts(),
     getCurrentUser(),
+    // A USD debt paid in dinars shows the amount at today's cash or bank rate.
+    getDailyRates(),
+    getDailyBankRate(),
   ]);
 
   const locale = await getLocale();
@@ -38,6 +46,8 @@ export default async function NewCustomerPaymentPage({
         parties={parties}
         accounts={accounts}
         canDiscount={can(user, "invoices:discount")}
+        dailyRates={dailyRates}
+        dailyBankRate={dailyBankRate}
         initialPartyId={typeof party === "string" ? party : undefined}
       />
     </Page>

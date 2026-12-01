@@ -9,6 +9,7 @@ import {
   type Currency,
   type EmployeeStatus,
   type PayslipStatus,
+  type RateType,
 } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
@@ -2385,6 +2386,11 @@ export type PrintableVoucher = {
   base: { amount: string; rate: string; currency: Currency } | null;
   /** What this cash settled, one line each. Empty is legitimate. */
   settles: { id: string; kind: "INVOICE" | "LANDED_COST" | "CREDIT"; ref: string; amount: string }[];
+  /**
+   * The rate a USD invoice's dinars were computed at, when the payment had a
+   * method (Phase 1c, Decision 11). Null otherwise — never both rates.
+   */
+  rate?: { type: RateType; value: string } | null;
 };
 
 export async function getVoucherForPrint(id: string) {
@@ -2400,6 +2406,8 @@ export async function getVoucherForPrint(id: string) {
             id: true,
             amount: true,
             invoiceId: true,
+            exchangeRate: true,
+            rateType: true,
             invoice: { select: { ref: true, number: true } },
           },
         },
@@ -2444,6 +2452,9 @@ export async function getVoucherForPrint(id: string) {
     ...txn.invoiceAllocations.map((a) => `INVOICE:${a.invoiceId}`),
     ...txn.landedCostPayments.map((p) => `LANDED_COST:${p.landedCostId}`),
   ]);
+
+  // invoice→base ÷ account→base = invoice→account, the rate the cash was figured at.
+  const withMethod = txn.invoiceAllocations.find((a) => a.rateType !== null);
 
   const voucher: PrintableVoucher = {
     id: txn.id,
@@ -2494,6 +2505,9 @@ export async function getVoucherForPrint(id: string) {
           amount: c.amountDelta.abs().toString(),
         })),
     ],
+    rate: withMethod?.rateType
+      ? { type: withMethod.rateType, value: withMethod.exchangeRate.dividedBy(txn.exchangeRate).toString() }
+      : null,
   };
   return { voucher, org };
 }

@@ -33,6 +33,8 @@ import {
   PaymentPaperworkFields,
   usePaymentPaperwork,
 } from "@/modules/banking/components/payment-paperwork";
+import { defaultPaymentRateType, paymentRatesNeedMethod } from "../payment-defaults";
+import { PaymentMethodField, type PaymentRateType } from "./payment-method-field";
 
 export type PartyOption = { id: string; code: string; name: string };
 export type AccountOption = {
@@ -41,6 +43,8 @@ export type AccountOption = {
   name: string;
   currency: string;
   color: string | null;
+  /** CASH / CURRENT / SAVINGS — picks cash or transfer by default (Phase 1c). */
+  type?: string;
 };
 
 // ONE cash movement spread over several open invoices. The service has always
@@ -57,6 +61,8 @@ export function BulkPaymentForm({
   accounts,
   initialPartyId,
   canDiscount = false,
+  dailyRates = {},
+  dailyBankRate = null,
 }: {
   direction: "SALE" | "PURCHASE";
   parties: PartyOption[];
@@ -65,6 +71,10 @@ export function BulkPaymentForm({
   initialPartyId?: string;
   /** May let an invoice's unpaid rest off as a late discount (`invoices:discount`). Sales only. */
   canDiscount?: boolean;
+  /** Today's cash rate per currency — what a USD debt paid in dinars shows cash at. */
+  dailyRates?: Record<string, string | null>;
+  /** Today's USD bank rate (مصرف), or null when none is entered today. */
+  dailyBankRate?: string | null;
 }) {
   const { dict, locale, calendar } = useI18n();
   const t = dict.invoices.bulkPayment;
@@ -81,6 +91,7 @@ export function BulkPaymentForm({
   // single-invoice payment dialog.
   const [discounts, setDiscounts] = useState<Record<string, boolean>>({});
   const [accountId, setAccountId] = useState("");
+  const [rateType, setRateType] = useState<PaymentRateType>("CASH");
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
   const [loading, startLoading] = useTransition();
@@ -138,7 +149,25 @@ export function BulkPaymentForm({
   const currencies = new Set(allocated.map((i) => i.currency));
   const mixed = currencies.size > 1;
   const currency = currencies.size === 1 ? [...currencies][0] : undefined;
-  const eligible = currency ? accounts.filter((a) => a.currency === currency) : accounts;
+  // A customer's USD debt is also payable in dinars, cash or transfer (Phase 1c);
+  // every other pair stays same-currency on this screen.
+  const eligible = currency
+    ? accounts.filter(
+        (a) => a.currency === currency || (!isPurchase && paymentRatesNeedMethod(currency, a.currency)),
+      )
+    : accounts;
+  const accountCurrency = accounts.find((a) => a.id === accountId)?.currency;
+  const needsMethod =
+    !isPurchase && !!currency && !!accountCurrency && paymentRatesNeedMethod(currency, accountCurrency);
+  // The cash rate for the pair, from the two currencies' rates against base.
+  const cashRate = (() => {
+    if (!currency || !accountCurrency) return null;
+    const from = dailyRates[currency];
+    const to = dailyRates[accountCurrency];
+    if (!from || !to || Number(to) === 0) return null;
+    return String(Number(from) / Number(to));
+  })();
+  const bankBlocked = needsMethod && rateType === "BANK" && !dailyBankRate;
   // What the total is labelled in: the allocated invoices' currency, or — before
   // anything is allocated — the one currency every open invoice shares. Never a
   // hardcoded LYD: an all-USD vendor read "LYD 0.00" here. Null when mixed.
@@ -154,7 +183,14 @@ export function BulkPaymentForm({
     canDiscount && !isPurchase && num(amounts[i.id]) > 0 && restFor(i) > 0;
   const anyOver = invoices.some(overFor);
   const canSubmit =
-    !!partyId && allocated.length > 0 && !anyOver && !mixed && !!accountId && !pending && !paperwork.uploading;
+    !!partyId &&
+    allocated.length > 0 &&
+    !anyOver &&
+    !mixed &&
+    !!accountId &&
+    !bankBlocked &&
+    !pending &&
+    !paperwork.uploading;
 
   const payAll = () =>
     setAmounts(Object.fromEntries(invoices.map((i) => [i.id, i.remaining])));
@@ -177,6 +213,11 @@ export function BulkPaymentForm({
       JSON.stringify({
         customerId: partyId,
         accountId,
+        // Cash or transfer, only where it applies; the server reads the rate.
+        rateType: needsMethod ? rateType : undefined,
+        // The bank rate this screen showed; the server refuses a transfer
+        // (BANK_RATE_CHANGED) if a newer one was entered since.
+        shownRate: needsMethod && rateType === "BANK" ? dailyBankRate : undefined,
         date,
         note,
         allocations: allocated.map((i) => ({
@@ -186,7 +227,7 @@ export function BulkPaymentForm({
         })),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- offerDiscount reads only these
-    [partyId, accountId, date, note, allocated, amounts, discounts, canDiscount, isPurchase],
+    [partyId, accountId, needsMethod, rateType, dailyBankRate, date, note, allocated, amounts, discounts, canDiscount, isPurchase],
   );
 
 
@@ -314,7 +355,10 @@ export function BulkPaymentForm({
               <Select
                 id="bp-account"
                 value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
+                onChange={(e) => {
+                  setAccountId(e.target.value);
+                  setRateType(defaultPaymentRateType(accounts.find((a) => a.id === e.target.value)?.type));
+                }}
                 disabled={mixed}
               >
                 <option value="">—</option>
@@ -332,6 +376,20 @@ export function BulkPaymentForm({
                     : t.accountHintSale}
               </p>
             </div>
+
+            {needsMethod && accountCurrency && (
+              <div className="sm:col-span-2">
+                <PaymentMethodField
+                  id="bp-method"
+                  value={rateType}
+                  onValueChange={setRateType}
+                  amount={total}
+                  accountCurrency={accountCurrency}
+                  cashRate={cashRate}
+                  bankRate={dailyBankRate}
+                />
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="bp-date">{t.date}</Label>

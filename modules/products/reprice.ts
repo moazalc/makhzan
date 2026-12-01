@@ -3,7 +3,6 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { command } from "@/lib/command";
 import { enforce } from "@/lib/rbac/enforce";
-import { getBaseCurrency } from "@/lib/fx";
 import { getSettings } from "@/modules/settings/service";
 import { receivableOf } from "@/modules/invoices/service";
 import { decimalToString } from "@/lib/format";
@@ -32,7 +31,7 @@ import {
 // ---------------------------------------------------------------------------
 
 /** Why a product cannot be repriced — surfaced instead of silently skipped. */
-export type SkipReason = "NO_COST" | "FOREIGN_CURRENCY" | "LOCKED";
+export type SkipReason = "NO_COST" | "LOCKED";
 
 export type RepriceRow = {
   productId: string;
@@ -45,8 +44,8 @@ export type RepriceRow = {
   manufacturer: string | null;
   manufacturerEn: string | null;
   currency: string;
-  /** Moving weighted-average cost, base currency. Null when never purchased. */
-  costPriceBase: string | null;
+  /** Moving weighted-average cost in USD. Null when never purchased. */
+  costPriceUsd: string | null;
 /** How many units of this product the shipment actually delivered. */
   receivedQuantity: string | null;
   /**
@@ -63,21 +62,20 @@ export type RepriceRow = {
   /** The currency `purchaseUnitPrice` is in — the order's, not the books'. */
   purchaseCurrency: string | null;
   /**
-   * What one unit of this shipment ended up costing, ALL IN, in base currency:
-   * the vendor's price converted, plus its share of freight and customs. This
-   * is `receiptLine.unitCost` as stored — the exact figure that went into the
-   * weighted average and onto every stock movement.
+   * What one unit of this shipment ended up costing, ALL IN, in USD: the
+   * vendor's price plus its share of freight and customs. This is
+   * `receiptLine.unitCostUsd` as stored — the figure that went into the
+   * weighted average. Null when the receipt predates USD costs.
    *
-   * Not the uplift on its own. Shown beside `purchaseUnitPrice`, the pair reads
-   * as the sentence the buyer actually thinks in: "I paid $23 a unit, and by
-   * the time it was on the shelf it had cost me 265 dinars."
+   * Shown beside `purchaseUnitPrice`, the pair reads as the sentence the buyer
+   * thinks in: "I paid $23 a unit, and by the time it was on the shelf it had
+   * cost me $25.40."
    *
-   * It differs from `costPriceBase` whenever the product has been bought
-   * before: this is what THIS container cost, that is the blend of every
-   * container to date. On a first purchase they coincide.
+   * It differs from `costPriceUsd` whenever the product has been bought
+   * before: this is what THIS container cost, that is the blend to date.
    */
-  landedUnitCost: string | null;
-  /** Live prices, in the product's currency. */
+  purchaseUnitCostUsd: string | null;
+  /** Live prices, in the product's own currency (USD once repriced). */
   sellPrice: string | null;
   retailPrice: string | null;
   /** The policy in force — the product's own, else the app default. */
@@ -103,7 +101,7 @@ const productSelect = {
   oemNumber: true,
   manufacturer: { select: { name: true, nameEn: true } },
   currency: true,
-  costPriceBase: true,
+  costPriceUsd: true,
   sellPrice: true,
   retailPrice: true,
   bulkMarginPct: true,
@@ -119,14 +117,13 @@ type ShipmentCost = {
   /** The vendor's net unit price, in the ORDER's currency. */
   purchaseUnitPrice: Prisma.Decimal;
   purchaseCurrency: string;
-  /** All-in cost of a unit on this shipment, base currency. */
-  landedUnitCost: Prisma.Decimal;
+  /** All-in cost of a unit on this shipment, USD. Null = unknown (old receipt). */
+  purchaseUnitCostUsd: Prisma.Decimal | null;
 };
 
 function toRow(
   p: ProductRow,
   defaults: MarginPolicy,
-  baseCurrency: string,
   shipment: ShipmentCost | null,
 ): RepriceRow {
   // The policy a row OPENS with, in order of what it actually tells you:
@@ -141,25 +138,26 @@ function toRow(
   // to reprice every part down to cost — and pressing Apply while changing
   // nothing would have rewritten the whole price list. Reviewing without
   // editing must be a no-op, and this is what makes it one.
+  //
+  // Only a USD-listed product has a price comparable with the USD cost. An
+  // LYD-listed one has a dinar price: dividing it by a dollar cost would imply
+  // a margin of several hundred percent, so it falls through to the default.
+  const inUsd = p.currency === "USD";
   const implied: MarginPolicy = {
-    bulkMarginPct: marginFromPrice(p.costPriceBase, p.sellPrice) ?? defaults.bulkMarginPct,
-    retailMarginPct: marginFromPrice(p.costPriceBase, p.retailPrice) ?? defaults.retailMarginPct,
+    bulkMarginPct: (inUsd ? marginFromPrice(p.costPriceUsd, p.sellPrice) : null) ?? defaults.bulkMarginPct,
+    retailMarginPct:
+      (inUsd ? marginFromPrice(p.costPriceUsd, p.retailPrice) : null) ?? defaults.retailMarginPct,
   };
   const policy = effectivePolicy(p, implied);
   // Locked is checked BEFORE repriceability so a market-priced part reads as a
   // deliberate exception rather than as a data problem.
   const skip: SkipReason | null = p.priceLocked
     ? "LOCKED"
-    : p.currency !== baseCurrency
-      ? "FOREIGN_CURRENCY"
-      : p.costPriceBase == null || p.costPriceBase.lessThanOrEqualTo(0)
-        ? "NO_COST"
-        : null;
-
-  const suggested =
-    skip == null && isRepriceable({ ...p, baseCurrency })
-      ? suggestPrices(p.costPriceBase!, policy)
+    : !isRepriceable(p)
+      ? "NO_COST"
       : null;
+
+  const suggested = skip == null ? suggestPrices(p.costPriceUsd!, policy, "USD") : null;
 
   return {
     productId: p.id,
@@ -171,11 +169,13 @@ function toRow(
     manufacturer: p.manufacturer?.name ?? null,
     manufacturerEn: p.manufacturer?.nameEn ?? null,
     currency: p.currency,
-    costPriceBase: p.costPriceBase ? decimalToString(p.costPriceBase) : null,
+    costPriceUsd: p.costPriceUsd ? decimalToString(p.costPriceUsd) : null,
     receivedQuantity: shipment ? decimalToString(shipment.quantity) : null,
     purchaseUnitPrice: shipment ? decimalToString(shipment.purchaseUnitPrice) : null,
     purchaseCurrency: shipment?.purchaseCurrency ?? null,
-    landedUnitCost: shipment ? decimalToString(shipment.landedUnitCost) : null,
+    purchaseUnitCostUsd: shipment?.purchaseUnitCostUsd
+      ? decimalToString(shipment.purchaseUnitCostUsd)
+      : null,
     sellPrice: p.sellPrice ? decimalToString(p.sellPrice) : null,
     retailPrice: p.retailPrice ? decimalToString(p.retailPrice) : null,
     bulkMarginPct: decimalToString(policy.bulkMarginPct),
@@ -184,19 +184,18 @@ function toRow(
     usingDefaultRetail: p.retailMarginPct == null,
     suggestedSellPrice: suggested ? decimalToString(suggested.sellPrice) : null,
     suggestedRetailPrice: suggested ? decimalToString(suggested.retailPrice) : null,
-    drifted: suggested ? priceDrift(p, suggested) : false,
+    // An LYD-listed product always wants repricing: its prices are in the
+    // wrong currency whatever their numbers say.
+    drifted: suggested ? !inUsd || priceDrift(p, suggested) : false,
     skip,
   };
 }
 
-async function defaultsAndBase() {
-  const [settings, baseCurrency] = await Promise.all([getSettings(), getBaseCurrency()]);
+async function loadDefaults(): Promise<MarginPolicy> {
+  const settings = await getSettings();
   return {
-    defaults: {
-      bulkMarginPct: new Prisma.Decimal(settings.defaultBulkMarginPct),
-      retailMarginPct: new Prisma.Decimal(settings.defaultRetailMarginPct),
-    } satisfies MarginPolicy,
-    baseCurrency: baseCurrency as string,
+    bulkMarginPct: new Prisma.Decimal(settings.defaultBulkMarginPct),
+    retailMarginPct: new Prisma.Decimal(settings.defaultRetailMarginPct),
   };
 }
 
@@ -236,7 +235,7 @@ export async function getShipmentPricing(invoiceId: string): Promise<RepriceRow[
       },
       receipts: {
         where: { status: "VALIDATED" },
-        select: { lines: { select: { productId: true, quantity: true, unitCost: true } } },
+        select: { lines: { select: { productId: true, quantity: true, unitCostUsd: true } } },
       },
     },
   });
@@ -244,21 +243,24 @@ export async function getShipmentPricing(invoiceId: string): Promise<RepriceRow[
 
   const receivable = receivableOf(order.lines, order.receipts, order.discountPct);
 
-  // The all-in unit cost, in base. Taken straight from `receiptLine.unitCost`,
-  // which is stored ALREADY uplifted (`netUnitPrice x exchangeRate x
-  // landedRate`) — so this needs no arithmetic of its own beyond averaging, and
-  // is by construction the same number that went into the weighted average and
-  // onto every stock movement. Weighted by quantity across receipts, because a
-  // second instalment can land at a different rate.
+  // The all-in unit cost in USD, taken straight from `receiptLine.unitCostUsd`
+  // (stored already uplifted, and the figure that went into the weighted
+  // average). Weighted by quantity across receipts, because a second
+  // instalment can land at a different rate. Lines with no USD cost (receipts
+  // from before it was recorded) are left out of the cost average but still
+  // count toward the quantity received.
   const zero = new Prisma.Decimal(0);
   const qty = new Map<string, Prisma.Decimal>();
-  const landedValue = new Map<string, Prisma.Decimal>();
+  const costedQty = new Map<string, Prisma.Decimal>();
+  const costedValue = new Map<string, Prisma.Decimal>();
   for (const receipt of order.receipts) {
     for (const l of receipt.lines) {
       qty.set(l.productId, (qty.get(l.productId) ?? zero).plus(l.quantity));
-      landedValue.set(
+      if (l.unitCostUsd == null) continue;
+      costedQty.set(l.productId, (costedQty.get(l.productId) ?? zero).plus(l.quantity));
+      costedValue.set(
         l.productId,
-        (landedValue.get(l.productId) ?? zero).plus(l.unitCost.times(l.quantity)),
+        (costedValue.get(l.productId) ?? zero).plus(l.unitCostUsd.times(l.quantity)),
       );
     }
   }
@@ -266,26 +268,30 @@ export async function getShipmentPricing(invoiceId: string): Promise<RepriceRow[
   const shipmentCosts = new Map<string, ShipmentCost>();
   for (const [productId, q] of qty) {
     if (q.greaterThan(0)) {
+      const cq = costedQty.get(productId);
       shipmentCosts.set(productId, {
         quantity: q,
         purchaseUnitPrice: receivable.get(productId)?.unitCost ?? zero,
         purchaseCurrency: order.currency,
-        landedUnitCost: landedValue.get(productId)!.dividedBy(q).toDecimalPlaces(2),
+        purchaseUnitCostUsd:
+          cq && cq.greaterThan(0)
+            ? costedValue.get(productId)!.dividedBy(cq).toDecimalPlaces(2)
+            : null,
       });
     }
   }
 
   const ids = [...shipmentCosts.keys()];
   if (ids.length === 0) return [];
-  const [{ defaults, baseCurrency }, products] = await Promise.all([
-    defaultsAndBase(),
+  const [defaults, products] = await Promise.all([
+    loadDefaults(),
     prisma.product.findMany({
       where: { id: { in: ids } },
       select: productSelect,
       orderBy: { ref: "asc" },
     }),
   ]);
-  return products.map((p) => toRow(p, defaults, baseCurrency, shipmentCosts.get(p.id) ?? null));
+  return products.map((p) => toRow(p, defaults, shipmentCosts.get(p.id) ?? null));
 }
 
 export type RepriceScope = {
@@ -338,7 +344,7 @@ export async function getRepriceCandidates(
   scope: RepriceScope = {},
 ): Promise<RepriceCandidates> {
   await enforce("products:read");
-  const { defaults, baseCurrency } = await defaultsAndBase();
+  const defaults = await loadDefaults();
 
   const where: Prisma.ProductWhereInput = { status: "ACTIVE" };
   if (scope.categoryId) where.categories = { some: { categoryId: scope.categoryId } };
@@ -365,7 +371,7 @@ export async function getRepriceCandidates(
   const truncated = scanned.length > MAX_REPRICE_CANDIDATES;
   const products = truncated ? scanned.slice(0, MAX_REPRICE_CANDIDATES) : scanned;
 
-  const rows = products.map((p) => toRow(p, defaults, baseCurrency, null));
+  const rows = products.map((p) => toRow(p, defaults, null));
   return {
     rows: scope.driftedOnly ? rows.filter((r) => r.drifted && r.skip == null) : rows,
     truncated,
@@ -382,13 +388,13 @@ export async function getRepriceCandidates(
  */
 export async function countPriceDrift(): Promise<number> {
   await enforce("products:read");
-  const { defaults, baseCurrency } = await defaultsAndBase();
+  const defaults = await loadDefaults();
   const products = await prisma.product.findMany({
     where: { status: "ACTIVE", priceLocked: false },
     select: productSelect,
   });
   return products.reduce((n, p) => {
-    const row = toRow(p, defaults, baseCurrency, null);
+    const row = toRow(p, defaults, null);
     return row.skip == null && row.drifted ? n + 1 : n;
   }, 0);
 }
@@ -422,9 +428,8 @@ const repriceProductsCmd = command({
   audit: { action: "product.reprice", entityType: "Product" },
   async handler(ctx, input: { items: RepriceItem[] }): Promise<RepriceResult> {
     const ids = input.items.map((i) => i.productId);
-    const [settingsRow, baseCurrency, products] = await Promise.all([
+    const [settingsRow, products] = await Promise.all([
       ctx.tx.appSettings.findUnique({ where: { id: "app" } }),
-      getBaseCurrency(),
       ctx.tx.product.findMany({ where: { id: { in: ids } }, select: productSelect }),
     ]);
     const defaults: MarginPolicy = {
@@ -448,13 +453,7 @@ const repriceProductsCmd = command({
         skipped.push({ productId: p.id, reason: "LOCKED" });
         continue;
       }
-      // A dinar cost marked up and stamped as dollars is the order-builder bug
-      // in a different place. Refused rather than approximated.
-      if (p.currency !== baseCurrency) {
-        skipped.push({ productId: p.id, reason: "FOREIGN_CURRENCY" });
-        continue;
-      }
-      if (p.costPriceBase == null || p.costPriceBase.lessThanOrEqualTo(0)) {
+      if (!isRepriceable(p)) {
         skipped.push({ productId: p.id, reason: "NO_COST" });
         continue;
       }
@@ -467,14 +466,16 @@ const repriceProductsCmd = command({
       const inForce = effectivePolicy(p, defaults);
       const bulkMarginPct = parsePct(item.bulkMarginPct) ?? inForce.bulkMarginPct;
       const retailMarginPct = parsePct(item.retailMarginPct) ?? inForce.retailMarginPct;
-      const suggested = suggestPrices(p.costPriceBase, { bulkMarginPct, retailMarginPct });
+      const suggested = suggestPrices(p.costPriceUsd!, { bulkMarginPct, retailMarginPct }, "USD");
 
       // A no-op is not an update. Nothing is written and nothing is counted, so
       // "N products repriced" means N prices or rules actually moved — it used
       // to count every row the screen submitted, changed or not.
       const sameRule = (stored: Prisma.Decimal | null, next: Prisma.Decimal) =>
         stored != null && stored.equals(next);
+      // An LYD-listed product always changes: applying moves it to USD.
       if (
+        p.currency === "USD" &&
         !priceDrift(p, suggested) &&
         sameRule(p.bulkMarginPct, bulkMarginPct) &&
         sameRule(p.retailMarginPct, retailMarginPct)
@@ -489,11 +490,15 @@ const repriceProductsCmd = command({
           retailMarginPct,
           sellPrice: suggested.sellPrice,
           retailPrice: suggested.retailPrice,
+          // Prices are in USD from here on (Decision 10): the cost they were
+          // derived from is dollars, so the list currency follows it.
+          currency: "USD",
         },
       });
       updated += 1;
       changes.push({
         ref: p.ref,
+        currency: { from: p.currency, to: "USD" },
         bulkMarginPct: bulkMarginPct.toString(),
         retailMarginPct: retailMarginPct.toString(),
         sellPrice: { from: p.sellPrice?.toString() ?? null, to: suggested.sellPrice.toString() },

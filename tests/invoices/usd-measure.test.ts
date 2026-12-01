@@ -85,23 +85,29 @@ describe("payments", () => {
     expect(str((await reload(invoice.id)).paidAmountUsd)).toBe("80.00");
   });
 
-  it("a USD invoice paid in dinars above market shows the USD gain", async () => {
+  it("a USD invoice paid in dinars by transfer books the bank rate gap, not FX", async () => {
     const setup = await setupSale({ currency: "USD" });
     const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 100 }], "USD");
     const lyd = await lydAccount();
+    await prisma.exchangeRate.create({
+      data: { currency: "USD", type: "BANK", effectiveFrom: new Date(), rateToBase: dec(12) },
+    });
 
     await registerPayment({
       customerId: setup.customerId,
       accountId: lyd.id,
-      rate: "12",
+      rateType: "BANK",
       allocations: [{ invoiceId: invoice.id, amount: "100" }],
     });
     const alloc = await allocationOf(invoice.id);
     expect(str(alloc.amountBase)).toBe("1200.00");
+    // Measured at the cash rate, never the bank one.
     expect(alloc.usdRate?.toString()).toBe("10");
     expect(str(alloc.amountUsd)).toBe("120.00");
-    expect(str(alloc.fxGainLossUsd)).toBe("20.00");
-    expect(str(alloc.fxGainLossBase)).toBe("200.00");
+    // The $20 above the debt came from the bank rate, not the dollar moving.
+    expect(str(alloc.bankRateDiffUsd)).toBe("20.00");
+    expect(str(alloc.fxGainLossUsd)).toBe("0.00");
+    expect(str(alloc.fxGainLossBase)).toBe("0.00");
     const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: alloc.cashTxnId! } });
     expect(alloc.usdRate?.equals(cash.usdRate!)).toBe(true);
   });
@@ -189,6 +195,7 @@ describe("discounts and refunds", () => {
       warehouseId: setup.warehouseId,
       accountId: setup.accountId,
       currency: "LYD",
+      rateType: "CASH",
       discountPct: "0",
       lines: [
         { productId: setup.productId, description: "Part", quantity: "1", unitPrice: "500", discountPct: "0", taxRate: "0" },

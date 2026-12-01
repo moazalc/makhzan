@@ -380,6 +380,22 @@ COMMIT;
 
 Then run the 1b dry run and apply again.
 
+**Phase 1c: selling with two rates.** Two migrations add nullable columns
+or defaulted only: `20261129100000_payment_rate_type` (`PaymentAllocation.rateType`,
+`bankRateDiffUsd`) and `20261129110000_counter_rate_type`
+(`Invoice.priceRateType`, `priceRate`, `bankRateDiffUsd`, and
+`InvoiceLine.bankPriced`, default false). There is **no
+backfill**: every earlier payment and counter sale is null, which reads as
+cash with no bank rate difference. They apply on the normal deploy.
+
+- **Right after the release, enter today's USD bank rate** (and the cash rate)
+  on Settings › Exchange rates, or accept the daily prompt a user with
+  `settings:manage` sees. **Until a bank rate is entered today, payments and
+  counter sales by transfer are refused** (`NO_BANK_RATE_TODAY`). Cash is
+  unaffected.
+- Rollback: redeploy the previous revision; the columns can stay. Payments
+  made by transfer in the meantime keep their stored rate and gap.
+
 **Rollback (1b):** redeploy the previous revision. The columns can stay. If
 you release 1b again later, the old revision received stock without filling
 `costPriceUsd`, so wipe and refill as above before starting the app.

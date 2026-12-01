@@ -23,9 +23,10 @@ import { useDict } from "@/components/providers/i18n-provider";
 // lag, it can never disagree.
 // ---------------------------------------------------------------------------
 
-/** Mirrors priceFromMargin(): cost x (1 + pct/100), rounded to a whole unit. */
-function priceFrom(cost: number, marginPct: number): string {
-  return String(Math.round(cost * (1 + marginPct / 100)));
+/** Mirrors priceFromMargin(): cost x (1 + pct/100), rounded to the cent (USD) or a whole unit. */
+function priceFrom(cost: number, marginPct: number, dp: number): string {
+  const f = 10 ** dp;
+  return String(Math.round(cost * (1 + marginPct / 100) * f) / f);
 }
 
 /** Mirrors marginFromPrice(), to the same three decimals the column holds. */
@@ -61,6 +62,7 @@ function Tier({
   marginId,
   labels,
   cost,
+  dp,
   initialPrice,
   initialMargin,
 }: {
@@ -68,6 +70,8 @@ function Tier({
   marginId: string;
   labels: Labels;
   cost: number | null;
+  /** Price decimals: 2 for a USD-listed product, whole units otherwise. */
+  dp: number;
   initialPrice: string;
   initialMargin: string;
 }) {
@@ -88,7 +92,7 @@ function Tier({
   const onMargin = (next: string) => {
     setMargin(next);
     const m = num(next);
-    if (linked && m != null) setPrice(priceFrom(cost, m));
+    if (linked && m != null) setPrice(priceFrom(cost, m, dp));
   };
 
   return (
@@ -129,6 +133,10 @@ export function PriceMarginFields({
 }: {
   initial: {
     costPriceBase: string;
+    /** The USD moving-average cost; what a USD-listed product's margin reads. */
+    costPriceUsd: string;
+    /** The product's list currency as saved. */
+    currency: string;
     sellPrice: string;
     retailPrice: string;
     bulkMarginPct: string;
@@ -140,7 +148,13 @@ export function PriceMarginFields({
   const dict = useDict();
   const t = dict.products;
   const [cost, setCost] = useState(initial.costPriceBase);
-  const parsedCost = num(cost);
+  // A USD-listed product's prices are dollars, so its margin is measured
+  // against the USD cost — the base-currency box below would compare dinars
+  // with dollars. An LYD-listed (not yet repriced) product keeps reading the
+  // cost box: the form has no rates to convert with, and its price and that
+  // cost are both dinars.
+  const usdListed = initial.currency === "USD" && num(initial.costPriceUsd) != null;
+  const parsedCost = usdListed ? num(initial.costPriceUsd) : num(cost);
 
   return (
     <div className="grid gap-5 sm:col-span-full sm:grid-cols-2 lg:grid-cols-3">
@@ -168,6 +182,7 @@ export function PriceMarginFields({
         priceId="sellPrice"
         marginId="bulkMarginPct"
         cost={parsedCost}
+        dp={usdListed ? 2 : 0}
         initialPrice={initial.sellPrice}
         initialMargin={initial.bulkMarginPct}
         labels={{
@@ -181,6 +196,7 @@ export function PriceMarginFields({
         priceId="retailPrice"
         marginId="retailMarginPct"
         cost={parsedCost}
+        dp={usdListed ? 2 : 0}
         initialPrice={initial.retailPrice}
         initialMargin={initial.retailMarginPct}
         labels={{

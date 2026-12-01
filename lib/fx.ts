@@ -7,6 +7,7 @@ import { CURRENCY_CODES } from "@/lib/currencies";
 import { decimalToString } from "@/lib/format";
 import { MEASURE_CURRENCY, measureRate, rateMoment } from "@/lib/measure";
 import { getSettings } from "@/modules/settings/service";
+import { businessDayStart } from "@/lib/reports/period";
 
 // ---------------------------------------------------------------------------
 // The FX chokepoint (spec §3.5.5).
@@ -106,6 +107,50 @@ export async function rateRowOn(
     select: { id: true, rateToBase: true },
   });
   return row ? { id: row.id, rate: row.rateToBase } : null;
+}
+
+/**
+ * Today's USD bank rate (مصرف): the latest uncorrected BANK row effective since
+ * the business day began, or null. Yesterday's rate is deliberately not
+ * "today's": a transfer is refused until today's is entered.
+ */
+export async function todaysBankRate(
+  db: Db = prisma,
+  now: Date = new Date(),
+): Promise<Prisma.Decimal | null> {
+  return bankRateForDay(db, now, now);
+}
+
+/**
+ * The USD bank rate for a payment dated `on`: the latest uncorrected BANK row
+ * entered on `on`'s business day, and not after `now`. Null when that day has
+ * none — a bank rate never carries over from an earlier day.
+ *
+ * Why a whole day rather than "at or before `on`": a payment's date comes from
+ * a date picker as UTC midnight (02:00 in Tripoli), so a rate typed in at 09:00
+ * the same day would otherwise be missed.
+ */
+export async function bankRateForDay(
+  db: Db = prisma,
+  on: Date,
+  now: Date = new Date(),
+): Promise<Prisma.Decimal | null> {
+  const { timezone } = await getSettings();
+  const start = businessDayStart(on, timezone);
+  // 36h lands safely inside the next day whatever the DST shift, and its own
+  // start is the end of this one.
+  const nextStart = businessDayStart(new Date(start.getTime() + 36 * 3_600_000), timezone);
+  const row = await db.exchangeRate.findFirst({
+    where: {
+      currency: "USD",
+      type: "BANK",
+      effectiveFrom: { gte: start, lt: nextStart, lte: now },
+      correctedBy: { is: null },
+    },
+    orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
+    select: { rateToBase: true },
+  });
+  return row?.rateToBase ?? null;
 }
 
 /**

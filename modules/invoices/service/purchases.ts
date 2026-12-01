@@ -604,6 +604,7 @@ export async function payVendor(input: PaymentInput) {
       allocations: input.allocations,
       accountCurrency: account.currency,
       suppliedRate: input.rate,
+      askMethod: false,
       on: valueDate ?? new Date(),
     });
     const total = input.allocations.reduce((s, a) => s.plus(dec(a.amount)), ZERO);

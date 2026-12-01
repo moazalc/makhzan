@@ -3,21 +3,19 @@
 Read this first, then the master spec:
 `docs/superpowers/specs/2026-11-17-books-usd-double-entry-design.md`.
 
-## Where things stand
+## Where things stand (updated 2026-11-30)
 
-- **Phase 0 (groundwork):** done, merged to `master` and pushed (`b865eb3`).
-- **Phase 1a (USD columns and backfill):** done on this branch,
-  `feat/books-phase-1-usd`. Plan: `docs/superpowers/plans/2026-11-17-books-phase-1a-usd-columns.md`.
-  - Final review: nothing critical, both important findings fixed with tests that failed first.
-  - Full suite green (2,160 passed, 6 skipped).
-  - Rehearsed on a staging restore of the 2026-11-17 production dump: dry run and apply passed,
-    all five reconcile checks passed, a re-run found nothing left to fill.
-  - **Not merged into `master` and not deployed.** Do not deploy without the user saying so.
-    Release steps: `docs/runbook.md` §3.1 (fresh backup, stop the app during `--apply`).
-  - Deferred minors from the review: unmeasured invoices accumulate `paidAmountUsd`; no check that a
-    USD row's `*Usd` equals its own amount; SQL rounding can differ above about $10M (cast to
-    `numeric(30,14)`); the runbook doesn't say to re-run the backfill after a backdated rate.
-- **Phase 1b–1d, Phases 2–4:** no plans written yet.
+- **Phase 0, 1a, 1b:** merged into `master` and pushed (`origin/master` = `8719072`).
+  **Not deployed.** Release gate: rehearse the 1a + 1b backfills on a fresh production dump
+  (runbook §3.1), one window with the app stopped. Do not deploy without the user saying so.
+- **Phase 1c (selling with two rates):** built, every task reviewed, final whole-branch review and
+  its fix wave re-reviewed clean. Branch `feat/books-phase-1c-selling` is **pushed, not merged into
+  `master`, not deployed**. Full suite green: 2,319 passed (179 files); `tsc` and `pnpm build` clean.
+  Details under "Next steps" below.
+- **Phase 1d, Phases 2–4:** no plans written yet. **1d is next** (see "Next steps").
+
+Starting on another machine: `git fetch && git checkout feat/books-phase-1c-selling`, copy `.env`
+and `.env.test` by hand, `pnpm install`, then `pnpm test` (it migrates `makhzan_test`).
 
 ## New decisions (2026-11-28, from the user)
 
@@ -43,9 +41,12 @@ Settled later the same day:
 8. **Only USD has a bank rate.** AED keeps cash rates only.
 9. **An unpaid USD credit invoice prints no LYD amount**; the LYD amount and the rate used appear
    once it is paid.
-10. *Assumed, not yet confirmed by the user:* a counter sale paid by transfer is counted at its USD
-    price, and the extra dinars from the bank rate also go to bank rate difference (not to sales).
-    Confirm when planning 1c.
+10. **Confirmed 2026-11-29:** a counter sale paid by transfer is counted at its USD price, and the
+    extra dinars from the bank rate go to bank rate difference (not to sales).
+11. **A USD price change affects new documents only.** Issued invoices keep their prices.
+12. **Daily rate prompt:** the first page of the day asks for today's USD cash and bank rates (users
+    with `settings:manage` only). It can be closed but returns on every page until both are entered.
+13. **A transfer payment is refused if no bank rate was entered today.** Cash keeps the latest cash rate.
 
 ## Next steps, in order
 
@@ -61,10 +62,72 @@ Settled later the same day:
      **Built** on `feat/books-phase-1b-cost` (plan `docs/superpowers/plans/2026-11-28-books-phase-1b-cost-usd.md`),
      every task reviewed, final review clean, suite green. Not merged, not deployed. Release gate:
      rehearse 1a + 1b backfills on a fresh production dump (runbook §3.1), one window with the app stopped.
-   - 1c: USD list prices (Products › Pricing), USD credit sales, selling with the two rates
-     (payment method picks the rate; documents store and print the rate type and rate).
-   - 1d: expense payment rate column; reports in USD with a before/after report.
+   - 1c: **Built** on `feat/books-phase-1c-selling` (plan `docs/superpowers/plans/2026-11-29-books-phase-1c-selling.md`),
+     every task reviewed, final review + fix wave clean. **Pushed, not merged, not deployed.**
+     Full suite green: 2,319 passed.
+     Two migrations (`20261129100000_payment_rate_type`, `20261129110000_counter_rate_type`), no backfill;
+     after release enter today's USD bank rate, since transfers are refused until then (runbook §3.1).
+     Built: bank rates and the daily prompt, payment method (Cash/Transfer) with the rate read from
+     the table, bank rate difference on payments and counter sales, named customers in USD,
+     USD list prices (Products › Pricing), rates printed on documents. How it works:
+     `docs/how-it-works/money.md` Rule 3b. Leftovers: `docs/gaps.md`.
+     Rulings made during the build:
+     - A bank rate for a payment is the latest uncorrected USD bank row on the payment's business day,
+       capped at now (a date-only input parses to UTC midnight, so the plain "today" window would miss
+       an earlier rate).
+     - A counter sale's gap covers only the lines priced from a USD list price at the bank rate
+       (`InvoiceLine.bankPriced`, decided by the server); one formula, `counterBankRateDiffUsd` in
+       `lib/measure.ts`, serves the sale, its credit notes, the cash-rate correction and reconcile.
+     - A cash-rate correction recomputes a counter sale's `bankRateDiffUsd` (keeps reconcile true).
+     - The counter and payment screens send the bank rate they showed; a transfer dated today is
+       refused with `BANK_RATE_CHANGED` when the server would use another.
+     - **USD suggested prices round to the cent, not to whole dollars.** Whole-dollar rounding turned
+       $1.20 at 30% into $2 (67% margin). The user may want to revisit this and round dollars instead
+       (`USD_PRICE_ROUNDING_DP` in `modules/products/pricing.ts`); it is easy to change.
+     - `BANK_RATE_CHANGED` is checked only for a transfer dated today (business timezone): the screens
+       always show today's rate, so a backdated transfer could never pass a strict check.
+     - Printed rates show 2 to 6 decimals (`rateLabel`), so amount × printed rate equals the amount.
+     - "Today" for a typed rate is the business-timezone day (`writeRate`, and the rate form's default).
+     - Migration `20261129110000_counter_rate_type` was edited in place during the fix wave (adds
+       `InvoiceLine.bankPriced`). It has never been deployed. On the original dev PC `makhzan_test`
+       got the column by hand (checksum differs, `migrate deploy` accepts it); a fresh DB is fine.
+     Open items found in the last review (not done, judge whether 1c needs them before merge):
+     - Check which day the payment forms default to. If it is the UTC day, a transfer entered between
+       00:00 and 02:00 Tripoli counts as yesterday and skips the `BANK_RATE_CHANGED` check.
+     - `shownRate` is optional in the service; all three screens send it.
+     - Parked minors: backfill never fills a counter sale's gap when `totalUsd` was null (unreachable
+       in practice); counter reprices lines to 0 when a bank account is picked with no bank rate today
+       (submit is blocked); a USD-listed product with no USD cost links the dinar cost box to a USD
+       price in the product form; a cash-rate correction moves a counter sale's gap but not its
+       credit note's (in `docs/gaps.md`).
+     To finish 1c: the user decides on merging into `master`; release with 1a + 1b per runbook §3.1.
+   - 1d (**next**): expense payment rate column; reports in USD with a before/after report.
+     Write the plan, get the user's approval, then build (same method as 1b/1c: a builder and a
+     reviewer per task, a whole-branch review at the end).
 4. Then Phases 2–4 as in the spec.
+
+## Things that live only on the original PC (not in git)
+
+Copy these by hand; a new machine will not have them otherwise.
+
+- **`.env` and `.env.test`.** Required for the app and the tests.
+- **Claude's memory notes**: 32 files in `~/.claude/projects/-home-moaz-projects-makhzan/memory/`,
+  packed as `~/makhzan-claude-memory.tar.gz` on the original PC.
+  - Unpack into `~/.claude/projects/<project-path-with-slashes-as-dashes>/memory/` on the new PC.
+    The folder name follows where the repo is checked out.
+  - They hold working knowledge not written anywhere else. The most important is the staging setup
+    (`staging-demo.md`): prod and staging share the hetzner VPS; always use `deploy/staging/dc`;
+    build images locally; never run `deploy/install-backup-watcher.sh` from staging; the nightly
+    staging reset is disabled while a client evaluates.
+  - The test harness, verifying without a dev server, and regenerating Prisma after migrations are
+    covered there too.
+- **`deploy/staging/` scripts.** Untracked on purpose (listed in `.git/info/exclude`); a backup is
+  in `~/makhzan-staging-scripts-backup`. They also exist on the VPS checkout `~/projects/makhzan-staging`.
+- **`graphify-out/`** (the knowledge graph CLAUDE.md asks for) is gitignored. Rebuild it on the new
+  PC with `/graphify` (full build), then `graphify update .` after code changes.
+- **`.claude/settings.local.json`** holds local permission settings. Optional.
+- **SSH access to the VPS** (`ssh hetzner`) and to GitHub are per machine.
+- **A stash** on `ui/page-templates` (`stash@{0}`) is old UI work, unrelated to the books.
 
 ## Working setup
 

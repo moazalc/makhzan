@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@/lib/generated/prisma/client";
-import { ForbiddenError } from "@/lib/rbac/enforce";
+import { prisma } from "@/lib/prisma";
+import { saleCurrencyAllowed } from "./service/orders";
+import { ForbiddenError, enforce } from "@/lib/rbac/enforce";
 import { StockError } from "@/modules/warehouses/service";
 import { BankError } from "@/modules/banking/service";
 import {
@@ -121,6 +123,11 @@ export async function createOrderAction(
 
   const parsed = orderInputSchema.safeParse(raw);
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  // Named customers buy in dollars (Phase 1c, Decision 9) — here, not in the
+  // service, which stays general for the LYD documents already written.
+  if (!saleCurrencyAllowed(parsed.data.currency, null)) {
+    return { errors: { _form: ["SALE_MUST_BE_USD"] } };
+  }
 
   let created: Awaited<ReturnType<typeof createOrder>>;
   try {
@@ -179,7 +186,21 @@ export async function updateOrderAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  return runDraftUpdate(formData, updateOrder, (id) => `/invoices/orders/${id}`);
+  return runDraftUpdate(
+    formData,
+    async (id, input) => {
+      // Permission first, so nobody without it learns anything about the
+      // draft. Then: a draft may keep the currency it has; it may not move to
+      // another non-USD one. A missing draft is the service's ORDER_NOT_FOUND.
+      await enforce("invoices:update");
+      const stored = await prisma.order.findUnique({ where: { id }, select: { currency: true } });
+      if (stored && !saleCurrencyAllowed(input.currency, stored.currency)) {
+        throw new InvoiceError("SALE_MUST_BE_USD");
+      }
+      return updateOrder(id, input);
+    },
+    (id) => `/invoices/orders/${id}`,
+  );
 }
 
 export async function updatePurchaseOrderAction(
@@ -197,7 +218,21 @@ export async function updateInvoiceAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  return runDraftUpdate(formData, updateInvoice, (id) => `/invoices/${id}`);
+  return runDraftUpdate(
+    formData,
+    async (id, input) => {
+      // The same rule as a sale order draft (Phase 1c, Decision 9): this screen
+      // edits SALE invoice drafts only, which may keep their own currency or
+      // move to USD. Permission first; a missing draft is INVOICE_NOT_FOUND.
+      await enforce("invoices:update");
+      const stored = await prisma.invoice.findUnique({ where: { id }, select: { currency: true } });
+      if (stored && !saleCurrencyAllowed(input.currency, stored.currency)) {
+        throw new InvoiceError("SALE_MUST_BE_USD");
+      }
+      return updateInvoice(id, input);
+    },
+    (id) => `/invoices/${id}`,
+  );
 }
 
 export async function updateVendorInvoiceAction(
@@ -345,6 +380,10 @@ export async function sellAtCounterAction(
 
   const parsed = counterSaleSchema.safeParse(raw);
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  // A counter sale is an LYD document (Phase 1c, Decisions 7 and 9): a dollar
+  // one could not be refunded from the dinar drawer. Enforced here rather than
+  // in the service, which stays general for the documents already written.
+  if (parsed.data.currency !== "LYD") return { errors: { _form: ["COUNTER_MUST_BE_LYD"] } };
 
   let sold: Awaited<ReturnType<typeof sellAtCounter>>;
   try {
@@ -384,6 +423,11 @@ export async function registerPaymentAction(
     // Empty unless the paying account is in another currency — RateField only
     // renders (and only submits) on a cross-currency pair.
     rate: formData.get("rate") ?? "",
+    // Cash or transfer — sent only when a USD debt is paid in dinars; the
+    // server then reads that type's rate and ignores `rate`.
+    rateType: formData.get("rateType") || undefined,
+    // The bank rate the dialog showed, sent only on a transfer.
+    shownRate: formData.get("shownRate") ?? "",
     date: formData.get("date") ?? "",
     note: formData.get("note") ?? "",
     externalRef: formData.get("externalRef") ?? "",

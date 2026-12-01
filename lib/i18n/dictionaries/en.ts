@@ -1169,7 +1169,7 @@ const en = {
         example:
           "Example: at 30% a part cost 100 and sold for 130. A dearer container made it cost 115, so it should now sell for 150 — but it is still on the shelf at 130, earning 13% instead of 30%.",
         excluded:
-          "Parts priced by hand, never purchased, or listed in another currency are left out.",
+          "Parts priced by hand, or with no USD cost yet, are left out. A part still listed in dinars always counts as out of step until it is repriced in dollars.",
       },
       searchPlaceholder: "Search by name, ref, OEM or alternative number…",
       allCategories: "All categories",
@@ -1190,7 +1190,6 @@ const en = {
       },
       skip: {
         LOCKED: "Priced by hand",
-        FOREIGN_CURRENCY: "Listed in {currency} — cost is in {base}",
         NO_COST: "Never purchased — no cost yet",
       },
       // What the ⚠ on a locked-out row says when opened. `skip` above is the
@@ -1201,10 +1200,6 @@ const en = {
         LOCKED: {
           why: "This part's price is held by hand, so bulk repricing deliberately steps over it.",
           fix: "Untick “price locked” on the product if it should follow a margin again.",
-        },
-        FOREIGN_CURRENCY: {
-          why: "The part lists in {currency}, but its average cost is kept in {base}. Applying a margin would mark up a {base} cost and stamp the result {currency}.",
-          fix: "Set the part's price currency to {base} on the product form, or keep pricing it by hand. Its currency is the LIST-price currency only — buying it in {currency} is recorded on the purchase.",
         },
         NO_COST: {
           why: "There is no average cost to apply a margin to — this part has never been received on a purchase.",
@@ -1694,6 +1689,15 @@ const en = {
     },
   },
   money: {
+    daily: {
+      title: "Today's rates",
+      intro: "Enter today's dollar rates before you start. Cash is the street rate; bank is the transfer rate.",
+      cash: "Cash rate (1 USD)",
+      bank: "Bank rate (1 USD, مصرف)",
+      save: "Save rates",
+      saving: "Saving…",
+      later: "Later",
+    },
     rates: {
       title: "Exchange rates",
       subtitle:
@@ -1706,6 +1710,9 @@ const en = {
       missing: "No rate recorded — documents in this currency cannot be saved.",
       empty: "No rates recorded yet.",
       systemEntry: "System",
+      typeCash: "Cash",
+      typeBank: "Bank (مصرف)",
+      typeHint: "The bank rate is the one used when a customer pays by transfer. Only the dollar has one.",
       saved: "Rate recorded.",
       save: "Record rate",
       saving: "Saving…",
@@ -1744,6 +1751,7 @@ const en = {
         done: "Corrected. {updated} switched, {measured} dollar rates fixed, {locked} left as issued.",
       },
       fields: {
+        type: "Rate type",
         currency: "Currency",
         effectiveFrom: "Effective from",
         rateToBase: "Rate",
@@ -1755,6 +1763,7 @@ const en = {
         INVALID_DATE: "Enter a valid date.",
         OUT_OF_RANGE: "The rate must be greater than zero.",
         BASE_CURRENCY: "The base currency's rate is always 1.",
+        BANK_RATE_USD_ONLY: "Only the dollar has a bank rate.",
         NOT_FOUND: "This rate no longer exists.",
         ALREADY_CORRECTED: "This rate was already corrected. Correct the correction instead.",
         SAME_RATE: "That is the same number as the one entered.",
@@ -1985,6 +1994,7 @@ const en = {
       padToAccount: "In cash, to account",
       padDated: "Dated",
       padVia: "By",
+      padRate: "Paid in dinars at {rate}",
       padFx: "Equivalent to {amount} at an agreed rate of {rate}",
       forWhat: "Being",
       settles: "Settles",
@@ -2428,6 +2438,8 @@ const en = {
       // Late discounts (#21): on the invoice, and a return's share of them.
       lateDiscount: "Discount given later",
       lessLateDiscount: "Less its share of the later discount",
+      paidIn: "Paid {amount} · {rate}",
+      pricedAt: "Priced at {rate}",
       notes: "Notes",
     },
     // The printable stock document — one shape for the delivery note (goods out
@@ -2679,6 +2691,7 @@ const en = {
       walkIn: "Cash customer",
       noWarehouses: "Create a warehouse before selling over the counter.",
       noAccounts: "Create a cash account before selling over the counter.",
+      priceRate: "Priced at {type} {rate}",
     },
     form: {
       title: "New order",
@@ -2882,6 +2895,12 @@ const en = {
       // "They paid 950 of 1000, the other 50 is a discount" (#21).
       restIsDiscount: "The rest is a discount",
       restHint: "{amount} comes off what they owe. It lowers this invoice's profit.",
+      // A USD debt paid in dinars: how it was paid picks the rate (Phase 1c).
+      method: "How they paid",
+      methodCash: "Cash",
+      methodTransfer: "Transfer",
+      noBankRateToday: "Transfer needs today's bank rate. Enter it under Exchange rates first.",
+      methodAmount: "{amount} at {rate}",
     },
     // A discount given after the invoice was issued (#21).
     lateDiscount: {
@@ -3010,6 +3029,11 @@ const en = {
       LANDED_COST_PAID: "This document has been paid; correct it by editing rather than deleting.",
       RATE_REQUIRED: "Enter an exchange rate for the amount in another currency.",
       MIXED_CURRENCIES: "One payment cannot settle invoices in different currencies.",
+      PAYMENT_METHOD_REQUIRED: "Choose how the customer paid: cash or transfer.",
+      NO_BANK_RATE_TODAY: "No bank rate has been entered for today. Enter it before taking a transfer.",
+      SALE_MUST_BE_USD: "Sales to named customers are in US dollars (USD).",
+      COUNTER_MUST_BE_LYD: "A counter sale is always in dinars (LYD).",
+      BANK_RATE_CHANGED: "The bank rate changed since this page was opened. Reload the page and try again.",
       OVER_SETTLEMENT:
         "There is nothing left owing to credit against — the balance is already settled.",
       NOT_REFUNDABLE: "Only a return that left money owed back can be refunded.",

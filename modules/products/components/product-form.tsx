@@ -382,6 +382,8 @@ export function ProductForm({
             errors={err}
             initial={{
               costPriceBase: initial?.costPriceBase ?? "",
+              costPriceUsd: initial?.costPriceUsd ?? "",
+              currency: initial?.currency ?? "",
               sellPrice: initial?.sellPrice ?? "",
               retailPrice: initial?.retailPrice ?? "",
               bulkMarginPct: initial?.bulkMarginPct ?? "",

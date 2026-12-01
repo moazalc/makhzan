@@ -1,13 +1,20 @@
 import "server-only";
 import { Prisma } from "@/lib/generated/prisma/client";
-import type { Currency, InvoiceDirection, InvoiceType } from "@/lib/generated/prisma/enums";
+import type {
+  Currency,
+  InvoiceDirection,
+  InvoiceType,
+  RateType,
+} from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
-import { command } from "@/lib/command";
+import { command, type CommandCtx } from "@/lib/command";
 import { getBaseCurrency, toBase } from "@/lib/fx";
-import { plusUsd, toUsd } from "@/lib/measure";
+import { counterBankRateDiffUsd, plusUsd, toUsd } from "@/lib/measure";
 import { decimalToString } from "@/lib/format";
 import { CURRENCIES } from "@/lib/currencies";
+import { getSettings } from "@/modules/settings/service";
+import { businessIsoDay } from "@/lib/reports/period";
 import type { ExchangeRateCorrectionInput, ExchangeRateInput } from "./schema";
 
 // ---------------------------------------------------------------------------
@@ -35,8 +42,10 @@ export class MoneyError extends Error {
   constructor(
     public readonly code:
       | "BASE_CURRENCY" // tried to record a rate for the base currency itself
+      | "BANK_RATE_USD_ONLY" // only the dollar has a bank rate
       | "NOT_FOUND" // the rate being corrected does not exist
       | "ALREADY_CORRECTED" // that rate was corrected already: correct the correction
+      | "REQUIRED" // the daily prompt was submitted with no rate at all
       | "SAME_RATE", // the correction is the number it corrects
   ) {
     super(code);
@@ -48,6 +57,7 @@ export class MoneyError extends Error {
 export type ExchangeRateRow = {
   id: string;
   currency: Currency;
+  type: RateType;
   effectiveFrom: Date;
   rateToBase: string;
   note: string | null;
@@ -64,12 +74,11 @@ export type ExchangeRateRow = {
 /** The currency's latest rate, for the "today" panel at the top of the page. */
 export type LatestRate = {
   currency: Currency;
+  /** The cash rate. */
   rate: ExchangeRateRow | null;
+  /** The bank (مصرف) rate: always null for a currency other than USD. */
+  bank: ExchangeRateRow | null;
 };
-
-function isoDay(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
 
 /** Parse a "YYYY-MM-DD" form value into UTC midnight, the start of that day. */
 function parseDay(value: string): Date {
@@ -79,6 +88,7 @@ function parseDay(value: string): Date {
 const SELECT = {
   id: true,
   currency: true,
+  type: true,
   effectiveFrom: true,
   rateToBase: true,
   note: true,
@@ -92,6 +102,7 @@ function toRow(row: Prisma.ExchangeRateGetPayload<{ select: typeof SELECT }>): E
   return {
     id: row.id,
     currency: row.currency,
+    type: row.type,
     effectiveFrom: row.effectiveFrom,
     rateToBase: decimalToString(row.rateToBase),
     note: row.note,
@@ -131,52 +142,79 @@ export async function getLatestRates(): Promise<LatestRate[]> {
 
   const rows = await Promise.all(
     foreign.map(async (currency) => {
-      const row = await prisma.exchangeRate.findFirst({
-        where: { currency, type: "CASH", effectiveFrom: { lte: new Date() }, correctedBy: { is: null } },
-        orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
-        select: SELECT,
-      });
-      return { currency, rate: row ? toRow(row) : null };
+      const latest = async (type: RateType) => {
+        const row = await prisma.exchangeRate.findFirst({
+          where: {
+            currency,
+            type,
+            effectiveFrom: { lte: new Date() },
+            correctedBy: { is: null },
+          },
+          orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
+          select: SELECT,
+        });
+        return row ? toRow(row) : null;
+      };
+      return {
+        currency,
+        rate: await latest("CASH"),
+        bank: currency === "USD" ? await latest("BANK") : null,
+      };
     }),
   );
   return rows;
+}
+
+/**
+ * The one place a rate row is written, so the one-rate form and the daily
+ * prompt share every rule (base refused, bank is USD-only, "today" is now).
+ */
+export async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
+  const base = await getBaseCurrency();
+  if (input.currency === base) throw new MoneyError("BASE_CURRENCY");
+  const type = input.type ?? "CASH";
+  if (type === "BANK" && input.currency !== "USD") {
+    throw new MoneyError("BANK_RATE_USD_ONLY");
+  }
+
+  // Today (or no day) takes effect NOW. A missed earlier day is entered from
+  // that day's start, so it covers the whole day it was missing for.
+  const now = new Date();
+  const { timezone } = await getSettings();
+  const effectiveFrom =
+    !input.effectiveFrom || input.effectiveFrom >= businessIsoDay(now, timezone)
+      ? now
+      : parseDay(input.effectiveFrom);
+
+  const row = await ctx.tx.exchangeRate.create({
+    data: {
+      currency: input.currency,
+      type,
+      effectiveFrom,
+      rateToBase: new Prisma.Decimal(input.rateToBase),
+      note: input.note ?? null,
+      userId: ctx.user.id,
+    },
+  });
+
+  ctx.audit({
+    entityId: row.id,
+    entityRef: `${row.currency} ${row.effectiveFrom.toISOString()}`,
+    after: {
+      currency: row.currency,
+      type: row.type,
+      effectiveFrom: row.effectiveFrom.toISOString(),
+      rateToBase: decimalToString(row.rateToBase),
+    },
+  });
+  return row;
 }
 
 const recordExchangeRateCmd = command({
   permission: "settings:manage",
   audit: { action: "exchange-rate.record", entityType: "ExchangeRate" },
   async handler(ctx, input: ExchangeRateInput) {
-    const base = await getBaseCurrency();
-    if (input.currency === base) throw new MoneyError("BASE_CURRENCY");
-
-    // Today (or no day) takes effect NOW. A missed earlier day is entered from
-    // that day's start, so it covers the whole day it was missing for.
-    const now = new Date();
-    const effectiveFrom =
-      !input.effectiveFrom || input.effectiveFrom >= isoDay(now)
-        ? now
-        : parseDay(input.effectiveFrom);
-
-    const row = await ctx.tx.exchangeRate.create({
-      data: {
-        currency: input.currency,
-        effectiveFrom,
-        rateToBase: new Prisma.Decimal(input.rateToBase),
-        note: input.note ?? null,
-        userId: ctx.user.id,
-      },
-    });
-
-    ctx.audit({
-      entityId: row.id,
-      entityRef: `${row.currency} ${row.effectiveFrom.toISOString()}`,
-      after: {
-        currency: row.currency,
-        effectiveFrom: row.effectiveFrom.toISOString(),
-        rateToBase: decimalToString(row.rateToBase),
-      },
-    });
-    return row;
+    return writeRate(ctx, input);
   },
 });
 
@@ -271,7 +309,11 @@ async function usageOf(db: Db, id: string) {
         taxTotalBase: true,
         refundedAmountBase: true,
         lateDiscountBase: true,
+        totalBase: true,
         totalUsd: true,
+        priceRateType: true,
+        priceRate: true,
+        lines: { select: { lineSubtotal: true, lineTax: true, bankPriced: true } },
         customer: { select: { name: true } },
         walkInName: true,
       },
@@ -282,8 +324,7 @@ async function usageOf(db: Db, id: string) {
   const orderRows = orders.map((o) => {
     // An order is still open to change until something was built on its rate:
     // goods received at it, or an invoice issued from it.
-    const open =
-      o._count.receipts === 0 && (!o.invoice || o.invoice.status === "DRAFT");
+    const open = o._count.receipts === 0 && (!o.invoice || o.invoice.status === "DRAFT");
     const action: RateUsageAction = open ? "update" : o.rateId === id ? "locked" : "measure";
     return { source: o, action };
   });
@@ -378,7 +419,7 @@ async function remeasureDependents(
   }
   const allocations = await tx.paymentAllocation.findMany({
     where: { invoiceId, usdRate: { not: null } },
-    select: { id: true, amount: true, amountUsd: true },
+    select: { id: true, amount: true, amountUsd: true, bankRateDiffUsd: true },
   });
   for (const a of allocations) {
     const booked = toUsd(toBase(a.amount, exchangeRate), usdRate);
@@ -386,7 +427,10 @@ async function remeasureDependents(
     await tx.paymentAllocation.update({
       where: { id: a.id },
       data: {
-        fxGainLossUsd: delta && (invoice.direction === "SALE" ? delta : delta.negated()),
+        // Less the bank rate difference a transfer books on its own (1c): it
+        // follows the cash row, not the invoice's rate, so it stays as it is.
+        fxGainLossUsd:
+          delta && (invoice.direction === "SALE" ? delta : delta.negated()).minus(a.bankRateDiffUsd ?? 0),
       },
     });
   }
@@ -478,12 +522,26 @@ const correctExchangeRateCmd = command({
           }),
           ...(i.usdRateId === wrong.id && { usdRate: rate, usdRateId: row.id }),
           ...(i.totalUsd !== null && usdFigures),
+          // A counter sale priced at the bank rate measures its bank rate
+          // difference at its cash USD rate, so it follows it — the one
+          // formula the sale, its credit notes and the reconcile check use
+          // (Phase 1c, `counterBankRateDiffUsd` in lib/measure.ts).
+          ...(i.totalUsd !== null &&
+            i.priceRateType === "BANK" && {
+              bankRateDiffUsd: counterBankRateDiffUsd({
+                lines: i.lines,
+                exchangeRate: docRate ? rate : i.exchangeRate,
+                usdRate,
+                priceRate: i.priceRate,
+              }),
+            }),
         },
       });
       // Its discounts and payments may be measured even when the invoice itself
       // is not yet (written before measurement, paid after the deploy): they
       // follow its rate regardless, or the backfill could never pass.
-      if (usdMoved) await remeasureDependents(ctx.tx, i.id, docRate ? rate : i.exchangeRate, usdRate);
+      if (usdMoved)
+        await remeasureDependents(ctx.tx, i.id, docRate ? rate : i.exchangeRate, usdRate);
       if (action === "update") updated++;
       else measured++;
     }

@@ -11,6 +11,7 @@ import {
   getInvoiceDetailById,
   getPaymentAccounts,
   getDailyRates,
+  getDailyBankRate,
   getRefundableForCreditNote,
   getRefundFloorForCreditNote,
   getWarehouseStockForProducts,
@@ -225,6 +226,7 @@ export default async function InvoiceDetailPage({
   const payAccounts = canUpdate && payable ? await getPaymentAccounts(invoice.currency) : [];
   // Prefills the rate field when the chosen account is in another currency.
   const dailyRates = canUpdate && payable ? await getDailyRates() : {};
+  const dailyBankRate = canUpdate && payable ? await getDailyBankRate() : null;
 
   // Refund: a validated credit note against a paid invoice leaves the customer
   // in credit; `refundable` is how much cash can be handed back now.
@@ -595,6 +597,7 @@ export default async function InvoiceDetailPage({
               currency={invoice.currency}
               accounts={payAccounts}
               dailyRates={dailyRates}
+              dailyBankRate={dailyBankRate}
               canDiscount={canDiscount}
             />
           )}

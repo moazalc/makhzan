@@ -4958,6 +4958,9 @@ export const InvoiceScalarFieldEnum = {
   totalUsd: 'totalUsd',
   paidAmountUsd: 'paidAmountUsd',
   refundedAmountUsd: 'refundedAmountUsd',
+  priceRateType: 'priceRateType',
+  priceRate: 'priceRate',
+  bankRateDiffUsd: 'bankRateDiffUsd',
   refundedAmount: 'refundedAmount',
   creditOpened: 'creditOpened',
   lateDiscount: 'lateDiscount',
@@ -4990,7 +4993,8 @@ export const InvoiceLineScalarFieldEnum = {
   lineTax: 'lineTax',
   lineTotal: 'lineTotal',
   expectedUnitCostBase: 'expectedUnitCostBase',
-  expectedUnitCostUsd: 'expectedUnitCostUsd'
+  expectedUnitCostUsd: 'expectedUnitCostUsd',
+  bankPriced: 'bankPriced'
 } as const
 
 export type InvoiceLineScalarFieldEnum = (typeof InvoiceLineScalarFieldEnum)[keyof typeof InvoiceLineScalarFieldEnum]
@@ -5090,6 +5094,8 @@ export const PaymentAllocationScalarFieldEnum = {
   usdRate: 'usdRate',
   amountUsd: 'amountUsd',
   fxGainLossUsd: 'fxGainLossUsd',
+  rateType: 'rateType',
+  bankRateDiffUsd: 'bankRateDiffUsd',
   createdAt: 'createdAt'
 } as const
 
@@ -5882,6 +5888,20 @@ export type ListEnumInvoiceStatusFieldRefInput<$PrismaModel> = FieldRefInputType
 
 
 /**
+ * Reference to a field of type 'RateType'
+ */
+export type EnumRateTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RateType'>
+    
+
+
+/**
+ * Reference to a field of type 'RateType[]'
+ */
+export type ListEnumRateTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RateType[]'>
+    
+
+
+/**
  * Reference to a field of type 'DeliveryStatus'
  */
 export type EnumDeliveryStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'DeliveryStatus'>
@@ -5920,20 +5940,6 @@ export type EnumLandedCostStatusFieldRefInput<$PrismaModel> = FieldRefInputType<
  * Reference to a field of type 'LandedCostStatus[]'
  */
 export type ListEnumLandedCostStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'LandedCostStatus[]'>
-    
-
-
-/**
- * Reference to a field of type 'RateType'
- */
-export type EnumRateTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RateType'>
-    
-
-
-/**
- * Reference to a field of type 'RateType[]'
- */
-export type ListEnumRateTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RateType[]'>
     
 
 

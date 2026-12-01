@@ -15,10 +15,10 @@ import { Prisma } from "@/lib/generated/prisma/client";
 //      prices with ("I want thirty on this"), and it is the only reading under
 //      which price = cost x (1 + pct/100) inverts cleanly.
 //
-//   2. Cost is ALWAYS base currency (Product.costPriceBase is, by definition —
-//      see money.prisma). So a margin is only meaningful for a product whose
-//      LIST price is base too. `isRepriceable` is the guard, and every caller
-//      goes through it rather than re-deciding.
+//   2. Cost is ALWAYS USD (Product.costPriceUsd, the moving-average cost kept
+//      by receipts), and so are the list prices this module produces — a
+//      margin is only ever measured USD against USD. `isRepriceable` is the
+//      guard, and every caller goes through it rather than re-deciding.
 // ---------------------------------------------------------------------------
 
 const dec = (v: string | number) => new Prisma.Decimal(v);
@@ -38,41 +38,34 @@ const money = (v: Prisma.Decimal) => v.toDecimalPlaces(2);
  */
 export const PRICE_ROUNDING_DP = 0;
 
-export function roundPrice(value: Prisma.Decimal): Prisma.Decimal {
-  return value.toDecimalPlaces(PRICE_ROUNDING_DP, Prisma.Decimal.ROUND_HALF_UP);
+/** Dollars are priced to the cent: $1.20 at 30% is $1.56, not $2. */
+export const USD_PRICE_ROUNDING_DP = 2;
+
+export function roundPrice(value: Prisma.Decimal, currency = "LYD"): Prisma.Decimal {
+  const dp = currency === "USD" ? USD_PRICE_ROUNDING_DP : PRICE_ROUNDING_DP;
+  return value.toDecimalPlaces(dp, Prisma.Decimal.ROUND_HALF_UP);
 }
 
 /** Percentages are stored to three places (DECIMAL(6,3)), like taxRate. */
 const pct = (v: Prisma.Decimal) => v.toDecimalPlaces(3);
 
 /**
- * A margin can only be applied when there is a cost to apply it to AND the
- * product's list price is denominated in the same currency as that cost.
- *
- * The second half is the one that bites: `costPriceBase` is base by definition,
- * so a product listed in USD would have its dinar cost marked up and the result
- * stamped as dollars — the same class of error as the order builder's, in a
- * different place. Such products keep hand-typed prices and are reported as
- * skipped rather than silently mispriced.
+ * A margin can only be applied when there is a USD cost to apply it to. The
+ * list currency of the product no longer matters: applying a price switches
+ * the product to USD (see the apply command), so an LYD-listed part is simply
+ * repriced into dollars rather than skipped.
  */
-export function isRepriceable(input: {
-  costPriceBase: Prisma.Decimal | null;
-  currency: string;
-  baseCurrency: string;
-}): boolean {
-  return (
-    input.costPriceBase != null &&
-    input.costPriceBase.greaterThan(0) &&
-    input.currency === input.baseCurrency
-  );
+export function isRepriceable(input: { costPriceUsd: Prisma.Decimal | null }): boolean {
+  return input.costPriceUsd != null && input.costPriceUsd.greaterThan(0);
 }
 
 /** price = cost x (1 + pct/100), rounded to a whole unit. */
 export function priceFromMargin(
-  costPriceBase: Prisma.Decimal,
+  cost: Prisma.Decimal,
   marginPct: Prisma.Decimal,
+  currency = "LYD",
 ): Prisma.Decimal {
-  return roundPrice(costPriceBase.times(dec(100).plus(marginPct)).dividedBy(100));
+  return roundPrice(cost.times(dec(100).plus(marginPct)).dividedBy(100), currency);
 }
 
 /**
@@ -89,11 +82,11 @@ export function priceFromMargin(
  * rounded to.
  */
 export function marginFromPrice(
-  costPriceBase: Prisma.Decimal | null,
+  cost: Prisma.Decimal | null,
   price: Prisma.Decimal | null,
 ): Prisma.Decimal | null {
-  if (costPriceBase == null || price == null || costPriceBase.lessThanOrEqualTo(0)) return null;
-  return pct(price.minus(costPriceBase).dividedBy(costPriceBase).times(100));
+  if (cost == null || price == null || cost.lessThanOrEqualTo(0)) return null;
+  return pct(price.minus(cost).dividedBy(cost).times(100));
 }
 
 export type MarginPolicy = {
@@ -121,12 +114,13 @@ export type SuggestedPrices = { sellPrice: Prisma.Decimal; retailPrice: Prisma.D
 
 /** Both tiers at once, from one cost and one policy. */
 export function suggestPrices(
-  costPriceBase: Prisma.Decimal,
+  cost: Prisma.Decimal,
   policy: MarginPolicy,
+  currency = "LYD",
 ): SuggestedPrices {
   return {
-    sellPrice: priceFromMargin(costPriceBase, policy.bulkMarginPct),
-    retailPrice: priceFromMargin(costPriceBase, policy.retailMarginPct),
+    sellPrice: priceFromMargin(cost, policy.bulkMarginPct, currency),
+    retailPrice: priceFromMargin(cost, policy.retailMarginPct, currency),
   };
 }
 
@@ -151,17 +145,18 @@ export function suggestPrices(
  * Null cost → nothing to measure against, so the submitted margin stands.
  */
 export function reconcileMargin(
-  costPriceBase: Prisma.Decimal | null,
+  cost: Prisma.Decimal | null,
   price: Prisma.Decimal | null,
   submittedMargin: Prisma.Decimal | null,
+  currency = "LYD",
 ): Prisma.Decimal | null {
-  if (costPriceBase == null || costPriceBase.lessThanOrEqualTo(0) || price == null) {
+  if (cost == null || cost.lessThanOrEqualTo(0) || price == null) {
     return submittedMargin;
   }
-  if (submittedMargin != null && priceFromMargin(costPriceBase, submittedMargin).equals(roundPrice(price))) {
+  if (submittedMargin != null && priceFromMargin(cost, submittedMargin, currency).equals(roundPrice(price, currency))) {
     return submittedMargin;
   }
-  return marginFromPrice(costPriceBase, price);
+  return marginFromPrice(cost, price);
 }
 
 /**

@@ -31,14 +31,19 @@ export function exchangeRateColumns(
       cell: (row) => row.currency,
     },
     {
+      id: "type",
+      header: { en: "Type", ar: "النوع" },
+      cell: (row, { locale }) =>
+        row.type === "BANK" ? dict[locale].rates.typeBank : dict[locale].rates.typeCash,
+    },
+    {
       id: "rateToBase",
       header: { en: "Rate", ar: "السعر" },
       align: "end",
       // Six decimals, not two: a rate is not money, and rounding 9.4375 to 9.44
       // in the one table whose job is to show the rate would be absurd.
       cell: (row, { locale }) => {
-        const rate = (value: string) =>
-          formatNumber(value, locale, { maximumFractionDigits: 6 });
+        const rate = (value: string) => formatNumber(value, locale, { maximumFractionDigits: 6 });
         const t = dict[locale].rates;
         return (
           <span className="flex flex-col items-end">
@@ -74,11 +79,7 @@ export function exchangeRateColumns(
       cell: (row, { locale }) =>
         row.userName ? (
           <span className="flex items-center gap-2">
-            <UserAvatar
-              id={row.userId}
-              name={row.userName}
-              imagePath={row.userImagePath}
-            />
+            <UserAvatar id={row.userId} name={row.userName} imagePath={row.userImagePath} />
             {row.userName}
           </span>
         ) : (
