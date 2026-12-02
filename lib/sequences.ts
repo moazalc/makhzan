@@ -51,7 +51,8 @@ type Source = {
     | "Invoice"
     | "Delivery"
     | "Receipt"
-    | "LandedCost";
+    | "LandedCost"
+    | "JournalEntry";
   field: "ref" | "number";
 };
 
@@ -205,6 +206,13 @@ export const SEQUENCES = {
     labelEn: "Landed cost", labelAr: "تكلفة إضافية",
     prefix: "LC", padding: 4, format: "{PREFIX}{SEQ}", resetPeriod: "NEVER",
     source: { table: "LandedCost", field: "ref" },
+  },
+
+  // --- books ---
+  "journal-entry": {
+    labelEn: "Journal entry", labelAr: "قيد يومية",
+    prefix: "JE", padding: 6, format: "{PREFIX}-{YYYY}-{SEQ}", resetPeriod: "YEARLY",
+    source: { table: "JournalEntry", field: "number" },
   },
 
   // --- the legal numbers. Unlike a `ref` (internal, editable at creation) an

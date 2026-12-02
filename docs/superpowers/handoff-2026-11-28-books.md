@@ -35,9 +35,10 @@ Read this first, then the master spec:
   volume restored from a fresh production dump, then the Phase 1 release steps there. Needs a
   subdomain + DNS A record to `157.180.122.183`, and the user runs the nginx/certbot `sudo` steps.
   The server has room (about 3 GB RAM free; one copy uses about 0.5 GB).
-- **Phase 2a plan written, not started:**
+- **Phase 2a built on branch `feat/books-phase-2a-journal`, not merged, not deployed:**
   `docs/superpowers/plans/2026-12-01-books-phase-2a-journal-foundation.md` (journal tables and
-  database rules, chart of accounts, `postJournal`; no visible change). Awaiting the user's review.
+  database rules, chart of accounts, `postJournal`; no visible change). **Next is 2b**: sales and
+  purchase posting rules, with goods in transit.
   Suggested split for the rest of Phase 2: 2b sales and purchase posting rules with goods in
   transit, 2c money/salary/loan/bank rules, 2d shadow mode, history replay and nightly check.
   Phase 2 cannot reach production until Phase 1 is back there.
