@@ -130,7 +130,7 @@ describe("chart of accounts", () => {
     await makeBankAccount();
     await makeBankAccount();
     await makeExpenseCategory();
-    expect((await ensureChart(prisma)).created).toBe(23);
+    expect((await ensureChart(prisma)).created).toBe(26);
     expect((await ensureChart(prisma)).created).toBe(0);
   });
 
