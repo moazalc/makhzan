@@ -68,8 +68,10 @@ async function generatedAccountId(
 
     const [lo, hi] = range;
     const [{ max }] = await tx.$queryRaw<{ max: number | null }[]>`
-      SELECT MAX(code::int) AS max FROM "LedgerAccount"
-      WHERE code ~ '^[0-9]+$' AND code::int BETWEEN ${lo} AND ${hi}`;
+      SELECT MAX(n) AS max FROM (
+        SELECT CASE WHEN code ~ '^[0-9]{1,9}$' THEN code::int END AS n FROM "LedgerAccount"
+      ) codes
+      WHERE n BETWEEN ${lo} AND ${hi}`;
     const next = (max ?? lo - 1) + 1;
     if (next > hi) throw new LedgerError("LEDGER_CODE_RANGE_FULL", `Code range ${lo}-${hi} is full`);
 
@@ -109,10 +111,14 @@ export function expenseAccountId(db: LedgerDb, expenseCategoryId: string): Promi
   });
 }
 
-export async function renameCashAccount(db: LedgerDb, bankAccountId: string): Promise<void> {
-  const b = await db.bankAccount.findUnique({ where: { id: bankAccountId }, select: { name: true, nameEn: true } });
+/** Copies the bank account's names and currency onto its ledger account. */
+export async function syncCashAccount(db: LedgerDb, bankAccountId: string): Promise<void> {
+  const b = await db.bankAccount.findUnique({ where: { id: bankAccountId }, select: { name: true, nameEn: true, currency: true } });
   if (!b) return;
-  await db.ledgerAccount.updateMany({ where: { systemKey: `cash:${bankAccountId}` }, data: { name: b.name, nameEn: b.nameEn } });
+  await db.ledgerAccount.updateMany({
+    where: { systemKey: `cash:${bankAccountId}` },
+    data: { name: b.name, nameEn: b.nameEn, currency: b.currency },
+  });
 }
 
 export async function renameExpenseAccount(db: LedgerDb, expenseCategoryId: string): Promise<void> {
@@ -125,9 +131,9 @@ export async function renameExpenseAccount(db: LedgerDb, expenseCategoryId: stri
 export async function ensureChart(db: LedgerDb): Promise<{ created: number }> {
   const before = await db.ledgerAccount.count();
   for (const key of SYSTEM_ACCOUNT_KEYS) await systemAccountId(db, key);
-  const banks = await db.bankAccount.findMany({ select: { id: true }, orderBy: { ref: "asc" } });
+  const banks = await db.bankAccount.findMany({ select: { id: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   for (const b of banks) await cashAccountId(db, b.id);
-  const cats = await db.expenseCategory.findMany({ select: { id: true }, orderBy: { id: "asc" } });
+  const cats = await db.expenseCategory.findMany({ select: { id: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   for (const c of cats) await expenseAccountId(db, c.id);
   return { created: (await db.ledgerAccount.count()) - before };
 }

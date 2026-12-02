@@ -41,6 +41,11 @@ Read this first, then the master spec:
   purchase posting rules, with goods in transit.
   Suggested split for the rest of Phase 2: 2b sales and purchase posting rules with goods in
   transit, 2c money/salary/loan/bank rules, 2d shadow mode, history replay and nightly check.
+  **Carry into the 2b plan** (from the 2a final review): a BEFORE TRUNCATE trigger honouring
+  `makhzan.ledger_purge`, with `resetDb`'s TRUNCATE branch moved inside the purge block;
+  `systemAccountId` doing `findUnique` first; positive-amount validation in `postJournal` and
+  narrowing `Money` to Decimal/string; and the dev DB (`.env`, makhzan_prodcopy) still needs
+  `prisma migrate deploy` for `20261202100000_journal`.
   Phase 2 cannot reach production until Phase 1 is back there.
 - **Phases 3–4:** no plans written yet.
 

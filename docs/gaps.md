@@ -567,3 +567,38 @@ completeness.
 
 **To close.** Add the card to the export if the client wants it, and tidy the
 wording.
+
+---
+
+## Journal: known loose ends from Phase 2a
+
+**What.**
+
+- The purge bypass (`makhzan.ledger_purge`) is a convention, not access
+  control. Any database role can `SET` it, and the app role owns the tables
+  anyway.
+- `TRUNCATE` bypasses the immutability triggers. This must be closed before
+  2b or 2d put real rows in production: add a BEFORE TRUNCATE trigger that
+  honours `makhzan.ledger_purge`, and move `resetDb`'s TRUNCATE branch inside
+  the purge block.
+- The PENDING_APPROVAL to POSTED paths (unbalanced, closed period) and the
+  REJECTED path are untested. REJECTED is not terminal; Phase 3 decides what
+  it means.
+- The cash account code range 1101-1199 caps the business at 99 bank
+  accounts. After that `createAccount` fails with an untranslated
+  `LEDGER_CODE_RANGE_FULL`.
+- `systemAccountId` does a `createMany` on every call. Make it `findUnique`
+  first before 2b calls it once per line.
+- `postJournal` accepts an amount of 0 on a non-zero line, and accepts JS
+  numbers for money. Tighten both before the 2b callers arrive.
+
+**How we found it.** Final review of books Phase 2a (2026-12-02).
+
+**Why it's still open.** None of it can bite while the journal is empty and
+only `postJournal` writes to it.
+
+**To close.** The TRUNCATE trigger and the `findUnique` change before 2b;
+positive-amount validation and narrowing `Money` to Decimal/string at the same
+time; a translated error for the full code range when the 99th bank account
+is in sight.
+

@@ -77,9 +77,13 @@ function toDecimal(value: Money | undefined, what: string): Prisma.Decimal {
 /**
  * Posts a balanced entry as POSTED and returns its id, number and period.
  *
- * Call it inside an explicit `prisma.$transaction`. The balance trigger is
- * deferred to commit; in Prisma's implicit nested-write transaction its
- * message is lost and surfaces as "Transaction already closed".
+ * Call it inside an explicit `prisma.$transaction`. The balance triggers are
+ * deferred, but right after the create this runs `SET CONSTRAINTS ... IMMEDIATE`
+ * then back to DEFERRED, which makes Postgres check the pending events at that
+ * statement. A refusal therefore throws from postJournal itself, inside the
+ * caller's transaction or savepoint (so a shadow-mode savepoint can roll back
+ * without aborting the business action), instead of at the outer COMMIT where
+ * Prisma's implicit transaction loses the message.
  *
  * Rounding: each side is rounded half-up to cents. A line that rounds to
  * 0.00 on both sides is dropped. A leftover gap of at most half a cent per
@@ -175,5 +179,8 @@ export async function postJournal(
     },
     select: { id: true, number: true, period: true },
   });
+  // Fire the deferred balance checks now, at this statement, then restore the default.
+  await tx.$executeRawUnsafe("SET CONSTRAINTS journal_entry_balance, journal_line_balance IMMEDIATE");
+  await tx.$executeRawUnsafe("SET CONSTRAINTS journal_entry_balance, journal_line_balance DEFERRED");
   return created;
 }

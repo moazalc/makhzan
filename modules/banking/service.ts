@@ -23,7 +23,7 @@ import { nextRef, peekRef } from "@/lib/sequence";
 import {
   cashAccountId,
   expenseAccountId,
-  renameCashAccount,
+  syncCashAccount,
   renameExpenseAccount,
 } from "@/lib/ledger/accounts";
 import { dailyRates, rateOn, toBase, usdRateFor } from "@/lib/fx";
@@ -637,7 +637,7 @@ export async function updateAccount(id: string, input: BankAccountInput) {
         ...toAccountData(input),
       },
     });
-    await renameCashAccount(tx, id);
+    await syncCashAccount(tx, id);
     return updated;
   });
 }

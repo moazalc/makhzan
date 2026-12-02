@@ -66,6 +66,15 @@ describe("chart of accounts", () => {
     expect(row.nameEn).toBe("New");
   });
 
+  it("changing a bank account's currency updates its ledger account", async () => {
+    await asSuperAdmin();
+    const acc = await createAccount({ name: "حساب", nameEn: "Acc", type: "CASH", currency: "LYD", isDefault: false });
+    await cashAccountId(prisma, acc.id);
+    await updateAccount(acc.id, { name: "حساب", nameEn: "Acc", type: "CASH", currency: "USD", isDefault: false });
+    const row = await prisma.ledgerAccount.findUniqueOrThrow({ where: { systemKey: `cash:${acc.id}` } });
+    expect(row.currency).toBe("USD");
+  });
+
   it("a new expense category gets its account", async () => {
     await asSuperAdmin();
     const cat = await createExpenseCategory({ name: "كهرباء", nameEn: "Electricity" });

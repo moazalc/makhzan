@@ -278,4 +278,42 @@ describe("journal database rules", () => {
       ),
     ).rejects.toThrow(/JOURNAL_UNBALANCED/);
   });
+
+  it("SET CONSTRAINTS IMMEDIATE surfaces a refusal at that statement, inside a savepoint, not at commit", async () => {
+    let refusedAt: "statement" | "commit" | null = null;
+    await prisma.$transaction(async (tx) => {
+      await create(tx, "POSTED", "2026-10", "2026-10-15T10:00:00Z", balanced); // other work, must survive
+      await tx.$executeRawUnsafe("SAVEPOINT s");
+      await tx.journalEntry.create({
+        data: {
+          number: "JE-BAD",
+          date: new Date("2026-10-15T10:00:00Z"),
+          period: "2026-10",
+          kind: "MANUAL",
+          lineCount: 2,
+          lines: {
+            create: [
+              { accountId: A, debitUsd: "10.00", amount: "10.00", currency: "USD", rate: "1" },
+              { accountId: B, creditUsd: "9.00", amount: "9.00", currency: "USD", rate: "1" },
+            ],
+          },
+        },
+      });
+      try {
+        // Same sequence postJournal runs after its create.
+        await tx.$executeRawUnsafe("SET CONSTRAINTS journal_entry_balance, journal_line_balance IMMEDIATE");
+        refusedAt = "commit";
+      } catch {
+        refusedAt = "statement";
+        // The failed statement aborted the transaction; the savepoint recovers it.
+        await tx.$executeRawUnsafe("ROLLBACK TO SAVEPOINT s");
+        await tx.$executeRawUnsafe("SET CONSTRAINTS journal_entry_balance, journal_line_balance DEFERRED");
+      }
+    });
+    // The error came from the statement (inside the transaction), and the
+    // outer transaction still committed the good entry.
+    expect(refusedAt).toBe("statement");
+    expect(await prisma.journalEntry.count()).toBe(1);
+    expect(await prisma.journalEntry.count({ where: { number: "JE-BAD" } })).toBe(0);
+  });
 });

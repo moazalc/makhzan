@@ -64,6 +64,8 @@ type SequenceDef = {
   format: string;
   resetPeriod: "NEVER" | "YEARLY" | "MONTHLY";
   source: Source;
+  /** Not user-facing: hidden from Settings › Numbering and not editable there. */
+  internal?: boolean;
 };
 
 /**
@@ -213,6 +215,7 @@ export const SEQUENCES = {
     labelEn: "Journal entry", labelAr: "قيد يومية",
     prefix: "JE", padding: 6, format: "{PREFIX}-{YYYY}-{SEQ}", resetPeriod: "YEARLY",
     source: { table: "JournalEntry", field: "number" },
+    internal: true,
   },
 
   // --- the legal numbers. Unlike a `ref` (internal, editable at creation) an
@@ -233,6 +236,15 @@ export const SEQUENCES = {
 export type SequenceKey = keyof typeof SEQUENCES;
 
 export const SEQUENCE_KEYS = Object.keys(SEQUENCES) as SequenceKey[];
+
+const isInternal = (key: SequenceKey) => "internal" in SEQUENCES[key];
+
+/** The series an admin sees and edits in Settings › Numbering. */
+export const USER_SEQUENCE_KEYS = SEQUENCE_KEYS.filter((k) => !isInternal(k));
+
+export function isInternalSequence(key: SequenceKey): boolean {
+  return isInternal(key);
+}
 
 // ---------------------------------------------------------------------------
 // Rendering
