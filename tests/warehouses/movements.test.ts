@@ -181,6 +181,31 @@ describe("stock ledger", () => {
       expect(movement.sourceType).toBe("MANUAL");
     });
 
+    it("a stock adjustment records the product cost", async () => {
+      const [costed, uncosted, warehouse] = await Promise.all([
+        makeProduct({ costPriceUsd: dec("12.5") }),
+        makeProduct({ costPriceUsd: null }),
+        makeWarehouse(),
+      ]);
+      await asUser(["stock:adjust", "stock:adjust-count"]);
+      for (const p of [costed, uncosted]) {
+        await receiveStock({ productId: p.id, warehouseId: warehouse.id, quantity: "5", initial: false });
+      }
+      const adjust = (productId: string) =>
+        adjustStock({
+          productId, warehouseId: warehouse.id, direction: "DECREASE", quantity: "2",
+          reasonCode: "DAMAGE", reason: "Broken in the shelf",
+        });
+
+      const a = await adjust(costed.id);
+      const b = await adjust(uncosted.id);
+
+      expect(a.unitCostUsd?.toFixed(2)).toBe("12.50");
+      expect(b.unitCostUsd).toBeNull();
+      const after = await prisma.product.findUniqueOrThrow({ where: { id: costed.id }, select: { costPriceUsd: true } });
+      expect(after.costPriceUsd?.toFixed(2)).toBe("12.50");
+    });
+
     it("a decrease larger than the on-hand quantity is refused", async () => {
       const [product, warehouse] = await Promise.all([makeProduct(), makeWarehouse()]);
       await asUser(["stock:adjust", "stock:adjust-count"]);

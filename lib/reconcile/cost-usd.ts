@@ -477,6 +477,9 @@ export async function expectedCostUsd(db: ReconcileDb): Promise<CostExpectation[
     // running average, so the replay has nothing to compare it with. Skipped
     // rather than guessed; it still counts toward on-hand above.
     if (m.sourceType === "CREDIT_NOTE" && (m.type === "SALE_RETURN_IN" || m.type === "PURCHASE_RETURN_OUT")) continue;
+    // A manual correction records the product's cost at the time (adjustStock),
+    // which the replay does not recompute. Skipped for the same reason.
+    if (m.sourceType === "MANUAL" && m.type === "ADJUSTMENT") continue;
     add("StockMovement", m.id, "unitCostUsd", m.unitCostUsd, replayOf(m.productId)?.movementUsd.get(m.id));
   }
   for (const l of loaded.deliveryLines) {

@@ -39,13 +39,21 @@ Read this first, then the master spec:
   `docs/superpowers/plans/2026-12-01-books-phase-2a-journal-foundation.md` (journal tables and
   database rules, chart of accounts, `postJournal`; no visible change). **Next is 2b**: sales and
   purchase posting rules, with goods in transit.
-  Suggested split for the rest of Phase 2: 2b sales and purchase posting rules with goods in
-  transit, 2c money/salary/loan/bank rules, 2d shadow mode, history replay and nightly check.
-  **Carry into the 2b plan** (from the 2a final review): a BEFORE TRUNCATE trigger honouring
-  `makhzan.ledger_purge`, with `resetDb`'s TRUNCATE branch moved inside the purge block;
-  `systemAccountId` doing `findUnique` first; positive-amount validation in `postJournal` and
-  narrowing `Money` to Decimal/string; and the dev DB (`.env`, makhzan_prodcopy) still needs
-  `prisma migrate deploy` for `20261202100000_journal`.
+  Split for the rest of Phase 2: 2b sales and purchase rules (built), 2c money/salary/loan/bank
+  rules, 2d shadow mode, history replay and nightly check.
+- **Phase 2b built on branch `feat/books-phase-2b-posting-rules`, not merged, not deployed**
+  (branched from 2a; plan `docs/superpowers/plans/2026-12-02-books-phase-2b-posting-rules.md`).
+  Pure posting rules for sales, deliveries, payments, discounts, credit notes and refunds,
+  vendor invoices, receipts with goods in transit, landed costs, and manual stock movements, plus
+  the TRUNCATE guard, the two stored-cost fills (return movements, stock corrections) and three
+  new accounts. **Nothing calls the rules yet.** **Next is 2c**: money, salary, loan and bank rules.
+  What 2b leaves for 2c and 2d:
+  - New migration `20261203100000_journal_truncate_guard`. The dev DB (`.env`, makhzan_prodcopy)
+    needs `prisma migrate deploy` for it and for `20261202100000_journal`. The user runs that.
+  - 2d builds the fact loaders. The column each rule reads is named in the JSDoc on its facts type,
+    and the entry source/date table is in the plan's Decisions section.
+  - Rules refuse rows with no USD figure or cost (`MISSING_USD`, `MISSING_COST`); 2d decides how
+    replay treats old rows. Transfers post nothing. Other leftovers are in `docs/gaps.md`.
   Phase 2 cannot reach production until Phase 1 is back there.
 - **Phases 3–4:** no plans written yet.
 

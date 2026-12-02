@@ -577,30 +577,72 @@ wording.
 - The purge bypass (`makhzan.ledger_purge`) is a convention, not access
   control. Any database role can `SET` it, and the app role owns the tables
   anyway.
-- `TRUNCATE` bypasses the immutability triggers. This must be closed before
-  2b or 2d put real rows in production: add a BEFORE TRUNCATE trigger that
-  honours `makhzan.ledger_purge`, and move `resetDb`'s TRUNCATE branch inside
-  the purge block.
 - The PENDING_APPROVAL to POSTED paths (unbalanced, closed period) and the
   REJECTED path are untested. REJECTED is not terminal; Phase 3 decides what
   it means.
 - The cash account code range 1101-1199 caps the business at 99 bank
   accounts. After that `createAccount` fails with an untranslated
   `LEDGER_CODE_RANGE_FULL`.
-- `systemAccountId` does a `createMany` on every call. Make it `findUnique`
-  first before 2b calls it once per line.
-- `postJournal` accepts an amount of 0 on a non-zero line, and accepts JS
-  numbers for money. Tighten both before the 2b callers arrive.
+- ~~`TRUNCATE` bypasses the immutability triggers~~ Done in 2b (migration
+  `20261203100000_journal_truncate_guard`).
+- ~~`systemAccountId` does a `createMany` on every call~~ Done in 2b.
+- ~~`postJournal` accepts an amount of 0 and JS numbers for money~~ Done in 2b
+  (positive amounts, `Money` narrowed).
 
 **How we found it.** Final review of books Phase 2a (2026-12-02).
 
 **Why it's still open.** None of it can bite while the journal is empty and
 only `postJournal` writes to it.
 
-**To close.** The TRUNCATE trigger and the `findUnique` change before 2b;
-positive-amount validation and narrowing `Money` to Decimal/string at the same
-time; a translated error for the full code range when the 99th bank account
-is in sight.
+**To close.** A translated error for the full code range when the 99th bank
+account is in sight.
+
+
+## Books 2b: rules refuse rows with no USD figure or cost
+
+**What.** Every posting rule reads stored figures only. A row with no USD
+figure (`RuleError` `MISSING_USD`) or no unit cost (`MISSING_COST`) is refused,
+never booked as zero. A manual stock movement worth less than a cent is refused
+too (`INVALID_FACTS`), because it would post no lines. Old rows from before the
+USD measurement hit these.
+
+**Why it's still open.** Nothing calls the rules yet.
+
+**To close.** In 2d, decide how history replay treats such rows (skip and list
+them, or fill them first).
+
+**How we found it.** Planning books Phase 2b (2026-12-02).
+
+
+## Books 2b: transfers post nothing while stock is one account
+
+**What.** A warehouse transfer moves stock between warehouses with no
+journal entry. There is one `stock` account, and journal lines carry
+`productId` but no `warehouseId`.
+
+**Why it's still open.** Correct while the books do not split stock by
+warehouse. If they ever do, transfers need a rule.
+
+**To close.** Add a `warehouseId` tag to journal lines and a transfer rule, if
+the business asks for stock by warehouse in the books.
+
+**How we found it.** Planning books Phase 2b (2026-12-02).
+
+
+## Books 2b: USD-cost reconcile skips stock corrections too
+
+**What.** `adjustStock` now records the product's `costPriceUsd` on the
+`ADJUSTMENT` movement. The USD-cost reconcile expects null there, so
+`expectedCostUsd` skips manual `ADJUSTMENT` movements, as it does credit-note
+returns. They still count toward stock on hand.
+
+**Why it's still open.** Nothing checks the stored cost on a correction, and
+the backfill will not fill old nulls on them.
+
+**To close.** In 2d, compare each correction's cost with the product's average
+cost at its time.
+
+**How we found it.** Task 6 of books Phase 2b (2026-12-03).
 
 
 ## Books 2b: USD-cost reconcile skips credit-note return movements

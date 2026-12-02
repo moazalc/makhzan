@@ -1,6 +1,6 @@
 # The books
 
-How the journal works. Checked against the code on 2026-12-02.
+How the journal works. Checked against the code on 2026-12-03.
 
 ## What a journal entry is
 
@@ -38,8 +38,10 @@ account or a category, its account is renamed too.
 | 1400 | سلف الموظفين | Salary advances |
 | 1410 | قروض ممنوحة | Loans given |
 | 2100 | ذمم الموردين | Payables |
+| 2110 | تكاليف شحن مستحقة | Landed costs to pay |
 | 2200 | أرصدة العملاء الدائنة | Customer credit |
 | 2300 | قروض مستلمة | Loans taken |
+| 2400 | الضرائب | Tax |
 | 3100 | رأس مال المالك | Owner's capital |
 | 3200 | مسحوبات المالك | Owner's drawings |
 | 3900 | أرصدة افتتاحية | Opening balances |
@@ -51,6 +53,7 @@ account or a category, its account is renamed too.
 | 4820 | فروق عملة غير محققة | Unrealised FX gain/loss |
 | 4990 | فروق التقريب | Rounding |
 | 5100 | تكلفة البضاعة المباعة | Cost of goods sold |
+| 5200 | فروقات المخزون | Stock differences |
 | 6000 | الرواتب | Salaries |
 
 ## The three rules the database enforces
@@ -66,8 +69,39 @@ writing.
 3. **A closed month stays closed.** Nothing can be dated in a closed month, and
    an entry's month must match its date in the business timezone.
 
-## What is in the journal today
+## What each action will book
 
-Nothing yet. This part of the system is built and waiting. Entries begin with
-the posting rules in Phase 2, which write an entry for each sale, purchase and
-payment. They stay hidden until Phase 4 brings the screens.
+The rules below are written and tested, but **nothing uses them yet**. They
+are switched on in Phase 2d, first in a watch-only mode that checks them
+against real data without ever blocking a sale. Until then the journal stays
+empty.
+
+- **Issuing a sale invoice** books the sale: what the customer owes goes up
+  (or their credit goes down), sales go up, and any tax goes to Tax. A
+  transfer payment's bank rate gap is kept apart from sales.
+- **Delivering goods** books the cost: Cost of goods sold goes up and Stock
+  goes down, at the cost recorded on the delivery.
+- **A customer payment** moves the money into the bank or cash account and
+  clears the debt. Any rate gain or loss, and any bank rate difference, get
+  their own lines, so the entry still balances to the cent.
+- **A discount given afterwards** goes to Sales discounts and reduces what
+  the customer owes.
+- **A vendor invoice** does not touch Stock yet. The goods go to Goods in
+  transit, anything that is not a product goes straight to cost, and what we
+  owe the vendor goes up.
+- **Receiving goods** moves them from Goods in transit into Stock. The receipt
+  that completes the order clears whatever is left in transit. A difference of
+  a dollar or less is rounding. A bigger one goes to Stock differences, so a
+  real mismatch stays visible.
+- **Landed costs** (shipping, customs) are added to Goods in transit and owed
+  to the shipper. Paying them clears that debt.
+- **Returns** reverse the sale or the purchase: the debt falls, or credit
+  opens if the customer had already paid. Stock comes back (or leaves) at the
+  cost of the original delivery or receipt. A cash refund pays the credit out.
+- **Stock corrections** (damage, loss, a recount, a manual stock-in) move Stock
+  at the product's cost. The other side is Stock differences, except for
+  opening stock and opening recounts, which go to Opening balances.
+- **Transfers between warehouses** book nothing, because the books keep one
+  Stock account.
+
+A row with no dollar figure or no cost is refused, never booked as zero.

@@ -6,7 +6,7 @@ import { makeValidatedInvoice } from "../helpers/invoice-flow";
 import { usdFlow } from "../helpers/reconcile-flow";
 import { createProduct } from "@/modules/products/service";
 import { productInputSchema } from "@/modules/products/schema";
-import { receiveStock } from "@/modules/warehouses/service";
+import { adjustStock, receiveStock } from "@/modules/warehouses/service";
 import {
   confirmOrder,
   createCreditNote,
@@ -267,6 +267,18 @@ describe("usd-cost", () => {
     await buy(s, "5", "180");
     await sell(s, 5);
     await buy(s, "3", "270");
+    expect(await usdCost()).toEqual([]);
+  });
+
+  it("a stock correction that records the product cost passes", async () => {
+    const s = await setup();
+    await buy(s, "5", "180");
+    await adjustStock({
+      productId: s.productId, warehouseId: s.warehouseId, direction: "DECREASE", quantity: "2",
+      reasonCode: "DAMAGE", reason: "Broken",
+    });
+    const move = await prisma.stockMovement.findFirstOrThrow({ where: { type: "ADJUSTMENT" } });
+    expect(move.unitCostUsd).not.toBeNull();
     expect(await usdCost()).toEqual([]);
   });
 });

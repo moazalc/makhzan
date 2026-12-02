@@ -825,18 +825,25 @@ export async function adjustStock(input: AdjustStockInput) {
   const user = await getCurrentUser();
   const amount = new Prisma.Decimal(input.quantity);
   const qtyDelta = input.direction === "DECREASE" ? amount.negated() : amount;
-  return prisma.$transaction((tx) =>
-    applyMovement(tx, {
+  return prisma.$transaction(async (tx) => {
+    // The books value a correction at the product's cost; applyMovement only
+    // stores it, it never moves costPriceUsd.
+    const product = await tx.product.findUnique({
+      where: { id: input.productId },
+      select: { costPriceUsd: true },
+    });
+    return applyMovement(tx, {
       productId: input.productId,
       warehouseId: input.warehouseId,
       type: "ADJUSTMENT",
       qtyDelta,
+      unitCostUsd: product?.costPriceUsd ?? null,
       sourceType: "MANUAL",
       reasonCode: input.reasonCode,
       reason: input.reason,
       userId: user?.id ?? null,
-    }),
-  );
+    });
+  });
 }
 
 // Move one-or-more products from one warehouse to another. Writes the transfer
