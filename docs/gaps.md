@@ -618,3 +618,18 @@ not fill old nulls on them.
 cost it was taken from.
 
 **How we found it.** Task 4 of books Phase 2b (2026-12-03).
+
+
+## Books 2b: a landed-cost payment slice can round to 0.00 USD
+
+**What.** `landedCostPayment` drops a line whose USD is 0.00, so a payment slice
+whose booked USD (`landedShareUsd`) rounds to 0.00 leaves no `landedCostsToPay`
+debit, and its held amount in the line's currency goes with it.
+
+**Why it's still open.** Nothing shows whether stored data can produce such a
+slice (a tiny instalment against a large line).
+
+**To close.** In 2d, check whether any `LandedCostPayment` has a zero booked
+share, and decide how to book it.
+
+**How we found it.** Review of books Phase 2b, Task 5 (2026-12-03).

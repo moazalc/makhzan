@@ -135,8 +135,12 @@ describe("receipt", () => {
     refusal(() => receiveGoods({ receiptId: "r1", date, lines: [rl("p1", 1, null)] }), "MISSING_COST");
   });
 
-  it("a negative transit balance is refused", () => {
-    refusal(() => receiveGoods({ receiptId: "r1", date, lines: [rl("p1", 1, "5")], transitLeftUsd: D(-1) }), "INVALID_FACTS");
+  it("the final receipt handles transit below the receipt value", () => {
+    const e = receiveGoods({ receiptId: "r1", date, lines: [rl("p1", 10, "100")], transitLeftUsd: D("999.50") });
+    expectBalanced(e);
+    expect(one(e, "stock", "debit").usd.toFixed(2)).toBe("1000.00");
+    expect(one(e, "goodsInTransit", "credit").usd.toFixed(2)).toBe("999.50");
+    expect(one(e, "rounding", "credit").usd.toFixed(2)).toBe("0.50");
   });
 });
 
@@ -168,6 +172,14 @@ describe("landed costs", () => {
     expect([share(0), share(1), share(2)]).toEqual(["33.33", "33.34", "33.33"]);
   });
 
+  it("landedShareUsd is 0 once the line is paid and caps an overshoot", () => {
+    const share = (paidBefore: number, paying: number) =>
+      landedShareUsd({ lineAmount: D(3), lineAmountUsd: D(100), paidBefore: D(paidBefore), paying: D(paying) }).toFixed(2);
+    expect(share(3, 1)).toBe("0.00");
+    expect(share(4, 1)).toBe("0.00");
+    expect(share(2, 5)).toBe("33.33");
+  });
+
   const pay = (o: Partial<LandedCostPaymentFacts> = {}): LandedCostPaymentFacts => ({
     paymentId: "lp1", date, lineAmount: D(2100), lineCurrency: "LYD", lineExchangeRate: D(1), lineUsdRate: D(7),
     bookedUsd: D("300.00"), amountUsd: D("291.67"),
@@ -189,6 +201,19 @@ describe("landed costs", () => {
     expect(cash.rate.toString()).toBe("7.2");
     expect(cash.bankAccountId).toBe("b1");
     expect(one(e, "realisedFx", "credit").usd.toFixed(2)).toBe("8.33");
+  });
+
+  it("a part payment clears exactly the stored slice in the line currency", () => {
+    const e = landedCostPayment(pay({
+      lineAmount: D(1000), bookedUsd: D("142.86"), amountUsd: D("142.86"),
+      paidFrom: { method: "CASH", bankAccountId: "b1", currency: "LYD", amount: D(1000), exchangeRate: D(1), usdRate: D(7) },
+    }));
+    expectBalanced(e);
+    const dr = one(e, "landedCostsToPay", "debit");
+    expect(dr.usd.toFixed(2)).toBe("142.86");
+    expect(dr.amount.toString()).toBe("1000");
+    expect(dr.currency).toBe("LYD");
+    expect(find(e, "realisedFx", "credit")).toHaveLength(0);
   });
 
   it("paying dearer than booked is a realised FX loss", () => {

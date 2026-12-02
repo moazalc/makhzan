@@ -106,9 +106,6 @@ export function receiveGoods(f: ReceiptFacts): RuleEntry {
   let transitUsd = stockUsd;
   let gapLines: RuleLine[] = [];
   if (f.transitLeftUsd !== null && f.transitLeftUsd !== undefined) {
-    if (f.transitLeftUsd.isNegative()) {
-      throw new RuleError("INVALID_FACTS", "transitLeftUsd is negative");
-    }
     transitUsd = f.transitLeftUsd;
     const gap = transitUsd.minus(stockUsd);
     const account = gap.abs().lte(TRANSIT_ROUNDING_LIMIT_USD) ? "rounding" : "stockDifferences";
@@ -184,13 +181,13 @@ export type LandedCostPaymentFacts = {
   paymentId: string;
   /** the cash row's or credit entry's valueDate */
   date: Date;
-  /** LandedCostLine.amount */
+  /** LandedCostPayment.lineAmount: the slice settled, in the line's own currency */
   lineAmount: Prisma.Decimal;
   /** LandedCostLine.currency */
   lineCurrency: Currency;
-  /** LandedCostLine.exchangeRate */
+  /** LandedCostLine.exchangeRate (the line's booked rate) */
   lineExchangeRate: Prisma.Decimal;
-  /** LandedCostLine.usdRate */
+  /** LandedCostLine.usdRate (the line's booked rate) */
   lineUsdRate: Prisma.Decimal | null;
   /** landedShareUsd(...): the USD this payment settles at the line's booked rate */
   bookedUsd: Prisma.Decimal;
@@ -199,28 +196,28 @@ export type LandedCostPaymentFacts = {
   paidFrom:
     | {
         method: "CASH";
-        /** LandedCostPayment.bankAccountId */
+        /** AccountTransaction.accountId */
         bankAccountId: string;
-        /** BankAccount.currency */
+        /** BankAccount.currency (the account's) */
         currency: Currency;
-        /** LandedCostPayment.amount */
+        /** AccountTransaction.amountDelta, absolute value */
         amount: Prisma.Decimal;
-        /** LandedCostPayment.exchangeRate */
+        /** AccountTransaction.exchangeRate */
         exchangeRate: Prisma.Decimal;
-        /** LandedCostPayment.usdRate */
+        /** AccountTransaction.usdRate */
         usdRate: Prisma.Decimal | null;
       }
     | {
         method: "VENDOR";
-        /** LandedCostPayment.vendorId */
+        /** CreditEntry.counterpartyId */
         vendorId: string;
-        /** LandedCostPayment.currency */
+        /** CreditEntry.currency */
         currency: Currency;
-        /** LandedCostPayment.amount */
+        /** CreditEntry.amountDelta, absolute value */
         amount: Prisma.Decimal;
-        /** LandedCostPayment.exchangeRate */
+        /** CreditEntry.exchangeRate */
         exchangeRate: Prisma.Decimal;
-        /** LandedCostPayment.usdRate */
+        /** CreditEntry.usdRate */
         usdRate: Prisma.Decimal | null;
       };
 };
@@ -234,9 +231,6 @@ export function landedCostPayment(f: LandedCostPaymentFacts): RuleEntry {
   const paidUsd = requireUsd(f.amountUsd, "LandedCostPayment.amountUsd");
   const lineRate = currencyPerUsd(f.lineCurrency, f.lineExchangeRate, f.lineUsdRate);
   const p = f.paidFrom;
-  // The liability is held in the line's currency; a payment in that currency
-  // is exactly the amount cleared, otherwise it is the booked USD at the line's rate.
-  const clearedAmount = p.currency === f.lineCurrency ? p.amount : cents(f.bookedUsd.times(lineRate));
   const paidHeld = { amount: p.amount, currency: p.currency, rate: currencyPerUsd(p.currency, p.exchangeRate, p.usdRate) };
   const fx = f.bookedUsd.minus(paidUsd);
 
@@ -250,7 +244,7 @@ export function landedCostPayment(f: LandedCostPaymentFacts): RuleEntry {
     sourceType: "LANDED_COST_PAYMENT",
     sourceId: f.paymentId,
     lines: [
-      ...debit({ system: "landedCostsToPay" }, f.bookedUsd, { amount: clearedAmount, currency: f.lineCurrency, rate: lineRate }),
+      ...debit({ system: "landedCostsToPay" }, f.bookedUsd, { amount: f.lineAmount, currency: f.lineCurrency, rate: lineRate }),
       ...paidLines,
       ...credit({ system: "realisedFx" }, fx, usdHeld(fx)),
     ],
