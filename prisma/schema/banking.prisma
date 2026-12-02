@@ -97,6 +97,9 @@ model BankAccount {
   updatedAt DateTime @updatedAt
 
   @@index([status])
+
+  // ledger (see ledger.prisma) — line tag
+  journalLines JournalLine[]
 }
 
 enum AccountTxnType {

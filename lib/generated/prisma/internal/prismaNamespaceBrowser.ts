@@ -84,6 +84,10 @@ export const ModelName = {
   LandedCost: 'LandedCost',
   LandedCostLine: 'LandedCostLine',
   LandedCostPayment: 'LandedCostPayment',
+  LedgerAccount: 'LedgerAccount',
+  JournalEntry: 'JournalEntry',
+  JournalLine: 'JournalLine',
+  AccountingPeriod: 'AccountingPeriod',
   ExchangeRate: 'ExchangeRate',
   Organization: 'Organization',
   Product: 'Product',
@@ -786,6 +790,70 @@ export const LandedCostPaymentScalarFieldEnum = {
 } as const
 
 export type LandedCostPaymentScalarFieldEnum = (typeof LandedCostPaymentScalarFieldEnum)[keyof typeof LandedCostPaymentScalarFieldEnum]
+
+
+export const LedgerAccountScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  name: 'name',
+  nameEn: 'nameEn',
+  type: 'type',
+  systemKey: 'systemKey',
+  isControl: 'isControl',
+  currency: 'currency',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type LedgerAccountScalarFieldEnum = (typeof LedgerAccountScalarFieldEnum)[keyof typeof LedgerAccountScalarFieldEnum]
+
+
+export const JournalEntryScalarFieldEnum = {
+  id: 'id',
+  number: 'number',
+  date: 'date',
+  period: 'period',
+  sourceType: 'sourceType',
+  sourceId: 'sourceId',
+  kind: 'kind',
+  status: 'status',
+  reason: 'reason',
+  reversesId: 'reversesId',
+  createdById: 'createdById',
+  approvedById: 'approvedById',
+  createdAt: 'createdAt'
+} as const
+
+export type JournalEntryScalarFieldEnum = (typeof JournalEntryScalarFieldEnum)[keyof typeof JournalEntryScalarFieldEnum]
+
+
+export const JournalLineScalarFieldEnum = {
+  id: 'id',
+  entryId: 'entryId',
+  accountId: 'accountId',
+  debitUsd: 'debitUsd',
+  creditUsd: 'creditUsd',
+  amount: 'amount',
+  currency: 'currency',
+  rate: 'rate',
+  counterpartyId: 'counterpartyId',
+  productId: 'productId',
+  warehouseId: 'warehouseId',
+  bankAccountId: 'bankAccountId'
+} as const
+
+export type JournalLineScalarFieldEnum = (typeof JournalLineScalarFieldEnum)[keyof typeof JournalLineScalarFieldEnum]
+
+
+export const AccountingPeriodScalarFieldEnum = {
+  period: 'period',
+  closedAt: 'closedAt',
+  closedById: 'closedById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AccountingPeriodScalarFieldEnum = (typeof AccountingPeriodScalarFieldEnum)[keyof typeof AccountingPeriodScalarFieldEnum]
 
 
 export const ExchangeRateScalarFieldEnum = {

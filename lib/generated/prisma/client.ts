@@ -207,6 +207,26 @@ export type LandedCostLine = Prisma.LandedCostLineModel
  */
 export type LandedCostPayment = Prisma.LandedCostPaymentModel
 /**
+ * Model LedgerAccount
+ * 
+ */
+export type LedgerAccount = Prisma.LedgerAccountModel
+/**
+ * Model JournalEntry
+ * 
+ */
+export type JournalEntry = Prisma.JournalEntryModel
+/**
+ * Model JournalLine
+ * 
+ */
+export type JournalLine = Prisma.JournalLineModel
+/**
+ * Model AccountingPeriod
+ * 
+ */
+export type AccountingPeriod = Prisma.AccountingPeriodModel
+/**
  * Model ExchangeRate
  * 
  */

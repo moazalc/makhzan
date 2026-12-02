@@ -654,6 +654,57 @@ export type EnumCurrencyNullableWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel>
 }
 
+export type EnumLedgerAccountTypeFilter<$PrismaModel = never> = {
+  equals?: $Enums.LedgerAccountType | Prisma.EnumLedgerAccountTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.LedgerAccountType[] | Prisma.ListEnumLedgerAccountTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.LedgerAccountType[] | Prisma.ListEnumLedgerAccountTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumLedgerAccountTypeFilter<$PrismaModel> | $Enums.LedgerAccountType
+}
+
+export type EnumLedgerAccountTypeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.LedgerAccountType | Prisma.EnumLedgerAccountTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.LedgerAccountType[] | Prisma.ListEnumLedgerAccountTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.LedgerAccountType[] | Prisma.ListEnumLedgerAccountTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumLedgerAccountTypeWithAggregatesFilter<$PrismaModel> | $Enums.LedgerAccountType
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumLedgerAccountTypeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumLedgerAccountTypeFilter<$PrismaModel>
+}
+
+export type EnumJournalKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.JournalKind | Prisma.EnumJournalKindFieldRefInput<$PrismaModel>
+  in?: $Enums.JournalKind[] | Prisma.ListEnumJournalKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.JournalKind[] | Prisma.ListEnumJournalKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumJournalKindFilter<$PrismaModel> | $Enums.JournalKind
+}
+
+export type EnumJournalStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.JournalStatus | Prisma.EnumJournalStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.JournalStatus[] | Prisma.ListEnumJournalStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.JournalStatus[] | Prisma.ListEnumJournalStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumJournalStatusFilter<$PrismaModel> | $Enums.JournalStatus
+}
+
+export type EnumJournalKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.JournalKind | Prisma.EnumJournalKindFieldRefInput<$PrismaModel>
+  in?: $Enums.JournalKind[] | Prisma.ListEnumJournalKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.JournalKind[] | Prisma.ListEnumJournalKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumJournalKindWithAggregatesFilter<$PrismaModel> | $Enums.JournalKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumJournalKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumJournalKindFilter<$PrismaModel>
+}
+
+export type EnumJournalStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.JournalStatus | Prisma.EnumJournalStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.JournalStatus[] | Prisma.ListEnumJournalStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.JournalStatus[] | Prisma.ListEnumJournalStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumJournalStatusWithAggregatesFilter<$PrismaModel> | $Enums.JournalStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumJournalStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumJournalStatusFilter<$PrismaModel>
+}
+
 export type EnumRateTypeFilter<$PrismaModel = never> = {
   equals?: $Enums.RateType | Prisma.EnumRateTypeFieldRefInput<$PrismaModel>
   in?: $Enums.RateType[] | Prisma.ListEnumRateTypeFieldRefInput<$PrismaModel>
@@ -1628,6 +1679,57 @@ export type NestedEnumCurrencyNullableWithAggregatesFilter<$PrismaModel = never>
   _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
   _min?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel>
   _max?: Prisma.NestedEnumCurrencyNullableFilter<$PrismaModel>
+}
+
+export type NestedEnumLedgerAccountTypeFilter<$PrismaModel = never> = {
+  equals?: $Enums.LedgerAccountType | Prisma.EnumLedgerAccountTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.LedgerAccountType[] | Prisma.ListEnumLedgerAccountTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.LedgerAccountType[] | Prisma.ListEnumLedgerAccountTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumLedgerAccountTypeFilter<$PrismaModel> | $Enums.LedgerAccountType
+}
+
+export type NestedEnumLedgerAccountTypeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.LedgerAccountType | Prisma.EnumLedgerAccountTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.LedgerAccountType[] | Prisma.ListEnumLedgerAccountTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.LedgerAccountType[] | Prisma.ListEnumLedgerAccountTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumLedgerAccountTypeWithAggregatesFilter<$PrismaModel> | $Enums.LedgerAccountType
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumLedgerAccountTypeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumLedgerAccountTypeFilter<$PrismaModel>
+}
+
+export type NestedEnumJournalKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.JournalKind | Prisma.EnumJournalKindFieldRefInput<$PrismaModel>
+  in?: $Enums.JournalKind[] | Prisma.ListEnumJournalKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.JournalKind[] | Prisma.ListEnumJournalKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumJournalKindFilter<$PrismaModel> | $Enums.JournalKind
+}
+
+export type NestedEnumJournalStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.JournalStatus | Prisma.EnumJournalStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.JournalStatus[] | Prisma.ListEnumJournalStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.JournalStatus[] | Prisma.ListEnumJournalStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumJournalStatusFilter<$PrismaModel> | $Enums.JournalStatus
+}
+
+export type NestedEnumJournalKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.JournalKind | Prisma.EnumJournalKindFieldRefInput<$PrismaModel>
+  in?: $Enums.JournalKind[] | Prisma.ListEnumJournalKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.JournalKind[] | Prisma.ListEnumJournalKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumJournalKindWithAggregatesFilter<$PrismaModel> | $Enums.JournalKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumJournalKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumJournalKindFilter<$PrismaModel>
+}
+
+export type NestedEnumJournalStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.JournalStatus | Prisma.EnumJournalStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.JournalStatus[] | Prisma.ListEnumJournalStatusFieldRefInput<$PrismaModel>
+  notIn?: $Enums.JournalStatus[] | Prisma.ListEnumJournalStatusFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumJournalStatusWithAggregatesFilter<$PrismaModel> | $Enums.JournalStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumJournalStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumJournalStatusFilter<$PrismaModel>
 }
 
 export type NestedEnumRateTypeFilter<$PrismaModel = never> = {

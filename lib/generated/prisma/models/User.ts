@@ -239,6 +239,9 @@ export type UserWhereInput = {
   preference?: Prisma.XOR<Prisma.UserPreferenceNullableScalarRelationFilter, Prisma.UserPreferenceWhereInput> | null
   attachments?: Prisma.AttachmentListRelationFilter
   savedReportViews?: Prisma.SavedReportViewListRelationFilter
+  journalsCreated?: Prisma.JournalEntryListRelationFilter
+  journalsApproved?: Prisma.JournalEntryListRelationFilter
+  periodsClosed?: Prisma.AccountingPeriodListRelationFilter
 }
 
 export type UserOrderByWithRelationInput = {
@@ -262,6 +265,9 @@ export type UserOrderByWithRelationInput = {
   preference?: Prisma.UserPreferenceOrderByWithRelationInput
   attachments?: Prisma.AttachmentOrderByRelationAggregateInput
   savedReportViews?: Prisma.SavedReportViewOrderByRelationAggregateInput
+  journalsCreated?: Prisma.JournalEntryOrderByRelationAggregateInput
+  journalsApproved?: Prisma.JournalEntryOrderByRelationAggregateInput
+  periodsClosed?: Prisma.AccountingPeriodOrderByRelationAggregateInput
 }
 
 export type UserWhereUniqueInput = Prisma.AtLeast<{
@@ -288,6 +294,9 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   preference?: Prisma.XOR<Prisma.UserPreferenceNullableScalarRelationFilter, Prisma.UserPreferenceWhereInput> | null
   attachments?: Prisma.AttachmentListRelationFilter
   savedReportViews?: Prisma.SavedReportViewListRelationFilter
+  journalsCreated?: Prisma.JournalEntryListRelationFilter
+  journalsApproved?: Prisma.JournalEntryListRelationFilter
+  periodsClosed?: Prisma.AccountingPeriodListRelationFilter
 }, "id" | "email">
 
 export type UserOrderByWithAggregationInput = {
@@ -345,6 +354,9 @@ export type UserCreateInput = {
   preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodCreateNestedManyWithoutClosedByInput
 }
 
 export type UserUncheckedCreateInput = {
@@ -368,6 +380,9 @@ export type UserUncheckedCreateInput = {
   preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewUncheckedCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedCreateNestedManyWithoutClosedByInput
 }
 
 export type UserUpdateInput = {
@@ -391,6 +406,9 @@ export type UserUpdateInput = {
   preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserUncheckedUpdateInput = {
@@ -414,6 +432,9 @@ export type UserUncheckedUpdateInput = {
   preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUncheckedUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUncheckedUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUncheckedUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserCreateManyInput = {
@@ -586,6 +607,54 @@ export type UserUpdateOneWithoutEmployeeNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutEmployeeInput, Prisma.UserUpdateWithoutEmployeeInput>, Prisma.UserUncheckedUpdateWithoutEmployeeInput>
 }
 
+export type UserCreateNestedOneWithoutJournalsCreatedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutJournalsCreatedInput, Prisma.UserUncheckedCreateWithoutJournalsCreatedInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutJournalsCreatedInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserCreateNestedOneWithoutJournalsApprovedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutJournalsApprovedInput, Prisma.UserUncheckedCreateWithoutJournalsApprovedInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutJournalsApprovedInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneWithoutJournalsCreatedNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutJournalsCreatedInput, Prisma.UserUncheckedCreateWithoutJournalsCreatedInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutJournalsCreatedInput
+  upsert?: Prisma.UserUpsertWithoutJournalsCreatedInput
+  disconnect?: Prisma.UserWhereInput | boolean
+  delete?: Prisma.UserWhereInput | boolean
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutJournalsCreatedInput, Prisma.UserUpdateWithoutJournalsCreatedInput>, Prisma.UserUncheckedUpdateWithoutJournalsCreatedInput>
+}
+
+export type UserUpdateOneWithoutJournalsApprovedNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutJournalsApprovedInput, Prisma.UserUncheckedCreateWithoutJournalsApprovedInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutJournalsApprovedInput
+  upsert?: Prisma.UserUpsertWithoutJournalsApprovedInput
+  disconnect?: Prisma.UserWhereInput | boolean
+  delete?: Prisma.UserWhereInput | boolean
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutJournalsApprovedInput, Prisma.UserUpdateWithoutJournalsApprovedInput>, Prisma.UserUncheckedUpdateWithoutJournalsApprovedInput>
+}
+
+export type UserCreateNestedOneWithoutPeriodsClosedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutPeriodsClosedInput, Prisma.UserUncheckedCreateWithoutPeriodsClosedInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutPeriodsClosedInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneWithoutPeriodsClosedNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutPeriodsClosedInput, Prisma.UserUncheckedCreateWithoutPeriodsClosedInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutPeriodsClosedInput
+  upsert?: Prisma.UserUpsertWithoutPeriodsClosedInput
+  disconnect?: Prisma.UserWhereInput | boolean
+  delete?: Prisma.UserWhereInput | boolean
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutPeriodsClosedInput, Prisma.UserUpdateWithoutPeriodsClosedInput>, Prisma.UserUncheckedUpdateWithoutPeriodsClosedInput>
+}
+
 export type UserCreateNestedOneWithoutExchangeRatesInput = {
   create?: Prisma.XOR<Prisma.UserCreateWithoutExchangeRatesInput, Prisma.UserUncheckedCreateWithoutExchangeRatesInput>
   connectOrCreate?: Prisma.UserCreateOrConnectWithoutExchangeRatesInput
@@ -666,6 +735,9 @@ export type UserCreateWithoutAttachmentsInput = {
   exchangeRates?: Prisma.ExchangeRateCreateNestedManyWithoutUserInput
   preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput
   savedReportViews?: Prisma.SavedReportViewCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodCreateNestedManyWithoutClosedByInput
 }
 
 export type UserUncheckedCreateWithoutAttachmentsInput = {
@@ -688,6 +760,9 @@ export type UserUncheckedCreateWithoutAttachmentsInput = {
   exchangeRates?: Prisma.ExchangeRateUncheckedCreateNestedManyWithoutUserInput
   preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   savedReportViews?: Prisma.SavedReportViewUncheckedCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedCreateNestedManyWithoutClosedByInput
 }
 
 export type UserCreateOrConnectWithoutAttachmentsInput = {
@@ -726,6 +801,9 @@ export type UserUpdateWithoutAttachmentsInput = {
   exchangeRates?: Prisma.ExchangeRateUpdateManyWithoutUserNestedInput
   preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput
   savedReportViews?: Prisma.SavedReportViewUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserUncheckedUpdateWithoutAttachmentsInput = {
@@ -748,6 +826,9 @@ export type UserUncheckedUpdateWithoutAttachmentsInput = {
   exchangeRates?: Prisma.ExchangeRateUncheckedUpdateManyWithoutUserNestedInput
   preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   savedReportViews?: Prisma.SavedReportViewUncheckedUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUncheckedUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUncheckedUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserCreateWithoutAuditLogsInput = {
@@ -770,6 +851,9 @@ export type UserCreateWithoutAuditLogsInput = {
   preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodCreateNestedManyWithoutClosedByInput
 }
 
 export type UserUncheckedCreateWithoutAuditLogsInput = {
@@ -792,6 +876,9 @@ export type UserUncheckedCreateWithoutAuditLogsInput = {
   preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewUncheckedCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedCreateNestedManyWithoutClosedByInput
 }
 
 export type UserCreateOrConnectWithoutAuditLogsInput = {
@@ -830,6 +917,9 @@ export type UserUpdateWithoutAuditLogsInput = {
   preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserUncheckedUpdateWithoutAuditLogsInput = {
@@ -852,6 +942,9 @@ export type UserUncheckedUpdateWithoutAuditLogsInput = {
   preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUncheckedUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUncheckedUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUncheckedUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserCreateWithoutSessionsInput = {
@@ -874,6 +967,9 @@ export type UserCreateWithoutSessionsInput = {
   preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodCreateNestedManyWithoutClosedByInput
 }
 
 export type UserUncheckedCreateWithoutSessionsInput = {
@@ -896,6 +992,9 @@ export type UserUncheckedCreateWithoutSessionsInput = {
   preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewUncheckedCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedCreateNestedManyWithoutClosedByInput
 }
 
 export type UserCreateOrConnectWithoutSessionsInput = {
@@ -934,6 +1033,9 @@ export type UserUpdateWithoutSessionsInput = {
   preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserUncheckedUpdateWithoutSessionsInput = {
@@ -956,6 +1058,9 @@ export type UserUncheckedUpdateWithoutSessionsInput = {
   preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUncheckedUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUncheckedUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUncheckedUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserCreateWithoutAccountsInput = {
@@ -978,6 +1083,9 @@ export type UserCreateWithoutAccountsInput = {
   preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodCreateNestedManyWithoutClosedByInput
 }
 
 export type UserUncheckedCreateWithoutAccountsInput = {
@@ -1000,6 +1108,9 @@ export type UserUncheckedCreateWithoutAccountsInput = {
   preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewUncheckedCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedCreateNestedManyWithoutClosedByInput
 }
 
 export type UserCreateOrConnectWithoutAccountsInput = {
@@ -1038,6 +1149,9 @@ export type UserUpdateWithoutAccountsInput = {
   preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserUncheckedUpdateWithoutAccountsInput = {
@@ -1060,6 +1174,9 @@ export type UserUncheckedUpdateWithoutAccountsInput = {
   preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUncheckedUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUncheckedUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUncheckedUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserCreateWithoutEmployeeInput = {
@@ -1082,6 +1199,9 @@ export type UserCreateWithoutEmployeeInput = {
   preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodCreateNestedManyWithoutClosedByInput
 }
 
 export type UserUncheckedCreateWithoutEmployeeInput = {
@@ -1104,6 +1224,9 @@ export type UserUncheckedCreateWithoutEmployeeInput = {
   preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewUncheckedCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedCreateNestedManyWithoutClosedByInput
 }
 
 export type UserCreateOrConnectWithoutEmployeeInput = {
@@ -1142,6 +1265,9 @@ export type UserUpdateWithoutEmployeeInput = {
   preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserUncheckedUpdateWithoutEmployeeInput = {
@@ -1164,6 +1290,357 @@ export type UserUncheckedUpdateWithoutEmployeeInput = {
   preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUncheckedUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUncheckedUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUncheckedUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedUpdateManyWithoutClosedByNestedInput
+}
+
+export type UserCreateWithoutJournalsCreatedInput = {
+  id: string
+  name: string
+  email: string
+  emailVerified?: boolean
+  image?: string | null
+  imagePath?: string | null
+  lastSeenReleaseId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  isSuperAdmin?: boolean
+  disabled?: boolean
+  sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
+  accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
+  roles?: Prisma.UserRoleCreateNestedManyWithoutUserInput
+  employee?: Prisma.EmployeeCreateNestedOneWithoutUserInput
+  auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
+  exchangeRates?: Prisma.ExchangeRateCreateNestedManyWithoutUserInput
+  preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput
+  attachments?: Prisma.AttachmentCreateNestedManyWithoutUploadedByInput
+  savedReportViews?: Prisma.SavedReportViewCreateNestedManyWithoutOwnerInput
+  journalsApproved?: Prisma.JournalEntryCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodCreateNestedManyWithoutClosedByInput
+}
+
+export type UserUncheckedCreateWithoutJournalsCreatedInput = {
+  id: string
+  name: string
+  email: string
+  emailVerified?: boolean
+  image?: string | null
+  imagePath?: string | null
+  lastSeenReleaseId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  isSuperAdmin?: boolean
+  disabled?: boolean
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
+  accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
+  roles?: Prisma.UserRoleUncheckedCreateNestedManyWithoutUserInput
+  employee?: Prisma.EmployeeUncheckedCreateNestedOneWithoutUserInput
+  auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
+  exchangeRates?: Prisma.ExchangeRateUncheckedCreateNestedManyWithoutUserInput
+  preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput
+  attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutUploadedByInput
+  savedReportViews?: Prisma.SavedReportViewUncheckedCreateNestedManyWithoutOwnerInput
+  journalsApproved?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedCreateNestedManyWithoutClosedByInput
+}
+
+export type UserCreateOrConnectWithoutJournalsCreatedInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutJournalsCreatedInput, Prisma.UserUncheckedCreateWithoutJournalsCreatedInput>
+}
+
+export type UserCreateWithoutJournalsApprovedInput = {
+  id: string
+  name: string
+  email: string
+  emailVerified?: boolean
+  image?: string | null
+  imagePath?: string | null
+  lastSeenReleaseId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  isSuperAdmin?: boolean
+  disabled?: boolean
+  sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
+  accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
+  roles?: Prisma.UserRoleCreateNestedManyWithoutUserInput
+  employee?: Prisma.EmployeeCreateNestedOneWithoutUserInput
+  auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
+  exchangeRates?: Prisma.ExchangeRateCreateNestedManyWithoutUserInput
+  preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput
+  attachments?: Prisma.AttachmentCreateNestedManyWithoutUploadedByInput
+  savedReportViews?: Prisma.SavedReportViewCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryCreateNestedManyWithoutCreatedByInput
+  periodsClosed?: Prisma.AccountingPeriodCreateNestedManyWithoutClosedByInput
+}
+
+export type UserUncheckedCreateWithoutJournalsApprovedInput = {
+  id: string
+  name: string
+  email: string
+  emailVerified?: boolean
+  image?: string | null
+  imagePath?: string | null
+  lastSeenReleaseId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  isSuperAdmin?: boolean
+  disabled?: boolean
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
+  accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
+  roles?: Prisma.UserRoleUncheckedCreateNestedManyWithoutUserInput
+  employee?: Prisma.EmployeeUncheckedCreateNestedOneWithoutUserInput
+  auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
+  exchangeRates?: Prisma.ExchangeRateUncheckedCreateNestedManyWithoutUserInput
+  preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput
+  attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutUploadedByInput
+  savedReportViews?: Prisma.SavedReportViewUncheckedCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutCreatedByInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedCreateNestedManyWithoutClosedByInput
+}
+
+export type UserCreateOrConnectWithoutJournalsApprovedInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutJournalsApprovedInput, Prisma.UserUncheckedCreateWithoutJournalsApprovedInput>
+}
+
+export type UserUpsertWithoutJournalsCreatedInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutJournalsCreatedInput, Prisma.UserUncheckedUpdateWithoutJournalsCreatedInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutJournalsCreatedInput, Prisma.UserUncheckedCreateWithoutJournalsCreatedInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutJournalsCreatedInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutJournalsCreatedInput, Prisma.UserUncheckedUpdateWithoutJournalsCreatedInput>
+}
+
+export type UserUpdateWithoutJournalsCreatedInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastSeenReleaseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  disabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
+  accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
+  roles?: Prisma.UserRoleUpdateManyWithoutUserNestedInput
+  employee?: Prisma.EmployeeUpdateOneWithoutUserNestedInput
+  auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
+  exchangeRates?: Prisma.ExchangeRateUpdateManyWithoutUserNestedInput
+  preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput
+  attachments?: Prisma.AttachmentUpdateManyWithoutUploadedByNestedInput
+  savedReportViews?: Prisma.SavedReportViewUpdateManyWithoutOwnerNestedInput
+  journalsApproved?: Prisma.JournalEntryUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUpdateManyWithoutClosedByNestedInput
+}
+
+export type UserUncheckedUpdateWithoutJournalsCreatedInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastSeenReleaseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  disabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
+  accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
+  roles?: Prisma.UserRoleUncheckedUpdateManyWithoutUserNestedInput
+  employee?: Prisma.EmployeeUncheckedUpdateOneWithoutUserNestedInput
+  auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
+  exchangeRates?: Prisma.ExchangeRateUncheckedUpdateManyWithoutUserNestedInput
+  preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
+  attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutUploadedByNestedInput
+  savedReportViews?: Prisma.SavedReportViewUncheckedUpdateManyWithoutOwnerNestedInput
+  journalsApproved?: Prisma.JournalEntryUncheckedUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedUpdateManyWithoutClosedByNestedInput
+}
+
+export type UserUpsertWithoutJournalsApprovedInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutJournalsApprovedInput, Prisma.UserUncheckedUpdateWithoutJournalsApprovedInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutJournalsApprovedInput, Prisma.UserUncheckedCreateWithoutJournalsApprovedInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutJournalsApprovedInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutJournalsApprovedInput, Prisma.UserUncheckedUpdateWithoutJournalsApprovedInput>
+}
+
+export type UserUpdateWithoutJournalsApprovedInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastSeenReleaseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  disabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
+  accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
+  roles?: Prisma.UserRoleUpdateManyWithoutUserNestedInput
+  employee?: Prisma.EmployeeUpdateOneWithoutUserNestedInput
+  auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
+  exchangeRates?: Prisma.ExchangeRateUpdateManyWithoutUserNestedInput
+  preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput
+  attachments?: Prisma.AttachmentUpdateManyWithoutUploadedByNestedInput
+  savedReportViews?: Prisma.SavedReportViewUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUpdateManyWithoutCreatedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUpdateManyWithoutClosedByNestedInput
+}
+
+export type UserUncheckedUpdateWithoutJournalsApprovedInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastSeenReleaseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  disabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
+  accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
+  roles?: Prisma.UserRoleUncheckedUpdateManyWithoutUserNestedInput
+  employee?: Prisma.EmployeeUncheckedUpdateOneWithoutUserNestedInput
+  auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
+  exchangeRates?: Prisma.ExchangeRateUncheckedUpdateManyWithoutUserNestedInput
+  preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
+  attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutUploadedByNestedInput
+  savedReportViews?: Prisma.SavedReportViewUncheckedUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUncheckedUpdateManyWithoutCreatedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedUpdateManyWithoutClosedByNestedInput
+}
+
+export type UserCreateWithoutPeriodsClosedInput = {
+  id: string
+  name: string
+  email: string
+  emailVerified?: boolean
+  image?: string | null
+  imagePath?: string | null
+  lastSeenReleaseId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  isSuperAdmin?: boolean
+  disabled?: boolean
+  sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
+  accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
+  roles?: Prisma.UserRoleCreateNestedManyWithoutUserInput
+  employee?: Prisma.EmployeeCreateNestedOneWithoutUserInput
+  auditLogs?: Prisma.AuditLogCreateNestedManyWithoutUserInput
+  exchangeRates?: Prisma.ExchangeRateCreateNestedManyWithoutUserInput
+  preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput
+  attachments?: Prisma.AttachmentCreateNestedManyWithoutUploadedByInput
+  savedReportViews?: Prisma.SavedReportViewCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryCreateNestedManyWithoutApprovedByInput
+}
+
+export type UserUncheckedCreateWithoutPeriodsClosedInput = {
+  id: string
+  name: string
+  email: string
+  emailVerified?: boolean
+  image?: string | null
+  imagePath?: string | null
+  lastSeenReleaseId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  isSuperAdmin?: boolean
+  disabled?: boolean
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
+  accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
+  roles?: Prisma.UserRoleUncheckedCreateNestedManyWithoutUserInput
+  employee?: Prisma.EmployeeUncheckedCreateNestedOneWithoutUserInput
+  auditLogs?: Prisma.AuditLogUncheckedCreateNestedManyWithoutUserInput
+  exchangeRates?: Prisma.ExchangeRateUncheckedCreateNestedManyWithoutUserInput
+  preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput
+  attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutUploadedByInput
+  savedReportViews?: Prisma.SavedReportViewUncheckedCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutApprovedByInput
+}
+
+export type UserCreateOrConnectWithoutPeriodsClosedInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutPeriodsClosedInput, Prisma.UserUncheckedCreateWithoutPeriodsClosedInput>
+}
+
+export type UserUpsertWithoutPeriodsClosedInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutPeriodsClosedInput, Prisma.UserUncheckedUpdateWithoutPeriodsClosedInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutPeriodsClosedInput, Prisma.UserUncheckedCreateWithoutPeriodsClosedInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutPeriodsClosedInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutPeriodsClosedInput, Prisma.UserUncheckedUpdateWithoutPeriodsClosedInput>
+}
+
+export type UserUpdateWithoutPeriodsClosedInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastSeenReleaseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  disabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
+  accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
+  roles?: Prisma.UserRoleUpdateManyWithoutUserNestedInput
+  employee?: Prisma.EmployeeUpdateOneWithoutUserNestedInput
+  auditLogs?: Prisma.AuditLogUpdateManyWithoutUserNestedInput
+  exchangeRates?: Prisma.ExchangeRateUpdateManyWithoutUserNestedInput
+  preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput
+  attachments?: Prisma.AttachmentUpdateManyWithoutUploadedByNestedInput
+  savedReportViews?: Prisma.SavedReportViewUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUpdateManyWithoutApprovedByNestedInput
+}
+
+export type UserUncheckedUpdateWithoutPeriodsClosedInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  imagePath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastSeenReleaseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  isSuperAdmin?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  disabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
+  accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
+  roles?: Prisma.UserRoleUncheckedUpdateManyWithoutUserNestedInput
+  employee?: Prisma.EmployeeUncheckedUpdateOneWithoutUserNestedInput
+  auditLogs?: Prisma.AuditLogUncheckedUpdateManyWithoutUserNestedInput
+  exchangeRates?: Prisma.ExchangeRateUncheckedUpdateManyWithoutUserNestedInput
+  preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
+  attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutUploadedByNestedInput
+  savedReportViews?: Prisma.SavedReportViewUncheckedUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUncheckedUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUncheckedUpdateManyWithoutApprovedByNestedInput
 }
 
 export type UserCreateWithoutExchangeRatesInput = {
@@ -1186,6 +1663,9 @@ export type UserCreateWithoutExchangeRatesInput = {
   preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodCreateNestedManyWithoutClosedByInput
 }
 
 export type UserUncheckedCreateWithoutExchangeRatesInput = {
@@ -1208,6 +1688,9 @@ export type UserUncheckedCreateWithoutExchangeRatesInput = {
   preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewUncheckedCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedCreateNestedManyWithoutClosedByInput
 }
 
 export type UserCreateOrConnectWithoutExchangeRatesInput = {
@@ -1246,6 +1729,9 @@ export type UserUpdateWithoutExchangeRatesInput = {
   preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserUncheckedUpdateWithoutExchangeRatesInput = {
@@ -1268,6 +1754,9 @@ export type UserUncheckedUpdateWithoutExchangeRatesInput = {
   preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUncheckedUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUncheckedUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUncheckedUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserCreateWithoutRolesInput = {
@@ -1290,6 +1779,9 @@ export type UserCreateWithoutRolesInput = {
   preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodCreateNestedManyWithoutClosedByInput
 }
 
 export type UserUncheckedCreateWithoutRolesInput = {
@@ -1312,6 +1804,9 @@ export type UserUncheckedCreateWithoutRolesInput = {
   preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewUncheckedCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedCreateNestedManyWithoutClosedByInput
 }
 
 export type UserCreateOrConnectWithoutRolesInput = {
@@ -1350,6 +1845,9 @@ export type UserUpdateWithoutRolesInput = {
   preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserUncheckedUpdateWithoutRolesInput = {
@@ -1372,6 +1870,9 @@ export type UserUncheckedUpdateWithoutRolesInput = {
   preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUncheckedUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUncheckedUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUncheckedUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserCreateWithoutPreferenceInput = {
@@ -1394,6 +1895,9 @@ export type UserCreateWithoutPreferenceInput = {
   exchangeRates?: Prisma.ExchangeRateCreateNestedManyWithoutUserInput
   attachments?: Prisma.AttachmentCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodCreateNestedManyWithoutClosedByInput
 }
 
 export type UserUncheckedCreateWithoutPreferenceInput = {
@@ -1416,6 +1920,9 @@ export type UserUncheckedCreateWithoutPreferenceInput = {
   exchangeRates?: Prisma.ExchangeRateUncheckedCreateNestedManyWithoutUserInput
   attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutUploadedByInput
   savedReportViews?: Prisma.SavedReportViewUncheckedCreateNestedManyWithoutOwnerInput
+  journalsCreated?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedCreateNestedManyWithoutClosedByInput
 }
 
 export type UserCreateOrConnectWithoutPreferenceInput = {
@@ -1454,6 +1961,9 @@ export type UserUpdateWithoutPreferenceInput = {
   exchangeRates?: Prisma.ExchangeRateUpdateManyWithoutUserNestedInput
   attachments?: Prisma.AttachmentUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserUncheckedUpdateWithoutPreferenceInput = {
@@ -1476,6 +1986,9 @@ export type UserUncheckedUpdateWithoutPreferenceInput = {
   exchangeRates?: Prisma.ExchangeRateUncheckedUpdateManyWithoutUserNestedInput
   attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutUploadedByNestedInput
   savedReportViews?: Prisma.SavedReportViewUncheckedUpdateManyWithoutOwnerNestedInput
+  journalsCreated?: Prisma.JournalEntryUncheckedUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUncheckedUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserCreateWithoutSavedReportViewsInput = {
@@ -1498,6 +2011,9 @@ export type UserCreateWithoutSavedReportViewsInput = {
   exchangeRates?: Prisma.ExchangeRateCreateNestedManyWithoutUserInput
   preference?: Prisma.UserPreferenceCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentCreateNestedManyWithoutUploadedByInput
+  journalsCreated?: Prisma.JournalEntryCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodCreateNestedManyWithoutClosedByInput
 }
 
 export type UserUncheckedCreateWithoutSavedReportViewsInput = {
@@ -1520,6 +2036,9 @@ export type UserUncheckedCreateWithoutSavedReportViewsInput = {
   exchangeRates?: Prisma.ExchangeRateUncheckedCreateNestedManyWithoutUserInput
   preference?: Prisma.UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   attachments?: Prisma.AttachmentUncheckedCreateNestedManyWithoutUploadedByInput
+  journalsCreated?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutCreatedByInput
+  journalsApproved?: Prisma.JournalEntryUncheckedCreateNestedManyWithoutApprovedByInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedCreateNestedManyWithoutClosedByInput
 }
 
 export type UserCreateOrConnectWithoutSavedReportViewsInput = {
@@ -1558,6 +2077,9 @@ export type UserUpdateWithoutSavedReportViewsInput = {
   exchangeRates?: Prisma.ExchangeRateUpdateManyWithoutUserNestedInput
   preference?: Prisma.UserPreferenceUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUpdateManyWithoutUploadedByNestedInput
+  journalsCreated?: Prisma.JournalEntryUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUpdateManyWithoutClosedByNestedInput
 }
 
 export type UserUncheckedUpdateWithoutSavedReportViewsInput = {
@@ -1580,6 +2102,9 @@ export type UserUncheckedUpdateWithoutSavedReportViewsInput = {
   exchangeRates?: Prisma.ExchangeRateUncheckedUpdateManyWithoutUserNestedInput
   preference?: Prisma.UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   attachments?: Prisma.AttachmentUncheckedUpdateManyWithoutUploadedByNestedInput
+  journalsCreated?: Prisma.JournalEntryUncheckedUpdateManyWithoutCreatedByNestedInput
+  journalsApproved?: Prisma.JournalEntryUncheckedUpdateManyWithoutApprovedByNestedInput
+  periodsClosed?: Prisma.AccountingPeriodUncheckedUpdateManyWithoutClosedByNestedInput
 }
 
 
@@ -1595,6 +2120,9 @@ export type UserCountOutputType = {
   exchangeRates: number
   attachments: number
   savedReportViews: number
+  journalsCreated: number
+  journalsApproved: number
+  periodsClosed: number
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1605,6 +2133,9 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   exchangeRates?: boolean | UserCountOutputTypeCountExchangeRatesArgs
   attachments?: boolean | UserCountOutputTypeCountAttachmentsArgs
   savedReportViews?: boolean | UserCountOutputTypeCountSavedReportViewsArgs
+  journalsCreated?: boolean | UserCountOutputTypeCountJournalsCreatedArgs
+  journalsApproved?: boolean | UserCountOutputTypeCountJournalsApprovedArgs
+  periodsClosed?: boolean | UserCountOutputTypeCountPeriodsClosedArgs
 }
 
 /**
@@ -1666,6 +2197,27 @@ export type UserCountOutputTypeCountSavedReportViewsArgs<ExtArgs extends runtime
   where?: Prisma.SavedReportViewWhereInput
 }
 
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountJournalsCreatedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.JournalEntryWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountJournalsApprovedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.JournalEntryWhereInput
+}
+
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountPeriodsClosedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AccountingPeriodWhereInput
+}
+
 
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1688,6 +2240,9 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   preference?: boolean | Prisma.User$preferenceArgs<ExtArgs>
   attachments?: boolean | Prisma.User$attachmentsArgs<ExtArgs>
   savedReportViews?: boolean | Prisma.User$savedReportViewsArgs<ExtArgs>
+  journalsCreated?: boolean | Prisma.User$journalsCreatedArgs<ExtArgs>
+  journalsApproved?: boolean | Prisma.User$journalsApprovedArgs<ExtArgs>
+  periodsClosed?: boolean | Prisma.User$periodsClosedArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
 
@@ -1744,6 +2299,9 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   preference?: boolean | Prisma.User$preferenceArgs<ExtArgs>
   attachments?: boolean | Prisma.User$attachmentsArgs<ExtArgs>
   savedReportViews?: boolean | Prisma.User$savedReportViewsArgs<ExtArgs>
+  journalsCreated?: boolean | Prisma.User$journalsCreatedArgs<ExtArgs>
+  journalsApproved?: boolean | Prisma.User$journalsApprovedArgs<ExtArgs>
+  periodsClosed?: boolean | Prisma.User$periodsClosedArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type UserIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -1761,6 +2319,9 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     preference: Prisma.$UserPreferencePayload<ExtArgs> | null
     attachments: Prisma.$AttachmentPayload<ExtArgs>[]
     savedReportViews: Prisma.$SavedReportViewPayload<ExtArgs>[]
+    journalsCreated: Prisma.$JournalEntryPayload<ExtArgs>[]
+    journalsApproved: Prisma.$JournalEntryPayload<ExtArgs>[]
+    periodsClosed: Prisma.$AccountingPeriodPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -2188,6 +2749,9 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   preference<T extends Prisma.User$preferenceArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$preferenceArgs<ExtArgs>>): Prisma.Prisma__UserPreferenceClient<runtime.Types.Result.GetResult<Prisma.$UserPreferencePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   attachments<T extends Prisma.User$attachmentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$attachmentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AttachmentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   savedReportViews<T extends Prisma.User$savedReportViewsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$savedReportViewsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SavedReportViewPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  journalsCreated<T extends Prisma.User$journalsCreatedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$journalsCreatedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$JournalEntryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  journalsApproved<T extends Prisma.User$journalsApprovedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$journalsApprovedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$JournalEntryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  periodsClosed<T extends Prisma.User$periodsClosedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$periodsClosedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AccountingPeriodPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2824,6 +3388,78 @@ export type User$savedReportViewsArgs<ExtArgs extends runtime.Types.Extensions.I
   take?: number
   skip?: number
   distinct?: Prisma.SavedReportViewScalarFieldEnum | Prisma.SavedReportViewScalarFieldEnum[]
+}
+
+/**
+ * User.journalsCreated
+ */
+export type User$journalsCreatedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the JournalEntry
+   */
+  select?: Prisma.JournalEntrySelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the JournalEntry
+   */
+  omit?: Prisma.JournalEntryOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.JournalEntryInclude<ExtArgs> | null
+  where?: Prisma.JournalEntryWhereInput
+  orderBy?: Prisma.JournalEntryOrderByWithRelationInput | Prisma.JournalEntryOrderByWithRelationInput[]
+  cursor?: Prisma.JournalEntryWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.JournalEntryScalarFieldEnum | Prisma.JournalEntryScalarFieldEnum[]
+}
+
+/**
+ * User.journalsApproved
+ */
+export type User$journalsApprovedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the JournalEntry
+   */
+  select?: Prisma.JournalEntrySelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the JournalEntry
+   */
+  omit?: Prisma.JournalEntryOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.JournalEntryInclude<ExtArgs> | null
+  where?: Prisma.JournalEntryWhereInput
+  orderBy?: Prisma.JournalEntryOrderByWithRelationInput | Prisma.JournalEntryOrderByWithRelationInput[]
+  cursor?: Prisma.JournalEntryWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.JournalEntryScalarFieldEnum | Prisma.JournalEntryScalarFieldEnum[]
+}
+
+/**
+ * User.periodsClosed
+ */
+export type User$periodsClosedArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AccountingPeriod
+   */
+  select?: Prisma.AccountingPeriodSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AccountingPeriod
+   */
+  omit?: Prisma.AccountingPeriodOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AccountingPeriodInclude<ExtArgs> | null
+  where?: Prisma.AccountingPeriodWhereInput
+  orderBy?: Prisma.AccountingPeriodOrderByWithRelationInput | Prisma.AccountingPeriodOrderByWithRelationInput[]
+  cursor?: Prisma.AccountingPeriodWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AccountingPeriodScalarFieldEnum | Prisma.AccountingPeriodScalarFieldEnum[]
 }
 
 /**

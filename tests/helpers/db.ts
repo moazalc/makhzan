@@ -89,8 +89,18 @@ export async function resetDb(): Promise<void> {
 
   if (ordered.length > 0) {
     // One round-trip for the whole schema.
-    const statements = ordered.map((t) => `DELETE FROM "public"."${t}"`).join("; ");
-    await prisma.$executeRawUnsafe(statements);
+    // The journal tables refuse DELETE (immutable once posted) unless this
+    // transaction sets makhzan.ledger_purge. SET LOCAL ends with the COMMIT, so
+    // the purge can never stay on for a test's own statements.
+    const deletes = ordered.map((t) => `DELETE FROM "public"."${t}"`).join("; ");
+    try {
+      await prisma.$executeRawUnsafe(`BEGIN; SET LOCAL makhzan.ledger_purge = 'on'; ${deletes}; COMMIT`);
+    } catch (err) {
+      // A failed statement leaves the pooled connection inside an aborted
+      // transaction; clear it before the next test borrows it.
+      await prisma.$executeRawUnsafe("ROLLBACK").catch(() => {});
+      throw err;
+    }
   }
 
   await seedExchangeRates();
