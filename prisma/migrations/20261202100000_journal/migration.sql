@@ -34,6 +34,7 @@ CREATE TABLE "JournalEntry" (
     "kind" "JournalKind" NOT NULL,
     "status" "JournalStatus" NOT NULL DEFAULT 'POSTED',
     "reason" TEXT,
+    "lineCount" INTEGER NOT NULL,
     "reversesId" TEXT,
     "createdById" TEXT,
     "approvedById" TEXT,
@@ -141,13 +142,15 @@ ALTER TABLE "JournalLine" ADD CONSTRAINT "JournalLine_nonnegative_check"
 ALTER TABLE "JournalLine" ADD CONSTRAINT "JournalLine_one_side_check"
   CHECK (("debitUsd" > 0) <> ("creditUsd" > 0));
 
--- Balance: a POSTED entry has at least two lines and debits = credits. Checked
+-- Balance: a POSTED entry has at least two lines, debits = credits, and exactly
+-- "lineCount" lines (so nothing can be appended to it later). Checked
 -- at COMMIT (deferred) so the entry and its lines can be inserted in any order
 -- inside one transaction.
 CREATE FUNCTION journal_balance() RETURNS trigger AS $$
 DECLARE
   eid text;
   est "JournalStatus";
+  lc integer;
   n integer;
   d numeric;
   c numeric;
@@ -158,14 +161,14 @@ BEGIN
     eid := NEW.id;
   END IF;
 
-  SELECT status INTO est FROM "JournalEntry" WHERE id = eid;
+  SELECT status, "lineCount" INTO est, lc FROM "JournalEntry" WHERE id = eid;
   IF est IS NULL OR est <> 'POSTED' THEN
     RETURN NULL;
   END IF;
 
   SELECT count(*), COALESCE(sum("debitUsd"), 0), COALESCE(sum("creditUsd"), 0)
     INTO n, d, c FROM "JournalLine" WHERE "entryId" = eid;
-  IF n < 2 OR d <> c THEN
+  IF n < 2 OR d <> c OR n <> lc THEN
     RAISE EXCEPTION 'JOURNAL_UNBALANCED %', eid;
   END IF;
   RETURN NULL;
@@ -200,6 +203,20 @@ BEGIN
 
   IF est = 'POSTED' THEN
     RAISE EXCEPTION 'JOURNAL_IMMUTABLE';
+  END IF;
+
+  -- A line must not be moved into a POSTED entry either.
+  -- (Nested IFs: plpgsql does not short-circuit, and NEW."entryId" does not
+  -- exist when this runs for JournalEntry.)
+  IF TG_OP = 'UPDATE' THEN
+    IF TG_TABLE_NAME = 'JournalLine' THEN
+      IF NEW."entryId" <> OLD."entryId" THEN
+        SELECT status INTO est FROM "JournalEntry" WHERE id = NEW."entryId";
+        IF est = 'POSTED' THEN
+          RAISE EXCEPTION 'JOURNAL_IMMUTABLE';
+        END IF;
+      END IF;
+    END IF;
   END IF;
 
   IF TG_OP = 'DELETE' THEN

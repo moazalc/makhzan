@@ -53,6 +53,9 @@ model JournalEntry {
   kind       JournalKind
   status     JournalStatus @default(POSTED)
   reason     String?
+  /// How many lines this entry has. The balance trigger checks the real count
+  /// against it at commit, so lines cannot be appended to a posted entry later.
+  lineCount  Int
 
   reversesId String?       @unique
   reverses   JournalEntry? @relation("JournalReversal", fields: [reversesId], references: [id], onDelete: Restrict)

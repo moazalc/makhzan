@@ -39,6 +39,7 @@ const create = (
       period,
       kind: "MANUAL",
       status,
+      lineCount: lines.length,
       lines: {
         create: lines.map((l) => ({
           accountId: l.account === "A" ? A : B,
@@ -89,6 +90,7 @@ describe("journal database rules", () => {
             date: new Date("2026-10-15T10:00:00Z"),
             period: "2026-10",
             kind: "MANUAL",
+            lineCount: 2,
             lines: {
               create: [
                 {
@@ -230,5 +232,50 @@ describe("journal database rules", () => {
     await expect(
       prisma.journalEntry.delete({ where: { id: e.id } }),
     ).rejects.toThrow(/JOURNAL_IMMUTABLE/);
+  });
+
+  it("a line cannot be moved into a posted entry", async () => {
+    const target = await posted();
+    const pending = await rawEntry("PENDING_APPROVAL", "2026-10", "2026-10-15T10:00:00Z", balanced);
+    const line = await prisma.journalLine.findFirstOrThrow({ where: { entryId: pending.id } });
+    await expect(
+      prisma.journalLine.update({ where: { id: line.id }, data: { entryId: target.id } }),
+    ).rejects.toThrow(/JOURNAL_IMMUTABLE/);
+  });
+
+  it("lines cannot be appended to a posted entry", async () => {
+    const e = await posted();
+    await expect(
+      prisma.$transaction(async (tx) => {
+        for (const side of [{ debitUsd: "5.00", accountId: A }, { creditUsd: "5.00", accountId: B }]) {
+          await tx.journalLine.create({
+            data: { entryId: e.id, amount: "5.00", currency: "USD", rate: "1", ...side },
+          });
+        }
+      }),
+    ).rejects.toThrow(/JOURNAL_UNBALANCED/);
+    expect(await prisma.journalLine.count({ where: { entryId: e.id } })).toBe(2);
+  });
+
+  it("a posted entry whose lineCount does not match its lines is refused", async () => {
+    await expect(
+      prisma.$transaction((tx) =>
+        tx.journalEntry.create({
+          data: {
+            number: "JE-LC",
+            date: new Date("2026-10-15T10:00:00Z"),
+            period: "2026-10",
+            kind: "MANUAL",
+            lineCount: 3,
+            lines: {
+              create: [
+                { accountId: A, debitUsd: "10.00", amount: "10.00", currency: "USD", rate: "1" },
+                { accountId: B, creditUsd: "10.00", amount: "10.00", currency: "USD", rate: "1" },
+              ],
+            },
+          },
+        }),
+      ),
+    ).rejects.toThrow(/JOURNAL_UNBALANCED/);
   });
 });

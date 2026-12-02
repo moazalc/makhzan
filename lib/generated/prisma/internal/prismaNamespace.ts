@@ -5483,6 +5483,7 @@ export const JournalEntryScalarFieldEnum = {
   kind: 'kind',
   status: 'status',
   reason: 'reason',
+  lineCount: 'lineCount',
   reversesId: 'reversesId',
   createdById: 'createdById',
   approvedById: 'approvedById',

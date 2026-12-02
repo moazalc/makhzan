@@ -20,8 +20,18 @@ export type JournalEntryModel = runtime.Types.Result.DefaultSelection<Prisma.$Jo
 
 export type AggregateJournalEntry = {
   _count: JournalEntryCountAggregateOutputType | null
+  _avg: JournalEntryAvgAggregateOutputType | null
+  _sum: JournalEntrySumAggregateOutputType | null
   _min: JournalEntryMinAggregateOutputType | null
   _max: JournalEntryMaxAggregateOutputType | null
+}
+
+export type JournalEntryAvgAggregateOutputType = {
+  lineCount: number | null
+}
+
+export type JournalEntrySumAggregateOutputType = {
+  lineCount: number | null
 }
 
 export type JournalEntryMinAggregateOutputType = {
@@ -34,6 +44,7 @@ export type JournalEntryMinAggregateOutputType = {
   kind: $Enums.JournalKind | null
   status: $Enums.JournalStatus | null
   reason: string | null
+  lineCount: number | null
   reversesId: string | null
   createdById: string | null
   approvedById: string | null
@@ -50,6 +61,7 @@ export type JournalEntryMaxAggregateOutputType = {
   kind: $Enums.JournalKind | null
   status: $Enums.JournalStatus | null
   reason: string | null
+  lineCount: number | null
   reversesId: string | null
   createdById: string | null
   approvedById: string | null
@@ -66,6 +78,7 @@ export type JournalEntryCountAggregateOutputType = {
   kind: number
   status: number
   reason: number
+  lineCount: number
   reversesId: number
   createdById: number
   approvedById: number
@@ -73,6 +86,14 @@ export type JournalEntryCountAggregateOutputType = {
   _all: number
 }
 
+
+export type JournalEntryAvgAggregateInputType = {
+  lineCount?: true
+}
+
+export type JournalEntrySumAggregateInputType = {
+  lineCount?: true
+}
 
 export type JournalEntryMinAggregateInputType = {
   id?: true
@@ -84,6 +105,7 @@ export type JournalEntryMinAggregateInputType = {
   kind?: true
   status?: true
   reason?: true
+  lineCount?: true
   reversesId?: true
   createdById?: true
   approvedById?: true
@@ -100,6 +122,7 @@ export type JournalEntryMaxAggregateInputType = {
   kind?: true
   status?: true
   reason?: true
+  lineCount?: true
   reversesId?: true
   createdById?: true
   approvedById?: true
@@ -116,6 +139,7 @@ export type JournalEntryCountAggregateInputType = {
   kind?: true
   status?: true
   reason?: true
+  lineCount?: true
   reversesId?: true
   createdById?: true
   approvedById?: true
@@ -161,6 +185,18 @@ export type JournalEntryAggregateArgs<ExtArgs extends runtime.Types.Extensions.I
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: JournalEntryAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: JournalEntrySumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: JournalEntryMinAggregateInputType
@@ -191,6 +227,8 @@ export type JournalEntryGroupByArgs<ExtArgs extends runtime.Types.Extensions.Int
   take?: number
   skip?: number
   _count?: JournalEntryCountAggregateInputType | true
+  _avg?: JournalEntryAvgAggregateInputType
+  _sum?: JournalEntrySumAggregateInputType
   _min?: JournalEntryMinAggregateInputType
   _max?: JournalEntryMaxAggregateInputType
 }
@@ -205,11 +243,14 @@ export type JournalEntryGroupByOutputType = {
   kind: $Enums.JournalKind
   status: $Enums.JournalStatus
   reason: string | null
+  lineCount: number
   reversesId: string | null
   createdById: string | null
   approvedById: string | null
   createdAt: Date
   _count: JournalEntryCountAggregateOutputType | null
+  _avg: JournalEntryAvgAggregateOutputType | null
+  _sum: JournalEntrySumAggregateOutputType | null
   _min: JournalEntryMinAggregateOutputType | null
   _max: JournalEntryMaxAggregateOutputType | null
 }
@@ -242,6 +283,7 @@ export type JournalEntryWhereInput = {
   kind?: Prisma.EnumJournalKindFilter<"JournalEntry"> | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFilter<"JournalEntry"> | $Enums.JournalStatus
   reason?: Prisma.StringNullableFilter<"JournalEntry"> | string | null
+  lineCount?: Prisma.IntFilter<"JournalEntry"> | number
   reversesId?: Prisma.StringNullableFilter<"JournalEntry"> | string | null
   createdById?: Prisma.StringNullableFilter<"JournalEntry"> | string | null
   approvedById?: Prisma.StringNullableFilter<"JournalEntry"> | string | null
@@ -263,6 +305,7 @@ export type JournalEntryOrderByWithRelationInput = {
   kind?: Prisma.SortOrder
   status?: Prisma.SortOrder
   reason?: Prisma.SortOrderInput | Prisma.SortOrder
+  lineCount?: Prisma.SortOrder
   reversesId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
   approvedById?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -288,6 +331,7 @@ export type JournalEntryWhereUniqueInput = Prisma.AtLeast<{
   kind?: Prisma.EnumJournalKindFilter<"JournalEntry"> | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFilter<"JournalEntry"> | $Enums.JournalStatus
   reason?: Prisma.StringNullableFilter<"JournalEntry"> | string | null
+  lineCount?: Prisma.IntFilter<"JournalEntry"> | number
   createdById?: Prisma.StringNullableFilter<"JournalEntry"> | string | null
   approvedById?: Prisma.StringNullableFilter<"JournalEntry"> | string | null
   createdAt?: Prisma.DateTimeFilter<"JournalEntry"> | Date | string
@@ -308,13 +352,16 @@ export type JournalEntryOrderByWithAggregationInput = {
   kind?: Prisma.SortOrder
   status?: Prisma.SortOrder
   reason?: Prisma.SortOrderInput | Prisma.SortOrder
+  lineCount?: Prisma.SortOrder
   reversesId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdById?: Prisma.SortOrderInput | Prisma.SortOrder
   approvedById?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.JournalEntryCountOrderByAggregateInput
+  _avg?: Prisma.JournalEntryAvgOrderByAggregateInput
   _max?: Prisma.JournalEntryMaxOrderByAggregateInput
   _min?: Prisma.JournalEntryMinOrderByAggregateInput
+  _sum?: Prisma.JournalEntrySumOrderByAggregateInput
 }
 
 export type JournalEntryScalarWhereWithAggregatesInput = {
@@ -330,6 +377,7 @@ export type JournalEntryScalarWhereWithAggregatesInput = {
   kind?: Prisma.EnumJournalKindWithAggregatesFilter<"JournalEntry"> | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusWithAggregatesFilter<"JournalEntry"> | $Enums.JournalStatus
   reason?: Prisma.StringNullableWithAggregatesFilter<"JournalEntry"> | string | null
+  lineCount?: Prisma.IntWithAggregatesFilter<"JournalEntry"> | number
   reversesId?: Prisma.StringNullableWithAggregatesFilter<"JournalEntry"> | string | null
   createdById?: Prisma.StringNullableWithAggregatesFilter<"JournalEntry"> | string | null
   approvedById?: Prisma.StringNullableWithAggregatesFilter<"JournalEntry"> | string | null
@@ -346,6 +394,7 @@ export type JournalEntryCreateInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   createdAt?: Date | string
   reverses?: Prisma.JournalEntryCreateNestedOneWithoutReversedByInput
   reversedBy?: Prisma.JournalEntryCreateNestedOneWithoutReversesInput
@@ -364,6 +413,7 @@ export type JournalEntryUncheckedCreateInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   reversesId?: string | null
   createdById?: string | null
   approvedById?: string | null
@@ -382,6 +432,7 @@ export type JournalEntryUpdateInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reverses?: Prisma.JournalEntryUpdateOneWithoutReversedByNestedInput
   reversedBy?: Prisma.JournalEntryUpdateOneWithoutReversesNestedInput
@@ -400,6 +451,7 @@ export type JournalEntryUncheckedUpdateInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   reversesId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   approvedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -418,6 +470,7 @@ export type JournalEntryCreateManyInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   reversesId?: string | null
   createdById?: string | null
   approvedById?: string | null
@@ -434,6 +487,7 @@ export type JournalEntryUpdateManyMutationInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -447,6 +501,7 @@ export type JournalEntryUncheckedUpdateManyInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   reversesId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   approvedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -478,10 +533,15 @@ export type JournalEntryCountOrderByAggregateInput = {
   kind?: Prisma.SortOrder
   status?: Prisma.SortOrder
   reason?: Prisma.SortOrder
+  lineCount?: Prisma.SortOrder
   reversesId?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
   approvedById?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+}
+
+export type JournalEntryAvgOrderByAggregateInput = {
+  lineCount?: Prisma.SortOrder
 }
 
 export type JournalEntryMaxOrderByAggregateInput = {
@@ -494,6 +554,7 @@ export type JournalEntryMaxOrderByAggregateInput = {
   kind?: Prisma.SortOrder
   status?: Prisma.SortOrder
   reason?: Prisma.SortOrder
+  lineCount?: Prisma.SortOrder
   reversesId?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
   approvedById?: Prisma.SortOrder
@@ -510,10 +571,15 @@ export type JournalEntryMinOrderByAggregateInput = {
   kind?: Prisma.SortOrder
   status?: Prisma.SortOrder
   reason?: Prisma.SortOrder
+  lineCount?: Prisma.SortOrder
   reversesId?: Prisma.SortOrder
   createdById?: Prisma.SortOrder
   approvedById?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+}
+
+export type JournalEntrySumOrderByAggregateInput = {
+  lineCount?: Prisma.SortOrder
 }
 
 export type JournalEntryScalarRelationFilter = {
@@ -685,6 +751,7 @@ export type JournalEntryCreateWithoutCreatedByInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   createdAt?: Date | string
   reverses?: Prisma.JournalEntryCreateNestedOneWithoutReversedByInput
   reversedBy?: Prisma.JournalEntryCreateNestedOneWithoutReversesInput
@@ -702,6 +769,7 @@ export type JournalEntryUncheckedCreateWithoutCreatedByInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   reversesId?: string | null
   approvedById?: string | null
   createdAt?: Date | string
@@ -729,6 +797,7 @@ export type JournalEntryCreateWithoutApprovedByInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   createdAt?: Date | string
   reverses?: Prisma.JournalEntryCreateNestedOneWithoutReversedByInput
   reversedBy?: Prisma.JournalEntryCreateNestedOneWithoutReversesInput
@@ -746,6 +815,7 @@ export type JournalEntryUncheckedCreateWithoutApprovedByInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   reversesId?: string | null
   createdById?: string | null
   createdAt?: Date | string
@@ -792,6 +862,7 @@ export type JournalEntryScalarWhereInput = {
   kind?: Prisma.EnumJournalKindFilter<"JournalEntry"> | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFilter<"JournalEntry"> | $Enums.JournalStatus
   reason?: Prisma.StringNullableFilter<"JournalEntry"> | string | null
+  lineCount?: Prisma.IntFilter<"JournalEntry"> | number
   reversesId?: Prisma.StringNullableFilter<"JournalEntry"> | string | null
   createdById?: Prisma.StringNullableFilter<"JournalEntry"> | string | null
   approvedById?: Prisma.StringNullableFilter<"JournalEntry"> | string | null
@@ -824,6 +895,7 @@ export type JournalEntryCreateWithoutReversedByInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   createdAt?: Date | string
   reverses?: Prisma.JournalEntryCreateNestedOneWithoutReversedByInput
   createdBy?: Prisma.UserCreateNestedOneWithoutJournalsCreatedInput
@@ -841,6 +913,7 @@ export type JournalEntryUncheckedCreateWithoutReversedByInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   reversesId?: string | null
   createdById?: string | null
   approvedById?: string | null
@@ -863,6 +936,7 @@ export type JournalEntryCreateWithoutReversesInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   createdAt?: Date | string
   reversedBy?: Prisma.JournalEntryCreateNestedOneWithoutReversesInput
   createdBy?: Prisma.UserCreateNestedOneWithoutJournalsCreatedInput
@@ -880,6 +954,7 @@ export type JournalEntryUncheckedCreateWithoutReversesInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   createdById?: string | null
   approvedById?: string | null
   createdAt?: Date | string
@@ -913,6 +988,7 @@ export type JournalEntryUpdateWithoutReversedByInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reverses?: Prisma.JournalEntryUpdateOneWithoutReversedByNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutJournalsCreatedNestedInput
@@ -930,6 +1006,7 @@ export type JournalEntryUncheckedUpdateWithoutReversedByInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   reversesId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   approvedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -958,6 +1035,7 @@ export type JournalEntryUpdateWithoutReversesInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reversedBy?: Prisma.JournalEntryUpdateOneWithoutReversesNestedInput
   createdBy?: Prisma.UserUpdateOneWithoutJournalsCreatedNestedInput
@@ -975,6 +1053,7 @@ export type JournalEntryUncheckedUpdateWithoutReversesInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   approvedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -992,6 +1071,7 @@ export type JournalEntryCreateWithoutLinesInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   createdAt?: Date | string
   reverses?: Prisma.JournalEntryCreateNestedOneWithoutReversedByInput
   reversedBy?: Prisma.JournalEntryCreateNestedOneWithoutReversesInput
@@ -1009,6 +1089,7 @@ export type JournalEntryUncheckedCreateWithoutLinesInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   reversesId?: string | null
   createdById?: string | null
   approvedById?: string | null
@@ -1042,6 +1123,7 @@ export type JournalEntryUpdateWithoutLinesInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reverses?: Prisma.JournalEntryUpdateOneWithoutReversedByNestedInput
   reversedBy?: Prisma.JournalEntryUpdateOneWithoutReversesNestedInput
@@ -1059,6 +1141,7 @@ export type JournalEntryUncheckedUpdateWithoutLinesInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   reversesId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   approvedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1076,6 +1159,7 @@ export type JournalEntryCreateManyCreatedByInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   reversesId?: string | null
   approvedById?: string | null
   createdAt?: Date | string
@@ -1091,6 +1175,7 @@ export type JournalEntryCreateManyApprovedByInput = {
   kind: $Enums.JournalKind
   status?: $Enums.JournalStatus
   reason?: string | null
+  lineCount: number
   reversesId?: string | null
   createdById?: string | null
   createdAt?: Date | string
@@ -1106,6 +1191,7 @@ export type JournalEntryUpdateWithoutCreatedByInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reverses?: Prisma.JournalEntryUpdateOneWithoutReversedByNestedInput
   reversedBy?: Prisma.JournalEntryUpdateOneWithoutReversesNestedInput
@@ -1123,6 +1209,7 @@ export type JournalEntryUncheckedUpdateWithoutCreatedByInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   reversesId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   approvedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1140,6 +1227,7 @@ export type JournalEntryUncheckedUpdateManyWithoutCreatedByInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   reversesId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   approvedById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1155,6 +1243,7 @@ export type JournalEntryUpdateWithoutApprovedByInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reverses?: Prisma.JournalEntryUpdateOneWithoutReversedByNestedInput
   reversedBy?: Prisma.JournalEntryUpdateOneWithoutReversesNestedInput
@@ -1172,6 +1261,7 @@ export type JournalEntryUncheckedUpdateWithoutApprovedByInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   reversesId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1189,6 +1279,7 @@ export type JournalEntryUncheckedUpdateManyWithoutApprovedByInput = {
   kind?: Prisma.EnumJournalKindFieldUpdateOperationsInput | $Enums.JournalKind
   status?: Prisma.EnumJournalStatusFieldUpdateOperationsInput | $Enums.JournalStatus
   reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lineCount?: Prisma.IntFieldUpdateOperationsInput | number
   reversesId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdById?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1235,6 +1326,7 @@ export type JournalEntrySelect<ExtArgs extends runtime.Types.Extensions.Internal
   kind?: boolean
   status?: boolean
   reason?: boolean
+  lineCount?: boolean
   reversesId?: boolean
   createdById?: boolean
   approvedById?: boolean
@@ -1257,6 +1349,7 @@ export type JournalEntrySelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   kind?: boolean
   status?: boolean
   reason?: boolean
+  lineCount?: boolean
   reversesId?: boolean
   createdById?: boolean
   approvedById?: boolean
@@ -1276,6 +1369,7 @@ export type JournalEntrySelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   kind?: boolean
   status?: boolean
   reason?: boolean
+  lineCount?: boolean
   reversesId?: boolean
   createdById?: boolean
   approvedById?: boolean
@@ -1295,13 +1389,14 @@ export type JournalEntrySelectScalar = {
   kind?: boolean
   status?: boolean
   reason?: boolean
+  lineCount?: boolean
   reversesId?: boolean
   createdById?: boolean
   approvedById?: boolean
   createdAt?: boolean
 }
 
-export type JournalEntryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "number" | "date" | "period" | "sourceType" | "sourceId" | "kind" | "status" | "reason" | "reversesId" | "createdById" | "approvedById" | "createdAt", ExtArgs["result"]["journalEntry"]>
+export type JournalEntryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "number" | "date" | "period" | "sourceType" | "sourceId" | "kind" | "status" | "reason" | "lineCount" | "reversesId" | "createdById" | "approvedById" | "createdAt", ExtArgs["result"]["journalEntry"]>
 export type JournalEntryInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   reverses?: boolean | Prisma.JournalEntry$reversesArgs<ExtArgs>
   reversedBy?: boolean | Prisma.JournalEntry$reversedByArgs<ExtArgs>
@@ -1343,6 +1438,11 @@ export type $JournalEntryPayload<ExtArgs extends runtime.Types.Extensions.Intern
     kind: $Enums.JournalKind
     status: $Enums.JournalStatus
     reason: string | null
+    /**
+     * How many lines this entry has. The balance trigger checks the real count
+     * against it at commit, so lines cannot be appended to a posted entry later.
+     */
+    lineCount: number
     reversesId: string | null
     createdById: string | null
     approvedById: string | null
@@ -1784,6 +1884,7 @@ export interface JournalEntryFieldRefs {
   readonly kind: Prisma.FieldRef<"JournalEntry", 'JournalKind'>
   readonly status: Prisma.FieldRef<"JournalEntry", 'JournalStatus'>
   readonly reason: Prisma.FieldRef<"JournalEntry", 'String'>
+  readonly lineCount: Prisma.FieldRef<"JournalEntry", 'Int'>
   readonly reversesId: Prisma.FieldRef<"JournalEntry", 'String'>
   readonly createdById: Prisma.FieldRef<"JournalEntry", 'String'>
   readonly approvedById: Prisma.FieldRef<"JournalEntry", 'String'>
