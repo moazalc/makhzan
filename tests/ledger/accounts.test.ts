@@ -28,6 +28,24 @@ describe("chart of accounts", () => {
     expect(row.isControl).toBe(false);
   });
 
+  it("systemAccountId returns an existing account without writing", async () => {
+    const first = await systemAccountId(prisma, "sales");
+    let createMany = 0;
+    const spy = {
+      ledgerAccount: {
+        findUnique: prisma.ledgerAccount.findUnique.bind(prisma.ledgerAccount),
+        findUniqueOrThrow: prisma.ledgerAccount.findUniqueOrThrow.bind(prisma.ledgerAccount),
+        createMany: (...args: Parameters<typeof prisma.ledgerAccount.createMany>) => {
+          createMany++;
+          return prisma.ledgerAccount.createMany(...args);
+        },
+      },
+    } as unknown as Parameters<typeof systemAccountId>[0];
+    const second = await systemAccountId(spy, "sales");
+    expect(createMany).toBe(0);
+    expect(second).toBe(first);
+  });
+
   it("a new bank account gets its cash account", async () => {
     await asSuperAdmin();
     const acc = await createAccount({

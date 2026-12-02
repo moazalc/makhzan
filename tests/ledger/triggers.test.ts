@@ -234,6 +234,23 @@ describe("journal database rules", () => {
     ).rejects.toThrow(/JOURNAL_IMMUTABLE/);
   });
 
+  it("TRUNCATE on the journal is refused", async () => {
+    await posted();
+    await expect(
+      prisma.$executeRawUnsafe('TRUNCATE "JournalLine", "JournalEntry"'),
+    ).rejects.toThrow(/JOURNAL_IMMUTABLE/);
+    expect(await prisma.journalEntry.count()).toBe(1);
+  });
+
+  it("TRUNCATE is allowed inside the purge", async () => {
+    await posted();
+    await prisma.$executeRawUnsafe(
+      `BEGIN; SET LOCAL makhzan.ledger_purge = 'on'; TRUNCATE "JournalLine", "JournalEntry"; COMMIT`,
+    );
+    expect(await prisma.journalEntry.count()).toBe(0);
+    expect(await prisma.journalLine.count()).toBe(0);
+  });
+
   it("a line cannot be moved into a posted entry", async () => {
     const target = await posted();
     const pending = await rawEntry("PENDING_APPROVAL", "2026-10", "2026-10-15T10:00:00Z", balanced);

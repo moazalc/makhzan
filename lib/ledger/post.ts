@@ -12,8 +12,8 @@ import { systemAccountId } from "./accounts";
 // are the backstop; these checks give the caller a readable error first.
 // ---------------------------------------------------------------------------
 
-/** What callers may pass for an amount: a Decimal, or its string or number form. */
-export type Money = Prisma.Decimal | string | number;
+/** What callers may pass for an amount: a Decimal or its string form. Never a JS number. */
+export type Money = Prisma.Decimal | string;
 
 export type JournalLineInput = {
   accountId: string;
@@ -103,9 +103,11 @@ export async function postJournal(
     const credit = toDecimal(input.creditUsd, "creditUsd");
     const amount = toDecimal(input.amount, "amount");
     const rate = toDecimal(input.rate, "rate");
-    if (debit.isNegative() || credit.isNegative() || amount.isNegative() || !rate.gt(0)) {
-      throw new JournalError("INVALID_LINE", "Amounts must not be negative and the rate must be above zero");
+    if (debit.isNegative() || credit.isNegative()) {
+      throw new JournalError("INVALID_LINE", "Debit and credit must not be negative");
     }
+    if (!amount.gt(0)) throw new JournalError("INVALID_LINE", "amount must be above zero");
+    if (!rate.gt(0)) throw new JournalError("INVALID_LINE", "rate must be above zero");
     if (debit.gt(0) === credit.gt(0)) {
       throw new JournalError("INVALID_LINE", "A line has exactly one side above zero");
     }

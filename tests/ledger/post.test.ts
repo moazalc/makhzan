@@ -17,14 +17,14 @@ const dr = (accountId: string, amount: string): JournalLineInput => ({
   debitUsd: amount,
   amount,
   currency: "USD",
-  rate: 1,
+  rate: "1",
 });
 const cr = (accountId: string, amount: string): JournalLineInput => ({
   accountId,
   creditUsd: amount,
   amount,
   currency: "USD",
-  rate: 1,
+  rate: "1",
 });
 
 // Every post runs inside an explicit transaction: the balance trigger is
@@ -44,6 +44,22 @@ async function accounts() {
 }
 
 describe("postJournal", () => {
+  it("a zero or negative original amount is refused", async () => {
+    const a = await accounts();
+    for (const amount of ["0", "-5"]) {
+      const bad = { accountId: a.stock, debitUsd: "5", amount, currency: "USD" as const, rate: "1" };
+      const p = post({ lines: [bad, cr(a.payables, "5")] });
+      await expect(p).rejects.toBeInstanceOf(JournalError);
+      await expect(p).rejects.toMatchObject({ code: "INVALID_LINE" });
+    }
+  });
+
+  it("a zero rate is refused", async () => {
+    const a = await accounts();
+    const bad = { accountId: a.stock, debitUsd: "5", amount: "5", currency: "USD" as const, rate: "0" };
+    await expect(post({ lines: [bad, cr(a.payables, "5")] })).rejects.toMatchObject({ code: "INVALID_LINE" });
+  });
+
   it("a balanced entry posts with a JE number", async () => {
     const a = await accounts();
     const product = await makeProduct();

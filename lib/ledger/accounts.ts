@@ -29,6 +29,8 @@ function inTransaction<T>(db: LedgerDb, fn: (tx: Prisma.TransactionClient) => Pr
 }
 
 export async function systemAccountId(db: LedgerDb, key: SystemAccountKey): Promise<string> {
+  const existing = await db.ledgerAccount.findUnique({ where: { systemKey: key }, select: { id: true } });
+  if (existing) return existing.id;
   const def = SYSTEM_ACCOUNTS[key];
   await db.ledgerAccount.createMany({
     data: [{ systemKey: key, code: def.code, type: def.type, isControl: def.isControl, name: def.name, nameEn: def.nameEn }],
