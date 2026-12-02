@@ -560,6 +560,51 @@ export async function createReturn(input: ReturnInput) {
   });
 }
 
+/**
+ * What the goods of a return are worth, in USD, for the movement that records
+ * them. A sale return takes the qty-weighted average cost the credited invoice's
+ * delivery froze; a purchase return takes the same over the VALIDATED receipts
+ * of the credited invoice's order. Where neither recorded a cost it falls back
+ * to Product.costPriceUsd, and to null when that is unknown too. Reading it
+ * never moves Product.costPriceUsd.
+ */
+async function returnUnitCostUsd(
+  tx: Prisma.TransactionClient,
+  note: { direction: string; creditsInvoiceId: string | null },
+  productId: string,
+): Promise<Prisma.Decimal | null> {
+  let rows: { quantity: Prisma.Decimal; unitCostUsd: Prisma.Decimal | null }[] = [];
+  if (note.creditsInvoiceId) {
+    if (note.direction === "SALE") {
+      rows = await tx.deliveryLine.findMany({
+        where: { productId, delivery: { invoiceId: note.creditsInvoiceId } },
+        select: { quantity: true, unitCostUsd: true },
+      });
+    } else {
+      const credited = await tx.invoice.findUnique({
+        where: { id: note.creditsInvoiceId },
+        select: { orderId: true },
+      });
+      if (credited?.orderId) {
+        rows = await tx.receiptLine.findMany({
+          where: { productId, receipt: { orderId: credited.orderId, status: "VALIDATED" } },
+          select: { quantity: true, unitCostUsd: true },
+        });
+      }
+    }
+  }
+  let qty = ZERO;
+  let value = ZERO;
+  for (const r of rows) {
+    if (r.unitCostUsd === null) continue;
+    qty = qty.plus(r.quantity);
+    value = value.plus(r.quantity.times(r.unitCostUsd));
+  }
+  if (qty.greaterThan(0)) return value.div(qty).toDecimalPlaces(6, Prisma.Decimal.ROUND_HALF_UP);
+  const product = await tx.product.findUnique({ where: { id: productId }, select: { costPriceUsd: true } });
+  return product?.costPriceUsd ?? null;
+}
+
 // The body of `validateCreditNote`, callable inside a wider transaction.
 async function validateCreditNoteTx(
   tx: Prisma.TransactionClient,
@@ -722,6 +767,7 @@ async function validateCreditNoteTx(
         warehouseId,
         type: isSale ? "SALE_RETURN_IN" : "PURCHASE_RETURN_OUT",
         qtyDelta: isSale ? l.quantity : l.quantity.negated(),
+        unitCostUsd: await returnUnitCostUsd(tx, note, l.productId),
         sourceType: "CREDIT_NOTE",
         sourceId: note.id,
         userId,
