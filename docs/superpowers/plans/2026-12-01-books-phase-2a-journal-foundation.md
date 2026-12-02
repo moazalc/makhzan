@@ -103,7 +103,7 @@ These are rulings in this plan. Each can be changed at review.
     - It is a `BEFORE UPDATE OR DELETE` trigger on `"JournalLine"` too, and raises the same exception when the line's entry is `POSTED`.
     - DELETE (never UPDATE) goes through when `current_setting('makhzan.ledger_purge', true) = 'on'`.
     - Moving a `PENDING_APPROVAL` entry to `POSTED` or `REJECTED` is allowed, because `OLD.status` is not `POSTED`.
-  - `journal_period()`: `BEFORE INSERT OR UPDATE ON "JournalEntry"`, run when `NEW.status = 'POSTED'`. It needs `NEW.period = to_char(NEW.date AT TIME ZONE COALESCE((SELECT timezone FROM "AppSettings" WHERE id = 'app'), 'Africa/Tripoli'), 'YYYY-MM')`; otherwise `JOURNAL_PERIOD_MISMATCH`. Then, if an `"AccountingPeriod"` row for `NEW.period` has `"closedAt" IS NOT NULL`, it raises `JOURNAL_PERIOD_CLOSED`.
+  - `journal_period()`: `BEFORE INSERT OR UPDATE ON "JournalEntry"`, run when `NEW.status = 'POSTED'`. It needs `NEW.period = to_char((NEW.date AT TIME ZONE 'UTC') AT TIME ZONE COALESCE((SELECT timezone FROM "AppSettings" WHERE id = 'app'), 'Africa/Tripoli'), 'YYYY-MM')`; otherwise `JOURNAL_PERIOD_MISMATCH`. `date` is a plain `timestamp(3)` holding UTC (the schema has no `Timestamptz`), so it must first be read as UTC and only then shifted to the business timezone; a single `AT TIME ZONE tz` goes the wrong way and puts the last two hours of every month in the previous month. Then, if an `"AccountingPeriod"` row for `NEW.period` has `"closedAt" IS NOT NULL`, it raises `JOURNAL_PERIOD_CLOSED`.
 
   Apply with `pnpm prisma migrate dev`. The client is regenerated.
 
@@ -319,6 +319,6 @@ Cash accounts are `ASSET`, control, currency = the bank account's, with the bank
 - [ ] **Step 8: Commit**
 
   ```bash
-  git add lib/ledger/post.ts lib/sequences.ts tests/ledger/post.test.ts docs/how-it-works docs/superpowers/handoff-2026-11-28-books.md graphify-out
+  git add lib/ledger/post.ts lib/sequences.ts tests/ledger/post.test.ts docs/how-it-works docs/superpowers/handoff-2026-11-28-books.md
   git commit -m "feat(ledger): postJournal writes balanced, rounded, numbered entries into open months"
   ```
