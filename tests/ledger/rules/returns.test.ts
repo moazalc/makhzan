@@ -134,6 +134,32 @@ describe("creditNote", () => {
     );
   });
 
+  it("a fully crossed note with tax uses the stored total", () => {
+    const e = creditNote({
+      ...base, currency: "LYD", exchangeRate: D(1), usdRate: D(7), total: D("20.06"), creditOpened: D("20.06"),
+      subtotalUsd: D("1.43"), taxTotalUsd: D("1.43"), totalUsd: D("2.86"),
+    });
+    expectBalanced(e);
+    const cc = find(e, "customerCredit", "credit")!;
+    expect(cc.usd.toFixed(2)).toBe("2.86");
+    expect(cc.amount.toFixed(2)).toBe("20.06");
+    expect(find(e, "receivables", "credit")).toBeUndefined();
+  });
+
+  it("a credit opened outside the note's total is refused", () => {
+    for (const creditOpened of [D(-1), D(951)]) {
+      expect(() => creditNote({ ...base, creditOpened })).toThrowError(
+        expect.objectContaining({ code: "INVALID_FACTS" }),
+      );
+    }
+  });
+
+  it("a purchase note with a bank rate difference is refused", () => {
+    expect(() =>
+      creditNote({ ...base, direction: "PURCHASE", bankRateDiffUsd: D(5) }),
+    ).toThrowError(expect.objectContaining({ code: "INVALID_FACTS" }));
+  });
+
   it("a total that is not subtotal plus tax is refused, not absorbed by rounding", () => {
     expect(() => creditNote({ ...base, totalUsd: D("950.01") })).toThrowError(
       expect.objectContaining({ code: "INVALID_FACTS" }),

@@ -602,3 +602,19 @@ positive-amount validation and narrowing `Money` to Decimal/string at the same
 time; a translated error for the full code range when the 99th bank account
 is in sight.
 
+
+## Books 2b: USD-cost reconcile skips credit-note return movements
+
+**What.** Return movements from a credit note (`SALE_RETURN_IN`,
+`PURCHASE_RETURN_OUT`) now carry a `unitCostUsd` (the credited delivery's or
+receipt's average cost, else `Product.costPriceUsd`). The USD-cost reconcile
+(`lib/reconcile/cost-usd.ts`) replays a running average and has nothing to
+compare that with, so it skips those movements.
+
+**Why it's still open.** Nothing checks the stored cost, and the backfill will
+not fill old nulls on them.
+
+**To close.** In 2d, check each return movement against the delivery or receipt
+cost it was taken from.
+
+**How we found it.** Task 4 of books Phase 2b (2026-12-03).

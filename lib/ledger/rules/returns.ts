@@ -63,10 +63,18 @@ export function creditNote(f: CreditNoteFacts): RuleEntry {
   }
 
   const rate = currencyPerUsd(f.currency, f.exchangeRate, f.usdRate);
-  const crossedUsd =
-    f.currency === "USD" ? f.creditOpened : cents(f.creditOpened.times(f.exchangeRate).div(f.usdRate!));
-  if (f.creditOpened.isNegative() || crossedUsd.greaterThan(totalUsd) || f.creditOpened.greaterThan(f.total)) {
+  if (f.creditOpened.isNegative() || f.creditOpened.greaterThan(f.total)) {
     throw new RuleError("INVALID_FACTS", "Invoice.creditOpened is outside the note's total");
+  }
+  // The stored totalUsd sums separately rounded parts, so converting the crossed
+  // amount on its own can land a cent either side of it. A fully crossed note
+  // takes the stored total, which leaves no kept part and no stray cent.
+  let crossedUsd: Prisma.Decimal;
+  if (f.creditOpened.isZero()) crossedUsd = ZERO;
+  else if (f.creditOpened.equals(f.total)) crossedUsd = totalUsd;
+  else {
+    const raw = f.currency === "USD" ? f.creditOpened : cents(f.creditOpened.times(f.exchangeRate).div(f.usdRate!));
+    crossedUsd = Prisma.Decimal.min(Prisma.Decimal.max(raw, ZERO), totalUsd);
   }
   const keptUsd = totalUsd.minus(crossedUsd);
   const tags = { counterpartyId: f.counterpartyId };
