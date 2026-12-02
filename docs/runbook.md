@@ -409,6 +409,29 @@ you release 1b again later, the old revision received stock without filling
 
 ---
 
+### 3.2 Releasing the journal foundation (books Phase 2a)
+
+The `journal` migration only adds tables: the chart of accounts and the empty
+journal. There is no backfill and nothing visible changes. The new bank
+accounts and expense categories get their ledger account when they are created;
+the seed script gives the existing ones theirs.
+
+```bash
+# 1. Take a backup by hand (§1.3).
+
+# 2. Deploy and run the migration. The app can stay up.
+
+# 3. Create the chart. Expect "ledger accounts: <N> created", where N is
+#    20 + bank accounts + expense categories. Running it again prints 0.
+docker compose --env-file .env.production run --rm migrate pnpm db:seed:ledger
+
+# 4. Unchanged; it must pass.
+docker compose --env-file .env.production run --rm migrate pnpm db:reconcile
+```
+
+**Rollback:** the migration only adds tables, so the previous image runs
+against it unchanged.
+
 ## 4. Logs & diagnosis
 
 ```bash

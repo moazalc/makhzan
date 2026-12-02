@@ -20,6 +20,12 @@ import { decimalToString } from "@/lib/format";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
 import { countAttachmentsFor, latestAttachmentFor } from "@/modules/attachments/rollup";
 import { nextRef, peekRef } from "@/lib/sequence";
+import {
+  cashAccountId,
+  expenseAccountId,
+  renameCashAccount,
+  renameExpenseAccount,
+} from "@/lib/ledger/accounts";
 import { dailyRates, rateOn, toBase, usdRateFor } from "@/lib/fx";
 import { toUsd } from "@/lib/measure";
 import type {
@@ -597,6 +603,7 @@ export async function createAccount(input: BankAccountInput) {
     const account = await tx.bankAccount.create({
       data: { ref, ...toAccountData(input), openingBalance: opening },
     });
+    await cashAccountId(tx, account.id);
 
     // Opening balance → one OPENING ledger row (allowed to set any start ≥ 0).
     if (!opening.isZero()) {
@@ -623,13 +630,15 @@ export async function updateAccount(id: string, input: BankAccountInput) {
         data: { isDefault: false },
       });
     }
-    return tx.bankAccount.update({
+    const updated = await tx.bankAccount.update({
       where: { id },
       data: {
         ...(input.ref?.trim() ? { ref: input.ref.trim() } : {}),
         ...toAccountData(input),
       },
     });
+    await renameCashAccount(tx, id);
+    return updated;
   });
 }
 
@@ -1059,16 +1068,25 @@ export async function listExpenseCategories() {
 
 export async function createExpenseCategory(input: ExpenseCategoryInput) {
   await enforce("expenses:manage");
-  return prisma.expenseCategory.create({
-    data: { name: input.name ?? "", nameEn: input.nameEn ?? null, note: input.note ?? null },
+  return prisma.$transaction(async (tx) => {
+    const category = await tx.expenseCategory.create({
+      data: { name: input.name ?? "", nameEn: input.nameEn ?? null, note: input.note ?? null },
+    });
+    await expenseAccountId(tx, category.id);
+    return category;
   });
 }
 
 export async function updateExpenseCategory(id: string, input: ExpenseCategoryInput) {
   await enforce("expenses:manage");
-  return prisma.expenseCategory.update({
-    where: { id },
-    data: { name: input.name ?? "", nameEn: input.nameEn ?? null, note: input.note ?? null },
+  return prisma.$transaction(async (tx) => {
+    const category = await tx.expenseCategory.update({
+      where: { id },
+      data: { name: input.name ?? "", nameEn: input.nameEn ?? null, note: input.note ?? null },
+    });
+    await expenseAccountId(tx, id);
+    await renameExpenseAccount(tx, id);
+    return category;
   });
 }
 
