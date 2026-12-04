@@ -404,8 +404,9 @@ model PartySettlement {
   // currency (the Phase 3.5 contract for amountDeltaBase), while the amounts
   // themselves come from the rate the parties negotiated. When those two rates
   // disagree the legs don't balance in base, and this is that difference.
-  // Always 0 for a same-currency settlement. Surfaced in reporting; never
-  // posted as a journal entry.
+  // Always 0 for a same-currency settlement. Surfaced in reporting;
+  // the books post their own USD gap to realised FX (lib/ledger/rules/parties.ts)
+  // once the rules are switched on in Phase 2d.
   fxDifferenceBase Decimal @default(0) @db.Decimal(16, 2)
 
   // Measured in USD (lib/measure.ts): the table USD rate at `valueDate`, and the

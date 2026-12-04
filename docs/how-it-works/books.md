@@ -1,6 +1,6 @@
 # The books
 
-How the journal works. Checked against the code on 2026-12-03.
+How the journal works. Checked against the code on 2026-12-05.
 
 ## What a journal entry is
 
@@ -39,6 +39,8 @@ account or a category, its account is renamed too.
 | 1410 | قروض ممنوحة | Loans given |
 | 2100 | ذمم الموردين | Payables |
 | 2110 | تكاليف شحن مستحقة | Landed costs to pay |
+| 2120 | مصروفات مستحقة | Expenses to pay |
+| 2130 | رواتب مستحقة | Salaries to pay |
 | 2200 | أرصدة العملاء الدائنة | Customer credit |
 | 2300 | قروض مستلمة | Loans taken |
 | 2400 | الضرائب | Tax |
@@ -54,6 +56,8 @@ account or a category, its account is renamed too.
 | 4990 | فروق التقريب | Rounding |
 | 5100 | تكلفة البضاعة المباعة | Cost of goods sold |
 | 5200 | فروقات المخزون | Stock differences |
+| 5210 | فروقات الصندوق | Cash differences |
+| 5220 | تسويات الديون | Debt adjustments |
 | 6000 | الرواتب | Salaries |
 
 ## The three rules the database enforces
@@ -101,6 +105,29 @@ empty.
 - **Stock corrections** (damage, loss, a recount, a manual stock-in) move Stock
   at the product's cost. The other side is Stock differences, except for
   opening stock and opening recounts, which go to Opening balances.
+- **An expense** counts on its own date, paid or not: its category goes up and
+  so does Expenses to pay. Paying it clears what was recorded. If the rate
+  moved in between, the difference is a rate gain or loss.
+- **A salary** counts in the month its payslip is for, even if the payslip is
+  made later. Paying it clears Salaries to pay, with cash, by deducting an
+  advance, or both.
+- **A salary advance** is money the employee owes us until it is repaid or
+  deducted from a salary.
+- **A loan** goes to Loans given or Loans taken, and repayments clear it. A loan
+  entered with no cash account is an old one, so it goes against Opening
+  balances. A repayment with no cash account means the debt was dropped, so it
+  goes to Debt adjustments and changes profit.
+- **Moving money between our own accounts** does not change profit in one
+  currency. When changing currency, the gap between the rate used and the cash
+  rate goes to Bank rate difference.
+- **Money received from or paid to someone by hand** clears what they owe (or
+  what we owe them). Anything above that becomes credit.
+- **Correcting a bank or cash balance by hand** goes to Cash differences, and
+  **correcting someone's debt by hand** goes to Debt adjustments. Both change
+  profit.
+- **Starting balances**, for an account or a person, go to Opening balances.
+- **A settlement between two parties** moves the debt from one to the other. If
+  the agreed rate differs from the day's rate, the gap is a rate gain or loss.
 - **Transfers between warehouses** book nothing, because the books keep one
   Stock account.
 

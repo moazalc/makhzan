@@ -3,7 +3,7 @@
 Read this first, then the master spec:
 `docs/superpowers/specs/2026-11-17-books-usd-double-entry-design.md`.
 
-## Where things stand (updated 2026-12-01, evening)
+## Where things stand (updated 2026-12-05)
 
 - **Phases 0, 1a, 1b, 1c, 1d: merged and pushed** (`origin/master` has them; 1d merge `8bcfe7e`).
   **Production does NOT run them.** They were deployed on the morning of 2026-12-01 and **rolled
@@ -55,6 +55,15 @@ Read this first, then the master spec:
   - Rules refuse rows with no USD figure or cost (`MISSING_USD`, `MISSING_COST`); 2d decides how
     replay treats old rows. Transfers post nothing. Other leftovers are in `docs/gaps.md`.
   Phase 2 cannot reach production until Phase 1 is back there.
+- **Phase 2c built on branch `feat/books-phase-2c-money-rules`, not merged, not deployed**
+  (branched from 2b; plan `docs/superpowers/plans/2026-12-05-books-phase-2c-money-rules.md`).
+  Pure rules for expenses, salaries, advances, loans, transfers, hand-entered cash and party
+  balances, four new accounts, an employee tag on journal lines, and `coverage.ts` (which entries
+  book each kind of money row). **Nothing calls the rules yet.** **Next is 2d**: shadow mode, fact
+  loaders, history replay and the nightly check.
+  - New migration `20261205100000_journal_employee_tag`; the dev DB needs `prisma migrate deploy`
+    for it too. The user runs that.
+  - 2d's entry sources and dates are in the plan's Decisions section; leftovers are in `docs/gaps.md`.
 - **Phases 3–4:** no plans written yet.
 
 Starting on another machine: `git fetch && git checkout master`, copy `.env` and `.env.test` by

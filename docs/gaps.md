@@ -753,3 +753,115 @@ just as unlikely in real data.
 **To close.** Decide it together with the landed-cost slice in 2d.
 
 **How we found it.** Re-reading the final 2b review fixes (2026-12-04).
+
+---
+
+## Books 2c: Phase 3's revaluation must include salary advances
+
+**What.** `giveAdvance`, `repayAdvance` and the deduction in `paySalary` move
+`salaryAdvances` at each event's own rate. After a rate move, an advance repaid
+in full leaves a USD balance with no dinars behind it.
+
+**Why it's still open.** Revaluation is Phase 3, and the spec's account list
+does not name `salaryAdvances`.
+
+**To close.** Add `salaryAdvances` to the accounts the month-end revaluation
+covers.
+
+**How we found it.** Planning books Phase 2c (2026-12-05).
+
+---
+
+## Books 2c: what the 2d nightly check must compare
+
+**What.** Loans share `CreditBalance` with trade debt, and a hand-entered
+receipt can pay down either, so account by account the books will not match it.
+Compare groups, per party and currency: RECEIVABLE = `receivables` +
+`loansGiven`; PAYABLE = `payables` + `customerCredit` + `loansTaken`. Also
+check:
+
+- `expensesToPay` per currency = sum of `amount − paidAmount`
+- `salariesToPay` per employee and currency = sum of `grossSalary − paidAmount − advanceDeducted`
+- `salaryAdvances` per employee = `advanceOutstanding`
+
+**Why it's still open.** 2d has not written the check yet.
+
+**To close.** Write the 2d check with these groups.
+
+**How we found it.** Planning books Phase 2c (2026-12-05).
+
+---
+
+## Books 2c: correcting an exchange rate changes invoices already posted
+
+**What.** A rate correction rewrites the stored USD figures on invoices. A
+journal entry already posted from the old figures will no longer match.
+
+**Why it's still open.** Nothing posts yet, so there is nothing to repost.
+
+**To close.** In 2d, make the correction reverse and repost the entries it
+affects.
+
+**How we found it.** Planning books Phase 2c (2026-12-05).
+
+---
+
+## Books 2c: undoing a party opening balance can leave a little USD behind
+
+**What.** When the balance has moved on, undoing an opening splits into two
+credit rows, one on each side. Only the first links to the original, so the
+second is valued at its own day's rate and the pair does not cancel exactly in
+USD.
+
+**Why it's still open.** The stored rows carry no link for the second half.
+
+**To close.** Have `postCreditEntry` record the original on the crossed row too,
+or let 2d match them by date and party.
+
+**How we found it.** Planning books Phase 2c (2026-12-05).
+
+---
+
+## Books 2c: rows worth nothing have nothing to post
+
+**What.** A payslip with a zero gross salary, or any row worth less than a cent,
+gives an entry with no lines, which `postJournal` refuses as `EMPTY_ENTRY`.
+
+**Why it's still open.** The rules only turn facts into lines; deciding what to
+skip is the caller's job.
+
+**To close.** In 2d, skip these rows instead of recording a failure.
+
+**How we found it.** Planning books Phase 2c (2026-12-05).
+
+---
+
+## Books 2c: old expenses on credit have no rule
+
+**What.** `ACCRUED` credit rows with `sourceType` `EXPENSE` came from an older
+expense flow. No rule books them.
+
+**Why it's still open.** Today's code no longer writes them, and we have not
+checked whether production has any.
+
+**To close.** Count them on a production copy before the 2d replay. If there are
+any, add a rule.
+
+**How we found it.** Planning books Phase 2c (2026-12-05).
+
+---
+
+## Two future-date tests fail just after midnight on a PC east of UTC
+
+**What.** In `tests/banking/manual.test.ts`, "rejects any manual entry dated in
+the future" and "rejects a party opening dated in the future" build tomorrow's
+date in UTC, while `rejectFutureDate` uses the machine's local day. At UTC+4
+they fail between 00:00 and 04:00. With `TZ=UTC` they pass.
+
+**Why it's still open.** Unrelated to the books work.
+
+**To close.** Use the business timezone (`businessIsoDay`) in both the tests and
+`rejectFutureDate`.
+
+**How we found it.** Running the suite at 00:51 during books Phase 2c
+(2026-12-05).
