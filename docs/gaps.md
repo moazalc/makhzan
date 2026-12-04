@@ -806,19 +806,23 @@ affects.
 
 ---
 
-## Books 2c: undoing a party opening balance can leave a little USD behind
+## Books 2c: 2d must pair the two rows of an undone party balance
 
-**What.** When the balance has moved on, undoing an opening splits into two
-credit rows, one on each side. Only the first links to the original, so the
-second is valued at its own day's rate and the pair does not cancel exactly in
-USD.
+**What.** Undoing a party's opening balance or adjustment after the balance has
+moved writes two `CreditEntry` rows, one on each side. `partyEntry` needs both
+together, at the original row's rates. Only one of them carries `reversalOfId`
+(the column is unique), so the other has no link back. Booked apart, at its own
+day's rate, it can leave hundreds of dollars in opening balances.
 
-**Why it's still open.** The stored rows carry no link for the second half.
+**Why it's still open.** Reading the rows is 2d's job.
 
-**To close.** Have `postCreditEntry` record the original on the crossed row too,
-or let 2d match them by date and party.
+**To close.** When posting live, pass both rows, since they come from one call.
+For the history replay, the missing part is the original amount less the linked
+row: find the MANUAL row with no cash for the same party, currency, type and
+value date, on the other side, for exactly that amount. Or store the link in a
+new column.
 
-**How we found it.** Planning books Phase 2c (2026-12-05).
+**How we found it.** Final review of books Phase 2c (2026-12-05).
 
 ---
 
@@ -865,3 +869,79 @@ they fail between 00:00 and 04:00. With `TZ=UTC` they pass.
 
 **How we found it.** Running the suite at 00:51 during books Phase 2c
 (2026-12-05).
+
+---
+
+## Books 2c: someone who is both customer and vendor can show two wrong lines
+
+**What.** A sale return opens `customerCredit`. Paying that credit back by hand
+debits `payables`, because the party is a vendor. Both lines stay wrong by the
+same amount, in opposite directions. Changing `isVendor` between an entry and
+its undo does the same. Total debts and profit are right.
+
+**Why it's still open.** `CreditBalance` does not say which kind of debt a
+PAYABLE is.
+
+**To close.** Reclassify per party when reporting, or keep one payable account
+per party.
+
+**How we found it.** Final review of books Phase 2c (2026-12-05).
+
+---
+
+## Books 2c: a party share worth under half a cent loses its line
+
+**What.** A 500 LYD receipt against a 0.02 LYD debt posts no `receivables` line,
+so the books keep 0.02 LYD that `CreditBalance` does not have.
+
+**Why it's still open.** Same family as the tiny refund and landed-cost slices
+above.
+
+**To close.** Decide it with those in 2d: give the small side 0.01, or give the
+check a tolerance.
+
+**How we found it.** Final review of books Phase 2c (2026-12-05).
+
+---
+
+## Books 2c: old salary cash rows may have no payslip payment
+
+**What.** Migration `20260713010000_payroll` deleted old `SalaryPayment` rows
+and kept their `SALARY` cash rows. `paySalary` has no facts for those, so the
+replayed cash account would not match `BankAccount.balance`.
+
+**Why it's still open.** We have not checked whether production has any.
+
+**To close.** Count them on a production copy before the 2d replay. If there are
+any, add a rule.
+
+**How we found it.** Final review of books Phase 2c (2026-12-05).
+
+---
+
+## A bank account's currency can be changed after it has movements
+
+**What.** `updateAccount` accepts a new currency at any time. The balance then
+reads as the new currency, and `manualCash` would undo an old entry at the wrong
+USD value.
+
+**Why it's still open.** It is older than the books and needs a decision on the
+form.
+
+**To close.** Refuse a currency change once the account has transactions.
+
+**How we found it.** Final review of books Phase 2c (2026-12-05).
+
+---
+
+## A payslip month such as 2026-13 is accepted
+
+**What.** The payslip form's check allows any two digits for the month.
+`payslipDate` would date 2026-13 in January 2027.
+
+**Why it's still open.** Only reachable in a browser without a month picker.
+
+**To close.** Tighten the pattern in `modules/banking/schema.ts` and refuse it
+in `payslipDate`.
+
+**How we found it.** Final review of books Phase 2c (2026-12-05).

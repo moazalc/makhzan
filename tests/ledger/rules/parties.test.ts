@@ -10,9 +10,10 @@ const invalid = expect.objectContaining({ code: "INVALID_FACTS" });
 
 const entry: PartyEntryFacts = {
   creditEntryId: "c1", date, type: "OPENING",
-  counterpartyId: "p1", isVendor: false, direction: "RECEIVABLE", amountDelta: D(1000),
+  moves: [{ counterpartyId: "p1", isVendor: false, direction: "RECEIVABLE", amountDelta: D(1000) }],
   currency: "USD", exchangeRate: D(7), usdRate: D(7),
 };
+const [debt] = entry.moves;
 const settlement: SettlementFacts = {
   settlementId: "s1", date,
   legs: [
@@ -32,15 +33,43 @@ describe("partyEntry", () => {
   });
 
   it("what we owed a vendor at the start", () => {
-    const e = partyEntry({ ...entry, direction: "PAYABLE", isVendor: true });
+    const e = partyEntry({ ...entry, moves: [{ ...debt, direction: "PAYABLE", isVendor: true }] });
     expectBalanced(e);
     expect(summary(e)).toEqual(["credit payables 1000.00", "debit openingBalances 1000.00"]);
   });
 
   it("lowering a customer's debt by hand is a debt adjustment", () => {
-    const e = partyEntry({ ...entry, type: "ADJUSTMENT", amountDelta: D(-50) });
+    const e = partyEntry({ ...entry, type: "ADJUSTMENT", moves: [{ ...debt, amountDelta: D(-50) }] });
     expectBalanced(e);
     expect(summary(e)).toEqual(["credit receivables 50.00", "debit debtAdjustments 50.00"]);
+  });
+
+  it("undoing an opening debt that was partly paid leaves nothing in opening balances", () => {
+    // Opened at 70,000 LYD, 50,000 paid since: the undo lands on both sides.
+    const e = partyEntry({
+      ...entry, currency: "LYD", exchangeRate: D(1),
+      moves: [{ ...debt, amountDelta: D(-20000) }, { ...debt, direction: "PAYABLE", amountDelta: D(50000) }],
+    });
+    expectBalanced(e);
+    expect(summary(e)).toEqual([
+      "credit receivables 2857.14",
+      "credit customerCredit 7142.86",
+      "debit openingBalances 10000.00",
+    ]);
+  });
+
+  it("split moves share one rounded total", () => {
+    const e = partyEntry({
+      ...entry, currency: "LYD", exchangeRate: D(1),
+      moves: [{ ...debt, amountDelta: D("-33.33") }, { ...debt, direction: "PAYABLE", amountDelta: D("66.67") }],
+    });
+    expectBalanced(e);
+    expect(lineOn(e, "openingBalances", "debit")!.usd.toFixed(2)).toBe("14.29");
+  });
+
+  it("moves that pull against each other, or none at all, are refused", () => {
+    expect(() => partyEntry({ ...entry, moves: [debt, { ...debt, direction: "PAYABLE" }] })).toThrow(invalid);
+    expect(() => partyEntry({ ...entry, moves: [] })).toThrow(invalid);
   });
 
   it("a party row with no USD rate is refused", () => {

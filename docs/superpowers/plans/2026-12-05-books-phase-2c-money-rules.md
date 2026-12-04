@@ -392,7 +392,8 @@ git commit -m "feat(ledger): transfer and manual cash rules"
 - Consumes: `PartyMove`, `partyLine` (Task 5), `usdOf` (Task 1).
 - Produces, in `parties.ts`:
   ```ts
-  export type PartyEntryFacts = PartyMove & {  // one CreditEntry, sourceType MANUAL, no cashTxnId
+  export type PartyEntryFacts = {  // sourceType MANUAL, no cashTxnId
+    moves: PartyMove[];  // two when an undo crossed to the other side (final review)
     creditEntryId: string; date: Date; type: "OPENING" | "ADJUSTMENT";
     currency: Currency;
     /** The row's own rates; on a reversal, the reversed row's (Decision 10). */

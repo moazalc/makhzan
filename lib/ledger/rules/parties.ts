@@ -1,11 +1,13 @@
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { credit, currencyPerUsd, debit, usdHeld, usdOf } from "./lines";
-import { debitDelta, partyLine, type PartyMove } from "./party";
+import { debitDelta, partyLine, partyLines, type PartyMove } from "./party";
 import { RuleError, type RuleEntry } from "./types";
 
-/** One CreditEntry with sourceType MANUAL and no cashTxnId. */
-export type PartyEntryFacts = PartyMove & {
-  /** CreditEntry.id */
+/** One hand-entered event with no cash: CreditEntry rows with sourceType MANUAL and no cashTxnId. */
+export type PartyEntryFacts = {
+  /** One row, or two when undoing an entry crossed to the other side of the balance */
+  moves: PartyMove[];
+  /** CreditEntry.id; with two rows, the one carrying reversalOfId */
   creditEntryId: string;
   /** CreditEntry.valueDate */
   date: Date;
@@ -21,15 +23,21 @@ export type PartyEntryFacts = PartyMove & {
 
 /** A party balance stated or corrected by hand, against openingBalances or debtAdjustments. */
 export function partyEntry(f: PartyEntryFacts): RuleEntry {
-  const usd = usdOf(f.amountDelta.abs(), f.currency, f.exchangeRate, f.usdRate);
+  if (f.moves.length === 0) throw new RuleError("INVALID_FACTS", "a party entry moves at least one balance");
+  const side = debitDelta(f.moves[0]).isNegative() ? "credit" : "debit";
+  const total = f.moves.reduce((sum, m) => sum.plus(m.amountDelta.abs()), new Prisma.Decimal(0));
+  const usd = usdOf(total, f.currency, f.exchangeRate, f.usdRate);
   const rate = currencyPerUsd(f.currency, f.exchangeRate, f.usdRate);
   const system = f.type === "OPENING" ? "openingBalances" : "debtAdjustments";
-  const otherSide = debitDelta(f).isNegative() ? debit : credit;
+  const otherSide = side === "credit" ? debit : credit;
   return {
     date: f.date,
     sourceType: "PARTY_ENTRY",
     sourceId: f.creditEntryId,
-    lines: [...partyLine(f, usd, f.currency, rate), ...otherSide({ system }, usd, usdHeld(usd))],
+    lines: [
+      ...partyLines(f.moves, side, total, usd, f.currency, rate),
+      ...otherSide({ system }, usd, usdHeld(usd)),
+    ],
   };
 }
 

@@ -1,6 +1,6 @@
-import type { CreditDirection, Currency, Prisma } from "@/lib/generated/prisma/client";
-import { credit, debit } from "./lines";
-import type { RuleLine } from "./types";
+import { Prisma, type CreditDirection, type Currency } from "@/lib/generated/prisma/client";
+import { clearedUsd, credit, debit } from "./lines";
+import { RuleError, type RuleLine } from "./types";
 
 /** One CreditEntry row. */
 export type PartyMove = {
@@ -27,4 +27,29 @@ export function partyLine(m: PartyMove, usd: Prisma.Decimal, currency: Currency,
   const system = m.direction === "RECEIVABLE" ? "receivables" : m.isVendor ? "payables" : "customerCredit";
   const side = debitDelta(m).isNegative() ? credit : debit;
   return side({ system }, usd, { amount: m.amountDelta, currency, rate }, { counterpartyId: m.counterpartyId });
+}
+
+/**
+ * The lines for moves that belong to one event. All of them must fall on
+ * `side` and add up to `total`; they share `usd` so no cent is lost between them.
+ */
+export function partyLines(
+  moves: PartyMove[],
+  side: "debit" | "credit",
+  total: Prisma.Decimal,
+  usd: Prisma.Decimal,
+  currency: Currency,
+  rate: Prisma.Decimal,
+): RuleLine[] {
+  let before = new Prisma.Decimal(0);
+  const lines = moves.flatMap((m) => {
+    const share = side === "debit" ? debitDelta(m) : debitDelta(m).negated();
+    const shareUsd = clearedUsd(usd, total, before, share);
+    before = before.plus(share);
+    return partyLine(m, shareUsd, currency, rate);
+  });
+  if (!before.equals(total)) {
+    throw new RuleError("INVALID_FACTS", `party balances moved ${before}, expected ${total}`);
+  }
+  return lines;
 }

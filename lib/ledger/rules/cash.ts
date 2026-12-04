@@ -1,6 +1,6 @@
-import { Prisma, type Currency } from "@/lib/generated/prisma/client";
-import { clearedUsd, credit, currencyPerUsd, debit, requireUsd, usdHeld, usdOf } from "./lines";
-import { debitDelta, partyLine, type PartyMove } from "./party";
+import type { Currency, Prisma } from "@/lib/generated/prisma/client";
+import { credit, currencyPerUsd, debit, requireUsd, usdHeld, usdOf } from "./lines";
+import { partyLines, type PartyMove } from "./party";
 import { RuleError, type RuleEntry, type RuleLine } from "./types";
 
 /** One AccountTransaction of the transfer. */
@@ -86,8 +86,6 @@ export type ManualCashFacts = {
   credits: PartyMove[];
 };
 
-const ZERO = new Prisma.Decimal(0);
-
 /**
  * A hand-entered cash row. The other side is openingBalances, cashDifferences,
  * or the party balances it moved, which share the cash's USD.
@@ -110,17 +108,9 @@ export function manualCash(f: ManualCashFacts): RuleEntry {
     const system = f.type === "OPENING" ? "openingBalances" : "cashDifferences";
     lines.push(...credit({ system }, usd, usdHeld(usd)));
   } else {
-    const total = f.amountDelta.abs();
-    let before = ZERO;
-    for (const m of f.credits) {
-      // Money in must credit the party, money out must debit it.
-      const share = f.amountDelta.isNegative() ? debitDelta(m) : debitDelta(m).negated();
-      lines.push(...partyLine(m, clearedUsd(usd.abs(), total, before, share), f.currency, rate));
-      before = before.plus(share);
-    }
-    if (!before.equals(total)) {
-      throw new RuleError("INVALID_FACTS", `party balances moved ${before}, the cash moved ${total}`);
-    }
+    // Money in must credit the party, money out must debit it.
+    const side = f.amountDelta.isNegative() ? "debit" : "credit";
+    lines.push(...partyLines(f.credits, side, f.amountDelta.abs(), usd.abs(), f.currency, rate));
   }
 
   return { date: f.date, sourceType: "MANUAL_CASH", sourceId: f.cashTxnId, lines };
