@@ -521,6 +521,8 @@ model Employee {
   repayments AdvanceRepayment[]
   payslips   Payslip[]
 
+  journalLines JournalLine[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

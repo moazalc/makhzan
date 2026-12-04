@@ -95,6 +95,8 @@ model JournalLine {
   warehouse      Warehouse?   @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
   bankAccountId  String?
   bankAccount    BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+  employeeId     String?
+  employee       Employee?    @relation(fields: [employeeId], references: [id], onDelete: Restrict)
 
   @@index([accountId])
   @@index([entryId])

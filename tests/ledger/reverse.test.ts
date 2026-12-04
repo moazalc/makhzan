@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma, resetDb } from "../helpers/db";
-import { makeBankAccount } from "../helpers/fixtures";
+import { makeBankAccount, makeEmployee } from "../helpers/fixtures";
 import { postRule } from "@/lib/ledger/rules/post-rule";
 import { activeEntryFor, reverseJournal } from "@/lib/ledger/reverse";
 import type { RuleEntry } from "@/lib/ledger/rules/types";
@@ -95,5 +95,14 @@ describe("reverseJournal", () => {
       },
     });
     await expect(reverse(pending.id)).rejects.toMatchObject({ code: "LEDGER_NOT_REVERSIBLE" });
+  });
+
+  it("a reversal keeps the employee tag", async () => {
+    const employee = await makeEmployee();
+    const e = await entryFor("x");
+    e.lines[1] = { ...e.lines[1], account: { system: "salaryAdvances" }, employeeId: employee.id };
+    const r = await reverse((await post(e)).id);
+    const lines = await prisma.journalLine.findMany({ where: { entryId: r.id } });
+    expect(lines.find((l) => l.debitUsd.gt(0))!.employeeId).toBe(employee.id);
   });
 });

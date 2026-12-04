@@ -52,6 +52,7 @@ export async function reverseJournal(
       productId: l.productId,
       warehouseId: l.warehouseId,
       bankAccountId: l.bankAccountId,
+      employeeId: l.employeeId,
     })),
   });
 }

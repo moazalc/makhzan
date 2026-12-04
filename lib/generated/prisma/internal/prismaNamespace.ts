@@ -5505,7 +5505,8 @@ export const JournalLineScalarFieldEnum = {
   counterpartyId: 'counterpartyId',
   productId: 'productId',
   warehouseId: 'warehouseId',
-  bankAccountId: 'bankAccountId'
+  bankAccountId: 'bankAccountId',
+  employeeId: 'employeeId'
 } as const
 
 export type JournalLineScalarFieldEnum = (typeof JournalLineScalarFieldEnum)[keyof typeof JournalLineScalarFieldEnum]

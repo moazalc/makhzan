@@ -53,6 +53,7 @@ export type JournalLineMinAggregateOutputType = {
   productId: string | null
   warehouseId: string | null
   bankAccountId: string | null
+  employeeId: string | null
 }
 
 export type JournalLineMaxAggregateOutputType = {
@@ -68,6 +69,7 @@ export type JournalLineMaxAggregateOutputType = {
   productId: string | null
   warehouseId: string | null
   bankAccountId: string | null
+  employeeId: string | null
 }
 
 export type JournalLineCountAggregateOutputType = {
@@ -83,6 +85,7 @@ export type JournalLineCountAggregateOutputType = {
   productId: number
   warehouseId: number
   bankAccountId: number
+  employeeId: number
   _all: number
 }
 
@@ -114,6 +117,7 @@ export type JournalLineMinAggregateInputType = {
   productId?: true
   warehouseId?: true
   bankAccountId?: true
+  employeeId?: true
 }
 
 export type JournalLineMaxAggregateInputType = {
@@ -129,6 +133,7 @@ export type JournalLineMaxAggregateInputType = {
   productId?: true
   warehouseId?: true
   bankAccountId?: true
+  employeeId?: true
 }
 
 export type JournalLineCountAggregateInputType = {
@@ -144,6 +149,7 @@ export type JournalLineCountAggregateInputType = {
   productId?: true
   warehouseId?: true
   bankAccountId?: true
+  employeeId?: true
   _all?: true
 }
 
@@ -246,6 +252,7 @@ export type JournalLineGroupByOutputType = {
   productId: string | null
   warehouseId: string | null
   bankAccountId: string | null
+  employeeId: string | null
   _count: JournalLineCountAggregateOutputType | null
   _avg: JournalLineAvgAggregateOutputType | null
   _sum: JournalLineSumAggregateOutputType | null
@@ -284,12 +291,14 @@ export type JournalLineWhereInput = {
   productId?: Prisma.StringNullableFilter<"JournalLine"> | string | null
   warehouseId?: Prisma.StringNullableFilter<"JournalLine"> | string | null
   bankAccountId?: Prisma.StringNullableFilter<"JournalLine"> | string | null
+  employeeId?: Prisma.StringNullableFilter<"JournalLine"> | string | null
   entry?: Prisma.XOR<Prisma.JournalEntryScalarRelationFilter, Prisma.JournalEntryWhereInput>
   account?: Prisma.XOR<Prisma.LedgerAccountScalarRelationFilter, Prisma.LedgerAccountWhereInput>
   counterparty?: Prisma.XOR<Prisma.ThirdPartyNullableScalarRelationFilter, Prisma.ThirdPartyWhereInput> | null
   product?: Prisma.XOR<Prisma.ProductNullableScalarRelationFilter, Prisma.ProductWhereInput> | null
   warehouse?: Prisma.XOR<Prisma.WarehouseNullableScalarRelationFilter, Prisma.WarehouseWhereInput> | null
   bankAccount?: Prisma.XOR<Prisma.BankAccountNullableScalarRelationFilter, Prisma.BankAccountWhereInput> | null
+  employee?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
 }
 
 export type JournalLineOrderByWithRelationInput = {
@@ -305,12 +314,14 @@ export type JournalLineOrderByWithRelationInput = {
   productId?: Prisma.SortOrderInput | Prisma.SortOrder
   warehouseId?: Prisma.SortOrderInput | Prisma.SortOrder
   bankAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
+  employeeId?: Prisma.SortOrderInput | Prisma.SortOrder
   entry?: Prisma.JournalEntryOrderByWithRelationInput
   account?: Prisma.LedgerAccountOrderByWithRelationInput
   counterparty?: Prisma.ThirdPartyOrderByWithRelationInput
   product?: Prisma.ProductOrderByWithRelationInput
   warehouse?: Prisma.WarehouseOrderByWithRelationInput
   bankAccount?: Prisma.BankAccountOrderByWithRelationInput
+  employee?: Prisma.EmployeeOrderByWithRelationInput
 }
 
 export type JournalLineWhereUniqueInput = Prisma.AtLeast<{
@@ -329,12 +340,14 @@ export type JournalLineWhereUniqueInput = Prisma.AtLeast<{
   productId?: Prisma.StringNullableFilter<"JournalLine"> | string | null
   warehouseId?: Prisma.StringNullableFilter<"JournalLine"> | string | null
   bankAccountId?: Prisma.StringNullableFilter<"JournalLine"> | string | null
+  employeeId?: Prisma.StringNullableFilter<"JournalLine"> | string | null
   entry?: Prisma.XOR<Prisma.JournalEntryScalarRelationFilter, Prisma.JournalEntryWhereInput>
   account?: Prisma.XOR<Prisma.LedgerAccountScalarRelationFilter, Prisma.LedgerAccountWhereInput>
   counterparty?: Prisma.XOR<Prisma.ThirdPartyNullableScalarRelationFilter, Prisma.ThirdPartyWhereInput> | null
   product?: Prisma.XOR<Prisma.ProductNullableScalarRelationFilter, Prisma.ProductWhereInput> | null
   warehouse?: Prisma.XOR<Prisma.WarehouseNullableScalarRelationFilter, Prisma.WarehouseWhereInput> | null
   bankAccount?: Prisma.XOR<Prisma.BankAccountNullableScalarRelationFilter, Prisma.BankAccountWhereInput> | null
+  employee?: Prisma.XOR<Prisma.EmployeeNullableScalarRelationFilter, Prisma.EmployeeWhereInput> | null
 }, "id">
 
 export type JournalLineOrderByWithAggregationInput = {
@@ -350,6 +363,7 @@ export type JournalLineOrderByWithAggregationInput = {
   productId?: Prisma.SortOrderInput | Prisma.SortOrder
   warehouseId?: Prisma.SortOrderInput | Prisma.SortOrder
   bankAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
+  employeeId?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.JournalLineCountOrderByAggregateInput
   _avg?: Prisma.JournalLineAvgOrderByAggregateInput
   _max?: Prisma.JournalLineMaxOrderByAggregateInput
@@ -373,6 +387,7 @@ export type JournalLineScalarWhereWithAggregatesInput = {
   productId?: Prisma.StringNullableWithAggregatesFilter<"JournalLine"> | string | null
   warehouseId?: Prisma.StringNullableWithAggregatesFilter<"JournalLine"> | string | null
   bankAccountId?: Prisma.StringNullableWithAggregatesFilter<"JournalLine"> | string | null
+  employeeId?: Prisma.StringNullableWithAggregatesFilter<"JournalLine"> | string | null
 }
 
 export type JournalLineCreateInput = {
@@ -388,6 +403,7 @@ export type JournalLineCreateInput = {
   product?: Prisma.ProductCreateNestedOneWithoutJournalLinesInput
   warehouse?: Prisma.WarehouseCreateNestedOneWithoutJournalLinesInput
   bankAccount?: Prisma.BankAccountCreateNestedOneWithoutJournalLinesInput
+  employee?: Prisma.EmployeeCreateNestedOneWithoutJournalLinesInput
 }
 
 export type JournalLineUncheckedCreateInput = {
@@ -403,6 +419,7 @@ export type JournalLineUncheckedCreateInput = {
   productId?: string | null
   warehouseId?: string | null
   bankAccountId?: string | null
+  employeeId?: string | null
 }
 
 export type JournalLineUpdateInput = {
@@ -418,6 +435,7 @@ export type JournalLineUpdateInput = {
   product?: Prisma.ProductUpdateOneWithoutJournalLinesNestedInput
   warehouse?: Prisma.WarehouseUpdateOneWithoutJournalLinesNestedInput
   bankAccount?: Prisma.BankAccountUpdateOneWithoutJournalLinesNestedInput
+  employee?: Prisma.EmployeeUpdateOneWithoutJournalLinesNestedInput
 }
 
 export type JournalLineUncheckedUpdateInput = {
@@ -433,6 +451,7 @@ export type JournalLineUncheckedUpdateInput = {
   productId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   warehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type JournalLineCreateManyInput = {
@@ -448,6 +467,7 @@ export type JournalLineCreateManyInput = {
   productId?: string | null
   warehouseId?: string | null
   bankAccountId?: string | null
+  employeeId?: string | null
 }
 
 export type JournalLineUpdateManyMutationInput = {
@@ -472,6 +492,7 @@ export type JournalLineUncheckedUpdateManyInput = {
   productId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   warehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type JournalLineListRelationFilter = {
@@ -497,6 +518,7 @@ export type JournalLineCountOrderByAggregateInput = {
   productId?: Prisma.SortOrder
   warehouseId?: Prisma.SortOrder
   bankAccountId?: Prisma.SortOrder
+  employeeId?: Prisma.SortOrder
 }
 
 export type JournalLineAvgOrderByAggregateInput = {
@@ -519,6 +541,7 @@ export type JournalLineMaxOrderByAggregateInput = {
   productId?: Prisma.SortOrder
   warehouseId?: Prisma.SortOrder
   bankAccountId?: Prisma.SortOrder
+  employeeId?: Prisma.SortOrder
 }
 
 export type JournalLineMinOrderByAggregateInput = {
@@ -534,6 +557,7 @@ export type JournalLineMinOrderByAggregateInput = {
   productId?: Prisma.SortOrder
   warehouseId?: Prisma.SortOrder
   bankAccountId?: Prisma.SortOrder
+  employeeId?: Prisma.SortOrder
 }
 
 export type JournalLineSumOrderByAggregateInput = {
@@ -582,6 +606,48 @@ export type JournalLineUncheckedUpdateManyWithoutBankAccountNestedInput = {
   connect?: Prisma.JournalLineWhereUniqueInput | Prisma.JournalLineWhereUniqueInput[]
   update?: Prisma.JournalLineUpdateWithWhereUniqueWithoutBankAccountInput | Prisma.JournalLineUpdateWithWhereUniqueWithoutBankAccountInput[]
   updateMany?: Prisma.JournalLineUpdateManyWithWhereWithoutBankAccountInput | Prisma.JournalLineUpdateManyWithWhereWithoutBankAccountInput[]
+  deleteMany?: Prisma.JournalLineScalarWhereInput | Prisma.JournalLineScalarWhereInput[]
+}
+
+export type JournalLineCreateNestedManyWithoutEmployeeInput = {
+  create?: Prisma.XOR<Prisma.JournalLineCreateWithoutEmployeeInput, Prisma.JournalLineUncheckedCreateWithoutEmployeeInput> | Prisma.JournalLineCreateWithoutEmployeeInput[] | Prisma.JournalLineUncheckedCreateWithoutEmployeeInput[]
+  connectOrCreate?: Prisma.JournalLineCreateOrConnectWithoutEmployeeInput | Prisma.JournalLineCreateOrConnectWithoutEmployeeInput[]
+  createMany?: Prisma.JournalLineCreateManyEmployeeInputEnvelope
+  connect?: Prisma.JournalLineWhereUniqueInput | Prisma.JournalLineWhereUniqueInput[]
+}
+
+export type JournalLineUncheckedCreateNestedManyWithoutEmployeeInput = {
+  create?: Prisma.XOR<Prisma.JournalLineCreateWithoutEmployeeInput, Prisma.JournalLineUncheckedCreateWithoutEmployeeInput> | Prisma.JournalLineCreateWithoutEmployeeInput[] | Prisma.JournalLineUncheckedCreateWithoutEmployeeInput[]
+  connectOrCreate?: Prisma.JournalLineCreateOrConnectWithoutEmployeeInput | Prisma.JournalLineCreateOrConnectWithoutEmployeeInput[]
+  createMany?: Prisma.JournalLineCreateManyEmployeeInputEnvelope
+  connect?: Prisma.JournalLineWhereUniqueInput | Prisma.JournalLineWhereUniqueInput[]
+}
+
+export type JournalLineUpdateManyWithoutEmployeeNestedInput = {
+  create?: Prisma.XOR<Prisma.JournalLineCreateWithoutEmployeeInput, Prisma.JournalLineUncheckedCreateWithoutEmployeeInput> | Prisma.JournalLineCreateWithoutEmployeeInput[] | Prisma.JournalLineUncheckedCreateWithoutEmployeeInput[]
+  connectOrCreate?: Prisma.JournalLineCreateOrConnectWithoutEmployeeInput | Prisma.JournalLineCreateOrConnectWithoutEmployeeInput[]
+  upsert?: Prisma.JournalLineUpsertWithWhereUniqueWithoutEmployeeInput | Prisma.JournalLineUpsertWithWhereUniqueWithoutEmployeeInput[]
+  createMany?: Prisma.JournalLineCreateManyEmployeeInputEnvelope
+  set?: Prisma.JournalLineWhereUniqueInput | Prisma.JournalLineWhereUniqueInput[]
+  disconnect?: Prisma.JournalLineWhereUniqueInput | Prisma.JournalLineWhereUniqueInput[]
+  delete?: Prisma.JournalLineWhereUniqueInput | Prisma.JournalLineWhereUniqueInput[]
+  connect?: Prisma.JournalLineWhereUniqueInput | Prisma.JournalLineWhereUniqueInput[]
+  update?: Prisma.JournalLineUpdateWithWhereUniqueWithoutEmployeeInput | Prisma.JournalLineUpdateWithWhereUniqueWithoutEmployeeInput[]
+  updateMany?: Prisma.JournalLineUpdateManyWithWhereWithoutEmployeeInput | Prisma.JournalLineUpdateManyWithWhereWithoutEmployeeInput[]
+  deleteMany?: Prisma.JournalLineScalarWhereInput | Prisma.JournalLineScalarWhereInput[]
+}
+
+export type JournalLineUncheckedUpdateManyWithoutEmployeeNestedInput = {
+  create?: Prisma.XOR<Prisma.JournalLineCreateWithoutEmployeeInput, Prisma.JournalLineUncheckedCreateWithoutEmployeeInput> | Prisma.JournalLineCreateWithoutEmployeeInput[] | Prisma.JournalLineUncheckedCreateWithoutEmployeeInput[]
+  connectOrCreate?: Prisma.JournalLineCreateOrConnectWithoutEmployeeInput | Prisma.JournalLineCreateOrConnectWithoutEmployeeInput[]
+  upsert?: Prisma.JournalLineUpsertWithWhereUniqueWithoutEmployeeInput | Prisma.JournalLineUpsertWithWhereUniqueWithoutEmployeeInput[]
+  createMany?: Prisma.JournalLineCreateManyEmployeeInputEnvelope
+  set?: Prisma.JournalLineWhereUniqueInput | Prisma.JournalLineWhereUniqueInput[]
+  disconnect?: Prisma.JournalLineWhereUniqueInput | Prisma.JournalLineWhereUniqueInput[]
+  delete?: Prisma.JournalLineWhereUniqueInput | Prisma.JournalLineWhereUniqueInput[]
+  connect?: Prisma.JournalLineWhereUniqueInput | Prisma.JournalLineWhereUniqueInput[]
+  update?: Prisma.JournalLineUpdateWithWhereUniqueWithoutEmployeeInput | Prisma.JournalLineUpdateWithWhereUniqueWithoutEmployeeInput[]
+  updateMany?: Prisma.JournalLineUpdateManyWithWhereWithoutEmployeeInput | Prisma.JournalLineUpdateManyWithWhereWithoutEmployeeInput[]
   deleteMany?: Prisma.JournalLineScalarWhereInput | Prisma.JournalLineScalarWhereInput[]
 }
 
@@ -807,6 +873,7 @@ export type JournalLineCreateWithoutBankAccountInput = {
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutJournalLinesInput
   product?: Prisma.ProductCreateNestedOneWithoutJournalLinesInput
   warehouse?: Prisma.WarehouseCreateNestedOneWithoutJournalLinesInput
+  employee?: Prisma.EmployeeCreateNestedOneWithoutJournalLinesInput
 }
 
 export type JournalLineUncheckedCreateWithoutBankAccountInput = {
@@ -821,6 +888,7 @@ export type JournalLineUncheckedCreateWithoutBankAccountInput = {
   counterpartyId?: string | null
   productId?: string | null
   warehouseId?: string | null
+  employeeId?: string | null
 }
 
 export type JournalLineCreateOrConnectWithoutBankAccountInput = {
@@ -865,6 +933,63 @@ export type JournalLineScalarWhereInput = {
   productId?: Prisma.StringNullableFilter<"JournalLine"> | string | null
   warehouseId?: Prisma.StringNullableFilter<"JournalLine"> | string | null
   bankAccountId?: Prisma.StringNullableFilter<"JournalLine"> | string | null
+  employeeId?: Prisma.StringNullableFilter<"JournalLine"> | string | null
+}
+
+export type JournalLineCreateWithoutEmployeeInput = {
+  id?: string
+  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  currency: $Enums.Currency
+  rate: runtime.Decimal | runtime.DecimalJsLike | number | string
+  entry: Prisma.JournalEntryCreateNestedOneWithoutLinesInput
+  account: Prisma.LedgerAccountCreateNestedOneWithoutLinesInput
+  counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutJournalLinesInput
+  product?: Prisma.ProductCreateNestedOneWithoutJournalLinesInput
+  warehouse?: Prisma.WarehouseCreateNestedOneWithoutJournalLinesInput
+  bankAccount?: Prisma.BankAccountCreateNestedOneWithoutJournalLinesInput
+}
+
+export type JournalLineUncheckedCreateWithoutEmployeeInput = {
+  id?: string
+  entryId: string
+  accountId: string
+  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  currency: $Enums.Currency
+  rate: runtime.Decimal | runtime.DecimalJsLike | number | string
+  counterpartyId?: string | null
+  productId?: string | null
+  warehouseId?: string | null
+  bankAccountId?: string | null
+}
+
+export type JournalLineCreateOrConnectWithoutEmployeeInput = {
+  where: Prisma.JournalLineWhereUniqueInput
+  create: Prisma.XOR<Prisma.JournalLineCreateWithoutEmployeeInput, Prisma.JournalLineUncheckedCreateWithoutEmployeeInput>
+}
+
+export type JournalLineCreateManyEmployeeInputEnvelope = {
+  data: Prisma.JournalLineCreateManyEmployeeInput | Prisma.JournalLineCreateManyEmployeeInput[]
+  skipDuplicates?: boolean
+}
+
+export type JournalLineUpsertWithWhereUniqueWithoutEmployeeInput = {
+  where: Prisma.JournalLineWhereUniqueInput
+  update: Prisma.XOR<Prisma.JournalLineUpdateWithoutEmployeeInput, Prisma.JournalLineUncheckedUpdateWithoutEmployeeInput>
+  create: Prisma.XOR<Prisma.JournalLineCreateWithoutEmployeeInput, Prisma.JournalLineUncheckedCreateWithoutEmployeeInput>
+}
+
+export type JournalLineUpdateWithWhereUniqueWithoutEmployeeInput = {
+  where: Prisma.JournalLineWhereUniqueInput
+  data: Prisma.XOR<Prisma.JournalLineUpdateWithoutEmployeeInput, Prisma.JournalLineUncheckedUpdateWithoutEmployeeInput>
+}
+
+export type JournalLineUpdateManyWithWhereWithoutEmployeeInput = {
+  where: Prisma.JournalLineScalarWhereInput
+  data: Prisma.XOR<Prisma.JournalLineUpdateManyMutationInput, Prisma.JournalLineUncheckedUpdateManyWithoutEmployeeInput>
 }
 
 export type JournalLineCreateWithoutAccountInput = {
@@ -879,6 +1004,7 @@ export type JournalLineCreateWithoutAccountInput = {
   product?: Prisma.ProductCreateNestedOneWithoutJournalLinesInput
   warehouse?: Prisma.WarehouseCreateNestedOneWithoutJournalLinesInput
   bankAccount?: Prisma.BankAccountCreateNestedOneWithoutJournalLinesInput
+  employee?: Prisma.EmployeeCreateNestedOneWithoutJournalLinesInput
 }
 
 export type JournalLineUncheckedCreateWithoutAccountInput = {
@@ -893,6 +1019,7 @@ export type JournalLineUncheckedCreateWithoutAccountInput = {
   productId?: string | null
   warehouseId?: string | null
   bankAccountId?: string | null
+  employeeId?: string | null
 }
 
 export type JournalLineCreateOrConnectWithoutAccountInput = {
@@ -933,6 +1060,7 @@ export type JournalLineCreateWithoutEntryInput = {
   product?: Prisma.ProductCreateNestedOneWithoutJournalLinesInput
   warehouse?: Prisma.WarehouseCreateNestedOneWithoutJournalLinesInput
   bankAccount?: Prisma.BankAccountCreateNestedOneWithoutJournalLinesInput
+  employee?: Prisma.EmployeeCreateNestedOneWithoutJournalLinesInput
 }
 
 export type JournalLineUncheckedCreateWithoutEntryInput = {
@@ -947,6 +1075,7 @@ export type JournalLineUncheckedCreateWithoutEntryInput = {
   productId?: string | null
   warehouseId?: string | null
   bankAccountId?: string | null
+  employeeId?: string | null
 }
 
 export type JournalLineCreateOrConnectWithoutEntryInput = {
@@ -987,6 +1116,7 @@ export type JournalLineCreateWithoutProductInput = {
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutJournalLinesInput
   warehouse?: Prisma.WarehouseCreateNestedOneWithoutJournalLinesInput
   bankAccount?: Prisma.BankAccountCreateNestedOneWithoutJournalLinesInput
+  employee?: Prisma.EmployeeCreateNestedOneWithoutJournalLinesInput
 }
 
 export type JournalLineUncheckedCreateWithoutProductInput = {
@@ -1001,6 +1131,7 @@ export type JournalLineUncheckedCreateWithoutProductInput = {
   counterpartyId?: string | null
   warehouseId?: string | null
   bankAccountId?: string | null
+  employeeId?: string | null
 }
 
 export type JournalLineCreateOrConnectWithoutProductInput = {
@@ -1041,6 +1172,7 @@ export type JournalLineCreateWithoutCounterpartyInput = {
   product?: Prisma.ProductCreateNestedOneWithoutJournalLinesInput
   warehouse?: Prisma.WarehouseCreateNestedOneWithoutJournalLinesInput
   bankAccount?: Prisma.BankAccountCreateNestedOneWithoutJournalLinesInput
+  employee?: Prisma.EmployeeCreateNestedOneWithoutJournalLinesInput
 }
 
 export type JournalLineUncheckedCreateWithoutCounterpartyInput = {
@@ -1055,6 +1187,7 @@ export type JournalLineUncheckedCreateWithoutCounterpartyInput = {
   productId?: string | null
   warehouseId?: string | null
   bankAccountId?: string | null
+  employeeId?: string | null
 }
 
 export type JournalLineCreateOrConnectWithoutCounterpartyInput = {
@@ -1095,6 +1228,7 @@ export type JournalLineCreateWithoutWarehouseInput = {
   counterparty?: Prisma.ThirdPartyCreateNestedOneWithoutJournalLinesInput
   product?: Prisma.ProductCreateNestedOneWithoutJournalLinesInput
   bankAccount?: Prisma.BankAccountCreateNestedOneWithoutJournalLinesInput
+  employee?: Prisma.EmployeeCreateNestedOneWithoutJournalLinesInput
 }
 
 export type JournalLineUncheckedCreateWithoutWarehouseInput = {
@@ -1109,6 +1243,7 @@ export type JournalLineUncheckedCreateWithoutWarehouseInput = {
   counterpartyId?: string | null
   productId?: string | null
   bankAccountId?: string | null
+  employeeId?: string | null
 }
 
 export type JournalLineCreateOrConnectWithoutWarehouseInput = {
@@ -1149,6 +1284,7 @@ export type JournalLineCreateManyBankAccountInput = {
   counterpartyId?: string | null
   productId?: string | null
   warehouseId?: string | null
+  employeeId?: string | null
 }
 
 export type JournalLineUpdateWithoutBankAccountInput = {
@@ -1163,6 +1299,7 @@ export type JournalLineUpdateWithoutBankAccountInput = {
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutJournalLinesNestedInput
   product?: Prisma.ProductUpdateOneWithoutJournalLinesNestedInput
   warehouse?: Prisma.WarehouseUpdateOneWithoutJournalLinesNestedInput
+  employee?: Prisma.EmployeeUpdateOneWithoutJournalLinesNestedInput
 }
 
 export type JournalLineUncheckedUpdateWithoutBankAccountInput = {
@@ -1177,6 +1314,7 @@ export type JournalLineUncheckedUpdateWithoutBankAccountInput = {
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   productId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   warehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type JournalLineUncheckedUpdateManyWithoutBankAccountInput = {
@@ -1191,6 +1329,67 @@ export type JournalLineUncheckedUpdateManyWithoutBankAccountInput = {
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   productId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   warehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+}
+
+export type JournalLineCreateManyEmployeeInput = {
+  id?: string
+  entryId: string
+  accountId: string
+  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  currency: $Enums.Currency
+  rate: runtime.Decimal | runtime.DecimalJsLike | number | string
+  counterpartyId?: string | null
+  productId?: string | null
+  warehouseId?: string | null
+  bankAccountId?: string | null
+}
+
+export type JournalLineUpdateWithoutEmployeeInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  entry?: Prisma.JournalEntryUpdateOneRequiredWithoutLinesNestedInput
+  account?: Prisma.LedgerAccountUpdateOneRequiredWithoutLinesNestedInput
+  counterparty?: Prisma.ThirdPartyUpdateOneWithoutJournalLinesNestedInput
+  product?: Prisma.ProductUpdateOneWithoutJournalLinesNestedInput
+  warehouse?: Prisma.WarehouseUpdateOneWithoutJournalLinesNestedInput
+  bankAccount?: Prisma.BankAccountUpdateOneWithoutJournalLinesNestedInput
+}
+
+export type JournalLineUncheckedUpdateWithoutEmployeeInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  entryId?: Prisma.StringFieldUpdateOperationsInput | string
+  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  warehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+}
+
+export type JournalLineUncheckedUpdateManyWithoutEmployeeInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  entryId?: Prisma.StringFieldUpdateOperationsInput | string
+  accountId?: Prisma.StringFieldUpdateOperationsInput | string
+  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  productId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  warehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type JournalLineCreateManyAccountInput = {
@@ -1205,6 +1404,7 @@ export type JournalLineCreateManyAccountInput = {
   productId?: string | null
   warehouseId?: string | null
   bankAccountId?: string | null
+  employeeId?: string | null
 }
 
 export type JournalLineUpdateWithoutAccountInput = {
@@ -1219,6 +1419,7 @@ export type JournalLineUpdateWithoutAccountInput = {
   product?: Prisma.ProductUpdateOneWithoutJournalLinesNestedInput
   warehouse?: Prisma.WarehouseUpdateOneWithoutJournalLinesNestedInput
   bankAccount?: Prisma.BankAccountUpdateOneWithoutJournalLinesNestedInput
+  employee?: Prisma.EmployeeUpdateOneWithoutJournalLinesNestedInput
 }
 
 export type JournalLineUncheckedUpdateWithoutAccountInput = {
@@ -1233,6 +1434,7 @@ export type JournalLineUncheckedUpdateWithoutAccountInput = {
   productId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   warehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type JournalLineUncheckedUpdateManyWithoutAccountInput = {
@@ -1247,6 +1449,7 @@ export type JournalLineUncheckedUpdateManyWithoutAccountInput = {
   productId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   warehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type JournalLineCreateManyEntryInput = {
@@ -1261,6 +1464,7 @@ export type JournalLineCreateManyEntryInput = {
   productId?: string | null
   warehouseId?: string | null
   bankAccountId?: string | null
+  employeeId?: string | null
 }
 
 export type JournalLineUpdateWithoutEntryInput = {
@@ -1275,6 +1479,7 @@ export type JournalLineUpdateWithoutEntryInput = {
   product?: Prisma.ProductUpdateOneWithoutJournalLinesNestedInput
   warehouse?: Prisma.WarehouseUpdateOneWithoutJournalLinesNestedInput
   bankAccount?: Prisma.BankAccountUpdateOneWithoutJournalLinesNestedInput
+  employee?: Prisma.EmployeeUpdateOneWithoutJournalLinesNestedInput
 }
 
 export type JournalLineUncheckedUpdateWithoutEntryInput = {
@@ -1289,6 +1494,7 @@ export type JournalLineUncheckedUpdateWithoutEntryInput = {
   productId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   warehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type JournalLineUncheckedUpdateManyWithoutEntryInput = {
@@ -1303,6 +1509,7 @@ export type JournalLineUncheckedUpdateManyWithoutEntryInput = {
   productId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   warehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type JournalLineCreateManyProductInput = {
@@ -1317,6 +1524,7 @@ export type JournalLineCreateManyProductInput = {
   counterpartyId?: string | null
   warehouseId?: string | null
   bankAccountId?: string | null
+  employeeId?: string | null
 }
 
 export type JournalLineUpdateWithoutProductInput = {
@@ -1331,6 +1539,7 @@ export type JournalLineUpdateWithoutProductInput = {
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutJournalLinesNestedInput
   warehouse?: Prisma.WarehouseUpdateOneWithoutJournalLinesNestedInput
   bankAccount?: Prisma.BankAccountUpdateOneWithoutJournalLinesNestedInput
+  employee?: Prisma.EmployeeUpdateOneWithoutJournalLinesNestedInput
 }
 
 export type JournalLineUncheckedUpdateWithoutProductInput = {
@@ -1345,6 +1554,7 @@ export type JournalLineUncheckedUpdateWithoutProductInput = {
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   warehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type JournalLineUncheckedUpdateManyWithoutProductInput = {
@@ -1359,6 +1569,7 @@ export type JournalLineUncheckedUpdateManyWithoutProductInput = {
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   warehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type JournalLineCreateManyCounterpartyInput = {
@@ -1373,6 +1584,7 @@ export type JournalLineCreateManyCounterpartyInput = {
   productId?: string | null
   warehouseId?: string | null
   bankAccountId?: string | null
+  employeeId?: string | null
 }
 
 export type JournalLineUpdateWithoutCounterpartyInput = {
@@ -1387,6 +1599,7 @@ export type JournalLineUpdateWithoutCounterpartyInput = {
   product?: Prisma.ProductUpdateOneWithoutJournalLinesNestedInput
   warehouse?: Prisma.WarehouseUpdateOneWithoutJournalLinesNestedInput
   bankAccount?: Prisma.BankAccountUpdateOneWithoutJournalLinesNestedInput
+  employee?: Prisma.EmployeeUpdateOneWithoutJournalLinesNestedInput
 }
 
 export type JournalLineUncheckedUpdateWithoutCounterpartyInput = {
@@ -1401,6 +1614,7 @@ export type JournalLineUncheckedUpdateWithoutCounterpartyInput = {
   productId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   warehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type JournalLineUncheckedUpdateManyWithoutCounterpartyInput = {
@@ -1415,6 +1629,7 @@ export type JournalLineUncheckedUpdateManyWithoutCounterpartyInput = {
   productId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   warehouseId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type JournalLineCreateManyWarehouseInput = {
@@ -1429,6 +1644,7 @@ export type JournalLineCreateManyWarehouseInput = {
   counterpartyId?: string | null
   productId?: string | null
   bankAccountId?: string | null
+  employeeId?: string | null
 }
 
 export type JournalLineUpdateWithoutWarehouseInput = {
@@ -1443,6 +1659,7 @@ export type JournalLineUpdateWithoutWarehouseInput = {
   counterparty?: Prisma.ThirdPartyUpdateOneWithoutJournalLinesNestedInput
   product?: Prisma.ProductUpdateOneWithoutJournalLinesNestedInput
   bankAccount?: Prisma.BankAccountUpdateOneWithoutJournalLinesNestedInput
+  employee?: Prisma.EmployeeUpdateOneWithoutJournalLinesNestedInput
 }
 
 export type JournalLineUncheckedUpdateWithoutWarehouseInput = {
@@ -1457,6 +1674,7 @@ export type JournalLineUncheckedUpdateWithoutWarehouseInput = {
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   productId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type JournalLineUncheckedUpdateManyWithoutWarehouseInput = {
@@ -1471,6 +1689,7 @@ export type JournalLineUncheckedUpdateManyWithoutWarehouseInput = {
   counterpartyId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   productId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bankAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  employeeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 
@@ -1488,12 +1707,14 @@ export type JournalLineSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   productId?: boolean
   warehouseId?: boolean
   bankAccountId?: boolean
+  employeeId?: boolean
   entry?: boolean | Prisma.JournalEntryDefaultArgs<ExtArgs>
   account?: boolean | Prisma.LedgerAccountDefaultArgs<ExtArgs>
   counterparty?: boolean | Prisma.JournalLine$counterpartyArgs<ExtArgs>
   product?: boolean | Prisma.JournalLine$productArgs<ExtArgs>
   warehouse?: boolean | Prisma.JournalLine$warehouseArgs<ExtArgs>
   bankAccount?: boolean | Prisma.JournalLine$bankAccountArgs<ExtArgs>
+  employee?: boolean | Prisma.JournalLine$employeeArgs<ExtArgs>
 }, ExtArgs["result"]["journalLine"]>
 
 export type JournalLineSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1509,12 +1730,14 @@ export type JournalLineSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   productId?: boolean
   warehouseId?: boolean
   bankAccountId?: boolean
+  employeeId?: boolean
   entry?: boolean | Prisma.JournalEntryDefaultArgs<ExtArgs>
   account?: boolean | Prisma.LedgerAccountDefaultArgs<ExtArgs>
   counterparty?: boolean | Prisma.JournalLine$counterpartyArgs<ExtArgs>
   product?: boolean | Prisma.JournalLine$productArgs<ExtArgs>
   warehouse?: boolean | Prisma.JournalLine$warehouseArgs<ExtArgs>
   bankAccount?: boolean | Prisma.JournalLine$bankAccountArgs<ExtArgs>
+  employee?: boolean | Prisma.JournalLine$employeeArgs<ExtArgs>
 }, ExtArgs["result"]["journalLine"]>
 
 export type JournalLineSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1530,12 +1753,14 @@ export type JournalLineSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   productId?: boolean
   warehouseId?: boolean
   bankAccountId?: boolean
+  employeeId?: boolean
   entry?: boolean | Prisma.JournalEntryDefaultArgs<ExtArgs>
   account?: boolean | Prisma.LedgerAccountDefaultArgs<ExtArgs>
   counterparty?: boolean | Prisma.JournalLine$counterpartyArgs<ExtArgs>
   product?: boolean | Prisma.JournalLine$productArgs<ExtArgs>
   warehouse?: boolean | Prisma.JournalLine$warehouseArgs<ExtArgs>
   bankAccount?: boolean | Prisma.JournalLine$bankAccountArgs<ExtArgs>
+  employee?: boolean | Prisma.JournalLine$employeeArgs<ExtArgs>
 }, ExtArgs["result"]["journalLine"]>
 
 export type JournalLineSelectScalar = {
@@ -1551,9 +1776,10 @@ export type JournalLineSelectScalar = {
   productId?: boolean
   warehouseId?: boolean
   bankAccountId?: boolean
+  employeeId?: boolean
 }
 
-export type JournalLineOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "entryId" | "accountId" | "debitUsd" | "creditUsd" | "amount" | "currency" | "rate" | "counterpartyId" | "productId" | "warehouseId" | "bankAccountId", ExtArgs["result"]["journalLine"]>
+export type JournalLineOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "entryId" | "accountId" | "debitUsd" | "creditUsd" | "amount" | "currency" | "rate" | "counterpartyId" | "productId" | "warehouseId" | "bankAccountId" | "employeeId", ExtArgs["result"]["journalLine"]>
 export type JournalLineInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   entry?: boolean | Prisma.JournalEntryDefaultArgs<ExtArgs>
   account?: boolean | Prisma.LedgerAccountDefaultArgs<ExtArgs>
@@ -1561,6 +1787,7 @@ export type JournalLineInclude<ExtArgs extends runtime.Types.Extensions.Internal
   product?: boolean | Prisma.JournalLine$productArgs<ExtArgs>
   warehouse?: boolean | Prisma.JournalLine$warehouseArgs<ExtArgs>
   bankAccount?: boolean | Prisma.JournalLine$bankAccountArgs<ExtArgs>
+  employee?: boolean | Prisma.JournalLine$employeeArgs<ExtArgs>
 }
 export type JournalLineIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   entry?: boolean | Prisma.JournalEntryDefaultArgs<ExtArgs>
@@ -1569,6 +1796,7 @@ export type JournalLineIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.
   product?: boolean | Prisma.JournalLine$productArgs<ExtArgs>
   warehouse?: boolean | Prisma.JournalLine$warehouseArgs<ExtArgs>
   bankAccount?: boolean | Prisma.JournalLine$bankAccountArgs<ExtArgs>
+  employee?: boolean | Prisma.JournalLine$employeeArgs<ExtArgs>
 }
 export type JournalLineIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   entry?: boolean | Prisma.JournalEntryDefaultArgs<ExtArgs>
@@ -1577,6 +1805,7 @@ export type JournalLineIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.
   product?: boolean | Prisma.JournalLine$productArgs<ExtArgs>
   warehouse?: boolean | Prisma.JournalLine$warehouseArgs<ExtArgs>
   bankAccount?: boolean | Prisma.JournalLine$bankAccountArgs<ExtArgs>
+  employee?: boolean | Prisma.JournalLine$employeeArgs<ExtArgs>
 }
 
 export type $JournalLinePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1588,6 +1817,7 @@ export type $JournalLinePayload<ExtArgs extends runtime.Types.Extensions.Interna
     product: Prisma.$ProductPayload<ExtArgs> | null
     warehouse: Prisma.$WarehousePayload<ExtArgs> | null
     bankAccount: Prisma.$BankAccountPayload<ExtArgs> | null
+    employee: Prisma.$EmployeePayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1602,6 +1832,7 @@ export type $JournalLinePayload<ExtArgs extends runtime.Types.Extensions.Interna
     productId: string | null
     warehouseId: string | null
     bankAccountId: string | null
+    employeeId: string | null
   }, ExtArgs["result"]["journalLine"]>
   composites: {}
 }
@@ -2002,6 +2233,7 @@ export interface Prisma__JournalLineClient<T, Null = never, ExtArgs extends runt
   product<T extends Prisma.JournalLine$productArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.JournalLine$productArgs<ExtArgs>>): Prisma.Prisma__ProductClient<runtime.Types.Result.GetResult<Prisma.$ProductPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   warehouse<T extends Prisma.JournalLine$warehouseArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.JournalLine$warehouseArgs<ExtArgs>>): Prisma.Prisma__WarehouseClient<runtime.Types.Result.GetResult<Prisma.$WarehousePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   bankAccount<T extends Prisma.JournalLine$bankAccountArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.JournalLine$bankAccountArgs<ExtArgs>>): Prisma.Prisma__BankAccountClient<runtime.Types.Result.GetResult<Prisma.$BankAccountPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  employee<T extends Prisma.JournalLine$employeeArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.JournalLine$employeeArgs<ExtArgs>>): Prisma.Prisma__EmployeeClient<runtime.Types.Result.GetResult<Prisma.$EmployeePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2043,6 +2275,7 @@ export interface JournalLineFieldRefs {
   readonly productId: Prisma.FieldRef<"JournalLine", 'String'>
   readonly warehouseId: Prisma.FieldRef<"JournalLine", 'String'>
   readonly bankAccountId: Prisma.FieldRef<"JournalLine", 'String'>
+  readonly employeeId: Prisma.FieldRef<"JournalLine", 'String'>
 }
     
 
@@ -2517,6 +2750,25 @@ export type JournalLine$bankAccountArgs<ExtArgs extends runtime.Types.Extensions
    */
   include?: Prisma.BankAccountInclude<ExtArgs> | null
   where?: Prisma.BankAccountWhereInput
+}
+
+/**
+ * JournalLine.employee
+ */
+export type JournalLine$employeeArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Employee
+   */
+  select?: Prisma.EmployeeSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Employee
+   */
+  omit?: Prisma.EmployeeOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.EmployeeInclude<ExtArgs> | null
+  where?: Prisma.EmployeeWhereInput
 }
 
 /**

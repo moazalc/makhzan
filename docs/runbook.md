@@ -422,7 +422,7 @@ the seed script gives the existing ones theirs.
 # 2. Deploy and run the migration. The app can stay up.
 
 # 3. Create the chart. Expect "ledger accounts: <N> created", where N is
-#    23 + bank accounts + expense categories. Running it again prints 0.
+#    27 + bank accounts + expense categories. Running it again prints 0.
 docker compose --env-file .env.production run --rm migrate pnpm db:seed:ledger
 
 # 4. Unchanged; it must pass.

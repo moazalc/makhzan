@@ -4,7 +4,10 @@ import type { SystemAccountKey } from "../chart";
 // The shapes every posting rule returns. Rules are pure: they turn stored
 // figures into a RuleEntry, and postRule (post-rule.ts) writes it.
 
-export type AccountRef = { system: SystemAccountKey } | { cash: string /* bankAccountId */ };
+export type AccountRef =
+  | { system: SystemAccountKey }
+  | { cash: string /* bankAccountId */ }
+  | { expense: string /* expenseCategoryId */ };
 
 export type RuleLine = {
   account: AccountRef;
@@ -19,6 +22,7 @@ export type RuleLine = {
   counterpartyId?: string | null;
   productId?: string | null;
   bankAccountId?: string | null;
+  employeeId?: string | null;
 };
 
 export type RuleEntry = {

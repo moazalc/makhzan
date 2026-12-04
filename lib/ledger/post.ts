@@ -29,6 +29,7 @@ export type JournalLineInput = {
   productId?: string | null;
   warehouseId?: string | null;
   bankAccountId?: string | null;
+  employeeId?: string | null;
 };
 
 export type JournalEntryInput = {
@@ -137,6 +138,7 @@ export async function postJournal(
     ...(l.input.productId ? { product: { connect: { id: l.input.productId } } } : {}),
     ...(l.input.warehouseId ? { warehouse: { connect: { id: l.input.warehouseId } } } : {}),
     ...(l.input.bankAccountId ? { bankAccount: { connect: { id: l.input.bankAccountId } } } : {}),
+    ...(l.input.employeeId ? { employee: { connect: { id: l.input.employeeId } } } : {}),
   });
   for (const l of kept) lines.push(base(l));
 

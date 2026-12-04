@@ -13,6 +13,8 @@ export const SYSTEM_ACCOUNTS = {
   loansGiven: { code: "1410", type: "ASSET", isControl: true, name: "قروض ممنوحة", nameEn: "Loans given" },
   payables: { code: "2100", type: "LIABILITY", isControl: true, name: "ذمم الموردين", nameEn: "Payables" },
   landedCostsToPay: { code: "2110", type: "LIABILITY", isControl: true, name: "تكاليف شحن مستحقة", nameEn: "Landed costs to pay" },
+  expensesToPay: { code: "2120", type: "LIABILITY", isControl: true, name: "مصروفات مستحقة", nameEn: "Expenses to pay" },
+  salariesToPay: { code: "2130", type: "LIABILITY", isControl: true, name: "رواتب مستحقة", nameEn: "Salaries to pay" },
   customerCredit: { code: "2200", type: "LIABILITY", isControl: true, name: "أرصدة العملاء الدائنة", nameEn: "Customer credit" },
   tax: { code: "2400", type: "LIABILITY", isControl: false, name: "الضرائب", nameEn: "Tax" },
   loansTaken: { code: "2300", type: "LIABILITY", isControl: true, name: "قروض مستلمة", nameEn: "Loans taken" },
@@ -28,6 +30,8 @@ export const SYSTEM_ACCOUNTS = {
   rounding: { code: "4990", type: "INCOME", isControl: false, name: "فروق التقريب", nameEn: "Rounding" },
   cogs: { code: "5100", type: "EXPENSE", isControl: false, name: "تكلفة البضاعة المباعة", nameEn: "Cost of goods sold" },
   stockDifferences: { code: "5200", type: "EXPENSE", isControl: false, name: "فروقات المخزون", nameEn: "Stock differences" },
+  cashDifferences: { code: "5210", type: "EXPENSE", isControl: false, name: "فروقات الصندوق", nameEn: "Cash differences" },
+  debtAdjustments: { code: "5220", type: "EXPENSE", isControl: false, name: "تسويات الديون", nameEn: "Debt adjustments" },
   salaries: { code: "6000", type: "EXPENSE", isControl: false, name: "الرواتب", nameEn: "Salaries" },
 } as const;
 

@@ -1,5 +1,5 @@
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
-import { cents, credit, currencyPerUsd, debit, requireCost, requireUsd, usdHeld } from "./lines";
+import { cents, clearedUsd, credit, currencyPerUsd, debit, requireCost, requireUsd, usdHeld } from "./lines";
 import { RuleError, type RuleEntry } from "./types";
 
 const ZERO = new Prisma.Decimal(0);
@@ -216,10 +216,7 @@ export function creditNoteRefund(f: RefundFacts): RuleEntry {
   if (f.refundedBefore.lessThan(0) || f.refundedBefore.plus(amount).greaterThan(f.creditOpened)) {
     throw new RuleError("INVALID_FACTS", "the refund is more than the credit the note opened");
   }
-  const crossedUsd = crossedUsdOf(f);
-  const c = (x: Prisma.Decimal) =>
-    x.gte(f.creditOpened) ? crossedUsd : cents(crossedUsd.times(x).div(f.creditOpened));
-  const partyUsd = c(f.refundedBefore.plus(amount)).minus(c(f.refundedBefore));
+  const partyUsd = clearedUsd(crossedUsdOf(f), f.creditOpened, f.refundedBefore, amount);
   const partyHeld = { amount, currency: f.currency, rate: currencyPerUsd(f.currency, f.exchangeRate, f.usdRate) };
   const cashHeld = {
     amount,

@@ -4,7 +4,7 @@ import { RuleError, type AccountRef, type RuleLine } from "./types";
 const ONE = new Prisma.Decimal(1);
 
 export type Held = { amount: Prisma.Decimal; currency: Currency; rate: Prisma.Decimal };
-export type Tags = Pick<RuleLine, "counterpartyId" | "productId" | "bankAccountId">;
+export type Tags = Pick<RuleLine, "counterpartyId" | "productId" | "bankAccountId" | "employeeId">;
 
 /** 2 dp, half up. */
 export function cents(d: Prisma.Decimal): Prisma.Decimal {
@@ -35,6 +35,42 @@ export function currencyPerUsd(
     throw new RuleError("MISSING_USD", `${currency} row has no usdRate`);
   }
   return usdRate.div(exchangeRate).toDecimalPlaces(6, Prisma.Decimal.ROUND_HALF_UP);
+}
+
+/**
+ * The USD value of `amount` at stored rates, the way lib/measure.ts freezes it:
+ * the base value to the cent, then divided by usdRate to the cent.
+ */
+export function usdOf(
+  amount: Prisma.Decimal,
+  currency: Currency,
+  exchangeRate: Prisma.Decimal,
+  usdRate: Prisma.Decimal | null,
+): Prisma.Decimal {
+  if (currency === "USD") return cents(amount);
+  if (usdRate === null || usdRate === undefined) {
+    throw new RuleError("MISSING_USD", `${currency} row has no usdRate`);
+  }
+  return cents(cents(amount.times(exchangeRate)).div(usdRate));
+}
+
+/**
+ * The booked USD that settling `amount` clears, after `before` of `total` was
+ * already settled. A cumulative curve, so instalments that add up to the total
+ * clear exactly `bookedUsd`.
+ */
+export function clearedUsd(
+  bookedUsd: Prisma.Decimal,
+  total: Prisma.Decimal,
+  before: Prisma.Decimal,
+  amount: Prisma.Decimal,
+): Prisma.Decimal {
+  const after = before.plus(amount);
+  if (total.lte(0) || amount.lte(0) || before.lt(0) || after.gt(total)) {
+    throw new RuleError("INVALID_FACTS", `cannot settle ${amount} after ${before} of ${total}`);
+  }
+  const c = (x: Prisma.Decimal) => (x.gte(total) ? bookedUsd : cents(bookedUsd.times(x).div(total)));
+  return c(after).minus(c(before));
 }
 
 function line(side: "debit" | "credit", account: AccountRef, usd: Prisma.Decimal, held: Held, tags?: Tags): RuleLine[] {

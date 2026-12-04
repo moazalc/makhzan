@@ -1,5 +1,5 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
-import { cashAccountId, systemAccountId } from "../accounts";
+import { cashAccountId, expenseAccountId, systemAccountId } from "../accounts";
 import { postJournal, type JournalLineInput } from "../post";
 import type { AccountRef, RuleEntry } from "./types";
 
@@ -11,10 +11,15 @@ export async function postRule(
 ): Promise<{ id: string; number: string; period: string }> {
   const cache = new Map<string, string>();
   const resolve = async (ref: AccountRef): Promise<string> => {
-    const key = "system" in ref ? `s:${ref.system}` : `c:${ref.cash}`;
+    const key = "system" in ref ? `s:${ref.system}` : "cash" in ref ? `c:${ref.cash}` : `e:${ref.expense}`;
     const hit = cache.get(key);
     if (hit) return hit;
-    const id = "system" in ref ? await systemAccountId(tx, ref.system) : await cashAccountId(tx, ref.cash);
+    const id =
+      "system" in ref
+        ? await systemAccountId(tx, ref.system)
+        : "cash" in ref
+          ? await cashAccountId(tx, ref.cash)
+          : await expenseAccountId(tx, ref.expense);
     cache.set(key, id);
     return id;
   };
@@ -30,6 +35,7 @@ export async function postRule(
       counterpartyId: l.counterpartyId,
       productId: l.productId,
       bankAccountId: l.bankAccountId,
+      employeeId: l.employeeId,
     });
   }
 

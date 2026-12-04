@@ -78,3 +78,10 @@ export function makeThirdParty(overrides: Partial<Prisma.ThirdPartyCreateInput> 
     },
   });
 }
+
+export function makeEmployee(overrides: Partial<Prisma.EmployeeCreateInput> = {}) {
+  const n = seq();
+  return prisma.employee.create({
+    data: { ref: `EM${n}`, name: `موظف ${n}`, baseSalary: dec(2000), ...overrides },
+  });
+}
