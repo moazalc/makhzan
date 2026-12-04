@@ -1,5 +1,5 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
-import type { LedgerDb } from "./accounts";
+import { LedgerError, type LedgerDb } from "./accounts";
 import { postJournal } from "./post";
 
 /** The newest POSTED entry for a source that is neither a reversal nor reversed. */
@@ -14,8 +14,10 @@ export async function activeEntryFor(db: LedgerDb, sourceType: string, sourceId:
 
 /**
  * Posts the mirror of an entry: every line with its sides swapped (same
- * amount, currency, rate and tags), linked by reversesId. reversesId is
- * unique, so a second reversal of the same entry is refused by the database.
+ * amount, currency, rate and tags), linked by reversesId. Only a POSTED entry
+ * that is not itself a reversal can be reversed (LEDGER_NOT_REVERSIBLE), and
+ * only once (LEDGER_ALREADY_REVERSED). The unique reversesId stays as the
+ * database's backstop against two reversals racing.
  */
 export async function reverseJournal(
   tx: Prisma.TransactionClient,
@@ -23,8 +25,14 @@ export async function reverseJournal(
 ): Promise<{ id: string; number: string; period: string }> {
   const original = await tx.journalEntry.findUniqueOrThrow({
     where: { id: args.entryId },
-    include: { lines: { orderBy: { id: "asc" } } },
+    include: { lines: { orderBy: { id: "asc" } }, reversedBy: { select: { id: true } } },
   });
+  if (original.status !== "POSTED" || original.kind === "REVERSAL") {
+    throw new LedgerError("LEDGER_NOT_REVERSIBLE", `Entry ${original.id} is ${original.status} ${original.kind}`);
+  }
+  if (original.reversedBy) {
+    throw new LedgerError("LEDGER_ALREADY_REVERSED", `Entry ${original.id} is reversed by ${original.reversedBy.id}`);
+  }
   return postJournal(tx, {
     date: args.date,
     kind: "REVERSAL",

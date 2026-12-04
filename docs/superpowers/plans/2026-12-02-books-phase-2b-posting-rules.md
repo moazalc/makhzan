@@ -41,7 +41,7 @@ These were agreed with the user before this plan was written (2026-12-02), or ar
 11. **Returns.**
     - **Sale credit note:** Dr `salesReturns` (`subtotalUsd − bankRateDiffUsd`), Dr `bankRateDifference` (`bankRateDiffUsd`), Dr `tax`. Cr `receivables` for the part that reduced the debt, Cr `customerCredit` for the part that crossed (`creditOpened`). Stock comes back as Dr `stock` / Cr `cogs` at the movement's cost.
     - **Purchase credit note:** Dr `payables` (non-crossed), Dr `receivables` (crossed), Cr `tax`, Cr `stock` at the movement's cost. The goods' price vs. cost difference goes to `cogs`.
-    - **Refunds:** Dr the party account at the settled credit entry's USD, Cr cash at the cash transaction's USD, with the gap to `realisedFx`. A purchase refund is the mirror.
+    - **Refunds:** Dr the party account (`customerCredit`) at the note's booked USD, not the settlement credit entry's (which `postCreditEntry` measures at today's rate). The crossed part's USD is `crossedUsdOf(note)`, shared with the credit-note rule; a refund of `amount` after `refundedBefore` clears c(refundedBefore + amount) − c(refundedBefore), where c(x) = crossedUsd once x ≥ `creditOpened`, else cents(crossedUsd × x ÷ creditOpened), so instalments add up exactly. It is held in the note's currency at the note's rate. Cr cash at the cash transaction's `amountDeltaUsd`, with the gap to `realisedFx`. A purchase refund is the mirror (Dr cash, Cr `receivables`). Cash moving the wrong way, a note with no credit opened, and a refund past `creditOpened` are `INVALID_FACTS`. *(Corrected in the final 2b review: clearing at the settlement entry's USD left a residue equal to the rate move.)*
 12. **Return movements record a cost.**
     - **Sale return:** `SALE_RETURN_IN` gets the qty-weighted average `DeliveryLine.unitCostUsd` of the credited invoice's deliveries for that product.
     - **Purchase return:** `PURCHASE_RETURN_OUT` gets the qty-weighted average `ReceiptLine.unitCostUsd` of the validated receipts on the credited invoice's order.
@@ -361,10 +361,12 @@ git commit -m "feat(ledger): posting rules for issuing, delivering, paying and d
     bankAccountId: string; currency: Currency;
     cashAmount: Prisma.Decimal; cashExchangeRate: Prisma.Decimal; cashUsdRate: Prisma.Decimal | null;
     cashUsd: Prisma.Decimal | null;               // AccountTransaction.amountDeltaUsd
-    creditAmount: Prisma.Decimal; creditExchangeRate: Prisma.Decimal; creditUsdRate: Prisma.Decimal | null;
-    creditUsd: Prisma.Decimal | null;             // the SETTLEMENT CreditEntry.amountDeltaUsd
+    total: Prisma.Decimal; creditOpened: Prisma.Decimal; totalUsd: Prisma.Decimal | null; // the note's
+    exchangeRate: Prisma.Decimal; usdRate: Prisma.Decimal | null;                            // the note's
+    refundedBefore: Prisma.Decimal;               // Invoice.refundedAmount before this refund
   };
   export function creditNoteRefund(f: RefundFacts): RuleEntry;
+  export function crossedUsdOf(note): Prisma.Decimal; // shared crossed-part USD (final 2b review)
   ```
   The crossed part's USD is `cents(creditOpened × exchangeRate ÷ usdRate)` (USD: `creditOpened`). The non-crossed party line is `totalUsd − crossedUsd`, so the entry balances exactly.
 
@@ -376,8 +378,8 @@ git commit -m "feat(ledger): posting rules for issuing, delivering, paying and d
 - `"a purchase return books the cost difference to cost of goods sold"`: PURCHASE, total 300 USD, `creditOpened` 0, `subtotalUsd` 300, stock line (p1, 3, 110). Expect Dr `payables` 300, Cr `stock` 330 (p1), Dr `cogs` 30.
 - `"a purchase price credit with no goods back credits cost of goods sold"`: PURCHASE, total 50, no stock lines. Expect Dr `payables` 50, Cr `cogs` 50.
 - `"a return line with no cost is refused"`: `unitCostUsd: null` in `stockLines` throws `MISSING_COST`.
-- `"a refund after the rate moved books realised FX"`: SALE, LYD, `creditUsd` −200.00, `cashUsd` −194.44, amounts 1400 LYD. Expect Dr `customerCredit` 200.00, Cr cash 194.44, Cr `realisedFx` 5.56.
-- `"a vendor refund lands in cash and clears receivables"`: PURCHASE, USD, `creditUsd` −300, `cashUsd` +300. Expect Dr cash 300, Cr `receivables` 300.
+- `"a refund after the rate moved clears the credit at the note's USD and books realised FX"`: SALE, LYD note at usdRate 7, `creditOpened` 1400 (crossed USD 200.00), refund 1400 LYD on a day at 7.2, `cashUsd` −194.44. Expect Dr `customerCredit` 200.00 (1400 LYD at 7), Cr cash 194.44, Cr `realisedFx` 5.56.
+- `"a vendor refund lands in cash and clears receivables at the note's USD"`: PURCHASE, LYD note at 7, `creditOpened` 700 (100.00 USD), `cashUsd` +97.22. Expect Dr cash 97.22, Cr `receivables` 100.00, Dr `realisedFx` 2.78. *(Rewritten in the final 2b review; see Decision 11.)*
 
 - [ ] **Step 2: Write the failing service tests**
 

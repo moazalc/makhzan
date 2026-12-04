@@ -546,6 +546,10 @@ re-run.
 
 **To close.** Order by a unique column, or give the rows distinct descriptions.
 
+**Done in 2b.** The test orders by quantity (its two lines differ there), and
+it and its sibling pick the invoice's lines by quantity rather than position,
+since `getInvoiceCreditables` reads them unordered.
+
 ---
 
 
@@ -597,6 +601,7 @@ only `postJournal` writes to it.
 **To close.** A translated error for the full code range when the 99th bank
 account is in sight.
 
+---
 
 ## Books 2b: rules refuse rows with no USD figure or cost
 
@@ -613,6 +618,7 @@ them, or fill them first).
 
 **How we found it.** Planning books Phase 2b (2026-12-02).
 
+---
 
 ## Books 2b: transfers post nothing while stock is one account
 
@@ -628,6 +634,7 @@ the business asks for stock by warehouse in the books.
 
 **How we found it.** Planning books Phase 2b (2026-12-02).
 
+---
 
 ## Books 2b: USD-cost reconcile skips stock corrections too
 
@@ -644,6 +651,7 @@ cost at its time.
 
 **How we found it.** Task 6 of books Phase 2b (2026-12-03).
 
+---
 
 ## Books 2b: USD-cost reconcile skips credit-note return movements
 
@@ -661,6 +669,7 @@ cost it was taken from.
 
 **How we found it.** Task 4 of books Phase 2b (2026-12-03).
 
+---
 
 ## Books 2b: a landed-cost payment slice can round to 0.00 USD
 
@@ -675,3 +684,72 @@ slice (a tiny instalment against a large line).
 share, and decide how to book it.
 
 **How we found it.** Review of books Phase 2b, Task 5 (2026-12-03).
+
+---
+
+## Books 2b: partial payments of a dinar invoice can leave a cent in receivables
+
+**What.** `invoicePayment` books each `PaymentAllocation.amountUsd` on its own,
+and `paymentFx` rounds each allocation separately. An invoice of 100 LYD at 7
+(14.29 USD in receivables) paid in three parts of 33.33, 33.33 and 33.34
+clears 4.76 + 4.76 + 4.76 = 14.28, leaving 0.01 USD in receivables with
+nothing held. Refunds and landed-cost payments avoid this with a cumulative
+curve; invoice payments do not.
+
+**Why it's still open.** The fix belongs in the service (book each
+allocation's USD as the cumulative booked USD minus what earlier allocations
+cleared) or in a 2d rounding sweep, not in the rule, which only reads stored
+figures.
+
+**To close.** Make the payment service store the cumulative share, or have 2d
+sweep zero-held USD residues on control accounts to `rounding`.
+
+**How we found it.** Final review of books Phase 2b (2026-12-03).
+
+---
+
+## Books 2b: the 2d stock check must add up movements, not qty x average cost
+
+**What.** The `stock` account is built from each movement's own cost: deliveries
+at their frozen cost, returns at the historical delivery or receipt cost,
+manual stock-ins at `Product.costPriceUsd` without moving the average. So the
+balance will not equal on-hand quantity x `costPriceUsd`.
+
+**Why it's still open.** 2d has not written the check yet.
+
+**To close.** In 2d, compare the `stock` account per product with the sum of
+that product's movement values (qty x `unitCostUsd`, rounded per movement as
+the rules round), not with quantity x average cost.
+
+**How we found it.** Final review of books Phase 2b (2026-12-03).
+
+---
+
+## Books 2b: one unreproduced full-suite failure under load
+
+**What.** During Task 2 of books Phase 2b, one full `pnpm test` run failed a
+test that passed on re-run and in isolation. The machine was running other
+test suites at the same time. It has not happened since and the failing test
+was not recorded.
+
+**Why it's still open.** It could not be reproduced.
+
+**To close.** If a full-suite failure shows up again, record the test name and
+the run's load, and look for a missing `orderBy` or a shared-row race.
+
+**How we found it.** Task 2 of books Phase 2b (2026-12-02).
+
+---
+
+## Books 2b: a tiny refund instalment can round to 0.00 USD
+
+**What.** `creditNoteRefund` drops a line whose USD is 0.00, so a refund of a few
+dirhams (0.03 LYD at 7) leaves no `customerCredit` or `receivables` line, and its
+held amount in the note's currency goes with it. The USD still adds up.
+
+**Why it's still open.** Same case as the landed-cost payment slice above, and
+just as unlikely in real data.
+
+**To close.** Decide it together with the landed-cost slice in 2d.
+
+**How we found it.** Re-reading the final 2b review fixes (2026-12-04).

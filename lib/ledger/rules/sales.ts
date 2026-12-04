@@ -1,12 +1,13 @@
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { cents, credit, currencyPerUsd, debit, requireCost, requireUsd, usdHeld } from "./lines";
-import type { RuleEntry } from "./types";
+import { RuleError, type RuleEntry } from "./types";
 
 export type SaleInvoiceFacts = {
+  /** Invoice.id */
   invoiceId: string;
   /** Invoice.date */
   date: Date;
-  /** Invoice.counterpartyId */
+  /** Invoice.customerId */
   customerId: string;
   /** Invoice.currency */
   currency: Currency;
@@ -32,6 +33,9 @@ export function issueSaleInvoice(f: SaleInvoiceFacts): RuleEntry {
   const subtotalUsd = requireUsd(f.subtotalUsd, "Invoice.subtotalUsd");
   const taxUsd = requireUsd(f.taxTotalUsd, "Invoice.taxTotalUsd");
   const gapUsd = f.bankRateDiffUsd ?? new Prisma.Decimal(0);
+  if (!totalUsd.equals(subtotalUsd.plus(taxUsd))) {
+    throw new RuleError("INVALID_FACTS", "Invoice.totalUsd is not subtotalUsd + taxTotalUsd");
+  }
   const rate = currencyPerUsd(f.currency, f.exchangeRate, f.usdRate);
   return {
     date: f.date,
@@ -47,6 +51,7 @@ export function issueSaleInvoice(f: SaleInvoiceFacts): RuleEntry {
 }
 
 export type DeliveryFacts = {
+  /** Delivery.id */
   deliveryId: string;
   /** Delivery.deliveredAt */
   date: Date;
@@ -74,10 +79,11 @@ export function deliverSale(f: DeliveryFacts): RuleEntry {
 }
 
 export type DiscountFacts = {
+  /** InvoiceDiscount.id */
   discountId: string;
   /** InvoiceDiscount.date */
   date: Date;
-  /** Invoice.counterpartyId */
+  /** Invoice.customerId */
   customerId: string;
   /** InvoiceDiscount.amount, invoice currency */
   amount: Prisma.Decimal;

@@ -62,6 +62,38 @@ describe("reverseJournal", () => {
   it("an entry cannot be reversed twice", async () => {
     const a = await post(await entryFor("x"));
     await reverse(a.id);
-    await expect(reverse(a.id)).rejects.toThrow();
+    await expect(reverse(a.id)).rejects.toMatchObject({ code: "LEDGER_ALREADY_REVERSED" });
+  });
+
+  it("a reversal cannot be reversed", async () => {
+    const a = await post(await entryFor("x"));
+    const r = await reverse(a.id);
+    await expect(reverse(r.id)).rejects.toMatchObject({ code: "LEDGER_NOT_REVERSIBLE" });
+  });
+
+  it("an entry awaiting approval cannot be reversed", async () => {
+    const a = await post(await entryFor("x"));
+    const lines = await prisma.journalLine.findMany({ where: { entryId: a.id }, orderBy: { id: "asc" } });
+    const pending = await prisma.journalEntry.create({
+      data: {
+        number: "JE-PENDING-1",
+        date,
+        period: "2026-12",
+        kind: "MANUAL",
+        status: "PENDING_APPROVAL",
+        lineCount: lines.length,
+        lines: {
+          create: lines.map((l) => ({
+            accountId: l.accountId,
+            debitUsd: l.debitUsd,
+            creditUsd: l.creditUsd,
+            amount: l.amount,
+            currency: l.currency,
+            rate: l.rate,
+          })),
+        },
+      },
+    });
+    await expect(reverse(pending.id)).rejects.toMatchObject({ code: "LEDGER_NOT_REVERSIBLE" });
   });
 });

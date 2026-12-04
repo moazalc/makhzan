@@ -24,7 +24,7 @@ export type VendorInvoiceFacts = {
   invoiceId: string;
   /** Invoice.date */
   date: Date;
-  /** Invoice.counterpartyId */
+  /** Invoice.customerId (the vendor on a purchase) */
   vendorId: string;
   /** Invoice.currency */
   currency: Currency;

@@ -64,6 +64,12 @@ describe("sale rules", () => {
     }
   });
 
+  it("a total that is not subtotal plus tax is refused", () => {
+    expect(() => issueSaleInvoice({ ...base, totalUsd: D("1000.01") })).toThrowError(
+      expect.objectContaining({ code: "INVALID_FACTS" }),
+    );
+  });
+
   it("delivery books cost of goods sold per product", () => {
     const e = deliverSale({
       deliveryId: "d1", date,

@@ -16,7 +16,11 @@ export type LedgerDb = Prisma.TransactionClient | PrismaClient;
 
 export class LedgerError extends Error {
   constructor(
-    public code: "LEDGER_CODE_RANGE_FULL" | "LEDGER_SOURCE_MISSING",
+    public code:
+      | "LEDGER_CODE_RANGE_FULL"
+      | "LEDGER_SOURCE_MISSING"
+      | "LEDGER_NOT_REVERSIBLE"
+      | "LEDGER_ALREADY_REVERSED",
     message?: string,
   ) {
     super(message ?? code);

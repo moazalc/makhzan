@@ -39,6 +39,14 @@ async function firstCreditableLine(invoiceId: string) {
   return rows[0]!;
 }
 
+// The 3-unit and 2-unit lines of a two-line invoice. getInvoiceCreditables
+// reads the lines unordered, so picking them by position flakes.
+async function linesByQuantity(invoiceId: string) {
+  const rows = await getInvoiceCreditables(invoiceId);
+  const byQty = (q: string) => rows.find((r) => dec(r.invoiced).equals(dec(q)));
+  return [byQty("3"), byQty("2")] as const;
+}
+
 async function movementCount(sourceId: string) {
   return prisma.stockMovement.count({ where: { sourceType: "CREDIT_NOTE", sourceId } });
 }
@@ -138,7 +146,7 @@ describe("credit note restock decision", () => {
       { quantity: 3, unitPrice: 25 },
       { quantity: 2, unitPrice: 25 },
     ]);
-    const [a, b] = await getInvoiceCreditables(invoice.id);
+    const [a, b] = await linesByQuantity(invoice.id);
 
     // Two parts of one return going back to two different places, because that
     // is where they left from. The old validate dialog asked for a single
@@ -175,7 +183,7 @@ describe("credit note restock decision", () => {
       { quantity: 3, unitPrice: 25 },
       { quantity: 2, unitPrice: 25 },
     ]);
-    const [a, b] = await getInvoiceCreditables(invoice.id);
+    const [a, b] = await linesByQuantity(invoice.id);
 
     const note = await createCreditNote({
       invoiceId: invoice.id,
@@ -190,7 +198,9 @@ describe("credit note restock decision", () => {
     // answer is still allowed to differ line by line.
     const lines = await prisma.invoiceLine.findMany({
       where: { invoiceId: note.id },
-      orderBy: { description: "asc" },
+      // The 3-unit line first: both lines share a description, so ordering by
+      // it left the pair in whatever order Postgres returned them.
+      orderBy: { quantity: "desc" },
     });
     await validateCreditNote(note.id, {
       returnToStock: true,

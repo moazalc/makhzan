@@ -11,7 +11,7 @@ export type CreditNoteFacts = {
   date: Date;
   /** SALE for a customer return, PURCHASE for a vendor return */
   direction: "SALE" | "PURCHASE";
-  /** Invoice.counterpartyId */
+  /** Invoice.customerId (the customer or vendor) */
   counterpartyId: string;
   /** Invoice.currency */
   currency: Currency;
@@ -42,6 +42,48 @@ export type CreditNoteFacts = {
   }[];
 };
 
+const CENT = new Prisma.Decimal("0.01");
+
+/**
+ * The USD of the part of a credit note that crossed to the other side
+ * (`creditOpened`), out of the note's stored `totalUsd`. Shared by the note and
+ * its refunds so both clear the same figure.
+ *
+ * The stored totalUsd sums separately rounded parts, so converting the crossed
+ * amount on its own can land a cent either side of it. A fully crossed note
+ * takes the stored total, which leaves no kept part and no stray cent. On a
+ * split note, a side that holds an amount but rounds to 0.00 USD takes 0.01
+ * from the other side, so no held amount is dropped; a note under 0.02 USD
+ * cannot be split that way and is refused.
+ */
+export function crossedUsdOf(n: {
+  currency: Currency;
+  exchangeRate: Prisma.Decimal;
+  usdRate: Prisma.Decimal | null;
+  total: Prisma.Decimal;
+  creditOpened: Prisma.Decimal;
+  totalUsd: Prisma.Decimal | null;
+}): Prisma.Decimal {
+  const totalUsd = requireUsd(n.totalUsd, "Invoice.totalUsd");
+  if (n.creditOpened.isNegative() || n.creditOpened.greaterThan(n.total)) {
+    throw new RuleError("INVALID_FACTS", "Invoice.creditOpened is outside the note's total");
+  }
+  if (n.creditOpened.isZero()) return ZERO;
+  if (n.creditOpened.equals(n.total)) return totalUsd;
+  currencyPerUsd(n.currency, n.exchangeRate, n.usdRate); // MISSING_USD on a non-USD note with no usdRate
+  const raw = n.currency === "USD" ? n.creditOpened : cents(n.creditOpened.times(n.exchangeRate).div(n.usdRate!));
+  let crossedUsd = Prisma.Decimal.min(Prisma.Decimal.max(raw, ZERO), totalUsd);
+  const crossedEmpty = crossedUsd.isZero();
+  const keptEmpty = totalUsd.minus(crossedUsd).isZero();
+  if (crossedEmpty || keptEmpty) {
+    if (totalUsd.lessThan(CENT.times(2))) {
+      throw new RuleError("INVALID_FACTS", "the note is too small in USD to split between kept and crossed");
+    }
+    crossedUsd = crossedEmpty ? CENT : totalUsd.minus(CENT);
+  }
+  return crossedUsd;
+}
+
 /**
  * A validated credit note, sales lines and stock lines in one entry.
  * Sale: Dr salesReturns / bankRateDifference / tax, Cr receivables (what reduced
@@ -63,19 +105,7 @@ export function creditNote(f: CreditNoteFacts): RuleEntry {
   }
 
   const rate = currencyPerUsd(f.currency, f.exchangeRate, f.usdRate);
-  if (f.creditOpened.isNegative() || f.creditOpened.greaterThan(f.total)) {
-    throw new RuleError("INVALID_FACTS", "Invoice.creditOpened is outside the note's total");
-  }
-  // The stored totalUsd sums separately rounded parts, so converting the crossed
-  // amount on its own can land a cent either side of it. A fully crossed note
-  // takes the stored total, which leaves no kept part and no stray cent.
-  let crossedUsd: Prisma.Decimal;
-  if (f.creditOpened.isZero()) crossedUsd = ZERO;
-  else if (f.creditOpened.equals(f.total)) crossedUsd = totalUsd;
-  else {
-    const raw = f.currency === "USD" ? f.creditOpened : cents(f.creditOpened.times(f.exchangeRate).div(f.usdRate!));
-    crossedUsd = Prisma.Decimal.min(Prisma.Decimal.max(raw, ZERO), totalUsd);
-  }
+  const crossedUsd = crossedUsdOf(f);
   const keptUsd = totalUsd.minus(crossedUsd);
   const tags = { counterpartyId: f.counterpartyId };
   const keptHeld = { amount: f.total.minus(f.creditOpened), currency: f.currency, rate };
@@ -127,14 +157,18 @@ export type RefundFacts = {
   cashTxnId: string;
   /** AccountTransaction.valueDate */
   date: Date;
+  /** The credit note's Invoice.direction: SALE refunds a customer, PURCHASE is refunded by a vendor */
   direction: "SALE" | "PURCHASE";
-  /** Invoice.counterpartyId */
+  /** Invoice.customerId of the note (the customer or vendor) */
   counterpartyId: string;
-  /** AccountTransaction.bankAccountId */
+  /** AccountTransaction.accountId */
   bankAccountId: string;
-  /** BankAccount.currency */
+  /**
+   * Invoice.currency of the note. postRefund refuses an account in another
+   * currency, so this is also BankAccount.currency and the cash amount is in it.
+   */
   currency: Currency;
-  /** AccountTransaction.amountDelta (signed) */
+  /** AccountTransaction.amountDelta (signed: < 0 on a SALE refund, > 0 on a PURCHASE refund) */
   cashAmount: Prisma.Decimal;
   /** AccountTransaction.exchangeRate */
   cashExchangeRate: Prisma.Decimal;
@@ -142,32 +176,53 @@ export type RefundFacts = {
   cashUsdRate: Prisma.Decimal | null;
   /** AccountTransaction.amountDeltaUsd */
   cashUsd: Prisma.Decimal | null;
-  /** The SETTLEMENT CreditEntry.amountDelta (signed) */
-  creditAmount: Prisma.Decimal;
-  /** The SETTLEMENT CreditEntry.exchangeRate */
-  creditExchangeRate: Prisma.Decimal;
-  /** The SETTLEMENT CreditEntry.usdRate */
-  creditUsdRate: Prisma.Decimal | null;
-  /** The SETTLEMENT CreditEntry.amountDeltaUsd */
-  creditUsd: Prisma.Decimal | null;
+  /** Invoice.total of the note */
+  total: Prisma.Decimal;
+  /** Invoice.creditOpened of the note */
+  creditOpened: Prisma.Decimal;
+  /** Invoice.totalUsd of the note */
+  totalUsd: Prisma.Decimal | null;
+  /** Invoice.exchangeRate of the note */
+  exchangeRate: Prisma.Decimal;
+  /** Invoice.usdRate of the note */
+  usdRate: Prisma.Decimal | null;
+  /**
+   * Invoice.refundedAmount of the note as it stood before this refund, i.e.
+   * the sum of |AccountTransaction.amountDelta| over the note's earlier
+   * CREDIT_NOTE_REFUND cash rows. Not the stored column read after the fact,
+   * which already includes this refund and any later one.
+   */
+  refundedBefore: Prisma.Decimal;
 };
 
 /**
  * Cash handed back (sale) or received back (purchase) against the credit a
  * return opened. Sale: Dr customerCredit, Cr cash. Purchase: Dr cash, Cr
- * receivables. The gap between the two USD figures is realised FX.
+ * receivables. The party side clears at the note's booked USD along a
+ * cumulative curve over the crossed amount (crossedUsdOf), so refunds that add
+ * up to the credit opened clear exactly the USD the note booked. Cash moves at
+ * its own USD; the gap is realised FX.
  */
 export function creditNoteRefund(f: RefundFacts): RuleEntry {
   const sale = f.direction === "SALE";
   const cashUsd = requireUsd(f.cashUsd, "AccountTransaction.amountDeltaUsd").abs();
-  const partyUsd = requireUsd(f.creditUsd, "CreditEntry.amountDeltaUsd").abs();
-  const partyHeld = {
-    amount: f.creditAmount.abs(),
-    currency: f.currency,
-    rate: currencyPerUsd(f.currency, f.creditExchangeRate, f.creditUsdRate),
-  };
+  if (!(sale ? f.cashAmount.lessThan(0) : f.cashAmount.greaterThan(0))) {
+    throw new RuleError("INVALID_FACTS", "the refund's cash moves the wrong way");
+  }
+  if (f.creditOpened.lessThanOrEqualTo(0)) {
+    throw new RuleError("INVALID_FACTS", "the note opened no credit to refund");
+  }
+  const amount = f.cashAmount.abs();
+  if (f.refundedBefore.lessThan(0) || f.refundedBefore.plus(amount).greaterThan(f.creditOpened)) {
+    throw new RuleError("INVALID_FACTS", "the refund is more than the credit the note opened");
+  }
+  const crossedUsd = crossedUsdOf(f);
+  const c = (x: Prisma.Decimal) =>
+    x.gte(f.creditOpened) ? crossedUsd : cents(crossedUsd.times(x).div(f.creditOpened));
+  const partyUsd = c(f.refundedBefore.plus(amount)).minus(c(f.refundedBefore));
+  const partyHeld = { amount, currency: f.currency, rate: currencyPerUsd(f.currency, f.exchangeRate, f.usdRate) };
   const cashHeld = {
-    amount: f.cashAmount.abs(),
+    amount,
     currency: f.currency,
     rate: currencyPerUsd(f.currency, f.cashExchangeRate, f.cashUsdRate),
   };

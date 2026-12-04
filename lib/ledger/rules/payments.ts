@@ -7,10 +7,11 @@ export type PaymentFacts = {
   cashTxnId: string;
   /** AccountTransaction.valueDate */
   date: Date;
+  /** Invoice.direction of the allocated invoices: SALE is money in from a customer, PURCHASE is money out to a vendor */
   direction: "SALE" | "PURCHASE";
-  /** Invoice.counterpartyId */
+  /** Invoice.customerId of the allocated invoices */
   counterpartyId: string;
-  /** AccountTransaction.bankAccountId */
+  /** AccountTransaction.accountId */
   bankAccountId: string;
   /** BankAccount.currency */
   accountCurrency: Currency;
