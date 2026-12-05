@@ -74,7 +74,9 @@ export function clearedUsd(
 }
 
 function line(side: "debit" | "credit", account: AccountRef, usd: Prisma.Decimal, held: Held, tags?: Tags): RuleLine[] {
-  if (usd.isZero()) return [];
+  // A zero USD value still holds its amount: keepCents raises it to a cent, so
+  // the books never lose dinars a balance still has (books 2d, Decision 7).
+  if (usd.isZero() && held.amount.isZero()) return [];
   const flip = usd.isNegative();
   return [
     {
@@ -89,7 +91,11 @@ function line(side: "debit" | "credit", account: AccountRef, usd: Prisma.Decimal
   ];
 }
 
-/** Nothing when `usd` is 0; a negative `usd` becomes a credit of its absolute value. */
+/**
+ * Nothing when `usd` and the held amount are both 0; a zero `usd` with an
+ * amount stays as a 0.00 line for keepCents. A negative `usd` becomes a credit
+ * of its absolute value.
+ */
 export function debit(account: AccountRef, usd: Prisma.Decimal, held: Held, tags?: Tags): RuleLine[] {
   return line("debit", account, usd, held, tags);
 }
@@ -102,3 +108,19 @@ export function usdHeld(usd: Prisma.Decimal): Held {
   return { amount: usd.abs(), currency: "USD", rate: ONE };
 }
 
+
+const CENT = new Prisma.Decimal("0.01");
+
+/**
+ * Raises every 0.00 USD line that holds an amount to one cent, and balances
+ * the cents added with one `rounding` line. postRule applies it to every entry.
+ */
+export function keepCents(lines: RuleLine[]): RuleLine[] {
+  let net = new Prisma.Decimal(0); // debit cents added minus credit cents added
+  const out = lines.map((l) => {
+    if (!l.usd.isZero()) return l;
+    net = l.side === "debit" ? net.plus(CENT) : net.minus(CENT);
+    return { ...l, usd: CENT };
+  });
+  return [...out, ...credit({ system: "rounding" }, net, usdHeld(net))];
+}

@@ -1,6 +1,7 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { cashAccountId, expenseAccountId, systemAccountId } from "../accounts";
 import { postJournal, type JournalLineInput } from "../post";
+import { keepCents } from "./lines";
 import type { AccountRef, RuleEntry } from "./types";
 
 /** Resolves a rule entry's account refs and writes it as an AUTO journal entry. */
@@ -25,7 +26,7 @@ export async function postRule(
   };
 
   const lines: JournalLineInput[] = [];
-  for (const l of entry.lines) {
+  for (const l of keepCents(entry.lines)) {
     lines.push({
       accountId: await resolve(l.account),
       ...(l.side === "debit" ? { debitUsd: l.usd } : { creditUsd: l.usd }),
