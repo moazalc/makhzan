@@ -1,10 +1,12 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { LoadCtx, Loader, SourceType } from "../source";
+import { loadCtx } from "./fill";
+import { MONEY_LOADERS } from "./money";
 
 // The loader for every source. Filled in by the selling, buying and money
 // loader files; a source with no loader yet fails its post as NO_LOADER.
 
-export const LOADERS: Partial<Record<SourceType, Loader>> = {};
+export const LOADERS: Partial<Record<SourceType, Loader>> = { ...MONEY_LOADERS };
 
 const overrides = new Map<SourceType, Loader>();
 
@@ -18,6 +20,6 @@ export function loaderFor(type: SourceType): Loader | undefined {
   return overrides.get(type) ?? LOADERS[type];
 }
 
-export function makeLoadCtx(_tx: Prisma.TransactionClient): LoadCtx {
-  return { firstUsdRate: async () => null };
+export function makeLoadCtx(tx: Prisma.TransactionClient): LoadCtx {
+  return loadCtx(tx);
 }

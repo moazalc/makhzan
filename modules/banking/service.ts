@@ -308,6 +308,7 @@ async function writeCreditRow(
   exchangeRate: Prisma.Decimal,
   usdRate: Prisma.Decimal | null,
   reversalOfId: string | null,
+  pairedWithId: string | null = null,
 ) {
   const key = {
     counterpartyId_currency_direction: {
@@ -348,6 +349,7 @@ async function writeCreditRow(
       description: args.description ?? null,
       userId: args.userId ?? null,
       reversalOfId,
+      pairedWithId,
     },
   });
 }
@@ -417,9 +419,12 @@ export async function postCreditEntry(
   // skipped does it fall through to the crossing row — `reversalOfId` is
   // @unique and exactly one row may carry it.
   let reversalOfId = args.reversalOfId ?? null;
+  // The crossing row points at the row that emptied the bucket, so the books
+  // can book the two halves of one event together (books 2d, Decision 10).
+  let pairedWithId: string | null = null;
 
   if (room.greaterThan(0)) {
-    await writeCreditRow(
+    const first = await writeCreditRow(
       tx,
       args,
       args.direction,
@@ -430,6 +435,7 @@ export async function postCreditEntry(
       reversalOfId,
     );
     reversalOfId = null;
+    pairedWithId = first.id;
   }
 
   const other = oppositeDirection(args.direction);
@@ -448,6 +454,7 @@ export async function postCreditEntry(
     exchangeRate,
     usdRate,
     reversalOfId,
+    pairedWithId,
   );
 }
 
