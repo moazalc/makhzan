@@ -432,6 +432,42 @@ docker compose --env-file .env.production run --rm migrate pnpm db:reconcile
 **Rollback:** the migration only adds tables, so the previous image runs
 against it unchanged.
 
+### 3.3 Releasing shadow posting (books Phase 2d)
+
+One migration (`20261206100000_journal_shadow`): the journal mode setting (OFF),
+the failures table, the check-run table and a link column on credit entries.
+With the mode OFF nothing posts, so deploying changes nothing. Phase 1 must be
+back in production first. Rehearse every step on staging.
+
+```bash
+# 1. Take a backup by hand (§1.3). Deploy and run the migration.
+
+# 2. Dry run of the history replay. Read the report: failed sources by code,
+#    filled figures, and the counts (OLD_SALARY_CASH, OLD_EXPENSE_CREDIT,
+#    unpairedCrossed). Every journal check must PASS.
+docker compose --env-file .env.production run --rm migrate pnpm db:replay:journal
+
+# 3. Apply. It commits only if every journal check passes.
+docker compose --env-file .env.production run --rm migrate pnpm db:replay:journal --apply
+
+# 4. Switch shadow posting on.
+docker compose --env-file .env.production exec -T db \
+  psql -U makhzan -d makhzan -c "UPDATE \"AppSettings\" SET \"journalMode\" = 'SHADOW'" < /dev/null
+
+# 5. Confirm, and record the first run for the dashboard badge.
+docker compose --env-file .env.production run --rm migrate pnpm db:reconcile --journal --record
+```
+
+Then add the nightly check to the host cron, after the backup (§1.4):
+
+```cron
+# /etc/cron.d/makhzan-journal-check
+0 3 * * * root cd /opt/makhzan && docker compose --env-file .env.production run --rm migrate pnpm db:reconcile --journal --record >> /var/log/makhzan-journal-check.log 2>&1
+```
+
+**Rollback:** set the mode back to OFF. The journal rows stay; no figure the
+business sees reads them.
+
 ## 4. Logs & diagnosis
 
 ```bash

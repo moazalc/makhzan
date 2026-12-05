@@ -75,10 +75,8 @@ writing.
 
 ## What each action will book
 
-The rules below are written and tested, but **nothing uses them yet**. They
-are switched on in Phase 2d, first in a watch-only mode that checks them
-against real data without ever blocking a sale. Until then the journal stays
-empty.
+Every action below posts its entry as it happens, once the journal is
+switched on (see "Watch-only mode" below). Until then the journal stays empty.
 
 - **Issuing a sale invoice** books the sale: what the customer owes goes up
   (or their credit goes down), sales go up, and any tax goes to Tax. A
@@ -132,3 +130,42 @@ empty.
   Stock account.
 
 A row with no dollar figure or no cost is refused, never booked as zero.
+
+A line that is worth less than half a cent but still holds some money (a few
+dirhams of a refund, say) is kept at one cent, and the cent goes to Rounding.
+That way the books never lose money that a balance still has.
+
+## Watch-only mode
+
+A setting called the **journal mode** decides whether actions post entries:
+
+- **Off** (the default): nothing is posted. The app works exactly as before.
+- **Shadow** (watch-only): every action posts its entry. If posting fails, the
+  action still goes through, and the failure is written down so someone can fix
+  it. A closed month is the one exception: an action dated in a closed month is
+  refused.
+- **Live** (Phase 4): a posting failure stops the action.
+
+**Undoing things.** Undoing a discount, a transfer or a loan posts the exact
+opposite of the original entry. Editing or deleting an unpaid expense or a landed
+cost undoes the old entry and posts a new one from the new figures. Undoing a
+hand-entered receipt or opening balance is booked from its own rows, at the
+original's rate, so the two cancel exactly in dollars. Correcting an exchange
+rate undoes and reposts every invoice, discount, payment and refund whose dollar
+figures it changed.
+
+**History.** Everything that happened before the journal was switched on is
+replayed through the same rules, oldest first, by `pnpm db:replay:journal`.
+Rows from before any dollar rate was entered are measured at the first dollar
+rate ever entered. Stock that came in with no dollar cost (imported opening
+stock, old corrections) is valued at the product's dollar cost at the time, the
+same figure its later sales were costed at. The replay lists every figure it
+filled in this way.
+
+**The nightly check.** Every night the journal is compared with the ledgers the
+app already keeps: each cash account with its bank balance, each person's
+accounts with what they owe or are owed, stock with its movements, goods in
+transit with what was bought and not yet received, and what is still to pay on
+expenses, salaries and landed costs. It also checks that every business row has
+an entry or a recorded failure. Admins see the result as a small badge on the
+dashboard: "Books check: passed", or the number of problems.

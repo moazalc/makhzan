@@ -618,6 +618,8 @@ them, or fill them first).
 
 **How we found it.** Planning books Phase 2b (2026-12-02).
 
+
+**Done in 2d.** The loaders fill old rows instead (the user chose this on 2026-12-05): rows from before the first USD rate take the first rate ever entered, cost-less stock takes the product's average at the time. Nothing stored is written; the replay lists every fill. Delivery lines with no cost and cross-currency expense payments with no settledAmount are not filled and stay failures (see "Books 2d: what the fill leaves out").
 ---
 
 ## Books 2b: transfers post nothing while stock is one account
@@ -685,6 +687,8 @@ share, and decide how to book it.
 
 **How we found it.** Review of books Phase 2b, Task 5 (2026-12-03).
 
+
+**Done in 2d.** A line that holds an amount never drops to 0.00: `keepCents` (applied in `postRule`) books it at 0.01 and sends the cent to `rounding`.
 ---
 
 ## Books 2b: partial payments of a dinar invoice can leave a cent in receivables
@@ -706,6 +710,8 @@ sweep zero-held USD residues on control accounts to `rounding`.
 
 **How we found it.** Final review of books Phase 2b (2026-12-03).
 
+
+**Done in 2d.** Not swept. The nightly check compares held amounts, so a USD-only residue never fails it; Phase 3's revaluation clears it.
 ---
 
 ## Books 2b: the 2d stock check must add up movements, not qty x average cost
@@ -723,6 +729,8 @@ the rules round), not with quantity x average cost.
 
 **How we found it.** Final review of books Phase 2b (2026-12-03).
 
+
+**Done in 2d.** `journal-stock` in `lib/reconcile/journal.ts`.
 ---
 
 ## Books 2b: one unreproduced full-suite failure under load
@@ -754,6 +762,8 @@ just as unlikely in real data.
 
 **How we found it.** Re-reading the final 2b review fixes (2026-12-04).
 
+
+**Done in 2d.** Kept at 0.01 by `keepCents`.
 ---
 
 ## Books 2c: Phase 3's revaluation must include salary advances
@@ -790,6 +800,8 @@ check:
 
 **How we found it.** Planning books Phase 2c (2026-12-05).
 
+
+**Done in 2d.** `journal-parties` (the groups), `journal-to-pay` (the three lists plus `landedCostsToPay`), and `journal-cash`, `journal-stock`, `journal-transit`, `journal-coverage`.
 ---
 
 ## Books 2c: correcting an exchange rate changes invoices already posted
@@ -804,6 +816,8 @@ affects.
 
 **How we found it.** Planning books Phase 2c (2026-12-05).
 
+
+**Done in 2d.** `correctExchangeRate` reposts each touched invoice or credit note, its discounts, its payments and its refunds (`repostIfPosted`), keeping the entries' dates. Closed months are Phase 3's question.
 ---
 
 ## Books 2c: 2d must pair the two rows of an undone party balance
@@ -824,6 +838,8 @@ new column.
 
 **How we found it.** Final review of books Phase 2c (2026-12-05).
 
+
+**Done in 2d.** New column `CreditEntry.pairedWithId`, set on every crossing. Old rows are paired by matching (same party, currency, type and value date, within a second, for exactly the remainder); an unmatched one fails as "unpaired crossed reversal" and the replay counts it.
 ---
 
 ## Books 2c: rows worth nothing have nothing to post
@@ -838,6 +854,8 @@ skip is the caller's job.
 
 **How we found it.** Planning books Phase 2c (2026-12-05).
 
+
+**Done in 2d.** `postSource` returns EMPTY and records nothing; the coverage check accepts a source whose rule gives no lines.
 ---
 
 ## Books 2c: old expenses on credit have no rule
@@ -853,6 +871,8 @@ any, add a rule.
 
 **How we found it.** Planning books Phase 2c (2026-12-05).
 
+
+**Done in 2d.** Rule `oldExpenseCredit` (source `OLD_EXPENSE_CREDIT`); the replay prints the count. Still to do: read the count on a production copy.
 ---
 
 ## Two future-date tests fail just after midnight on a PC east of UTC
@@ -902,6 +922,8 @@ check a tolerance.
 
 **How we found it.** Final review of books Phase 2c (2026-12-05).
 
+
+**Done in 2d.** Kept at 0.01 by `keepCents`.
 ---
 
 ## Books 2c: old salary cash rows may have no payslip payment
@@ -917,6 +939,8 @@ any, add a rule.
 
 **How we found it.** Final review of books Phase 2c (2026-12-05).
 
+
+**Done in 2d.** Rule `oldSalaryCash` (source `OLD_SALARY_CASH`); the replay prints the count. Still to do: read the count on a production copy.
 ---
 
 ## A bank account's currency can be changed after it has movements
@@ -945,3 +969,52 @@ form.
 in `payslipDate`.
 
 **How we found it.** Final review of books Phase 2c (2026-12-05).
+
+---
+
+## Books 2d: what the fill leaves out
+
+**What.** Two kinds of old row are not filled and fail with a recorded reason:
+a delivery line with no `unitCostUsd` (its cost is the product's average, which
+is unknown exactly when a fill would be), and an expense paid from an account in
+another currency whose `settledAmount` could not be read back. The stock check
+also takes a filled cost from the entry it was booked in, so the fill itself is
+not cross-checked.
+
+**Why it's still open.** None of them can be counted without a production copy.
+
+**To close.** Read the replay's failed list on staging; fix the rows or add a
+fill if there are many.
+
+**How we found it.** Building books Phase 2d (2026-12-05).
+
+---
+
+## Books 2d: stock movements from older code paths have no rule
+
+**What.** The journal books stock movements with source `MANUAL`, none (the
+import), `RECEIPT`, `DELIVERY` and `CREDIT_NOTE`. A movement with another source
+(older code wrote `PURCHASE`, `INVOICE` and `ADJUSTMENT`) is booked by nothing.
+The stock check shows it as a difference.
+
+**Why it's still open.** Not known whether production has any.
+
+**To close.** Count them on a production copy; book them like manual movements
+if there are any.
+
+**How we found it.** Building books Phase 2d (2026-12-05).
+
+---
+
+## Books 2d: a big product import posts one entry per opening row
+
+**What.** In shadow mode the import posts every opening-stock movement inside
+its own transaction. Its timeout was raised to 120 s for this; an import of
+many thousands of rows could still run out.
+
+**Why it's still open.** Imports that large are rare, and with the mode OFF
+nothing changes.
+
+**To close.** Post an import's opening stock as one entry, if it ever bites.
+
+**How we found it.** Building books Phase 2d (2026-12-05).

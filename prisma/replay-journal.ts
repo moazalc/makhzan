@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { prisma } from "../lib/prisma";
 import { replayJournal } from "../lib/ledger/replay";
-import { JOURNAL_CHECKS } from "../lib/reconcile/checks";
+import { JOURNAL_CHECKS } from "../lib/reconcile/journal";
 
 // ---------------------------------------------------------------------------
 // Replay history into the journal (books 2d). A dry run by default: every past

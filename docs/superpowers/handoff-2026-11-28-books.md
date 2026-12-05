@@ -3,7 +3,7 @@
 Read this first, then the master spec:
 `docs/superpowers/specs/2026-11-17-books-usd-double-entry-design.md`.
 
-## Where things stand (updated 2026-12-05)
+## Where things stand (updated 2026-12-05, 2d built)
 
 - **Phases 0, 1a, 1b, 1c, 1d: merged and pushed** (`origin/master` has them; 1d merge `8bcfe7e`).
   **Production does NOT run them.** They were deployed on the morning of 2026-12-01 and **rolled
@@ -64,6 +64,19 @@ Read this first, then the master spec:
   - New migration `20261205100000_journal_employee_tag`; the dev DB needs `prisma migrate deploy`
     for it too. The user runs that.
   - 2d's entry sources and dates are in the plan's Decisions section; leftovers are in `docs/gaps.md`.
+- **Phase 2d built on branch `feat/books-phase-2d-shadow-replay`, not merged, not deployed**
+  (branched from 2c; plan `docs/superpowers/plans/2026-12-05-books-phase-2d-shadow-replay.md`).
+  Fact loaders (`lib/ledger/load/`), `postSource` with a savepoint (`lib/ledger/shadow.ts`),
+  live posting in every banking, invoice, warehouse and import path, undo paths and rate
+  corrections, the history replay (`pnpm db:replay:journal`), the nightly journal check
+  (`pnpm db:reconcile --journal --record`) and an admin badge on the dashboard.
+  - Journal mode starts **OFF**: deploying changes nothing until it is set to SHADOW (runbook §3.3).
+  - New migration `20261206100000_journal_shadow`; the dev DB needs `prisma migrate deploy` for it.
+    The user runs that.
+  - `db:reconcile` now runs under `tsx --conditions=react-server` (the journal checks load posting code).
+  - Before the first real replay, read on a production copy: the replay's failed list and its counts
+    (`OLD_SALARY_CASH`, `OLD_EXPENSE_CREDIT`, `unpairedCrossed`). Leftovers are in `docs/gaps.md`.
+  - **Next is Phase 3** (journal screen, trial balance, manual entries, month close, revaluation).
 - **Phases 3–4:** no plans written yet.
 
 Starting on another machine: `git fetch && git checkout master`, copy `.env` and `.env.test` by
