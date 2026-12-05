@@ -144,3 +144,20 @@ export function repostSource(
     return post(tx, sourceType, sourceId, args);
   });
 }
+
+/**
+ * Reposts a source only if it already has an active entry, keeping that
+ * entry's date (books 2d, Decision 11: rate corrections). A source never
+ * posted (a draft, or written while the mode was OFF) is left alone.
+ */
+export async function repostIfPosted(
+  tx: Prisma.TransactionClient,
+  sourceType: SourceType,
+  sourceId: string,
+  args: { reason: string } & PostOpts,
+): Promise<PostResult | null> {
+  const active = await activeEntryFor(tx, sourceType, sourceId);
+  if (!active) return null;
+  const { date } = await tx.journalEntry.findUniqueOrThrow({ where: { id: active }, select: { date: true } });
+  return repostSource(tx, sourceType, sourceId, { ...args, date });
+}

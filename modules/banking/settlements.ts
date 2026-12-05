@@ -1,4 +1,5 @@
 import "server-only";
+import { postSource } from "@/lib/ledger/shadow";
 import {
   Prisma,
   type CreditDirection,
@@ -333,6 +334,7 @@ export async function createPartySettlement(input: PartySettlementInput) {
       });
     }
 
+    await postSource(tx, "PARTY_SETTLEMENT", settlement.id, { createdById: user?.id ?? null });
     return settlement;
   });
 }

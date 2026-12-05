@@ -1,4 +1,5 @@
 import "server-only";
+import { postSource, repostSource, unpostSource } from "@/lib/ledger/shadow";
 import {
   Prisma,
   type AccountTxnType,
@@ -614,7 +615,7 @@ export async function createAccount(input: BankAccountInput) {
 
     // Opening balance → one OPENING ledger row (allowed to set any start ≥ 0).
     if (!opening.isZero()) {
-      await postTransaction(tx, {
+      const openingTxn = await postTransaction(tx, {
         accountId: account.id,
         type: "OPENING",
         amountDelta: opening,
@@ -623,6 +624,7 @@ export async function createAccount(input: BankAccountInput) {
         userId: user?.id ?? null,
         allowNegative: true,
       });
+      await postSource(tx, "MANUAL_CASH", openingTxn.id, { createdById: user?.id ?? null });
     }
     return account;
   });
@@ -972,6 +974,7 @@ export async function createTransfer(input: TransferInput) {
       userId: user?.id ?? null,
     });
 
+    await postSource(tx, "BANK_TRANSFER", transfer.id, { createdById: user?.id ?? null });
     return { ...transfer, txnIds: [out.id, into.id] };
   });
 }
@@ -1057,6 +1060,12 @@ export async function reverseTransfer(id: string) {
       userId: user?.id ?? null,
     });
 
+    // 2c Decision 10: the original's entry is reversed; the reversal transfer posts nothing.
+    await unpostSource(tx, "BANK_TRANSFER", original.id, {
+      date: reversal.valueDate,
+      reason: "Transfer reversed",
+      createdById: user?.id ?? null,
+    });
     return reversal;
   });
 }
@@ -1217,7 +1226,7 @@ export async function createExpense(input: ExpenseInput) {
     const amountBase = toBase(amount, exchangeRate);
 
     const ref = await nextRef(tx, "expense");
-    return tx.expense.create({
+    const created = await tx.expense.create({
       data: {
         ref,
         categoryId: input.categoryId,
@@ -1235,6 +1244,8 @@ export async function createExpense(input: ExpenseInput) {
         userId: user?.id ?? null,
       },
     });
+    await postSource(tx, "EXPENSE", created.id, { createdById: user?.id ?? null });
+    return created;
   });
 }
 
@@ -1270,7 +1281,7 @@ export async function updateExpense(id: string, input: ExpenseInput) {
     const usdRate = await usdRateFor(account.currency, exchangeRate, raisedOn, tx);
     const amountBase = toBase(amount, exchangeRate);
 
-    return tx.expense.update({
+    const updated = await tx.expense.update({
       where: { id },
       data: {
         categoryId: input.categoryId,
@@ -1285,6 +1296,13 @@ export async function updateExpense(id: string, input: ExpenseInput) {
         note: input.note ?? null,
       },
     });
+    // The reversal is dated the old expense's date, so the old month loses it.
+    await repostSource(tx, "EXPENSE", id, {
+      date: expense.date,
+      reason: "Expense edited",
+      createdById: (await getCurrentUser())?.id ?? null,
+    });
+    return updated;
   });
 }
 
@@ -1356,6 +1374,7 @@ export async function payExpense(id: string, input: ExpensePaymentInput) {
         status: paidAmount.greaterThanOrEqualTo(expense.amount) ? "PAID" : "PARTIAL",
       },
     });
+    await postSource(tx, "EXPENSE_PAYMENT", cashTxn.id, { createdById: user?.id ?? null });
     return { ...updated, cashTxnId: cashTxn.id };
   });
 }
@@ -1368,12 +1387,17 @@ export async function deleteExpense(id: string) {
   const { deleted, orphaned } = await prisma.$transaction(async (tx) => {
     const expense = await tx.expense.findUnique({
       where: { id },
-      select: { status: true, paidAmount: true },
+      select: { status: true, paidAmount: true, date: true },
     });
     if (!expense) throw new BankError("EXPENSE_NOT_FOUND");
     if (expense.status !== "UNPAID" || !expense.paidAmount.isZero()) {
       throw new BankError("EXPENSE_HAS_PAYMENTS");
     }
+    await unpostSource(tx, "EXPENSE", id, {
+      date: expense.date,
+      reason: "Expense deleted",
+      createdById: (await getCurrentUser())?.id ?? null,
+    });
     // (entityType, entityId) is not a foreign key, so nothing cascades: without
     // this the receipt stapled to a deleted expense survives as a row nothing
     // can reach and bytes nothing references (§6.3.3). Rows go inside the
@@ -1612,6 +1636,7 @@ export async function createAdvance(input: AdvanceInput) {
       userId: user?.id ?? null,
     });
     await moveAdvance(tx, input.employeeId, amount);
+    await postSource(tx, "SALARY_ADVANCE", advance.id, { createdById: user?.id ?? null });
     return advance;
   });
 }
@@ -1669,6 +1694,7 @@ export async function createAdvanceRepayment(input: AdvanceRepaymentInput) {
       userId: user?.id ?? null,
     });
     await moveAdvance(tx, input.employeeId, amount.negated());
+    await postSource(tx, "ADVANCE_REPAYMENT", repayment.id, { createdById: user?.id ?? null });
     return repayment;
   });
 }
@@ -1762,7 +1788,7 @@ export async function createPayslip(input: PayslipInput) {
     const payslipUsdRate = await usdRateFor(employee.currency, payslipRate, issuedAt, tx);
 
     const ref = await nextRef(tx, "payslip");
-    return tx.payslip.create({
+    const payslip = await tx.payslip.create({
       data: {
         ref,
         employeeId: input.employeeId,
@@ -1776,6 +1802,8 @@ export async function createPayslip(input: PayslipInput) {
         note: input.note ?? null,
       },
     });
+    await postSource(tx, "PAYSLIP", payslip.id);
+    return payslip;
   });
 }
 
@@ -1862,6 +1890,7 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
       where: { id: payslipId },
       data: { paidAmount, advanceDeducted, status: settled ? "PAID" : "PARTIAL" },
     });
+    await postSource(tx, "SALARY_PAYMENT", payment.id, { createdById: user?.id ?? null });
     return payment;
   });
 }
@@ -1996,6 +2025,7 @@ export async function createLoan(input: LoanInput) {
       userId: user?.id ?? null,
     });
 
+    await postSource(tx, "LOAN", loan.id, { createdById: user?.id ?? null });
     return loan;
   });
 }
@@ -2064,6 +2094,7 @@ export async function repayLoan(loanId: string, input: LoanRepaymentInput) {
         status: outstanding.isZero() ? "SETTLED" : "OPEN",
       },
     });
+    await postSource(tx, "LOAN_REPAYMENT", entry.id, { createdById: user?.id ?? null });
     return entry;
   });
 }
@@ -2105,7 +2136,7 @@ export async function reverseLoan(loanId: string) {
     }
 
     // Reverse the credit leg: bring the obligation back down by the principal.
-    await postCreditEntry(tx, {
+    const reversalEntry = await postCreditEntry(tx, {
       counterpartyId: loan.counterpartyId,
       currency: loan.currency,
       direction: loan.direction,
@@ -2116,6 +2147,11 @@ export async function reverseLoan(loanId: string) {
       sourceId: loan.id,
       description: "Reversal",
       userId: user?.id ?? null,
+    });
+    await unpostSource(tx, "LOAN", loan.id, {
+      date: reversalEntry.valueDate,
+      reason: "Loan reversed",
+      createdById: user?.id ?? null,
     });
 
     return tx.loan.update({

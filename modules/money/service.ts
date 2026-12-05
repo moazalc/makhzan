@@ -1,4 +1,5 @@
 import "server-only";
+import { repostIfPosted } from "@/lib/ledger/shadow";
 import { Prisma } from "@/lib/generated/prisma/client";
 import type {
   Currency,
@@ -436,6 +437,31 @@ async function remeasureDependents(
   }
 }
 
+/**
+ * Books 2d, Decision 11: every journal entry built from figures the correction
+ * just rewrote is reversed and posted again — the document, its discounts, its
+ * payments and, for a credit note, its refunds.
+ */
+async function repostCorrected(tx: Prisma.TransactionClient, invoiceIds: string[], userId: string) {
+  const opts = { reason: "Exchange rate corrected", createdById: userId };
+  const cashRows = new Set<string>();
+  for (const id of invoiceIds) {
+    const inv = await tx.invoice.findUniqueOrThrow({ where: { id }, select: { type: true } });
+    await repostIfPosted(tx, inv.type === "CREDIT_NOTE" ? "CREDIT_NOTE" : "INVOICE", id, opts);
+    for (const d of await tx.invoiceDiscount.findMany({ where: { invoiceId: id }, select: { id: true } })) {
+      await repostIfPosted(tx, "INVOICE_DISCOUNT", d.id, opts);
+    }
+    for (const a of await tx.paymentAllocation.findMany({ where: { invoiceId: id }, select: { cashTxnId: true } })) {
+      cashRows.add(a.cashTxnId);
+    }
+    if (inv.type === "CREDIT_NOTE") {
+      const refunds = await tx.accountTransaction.findMany({ where: { sourceType: "CREDIT_NOTE_REFUND", sourceId: id }, select: { id: true } });
+      for (const r of refunds) await repostIfPosted(tx, "CREDIT_NOTE_REFUND", r.id, opts);
+    }
+  }
+  for (const id of cashRows) await repostIfPosted(tx, "PAYMENT", id, opts);
+}
+
 export type CorrectionResult = {
   id: string;
   updated: number;
@@ -488,11 +514,13 @@ const correctExchangeRateCmd = command({
       else measured++;
     }
 
+    const touched: string[] = [];
     for (const { source: i, action } of invoiceRows) {
       if (action === "locked") {
         locked++;
         continue;
       }
+      touched.push(i.id);
       const docRate = action === "update" && i.rateId === wrong.id;
       // A draft's base figures were frozen at the wrong rate too. Same
       // arithmetic as the invoice service's `baseTotals`.
@@ -545,6 +573,8 @@ const correctExchangeRateCmd = command({
       if (action === "update") updated++;
       else measured++;
     }
+
+    await repostCorrected(ctx.tx, touched, ctx.user.id);
 
     ctx.audit({
       entityId: row.id,
