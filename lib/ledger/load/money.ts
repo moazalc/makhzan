@@ -223,7 +223,7 @@ const loadManualCash: Loader = async (tx, id, ctx) => {
  * currency, type and value date, written within a second, for exactly what the
  * original moved beyond the linked row.
  */
-async function matchOldPair(
+export async function matchOldPair(
   tx: Tx,
   row: Pick<CreditEntry, "id" | "counterpartyId" | "currency" | "direction" | "type" | "valueDate" | "createdAt">,
   remainder: Prisma.Decimal,

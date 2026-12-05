@@ -1,0 +1,108 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { prisma, resetDb } from "../helpers/db";
+import { asSuperAdmin } from "../helpers/auth";
+import { setJournalMode } from "../helpers/ledger";
+import { usdFlow } from "../helpers/reconcile-flow";
+import { replayJournal } from "@/lib/ledger/replay";
+import { undoDiscount } from "@/modules/invoices/service";
+import { createAccount, createTransfer, reverseTransfer } from "@/modules/banking/service";
+
+beforeEach(async () => {
+  await resetDb();
+  await asSuperAdmin();
+});
+
+/** Every journal line as a comparable string, grouped by source, ignoring ids and numbers. */
+async function snapshot(): Promise<string[]> {
+  const lines = await prisma.journalLine.findMany({
+    include: { account: { select: { code: true } }, entry: { select: { sourceType: true, sourceId: true, kind: true } } },
+  });
+  return lines
+    .map((l) =>
+      [
+        l.entry.sourceType, l.entry.sourceId, l.entry.kind, l.account.code,
+        l.debitUsd.toFixed(2), l.creditUsd.toFixed(2), l.amount.toFixed(2), l.currency, l.rate.toString(),
+        l.counterpartyId ?? "", l.productId ?? "", l.bankAccountId ?? "", l.employeeId ?? "",
+      ].join("|"),
+    )
+    .sort();
+}
+
+async function purgeJournal() {
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(`SET LOCAL makhzan.ledger_purge = 'on'`);
+    await tx.journalLine.deleteMany();
+    await tx.journalEntry.deleteMany({ where: { kind: "REVERSAL" } });
+    await tx.journalEntry.deleteMany();
+    await tx.journalFailure.deleteMany();
+  });
+}
+
+describe("history replay", () => {
+  it("replay reproduces live posting", async () => {
+    await setJournalMode("SHADOW");
+    await usdFlow();
+    const live = await snapshot();
+    expect(live.length).toBeGreaterThan(20);
+    await purgeJournal();
+    await setJournalMode("OFF");
+
+    const report = await replayJournal(prisma, { apply: true, checks: [] });
+    expect(report.applied).toBe(true);
+    expect(await snapshot()).toEqual(live);
+    expect(report.failed).toEqual([]);
+  });
+
+  it("a dry run leaves the journal empty", async () => {
+    await usdFlow();
+    const report = await replayJournal(prisma, { apply: false, checks: [] });
+    expect(report.applied).toBe(false);
+    expect(report.totals.posted).toBeGreaterThan(10);
+    expect(await prisma.journalEntry.count()).toBe(0);
+    expect(await prisma.journalFailure.count()).toBe(0);
+  });
+
+  it("replay skips posted sources and retries failures", async () => {
+    await usdFlow();
+    const first = await replayJournal(prisma, { apply: true, checks: [] });
+    const entries = await prisma.journalEntry.count();
+    // A failure left open for a source that has since become postable.
+    const expense = await prisma.expense.findFirstOrThrow();
+    const active = await prisma.journalEntry.findFirstOrThrow({ where: { sourceType: "EXPENSE", sourceId: expense.id } });
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(`SET LOCAL makhzan.ledger_purge = 'on'`);
+      await tx.journalLine.deleteMany({ where: { entryId: active.id } });
+      await tx.journalEntry.delete({ where: { id: active.id } });
+    });
+    await prisma.journalFailure.create({ data: { sourceType: "EXPENSE", sourceId: expense.id, action: "POST", code: "MISSING_USD", message: "m" } });
+
+    const second = await replayJournal(prisma, { apply: true, checks: [] });
+    expect(second.totals.posted).toBe(1);
+    expect(second.totals.skipped).toBe(first.totals.posted - 1);
+    expect(await prisma.journalEntry.count()).toBe(entries);
+    expect(await prisma.journalFailure.count({ where: { resolvedAt: null } })).toBe(0);
+  });
+
+  it("undone things replay as a post and a reversal", async () => {
+    const { discountedId } = await usdFlow();
+    const d = await prisma.invoiceDiscount.findFirstOrThrow({ where: { invoiceId: discountedId } });
+    await undoDiscount(d.id);
+    const a = await createAccount({ name: "A", type: "CASH", currency: "LYD", isDefault: false, openingBalance: "1000" });
+    const b = await createAccount({ name: "B", type: "CASH", currency: "LYD", isDefault: false });
+    const tr = await createTransfer({ fromAccountId: a.id, toAccountId: b.id, fromAmount: "500" });
+    const rev = await reverseTransfer(tr.id);
+
+    await replayJournal(prisma, { apply: true, checks: [] });
+    for (const [type, id] of [["INVOICE_DISCOUNT", d.id], ["BANK_TRANSFER", tr.id]] as const) {
+      const rows = await prisma.journalEntry.findMany({ where: { sourceType: type, sourceId: id } });
+      expect(rows.map((r) => r.kind).sort()).toEqual(["AUTO", "REVERSAL"]);
+    }
+    expect(await prisma.journalEntry.count({ where: { sourceId: rev.id } })).toBe(0);
+  });
+
+  it("the report counts what needs a rule of its own", async () => {
+    await usdFlow();
+    const report = await replayJournal(prisma, { apply: false, checks: [] });
+    expect(report.counts).toMatchObject({ OLD_SALARY_CASH: 0, OLD_EXPENSE_CREDIT: 0 });
+  });
+});
