@@ -106,3 +106,21 @@ describe("history replay", () => {
     expect(report.counts).toMatchObject({ OLD_SALARY_CASH: 0, OLD_EXPENSE_CREDIT: 0 });
   });
 });
+
+describe("history replay gated on the journal checks", () => {
+  it("a replay of a full scenario passes every journal check and applies", async () => {
+    const { JOURNAL_CHECKS } = await import("@/lib/reconcile/journal");
+    await usdFlow({ partyOpenings: true });
+    const report = await replayJournal(prisma, { apply: true, checks: JOURNAL_CHECKS });
+    expect(report.checks.filter((c) => !c.ok).map((c) => c.key)).toEqual([]);
+    expect(report.applied).toBe(true);
+  });
+
+  it("a failing check rolls an apply back", async () => {
+    const { JOURNAL_CHECKS } = await import("@/lib/reconcile/journal");
+    await usdFlow(); // its raw party rows have no journal source
+    const report = await replayJournal(prisma, { apply: true, checks: JOURNAL_CHECKS });
+    expect(report.applied).toBe(false);
+    expect(await prisma.journalEntry.count()).toBe(0);
+  });
+});

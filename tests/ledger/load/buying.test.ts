@@ -15,7 +15,6 @@ import {
   createCreditNote,
   createInvoiceFromPO,
   createPurchaseOrder,
-  deliverInvoice,
   getInvoiceCreditables,
   giveDiscount,
   receivePurchaseOrder,

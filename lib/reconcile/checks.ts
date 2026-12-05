@@ -345,7 +345,3 @@ export const COST_CHECKS: Check[] = [usdCost];
 
 export const CHECKS: Check[] = [bankBalance, creditBalance, stockLevel, ...USD_CHECKS, ...COST_CHECKS];
 
-// The journal checks (books 2d): the nightly check and the replay's apply gate.
-// Run on their own (`db:reconcile --journal`), not with CHECKS, since they only
-// make sense once the journal is switched on.
-export const JOURNAL_CHECKS: Check[] = [];

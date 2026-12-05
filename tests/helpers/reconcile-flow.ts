@@ -28,6 +28,7 @@ import {
   postCreditEntry,
 } from "@/modules/banking/service";
 import { createPartySettlement } from "@/modules/banking/settlements";
+import { postPartyOpeningBalance } from "@/modules/banking/manual";
 import { makeThirdParty } from "./fixtures";
 import { makeValidatedInvoice, setupSale } from "./invoice-flow";
 
@@ -83,7 +84,7 @@ export async function fullFlow() {
  * paid across currencies, a payslip and its payment, and a cross-currency
  * party settlement.
  */
-export async function usdFlow() {
+export async function usdFlow(options: { partyOpenings?: boolean } = {}) {
   const setup = await fullFlow();
 
   const { invoice: returned } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000 }]);
@@ -145,7 +146,12 @@ export async function usdFlow() {
 
   const a = await makeThirdParty({ name: "A", code: "A" });
   const b = await makeThirdParty({ name: "B", code: "B" });
-  await prisma.$transaction(async (tx) => {
+  // `partyOpenings`: state the two balances the way a user would (a journal
+  // source of their own), instead of raw rows no business action writes.
+  if (options.partyOpenings) {
+    await postPartyOpeningBalance({ counterpartyId: a.id, currency: "USD", direction: "RECEIVABLE", amount: "1000" });
+    await postPartyOpeningBalance({ counterpartyId: b.id, currency: "AED", direction: "PAYABLE", amount: "5000" });
+  } else await prisma.$transaction(async (tx) => {
     await postCreditEntry(tx, {
       counterpartyId: a.id,
       currency: "USD",

@@ -22,7 +22,7 @@
     "storage:sweep": "tsx prisma/storage-sweep.ts",
     "db:backfill:dupe-keys": "tsx prisma/backfill-dupe-keys.ts",
     "db:fix:product-names": "tsx prisma/fix-placeholder-product-names.ts",
-    "db:reconcile": "tsx prisma/reconcile.ts",
+    "db:reconcile": "tsx --conditions=react-server prisma/reconcile.ts",
     "db:backfill:usd": "tsx prisma/backfill-usd.ts",
     "db:backfill:cost-usd": "tsx prisma/backfill-cost-usd.ts",
     "db:replay:journal": "tsx --conditions=react-server prisma/replay-journal.ts"
