@@ -1,4 +1,5 @@
 import "server-only";
+import { postSource } from "@/lib/ledger/shadow";
 import {
   Prisma,
   type StockAdjustReason,
@@ -798,7 +799,7 @@ export async function receiveStock(input: ReceiveStockInput) {
       unitCost == null
         ? null
         : handCostUsd(unitCost, (await rateRowOn(MEASURE_CURRENCY, new Date(), tx))?.rate ?? null);
-    return applyMovement(tx, {
+    const movement = await applyMovement(tx, {
       productId: input.productId,
       warehouseId: input.warehouseId,
       type: input.initial ? "INITIAL" : "PURCHASE_IN",
@@ -809,6 +810,8 @@ export async function receiveStock(input: ReceiveStockInput) {
       reason: input.reason ?? null,
       userId: user?.id ?? null,
     });
+    await postSource(tx, "STOCK_MOVEMENT", movement.id, { createdById: user?.id ?? null });
+    return movement;
   });
 }
 
@@ -832,7 +835,7 @@ export async function adjustStock(input: AdjustStockInput) {
       where: { id: input.productId },
       select: { costPriceUsd: true },
     });
-    return applyMovement(tx, {
+    const movement = await applyMovement(tx, {
       productId: input.productId,
       warehouseId: input.warehouseId,
       type: "ADJUSTMENT",
@@ -843,6 +846,8 @@ export async function adjustStock(input: AdjustStockInput) {
       reason: input.reason,
       userId: user?.id ?? null,
     });
+    await postSource(tx, "STOCK_MOVEMENT", movement.id, { createdById: user?.id ?? null });
+    return movement;
   });
 }
 

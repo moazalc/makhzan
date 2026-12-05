@@ -1,4 +1,5 @@
 import "server-only";
+import { postSource, unpostSource } from "@/lib/ledger/shadow";
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
@@ -385,6 +386,7 @@ async function validateInvoiceTx(
       userId,
     });
   }
+  await postSource(tx, "INVOICE", id, { createdById: userId });
   return updated;
 }
 
@@ -509,6 +511,7 @@ async function deliverInvoiceTx(
   if (invoice.orderId) {
     await tx.order.update({ where: { id: invoice.orderId }, data: { status: "DELIVERED" } });
   }
+  await postSource(tx, "DELIVERY", delivery.id, { createdById: userId });
   return delivery;
 }
 
@@ -912,6 +915,7 @@ async function registerPaymentTx(
       );
     }
   }
+  await postSource(tx, "PAYMENT", cashTxn.id, { createdById: userId });
   return cashTxn;
 }
 
@@ -1040,6 +1044,7 @@ async function giveDiscountTx(
       status: settledStatus({ ...invoice, lateDiscount }),
     },
   });
+  await postSource(tx, "INVOICE_DISCOUNT", discount.id, { createdById: userId });
   return discount;
 }
 
@@ -1116,6 +1121,11 @@ export async function undoDiscount(id: string) {
         lateDiscountUsd: toUsd(lateDiscountBase, invoice.usdRate),
         status: settledStatus({ ...invoice, lateDiscount }),
       },
+    });
+    await unpostSource(tx, "INVOICE_DISCOUNT", id, {
+      date: reversal.valueDate,
+      reason: "Discount undone",
+      createdById: user?.id ?? null,
     });
     return invoice.id;
   });

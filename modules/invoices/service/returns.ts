@@ -1,4 +1,5 @@
 import "server-only";
+import { postSource } from "@/lib/ledger/shadow";
 import { Prisma, type Currency, type RateType } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decimalToString } from "@/lib/format";
@@ -775,6 +776,9 @@ async function validateCreditNoteTx(
     }
   }
 
+  // The journal entry for the note itself, before any refund settles against it.
+  await postSource(tx, "CREDIT_NOTE", note.id, { createdById: userId });
+
   // Cash leg, when the user said the money actually moved. It runs LAST and in
   // this same transaction, because it can only see the credit the ADJUSTMENT
   // above just created — and because a refund must not outlive a validation
@@ -1133,6 +1137,7 @@ async function postRefund(
       refundedAmountUsd: toUsd(note.refundedAmountBase.plus(refundBase), note.usdRate),
     },
   });
+  await postSource(tx, "CREDIT_NOTE_REFUND", cashTxn.id, { createdById: userId });
   return { ...updated, cashTxnId: cashTxn.id };
 }
 

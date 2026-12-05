@@ -1,4 +1,5 @@
 import "server-only";
+import { postSource } from "@/lib/ledger/shadow";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
@@ -176,7 +177,8 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
           quantity: entry.quantity,
         })),
       });
-      await tx.stockMovement.createMany({
+      const movements = await tx.stockMovement.createManyAndReturn({
+        select: { id: true },
         data: entries.map((entry) => ({
           productId: entry.productId,
           warehouseId: args.warehouseId!,
@@ -187,6 +189,8 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
           userId: user?.id ?? null,
         })),
       });
+      // Opening stock is a journal source of its own (books 2d, Decision 13).
+      for (const m of movements) await postSource(tx, "STOCK_MOVEMENT", m.id, { createdById: user?.id ?? null });
       stockRows = entries.length;
     }
 
@@ -213,7 +217,8 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
     });
 
     return outcome;
-  });
+    // In SHADOW every opening movement posts an entry; a big import needs the room.
+  }, { timeout: 120_000, maxWait: 10_000 });
 
   return result;
 }

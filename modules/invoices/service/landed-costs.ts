@@ -1,4 +1,5 @@
 import "server-only";
+import { postSource, repostSource, unpostSource } from "@/lib/ledger/shadow";
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
@@ -148,7 +149,7 @@ export async function createLandedCost(input: LandedCostInput) {
     const total = lines.reduce((s, l) => s.plus(l.amountBase), ZERO);
 
     const ref = await nextRef(tx, "landed-cost");
-    return tx.landedCost.create({
+    const created = await tx.landedCost.create({
       data: {
         ref,
         invoiceId: input.invoiceId,
@@ -160,6 +161,8 @@ export async function createLandedCost(input: LandedCostInput) {
         lines: { create: lines },
       },
     });
+    await postSource(tx, "LANDED_COST", created.id, { createdById: user?.id ?? null });
+    return created;
   });
 }
 
@@ -196,7 +199,7 @@ export async function updateLandedCost(id: string, input: LandedCostInput) {
     if (total.lessThan(existing.paidAmount)) throw new InvoiceError("OVER_PAYMENT");
 
     await tx.landedCostLine.deleteMany({ where: { landedCostId: id } });
-    return tx.landedCost.update({
+    const updated = await tx.landedCost.update({
       where: { id },
       data: {
         containerNo: input.containerNo ?? null,
@@ -207,6 +210,13 @@ export async function updateLandedCost(id: string, input: LandedCostInput) {
         lines: { create: lines },
       },
     });
+    // 2b Decision 10: reverse the entry as it stood, then post the new figures.
+    await repostSource(tx, "LANDED_COST", id, {
+      date: existing.date,
+      reason: "Landed cost edited",
+      createdById: (await getCurrentUser())?.id ?? null,
+    });
+    return updated;
   });
 }
 
@@ -224,11 +234,16 @@ export async function deleteLandedCost(id: string) {
   const orphaned = await prisma.$transaction(async (tx) => {
     const existing = await tx.landedCost.findUnique({
       where: { id },
-      select: { invoiceId: true, paidAmount: true },
+      select: { invoiceId: true, paidAmount: true, date: true },
     });
     if (!existing) throw new InvoiceError("LANDED_COST_NOT_FOUND");
     await assertLandedCostWritable(tx, existing.invoiceId);
     if (existing.paidAmount.greaterThan(0)) throw new InvoiceError("LANDED_COST_PAID");
+    await unpostSource(tx, "LANDED_COST", id, {
+      date: existing.date,
+      reason: "Landed cost deleted",
+      createdById: (await getCurrentUser())?.id ?? null,
+    });
     // The shipment's document folder — customs declaration, bill of lading —
     // goes with it. See the note in deleteExpense for why this is explicit.
     const orphaned = await deleteAttachmentsFor(tx, "LandedCost", id);
@@ -384,7 +399,7 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
         if (line.currency !== MEASURE_CURRENCY) usdRate = entry.usdRate;
       }
 
-      await tx.landedCostPayment.create({
+      const lcp = await tx.landedCostPayment.create({
         data: {
           landedCostId: doc.id,
           landedCostLineId: line.id,
@@ -399,6 +414,7 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
           amountUsd: toUsd(amountBase, usdRate),
         },
       });
+      await postSource(tx, "LANDED_COST_PAYMENT", lcp.id, { createdById: user?.id ?? null });
 
       await tx.landedCostLine.update({
         where: { id: line.id },
