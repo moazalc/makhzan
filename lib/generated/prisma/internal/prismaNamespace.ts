@@ -421,6 +421,8 @@ export const ModelName = {
   JournalEntry: 'JournalEntry',
   JournalLine: 'JournalLine',
   AccountingPeriod: 'AccountingPeriod',
+  JournalFailure: 'JournalFailure',
+  JournalCheckRun: 'JournalCheckRun',
   ExchangeRate: 'ExchangeRate',
   Organization: 'Organization',
   Product: 'Product',
@@ -457,7 +459,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "attachment" | "auditLog" | "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "partySettlement" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "invoiceDiscount" | "paymentAllocation" | "landedCost" | "landedCostLine" | "landedCostPayment" | "ledgerAccount" | "journalEntry" | "journalLine" | "accountingPeriod" | "exchangeRate" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "productCostChange" | "role" | "permission" | "rolePermission" | "userRole" | "appSettings" | "documentSequence" | "userPreference" | "savedReportView" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
+    modelProps: "attachment" | "auditLog" | "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "partySettlement" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "invoiceDiscount" | "paymentAllocation" | "landedCost" | "landedCostLine" | "landedCostPayment" | "ledgerAccount" | "journalEntry" | "journalLine" | "accountingPeriod" | "journalFailure" | "journalCheckRun" | "exchangeRate" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "productCostChange" | "role" | "permission" | "rolePermission" | "userRole" | "appSettings" | "documentSequence" | "userPreference" | "savedReportView" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -3199,6 +3201,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    JournalFailure: {
+      payload: Prisma.$JournalFailurePayload<ExtArgs>
+      fields: Prisma.JournalFailureFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.JournalFailureFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalFailurePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.JournalFailureFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalFailurePayload>
+        }
+        findFirst: {
+          args: Prisma.JournalFailureFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalFailurePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.JournalFailureFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalFailurePayload>
+        }
+        findMany: {
+          args: Prisma.JournalFailureFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalFailurePayload>[]
+        }
+        create: {
+          args: Prisma.JournalFailureCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalFailurePayload>
+        }
+        createMany: {
+          args: Prisma.JournalFailureCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.JournalFailureCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalFailurePayload>[]
+        }
+        delete: {
+          args: Prisma.JournalFailureDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalFailurePayload>
+        }
+        update: {
+          args: Prisma.JournalFailureUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalFailurePayload>
+        }
+        deleteMany: {
+          args: Prisma.JournalFailureDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.JournalFailureUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.JournalFailureUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalFailurePayload>[]
+        }
+        upsert: {
+          args: Prisma.JournalFailureUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalFailurePayload>
+        }
+        aggregate: {
+          args: Prisma.JournalFailureAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateJournalFailure>
+        }
+        groupBy: {
+          args: Prisma.JournalFailureGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.JournalFailureGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.JournalFailureCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.JournalFailureCountAggregateOutputType> | number
+        }
+      }
+    }
+    JournalCheckRun: {
+      payload: Prisma.$JournalCheckRunPayload<ExtArgs>
+      fields: Prisma.JournalCheckRunFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.JournalCheckRunFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalCheckRunPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.JournalCheckRunFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalCheckRunPayload>
+        }
+        findFirst: {
+          args: Prisma.JournalCheckRunFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalCheckRunPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.JournalCheckRunFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalCheckRunPayload>
+        }
+        findMany: {
+          args: Prisma.JournalCheckRunFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalCheckRunPayload>[]
+        }
+        create: {
+          args: Prisma.JournalCheckRunCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalCheckRunPayload>
+        }
+        createMany: {
+          args: Prisma.JournalCheckRunCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.JournalCheckRunCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalCheckRunPayload>[]
+        }
+        delete: {
+          args: Prisma.JournalCheckRunDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalCheckRunPayload>
+        }
+        update: {
+          args: Prisma.JournalCheckRunUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalCheckRunPayload>
+        }
+        deleteMany: {
+          args: Prisma.JournalCheckRunDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.JournalCheckRunUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.JournalCheckRunUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalCheckRunPayload>[]
+        }
+        upsert: {
+          args: Prisma.JournalCheckRunUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$JournalCheckRunPayload>
+        }
+        aggregate: {
+          args: Prisma.JournalCheckRunAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateJournalCheckRun>
+        }
+        groupBy: {
+          args: Prisma.JournalCheckRunGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.JournalCheckRunGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.JournalCheckRunCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.JournalCheckRunCountAggregateOutputType> | number
+        }
+      }
+    }
     ExchangeRate: {
       payload: Prisma.$ExchangeRatePayload<ExtArgs>
       fields: Prisma.ExchangeRateFieldRefs
@@ -4994,6 +5144,7 @@ export const CreditEntryScalarFieldEnum = {
   amountDeltaUsd: 'amountDeltaUsd',
   cashTxnId: 'cashTxnId',
   reversalOfId: 'reversalOfId',
+  pairedWithId: 'pairedWithId',
   sourceType: 'sourceType',
   sourceId: 'sourceId',
   valueDate: 'valueDate',
@@ -5523,6 +5674,32 @@ export const AccountingPeriodScalarFieldEnum = {
 export type AccountingPeriodScalarFieldEnum = (typeof AccountingPeriodScalarFieldEnum)[keyof typeof AccountingPeriodScalarFieldEnum]
 
 
+export const JournalFailureScalarFieldEnum = {
+  id: 'id',
+  sourceType: 'sourceType',
+  sourceId: 'sourceId',
+  action: 'action',
+  code: 'code',
+  message: 'message',
+  createdAt: 'createdAt',
+  resolvedAt: 'resolvedAt',
+  resolvedById: 'resolvedById'
+} as const
+
+export type JournalFailureScalarFieldEnum = (typeof JournalFailureScalarFieldEnum)[keyof typeof JournalFailureScalarFieldEnum]
+
+
+export const JournalCheckRunScalarFieldEnum = {
+  id: 'id',
+  ranAt: 'ranAt',
+  ok: 'ok',
+  failureCount: 'failureCount',
+  summary: 'summary'
+} as const
+
+export type JournalCheckRunScalarFieldEnum = (typeof JournalCheckRunScalarFieldEnum)[keyof typeof JournalCheckRunScalarFieldEnum]
+
+
 export const ExchangeRateScalarFieldEnum = {
   id: 'id',
   currency: 'currency',
@@ -5701,6 +5878,7 @@ export const AppSettingsScalarFieldEnum = {
   baseCurrency: 'baseCurrency',
   fiscalYearStartMonth: 'fiscalYearStartMonth',
   timezone: 'timezone',
+  journalMode: 'journalMode',
   weekStartDay: 'weekStartDay',
   statementLayout: 'statementLayout',
   defaultTaxRate: 'defaultTaxRate',
@@ -5905,6 +6083,13 @@ export const NullableJsonNullValueInput = {
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {
@@ -6506,6 +6691,20 @@ export type ListEnumCostChangeSourceFieldRefInput<$PrismaModel> = FieldRefInputT
 
 
 /**
+ * Reference to a field of type 'JournalMode'
+ */
+export type EnumJournalModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'JournalMode'>
+    
+
+
+/**
+ * Reference to a field of type 'JournalMode[]'
+ */
+export type ListEnumJournalModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'JournalMode[]'>
+    
+
+
+/**
  * Reference to a field of type 'StatementLayout'
  */
 export type EnumStatementLayoutFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'StatementLayout'>
@@ -6763,6 +6962,8 @@ export type GlobalOmitConfig = {
   journalEntry?: Prisma.JournalEntryOmit
   journalLine?: Prisma.JournalLineOmit
   accountingPeriod?: Prisma.AccountingPeriodOmit
+  journalFailure?: Prisma.JournalFailureOmit
+  journalCheckRun?: Prisma.JournalCheckRunOmit
   exchangeRate?: Prisma.ExchangeRateOmit
   organization?: Prisma.OrganizationOmit
   product?: Prisma.ProductOmit

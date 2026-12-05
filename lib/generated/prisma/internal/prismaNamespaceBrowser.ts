@@ -88,6 +88,8 @@ export const ModelName = {
   JournalEntry: 'JournalEntry',
   JournalLine: 'JournalLine',
   AccountingPeriod: 'AccountingPeriod',
+  JournalFailure: 'JournalFailure',
+  JournalCheckRun: 'JournalCheckRun',
   ExchangeRate: 'ExchangeRate',
   Organization: 'Organization',
   Product: 'Product',
@@ -329,6 +331,7 @@ export const CreditEntryScalarFieldEnum = {
   amountDeltaUsd: 'amountDeltaUsd',
   cashTxnId: 'cashTxnId',
   reversalOfId: 'reversalOfId',
+  pairedWithId: 'pairedWithId',
   sourceType: 'sourceType',
   sourceId: 'sourceId',
   valueDate: 'valueDate',
@@ -858,6 +861,32 @@ export const AccountingPeriodScalarFieldEnum = {
 export type AccountingPeriodScalarFieldEnum = (typeof AccountingPeriodScalarFieldEnum)[keyof typeof AccountingPeriodScalarFieldEnum]
 
 
+export const JournalFailureScalarFieldEnum = {
+  id: 'id',
+  sourceType: 'sourceType',
+  sourceId: 'sourceId',
+  action: 'action',
+  code: 'code',
+  message: 'message',
+  createdAt: 'createdAt',
+  resolvedAt: 'resolvedAt',
+  resolvedById: 'resolvedById'
+} as const
+
+export type JournalFailureScalarFieldEnum = (typeof JournalFailureScalarFieldEnum)[keyof typeof JournalFailureScalarFieldEnum]
+
+
+export const JournalCheckRunScalarFieldEnum = {
+  id: 'id',
+  ranAt: 'ranAt',
+  ok: 'ok',
+  failureCount: 'failureCount',
+  summary: 'summary'
+} as const
+
+export type JournalCheckRunScalarFieldEnum = (typeof JournalCheckRunScalarFieldEnum)[keyof typeof JournalCheckRunScalarFieldEnum]
+
+
 export const ExchangeRateScalarFieldEnum = {
   id: 'id',
   currency: 'currency',
@@ -1036,6 +1065,7 @@ export const AppSettingsScalarFieldEnum = {
   baseCurrency: 'baseCurrency',
   fiscalYearStartMonth: 'fiscalYearStartMonth',
   timezone: 'timezone',
+  journalMode: 'journalMode',
   weekStartDay: 'weekStartDay',
   statementLayout: 'statementLayout',
   defaultTaxRate: 'defaultTaxRate',
@@ -1240,6 +1270,13 @@ export const NullableJsonNullValueInput = {
 } as const
 
 export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const QueryMode = {

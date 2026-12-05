@@ -1,0 +1,174 @@
+import { Prisma } from "@/lib/generated/prisma/client";
+import { deliverSale, giveDiscount, issueSaleInvoice } from "../rules/sales";
+import { invoicePayment } from "../rules/payments";
+import { creditNote, creditNoteRefund } from "../rules/returns";
+import { RuleError } from "../rules/types";
+import type { Fill, LoadCtx, Loader, SourceType } from "../source";
+import { before, measured } from "./fill";
+import { loadVendorInvoice, stockCostUsd } from "./buying";
+
+// ---------------------------------------------------------------------------
+// Fact loaders for the selling side (books 2d, Task 4): invoices, deliveries,
+// payments, discounts, credit notes and their refunds.
+// ---------------------------------------------------------------------------
+
+type Tx = Prisma.TransactionClient;
+const ZERO = new Prisma.Decimal(0);
+
+/** An invoice's USD rate and totals, filled from its base columns where missing. */
+export async function invoiceUsd(
+  inv: {
+    id: string; currency: Prisma.InvoiceGetPayload<object>["currency"]; exchangeRate: Prisma.Decimal; usdRate: Prisma.Decimal | null;
+    subtotalBase: Prisma.Decimal; taxTotalBase: Prisma.Decimal;
+    subtotalUsd: Prisma.Decimal | null; taxTotalUsd: Prisma.Decimal | null; totalUsd: Prisma.Decimal | null;
+  },
+  ctx: LoadCtx,
+  fills: Fill[],
+) {
+  const sub = await measured({ ...inv, base: inv.subtotalBase, usd: inv.subtotalUsd }, ctx, fills, "Invoice", inv.id);
+  const tax = await measured({ ...inv, base: inv.taxTotalBase, usd: inv.taxTotalUsd }, ctx, fills, "Invoice", inv.id);
+  const totalUsd = inv.totalUsd ?? (sub.usd && tax.usd ? sub.usd.plus(tax.usd) : null);
+  return { usdRate: sub.usdRate, subtotalUsd: sub.usd, taxTotalUsd: tax.usd, totalUsd };
+}
+
+const loadInvoice: Loader = async (tx, id, ctx) => {
+  const inv = await tx.invoice.findUniqueOrThrow({ where: { id }, include: { lines: { select: { productId: true, lineSubtotal: true } } } });
+  if (inv.type !== "INVOICE") throw new RuleError("INVALID_FACTS", `${id} is a credit note`);
+  if (inv.direction === "PURCHASE") return loadVendorInvoice(inv, ctx);
+  const fills: Fill[] = [];
+  const u = await invoiceUsd(inv, ctx, fills);
+  return {
+    fills,
+    entry: issueSaleInvoice({
+      invoiceId: inv.id, date: inv.date, customerId: inv.customerId, currency: inv.currency,
+      exchangeRate: inv.exchangeRate, usdRate: u.usdRate, total: inv.total,
+      subtotalUsd: u.subtotalUsd, taxTotalUsd: u.taxTotalUsd, totalUsd: u.totalUsd, bankRateDiffUsd: inv.bankRateDiffUsd,
+    }),
+  };
+};
+
+const loadDelivery: Loader = async (tx, id) => {
+  const d = await tx.delivery.findUniqueOrThrow({ where: { id }, include: { lines: { orderBy: { id: "asc" } } } });
+  if (d.status !== "VALIDATED" || !d.deliveredAt) throw new RuleError("INVALID_FACTS", `delivery ${id} is not validated`);
+  return {
+    fills: [],
+    entry: deliverSale({
+      deliveryId: d.id, date: d.deliveredAt,
+      lines: d.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitCostUsd: l.unitCostUsd })),
+    }),
+  };
+};
+
+const loadPayment: Loader = async (tx, id, ctx) => {
+  const fills: Fill[] = [];
+  const t = await tx.accountTransaction.findUniqueOrThrow({
+    where: { id },
+    include: {
+      account: { select: { currency: true } },
+      invoiceAllocations: { include: { invoice: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
+    },
+  });
+  const allocs = t.invoiceAllocations;
+  if (allocs.length === 0) throw new RuleError("INVALID_FACTS", `${id} pays no invoice`);
+  const first = allocs[0].invoice;
+  const cm = await measured({ currency: t.account.currency, exchangeRate: t.exchangeRate, usdRate: t.usdRate }, ctx, fills, "AccountTransaction", id);
+  const allocations = [];
+  for (const a of allocs) {
+    const inv = a.invoice;
+    const iu = await measured({ ...inv }, ctx, fills, "Invoice", inv.id);
+    const am = await measured({ currency: inv.currency, exchangeRate: a.exchangeRate, usdRate: a.usdRate ?? cm.usdRate, base: a.amountBase, usd: a.amountUsd }, ctx, fills, "PaymentAllocation", a.id);
+    let fx = a.fxGainLossUsd;
+    if (fx === null && am.usd !== null && iu.usdRate !== null) {
+      // As the payment service books it (paymentFx): the gap to what the debt was booked at.
+      const booked = a.amount.times(inv.exchangeRate).toDecimalPlaces(2).div(iu.usdRate).toDecimalPlaces(2);
+      const delta = am.usd.minus(booked);
+      fx = (inv.direction === "SALE" ? delta : delta.negated()).minus(a.bankRateDiffUsd ?? ZERO);
+      fills.push({ kind: "PaymentAllocation", id: a.id, what: `fxGainLossUsd ${fx.toFixed(2)}` });
+    }
+    allocations.push({
+      amount: a.amount, amountUsd: am.usd, fxGainLossUsd: fx, bankRateDiffUsd: a.bankRateDiffUsd,
+      invoiceCurrency: inv.currency, invoiceExchangeRate: inv.exchangeRate, invoiceUsdRate: iu.usdRate,
+    });
+  }
+  return {
+    fills,
+    entry: invoicePayment({
+      cashTxnId: t.id, date: t.valueDate, direction: first.direction, counterpartyId: first.customerId,
+      bankAccountId: t.accountId, accountCurrency: t.account.currency, cashAmount: t.amountDelta,
+      cashExchangeRate: t.exchangeRate, cashUsdRate: cm.usdRate, allocations,
+    }),
+  };
+};
+
+const loadDiscount: Loader = async (tx, id, ctx) => {
+  const fills: Fill[] = [];
+  const d = await tx.invoiceDiscount.findUniqueOrThrow({ where: { id }, include: { invoice: true } });
+  const inv = d.invoice;
+  const iu = await measured({ ...inv }, ctx, fills, "Invoice", inv.id);
+  const dm = await measured({ currency: inv.currency, exchangeRate: inv.exchangeRate, usdRate: d.usdRate ?? iu.usdRate, base: d.amountBase, usd: d.amountUsd }, ctx, fills, "InvoiceDiscount", id);
+  return {
+    fills,
+    entry: giveDiscount({
+      discountId: d.id, date: d.date, customerId: inv.customerId, amount: d.amount, amountUsd: dm.usd,
+      invoiceCurrency: inv.currency, invoiceExchangeRate: inv.exchangeRate, invoiceUsdRate: iu.usdRate,
+    }),
+  };
+};
+
+const loadCreditNote: Loader = async (tx, id, ctx) => {
+  const fills: Fill[] = [];
+  const n = await tx.invoice.findUniqueOrThrow({ where: { id } });
+  if (n.type !== "CREDIT_NOTE") throw new RuleError("INVALID_FACTS", `${id} is not a credit note`);
+  const u = await invoiceUsd(n, ctx, fills);
+  const moves = await tx.stockMovement.findMany({
+    where: { sourceType: "CREDIT_NOTE", sourceId: id },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  const stockLines = [];
+  for (const m of moves) {
+    stockLines.push({ productId: m.productId, quantity: m.qtyDelta.abs(), unitCostUsd: await stockCostUsd(tx, m, ctx, fills) });
+  }
+  return {
+    fills,
+    entry: creditNote({
+      noteId: n.id, date: n.date, direction: n.direction, counterpartyId: n.customerId, currency: n.currency,
+      exchangeRate: n.exchangeRate, usdRate: u.usdRate, total: n.total, creditOpened: n.creditOpened,
+      subtotalUsd: u.subtotalUsd, taxTotalUsd: u.taxTotalUsd, totalUsd: u.totalUsd, bankRateDiffUsd: n.bankRateDiffUsd,
+      stockLines,
+    }),
+  };
+};
+
+const loadRefund: Loader = async (tx, id, ctx) => {
+  const fills: Fill[] = [];
+  const t = await tx.accountTransaction.findUniqueOrThrow({ where: { id }, include: { account: { select: { currency: true } } } });
+  if (t.sourceType !== "CREDIT_NOTE_REFUND" || !t.sourceId) throw new RuleError("INVALID_FACTS", `${id} is not a refund`);
+  const n = await tx.invoice.findUniqueOrThrow({ where: { id: t.sourceId } });
+  const u = await invoiceUsd(n, ctx, fills);
+  const cm = await measured({ currency: t.account.currency, exchangeRate: t.exchangeRate, usdRate: t.usdRate, base: t.amountDeltaBase, usd: t.amountDeltaUsd }, ctx, fills, "AccountTransaction", id);
+  const earlier = await tx.accountTransaction.findMany({
+    where: { sourceType: "CREDIT_NOTE_REFUND", sourceId: n.id, ...before(t) },
+    select: { amountDelta: true },
+  });
+  return {
+    fills,
+    entry: creditNoteRefund({
+      cashTxnId: t.id, date: t.valueDate, direction: n.direction, counterpartyId: n.customerId,
+      bankAccountId: t.accountId, currency: t.account.currency, cashAmount: t.amountDelta,
+      cashExchangeRate: t.exchangeRate, cashUsdRate: cm.usdRate, cashUsd: cm.usd,
+      total: n.total, creditOpened: n.creditOpened, totalUsd: u.totalUsd, exchangeRate: n.exchangeRate, usdRate: u.usdRate,
+      refundedBefore: earlier.reduce((s, r) => s.plus(r.amountDelta.abs()), ZERO),
+    }),
+  };
+};
+
+export const SELLING_LOADERS: Partial<Record<SourceType, Loader>> = {
+  INVOICE: loadInvoice,
+  DELIVERY: loadDelivery,
+  PAYMENT: loadPayment,
+  INVOICE_DISCOUNT: loadDiscount,
+  CREDIT_NOTE: loadCreditNote,
+  CREDIT_NOTE_REFUND: loadRefund,
+};
+
+export type { Tx };

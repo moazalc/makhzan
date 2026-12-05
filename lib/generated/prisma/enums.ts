@@ -388,6 +388,15 @@ export const StatementLayout = {
 export type StatementLayout = (typeof StatementLayout)[keyof typeof StatementLayout]
 
 
+export const JournalMode = {
+  OFF: 'OFF',
+  SHADOW: 'SHADOW',
+  LIVE: 'LIVE'
+} as const
+
+export type JournalMode = (typeof JournalMode)[keyof typeof JournalMode]
+
+
 export const ThirdPartyKind = {
   COMPANY: 'COMPANY',
   INDIVIDUAL: 'INDIVIDUAL'
