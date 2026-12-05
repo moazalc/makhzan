@@ -33,3 +33,9 @@ export function summary(entry: RuleEntry): string[] {
     return `${l.side} ${account} ${l.usd.toFixed(2)}`;
   });
 }
+
+/** Sets AppSettings.journalMode, creating the settings row when the reset removed it. */
+export async function setJournalMode(mode: "OFF" | "SHADOW" | "LIVE"): Promise<void> {
+  const { prisma } = await import("./db");
+  await prisma.appSettings.upsert({ where: { id: "app" }, create: { id: "app", journalMode: mode }, update: { journalMode: mode } });
+}

@@ -111,3 +111,34 @@ model AccountingPeriod {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 }
+
+/// Books 2d: a source whose journal post failed in shadow mode. A later
+/// successful post or reverse of the same source resolves it.
+model JournalFailure {
+  id           String    @id @default(cuid())
+  sourceType   String
+  sourceId     String
+  /// POST | REVERSE | REPOST
+  action       String
+  code         String
+  message      String
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  /// The entry whose post resolved it.
+  resolvedById String?
+
+  @@index([sourceType, sourceId])
+  @@index([resolvedAt])
+}
+
+/// Books 2d: one run of the nightly journal check, for the dashboard badge.
+model JournalCheckRun {
+  id           String   @id @default(cuid())
+  ranAt        DateTime @default(now())
+  ok           Boolean
+  failureCount Int
+  /// { [checkKey]: failingRows }
+  summary      Json
+
+  @@index([ranAt])
+}

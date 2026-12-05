@@ -347,6 +347,12 @@ model CreditEntry {
   reversalOf   CreditEntry? @relation("CreditReversal", fields: [reversalOfId], references: [id], onDelete: SetNull)
   reversedBy   CreditEntry? @relation("CreditReversal")
 
+  // Books 2d: when undoing an entry crosses to the other side of the balance
+  // it writes two rows; the second (no reversalOfId) points at the first.
+  pairedWithId String?      @unique
+  pairedWith   CreditEntry? @relation("CreditCrossedPair", fields: [pairedWithId], references: [id], onDelete: SetNull)
+  pairedBy     CreditEntry? @relation("CreditCrossedPair")
+
   // loose link to the originating domain doc (Loan / future Invoice)
   sourceType String? // "LOAN" | "EXPENSE" | "INVOICE" | "MANUAL"
   sourceId   String?
