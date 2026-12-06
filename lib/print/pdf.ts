@@ -8,13 +8,16 @@ import { pageMargins } from "./config";
 // the whole reason this exists. The documents themselves are unchanged HTML
 // print routes; Chromium loads them as the requesting user and prints them.
 //
-// One warm browser per server process, a fresh page per render, and a small
-// concurrency cap so a burst of prints cannot exhaust the VPS.
+// One browser per server process, a fresh page per render, and a small
+// concurrency cap so a burst of prints cannot exhaust the VPS. The browser is
+// launched on the first print and closed after a few idle minutes: it holds
+// ~700 MB, and prints come in bursts with long quiet gaps between them.
 // ---------------------------------------------------------------------------
 
 const MAX_CONCURRENT = 2;
 const QUEUE_TIMEOUT_MS = 20_000;
 const RENDER_TIMEOUT_MS = 30_000;
+const IDLE_CLOSE_MS = 5 * 60_000;
 
 // Survives dev hot reloads, which would otherwise leak one Chromium per edit.
 const store = globalThis as unknown as { __makhzanPrintBrowser?: Promise<Browser> | null };
@@ -34,13 +37,15 @@ function getBrowser(): Promise<Browser> {
         args: ["--no-sandbox", "--disable-dev-shm-usage", "--font-render-hinting=none"],
       })
       .then((browser) => {
+        // Only forget this browser if it is still the current one: an idle close
+        // followed by a new print may already have launched its replacement.
         browser.on("disconnected", () => {
-          store.__makhzanPrintBrowser = null;
+          if (store.__makhzanPrintBrowser === launching) store.__makhzanPrintBrowser = null;
         });
         return browser;
       })
       .catch((error) => {
-        store.__makhzanPrintBrowser = null;
+        if (store.__makhzanPrintBrowser === launching) store.__makhzanPrintBrowser = null;
         throw error;
       });
     store.__makhzanPrintBrowser = launching;
@@ -52,10 +57,29 @@ function getBrowser(): Promise<Browser> {
 
 let active = 0;
 const waiting: (() => void)[] = [];
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
 export class PrintBusyError extends Error {}
 
+function cancelIdleClose() {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = null;
+}
+
+function closeWhenIdle() {
+  cancelIdleClose();
+  idleTimer = setTimeout(() => {
+    idleTimer = null;
+    if (active > 0) return;
+    const current = store.__makhzanPrintBrowser;
+    store.__makhzanPrintBrowser = null;
+    current?.then((browser) => browser.close()).catch(() => undefined);
+  }, IDLE_CLOSE_MS);
+  idleTimer.unref?.();
+}
+
 async function acquire(): Promise<void> {
+  cancelIdleClose();
   if (active < MAX_CONCURRENT) {
     active++;
     return;
@@ -77,7 +101,9 @@ async function acquire(): Promise<void> {
 
 function release() {
   active--;
-  waiting.shift()?.();
+  const next = waiting.shift();
+  if (next) next();
+  else if (active === 0) closeWhenIdle();
 }
 
 // --- Rendering ----------------------------------------------------------------
