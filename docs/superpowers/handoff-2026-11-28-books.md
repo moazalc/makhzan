@@ -3,7 +3,7 @@
 Read this first, then the master spec:
 `docs/superpowers/specs/2026-11-17-books-usd-double-entry-design.md`.
 
-## Where things stand (updated 2026-12-07, 3a built)
+## Where things stand (updated 2026-12-07, 3a built and pushed)
 
 - **Phases 0, 1a, 1b, 1c, 1d: merged and pushed** (`origin/master` has them; 1d merge `8bcfe7e`).
   **Production does NOT run them.** They were deployed on the morning of 2026-12-01 and **rolled
@@ -87,11 +87,31 @@ Read this first, then the master spec:
   section: journal and entry pages, chart of accounts with per-account ledgers and running balances,
   trial balance by month (prints and exports), permission `books:read`. No migration; after deploy run
   `pnpm db:seed:rbac` (runbook §3.4). How it reads: `docs/how-it-works/books.md`, "Reading the books".
-  **Next is 3b** (manual entries, approval, owner capital and drawings).
+  **Pushed to `origin/feat/books-phase-3a-reading` on 2026-12-07** (last code commit `ae4f851`).
+  Not merged into `master`: merging is the user's call. Final whole-branch review by a fresh reviewer,
+  its five fixes in `ae4f851`; 2,701 tests pass, tsc, lint and build clean.
+  - Calls made during the build (cheap to change): an expense payment links to its expense page;
+    the ledger's opening balance is the first row of page 1; exports use signed numbers (debit
+    positive); the trial balance print reads the organization row directly (no `organization:read`
+    needed); income and expense accounts open at the fiscal year on the accounts page, the ledger
+    and the trial balance; no search by a document's own number (in `docs/gaps.md`).
+  - Left open (minor): month pickers keep the typed value after the server corrects the range;
+    the "totals don't match" warning is a plain `<p>`, not the standard banner, and its Arabic
+    wording is awkward; the trial balance's held column is signed, not amount + side; the books
+    queries rely on the page and export guards, no `enforce` inside; no test shows a reversed entry
+    next to its reversal in the journal list.
+  - Outside 3a: every forbidden page returns HTTP 200 (with the forbidden page), not 403. Older
+    than this branch.
+  **Next:** the user decides whether to merge 3a into `master`; then write the 3b plan (manual
+  entries, approval, owner capital and drawings). The things 3b to 3d must handle are listed at the
+  top of the 3a plan ("Carried forward for 3b to 3d").
 - **Phase 4:** no plan written yet.
 
-Starting on another machine: `git fetch && git checkout master`, copy `.env` and `.env.test` by
-hand, `pnpm install`, then `pnpm test` (it migrates `makhzan_test`).
+Starting on another machine: `git fetch`, then `git checkout feat/books-phase-3a-reading` (or
+`master` once 3a is merged; this handoff is newest on the 3a branch until then). Copy `.env` and
+`.env.test` by hand, `pnpm install`, `npx prisma generate`, then `TZ=UTC pnpm test` (it migrates
+`makhzan_test`). Never run migrations, seeds or psql against the database in `.env`: it is a
+production copy.
 
 ## New decisions (2026-11-28, from the user)
 
@@ -188,7 +208,7 @@ Settled later the same day:
 Copy these by hand; a new machine will not have them otherwise.
 
 - **`.env` and `.env.test`.** Required for the app and the tests.
-- **Claude's memory notes**: 32 files in `~/.claude/projects/-home-moaz-projects-makhzan/memory/`,
+- **Claude's memory notes**: 33 files in `~/.claude/projects/-home-moaz-projects-makhzan/memory/`,
   packed as `~/makhzan-claude-memory.tar.gz` on the original PC.
   - Unpack into `~/.claude/projects/<project-path-with-slashes-as-dashes>/memory/` on the new PC.
     The folder name follows where the repo is checked out.
