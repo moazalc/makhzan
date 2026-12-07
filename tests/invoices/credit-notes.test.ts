@@ -1,12 +1,20 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
-import { dec, makeWarehouse } from "../helpers/fixtures";
+import { dec, makeProduct, makeThirdParty, makeWarehouse } from "../helpers/fixtures";
 import { makeValidatedInvoice, reload, setupSale } from "../helpers/invoice-flow";
 import { returnStatus } from "@/modules/invoices/credit-note-status";
+import { applyMovement } from "@/modules/warehouses/service";
 import {
   InvoiceError,
+  confirmOrder,
   createCreditNote,
+  createInvoiceFromPO,
+  createPurchaseOrder,
+  deliverInvoice,
+  getOrderReceivables,
+  receivePurchaseOrder,
+  validateVendorInvoice,
   discardCreditNote,
   getInvoiceCreditables,
   refundCreditNote,
@@ -29,6 +37,14 @@ import {
 async function firstCreditableLine(invoiceId: string) {
   const rows = await getInvoiceCreditables(invoiceId);
   return rows[0]!;
+}
+
+// The 3-unit and 2-unit lines of a two-line invoice. getInvoiceCreditables
+// reads the lines unordered, so picking them by position flakes.
+async function linesByQuantity(invoiceId: string) {
+  const rows = await getInvoiceCreditables(invoiceId);
+  const byQty = (q: string) => rows.find((r) => dec(r.invoiced).equals(dec(q)));
+  return [byQty("3"), byQty("2")] as const;
 }
 
 async function movementCount(sourceId: string) {
@@ -130,7 +146,7 @@ describe("credit note restock decision", () => {
       { quantity: 3, unitPrice: 25 },
       { quantity: 2, unitPrice: 25 },
     ]);
-    const [a, b] = await getInvoiceCreditables(invoice.id);
+    const [a, b] = await linesByQuantity(invoice.id);
 
     // Two parts of one return going back to two different places, because that
     // is where they left from. The old validate dialog asked for a single
@@ -167,7 +183,7 @@ describe("credit note restock decision", () => {
       { quantity: 3, unitPrice: 25 },
       { quantity: 2, unitPrice: 25 },
     ]);
-    const [a, b] = await getInvoiceCreditables(invoice.id);
+    const [a, b] = await linesByQuantity(invoice.id);
 
     const note = await createCreditNote({
       invoiceId: invoice.id,
@@ -182,7 +198,9 @@ describe("credit note restock decision", () => {
     // answer is still allowed to differ line by line.
     const lines = await prisma.invoiceLine.findMany({
       where: { invoiceId: note.id },
-      orderBy: { description: "asc" },
+      // The 3-unit line first: both lines share a description, so ordering by
+      // it left the pair in whatever order Postgres returned them.
+      orderBy: { quantity: "desc" },
     });
     await validateCreditNote(note.id, {
       returnToStock: true,
@@ -550,5 +568,110 @@ describe("what a return opened as credit", () => {
     await expect(
       refundCreditNote({ creditNoteId: absorbed.id, accountId: setup.accountId, amount: "10" }),
     ).rejects.toMatchObject({ code: "OVER_REFUND" });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A return movement records what the goods are worth, so the books can post
+// the stock leg at that cost (Phase 2b). It never moves Product.costPriceUsd.
+// ---------------------------------------------------------------------------
+
+describe("return movements record their cost", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await asSuperAdmin();
+  });
+
+  /** Sell and deliver 3 units, with the product costing 10 USD at delivery. */
+  async function deliveredSale() {
+    const setup = await setupSale();
+    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceUsd: dec(10) } });
+    await applyMovement(prisma, {
+      productId: setup.productId,
+      warehouseId: setup.warehouseId,
+      type: "ADJUSTMENT",
+      qtyDelta: dec(10),
+    });
+    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 3, unitPrice: 25 }]);
+    await deliverInvoice({
+      invoiceId: invoice.id,
+      lines: [{ productId: setup.productId, warehouseId: setup.warehouseId, quantity: "3" }],
+    });
+    return { setup, invoice };
+  }
+
+  async function returnOne(setup: Awaited<ReturnType<typeof setupSale>>, invoiceId: string) {
+    const line = await firstCreditableLine(invoiceId);
+    const note = await createCreditNote({
+      invoiceId,
+      returnToStock: true,
+      lines: [{ invoiceLineId: line.lineId, quantity: "1", warehouseId: setup.warehouseId }],
+    });
+    await validateCreditNote(note.id, { returnToStock: true });
+    return note;
+  }
+
+  it("a sale return movement records the delivery cost", async () => {
+    const { setup, invoice } = await deliveredSale();
+    const delivered = await prisma.deliveryLine.findFirstOrThrow({ where: { productId: setup.productId } });
+    expect(delivered.unitCostUsd!.equals(dec(10))).toBe(true);
+    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceUsd: dec(12) } });
+
+    const note = await returnOne(setup, invoice.id);
+
+    const move = await prisma.stockMovement.findFirstOrThrow({
+      where: { sourceType: "CREDIT_NOTE", sourceId: note.id, type: "SALE_RETURN_IN" },
+    });
+    expect(move.unitCostUsd!.equals(dec(10))).toBe(true);
+    const product = await prisma.product.findUniqueOrThrow({ where: { id: setup.productId } });
+    expect(product.costPriceUsd!.equals(dec(12))).toBe(true);
+  });
+
+  it("a sale return with no recorded delivery uses the product cost", async () => {
+    const { setup, invoice } = await deliveredSale();
+    await prisma.deliveryLine.updateMany({ where: { productId: setup.productId }, data: { unitCostUsd: null } });
+    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceUsd: dec(12) } });
+
+    const note = await returnOne(setup, invoice.id);
+
+    const move = await prisma.stockMovement.findFirstOrThrow({
+      where: { sourceType: "CREDIT_NOTE", sourceId: note.id, type: "SALE_RETURN_IN" },
+    });
+    expect(move.unitCostUsd!.equals(dec(12))).toBe(true);
+  });
+
+  it("a purchase return movement records the receipt cost", async () => {
+    const [vendor, product, warehouse] = await Promise.all([makeThirdParty(), makeProduct(), makeWarehouse()]);
+    const order = await createPurchaseOrder({
+      customerId: vendor.id,
+      currency: "LYD",
+      discountPct: "0",
+      lines: [
+        { productId: product.id, description: "Part", quantity: "5", unitPrice: "50", discountPct: "0", taxRate: "0" },
+      ],
+    });
+    await confirmOrder(order.id);
+    const draft = await createInvoiceFromPO(order.id);
+    const invoice = await validateVendorInvoice(draft.id, "V-1");
+    const outstanding = await getOrderReceivables(order.id);
+    await receivePurchaseOrder({
+      orderId: order.id,
+      lines: outstanding.map((r) => ({ productId: r.productId, warehouseId: warehouse.id, quantity: r.remaining })),
+    });
+    await prisma.receiptLine.updateMany({ where: { productId: product.id }, data: { unitCostUsd: dec(110) } });
+    await prisma.product.update({ where: { id: product.id }, data: { costPriceUsd: dec(99) } });
+
+    const [line] = await getInvoiceCreditables(invoice.id);
+    const note = await createCreditNote({
+      invoiceId: invoice.id,
+      returnToStock: true,
+      lines: [{ invoiceLineId: line!.lineId, quantity: "2", warehouseId: warehouse.id }],
+    });
+    await validateCreditNote(note.id, { returnToStock: true });
+
+    const move = await prisma.stockMovement.findFirstOrThrow({
+      where: { sourceType: "CREDIT_NOTE", sourceId: note.id, type: "PURCHASE_RETURN_OUT" },
+    });
+    expect(move.unitCostUsd!.equals(dec(110))).toBe(true);
   });
 });

@@ -214,6 +214,9 @@ model Product {
   @@index([manufacturerId])
   // GIN, because the query is array overlap (`hasSome`) rather than equality.
   @@index([dupeKeys], type: Gin)
+
+  // ledger (see ledger.prisma) — line tag
+  journalLines JournalLine[]
 }
 
 // Hierarchical category tree. A category may nest under a parent; deleting a

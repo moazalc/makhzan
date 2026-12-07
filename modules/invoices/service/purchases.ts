@@ -1,4 +1,5 @@
 import "server-only";
+import { postSource } from "@/lib/ledger/shadow";
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decimalToString } from "@/lib/format";
@@ -520,6 +521,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
       });
     }
 
+    await postSource(tx, "RECEIPT", receipt.id, { createdById: user?.id ?? null });
     // `invoiceId` rides along so the caller can send the user back to the vendor
     // invoice they started from. Always present now that it's a precondition.
     return { ...receipt, invoiceId: invoice.id };
@@ -582,6 +584,7 @@ export async function validateVendorInvoice(id: string, vendorRef: string) {
         userId: user?.id ?? null,
       });
     }
+    await postSource(tx, "INVOICE", id, { createdById: user?.id ?? null });
     return updated;
   });
 }
@@ -709,6 +712,7 @@ export async function payVendor(input: PaymentInput) {
         },
       });
     }
+    await postSource(tx, "PAYMENT", cashTxn.id, { createdById: user?.id ?? null });
     return cashTxn;
   });
 }

@@ -570,6 +570,7 @@ export type ProductWhereInput = {
   movements?: Prisma.StockMovementListRelationFilter
   costChanges?: Prisma.ProductCostChangeListRelationFilter
   transferLines?: Prisma.StockTransferLineListRelationFilter
+  journalLines?: Prisma.JournalLineListRelationFilter
 }
 
 export type ProductOrderByWithRelationInput = {
@@ -622,6 +623,7 @@ export type ProductOrderByWithRelationInput = {
   movements?: Prisma.StockMovementOrderByRelationAggregateInput
   costChanges?: Prisma.ProductCostChangeOrderByRelationAggregateInput
   transferLines?: Prisma.StockTransferLineOrderByRelationAggregateInput
+  journalLines?: Prisma.JournalLineOrderByRelationAggregateInput
 }
 
 export type ProductWhereUniqueInput = Prisma.AtLeast<{
@@ -677,6 +679,7 @@ export type ProductWhereUniqueInput = Prisma.AtLeast<{
   movements?: Prisma.StockMovementListRelationFilter
   costChanges?: Prisma.ProductCostChangeListRelationFilter
   transferLines?: Prisma.StockTransferLineListRelationFilter
+  journalLines?: Prisma.JournalLineListRelationFilter
 }, "id" | "ref" | "barcode">
 
 export type ProductOrderByWithAggregationInput = {
@@ -828,6 +831,7 @@ export type ProductCreateInput = {
   movements?: Prisma.StockMovementCreateNestedManyWithoutProductInput
   costChanges?: Prisma.ProductCostChangeCreateNestedManyWithoutProductInput
   transferLines?: Prisma.StockTransferLineCreateNestedManyWithoutProductInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutProductInput
 }
 
 export type ProductUncheckedCreateInput = {
@@ -879,6 +883,7 @@ export type ProductUncheckedCreateInput = {
   movements?: Prisma.StockMovementUncheckedCreateNestedManyWithoutProductInput
   costChanges?: Prisma.ProductCostChangeUncheckedCreateNestedManyWithoutProductInput
   transferLines?: Prisma.StockTransferLineUncheckedCreateNestedManyWithoutProductInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutProductInput
 }
 
 export type ProductUpdateInput = {
@@ -930,6 +935,7 @@ export type ProductUpdateInput = {
   movements?: Prisma.StockMovementUpdateManyWithoutProductNestedInput
   costChanges?: Prisma.ProductCostChangeUpdateManyWithoutProductNestedInput
   transferLines?: Prisma.StockTransferLineUpdateManyWithoutProductNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutProductNestedInput
 }
 
 export type ProductUncheckedUpdateInput = {
@@ -981,6 +987,7 @@ export type ProductUncheckedUpdateInput = {
   movements?: Prisma.StockMovementUncheckedUpdateManyWithoutProductNestedInput
   costChanges?: Prisma.ProductCostChangeUncheckedUpdateManyWithoutProductNestedInput
   transferLines?: Prisma.StockTransferLineUncheckedUpdateManyWithoutProductNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutProductNestedInput
 }
 
 export type ProductCreateManyInput = {
@@ -1118,6 +1125,11 @@ export type ProductUncheckedUpdateManyInput = {
   dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type ProductNullableScalarRelationFilter = {
+  is?: Prisma.ProductWhereInput | null
+  isNot?: Prisma.ProductWhereInput | null
 }
 
 export type StringNullableListFilter<$PrismaModel = never> = {
@@ -1311,6 +1323,22 @@ export type ProductOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
+export type ProductCreateNestedOneWithoutJournalLinesInput = {
+  create?: Prisma.XOR<Prisma.ProductCreateWithoutJournalLinesInput, Prisma.ProductUncheckedCreateWithoutJournalLinesInput>
+  connectOrCreate?: Prisma.ProductCreateOrConnectWithoutJournalLinesInput
+  connect?: Prisma.ProductWhereUniqueInput
+}
+
+export type ProductUpdateOneWithoutJournalLinesNestedInput = {
+  create?: Prisma.XOR<Prisma.ProductCreateWithoutJournalLinesInput, Prisma.ProductUncheckedCreateWithoutJournalLinesInput>
+  connectOrCreate?: Prisma.ProductCreateOrConnectWithoutJournalLinesInput
+  upsert?: Prisma.ProductUpsertWithoutJournalLinesInput
+  disconnect?: Prisma.ProductWhereInput | boolean
+  delete?: Prisma.ProductWhereInput | boolean
+  connect?: Prisma.ProductWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ProductUpdateToOneWithWhereWithoutJournalLinesInput, Prisma.ProductUpdateWithoutJournalLinesInput>, Prisma.ProductUncheckedUpdateWithoutJournalLinesInput>
+}
+
 export type ProductCreatedupeKeysInput = {
   set: string[]
 }
@@ -1472,6 +1500,226 @@ export type ProductUpdateOneRequiredWithoutTransferLinesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ProductUpdateToOneWithWhereWithoutTransferLinesInput, Prisma.ProductUpdateWithoutTransferLinesInput>, Prisma.ProductUncheckedUpdateWithoutTransferLinesInput>
 }
 
+export type ProductCreateWithoutJournalLinesInput = {
+  id?: string
+  ref: string
+  label: string
+  labelEn?: string | null
+  description?: string | null
+  alternativeNumber?: string | null
+  oemNumber?: string | null
+  barcode?: string | null
+  status?: $Enums.ProductStatus
+  forSale?: boolean
+  forPurchase?: boolean
+  nature?: $Enums.ProductNature | null
+  country?: string | null
+  currency?: $Enums.Currency
+  sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bulkMarginPct?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  retailMarginPct?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceLocked?: boolean
+  unit?: $Enums.ProductUnit
+  minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  size?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  sizeUnit?: $Enums.LengthUnit | null
+  volume?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  volumeUnit?: $Enums.VolumeUnit | null
+  weight?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  weightUnit?: $Enums.WeightUnit | null
+  area?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  areaUnit?: $Enums.AreaUnit | null
+  carName?: string | null
+  position?: $Enums.MountPosition | null
+  side?: $Enums.MountSide | null
+  boxType?: $Enums.BoxType | null
+  notePublic?: string | null
+  notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  manufacturer?: Prisma.ManufacturerCreateNestedOneWithoutProductsInput
+  categories?: Prisma.ProductCategoryOnProductCreateNestedManyWithoutProductInput
+  stockLevels?: Prisma.StockLevelCreateNestedManyWithoutProductInput
+  movements?: Prisma.StockMovementCreateNestedManyWithoutProductInput
+  costChanges?: Prisma.ProductCostChangeCreateNestedManyWithoutProductInput
+  transferLines?: Prisma.StockTransferLineCreateNestedManyWithoutProductInput
+}
+
+export type ProductUncheckedCreateWithoutJournalLinesInput = {
+  id?: string
+  ref: string
+  label: string
+  labelEn?: string | null
+  description?: string | null
+  alternativeNumber?: string | null
+  oemNumber?: string | null
+  barcode?: string | null
+  status?: $Enums.ProductStatus
+  forSale?: boolean
+  forPurchase?: boolean
+  nature?: $Enums.ProductNature | null
+  manufacturerId?: string | null
+  country?: string | null
+  currency?: $Enums.Currency
+  sellPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  retailPrice?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bulkMarginPct?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  retailMarginPct?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceLocked?: boolean
+  unit?: $Enums.ProductUnit
+  minStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxStock?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  size?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  sizeUnit?: $Enums.LengthUnit | null
+  volume?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  volumeUnit?: $Enums.VolumeUnit | null
+  weight?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  weightUnit?: $Enums.WeightUnit | null
+  area?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  areaUnit?: $Enums.AreaUnit | null
+  carName?: string | null
+  position?: $Enums.MountPosition | null
+  side?: $Enums.MountSide | null
+  boxType?: $Enums.BoxType | null
+  notePublic?: string | null
+  notePrivate?: string | null
+  dupeKeys?: Prisma.ProductCreatedupeKeysInput | string[]
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  categories?: Prisma.ProductCategoryOnProductUncheckedCreateNestedManyWithoutProductInput
+  stockLevels?: Prisma.StockLevelUncheckedCreateNestedManyWithoutProductInput
+  movements?: Prisma.StockMovementUncheckedCreateNestedManyWithoutProductInput
+  costChanges?: Prisma.ProductCostChangeUncheckedCreateNestedManyWithoutProductInput
+  transferLines?: Prisma.StockTransferLineUncheckedCreateNestedManyWithoutProductInput
+}
+
+export type ProductCreateOrConnectWithoutJournalLinesInput = {
+  where: Prisma.ProductWhereUniqueInput
+  create: Prisma.XOR<Prisma.ProductCreateWithoutJournalLinesInput, Prisma.ProductUncheckedCreateWithoutJournalLinesInput>
+}
+
+export type ProductUpsertWithoutJournalLinesInput = {
+  update: Prisma.XOR<Prisma.ProductUpdateWithoutJournalLinesInput, Prisma.ProductUncheckedUpdateWithoutJournalLinesInput>
+  create: Prisma.XOR<Prisma.ProductCreateWithoutJournalLinesInput, Prisma.ProductUncheckedCreateWithoutJournalLinesInput>
+  where?: Prisma.ProductWhereInput
+}
+
+export type ProductUpdateToOneWithWhereWithoutJournalLinesInput = {
+  where?: Prisma.ProductWhereInput
+  data: Prisma.XOR<Prisma.ProductUpdateWithoutJournalLinesInput, Prisma.ProductUncheckedUpdateWithoutJournalLinesInput>
+}
+
+export type ProductUpdateWithoutJournalLinesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  label?: Prisma.StringFieldUpdateOperationsInput | string
+  labelEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  alternativeNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  oemNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  barcode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumProductStatusFieldUpdateOperationsInput | $Enums.ProductStatus
+  forSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  forPurchase?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
+  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bulkMarginPct?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  retailMarginPct?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceLocked?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
+  minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  size?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  sizeUnit?: Prisma.NullableEnumLengthUnitFieldUpdateOperationsInput | $Enums.LengthUnit | null
+  volume?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  volumeUnit?: Prisma.NullableEnumVolumeUnitFieldUpdateOperationsInput | $Enums.VolumeUnit | null
+  weight?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  weightUnit?: Prisma.NullableEnumWeightUnitFieldUpdateOperationsInput | $Enums.WeightUnit | null
+  area?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  areaUnit?: Prisma.NullableEnumAreaUnitFieldUpdateOperationsInput | $Enums.AreaUnit | null
+  carName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  position?: Prisma.NullableEnumMountPositionFieldUpdateOperationsInput | $Enums.MountPosition | null
+  side?: Prisma.NullableEnumMountSideFieldUpdateOperationsInput | $Enums.MountSide | null
+  boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
+  notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  manufacturer?: Prisma.ManufacturerUpdateOneWithoutProductsNestedInput
+  categories?: Prisma.ProductCategoryOnProductUpdateManyWithoutProductNestedInput
+  stockLevels?: Prisma.StockLevelUpdateManyWithoutProductNestedInput
+  movements?: Prisma.StockMovementUpdateManyWithoutProductNestedInput
+  costChanges?: Prisma.ProductCostChangeUpdateManyWithoutProductNestedInput
+  transferLines?: Prisma.StockTransferLineUpdateManyWithoutProductNestedInput
+}
+
+export type ProductUncheckedUpdateWithoutJournalLinesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  label?: Prisma.StringFieldUpdateOperationsInput | string
+  labelEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  alternativeNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  oemNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  barcode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumProductStatusFieldUpdateOperationsInput | $Enums.ProductStatus
+  forSale?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  forPurchase?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  nature?: Prisma.NullableEnumProductNatureFieldUpdateOperationsInput | $Enums.ProductNature | null
+  manufacturerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  sellPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  retailPrice?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costPriceUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bulkMarginPct?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  retailMarginPct?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  priceLocked?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  unit?: Prisma.EnumProductUnitFieldUpdateOperationsInput | $Enums.ProductUnit
+  minStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  maxStock?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  size?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  sizeUnit?: Prisma.NullableEnumLengthUnitFieldUpdateOperationsInput | $Enums.LengthUnit | null
+  volume?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  volumeUnit?: Prisma.NullableEnumVolumeUnitFieldUpdateOperationsInput | $Enums.VolumeUnit | null
+  weight?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  weightUnit?: Prisma.NullableEnumWeightUnitFieldUpdateOperationsInput | $Enums.WeightUnit | null
+  area?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  areaUnit?: Prisma.NullableEnumAreaUnitFieldUpdateOperationsInput | $Enums.AreaUnit | null
+  carName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  position?: Prisma.NullableEnumMountPositionFieldUpdateOperationsInput | $Enums.MountPosition | null
+  side?: Prisma.NullableEnumMountSideFieldUpdateOperationsInput | $Enums.MountSide | null
+  boxType?: Prisma.NullableEnumBoxTypeFieldUpdateOperationsInput | $Enums.BoxType | null
+  notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ProductUpdatedupeKeysInput | string[]
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  categories?: Prisma.ProductCategoryOnProductUncheckedUpdateManyWithoutProductNestedInput
+  stockLevels?: Prisma.StockLevelUncheckedUpdateManyWithoutProductNestedInput
+  movements?: Prisma.StockMovementUncheckedUpdateManyWithoutProductNestedInput
+  costChanges?: Prisma.ProductCostChangeUncheckedUpdateManyWithoutProductNestedInput
+  transferLines?: Prisma.StockTransferLineUncheckedUpdateManyWithoutProductNestedInput
+}
+
 export type ProductCreateWithoutCategoriesInput = {
   id?: string
   ref: string
@@ -1520,6 +1768,7 @@ export type ProductCreateWithoutCategoriesInput = {
   movements?: Prisma.StockMovementCreateNestedManyWithoutProductInput
   costChanges?: Prisma.ProductCostChangeCreateNestedManyWithoutProductInput
   transferLines?: Prisma.StockTransferLineCreateNestedManyWithoutProductInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutProductInput
 }
 
 export type ProductUncheckedCreateWithoutCategoriesInput = {
@@ -1570,6 +1819,7 @@ export type ProductUncheckedCreateWithoutCategoriesInput = {
   movements?: Prisma.StockMovementUncheckedCreateNestedManyWithoutProductInput
   costChanges?: Prisma.ProductCostChangeUncheckedCreateNestedManyWithoutProductInput
   transferLines?: Prisma.StockTransferLineUncheckedCreateNestedManyWithoutProductInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutProductInput
 }
 
 export type ProductCreateOrConnectWithoutCategoriesInput = {
@@ -1636,6 +1886,7 @@ export type ProductUpdateWithoutCategoriesInput = {
   movements?: Prisma.StockMovementUpdateManyWithoutProductNestedInput
   costChanges?: Prisma.ProductCostChangeUpdateManyWithoutProductNestedInput
   transferLines?: Prisma.StockTransferLineUpdateManyWithoutProductNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutProductNestedInput
 }
 
 export type ProductUncheckedUpdateWithoutCategoriesInput = {
@@ -1686,6 +1937,7 @@ export type ProductUncheckedUpdateWithoutCategoriesInput = {
   movements?: Prisma.StockMovementUncheckedUpdateManyWithoutProductNestedInput
   costChanges?: Prisma.ProductCostChangeUncheckedUpdateManyWithoutProductNestedInput
   transferLines?: Prisma.StockTransferLineUncheckedUpdateManyWithoutProductNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutProductNestedInput
 }
 
 export type ProductCreateWithoutManufacturerInput = {
@@ -1736,6 +1988,7 @@ export type ProductCreateWithoutManufacturerInput = {
   movements?: Prisma.StockMovementCreateNestedManyWithoutProductInput
   costChanges?: Prisma.ProductCostChangeCreateNestedManyWithoutProductInput
   transferLines?: Prisma.StockTransferLineCreateNestedManyWithoutProductInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutProductInput
 }
 
 export type ProductUncheckedCreateWithoutManufacturerInput = {
@@ -1786,6 +2039,7 @@ export type ProductUncheckedCreateWithoutManufacturerInput = {
   movements?: Prisma.StockMovementUncheckedCreateNestedManyWithoutProductInput
   costChanges?: Prisma.ProductCostChangeUncheckedCreateNestedManyWithoutProductInput
   transferLines?: Prisma.StockTransferLineUncheckedCreateNestedManyWithoutProductInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutProductInput
 }
 
 export type ProductCreateOrConnectWithoutManufacturerInput = {
@@ -1911,6 +2165,7 @@ export type ProductCreateWithoutCostChangesInput = {
   stockLevels?: Prisma.StockLevelCreateNestedManyWithoutProductInput
   movements?: Prisma.StockMovementCreateNestedManyWithoutProductInput
   transferLines?: Prisma.StockTransferLineCreateNestedManyWithoutProductInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutProductInput
 }
 
 export type ProductUncheckedCreateWithoutCostChangesInput = {
@@ -1961,6 +2216,7 @@ export type ProductUncheckedCreateWithoutCostChangesInput = {
   stockLevels?: Prisma.StockLevelUncheckedCreateNestedManyWithoutProductInput
   movements?: Prisma.StockMovementUncheckedCreateNestedManyWithoutProductInput
   transferLines?: Prisma.StockTransferLineUncheckedCreateNestedManyWithoutProductInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutProductInput
 }
 
 export type ProductCreateOrConnectWithoutCostChangesInput = {
@@ -2027,6 +2283,7 @@ export type ProductUpdateWithoutCostChangesInput = {
   stockLevels?: Prisma.StockLevelUpdateManyWithoutProductNestedInput
   movements?: Prisma.StockMovementUpdateManyWithoutProductNestedInput
   transferLines?: Prisma.StockTransferLineUpdateManyWithoutProductNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutProductNestedInput
 }
 
 export type ProductUncheckedUpdateWithoutCostChangesInput = {
@@ -2077,6 +2334,7 @@ export type ProductUncheckedUpdateWithoutCostChangesInput = {
   stockLevels?: Prisma.StockLevelUncheckedUpdateManyWithoutProductNestedInput
   movements?: Prisma.StockMovementUncheckedUpdateManyWithoutProductNestedInput
   transferLines?: Prisma.StockTransferLineUncheckedUpdateManyWithoutProductNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutProductNestedInput
 }
 
 export type ProductCreateWithoutStockLevelsInput = {
@@ -2127,6 +2385,7 @@ export type ProductCreateWithoutStockLevelsInput = {
   movements?: Prisma.StockMovementCreateNestedManyWithoutProductInput
   costChanges?: Prisma.ProductCostChangeCreateNestedManyWithoutProductInput
   transferLines?: Prisma.StockTransferLineCreateNestedManyWithoutProductInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutProductInput
 }
 
 export type ProductUncheckedCreateWithoutStockLevelsInput = {
@@ -2177,6 +2436,7 @@ export type ProductUncheckedCreateWithoutStockLevelsInput = {
   movements?: Prisma.StockMovementUncheckedCreateNestedManyWithoutProductInput
   costChanges?: Prisma.ProductCostChangeUncheckedCreateNestedManyWithoutProductInput
   transferLines?: Prisma.StockTransferLineUncheckedCreateNestedManyWithoutProductInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutProductInput
 }
 
 export type ProductCreateOrConnectWithoutStockLevelsInput = {
@@ -2243,6 +2503,7 @@ export type ProductUpdateWithoutStockLevelsInput = {
   movements?: Prisma.StockMovementUpdateManyWithoutProductNestedInput
   costChanges?: Prisma.ProductCostChangeUpdateManyWithoutProductNestedInput
   transferLines?: Prisma.StockTransferLineUpdateManyWithoutProductNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutProductNestedInput
 }
 
 export type ProductUncheckedUpdateWithoutStockLevelsInput = {
@@ -2293,6 +2554,7 @@ export type ProductUncheckedUpdateWithoutStockLevelsInput = {
   movements?: Prisma.StockMovementUncheckedUpdateManyWithoutProductNestedInput
   costChanges?: Prisma.ProductCostChangeUncheckedUpdateManyWithoutProductNestedInput
   transferLines?: Prisma.StockTransferLineUncheckedUpdateManyWithoutProductNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutProductNestedInput
 }
 
 export type ProductCreateWithoutMovementsInput = {
@@ -2343,6 +2605,7 @@ export type ProductCreateWithoutMovementsInput = {
   stockLevels?: Prisma.StockLevelCreateNestedManyWithoutProductInput
   costChanges?: Prisma.ProductCostChangeCreateNestedManyWithoutProductInput
   transferLines?: Prisma.StockTransferLineCreateNestedManyWithoutProductInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutProductInput
 }
 
 export type ProductUncheckedCreateWithoutMovementsInput = {
@@ -2393,6 +2656,7 @@ export type ProductUncheckedCreateWithoutMovementsInput = {
   stockLevels?: Prisma.StockLevelUncheckedCreateNestedManyWithoutProductInput
   costChanges?: Prisma.ProductCostChangeUncheckedCreateNestedManyWithoutProductInput
   transferLines?: Prisma.StockTransferLineUncheckedCreateNestedManyWithoutProductInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutProductInput
 }
 
 export type ProductCreateOrConnectWithoutMovementsInput = {
@@ -2459,6 +2723,7 @@ export type ProductUpdateWithoutMovementsInput = {
   stockLevels?: Prisma.StockLevelUpdateManyWithoutProductNestedInput
   costChanges?: Prisma.ProductCostChangeUpdateManyWithoutProductNestedInput
   transferLines?: Prisma.StockTransferLineUpdateManyWithoutProductNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutProductNestedInput
 }
 
 export type ProductUncheckedUpdateWithoutMovementsInput = {
@@ -2509,6 +2774,7 @@ export type ProductUncheckedUpdateWithoutMovementsInput = {
   stockLevels?: Prisma.StockLevelUncheckedUpdateManyWithoutProductNestedInput
   costChanges?: Prisma.ProductCostChangeUncheckedUpdateManyWithoutProductNestedInput
   transferLines?: Prisma.StockTransferLineUncheckedUpdateManyWithoutProductNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutProductNestedInput
 }
 
 export type ProductCreateWithoutTransferLinesInput = {
@@ -2559,6 +2825,7 @@ export type ProductCreateWithoutTransferLinesInput = {
   stockLevels?: Prisma.StockLevelCreateNestedManyWithoutProductInput
   movements?: Prisma.StockMovementCreateNestedManyWithoutProductInput
   costChanges?: Prisma.ProductCostChangeCreateNestedManyWithoutProductInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutProductInput
 }
 
 export type ProductUncheckedCreateWithoutTransferLinesInput = {
@@ -2609,6 +2876,7 @@ export type ProductUncheckedCreateWithoutTransferLinesInput = {
   stockLevels?: Prisma.StockLevelUncheckedCreateNestedManyWithoutProductInput
   movements?: Prisma.StockMovementUncheckedCreateNestedManyWithoutProductInput
   costChanges?: Prisma.ProductCostChangeUncheckedCreateNestedManyWithoutProductInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutProductInput
 }
 
 export type ProductCreateOrConnectWithoutTransferLinesInput = {
@@ -2675,6 +2943,7 @@ export type ProductUpdateWithoutTransferLinesInput = {
   stockLevels?: Prisma.StockLevelUpdateManyWithoutProductNestedInput
   movements?: Prisma.StockMovementUpdateManyWithoutProductNestedInput
   costChanges?: Prisma.ProductCostChangeUpdateManyWithoutProductNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutProductNestedInput
 }
 
 export type ProductUncheckedUpdateWithoutTransferLinesInput = {
@@ -2725,6 +2994,7 @@ export type ProductUncheckedUpdateWithoutTransferLinesInput = {
   stockLevels?: Prisma.StockLevelUncheckedUpdateManyWithoutProductNestedInput
   movements?: Prisma.StockMovementUncheckedUpdateManyWithoutProductNestedInput
   costChanges?: Prisma.ProductCostChangeUncheckedUpdateManyWithoutProductNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutProductNestedInput
 }
 
 export type ProductCreateManyManufacturerInput = {
@@ -2820,6 +3090,7 @@ export type ProductUpdateWithoutManufacturerInput = {
   movements?: Prisma.StockMovementUpdateManyWithoutProductNestedInput
   costChanges?: Prisma.ProductCostChangeUpdateManyWithoutProductNestedInput
   transferLines?: Prisma.StockTransferLineUpdateManyWithoutProductNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutProductNestedInput
 }
 
 export type ProductUncheckedUpdateWithoutManufacturerInput = {
@@ -2870,6 +3141,7 @@ export type ProductUncheckedUpdateWithoutManufacturerInput = {
   movements?: Prisma.StockMovementUncheckedUpdateManyWithoutProductNestedInput
   costChanges?: Prisma.ProductCostChangeUncheckedUpdateManyWithoutProductNestedInput
   transferLines?: Prisma.StockTransferLineUncheckedUpdateManyWithoutProductNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutProductNestedInput
 }
 
 export type ProductUncheckedUpdateManyWithoutManufacturerInput = {
@@ -2928,6 +3200,7 @@ export type ProductCountOutputType = {
   movements: number
   costChanges: number
   transferLines: number
+  journalLines: number
 }
 
 export type ProductCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -2936,6 +3209,7 @@ export type ProductCountOutputTypeSelect<ExtArgs extends runtime.Types.Extension
   movements?: boolean | ProductCountOutputTypeCountMovementsArgs
   costChanges?: boolean | ProductCountOutputTypeCountCostChangesArgs
   transferLines?: boolean | ProductCountOutputTypeCountTransferLinesArgs
+  journalLines?: boolean | ProductCountOutputTypeCountJournalLinesArgs
 }
 
 /**
@@ -2981,6 +3255,13 @@ export type ProductCountOutputTypeCountCostChangesArgs<ExtArgs extends runtime.T
  */
 export type ProductCountOutputTypeCountTransferLinesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.StockTransferLineWhereInput
+}
+
+/**
+ * ProductCountOutputType without action
+ */
+export type ProductCountOutputTypeCountJournalLinesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.JournalLineWhereInput
 }
 
 
@@ -3034,6 +3315,7 @@ export type ProductSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   movements?: boolean | Prisma.Product$movementsArgs<ExtArgs>
   costChanges?: boolean | Prisma.Product$costChangesArgs<ExtArgs>
   transferLines?: boolean | Prisma.Product$transferLinesArgs<ExtArgs>
+  journalLines?: boolean | Prisma.Product$journalLinesArgs<ExtArgs>
   _count?: boolean | Prisma.ProductCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["product"]>
 
@@ -3185,6 +3467,7 @@ export type ProductInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs
   movements?: boolean | Prisma.Product$movementsArgs<ExtArgs>
   costChanges?: boolean | Prisma.Product$costChangesArgs<ExtArgs>
   transferLines?: boolean | Prisma.Product$transferLinesArgs<ExtArgs>
+  journalLines?: boolean | Prisma.Product$journalLinesArgs<ExtArgs>
   _count?: boolean | Prisma.ProductCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type ProductIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -3203,6 +3486,7 @@ export type $ProductPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     movements: Prisma.$StockMovementPayload<ExtArgs>[]
     costChanges: Prisma.$ProductCostChangePayload<ExtArgs>[]
     transferLines: Prisma.$StockTransferLinePayload<ExtArgs>[]
+    journalLines: Prisma.$JournalLinePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -3648,6 +3932,7 @@ export interface Prisma__ProductClient<T, Null = never, ExtArgs extends runtime.
   movements<T extends Prisma.Product$movementsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Product$movementsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$StockMovementPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   costChanges<T extends Prisma.Product$costChangesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Product$costChangesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ProductCostChangePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   transferLines<T extends Prisma.Product$transferLinesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Product$transferLinesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$StockTransferLinePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  journalLines<T extends Prisma.Product$journalLinesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Product$journalLinesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$JournalLinePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -4257,6 +4542,30 @@ export type Product$transferLinesArgs<ExtArgs extends runtime.Types.Extensions.I
   take?: number
   skip?: number
   distinct?: Prisma.StockTransferLineScalarFieldEnum | Prisma.StockTransferLineScalarFieldEnum[]
+}
+
+/**
+ * Product.journalLines
+ */
+export type Product$journalLinesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the JournalLine
+   */
+  select?: Prisma.JournalLineSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the JournalLine
+   */
+  omit?: Prisma.JournalLineOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.JournalLineInclude<ExtArgs> | null
+  where?: Prisma.JournalLineWhereInput
+  orderBy?: Prisma.JournalLineOrderByWithRelationInput | Prisma.JournalLineOrderByWithRelationInput[]
+  cursor?: Prisma.JournalLineWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.JournalLineScalarFieldEnum | Prisma.JournalLineScalarFieldEnum[]
 }
 
 /**

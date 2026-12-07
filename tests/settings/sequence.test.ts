@@ -3,6 +3,7 @@ import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
 import { makeProduct } from "../helpers/fixtures";
 import { nextRef, peekRef } from "@/lib/sequence";
+import { listSequences, updateSequence } from "@/modules/settings/service";
 import { fiscalYear, periodKeyFor, renderRef } from "@/lib/sequences";
 
 // ---------------------------------------------------------------------------
@@ -153,6 +154,20 @@ describe("document sequences", () => {
         periodKey: "2026-07",
       };
       expect(renderRef(row, 9, date, 2026)).toBe("INV-2607-00009");
+    });
+  });
+
+  describe("internal series", () => {
+    it("journal-entry is hidden from the settings list and refuses edits, but still allocates", async () => {
+      const keys = (await listSequences()).map((r) => r.key);
+      expect(keys).not.toContain("journal-entry");
+      expect(keys).toContain("product");
+
+      await expect(
+        updateSequence("journal-entry", { prefix: "JE", padding: 6, format: "{PREFIX}-{SEQ}", resetPeriod: "YEARLY" }),
+      ).rejects.toThrow(/internal/);
+
+      expect(await take("journal-entry")).toMatch(/^JE-\d{4}-000001$/);
     });
   });
 });

@@ -29,6 +29,30 @@ export function makeProduct(overrides: Partial<Prisma.ProductCreateInput> = {}) 
   });
 }
 
+export function makeBankAccount(overrides: Partial<Prisma.BankAccountCreateInput> = {}) {
+  const n = seq();
+  return prisma.bankAccount.create({
+    data: {
+      ref: `A${n}`,
+      name: `حساب ${n}`,
+      nameEn: `Account ${n}`,
+      currency: "LYD",
+      ...overrides,
+    },
+  });
+}
+
+export function makeExpenseCategory(overrides: Partial<Prisma.ExpenseCategoryCreateInput> = {}) {
+  const n = seq();
+  return prisma.expenseCategory.create({
+    data: {
+      name: `فئة ${n}`,
+      nameEn: `Category ${n}`,
+      ...overrides,
+    },
+  });
+}
+
 export function makeWarehouse(overrides: Partial<Prisma.WarehouseCreateInput> = {}) {
   const n = seq();
   return prisma.warehouse.create({
@@ -52,5 +76,12 @@ export function makeThirdParty(overrides: Partial<Prisma.ThirdPartyCreateInput> 
       isVendor: true,
       ...overrides,
     },
+  });
+}
+
+export function makeEmployee(overrides: Partial<Prisma.EmployeeCreateInput> = {}) {
+  const n = seq();
+  return prisma.employee.create({
+    data: { ref: `EM${n}`, name: `موظف ${n}`, baseSalary: dec(2000), ...overrides },
   });
 }

@@ -160,6 +160,12 @@ const en = {
   },
   dashboard: {
     title: "Dashboard",
+    books: {
+      passed: "Books check: passed",
+      problem: "Books check: 1 problem",
+      problems: "Books check: {n} problems",
+      never: "Books check: not run yet",
+    },
     welcome: "Welcome to Makhzan.",
     newMenu: "New",
     newActions: {

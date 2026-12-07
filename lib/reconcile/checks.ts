@@ -344,3 +344,4 @@ const usdCost: Check = {
 export const COST_CHECKS: Check[] = [usdCost];
 
 export const CHECKS: Check[] = [bankBalance, creditBalance, stockLevel, ...USD_CHECKS, ...COST_CHECKS];
+

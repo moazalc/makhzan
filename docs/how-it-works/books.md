@@ -1,0 +1,171 @@
+# The books
+
+How the journal works. Checked against the code on 2026-12-05.
+
+## What a journal entry is
+
+A journal entry is one record of money moving between accounts. It has a date,
+a number like `JE-2026-000123`, and two or more lines. Each line puts an
+amount on one account, either as a debit or as a credit.
+
+The total of the debits always equals the total of the credits. That is what
+makes the books add up.
+
+## Everything is in dollars
+
+Every line is kept in **US dollars**, so lines can be added together. Each line
+also keeps what really happened: the **original amount**, its **currency** and
+the **rate** used to get to dollars. A payment of 500 LYD at a rate of 5 is
+stored as 100 dollars, with the 500, the LYD and the 5 beside it. Nothing is
+recalculated later.
+
+If the dollar figures miss by a fraction of a cent because of rounding, the
+difference goes on the **Rounding** account, so the entry still balances. A
+bigger difference is a mistake, and the entry is refused.
+
+## The chart of accounts
+
+These are the fixed accounts. Each bank account also gets its own cash account
+(codes 1101 to 1199), and each expense category gets its own expense account
+(codes 6101 to 6999). A code never changes once given. If you rename a bank
+account or a category, its account is renamed too.
+
+| Code | Arabic name | English name |
+| --- | --- | --- |
+| 1200 | ذمم العملاء | Receivables |
+| 1300 | المخزون | Stock |
+| 1310 | بضاعة في الطريق | Goods in transit |
+| 1400 | سلف الموظفين | Salary advances |
+| 1410 | قروض ممنوحة | Loans given |
+| 2100 | ذمم الموردين | Payables |
+| 2110 | تكاليف شحن مستحقة | Landed costs to pay |
+| 2120 | مصروفات مستحقة | Expenses to pay |
+| 2130 | رواتب مستحقة | Salaries to pay |
+| 2200 | أرصدة العملاء الدائنة | Customer credit |
+| 2300 | قروض مستلمة | Loans taken |
+| 2400 | الضرائب | Tax |
+| 3100 | رأس مال المالك | Owner's capital |
+| 3200 | مسحوبات المالك | Owner's drawings |
+| 3900 | أرصدة افتتاحية | Opening balances |
+| 4100 | المبيعات | Sales |
+| 4200 | مردودات المبيعات | Sales returns |
+| 4300 | خصومات المبيعات | Sales discounts |
+| 4800 | فرق سعر المصرف | Bank rate difference |
+| 4810 | فروق عملة محققة | Realised FX gain/loss |
+| 4820 | فروق عملة غير محققة | Unrealised FX gain/loss |
+| 4990 | فروق التقريب | Rounding |
+| 5100 | تكلفة البضاعة المباعة | Cost of goods sold |
+| 5200 | فروقات المخزون | Stock differences |
+| 5210 | فروقات الصندوق | Cash differences |
+| 5220 | تسويات الديون | Debt adjustments |
+| 6000 | الرواتب | Salaries |
+
+## The three rules the database enforces
+
+The database itself refuses to break these, whatever part of the app is
+writing.
+
+1. **An entry must balance.** Debits equal credits, and an entry cannot gain or
+   lose lines after it is posted.
+2. **A posted entry never changes.** It cannot be edited or deleted. To fix a
+   mistake, you post a second entry that reverses it. An entry can be reversed
+   once.
+3. **A closed month stays closed.** Nothing can be dated in a closed month, and
+   an entry's month must match its date in the business timezone.
+
+## What each action will book
+
+Every action below posts its entry as it happens, once the journal is
+switched on (see "Watch-only mode" below). Until then the journal stays empty.
+
+- **Issuing a sale invoice** books the sale: what the customer owes goes up
+  (or their credit goes down), sales go up, and any tax goes to Tax. A
+  transfer payment's bank rate gap is kept apart from sales.
+- **Delivering goods** books the cost: Cost of goods sold goes up and Stock
+  goes down, at the cost recorded on the delivery.
+- **A customer payment** moves the money into the bank or cash account and
+  clears the debt. Any rate gain or loss, and any bank rate difference, get
+  their own lines, so the entry still balances to the cent.
+- **A discount given afterwards** goes to Sales discounts and reduces what
+  the customer owes.
+- **A vendor invoice** does not touch Stock yet. The goods go to Goods in
+  transit, anything that is not a product goes straight to cost, and what we
+  owe the vendor goes up.
+- **Receiving goods** moves them from Goods in transit into Stock. The receipt
+  that completes the order clears whatever is left in transit. A difference of
+  a dollar or less is rounding. A bigger one goes to Stock differences, so a
+  real mismatch stays visible.
+- **Landed costs** (shipping, customs) are added to Goods in transit and owed
+  to the shipper. Paying them clears that debt.
+- **Returns** reverse the sale or the purchase: the debt falls, or credit
+  opens if the customer had already paid. Stock comes back (or leaves) at the
+  cost of the original delivery or receipt. A cash refund pays the credit out.
+- **Stock corrections** (damage, loss, a recount, a manual stock-in) move Stock
+  at the product's cost. The other side is Stock differences, except for
+  opening stock and opening recounts, which go to Opening balances.
+- **An expense** counts on its own date, paid or not: its category goes up and
+  so does Expenses to pay. Paying it clears what was recorded. If the rate
+  moved in between, the difference is a rate gain or loss.
+- **A salary** counts in the month its payslip is for, even if the payslip is
+  made later. Paying it clears Salaries to pay, with cash, by deducting an
+  advance, or both.
+- **A salary advance** is money the employee owes us until it is repaid or
+  deducted from a salary.
+- **A loan** goes to Loans given or Loans taken, and repayments clear it. A loan
+  entered with no cash account is an old one, so it goes against Opening
+  balances. A repayment with no cash account means the debt was dropped, so it
+  goes to Debt adjustments and changes profit.
+- **Moving money between our own accounts** does not change profit in one
+  currency. When changing currency, the gap between the rate used and the cash
+  rate goes to Bank rate difference.
+- **Money received from or paid to someone by hand** clears what they owe (or
+  what we owe them). Anything above that becomes credit.
+- **Correcting a bank or cash balance by hand** goes to Cash differences, and
+  **correcting someone's debt by hand** goes to Debt adjustments. Both change
+  profit.
+- **Starting balances**, for an account or a person, go to Opening balances.
+- **A settlement between two parties** moves the debt from one to the other. If
+  the agreed rate differs from the day's rate, the gap is a rate gain or loss.
+- **Transfers between warehouses** book nothing, because the books keep one
+  Stock account.
+
+A row with no dollar figure or no cost is refused, never booked as zero.
+
+A line that is worth less than half a cent but still holds some money (a few
+dirhams of a refund, say) is kept at one cent, and the cent goes to Rounding.
+That way the books never lose money that a balance still has.
+
+## Watch-only mode
+
+A setting called the **journal mode** decides whether actions post entries:
+
+- **Off** (the default): nothing is posted. The app works exactly as before.
+- **Shadow** (watch-only): every action posts its entry. If posting fails, the
+  action still goes through, and the failure is written down so someone can fix
+  it. A closed month is the one exception: an action dated in a closed month is
+  refused.
+- **Live** (Phase 4): a posting failure stops the action.
+
+**Undoing things.** Undoing a discount, a transfer or a loan posts the exact
+opposite of the original entry. Editing or deleting an unpaid expense or a landed
+cost undoes the old entry and posts a new one from the new figures. Undoing a
+hand-entered receipt or opening balance is booked from its own rows, at the
+original's rate, so the two cancel exactly in dollars. Correcting an exchange
+rate undoes and reposts every invoice, discount, payment and refund whose dollar
+figures it changed.
+
+**History.** Everything that happened before the journal was switched on is
+replayed through the same rules, oldest first, by `pnpm db:replay:journal`.
+Rows from before any dollar rate was entered are measured at the first dollar
+rate ever entered. Stock that came in with no dollar cost (imported opening
+stock, old corrections) is valued at the product's dollar cost at the time, the
+same figure its later sales were costed at. The replay lists every figure it
+filled in this way.
+
+**The nightly check.** Every night the journal is compared with the ledgers the
+app already keeps: each cash account with its bank balance, each person's
+accounts with what they owe or are owed, stock with its movements, goods in
+transit with what was bought and not yet received, and what is still to pay on
+expenses, salaries and landed costs. It also checks that every business row has
+an entry or a recorded failure. Admins see the result as a small badge on the
+dashboard: "Books check: passed", or the number of problems.

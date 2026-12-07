@@ -50,6 +50,9 @@ model Warehouse {
   updatedAt DateTime @updatedAt
 
   @@index([status])
+
+  // ledger (see ledger.prisma) — line tag
+  journalLines JournalLine[]
 }
 
 // The CURRENT quantity of one product in one warehouse (denormalized running

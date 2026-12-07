@@ -404,6 +404,7 @@ export type ThirdPartyWhereInput = {
   settlementsTo?: Prisma.PartySettlementListRelationFilter
   orders?: Prisma.OrderListRelationFilter
   invoices?: Prisma.InvoiceListRelationFilter
+  journalLines?: Prisma.JournalLineListRelationFilter
 }
 
 export type ThirdPartyOrderByWithRelationInput = {
@@ -443,6 +444,7 @@ export type ThirdPartyOrderByWithRelationInput = {
   settlementsTo?: Prisma.PartySettlementOrderByRelationAggregateInput
   orders?: Prisma.OrderOrderByRelationAggregateInput
   invoices?: Prisma.InvoiceOrderByRelationAggregateInput
+  journalLines?: Prisma.JournalLineOrderByRelationAggregateInput
 }
 
 export type ThirdPartyWhereUniqueInput = Prisma.AtLeast<{
@@ -485,6 +487,7 @@ export type ThirdPartyWhereUniqueInput = Prisma.AtLeast<{
   settlementsTo?: Prisma.PartySettlementListRelationFilter
   orders?: Prisma.OrderListRelationFilter
   invoices?: Prisma.InvoiceListRelationFilter
+  journalLines?: Prisma.JournalLineListRelationFilter
 }, "id" | "code">
 
 export type ThirdPartyOrderByWithAggregationInput = {
@@ -594,6 +597,7 @@ export type ThirdPartyCreateInput = {
   settlementsTo?: Prisma.PartySettlementCreateNestedManyWithoutToPartyInput
   orders?: Prisma.OrderCreateNestedManyWithoutCustomerInput
   invoices?: Prisma.InvoiceCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyUncheckedCreateInput = {
@@ -633,6 +637,7 @@ export type ThirdPartyUncheckedCreateInput = {
   settlementsTo?: Prisma.PartySettlementUncheckedCreateNestedManyWithoutToPartyInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutCustomerInput
   invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyUpdateInput = {
@@ -672,6 +677,7 @@ export type ThirdPartyUpdateInput = {
   settlementsTo?: Prisma.PartySettlementUpdateManyWithoutToPartyNestedInput
   orders?: Prisma.OrderUpdateManyWithoutCustomerNestedInput
   invoices?: Prisma.InvoiceUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyUncheckedUpdateInput = {
@@ -711,6 +717,7 @@ export type ThirdPartyUncheckedUpdateInput = {
   settlementsTo?: Prisma.PartySettlementUncheckedUpdateManyWithoutToPartyNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutCustomerNestedInput
   invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyCreateManyInput = {
@@ -1029,6 +1036,22 @@ export type ThirdPartyUpdateOneRequiredWithoutInvoicesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ThirdPartyUpdateToOneWithWhereWithoutInvoicesInput, Prisma.ThirdPartyUpdateWithoutInvoicesInput>, Prisma.ThirdPartyUncheckedUpdateWithoutInvoicesInput>
 }
 
+export type ThirdPartyCreateNestedOneWithoutJournalLinesInput = {
+  create?: Prisma.XOR<Prisma.ThirdPartyCreateWithoutJournalLinesInput, Prisma.ThirdPartyUncheckedCreateWithoutJournalLinesInput>
+  connectOrCreate?: Prisma.ThirdPartyCreateOrConnectWithoutJournalLinesInput
+  connect?: Prisma.ThirdPartyWhereUniqueInput
+}
+
+export type ThirdPartyUpdateOneWithoutJournalLinesNestedInput = {
+  create?: Prisma.XOR<Prisma.ThirdPartyCreateWithoutJournalLinesInput, Prisma.ThirdPartyUncheckedCreateWithoutJournalLinesInput>
+  connectOrCreate?: Prisma.ThirdPartyCreateOrConnectWithoutJournalLinesInput
+  upsert?: Prisma.ThirdPartyUpsertWithoutJournalLinesInput
+  disconnect?: Prisma.ThirdPartyWhereInput | boolean
+  delete?: Prisma.ThirdPartyWhereInput | boolean
+  connect?: Prisma.ThirdPartyWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ThirdPartyUpdateToOneWithWhereWithoutJournalLinesInput, Prisma.ThirdPartyUpdateWithoutJournalLinesInput>, Prisma.ThirdPartyUncheckedUpdateWithoutJournalLinesInput>
+}
+
 export type ThirdPartyCreatedupeKeysInput = {
   set: string[]
 }
@@ -1082,6 +1105,7 @@ export type ThirdPartyCreateWithoutBankTransactionsInput = {
   settlementsTo?: Prisma.PartySettlementCreateNestedManyWithoutToPartyInput
   orders?: Prisma.OrderCreateNestedManyWithoutCustomerInput
   invoices?: Prisma.InvoiceCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyUncheckedCreateWithoutBankTransactionsInput = {
@@ -1120,6 +1144,7 @@ export type ThirdPartyUncheckedCreateWithoutBankTransactionsInput = {
   settlementsTo?: Prisma.PartySettlementUncheckedCreateNestedManyWithoutToPartyInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutCustomerInput
   invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyCreateOrConnectWithoutBankTransactionsInput = {
@@ -1174,6 +1199,7 @@ export type ThirdPartyUpdateWithoutBankTransactionsInput = {
   settlementsTo?: Prisma.PartySettlementUpdateManyWithoutToPartyNestedInput
   orders?: Prisma.OrderUpdateManyWithoutCustomerNestedInput
   invoices?: Prisma.InvoiceUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyUncheckedUpdateWithoutBankTransactionsInput = {
@@ -1212,6 +1238,7 @@ export type ThirdPartyUncheckedUpdateWithoutBankTransactionsInput = {
   settlementsTo?: Prisma.PartySettlementUncheckedUpdateManyWithoutToPartyNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutCustomerNestedInput
   invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyCreateWithoutCreditBalancesInput = {
@@ -1250,6 +1277,7 @@ export type ThirdPartyCreateWithoutCreditBalancesInput = {
   settlementsTo?: Prisma.PartySettlementCreateNestedManyWithoutToPartyInput
   orders?: Prisma.OrderCreateNestedManyWithoutCustomerInput
   invoices?: Prisma.InvoiceCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyUncheckedCreateWithoutCreditBalancesInput = {
@@ -1288,6 +1316,7 @@ export type ThirdPartyUncheckedCreateWithoutCreditBalancesInput = {
   settlementsTo?: Prisma.PartySettlementUncheckedCreateNestedManyWithoutToPartyInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutCustomerInput
   invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyCreateOrConnectWithoutCreditBalancesInput = {
@@ -1342,6 +1371,7 @@ export type ThirdPartyUpdateWithoutCreditBalancesInput = {
   settlementsTo?: Prisma.PartySettlementUpdateManyWithoutToPartyNestedInput
   orders?: Prisma.OrderUpdateManyWithoutCustomerNestedInput
   invoices?: Prisma.InvoiceUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyUncheckedUpdateWithoutCreditBalancesInput = {
@@ -1380,6 +1410,7 @@ export type ThirdPartyUncheckedUpdateWithoutCreditBalancesInput = {
   settlementsTo?: Prisma.PartySettlementUncheckedUpdateManyWithoutToPartyNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutCustomerNestedInput
   invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyCreateWithoutCreditEntriesInput = {
@@ -1418,6 +1449,7 @@ export type ThirdPartyCreateWithoutCreditEntriesInput = {
   settlementsTo?: Prisma.PartySettlementCreateNestedManyWithoutToPartyInput
   orders?: Prisma.OrderCreateNestedManyWithoutCustomerInput
   invoices?: Prisma.InvoiceCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyUncheckedCreateWithoutCreditEntriesInput = {
@@ -1456,6 +1488,7 @@ export type ThirdPartyUncheckedCreateWithoutCreditEntriesInput = {
   settlementsTo?: Prisma.PartySettlementUncheckedCreateNestedManyWithoutToPartyInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutCustomerInput
   invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyCreateOrConnectWithoutCreditEntriesInput = {
@@ -1510,6 +1543,7 @@ export type ThirdPartyUpdateWithoutCreditEntriesInput = {
   settlementsTo?: Prisma.PartySettlementUpdateManyWithoutToPartyNestedInput
   orders?: Prisma.OrderUpdateManyWithoutCustomerNestedInput
   invoices?: Prisma.InvoiceUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyUncheckedUpdateWithoutCreditEntriesInput = {
@@ -1548,6 +1582,7 @@ export type ThirdPartyUncheckedUpdateWithoutCreditEntriesInput = {
   settlementsTo?: Prisma.PartySettlementUncheckedUpdateManyWithoutToPartyNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutCustomerNestedInput
   invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyCreateWithoutSettlementsFromInput = {
@@ -1586,6 +1621,7 @@ export type ThirdPartyCreateWithoutSettlementsFromInput = {
   settlementsTo?: Prisma.PartySettlementCreateNestedManyWithoutToPartyInput
   orders?: Prisma.OrderCreateNestedManyWithoutCustomerInput
   invoices?: Prisma.InvoiceCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyUncheckedCreateWithoutSettlementsFromInput = {
@@ -1624,6 +1660,7 @@ export type ThirdPartyUncheckedCreateWithoutSettlementsFromInput = {
   settlementsTo?: Prisma.PartySettlementUncheckedCreateNestedManyWithoutToPartyInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutCustomerInput
   invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyCreateOrConnectWithoutSettlementsFromInput = {
@@ -1667,6 +1704,7 @@ export type ThirdPartyCreateWithoutSettlementsToInput = {
   settlementsFrom?: Prisma.PartySettlementCreateNestedManyWithoutFromPartyInput
   orders?: Prisma.OrderCreateNestedManyWithoutCustomerInput
   invoices?: Prisma.InvoiceCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyUncheckedCreateWithoutSettlementsToInput = {
@@ -1705,6 +1743,7 @@ export type ThirdPartyUncheckedCreateWithoutSettlementsToInput = {
   settlementsFrom?: Prisma.PartySettlementUncheckedCreateNestedManyWithoutFromPartyInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutCustomerInput
   invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyCreateOrConnectWithoutSettlementsToInput = {
@@ -1759,6 +1798,7 @@ export type ThirdPartyUpdateWithoutSettlementsFromInput = {
   settlementsTo?: Prisma.PartySettlementUpdateManyWithoutToPartyNestedInput
   orders?: Prisma.OrderUpdateManyWithoutCustomerNestedInput
   invoices?: Prisma.InvoiceUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyUncheckedUpdateWithoutSettlementsFromInput = {
@@ -1797,6 +1837,7 @@ export type ThirdPartyUncheckedUpdateWithoutSettlementsFromInput = {
   settlementsTo?: Prisma.PartySettlementUncheckedUpdateManyWithoutToPartyNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutCustomerNestedInput
   invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyUpsertWithoutSettlementsToInput = {
@@ -1846,6 +1887,7 @@ export type ThirdPartyUpdateWithoutSettlementsToInput = {
   settlementsFrom?: Prisma.PartySettlementUpdateManyWithoutFromPartyNestedInput
   orders?: Prisma.OrderUpdateManyWithoutCustomerNestedInput
   invoices?: Prisma.InvoiceUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyUncheckedUpdateWithoutSettlementsToInput = {
@@ -1884,6 +1926,7 @@ export type ThirdPartyUncheckedUpdateWithoutSettlementsToInput = {
   settlementsFrom?: Prisma.PartySettlementUncheckedUpdateManyWithoutFromPartyNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutCustomerNestedInput
   invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyCreateWithoutLoansInput = {
@@ -1922,6 +1965,7 @@ export type ThirdPartyCreateWithoutLoansInput = {
   settlementsTo?: Prisma.PartySettlementCreateNestedManyWithoutToPartyInput
   orders?: Prisma.OrderCreateNestedManyWithoutCustomerInput
   invoices?: Prisma.InvoiceCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyUncheckedCreateWithoutLoansInput = {
@@ -1960,6 +2004,7 @@ export type ThirdPartyUncheckedCreateWithoutLoansInput = {
   settlementsTo?: Prisma.PartySettlementUncheckedCreateNestedManyWithoutToPartyInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutCustomerInput
   invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyCreateOrConnectWithoutLoansInput = {
@@ -2014,6 +2059,7 @@ export type ThirdPartyUpdateWithoutLoansInput = {
   settlementsTo?: Prisma.PartySettlementUpdateManyWithoutToPartyNestedInput
   orders?: Prisma.OrderUpdateManyWithoutCustomerNestedInput
   invoices?: Prisma.InvoiceUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyUncheckedUpdateWithoutLoansInput = {
@@ -2052,6 +2098,7 @@ export type ThirdPartyUncheckedUpdateWithoutLoansInput = {
   settlementsTo?: Prisma.PartySettlementUncheckedUpdateManyWithoutToPartyNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutCustomerNestedInput
   invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyCreateWithoutOrdersInput = {
@@ -2090,6 +2137,7 @@ export type ThirdPartyCreateWithoutOrdersInput = {
   settlementsFrom?: Prisma.PartySettlementCreateNestedManyWithoutFromPartyInput
   settlementsTo?: Prisma.PartySettlementCreateNestedManyWithoutToPartyInput
   invoices?: Prisma.InvoiceCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyUncheckedCreateWithoutOrdersInput = {
@@ -2128,6 +2176,7 @@ export type ThirdPartyUncheckedCreateWithoutOrdersInput = {
   settlementsFrom?: Prisma.PartySettlementUncheckedCreateNestedManyWithoutFromPartyInput
   settlementsTo?: Prisma.PartySettlementUncheckedCreateNestedManyWithoutToPartyInput
   invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyCreateOrConnectWithoutOrdersInput = {
@@ -2182,6 +2231,7 @@ export type ThirdPartyUpdateWithoutOrdersInput = {
   settlementsFrom?: Prisma.PartySettlementUpdateManyWithoutFromPartyNestedInput
   settlementsTo?: Prisma.PartySettlementUpdateManyWithoutToPartyNestedInput
   invoices?: Prisma.InvoiceUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyUncheckedUpdateWithoutOrdersInput = {
@@ -2220,6 +2270,7 @@ export type ThirdPartyUncheckedUpdateWithoutOrdersInput = {
   settlementsFrom?: Prisma.PartySettlementUncheckedUpdateManyWithoutFromPartyNestedInput
   settlementsTo?: Prisma.PartySettlementUncheckedUpdateManyWithoutToPartyNestedInput
   invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyCreateWithoutInvoicesInput = {
@@ -2258,6 +2309,7 @@ export type ThirdPartyCreateWithoutInvoicesInput = {
   settlementsFrom?: Prisma.PartySettlementCreateNestedManyWithoutFromPartyInput
   settlementsTo?: Prisma.PartySettlementCreateNestedManyWithoutToPartyInput
   orders?: Prisma.OrderCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyUncheckedCreateWithoutInvoicesInput = {
@@ -2296,6 +2348,7 @@ export type ThirdPartyUncheckedCreateWithoutInvoicesInput = {
   settlementsFrom?: Prisma.PartySettlementUncheckedCreateNestedManyWithoutFromPartyInput
   settlementsTo?: Prisma.PartySettlementUncheckedCreateNestedManyWithoutToPartyInput
   orders?: Prisma.OrderUncheckedCreateNestedManyWithoutCustomerInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutCounterpartyInput
 }
 
 export type ThirdPartyCreateOrConnectWithoutInvoicesInput = {
@@ -2350,6 +2403,7 @@ export type ThirdPartyUpdateWithoutInvoicesInput = {
   settlementsFrom?: Prisma.PartySettlementUpdateManyWithoutFromPartyNestedInput
   settlementsTo?: Prisma.PartySettlementUpdateManyWithoutToPartyNestedInput
   orders?: Prisma.OrderUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutCounterpartyNestedInput
 }
 
 export type ThirdPartyUncheckedUpdateWithoutInvoicesInput = {
@@ -2388,6 +2442,179 @@ export type ThirdPartyUncheckedUpdateWithoutInvoicesInput = {
   settlementsFrom?: Prisma.PartySettlementUncheckedUpdateManyWithoutFromPartyNestedInput
   settlementsTo?: Prisma.PartySettlementUncheckedUpdateManyWithoutToPartyNestedInput
   orders?: Prisma.OrderUncheckedUpdateManyWithoutCustomerNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutCounterpartyNestedInput
+}
+
+export type ThirdPartyCreateWithoutJournalLinesInput = {
+  id?: string
+  code: string
+  kind: $Enums.ThirdPartyKind
+  isCustomer?: boolean
+  isVendor?: boolean
+  status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
+  name: string
+  firstName?: string | null
+  lastName?: string | null
+  displayName?: string | null
+  email?: string | null
+  phone?: string | null
+  mobile?: string | null
+  website?: string | null
+  addressLine1?: string | null
+  addressLine2?: string | null
+  city?: string | null
+  state?: string | null
+  postalCode?: string | null
+  country?: string | null
+  currency?: $Enums.Currency | null
+  paymentTermsDays?: number | null
+  notePublic?: string | null
+  notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  bankTransactions?: Prisma.AccountTransactionCreateNestedManyWithoutCounterpartyInput
+  creditBalances?: Prisma.CreditBalanceCreateNestedManyWithoutCounterpartyInput
+  creditEntries?: Prisma.CreditEntryCreateNestedManyWithoutCounterpartyInput
+  loans?: Prisma.LoanCreateNestedManyWithoutCounterpartyInput
+  settlementsFrom?: Prisma.PartySettlementCreateNestedManyWithoutFromPartyInput
+  settlementsTo?: Prisma.PartySettlementCreateNestedManyWithoutToPartyInput
+  orders?: Prisma.OrderCreateNestedManyWithoutCustomerInput
+  invoices?: Prisma.InvoiceCreateNestedManyWithoutCustomerInput
+}
+
+export type ThirdPartyUncheckedCreateWithoutJournalLinesInput = {
+  id?: string
+  code: string
+  kind: $Enums.ThirdPartyKind
+  isCustomer?: boolean
+  isVendor?: boolean
+  status?: $Enums.ThirdPartyStatus
+  isWalkIn?: boolean
+  name: string
+  firstName?: string | null
+  lastName?: string | null
+  displayName?: string | null
+  email?: string | null
+  phone?: string | null
+  mobile?: string | null
+  website?: string | null
+  addressLine1?: string | null
+  addressLine2?: string | null
+  city?: string | null
+  state?: string | null
+  postalCode?: string | null
+  country?: string | null
+  currency?: $Enums.Currency | null
+  paymentTermsDays?: number | null
+  notePublic?: string | null
+  notePrivate?: string | null
+  dupeKeys?: Prisma.ThirdPartyCreatedupeKeysInput | string[]
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  bankTransactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutCounterpartyInput
+  creditBalances?: Prisma.CreditBalanceUncheckedCreateNestedManyWithoutCounterpartyInput
+  creditEntries?: Prisma.CreditEntryUncheckedCreateNestedManyWithoutCounterpartyInput
+  loans?: Prisma.LoanUncheckedCreateNestedManyWithoutCounterpartyInput
+  settlementsFrom?: Prisma.PartySettlementUncheckedCreateNestedManyWithoutFromPartyInput
+  settlementsTo?: Prisma.PartySettlementUncheckedCreateNestedManyWithoutToPartyInput
+  orders?: Prisma.OrderUncheckedCreateNestedManyWithoutCustomerInput
+  invoices?: Prisma.InvoiceUncheckedCreateNestedManyWithoutCustomerInput
+}
+
+export type ThirdPartyCreateOrConnectWithoutJournalLinesInput = {
+  where: Prisma.ThirdPartyWhereUniqueInput
+  create: Prisma.XOR<Prisma.ThirdPartyCreateWithoutJournalLinesInput, Prisma.ThirdPartyUncheckedCreateWithoutJournalLinesInput>
+}
+
+export type ThirdPartyUpsertWithoutJournalLinesInput = {
+  update: Prisma.XOR<Prisma.ThirdPartyUpdateWithoutJournalLinesInput, Prisma.ThirdPartyUncheckedUpdateWithoutJournalLinesInput>
+  create: Prisma.XOR<Prisma.ThirdPartyCreateWithoutJournalLinesInput, Prisma.ThirdPartyUncheckedCreateWithoutJournalLinesInput>
+  where?: Prisma.ThirdPartyWhereInput
+}
+
+export type ThirdPartyUpdateToOneWithWhereWithoutJournalLinesInput = {
+  where?: Prisma.ThirdPartyWhereInput
+  data: Prisma.XOR<Prisma.ThirdPartyUpdateWithoutJournalLinesInput, Prisma.ThirdPartyUncheckedUpdateWithoutJournalLinesInput>
+}
+
+export type ThirdPartyUpdateWithoutJournalLinesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.StringFieldUpdateOperationsInput | string
+  kind?: Prisma.EnumThirdPartyKindFieldUpdateOperationsInput | $Enums.ThirdPartyKind
+  isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  mobile?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  website?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  paymentTermsDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankTransactions?: Prisma.AccountTransactionUpdateManyWithoutCounterpartyNestedInput
+  creditBalances?: Prisma.CreditBalanceUpdateManyWithoutCounterpartyNestedInput
+  creditEntries?: Prisma.CreditEntryUpdateManyWithoutCounterpartyNestedInput
+  loans?: Prisma.LoanUpdateManyWithoutCounterpartyNestedInput
+  settlementsFrom?: Prisma.PartySettlementUpdateManyWithoutFromPartyNestedInput
+  settlementsTo?: Prisma.PartySettlementUpdateManyWithoutToPartyNestedInput
+  orders?: Prisma.OrderUpdateManyWithoutCustomerNestedInput
+  invoices?: Prisma.InvoiceUpdateManyWithoutCustomerNestedInput
+}
+
+export type ThirdPartyUncheckedUpdateWithoutJournalLinesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.StringFieldUpdateOperationsInput | string
+  kind?: Prisma.EnumThirdPartyKindFieldUpdateOperationsInput | $Enums.ThirdPartyKind
+  isCustomer?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isVendor?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  status?: Prisma.EnumThirdPartyStatusFieldUpdateOperationsInput | $Enums.ThirdPartyStatus
+  isWalkIn?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  firstName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  lastName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  email?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  mobile?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  website?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  postalCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  currency?: Prisma.NullableEnumCurrencyFieldUpdateOperationsInput | $Enums.Currency | null
+  paymentTermsDays?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  notePublic?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notePrivate?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dupeKeys?: Prisma.ThirdPartyUpdatedupeKeysInput | string[]
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bankTransactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutCounterpartyNestedInput
+  creditBalances?: Prisma.CreditBalanceUncheckedUpdateManyWithoutCounterpartyNestedInput
+  creditEntries?: Prisma.CreditEntryUncheckedUpdateManyWithoutCounterpartyNestedInput
+  loans?: Prisma.LoanUncheckedUpdateManyWithoutCounterpartyNestedInput
+  settlementsFrom?: Prisma.PartySettlementUncheckedUpdateManyWithoutFromPartyNestedInput
+  settlementsTo?: Prisma.PartySettlementUncheckedUpdateManyWithoutToPartyNestedInput
+  orders?: Prisma.OrderUncheckedUpdateManyWithoutCustomerNestedInput
+  invoices?: Prisma.InvoiceUncheckedUpdateManyWithoutCustomerNestedInput
 }
 
 
@@ -2404,6 +2631,7 @@ export type ThirdPartyCountOutputType = {
   settlementsTo: number
   orders: number
   invoices: number
+  journalLines: number
 }
 
 export type ThirdPartyCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -2415,6 +2643,7 @@ export type ThirdPartyCountOutputTypeSelect<ExtArgs extends runtime.Types.Extens
   settlementsTo?: boolean | ThirdPartyCountOutputTypeCountSettlementsToArgs
   orders?: boolean | ThirdPartyCountOutputTypeCountOrdersArgs
   invoices?: boolean | ThirdPartyCountOutputTypeCountInvoicesArgs
+  journalLines?: boolean | ThirdPartyCountOutputTypeCountJournalLinesArgs
 }
 
 /**
@@ -2483,6 +2712,13 @@ export type ThirdPartyCountOutputTypeCountInvoicesArgs<ExtArgs extends runtime.T
   where?: Prisma.InvoiceWhereInput
 }
 
+/**
+ * ThirdPartyCountOutputType without action
+ */
+export type ThirdPartyCountOutputTypeCountJournalLinesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.JournalLineWhereInput
+}
+
 
 export type ThirdPartySelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -2521,6 +2757,7 @@ export type ThirdPartySelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   settlementsTo?: boolean | Prisma.ThirdParty$settlementsToArgs<ExtArgs>
   orders?: boolean | Prisma.ThirdParty$ordersArgs<ExtArgs>
   invoices?: boolean | Prisma.ThirdParty$invoicesArgs<ExtArgs>
+  journalLines?: boolean | Prisma.ThirdParty$journalLinesArgs<ExtArgs>
   _count?: boolean | Prisma.ThirdPartyCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["thirdParty"]>
 
@@ -2627,6 +2864,7 @@ export type ThirdPartyInclude<ExtArgs extends runtime.Types.Extensions.InternalA
   settlementsTo?: boolean | Prisma.ThirdParty$settlementsToArgs<ExtArgs>
   orders?: boolean | Prisma.ThirdParty$ordersArgs<ExtArgs>
   invoices?: boolean | Prisma.ThirdParty$invoicesArgs<ExtArgs>
+  journalLines?: boolean | Prisma.ThirdParty$journalLinesArgs<ExtArgs>
   _count?: boolean | Prisma.ThirdPartyCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type ThirdPartyIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -2643,6 +2881,7 @@ export type $ThirdPartyPayload<ExtArgs extends runtime.Types.Extensions.Internal
     settlementsTo: Prisma.$PartySettlementPayload<ExtArgs>[]
     orders: Prisma.$OrderPayload<ExtArgs>[]
     invoices: Prisma.$InvoicePayload<ExtArgs>[]
+    journalLines: Prisma.$JournalLinePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -3075,6 +3314,7 @@ export interface Prisma__ThirdPartyClient<T, Null = never, ExtArgs extends runti
   settlementsTo<T extends Prisma.ThirdParty$settlementsToArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ThirdParty$settlementsToArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PartySettlementPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   orders<T extends Prisma.ThirdParty$ordersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ThirdParty$ordersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$OrderPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   invoices<T extends Prisma.ThirdParty$invoicesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ThirdParty$invoicesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$InvoicePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  journalLines<T extends Prisma.ThirdParty$journalLinesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.ThirdParty$journalLinesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$JournalLinePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -3714,6 +3954,30 @@ export type ThirdParty$invoicesArgs<ExtArgs extends runtime.Types.Extensions.Int
   take?: number
   skip?: number
   distinct?: Prisma.InvoiceScalarFieldEnum | Prisma.InvoiceScalarFieldEnum[]
+}
+
+/**
+ * ThirdParty.journalLines
+ */
+export type ThirdParty$journalLinesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the JournalLine
+   */
+  select?: Prisma.JournalLineSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the JournalLine
+   */
+  omit?: Prisma.JournalLineOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.JournalLineInclude<ExtArgs> | null
+  where?: Prisma.JournalLineWhereInput
+  orderBy?: Prisma.JournalLineOrderByWithRelationInput | Prisma.JournalLineOrderByWithRelationInput[]
+  cursor?: Prisma.JournalLineWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.JournalLineScalarFieldEnum | Prisma.JournalLineScalarFieldEnum[]
 }
 
 /**

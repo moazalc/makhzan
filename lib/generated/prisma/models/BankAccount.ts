@@ -348,6 +348,7 @@ export type BankAccountWhereInput = {
   advances?: Prisma.SalaryAdvanceListRelationFilter
   advanceRepayments?: Prisma.AdvanceRepaymentListRelationFilter
   loans?: Prisma.LoanListRelationFilter
+  journalLines?: Prisma.JournalLineListRelationFilter
 }
 
 export type BankAccountOrderByWithRelationInput = {
@@ -378,6 +379,7 @@ export type BankAccountOrderByWithRelationInput = {
   advances?: Prisma.SalaryAdvanceOrderByRelationAggregateInput
   advanceRepayments?: Prisma.AdvanceRepaymentOrderByRelationAggregateInput
   loans?: Prisma.LoanOrderByRelationAggregateInput
+  journalLines?: Prisma.JournalLineOrderByRelationAggregateInput
 }
 
 export type BankAccountWhereUniqueInput = Prisma.AtLeast<{
@@ -411,6 +413,7 @@ export type BankAccountWhereUniqueInput = Prisma.AtLeast<{
   advances?: Prisma.SalaryAdvanceListRelationFilter
   advanceRepayments?: Prisma.AdvanceRepaymentListRelationFilter
   loans?: Prisma.LoanListRelationFilter
+  journalLines?: Prisma.JournalLineListRelationFilter
 }, "id" | "ref">
 
 export type BankAccountOrderByWithAggregationInput = {
@@ -493,6 +496,7 @@ export type BankAccountCreateInput = {
   advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountUncheckedCreateInput = {
@@ -523,6 +527,7 @@ export type BankAccountUncheckedCreateInput = {
   advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountUpdateInput = {
@@ -553,6 +558,7 @@ export type BankAccountUpdateInput = {
   advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountUncheckedUpdateInput = {
@@ -583,6 +589,7 @@ export type BankAccountUncheckedUpdateInput = {
   advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountCreateManyInput = {
@@ -891,6 +898,22 @@ export type BankAccountUpdateOneWithoutLoansNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.BankAccountUpdateToOneWithWhereWithoutLoansInput, Prisma.BankAccountUpdateWithoutLoansInput>, Prisma.BankAccountUncheckedUpdateWithoutLoansInput>
 }
 
+export type BankAccountCreateNestedOneWithoutJournalLinesInput = {
+  create?: Prisma.XOR<Prisma.BankAccountCreateWithoutJournalLinesInput, Prisma.BankAccountUncheckedCreateWithoutJournalLinesInput>
+  connectOrCreate?: Prisma.BankAccountCreateOrConnectWithoutJournalLinesInput
+  connect?: Prisma.BankAccountWhereUniqueInput
+}
+
+export type BankAccountUpdateOneWithoutJournalLinesNestedInput = {
+  create?: Prisma.XOR<Prisma.BankAccountCreateWithoutJournalLinesInput, Prisma.BankAccountUncheckedCreateWithoutJournalLinesInput>
+  connectOrCreate?: Prisma.BankAccountCreateOrConnectWithoutJournalLinesInput
+  upsert?: Prisma.BankAccountUpsertWithoutJournalLinesInput
+  disconnect?: Prisma.BankAccountWhereInput | boolean
+  delete?: Prisma.BankAccountWhereInput | boolean
+  connect?: Prisma.BankAccountWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.BankAccountUpdateToOneWithWhereWithoutJournalLinesInput, Prisma.BankAccountUpdateWithoutJournalLinesInput>, Prisma.BankAccountUncheckedUpdateWithoutJournalLinesInput>
+}
+
 export type BankAccountCreateWithoutTransactionsInput = {
   id?: string
   ref: string
@@ -918,6 +941,7 @@ export type BankAccountCreateWithoutTransactionsInput = {
   advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountUncheckedCreateWithoutTransactionsInput = {
@@ -947,6 +971,7 @@ export type BankAccountUncheckedCreateWithoutTransactionsInput = {
   advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountCreateOrConnectWithoutTransactionsInput = {
@@ -992,6 +1017,7 @@ export type BankAccountUpdateWithoutTransactionsInput = {
   advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountUncheckedUpdateWithoutTransactionsInput = {
@@ -1021,6 +1047,7 @@ export type BankAccountUncheckedUpdateWithoutTransactionsInput = {
   advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountCreateWithoutTransfersFromInput = {
@@ -1050,6 +1077,7 @@ export type BankAccountCreateWithoutTransfersFromInput = {
   advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountUncheckedCreateWithoutTransfersFromInput = {
@@ -1079,6 +1107,7 @@ export type BankAccountUncheckedCreateWithoutTransfersFromInput = {
   advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountCreateOrConnectWithoutTransfersFromInput = {
@@ -1113,6 +1142,7 @@ export type BankAccountCreateWithoutTransfersToInput = {
   advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountUncheckedCreateWithoutTransfersToInput = {
@@ -1142,6 +1172,7 @@ export type BankAccountUncheckedCreateWithoutTransfersToInput = {
   advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountCreateOrConnectWithoutTransfersToInput = {
@@ -1187,6 +1218,7 @@ export type BankAccountUpdateWithoutTransfersFromInput = {
   advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountUncheckedUpdateWithoutTransfersFromInput = {
@@ -1216,6 +1248,7 @@ export type BankAccountUncheckedUpdateWithoutTransfersFromInput = {
   advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountUpsertWithoutTransfersToInput = {
@@ -1256,6 +1289,7 @@ export type BankAccountUpdateWithoutTransfersToInput = {
   advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountUncheckedUpdateWithoutTransfersToInput = {
@@ -1285,6 +1319,7 @@ export type BankAccountUncheckedUpdateWithoutTransfersToInput = {
   advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountCreateWithoutExpensesInput = {
@@ -1314,6 +1349,7 @@ export type BankAccountCreateWithoutExpensesInput = {
   advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountUncheckedCreateWithoutExpensesInput = {
@@ -1343,6 +1379,7 @@ export type BankAccountUncheckedCreateWithoutExpensesInput = {
   advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountCreateOrConnectWithoutExpensesInput = {
@@ -1388,6 +1425,7 @@ export type BankAccountUpdateWithoutExpensesInput = {
   advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountUncheckedUpdateWithoutExpensesInput = {
@@ -1417,6 +1455,7 @@ export type BankAccountUncheckedUpdateWithoutExpensesInput = {
   advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountCreateWithoutAdvancesInput = {
@@ -1446,6 +1485,7 @@ export type BankAccountCreateWithoutAdvancesInput = {
   salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountUncheckedCreateWithoutAdvancesInput = {
@@ -1475,6 +1515,7 @@ export type BankAccountUncheckedCreateWithoutAdvancesInput = {
   salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountCreateOrConnectWithoutAdvancesInput = {
@@ -1520,6 +1561,7 @@ export type BankAccountUpdateWithoutAdvancesInput = {
   salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountUncheckedUpdateWithoutAdvancesInput = {
@@ -1549,6 +1591,7 @@ export type BankAccountUncheckedUpdateWithoutAdvancesInput = {
   salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountCreateWithoutAdvanceRepaymentsInput = {
@@ -1578,6 +1621,7 @@ export type BankAccountCreateWithoutAdvanceRepaymentsInput = {
   salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
   advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountUncheckedCreateWithoutAdvanceRepaymentsInput = {
@@ -1607,6 +1651,7 @@ export type BankAccountUncheckedCreateWithoutAdvanceRepaymentsInput = {
   salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
   advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountCreateOrConnectWithoutAdvanceRepaymentsInput = {
@@ -1652,6 +1697,7 @@ export type BankAccountUpdateWithoutAdvanceRepaymentsInput = {
   salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
   advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountUncheckedUpdateWithoutAdvanceRepaymentsInput = {
@@ -1681,6 +1727,7 @@ export type BankAccountUncheckedUpdateWithoutAdvanceRepaymentsInput = {
   salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
   advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountCreateWithoutSalaryPaymentsInput = {
@@ -1710,6 +1757,7 @@ export type BankAccountCreateWithoutSalaryPaymentsInput = {
   advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountUncheckedCreateWithoutSalaryPaymentsInput = {
@@ -1739,6 +1787,7 @@ export type BankAccountUncheckedCreateWithoutSalaryPaymentsInput = {
   advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
   loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountCreateOrConnectWithoutSalaryPaymentsInput = {
@@ -1784,6 +1833,7 @@ export type BankAccountUpdateWithoutSalaryPaymentsInput = {
   advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountUncheckedUpdateWithoutSalaryPaymentsInput = {
@@ -1813,6 +1863,7 @@ export type BankAccountUncheckedUpdateWithoutSalaryPaymentsInput = {
   advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
   loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountCreateWithoutLoansInput = {
@@ -1842,6 +1893,7 @@ export type BankAccountCreateWithoutLoansInput = {
   salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
   advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountUncheckedCreateWithoutLoansInput = {
@@ -1871,6 +1923,7 @@ export type BankAccountUncheckedCreateWithoutLoansInput = {
   salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
   advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutBankAccountInput
 }
 
 export type BankAccountCreateOrConnectWithoutLoansInput = {
@@ -1916,6 +1969,7 @@ export type BankAccountUpdateWithoutLoansInput = {
   salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
   advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutBankAccountNestedInput
 }
 
 export type BankAccountUncheckedUpdateWithoutLoansInput = {
@@ -1945,6 +1999,143 @@ export type BankAccountUncheckedUpdateWithoutLoansInput = {
   salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
   advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
   advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutBankAccountNestedInput
+}
+
+export type BankAccountCreateWithoutJournalLinesInput = {
+  id?: string
+  ref: string
+  name: string
+  nameEn?: string | null
+  type?: $Enums.BankAccountType
+  currency?: $Enums.Currency
+  balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.BankAccountStatus
+  isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankName?: string | null
+  accountNumber?: string | null
+  iban?: string | null
+  note?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  transactions?: Prisma.AccountTransactionCreateNestedManyWithoutAccountInput
+  transfersFrom?: Prisma.AccountTransferCreateNestedManyWithoutFromAccountInput
+  transfersTo?: Prisma.AccountTransferCreateNestedManyWithoutToAccountInput
+  expenses?: Prisma.ExpenseCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutAccountInput
+  loans?: Prisma.LoanCreateNestedManyWithoutAccountInput
+}
+
+export type BankAccountUncheckedCreateWithoutJournalLinesInput = {
+  id?: string
+  ref: string
+  name: string
+  nameEn?: string | null
+  type?: $Enums.BankAccountType
+  currency?: $Enums.Currency
+  balance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.BankAccountStatus
+  isDefault?: boolean
+  color?: $Enums.BankAccountColor | null
+  openingBalance?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankName?: string | null
+  accountNumber?: string | null
+  iban?: string | null
+  note?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  transactions?: Prisma.AccountTransactionUncheckedCreateNestedManyWithoutAccountInput
+  transfersFrom?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutFromAccountInput
+  transfersTo?: Prisma.AccountTransferUncheckedCreateNestedManyWithoutToAccountInput
+  expenses?: Prisma.ExpenseUncheckedCreateNestedManyWithoutAccountInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedCreateNestedManyWithoutAccountInput
+  advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutAccountInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutAccountInput
+  loans?: Prisma.LoanUncheckedCreateNestedManyWithoutAccountInput
+}
+
+export type BankAccountCreateOrConnectWithoutJournalLinesInput = {
+  where: Prisma.BankAccountWhereUniqueInput
+  create: Prisma.XOR<Prisma.BankAccountCreateWithoutJournalLinesInput, Prisma.BankAccountUncheckedCreateWithoutJournalLinesInput>
+}
+
+export type BankAccountUpsertWithoutJournalLinesInput = {
+  update: Prisma.XOR<Prisma.BankAccountUpdateWithoutJournalLinesInput, Prisma.BankAccountUncheckedUpdateWithoutJournalLinesInput>
+  create: Prisma.XOR<Prisma.BankAccountCreateWithoutJournalLinesInput, Prisma.BankAccountUncheckedCreateWithoutJournalLinesInput>
+  where?: Prisma.BankAccountWhereInput
+}
+
+export type BankAccountUpdateToOneWithWhereWithoutJournalLinesInput = {
+  where?: Prisma.BankAccountWhereInput
+  data: Prisma.XOR<Prisma.BankAccountUpdateWithoutJournalLinesInput, Prisma.BankAccountUncheckedUpdateWithoutJournalLinesInput>
+}
+
+export type BankAccountUpdateWithoutJournalLinesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
+  isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  transactions?: Prisma.AccountTransactionUpdateManyWithoutAccountNestedInput
+  transfersFrom?: Prisma.AccountTransferUpdateManyWithoutFromAccountNestedInput
+  transfersTo?: Prisma.AccountTransferUpdateManyWithoutToAccountNestedInput
+  expenses?: Prisma.ExpenseUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUpdateManyWithoutAccountNestedInput
+  loans?: Prisma.LoanUpdateManyWithoutAccountNestedInput
+}
+
+export type BankAccountUncheckedUpdateWithoutJournalLinesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  type?: Prisma.EnumBankAccountTypeFieldUpdateOperationsInput | $Enums.BankAccountType
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  balance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumBankAccountStatusFieldUpdateOperationsInput | $Enums.BankAccountStatus
+  isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  color?: Prisma.NullableEnumBankAccountColorFieldUpdateOperationsInput | $Enums.BankAccountColor | null
+  openingBalance?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  minAllowed?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  minThreshold?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  bankName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  accountNumber?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  iban?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  transactions?: Prisma.AccountTransactionUncheckedUpdateManyWithoutAccountNestedInput
+  transfersFrom?: Prisma.AccountTransferUncheckedUpdateManyWithoutFromAccountNestedInput
+  transfersTo?: Prisma.AccountTransferUncheckedUpdateManyWithoutToAccountNestedInput
+  expenses?: Prisma.ExpenseUncheckedUpdateManyWithoutAccountNestedInput
+  salaryPayments?: Prisma.SalaryPaymentUncheckedUpdateManyWithoutAccountNestedInput
+  advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutAccountNestedInput
+  advanceRepayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutAccountNestedInput
+  loans?: Prisma.LoanUncheckedUpdateManyWithoutAccountNestedInput
 }
 
 
@@ -1961,6 +2152,7 @@ export type BankAccountCountOutputType = {
   advances: number
   advanceRepayments: number
   loans: number
+  journalLines: number
 }
 
 export type BankAccountCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1972,6 +2164,7 @@ export type BankAccountCountOutputTypeSelect<ExtArgs extends runtime.Types.Exten
   advances?: boolean | BankAccountCountOutputTypeCountAdvancesArgs
   advanceRepayments?: boolean | BankAccountCountOutputTypeCountAdvanceRepaymentsArgs
   loans?: boolean | BankAccountCountOutputTypeCountLoansArgs
+  journalLines?: boolean | BankAccountCountOutputTypeCountJournalLinesArgs
 }
 
 /**
@@ -2040,6 +2233,13 @@ export type BankAccountCountOutputTypeCountLoansArgs<ExtArgs extends runtime.Typ
   where?: Prisma.LoanWhereInput
 }
 
+/**
+ * BankAccountCountOutputType without action
+ */
+export type BankAccountCountOutputTypeCountJournalLinesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.JournalLineWhereInput
+}
+
 
 export type BankAccountSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -2069,6 +2269,7 @@ export type BankAccountSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   advances?: boolean | Prisma.BankAccount$advancesArgs<ExtArgs>
   advanceRepayments?: boolean | Prisma.BankAccount$advanceRepaymentsArgs<ExtArgs>
   loans?: boolean | Prisma.BankAccount$loansArgs<ExtArgs>
+  journalLines?: boolean | Prisma.BankAccount$journalLinesArgs<ExtArgs>
   _count?: boolean | Prisma.BankAccountCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["bankAccount"]>
 
@@ -2148,6 +2349,7 @@ export type BankAccountInclude<ExtArgs extends runtime.Types.Extensions.Internal
   advances?: boolean | Prisma.BankAccount$advancesArgs<ExtArgs>
   advanceRepayments?: boolean | Prisma.BankAccount$advanceRepaymentsArgs<ExtArgs>
   loans?: boolean | Prisma.BankAccount$loansArgs<ExtArgs>
+  journalLines?: boolean | Prisma.BankAccount$journalLinesArgs<ExtArgs>
   _count?: boolean | Prisma.BankAccountCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type BankAccountIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -2164,6 +2366,7 @@ export type $BankAccountPayload<ExtArgs extends runtime.Types.Extensions.Interna
     advances: Prisma.$SalaryAdvancePayload<ExtArgs>[]
     advanceRepayments: Prisma.$AdvanceRepaymentPayload<ExtArgs>[]
     loans: Prisma.$LoanPayload<ExtArgs>[]
+    journalLines: Prisma.$JournalLinePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -2587,6 +2790,7 @@ export interface Prisma__BankAccountClient<T, Null = never, ExtArgs extends runt
   advances<T extends Prisma.BankAccount$advancesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccount$advancesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SalaryAdvancePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   advanceRepayments<T extends Prisma.BankAccount$advanceRepaymentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccount$advanceRepaymentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AdvanceRepaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   loans<T extends Prisma.BankAccount$loansArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccount$loansArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$LoanPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  journalLines<T extends Prisma.BankAccount$journalLinesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BankAccount$journalLinesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$JournalLinePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -3217,6 +3421,30 @@ export type BankAccount$loansArgs<ExtArgs extends runtime.Types.Extensions.Inter
   take?: number
   skip?: number
   distinct?: Prisma.LoanScalarFieldEnum | Prisma.LoanScalarFieldEnum[]
+}
+
+/**
+ * BankAccount.journalLines
+ */
+export type BankAccount$journalLinesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the JournalLine
+   */
+  select?: Prisma.JournalLineSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the JournalLine
+   */
+  omit?: Prisma.JournalLineOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.JournalLineInclude<ExtArgs> | null
+  where?: Prisma.JournalLineWhereInput
+  orderBy?: Prisma.JournalLineOrderByWithRelationInput | Prisma.JournalLineOrderByWithRelationInput[]
+  cursor?: Prisma.JournalLineWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.JournalLineScalarFieldEnum | Prisma.JournalLineScalarFieldEnum[]
 }
 
 /**

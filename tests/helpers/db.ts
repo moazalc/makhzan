@@ -82,15 +82,26 @@ async function deletionPlan() {
 export async function resetDb(): Promise<void> {
   const { ordered, cyclic } = await deletionPlan();
 
+  // One round-trip for the whole schema. The journal tables refuse DELETE and
+  // TRUNCATE (immutable once posted) unless this transaction sets
+  // makhzan.ledger_purge. SET LOCAL ends with the COMMIT, so the purge can never
+  // stay on for a test's own statements.
+  const statements: string[] = [];
   if (cyclic.length > 0) {
     const quoted = cyclic.map((t) => `"public"."${t}"`).join(", ");
-    await prisma.$executeRawUnsafe(`TRUNCATE TABLE ${quoted} CASCADE`);
+    statements.push(`TRUNCATE TABLE ${quoted} CASCADE`);
   }
+  statements.push(...ordered.map((t) => `DELETE FROM "public"."${t}"`));
 
-  if (ordered.length > 0) {
-    // One round-trip for the whole schema.
-    const statements = ordered.map((t) => `DELETE FROM "public"."${t}"`).join("; ");
-    await prisma.$executeRawUnsafe(statements);
+  if (statements.length > 0) {
+    try {
+      await prisma.$executeRawUnsafe(`BEGIN; SET LOCAL makhzan.ledger_purge = 'on'; ${statements.join("; ")}; COMMIT`);
+    } catch (err) {
+      // A failed statement leaves the pooled connection inside an aborted
+      // transaction; clear it before the next test borrows it.
+      await prisma.$executeRawUnsafe("ROLLBACK").catch(() => {});
+      throw err;
+    }
   }
 
   await seedExchangeRates();

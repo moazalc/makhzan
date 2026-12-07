@@ -3,7 +3,7 @@
 Read this first, then the master spec:
 `docs/superpowers/specs/2026-11-17-books-usd-double-entry-design.md`.
 
-## Where things stand (updated 2026-12-01, evening)
+## Where things stand (updated 2026-12-05, 2d built)
 
 - **Phases 0, 1a, 1b, 1c, 1d: merged and pushed** (`origin/master` has them; 1d merge `8bcfe7e`).
   **Production does NOT run them.** They were deployed on the morning of 2026-12-01 and **rolled
@@ -35,12 +35,48 @@ Read this first, then the master spec:
   volume restored from a fresh production dump, then the Phase 1 release steps there. Needs a
   subdomain + DNS A record to `157.180.122.183`, and the user runs the nginx/certbot `sudo` steps.
   The server has room (about 3 GB RAM free; one copy uses about 0.5 GB).
-- **Phase 2a plan written, not started:**
+- **Phase 2a built on branch `feat/books-phase-2a-journal`, not merged, not deployed:**
   `docs/superpowers/plans/2026-12-01-books-phase-2a-journal-foundation.md` (journal tables and
-  database rules, chart of accounts, `postJournal`; no visible change). Awaiting the user's review.
-  Suggested split for the rest of Phase 2: 2b sales and purchase posting rules with goods in
-  transit, 2c money/salary/loan/bank rules, 2d shadow mode, history replay and nightly check.
+  database rules, chart of accounts, `postJournal`; no visible change). **Next is 2b**: sales and
+  purchase posting rules, with goods in transit.
+  Split for the rest of Phase 2: 2b sales and purchase rules (built), 2c money/salary/loan/bank
+  rules, 2d shadow mode, history replay and nightly check.
+- **Phase 2b built on branch `feat/books-phase-2b-posting-rules`, not merged, not deployed**
+  (branched from 2a; plan `docs/superpowers/plans/2026-12-02-books-phase-2b-posting-rules.md`).
+  Pure posting rules for sales, deliveries, payments, discounts, credit notes and refunds,
+  vendor invoices, receipts with goods in transit, landed costs, and manual stock movements, plus
+  the TRUNCATE guard, the two stored-cost fills (return movements, stock corrections) and three
+  new accounts. **Nothing calls the rules yet.** **Next is 2c**: money, salary, loan and bank rules.
+  What 2b leaves for 2c and 2d:
+  - New migration `20261203100000_journal_truncate_guard`. The dev DB (`.env`, makhzan_prodcopy)
+    needs `prisma migrate deploy` for it and for `20261202100000_journal`. The user runs that.
+  - 2d builds the fact loaders. The column each rule reads is named in the JSDoc on its facts type,
+    and the entry source/date table is in the plan's Decisions section.
+  - Rules refuse rows with no USD figure or cost (`MISSING_USD`, `MISSING_COST`); 2d decides how
+    replay treats old rows. Transfers post nothing. Other leftovers are in `docs/gaps.md`.
   Phase 2 cannot reach production until Phase 1 is back there.
+- **Phase 2c built on branch `feat/books-phase-2c-money-rules`, not merged, not deployed**
+  (branched from 2b; plan `docs/superpowers/plans/2026-12-05-books-phase-2c-money-rules.md`).
+  Pure rules for expenses, salaries, advances, loans, transfers, hand-entered cash and party
+  balances, four new accounts, an employee tag on journal lines, and `coverage.ts` (which entries
+  book each kind of money row). **Nothing calls the rules yet.** **Next is 2d**: shadow mode, fact
+  loaders, history replay and the nightly check.
+  - New migration `20261205100000_journal_employee_tag`; the dev DB needs `prisma migrate deploy`
+    for it too. The user runs that.
+  - 2d's entry sources and dates are in the plan's Decisions section; leftovers are in `docs/gaps.md`.
+- **Phase 2d built on branch `feat/books-phase-2d-shadow-replay`, not merged, not deployed**
+  (branched from 2c; plan `docs/superpowers/plans/2026-12-05-books-phase-2d-shadow-replay.md`).
+  Fact loaders (`lib/ledger/load/`), `postSource` with a savepoint (`lib/ledger/shadow.ts`),
+  live posting in every banking, invoice, warehouse and import path, undo paths and rate
+  corrections, the history replay (`pnpm db:replay:journal`), the nightly journal check
+  (`pnpm db:reconcile --journal --record`) and an admin badge on the dashboard.
+  - Journal mode starts **OFF**: deploying changes nothing until it is set to SHADOW (runbook §3.3).
+  - New migration `20261206100000_journal_shadow`; the dev DB needs `prisma migrate deploy` for it.
+    The user runs that.
+  - `db:reconcile` now runs under `tsx --conditions=react-server` (the journal checks load posting code).
+  - Before the first real replay, read on a production copy: the replay's failed list and its counts
+    (`OLD_SALARY_CASH`, `OLD_EXPENSE_CREDIT`, `unpairedCrossed`). Leftovers are in `docs/gaps.md`.
+  - **Next is Phase 3** (journal screen, trial balance, manual entries, month close, revaluation).
 - **Phases 3–4:** no plans written yet.
 
 Starting on another machine: `git fetch && git checkout master`, copy `.env` and `.env.test` by

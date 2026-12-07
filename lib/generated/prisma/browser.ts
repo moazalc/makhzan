@@ -183,6 +183,37 @@ export type LandedCostLine = Prisma.LandedCostLineModel
  */
 export type LandedCostPayment = Prisma.LandedCostPaymentModel
 /**
+ * Model LedgerAccount
+ * 
+ */
+export type LedgerAccount = Prisma.LedgerAccountModel
+/**
+ * Model JournalEntry
+ * 
+ */
+export type JournalEntry = Prisma.JournalEntryModel
+/**
+ * Model JournalLine
+ * 
+ */
+export type JournalLine = Prisma.JournalLineModel
+/**
+ * Model AccountingPeriod
+ * 
+ */
+export type AccountingPeriod = Prisma.AccountingPeriodModel
+/**
+ * Model JournalFailure
+ * Books 2d: a source whose journal post failed in shadow mode. A later
+ * successful post or reverse of the same source resolves it.
+ */
+export type JournalFailure = Prisma.JournalFailureModel
+/**
+ * Model JournalCheckRun
+ * Books 2d: one run of the nightly journal check, for the dashboard badge.
+ */
+export type JournalCheckRun = Prisma.JournalCheckRunModel
+/**
  * Model ExchangeRate
  * 
  */

@@ -97,6 +97,9 @@ model BankAccount {
   updatedAt DateTime @updatedAt
 
   @@index([status])
+
+  // ledger (see ledger.prisma) — line tag
+  journalLines JournalLine[]
 }
 
 enum AccountTxnType {
@@ -344,6 +347,12 @@ model CreditEntry {
   reversalOf   CreditEntry? @relation("CreditReversal", fields: [reversalOfId], references: [id], onDelete: SetNull)
   reversedBy   CreditEntry? @relation("CreditReversal")
 
+  // Books 2d: when undoing an entry crosses to the other side of the balance
+  // it writes two rows; the second (no reversalOfId) points at the first.
+  pairedWithId String?      @unique
+  pairedWith   CreditEntry? @relation("CreditCrossedPair", fields: [pairedWithId], references: [id], onDelete: SetNull)
+  pairedBy     CreditEntry? @relation("CreditCrossedPair")
+
   // loose link to the originating domain doc (Loan / future Invoice)
   sourceType String? // "LOAN" | "EXPENSE" | "INVOICE" | "MANUAL"
   sourceId   String?
@@ -401,8 +410,9 @@ model PartySettlement {
   // currency (the Phase 3.5 contract for amountDeltaBase), while the amounts
   // themselves come from the rate the parties negotiated. When those two rates
   // disagree the legs don't balance in base, and this is that difference.
-  // Always 0 for a same-currency settlement. Surfaced in reporting; never
-  // posted as a journal entry.
+  // Always 0 for a same-currency settlement. Surfaced in reporting;
+  // the books post their own USD gap to realised FX (lib/ledger/rules/parties.ts)
+  // once the rules are switched on in Phase 2d.
   fxDifferenceBase Decimal @default(0) @db.Decimal(16, 2)
 
   // Measured in USD (lib/measure.ts): the table USD rate at `valueDate`, and the
@@ -517,6 +527,8 @@ model Employee {
   advances   SalaryAdvance[]
   repayments AdvanceRepayment[]
   payslips   Payslip[]
+
+  journalLines JournalLine[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

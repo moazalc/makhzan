@@ -91,9 +91,8 @@ const KIND_ORDER: Record<CostEvent["kind"], number> = {
   movement: 3,
 };
 
-/** Replays ONE product's events (any input order) into its USD costs. */
-export function replayCostUsd(events: CostEvent[]): CostReplay {
-  const sorted = events
+function sortEvents(events: CostEvent[]): CostEvent[] {
+  return events
     .map((e, i) => ({ e, i }))
     .sort(
       (a, b) =>
@@ -102,6 +101,55 @@ export function replayCostUsd(events: CostEvent[]): CostReplay {
         a.i - b.i,
     )
     .map((x) => x.e);
+}
+
+/**
+ * The USD average each of ONE product's movements happened at (books 2d): the
+ * running average just before it, or, where the product had no average yet,
+ * the first one it reaches later. That is the figure its later sales were
+ * costed at, so stock that came in with no cost is valued to match them.
+ */
+export function avgUsdBefore(events: CostEvent[]): Map<string, D | null> {
+  const out = new Map<string, D | null>();
+  const pending: string[] = [];
+  let onHand: D = ZERO;
+  let avg: D | null = null;
+  const settle = () => {
+    if (avg === null) return;
+    for (const id of pending.splice(0)) out.set(id, avg);
+  };
+  const mark = (ids: string[]) => {
+    for (const id of ids) {
+      if (avg === null) pending.push(id);
+      out.set(id, avg);
+    }
+  };
+  for (const e of sortEvents(events)) {
+    switch (e.kind) {
+      case "hand":
+        avg = e.costUsd;
+        settle();
+        break;
+      case "receipt":
+        mark(e.movementIds);
+        avg = nextAverageUsd(onHand, avg, e.qty, e.unitUsd);
+        onHand = onHand.plus(e.qty);
+        settle();
+        break;
+      case "validation":
+        break;
+      case "movement":
+        mark(e.movementIds);
+        onHand = onHand.plus(e.qty);
+        break;
+    }
+  }
+  return out;
+}
+
+/** Replays ONE product's events (any input order) into its USD costs. */
+export function replayCostUsd(events: CostEvent[]): CostReplay {
+  const sorted = sortEvents(events);
 
   const out: CostReplay = {
     costPriceUsd: null,

@@ -132,6 +132,12 @@ const ar: Dictionary = {
   },
   dashboard: {
     title: "لوحة التحكم",
+    books: {
+      passed: "فحص الدفاتر: سليم",
+      problem: "فحص الدفاتر: مشكلة واحدة",
+      problems: "فحص الدفاتر: {n} مشاكل",
+      never: "فحص الدفاتر: لم يُشغَّل بعد",
+    },
     welcome: "مرحبًا بك في مخزن.",
     newMenu: "جديد",
     newActions: {

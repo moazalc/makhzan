@@ -53,6 +53,12 @@ model User {
   @@map("user")
 
   savedReportViews SavedReportView[]
+
+  // ledger (see ledger.prisma) — additive. Restrict: a journal entry is a
+  // permanent record and keeps its author.
+  journalsCreated  JournalEntry[]     @relation("JournalCreatedBy")
+  journalsApproved JournalEntry[]     @relation("JournalApprovedBy")
+  periodsClosed    AccountingPeriod[] @relation("PeriodClosedBy")
 }
 
 model Session {

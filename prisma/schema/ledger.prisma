@@ -1,0 +1,144 @@
+// ---------------------------------------------------------------------------
+// The journal (books Phase 2a). An empty double-entry ledger underneath the
+// app: nothing posts to it yet. Balance, immutability and closed periods are
+// enforced by Postgres triggers (see the `journal` migration), not by the
+// service layer, so no code path can break them.
+// ---------------------------------------------------------------------------
+
+enum LedgerAccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+enum JournalKind {
+  AUTO
+  MANUAL
+  REVERSAL
+  REVALUATION
+  OPENING
+}
+
+enum JournalStatus {
+  POSTED
+  PENDING_APPROVAL
+  REJECTED
+}
+
+model LedgerAccount {
+  id        String            @id @default(cuid())
+  code      String            @unique
+  name      String
+  nameEn    String?
+  type      LedgerAccountType
+  systemKey String            @unique
+  isControl Boolean           @default(false)
+  currency  Currency?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  lines JournalLine[]
+}
+
+model JournalEntry {
+  id         String        @id @default(cuid())
+  number     String        @unique
+  date       DateTime
+  /// "YYYY-MM" in the business timezone; the period trigger checks it.
+  period     String
+  sourceType String?
+  sourceId   String?
+  kind       JournalKind
+  status     JournalStatus @default(POSTED)
+  reason     String?
+  /// How many lines this entry has. The balance trigger checks the real count
+  /// against it at commit, so lines cannot be appended to a posted entry later.
+  lineCount  Int
+
+  reversesId String?       @unique
+  reverses   JournalEntry? @relation("JournalReversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy JournalEntry? @relation("JournalReversal")
+
+  createdById  String?
+  createdBy    User?    @relation("JournalCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedById String?
+  approvedBy   User?    @relation("JournalApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  createdAt    DateTime @default(now())
+
+  lines JournalLine[]
+
+  @@index([sourceType, sourceId])
+  @@index([date])
+  @@index([period])
+}
+
+model JournalLine {
+  id        String        @id @default(cuid())
+  entryId   String
+  entry     JournalEntry  @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  accountId String
+  account   LedgerAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  debitUsd  Decimal  @default(0) @db.Decimal(16, 2)
+  creditUsd Decimal  @default(0) @db.Decimal(16, 2)
+  amount    Decimal  @db.Decimal(16, 2)
+  currency  Currency
+  rate      Decimal  @db.Decimal(18, 6)
+
+  counterpartyId String?
+  counterparty   ThirdParty?  @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
+  productId      String?
+  product        Product?     @relation(fields: [productId], references: [id], onDelete: Restrict)
+  warehouseId    String?
+  warehouse      Warehouse?   @relation(fields: [warehouseId], references: [id], onDelete: Restrict)
+  bankAccountId  String?
+  bankAccount    BankAccount? @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+  employeeId     String?
+  employee       Employee?    @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([accountId])
+  @@index([entryId])
+}
+
+model AccountingPeriod {
+  /// "YYYY-MM"
+  period     String    @id
+  closedAt   DateTime?
+  closedById String?
+  closedBy   User?     @relation("PeriodClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+/// Books 2d: a source whose journal post failed in shadow mode. A later
+/// successful post or reverse of the same source resolves it.
+model JournalFailure {
+  id           String    @id @default(cuid())
+  sourceType   String
+  sourceId     String
+  /// POST | REVERSE | REPOST
+  action       String
+  code         String
+  message      String
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  /// The entry whose post resolved it.
+  resolvedById String?
+
+  @@index([sourceType, sourceId])
+  @@index([resolvedAt])
+}
+
+/// Books 2d: one run of the nightly journal check, for the dashboard badge.
+model JournalCheckRun {
+  id           String   @id @default(cuid())
+  ranAt        DateTime @default(now())
+  ok           Boolean
+  failureCount Int
+  /// { [checkKey]: failingRows }
+  summary      Json
+
+  @@index([ranAt])
+}

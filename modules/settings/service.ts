@@ -6,7 +6,8 @@ import { command } from "@/lib/command";
 import { enforce } from "@/lib/rbac/enforce";
 import {
   SEQUENCES,
-  SEQUENCE_KEYS,
+  USER_SEQUENCE_KEYS,
+  isInternalSequence,
   backfillValue,
   fiscalYear,
   periodKeyFor,
@@ -249,7 +250,7 @@ export async function listSequences(): Promise<SequenceListRow[]> {
   const byKey = new Map(stored.map((row) => [row.key, row]));
 
   return Promise.all(
-    SEQUENCE_KEYS.map(async (key) => {
+    USER_SEQUENCE_KEYS.map(async (key) => {
       const def = SEQUENCES[key];
       const row = byKey.get(key);
       const shape = {
@@ -287,6 +288,7 @@ const updateSequenceCmd = command({
   permission: "settings:manage",
   audit: { action: "sequence.update", entityType: "DocumentSequence" },
   async handler(ctx, { key, input }: { key: SequenceKey; input: SequenceInput }) {
+    if (isInternalSequence(key)) throw new Error(`The ${key} series is internal and cannot be edited`);
     const def = SEQUENCES[key];
     const before = await ctx.tx.documentSequence.findUnique({ where: { key } });
 

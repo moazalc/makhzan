@@ -1,4 +1,5 @@
 import "server-only";
+import { postSource } from "@/lib/ledger/shadow";
 import {
   Prisma,
   type StockAdjustReason,
@@ -798,7 +799,7 @@ export async function receiveStock(input: ReceiveStockInput) {
       unitCost == null
         ? null
         : handCostUsd(unitCost, (await rateRowOn(MEASURE_CURRENCY, new Date(), tx))?.rate ?? null);
-    return applyMovement(tx, {
+    const movement = await applyMovement(tx, {
       productId: input.productId,
       warehouseId: input.warehouseId,
       type: input.initial ? "INITIAL" : "PURCHASE_IN",
@@ -809,6 +810,8 @@ export async function receiveStock(input: ReceiveStockInput) {
       reason: input.reason ?? null,
       userId: user?.id ?? null,
     });
+    await postSource(tx, "STOCK_MOVEMENT", movement.id, { createdById: user?.id ?? null });
+    return movement;
   });
 }
 
@@ -825,18 +828,27 @@ export async function adjustStock(input: AdjustStockInput) {
   const user = await getCurrentUser();
   const amount = new Prisma.Decimal(input.quantity);
   const qtyDelta = input.direction === "DECREASE" ? amount.negated() : amount;
-  return prisma.$transaction((tx) =>
-    applyMovement(tx, {
+  return prisma.$transaction(async (tx) => {
+    // The books value a correction at the product's cost; applyMovement only
+    // stores it, it never moves costPriceUsd.
+    const product = await tx.product.findUnique({
+      where: { id: input.productId },
+      select: { costPriceUsd: true },
+    });
+    const movement = await applyMovement(tx, {
       productId: input.productId,
       warehouseId: input.warehouseId,
       type: "ADJUSTMENT",
       qtyDelta,
+      unitCostUsd: product?.costPriceUsd ?? null,
       sourceType: "MANUAL",
       reasonCode: input.reasonCode,
       reason: input.reason,
       userId: user?.id ?? null,
-    }),
-  );
+    });
+    await postSource(tx, "STOCK_MOVEMENT", movement.id, { createdById: user?.id ?? null });
+    return movement;
+  });
 }
 
 // Move one-or-more products from one warehouse to another. Writes the transfer

@@ -199,6 +199,37 @@ export const LandedCostStatus = {
 export type LandedCostStatus = (typeof LandedCostStatus)[keyof typeof LandedCostStatus]
 
 
+export const LedgerAccountType = {
+  ASSET: 'ASSET',
+  LIABILITY: 'LIABILITY',
+  EQUITY: 'EQUITY',
+  INCOME: 'INCOME',
+  EXPENSE: 'EXPENSE'
+} as const
+
+export type LedgerAccountType = (typeof LedgerAccountType)[keyof typeof LedgerAccountType]
+
+
+export const JournalKind = {
+  AUTO: 'AUTO',
+  MANUAL: 'MANUAL',
+  REVERSAL: 'REVERSAL',
+  REVALUATION: 'REVALUATION',
+  OPENING: 'OPENING'
+} as const
+
+export type JournalKind = (typeof JournalKind)[keyof typeof JournalKind]
+
+
+export const JournalStatus = {
+  POSTED: 'POSTED',
+  PENDING_APPROVAL: 'PENDING_APPROVAL',
+  REJECTED: 'REJECTED'
+} as const
+
+export type JournalStatus = (typeof JournalStatus)[keyof typeof JournalStatus]
+
+
 export const Currency = {
   LYD: 'LYD',
   USD: 'USD',
@@ -355,6 +386,15 @@ export const StatementLayout = {
 } as const
 
 export type StatementLayout = (typeof StatementLayout)[keyof typeof StatementLayout]
+
+
+export const JournalMode = {
+  OFF: 'OFF',
+  SHADOW: 'SHADOW',
+  LIVE: 'LIVE'
+} as const
+
+export type JournalMode = (typeof JournalMode)[keyof typeof JournalMode]
 
 
 export const ThirdPartyKind = {

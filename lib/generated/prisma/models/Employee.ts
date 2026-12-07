@@ -280,6 +280,7 @@ export type EmployeeWhereInput = {
   advances?: Prisma.SalaryAdvanceListRelationFilter
   repayments?: Prisma.AdvanceRepaymentListRelationFilter
   payslips?: Prisma.PayslipListRelationFilter
+  journalLines?: Prisma.JournalLineListRelationFilter
 }
 
 export type EmployeeOrderByWithRelationInput = {
@@ -299,6 +300,7 @@ export type EmployeeOrderByWithRelationInput = {
   advances?: Prisma.SalaryAdvanceOrderByRelationAggregateInput
   repayments?: Prisma.AdvanceRepaymentOrderByRelationAggregateInput
   payslips?: Prisma.PayslipOrderByRelationAggregateInput
+  journalLines?: Prisma.JournalLineOrderByRelationAggregateInput
 }
 
 export type EmployeeWhereUniqueInput = Prisma.AtLeast<{
@@ -321,6 +323,7 @@ export type EmployeeWhereUniqueInput = Prisma.AtLeast<{
   advances?: Prisma.SalaryAdvanceListRelationFilter
   repayments?: Prisma.AdvanceRepaymentListRelationFilter
   payslips?: Prisma.PayslipListRelationFilter
+  journalLines?: Prisma.JournalLineListRelationFilter
 }, "id" | "ref" | "userId">
 
 export type EmployeeOrderByWithAggregationInput = {
@@ -377,6 +380,7 @@ export type EmployeeCreateInput = {
   advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutEmployeeInput
   repayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutEmployeeInput
   payslips?: Prisma.PayslipCreateNestedManyWithoutEmployeeInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutEmployeeInput
 }
 
 export type EmployeeUncheckedCreateInput = {
@@ -395,6 +399,7 @@ export type EmployeeUncheckedCreateInput = {
   advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutEmployeeInput
   repayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutEmployeeInput
   payslips?: Prisma.PayslipUncheckedCreateNestedManyWithoutEmployeeInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutEmployeeInput
 }
 
 export type EmployeeUpdateInput = {
@@ -413,6 +418,7 @@ export type EmployeeUpdateInput = {
   advances?: Prisma.SalaryAdvanceUpdateManyWithoutEmployeeNestedInput
   repayments?: Prisma.AdvanceRepaymentUpdateManyWithoutEmployeeNestedInput
   payslips?: Prisma.PayslipUpdateManyWithoutEmployeeNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutEmployeeNestedInput
 }
 
 export type EmployeeUncheckedUpdateInput = {
@@ -431,6 +437,7 @@ export type EmployeeUncheckedUpdateInput = {
   advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutEmployeeNestedInput
   repayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutEmployeeNestedInput
   payslips?: Prisma.PayslipUncheckedUpdateManyWithoutEmployeeNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutEmployeeNestedInput
 }
 
 export type EmployeeCreateManyInput = {
@@ -620,6 +627,22 @@ export type EmployeeUpdateOneRequiredWithoutPayslipsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.EmployeeUpdateToOneWithWhereWithoutPayslipsInput, Prisma.EmployeeUpdateWithoutPayslipsInput>, Prisma.EmployeeUncheckedUpdateWithoutPayslipsInput>
 }
 
+export type EmployeeCreateNestedOneWithoutJournalLinesInput = {
+  create?: Prisma.XOR<Prisma.EmployeeCreateWithoutJournalLinesInput, Prisma.EmployeeUncheckedCreateWithoutJournalLinesInput>
+  connectOrCreate?: Prisma.EmployeeCreateOrConnectWithoutJournalLinesInput
+  connect?: Prisma.EmployeeWhereUniqueInput
+}
+
+export type EmployeeUpdateOneWithoutJournalLinesNestedInput = {
+  create?: Prisma.XOR<Prisma.EmployeeCreateWithoutJournalLinesInput, Prisma.EmployeeUncheckedCreateWithoutJournalLinesInput>
+  connectOrCreate?: Prisma.EmployeeCreateOrConnectWithoutJournalLinesInput
+  upsert?: Prisma.EmployeeUpsertWithoutJournalLinesInput
+  disconnect?: Prisma.EmployeeWhereInput | boolean
+  delete?: Prisma.EmployeeWhereInput | boolean
+  connect?: Prisma.EmployeeWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.EmployeeUpdateToOneWithWhereWithoutJournalLinesInput, Prisma.EmployeeUpdateWithoutJournalLinesInput>, Prisma.EmployeeUncheckedUpdateWithoutJournalLinesInput>
+}
+
 export type EmployeeCreateWithoutUserInput = {
   id?: string
   ref: string
@@ -635,6 +658,7 @@ export type EmployeeCreateWithoutUserInput = {
   advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutEmployeeInput
   repayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutEmployeeInput
   payslips?: Prisma.PayslipCreateNestedManyWithoutEmployeeInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutEmployeeInput
 }
 
 export type EmployeeUncheckedCreateWithoutUserInput = {
@@ -652,6 +676,7 @@ export type EmployeeUncheckedCreateWithoutUserInput = {
   advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutEmployeeInput
   repayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutEmployeeInput
   payslips?: Prisma.PayslipUncheckedCreateNestedManyWithoutEmployeeInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutEmployeeInput
 }
 
 export type EmployeeCreateOrConnectWithoutUserInput = {
@@ -685,6 +710,7 @@ export type EmployeeUpdateWithoutUserInput = {
   advances?: Prisma.SalaryAdvanceUpdateManyWithoutEmployeeNestedInput
   repayments?: Prisma.AdvanceRepaymentUpdateManyWithoutEmployeeNestedInput
   payslips?: Prisma.PayslipUpdateManyWithoutEmployeeNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutEmployeeNestedInput
 }
 
 export type EmployeeUncheckedUpdateWithoutUserInput = {
@@ -702,6 +728,7 @@ export type EmployeeUncheckedUpdateWithoutUserInput = {
   advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutEmployeeNestedInput
   repayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutEmployeeNestedInput
   payslips?: Prisma.PayslipUncheckedUpdateManyWithoutEmployeeNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutEmployeeNestedInput
 }
 
 export type EmployeeCreateWithoutAdvancesInput = {
@@ -719,6 +746,7 @@ export type EmployeeCreateWithoutAdvancesInput = {
   user?: Prisma.UserCreateNestedOneWithoutEmployeeInput
   repayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutEmployeeInput
   payslips?: Prisma.PayslipCreateNestedManyWithoutEmployeeInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutEmployeeInput
 }
 
 export type EmployeeUncheckedCreateWithoutAdvancesInput = {
@@ -736,6 +764,7 @@ export type EmployeeUncheckedCreateWithoutAdvancesInput = {
   updatedAt?: Date | string
   repayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutEmployeeInput
   payslips?: Prisma.PayslipUncheckedCreateNestedManyWithoutEmployeeInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutEmployeeInput
 }
 
 export type EmployeeCreateOrConnectWithoutAdvancesInput = {
@@ -769,6 +798,7 @@ export type EmployeeUpdateWithoutAdvancesInput = {
   user?: Prisma.UserUpdateOneWithoutEmployeeNestedInput
   repayments?: Prisma.AdvanceRepaymentUpdateManyWithoutEmployeeNestedInput
   payslips?: Prisma.PayslipUpdateManyWithoutEmployeeNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutEmployeeNestedInput
 }
 
 export type EmployeeUncheckedUpdateWithoutAdvancesInput = {
@@ -786,6 +816,7 @@ export type EmployeeUncheckedUpdateWithoutAdvancesInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   repayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutEmployeeNestedInput
   payslips?: Prisma.PayslipUncheckedUpdateManyWithoutEmployeeNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutEmployeeNestedInput
 }
 
 export type EmployeeCreateWithoutRepaymentsInput = {
@@ -803,6 +834,7 @@ export type EmployeeCreateWithoutRepaymentsInput = {
   user?: Prisma.UserCreateNestedOneWithoutEmployeeInput
   advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutEmployeeInput
   payslips?: Prisma.PayslipCreateNestedManyWithoutEmployeeInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutEmployeeInput
 }
 
 export type EmployeeUncheckedCreateWithoutRepaymentsInput = {
@@ -820,6 +852,7 @@ export type EmployeeUncheckedCreateWithoutRepaymentsInput = {
   updatedAt?: Date | string
   advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutEmployeeInput
   payslips?: Prisma.PayslipUncheckedCreateNestedManyWithoutEmployeeInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutEmployeeInput
 }
 
 export type EmployeeCreateOrConnectWithoutRepaymentsInput = {
@@ -853,6 +886,7 @@ export type EmployeeUpdateWithoutRepaymentsInput = {
   user?: Prisma.UserUpdateOneWithoutEmployeeNestedInput
   advances?: Prisma.SalaryAdvanceUpdateManyWithoutEmployeeNestedInput
   payslips?: Prisma.PayslipUpdateManyWithoutEmployeeNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutEmployeeNestedInput
 }
 
 export type EmployeeUncheckedUpdateWithoutRepaymentsInput = {
@@ -870,6 +904,7 @@ export type EmployeeUncheckedUpdateWithoutRepaymentsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutEmployeeNestedInput
   payslips?: Prisma.PayslipUncheckedUpdateManyWithoutEmployeeNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutEmployeeNestedInput
 }
 
 export type EmployeeCreateWithoutPayslipsInput = {
@@ -887,6 +922,7 @@ export type EmployeeCreateWithoutPayslipsInput = {
   user?: Prisma.UserCreateNestedOneWithoutEmployeeInput
   advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutEmployeeInput
   repayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutEmployeeInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutEmployeeInput
 }
 
 export type EmployeeUncheckedCreateWithoutPayslipsInput = {
@@ -904,6 +940,7 @@ export type EmployeeUncheckedCreateWithoutPayslipsInput = {
   updatedAt?: Date | string
   advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutEmployeeInput
   repayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutEmployeeInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutEmployeeInput
 }
 
 export type EmployeeCreateOrConnectWithoutPayslipsInput = {
@@ -937,6 +974,7 @@ export type EmployeeUpdateWithoutPayslipsInput = {
   user?: Prisma.UserUpdateOneWithoutEmployeeNestedInput
   advances?: Prisma.SalaryAdvanceUpdateManyWithoutEmployeeNestedInput
   repayments?: Prisma.AdvanceRepaymentUpdateManyWithoutEmployeeNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutEmployeeNestedInput
 }
 
 export type EmployeeUncheckedUpdateWithoutPayslipsInput = {
@@ -954,6 +992,95 @@ export type EmployeeUncheckedUpdateWithoutPayslipsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutEmployeeNestedInput
   repayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutEmployeeNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutEmployeeNestedInput
+}
+
+export type EmployeeCreateWithoutJournalLinesInput = {
+  id?: string
+  ref: string
+  name: string
+  nameEn?: string | null
+  baseSalary: runtime.Decimal | runtime.DecimalJsLike | number | string
+  currency?: $Enums.Currency
+  advanceOutstanding?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.EmployeeStatus
+  note?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  user?: Prisma.UserCreateNestedOneWithoutEmployeeInput
+  advances?: Prisma.SalaryAdvanceCreateNestedManyWithoutEmployeeInput
+  repayments?: Prisma.AdvanceRepaymentCreateNestedManyWithoutEmployeeInput
+  payslips?: Prisma.PayslipCreateNestedManyWithoutEmployeeInput
+}
+
+export type EmployeeUncheckedCreateWithoutJournalLinesInput = {
+  id?: string
+  ref: string
+  name: string
+  nameEn?: string | null
+  userId?: string | null
+  baseSalary: runtime.Decimal | runtime.DecimalJsLike | number | string
+  currency?: $Enums.Currency
+  advanceOutstanding?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: $Enums.EmployeeStatus
+  note?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  advances?: Prisma.SalaryAdvanceUncheckedCreateNestedManyWithoutEmployeeInput
+  repayments?: Prisma.AdvanceRepaymentUncheckedCreateNestedManyWithoutEmployeeInput
+  payslips?: Prisma.PayslipUncheckedCreateNestedManyWithoutEmployeeInput
+}
+
+export type EmployeeCreateOrConnectWithoutJournalLinesInput = {
+  where: Prisma.EmployeeWhereUniqueInput
+  create: Prisma.XOR<Prisma.EmployeeCreateWithoutJournalLinesInput, Prisma.EmployeeUncheckedCreateWithoutJournalLinesInput>
+}
+
+export type EmployeeUpsertWithoutJournalLinesInput = {
+  update: Prisma.XOR<Prisma.EmployeeUpdateWithoutJournalLinesInput, Prisma.EmployeeUncheckedUpdateWithoutJournalLinesInput>
+  create: Prisma.XOR<Prisma.EmployeeCreateWithoutJournalLinesInput, Prisma.EmployeeUncheckedCreateWithoutJournalLinesInput>
+  where?: Prisma.EmployeeWhereInput
+}
+
+export type EmployeeUpdateToOneWithWhereWithoutJournalLinesInput = {
+  where?: Prisma.EmployeeWhereInput
+  data: Prisma.XOR<Prisma.EmployeeUpdateWithoutJournalLinesInput, Prisma.EmployeeUncheckedUpdateWithoutJournalLinesInput>
+}
+
+export type EmployeeUpdateWithoutJournalLinesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  baseSalary?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  advanceOutstanding?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  user?: Prisma.UserUpdateOneWithoutEmployeeNestedInput
+  advances?: Prisma.SalaryAdvanceUpdateManyWithoutEmployeeNestedInput
+  repayments?: Prisma.AdvanceRepaymentUpdateManyWithoutEmployeeNestedInput
+  payslips?: Prisma.PayslipUpdateManyWithoutEmployeeNestedInput
+}
+
+export type EmployeeUncheckedUpdateWithoutJournalLinesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  baseSalary?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+  advanceOutstanding?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  status?: Prisma.EnumEmployeeStatusFieldUpdateOperationsInput | $Enums.EmployeeStatus
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  advances?: Prisma.SalaryAdvanceUncheckedUpdateManyWithoutEmployeeNestedInput
+  repayments?: Prisma.AdvanceRepaymentUncheckedUpdateManyWithoutEmployeeNestedInput
+  payslips?: Prisma.PayslipUncheckedUpdateManyWithoutEmployeeNestedInput
 }
 
 
@@ -965,12 +1092,14 @@ export type EmployeeCountOutputType = {
   advances: number
   repayments: number
   payslips: number
+  journalLines: number
 }
 
 export type EmployeeCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   advances?: boolean | EmployeeCountOutputTypeCountAdvancesArgs
   repayments?: boolean | EmployeeCountOutputTypeCountRepaymentsArgs
   payslips?: boolean | EmployeeCountOutputTypeCountPayslipsArgs
+  journalLines?: boolean | EmployeeCountOutputTypeCountJournalLinesArgs
 }
 
 /**
@@ -1004,6 +1133,13 @@ export type EmployeeCountOutputTypeCountPayslipsArgs<ExtArgs extends runtime.Typ
   where?: Prisma.PayslipWhereInput
 }
 
+/**
+ * EmployeeCountOutputType without action
+ */
+export type EmployeeCountOutputTypeCountJournalLinesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.JournalLineWhereInput
+}
+
 
 export type EmployeeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1022,6 +1158,7 @@ export type EmployeeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   advances?: boolean | Prisma.Employee$advancesArgs<ExtArgs>
   repayments?: boolean | Prisma.Employee$repaymentsArgs<ExtArgs>
   payslips?: boolean | Prisma.Employee$payslipsArgs<ExtArgs>
+  journalLines?: boolean | Prisma.Employee$journalLinesArgs<ExtArgs>
   _count?: boolean | Prisma.EmployeeCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["employee"]>
 
@@ -1078,6 +1215,7 @@ export type EmployeeInclude<ExtArgs extends runtime.Types.Extensions.InternalArg
   advances?: boolean | Prisma.Employee$advancesArgs<ExtArgs>
   repayments?: boolean | Prisma.Employee$repaymentsArgs<ExtArgs>
   payslips?: boolean | Prisma.Employee$payslipsArgs<ExtArgs>
+  journalLines?: boolean | Prisma.Employee$journalLinesArgs<ExtArgs>
   _count?: boolean | Prisma.EmployeeCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type EmployeeIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1094,6 +1232,7 @@ export type $EmployeePayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     advances: Prisma.$SalaryAdvancePayload<ExtArgs>[]
     repayments: Prisma.$AdvanceRepaymentPayload<ExtArgs>[]
     payslips: Prisma.$PayslipPayload<ExtArgs>[]
+    journalLines: Prisma.$JournalLinePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1506,6 +1645,7 @@ export interface Prisma__EmployeeClient<T, Null = never, ExtArgs extends runtime
   advances<T extends Prisma.Employee$advancesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$advancesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SalaryAdvancePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   repayments<T extends Prisma.Employee$repaymentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$repaymentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AdvanceRepaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   payslips<T extends Prisma.Employee$payslipsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$payslipsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PayslipPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  journalLines<T extends Prisma.Employee$journalLinesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Employee$journalLinesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$JournalLinePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2036,6 +2176,30 @@ export type Employee$payslipsArgs<ExtArgs extends runtime.Types.Extensions.Inter
   take?: number
   skip?: number
   distinct?: Prisma.PayslipScalarFieldEnum | Prisma.PayslipScalarFieldEnum[]
+}
+
+/**
+ * Employee.journalLines
+ */
+export type Employee$journalLinesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the JournalLine
+   */
+  select?: Prisma.JournalLineSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the JournalLine
+   */
+  omit?: Prisma.JournalLineOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.JournalLineInclude<ExtArgs> | null
+  where?: Prisma.JournalLineWhereInput
+  orderBy?: Prisma.JournalLineOrderByWithRelationInput | Prisma.JournalLineOrderByWithRelationInput[]
+  cursor?: Prisma.JournalLineWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.JournalLineScalarFieldEnum | Prisma.JournalLineScalarFieldEnum[]
 }
 
 /**

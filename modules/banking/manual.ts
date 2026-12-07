@@ -1,4 +1,5 @@
 import "server-only";
+import { postSource } from "@/lib/ledger/shadow";
 import {
   Prisma,
   type CreditDirection,
@@ -337,6 +338,7 @@ export async function postManualTransaction(input: ManualTxnInput) {
       });
     }
 
+    await postSource(tx, "MANUAL_CASH", cashTxn.id, { createdById: userId });
     return cashTxn;
   });
 }
@@ -394,7 +396,7 @@ export async function postPartyOpeningBalance(input: PartyOpeningInput) {
       throw new BankError("OPENING_TOO_LATE");
     }
 
-    return postCreditEntry(tx, {
+    const entry = await postCreditEntry(tx, {
       ...scope,
       type: "OPENING",
       // Positive: an opening position states a magnitude owed, and which way it
@@ -405,6 +407,8 @@ export async function postPartyOpeningBalance(input: PartyOpeningInput) {
       description: input.note ?? "Opening balance",
       userId: user?.id ?? null,
     });
+    await postSource(tx, "PARTY_ENTRY", entry.id, { createdById: user?.id ?? null });
+    return entry;
   });
 }
 
@@ -470,7 +474,7 @@ export async function postPartyAdjustment(input: PartyAdjustmentInput) {
     });
     if (!party) throw new BankError("PARTY_NOT_FOUND");
 
-    return postCreditEntry(tx, {
+    const entry = await postCreditEntry(tx, {
       ...scope,
       type: "ADJUSTMENT",
       amountDelta: input.sign === "down" ? magnitude.negated() : magnitude,
@@ -484,6 +488,8 @@ export async function postPartyAdjustment(input: PartyAdjustmentInput) {
       // is a receipt-shaped claim with the cash left out; it should be entered
       // as a receipt, where the cash leg is what justifies the position.
     });
+    await postSource(tx, "PARTY_ENTRY", entry.id, { createdById: user?.id ?? null });
+    return entry;
   });
 }
 
@@ -621,6 +627,8 @@ export async function reverseManualTransaction(txnId: string, input: ReversalInp
       });
     }
 
+    // 2c Decision 10: the rule runs on the reversal's own rows, at the original's rates.
+    await postSource(tx, "MANUAL_CASH", reversal.id, { createdById: userId });
     return reversal;
   });
 }
@@ -661,8 +669,8 @@ export async function reverseCreditEntry(entryId: string, input: ReversalInput) 
   const valueDate = reversalDate(input, original.valueDate);
   const user = await getCurrentUser();
 
-  return prisma.$transaction((tx) =>
-    postCreditEntry(tx, {
+  return prisma.$transaction(async (tx) => {
+    const written = await postCreditEntry(tx, {
       counterpartyId: original.counterpartyId,
       currency: original.currency,
       direction: original.direction,
@@ -675,6 +683,10 @@ export async function reverseCreditEntry(entryId: string, input: ReversalInput) 
       // See the note on the paired reversal above: a credit reversal crosses.
       overflow: "CROSS",
       reversalOfId: original.id,
-    }),
-  );
+    });
+    // The row carrying reversalOfId is the source; a crossing's other row rides with it.
+    const linked = await tx.creditEntry.findUniqueOrThrow({ where: { reversalOfId: original.id }, select: { id: true } });
+    await postSource(tx, "PARTY_ENTRY", linked.id, { createdById: user?.id ?? null });
+    return written;
+  });
 }

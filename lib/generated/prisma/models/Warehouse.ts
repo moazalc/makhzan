@@ -258,6 +258,7 @@ export type WarehouseWhereInput = {
   movements?: Prisma.StockMovementListRelationFilter
   transfersFrom?: Prisma.StockTransferListRelationFilter
   transfersTo?: Prisma.StockTransferListRelationFilter
+  journalLines?: Prisma.JournalLineListRelationFilter
 }
 
 export type WarehouseOrderByWithRelationInput = {
@@ -279,6 +280,7 @@ export type WarehouseOrderByWithRelationInput = {
   movements?: Prisma.StockMovementOrderByRelationAggregateInput
   transfersFrom?: Prisma.StockTransferOrderByRelationAggregateInput
   transfersTo?: Prisma.StockTransferOrderByRelationAggregateInput
+  journalLines?: Prisma.JournalLineOrderByRelationAggregateInput
 }
 
 export type WarehouseWhereUniqueInput = Prisma.AtLeast<{
@@ -303,6 +305,7 @@ export type WarehouseWhereUniqueInput = Prisma.AtLeast<{
   movements?: Prisma.StockMovementListRelationFilter
   transfersFrom?: Prisma.StockTransferListRelationFilter
   transfersTo?: Prisma.StockTransferListRelationFilter
+  journalLines?: Prisma.JournalLineListRelationFilter
 }, "id" | "ref">
 
 export type WarehouseOrderByWithAggregationInput = {
@@ -364,6 +367,7 @@ export type WarehouseCreateInput = {
   movements?: Prisma.StockMovementCreateNestedManyWithoutWarehouseInput
   transfersFrom?: Prisma.StockTransferCreateNestedManyWithoutFromWarehouseInput
   transfersTo?: Prisma.StockTransferCreateNestedManyWithoutToWarehouseInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutWarehouseInput
 }
 
 export type WarehouseUncheckedCreateInput = {
@@ -385,6 +389,7 @@ export type WarehouseUncheckedCreateInput = {
   movements?: Prisma.StockMovementUncheckedCreateNestedManyWithoutWarehouseInput
   transfersFrom?: Prisma.StockTransferUncheckedCreateNestedManyWithoutFromWarehouseInput
   transfersTo?: Prisma.StockTransferUncheckedCreateNestedManyWithoutToWarehouseInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutWarehouseInput
 }
 
 export type WarehouseUpdateInput = {
@@ -406,6 +411,7 @@ export type WarehouseUpdateInput = {
   movements?: Prisma.StockMovementUpdateManyWithoutWarehouseNestedInput
   transfersFrom?: Prisma.StockTransferUpdateManyWithoutFromWarehouseNestedInput
   transfersTo?: Prisma.StockTransferUpdateManyWithoutToWarehouseNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutWarehouseNestedInput
 }
 
 export type WarehouseUncheckedUpdateInput = {
@@ -427,6 +433,7 @@ export type WarehouseUncheckedUpdateInput = {
   movements?: Prisma.StockMovementUncheckedUpdateManyWithoutWarehouseNestedInput
   transfersFrom?: Prisma.StockTransferUncheckedUpdateManyWithoutFromWarehouseNestedInput
   transfersTo?: Prisma.StockTransferUncheckedUpdateManyWithoutToWarehouseNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutWarehouseNestedInput
 }
 
 export type WarehouseCreateManyInput = {
@@ -478,6 +485,11 @@ export type WarehouseUncheckedUpdateManyInput = {
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type WarehouseNullableScalarRelationFilter = {
+  is?: Prisma.WarehouseWhereInput | null
+  isNot?: Prisma.WarehouseWhereInput | null
 }
 
 export type WarehouseCountOrderByAggregateInput = {
@@ -534,6 +546,22 @@ export type WarehouseMinOrderByAggregateInput = {
 export type WarehouseScalarRelationFilter = {
   is?: Prisma.WarehouseWhereInput
   isNot?: Prisma.WarehouseWhereInput
+}
+
+export type WarehouseCreateNestedOneWithoutJournalLinesInput = {
+  create?: Prisma.XOR<Prisma.WarehouseCreateWithoutJournalLinesInput, Prisma.WarehouseUncheckedCreateWithoutJournalLinesInput>
+  connectOrCreate?: Prisma.WarehouseCreateOrConnectWithoutJournalLinesInput
+  connect?: Prisma.WarehouseWhereUniqueInput
+}
+
+export type WarehouseUpdateOneWithoutJournalLinesNestedInput = {
+  create?: Prisma.XOR<Prisma.WarehouseCreateWithoutJournalLinesInput, Prisma.WarehouseUncheckedCreateWithoutJournalLinesInput>
+  connectOrCreate?: Prisma.WarehouseCreateOrConnectWithoutJournalLinesInput
+  upsert?: Prisma.WarehouseUpsertWithoutJournalLinesInput
+  disconnect?: Prisma.WarehouseWhereInput | boolean
+  delete?: Prisma.WarehouseWhereInput | boolean
+  connect?: Prisma.WarehouseWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.WarehouseUpdateToOneWithWhereWithoutJournalLinesInput, Prisma.WarehouseUpdateWithoutJournalLinesInput>, Prisma.WarehouseUncheckedUpdateWithoutJournalLinesInput>
 }
 
 export type EnumWarehouseStatusFieldUpdateOperationsInput = {
@@ -596,6 +624,106 @@ export type WarehouseUpdateOneRequiredWithoutTransfersToNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.WarehouseUpdateToOneWithWhereWithoutTransfersToInput, Prisma.WarehouseUpdateWithoutTransfersToInput>, Prisma.WarehouseUncheckedUpdateWithoutTransfersToInput>
 }
 
+export type WarehouseCreateWithoutJournalLinesInput = {
+  id?: string
+  ref: string
+  name: string
+  nameEn?: string | null
+  status?: $Enums.WarehouseStatus
+  isDefault?: boolean
+  addressLine1?: string | null
+  addressLine2?: string | null
+  city?: string | null
+  state?: string | null
+  country?: string | null
+  note?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  stockLevels?: Prisma.StockLevelCreateNestedManyWithoutWarehouseInput
+  movements?: Prisma.StockMovementCreateNestedManyWithoutWarehouseInput
+  transfersFrom?: Prisma.StockTransferCreateNestedManyWithoutFromWarehouseInput
+  transfersTo?: Prisma.StockTransferCreateNestedManyWithoutToWarehouseInput
+}
+
+export type WarehouseUncheckedCreateWithoutJournalLinesInput = {
+  id?: string
+  ref: string
+  name: string
+  nameEn?: string | null
+  status?: $Enums.WarehouseStatus
+  isDefault?: boolean
+  addressLine1?: string | null
+  addressLine2?: string | null
+  city?: string | null
+  state?: string | null
+  country?: string | null
+  note?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  stockLevels?: Prisma.StockLevelUncheckedCreateNestedManyWithoutWarehouseInput
+  movements?: Prisma.StockMovementUncheckedCreateNestedManyWithoutWarehouseInput
+  transfersFrom?: Prisma.StockTransferUncheckedCreateNestedManyWithoutFromWarehouseInput
+  transfersTo?: Prisma.StockTransferUncheckedCreateNestedManyWithoutToWarehouseInput
+}
+
+export type WarehouseCreateOrConnectWithoutJournalLinesInput = {
+  where: Prisma.WarehouseWhereUniqueInput
+  create: Prisma.XOR<Prisma.WarehouseCreateWithoutJournalLinesInput, Prisma.WarehouseUncheckedCreateWithoutJournalLinesInput>
+}
+
+export type WarehouseUpsertWithoutJournalLinesInput = {
+  update: Prisma.XOR<Prisma.WarehouseUpdateWithoutJournalLinesInput, Prisma.WarehouseUncheckedUpdateWithoutJournalLinesInput>
+  create: Prisma.XOR<Prisma.WarehouseCreateWithoutJournalLinesInput, Prisma.WarehouseUncheckedCreateWithoutJournalLinesInput>
+  where?: Prisma.WarehouseWhereInput
+}
+
+export type WarehouseUpdateToOneWithWhereWithoutJournalLinesInput = {
+  where?: Prisma.WarehouseWhereInput
+  data: Prisma.XOR<Prisma.WarehouseUpdateWithoutJournalLinesInput, Prisma.WarehouseUncheckedUpdateWithoutJournalLinesInput>
+}
+
+export type WarehouseUpdateWithoutJournalLinesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumWarehouseStatusFieldUpdateOperationsInput | $Enums.WarehouseStatus
+  isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  stockLevels?: Prisma.StockLevelUpdateManyWithoutWarehouseNestedInput
+  movements?: Prisma.StockMovementUpdateManyWithoutWarehouseNestedInput
+  transfersFrom?: Prisma.StockTransferUpdateManyWithoutFromWarehouseNestedInput
+  transfersTo?: Prisma.StockTransferUpdateManyWithoutToWarehouseNestedInput
+}
+
+export type WarehouseUncheckedUpdateWithoutJournalLinesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameEn?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumWarehouseStatusFieldUpdateOperationsInput | $Enums.WarehouseStatus
+  isDefault?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  addressLine1?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  addressLine2?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  city?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  state?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  country?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  stockLevels?: Prisma.StockLevelUncheckedUpdateManyWithoutWarehouseNestedInput
+  movements?: Prisma.StockMovementUncheckedUpdateManyWithoutWarehouseNestedInput
+  transfersFrom?: Prisma.StockTransferUncheckedUpdateManyWithoutFromWarehouseNestedInput
+  transfersTo?: Prisma.StockTransferUncheckedUpdateManyWithoutToWarehouseNestedInput
+}
+
 export type WarehouseCreateWithoutStockLevelsInput = {
   id?: string
   ref: string
@@ -614,6 +742,7 @@ export type WarehouseCreateWithoutStockLevelsInput = {
   movements?: Prisma.StockMovementCreateNestedManyWithoutWarehouseInput
   transfersFrom?: Prisma.StockTransferCreateNestedManyWithoutFromWarehouseInput
   transfersTo?: Prisma.StockTransferCreateNestedManyWithoutToWarehouseInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutWarehouseInput
 }
 
 export type WarehouseUncheckedCreateWithoutStockLevelsInput = {
@@ -634,6 +763,7 @@ export type WarehouseUncheckedCreateWithoutStockLevelsInput = {
   movements?: Prisma.StockMovementUncheckedCreateNestedManyWithoutWarehouseInput
   transfersFrom?: Prisma.StockTransferUncheckedCreateNestedManyWithoutFromWarehouseInput
   transfersTo?: Prisma.StockTransferUncheckedCreateNestedManyWithoutToWarehouseInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutWarehouseInput
 }
 
 export type WarehouseCreateOrConnectWithoutStockLevelsInput = {
@@ -670,6 +800,7 @@ export type WarehouseUpdateWithoutStockLevelsInput = {
   movements?: Prisma.StockMovementUpdateManyWithoutWarehouseNestedInput
   transfersFrom?: Prisma.StockTransferUpdateManyWithoutFromWarehouseNestedInput
   transfersTo?: Prisma.StockTransferUpdateManyWithoutToWarehouseNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutWarehouseNestedInput
 }
 
 export type WarehouseUncheckedUpdateWithoutStockLevelsInput = {
@@ -690,6 +821,7 @@ export type WarehouseUncheckedUpdateWithoutStockLevelsInput = {
   movements?: Prisma.StockMovementUncheckedUpdateManyWithoutWarehouseNestedInput
   transfersFrom?: Prisma.StockTransferUncheckedUpdateManyWithoutFromWarehouseNestedInput
   transfersTo?: Prisma.StockTransferUncheckedUpdateManyWithoutToWarehouseNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutWarehouseNestedInput
 }
 
 export type WarehouseCreateWithoutMovementsInput = {
@@ -710,6 +842,7 @@ export type WarehouseCreateWithoutMovementsInput = {
   stockLevels?: Prisma.StockLevelCreateNestedManyWithoutWarehouseInput
   transfersFrom?: Prisma.StockTransferCreateNestedManyWithoutFromWarehouseInput
   transfersTo?: Prisma.StockTransferCreateNestedManyWithoutToWarehouseInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutWarehouseInput
 }
 
 export type WarehouseUncheckedCreateWithoutMovementsInput = {
@@ -730,6 +863,7 @@ export type WarehouseUncheckedCreateWithoutMovementsInput = {
   stockLevels?: Prisma.StockLevelUncheckedCreateNestedManyWithoutWarehouseInput
   transfersFrom?: Prisma.StockTransferUncheckedCreateNestedManyWithoutFromWarehouseInput
   transfersTo?: Prisma.StockTransferUncheckedCreateNestedManyWithoutToWarehouseInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutWarehouseInput
 }
 
 export type WarehouseCreateOrConnectWithoutMovementsInput = {
@@ -766,6 +900,7 @@ export type WarehouseUpdateWithoutMovementsInput = {
   stockLevels?: Prisma.StockLevelUpdateManyWithoutWarehouseNestedInput
   transfersFrom?: Prisma.StockTransferUpdateManyWithoutFromWarehouseNestedInput
   transfersTo?: Prisma.StockTransferUpdateManyWithoutToWarehouseNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutWarehouseNestedInput
 }
 
 export type WarehouseUncheckedUpdateWithoutMovementsInput = {
@@ -786,6 +921,7 @@ export type WarehouseUncheckedUpdateWithoutMovementsInput = {
   stockLevels?: Prisma.StockLevelUncheckedUpdateManyWithoutWarehouseNestedInput
   transfersFrom?: Prisma.StockTransferUncheckedUpdateManyWithoutFromWarehouseNestedInput
   transfersTo?: Prisma.StockTransferUncheckedUpdateManyWithoutToWarehouseNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutWarehouseNestedInput
 }
 
 export type WarehouseCreateWithoutTransfersFromInput = {
@@ -806,6 +942,7 @@ export type WarehouseCreateWithoutTransfersFromInput = {
   stockLevels?: Prisma.StockLevelCreateNestedManyWithoutWarehouseInput
   movements?: Prisma.StockMovementCreateNestedManyWithoutWarehouseInput
   transfersTo?: Prisma.StockTransferCreateNestedManyWithoutToWarehouseInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutWarehouseInput
 }
 
 export type WarehouseUncheckedCreateWithoutTransfersFromInput = {
@@ -826,6 +963,7 @@ export type WarehouseUncheckedCreateWithoutTransfersFromInput = {
   stockLevels?: Prisma.StockLevelUncheckedCreateNestedManyWithoutWarehouseInput
   movements?: Prisma.StockMovementUncheckedCreateNestedManyWithoutWarehouseInput
   transfersTo?: Prisma.StockTransferUncheckedCreateNestedManyWithoutToWarehouseInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutWarehouseInput
 }
 
 export type WarehouseCreateOrConnectWithoutTransfersFromInput = {
@@ -851,6 +989,7 @@ export type WarehouseCreateWithoutTransfersToInput = {
   stockLevels?: Prisma.StockLevelCreateNestedManyWithoutWarehouseInput
   movements?: Prisma.StockMovementCreateNestedManyWithoutWarehouseInput
   transfersFrom?: Prisma.StockTransferCreateNestedManyWithoutFromWarehouseInput
+  journalLines?: Prisma.JournalLineCreateNestedManyWithoutWarehouseInput
 }
 
 export type WarehouseUncheckedCreateWithoutTransfersToInput = {
@@ -871,6 +1010,7 @@ export type WarehouseUncheckedCreateWithoutTransfersToInput = {
   stockLevels?: Prisma.StockLevelUncheckedCreateNestedManyWithoutWarehouseInput
   movements?: Prisma.StockMovementUncheckedCreateNestedManyWithoutWarehouseInput
   transfersFrom?: Prisma.StockTransferUncheckedCreateNestedManyWithoutFromWarehouseInput
+  journalLines?: Prisma.JournalLineUncheckedCreateNestedManyWithoutWarehouseInput
 }
 
 export type WarehouseCreateOrConnectWithoutTransfersToInput = {
@@ -907,6 +1047,7 @@ export type WarehouseUpdateWithoutTransfersFromInput = {
   stockLevels?: Prisma.StockLevelUpdateManyWithoutWarehouseNestedInput
   movements?: Prisma.StockMovementUpdateManyWithoutWarehouseNestedInput
   transfersTo?: Prisma.StockTransferUpdateManyWithoutToWarehouseNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutWarehouseNestedInput
 }
 
 export type WarehouseUncheckedUpdateWithoutTransfersFromInput = {
@@ -927,6 +1068,7 @@ export type WarehouseUncheckedUpdateWithoutTransfersFromInput = {
   stockLevels?: Prisma.StockLevelUncheckedUpdateManyWithoutWarehouseNestedInput
   movements?: Prisma.StockMovementUncheckedUpdateManyWithoutWarehouseNestedInput
   transfersTo?: Prisma.StockTransferUncheckedUpdateManyWithoutToWarehouseNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutWarehouseNestedInput
 }
 
 export type WarehouseUpsertWithoutTransfersToInput = {
@@ -958,6 +1100,7 @@ export type WarehouseUpdateWithoutTransfersToInput = {
   stockLevels?: Prisma.StockLevelUpdateManyWithoutWarehouseNestedInput
   movements?: Prisma.StockMovementUpdateManyWithoutWarehouseNestedInput
   transfersFrom?: Prisma.StockTransferUpdateManyWithoutFromWarehouseNestedInput
+  journalLines?: Prisma.JournalLineUpdateManyWithoutWarehouseNestedInput
 }
 
 export type WarehouseUncheckedUpdateWithoutTransfersToInput = {
@@ -978,6 +1121,7 @@ export type WarehouseUncheckedUpdateWithoutTransfersToInput = {
   stockLevels?: Prisma.StockLevelUncheckedUpdateManyWithoutWarehouseNestedInput
   movements?: Prisma.StockMovementUncheckedUpdateManyWithoutWarehouseNestedInput
   transfersFrom?: Prisma.StockTransferUncheckedUpdateManyWithoutFromWarehouseNestedInput
+  journalLines?: Prisma.JournalLineUncheckedUpdateManyWithoutWarehouseNestedInput
 }
 
 
@@ -990,6 +1134,7 @@ export type WarehouseCountOutputType = {
   movements: number
   transfersFrom: number
   transfersTo: number
+  journalLines: number
 }
 
 export type WarehouseCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -997,6 +1142,7 @@ export type WarehouseCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensi
   movements?: boolean | WarehouseCountOutputTypeCountMovementsArgs
   transfersFrom?: boolean | WarehouseCountOutputTypeCountTransfersFromArgs
   transfersTo?: boolean | WarehouseCountOutputTypeCountTransfersToArgs
+  journalLines?: boolean | WarehouseCountOutputTypeCountJournalLinesArgs
 }
 
 /**
@@ -1037,6 +1183,13 @@ export type WarehouseCountOutputTypeCountTransfersToArgs<ExtArgs extends runtime
   where?: Prisma.StockTransferWhereInput
 }
 
+/**
+ * WarehouseCountOutputType without action
+ */
+export type WarehouseCountOutputTypeCountJournalLinesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.JournalLineWhereInput
+}
+
 
 export type WarehouseSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1057,6 +1210,7 @@ export type WarehouseSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   movements?: boolean | Prisma.Warehouse$movementsArgs<ExtArgs>
   transfersFrom?: boolean | Prisma.Warehouse$transfersFromArgs<ExtArgs>
   transfersTo?: boolean | Prisma.Warehouse$transfersToArgs<ExtArgs>
+  journalLines?: boolean | Prisma.Warehouse$journalLinesArgs<ExtArgs>
   _count?: boolean | Prisma.WarehouseCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["warehouse"]>
 
@@ -1117,6 +1271,7 @@ export type WarehouseInclude<ExtArgs extends runtime.Types.Extensions.InternalAr
   movements?: boolean | Prisma.Warehouse$movementsArgs<ExtArgs>
   transfersFrom?: boolean | Prisma.Warehouse$transfersFromArgs<ExtArgs>
   transfersTo?: boolean | Prisma.Warehouse$transfersToArgs<ExtArgs>
+  journalLines?: boolean | Prisma.Warehouse$journalLinesArgs<ExtArgs>
   _count?: boolean | Prisma.WarehouseCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type WarehouseIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -1129,6 +1284,7 @@ export type $WarehousePayload<ExtArgs extends runtime.Types.Extensions.InternalA
     movements: Prisma.$StockMovementPayload<ExtArgs>[]
     transfersFrom: Prisma.$StockTransferPayload<ExtArgs>[]
     transfersTo: Prisma.$StockTransferPayload<ExtArgs>[]
+    journalLines: Prisma.$JournalLinePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1543,6 +1699,7 @@ export interface Prisma__WarehouseClient<T, Null = never, ExtArgs extends runtim
   movements<T extends Prisma.Warehouse$movementsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Warehouse$movementsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$StockMovementPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   transfersFrom<T extends Prisma.Warehouse$transfersFromArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Warehouse$transfersFromArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$StockTransferPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   transfersTo<T extends Prisma.Warehouse$transfersToArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Warehouse$transfersToArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$StockTransferPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  journalLines<T extends Prisma.Warehouse$journalLinesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Warehouse$journalLinesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$JournalLinePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2072,6 +2229,30 @@ export type Warehouse$transfersToArgs<ExtArgs extends runtime.Types.Extensions.I
   take?: number
   skip?: number
   distinct?: Prisma.StockTransferScalarFieldEnum | Prisma.StockTransferScalarFieldEnum[]
+}
+
+/**
+ * Warehouse.journalLines
+ */
+export type Warehouse$journalLinesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the JournalLine
+   */
+  select?: Prisma.JournalLineSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the JournalLine
+   */
+  omit?: Prisma.JournalLineOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.JournalLineInclude<ExtArgs> | null
+  where?: Prisma.JournalLineWhereInput
+  orderBy?: Prisma.JournalLineOrderByWithRelationInput | Prisma.JournalLineOrderByWithRelationInput[]
+  cursor?: Prisma.JournalLineWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.JournalLineScalarFieldEnum | Prisma.JournalLineScalarFieldEnum[]
 }
 
 /**

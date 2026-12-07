@@ -55,6 +55,7 @@ export type AppSettingsMinAggregateOutputType = {
   baseCurrency: $Enums.Currency | null
   fiscalYearStartMonth: number | null
   timezone: string | null
+  journalMode: $Enums.JournalMode | null
   weekStartDay: number | null
   statementLayout: $Enums.StatementLayout | null
   defaultTaxRate: runtime.Decimal | null
@@ -90,6 +91,7 @@ export type AppSettingsMaxAggregateOutputType = {
   baseCurrency: $Enums.Currency | null
   fiscalYearStartMonth: number | null
   timezone: string | null
+  journalMode: $Enums.JournalMode | null
   weekStartDay: number | null
   statementLayout: $Enums.StatementLayout | null
   defaultTaxRate: runtime.Decimal | null
@@ -125,6 +127,7 @@ export type AppSettingsCountAggregateOutputType = {
   baseCurrency: number
   fiscalYearStartMonth: number
   timezone: number
+  journalMode: number
   weekStartDay: number
   statementLayout: number
   defaultTaxRate: number
@@ -186,6 +189,7 @@ export type AppSettingsMinAggregateInputType = {
   baseCurrency?: true
   fiscalYearStartMonth?: true
   timezone?: true
+  journalMode?: true
   weekStartDay?: true
   statementLayout?: true
   defaultTaxRate?: true
@@ -221,6 +225,7 @@ export type AppSettingsMaxAggregateInputType = {
   baseCurrency?: true
   fiscalYearStartMonth?: true
   timezone?: true
+  journalMode?: true
   weekStartDay?: true
   statementLayout?: true
   defaultTaxRate?: true
@@ -256,6 +261,7 @@ export type AppSettingsCountAggregateInputType = {
   baseCurrency?: true
   fiscalYearStartMonth?: true
   timezone?: true
+  journalMode?: true
   weekStartDay?: true
   statementLayout?: true
   defaultTaxRate?: true
@@ -378,6 +384,7 @@ export type AppSettingsGroupByOutputType = {
   baseCurrency: $Enums.Currency
   fiscalYearStartMonth: number
   timezone: string
+  journalMode: $Enums.JournalMode
   weekStartDay: number
   statementLayout: $Enums.StatementLayout
   defaultTaxRate: runtime.Decimal
@@ -436,6 +443,7 @@ export type AppSettingsWhereInput = {
   baseCurrency?: Prisma.EnumCurrencyFilter<"AppSettings"> | $Enums.Currency
   fiscalYearStartMonth?: Prisma.IntFilter<"AppSettings"> | number
   timezone?: Prisma.StringFilter<"AppSettings"> | string
+  journalMode?: Prisma.EnumJournalModeFilter<"AppSettings"> | $Enums.JournalMode
   weekStartDay?: Prisma.IntFilter<"AppSettings"> | number
   statementLayout?: Prisma.EnumStatementLayoutFilter<"AppSettings"> | $Enums.StatementLayout
   defaultTaxRate?: Prisma.DecimalFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -471,6 +479,7 @@ export type AppSettingsOrderByWithRelationInput = {
   baseCurrency?: Prisma.SortOrder
   fiscalYearStartMonth?: Prisma.SortOrder
   timezone?: Prisma.SortOrder
+  journalMode?: Prisma.SortOrder
   weekStartDay?: Prisma.SortOrder
   statementLayout?: Prisma.SortOrder
   defaultTaxRate?: Prisma.SortOrder
@@ -509,6 +518,7 @@ export type AppSettingsWhereUniqueInput = Prisma.AtLeast<{
   baseCurrency?: Prisma.EnumCurrencyFilter<"AppSettings"> | $Enums.Currency
   fiscalYearStartMonth?: Prisma.IntFilter<"AppSettings"> | number
   timezone?: Prisma.StringFilter<"AppSettings"> | string
+  journalMode?: Prisma.EnumJournalModeFilter<"AppSettings"> | $Enums.JournalMode
   weekStartDay?: Prisma.IntFilter<"AppSettings"> | number
   statementLayout?: Prisma.EnumStatementLayoutFilter<"AppSettings"> | $Enums.StatementLayout
   defaultTaxRate?: Prisma.DecimalFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -544,6 +554,7 @@ export type AppSettingsOrderByWithAggregationInput = {
   baseCurrency?: Prisma.SortOrder
   fiscalYearStartMonth?: Prisma.SortOrder
   timezone?: Prisma.SortOrder
+  journalMode?: Prisma.SortOrder
   weekStartDay?: Prisma.SortOrder
   statementLayout?: Prisma.SortOrder
   defaultTaxRate?: Prisma.SortOrder
@@ -587,6 +598,7 @@ export type AppSettingsScalarWhereWithAggregatesInput = {
   baseCurrency?: Prisma.EnumCurrencyWithAggregatesFilter<"AppSettings"> | $Enums.Currency
   fiscalYearStartMonth?: Prisma.IntWithAggregatesFilter<"AppSettings"> | number
   timezone?: Prisma.StringWithAggregatesFilter<"AppSettings"> | string
+  journalMode?: Prisma.EnumJournalModeWithAggregatesFilter<"AppSettings"> | $Enums.JournalMode
   weekStartDay?: Prisma.IntWithAggregatesFilter<"AppSettings"> | number
   statementLayout?: Prisma.EnumStatementLayoutWithAggregatesFilter<"AppSettings"> | $Enums.StatementLayout
   defaultTaxRate?: Prisma.DecimalWithAggregatesFilter<"AppSettings"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -622,6 +634,7 @@ export type AppSettingsCreateInput = {
   baseCurrency?: $Enums.Currency
   fiscalYearStartMonth?: number
   timezone?: string
+  journalMode?: $Enums.JournalMode
   weekStartDay?: number
   statementLayout?: $Enums.StatementLayout
   defaultTaxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -657,6 +670,7 @@ export type AppSettingsUncheckedCreateInput = {
   baseCurrency?: $Enums.Currency
   fiscalYearStartMonth?: number
   timezone?: string
+  journalMode?: $Enums.JournalMode
   weekStartDay?: number
   statementLayout?: $Enums.StatementLayout
   defaultTaxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -692,6 +706,7 @@ export type AppSettingsUpdateInput = {
   baseCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   fiscalYearStartMonth?: Prisma.IntFieldUpdateOperationsInput | number
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  journalMode?: Prisma.EnumJournalModeFieldUpdateOperationsInput | $Enums.JournalMode
   weekStartDay?: Prisma.IntFieldUpdateOperationsInput | number
   statementLayout?: Prisma.EnumStatementLayoutFieldUpdateOperationsInput | $Enums.StatementLayout
   defaultTaxRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -727,6 +742,7 @@ export type AppSettingsUncheckedUpdateInput = {
   baseCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   fiscalYearStartMonth?: Prisma.IntFieldUpdateOperationsInput | number
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  journalMode?: Prisma.EnumJournalModeFieldUpdateOperationsInput | $Enums.JournalMode
   weekStartDay?: Prisma.IntFieldUpdateOperationsInput | number
   statementLayout?: Prisma.EnumStatementLayoutFieldUpdateOperationsInput | $Enums.StatementLayout
   defaultTaxRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -762,6 +778,7 @@ export type AppSettingsCreateManyInput = {
   baseCurrency?: $Enums.Currency
   fiscalYearStartMonth?: number
   timezone?: string
+  journalMode?: $Enums.JournalMode
   weekStartDay?: number
   statementLayout?: $Enums.StatementLayout
   defaultTaxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -797,6 +814,7 @@ export type AppSettingsUpdateManyMutationInput = {
   baseCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   fiscalYearStartMonth?: Prisma.IntFieldUpdateOperationsInput | number
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  journalMode?: Prisma.EnumJournalModeFieldUpdateOperationsInput | $Enums.JournalMode
   weekStartDay?: Prisma.IntFieldUpdateOperationsInput | number
   statementLayout?: Prisma.EnumStatementLayoutFieldUpdateOperationsInput | $Enums.StatementLayout
   defaultTaxRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -832,6 +850,7 @@ export type AppSettingsUncheckedUpdateManyInput = {
   baseCurrency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   fiscalYearStartMonth?: Prisma.IntFieldUpdateOperationsInput | number
   timezone?: Prisma.StringFieldUpdateOperationsInput | string
+  journalMode?: Prisma.EnumJournalModeFieldUpdateOperationsInput | $Enums.JournalMode
   weekStartDay?: Prisma.IntFieldUpdateOperationsInput | number
   statementLayout?: Prisma.EnumStatementLayoutFieldUpdateOperationsInput | $Enums.StatementLayout
   defaultTaxRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -867,6 +886,7 @@ export type AppSettingsCountOrderByAggregateInput = {
   baseCurrency?: Prisma.SortOrder
   fiscalYearStartMonth?: Prisma.SortOrder
   timezone?: Prisma.SortOrder
+  journalMode?: Prisma.SortOrder
   weekStartDay?: Prisma.SortOrder
   statementLayout?: Prisma.SortOrder
   defaultTaxRate?: Prisma.SortOrder
@@ -914,6 +934,7 @@ export type AppSettingsMaxOrderByAggregateInput = {
   baseCurrency?: Prisma.SortOrder
   fiscalYearStartMonth?: Prisma.SortOrder
   timezone?: Prisma.SortOrder
+  journalMode?: Prisma.SortOrder
   weekStartDay?: Prisma.SortOrder
   statementLayout?: Prisma.SortOrder
   defaultTaxRate?: Prisma.SortOrder
@@ -949,6 +970,7 @@ export type AppSettingsMinOrderByAggregateInput = {
   baseCurrency?: Prisma.SortOrder
   fiscalYearStartMonth?: Prisma.SortOrder
   timezone?: Prisma.SortOrder
+  journalMode?: Prisma.SortOrder
   weekStartDay?: Prisma.SortOrder
   statementLayout?: Prisma.SortOrder
   defaultTaxRate?: Prisma.SortOrder
@@ -991,6 +1013,10 @@ export type AppSettingsSumOrderByAggregateInput = {
   auditRetentionMonths?: Prisma.SortOrder
 }
 
+export type EnumJournalModeFieldUpdateOperationsInput = {
+  set?: $Enums.JournalMode
+}
+
 export type EnumStatementLayoutFieldUpdateOperationsInput = {
   set?: $Enums.StatementLayout
 }
@@ -1002,6 +1028,7 @@ export type AppSettingsSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   baseCurrency?: boolean
   fiscalYearStartMonth?: boolean
   timezone?: boolean
+  journalMode?: boolean
   weekStartDay?: boolean
   statementLayout?: boolean
   defaultTaxRate?: boolean
@@ -1037,6 +1064,7 @@ export type AppSettingsSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   baseCurrency?: boolean
   fiscalYearStartMonth?: boolean
   timezone?: boolean
+  journalMode?: boolean
   weekStartDay?: boolean
   statementLayout?: boolean
   defaultTaxRate?: boolean
@@ -1072,6 +1100,7 @@ export type AppSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   baseCurrency?: boolean
   fiscalYearStartMonth?: boolean
   timezone?: boolean
+  journalMode?: boolean
   weekStartDay?: boolean
   statementLayout?: boolean
   defaultTaxRate?: boolean
@@ -1107,6 +1136,7 @@ export type AppSettingsSelectScalar = {
   baseCurrency?: boolean
   fiscalYearStartMonth?: boolean
   timezone?: boolean
+  journalMode?: boolean
   weekStartDay?: boolean
   statementLayout?: boolean
   defaultTaxRate?: boolean
@@ -1137,7 +1167,7 @@ export type AppSettingsSelectScalar = {
   updatedAt?: boolean
 }
 
-export type AppSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseCurrency" | "fiscalYearStartMonth" | "timezone" | "weekStartDay" | "statementLayout" | "defaultTaxRate" | "defaultBulkMarginPct" | "defaultRetailMarginPct" | "invoiceFooterAr" | "invoiceFooterEn" | "documentFooterAr" | "documentFooterEn" | "showTaxColumn" | "documentPaperSize" | "allowNegativeStock" | "allowOverdraft" | "lowStockAlertEnabled" | "overdueInvoiceAlertDays" | "defaultPaymentTermsDays" | "loanDueAlertDays" | "useCompanyBranding" | "defaultLocale" | "defaultTheme" | "defaultCalendar" | "documentCalendar" | "mailEnabled" | "mailFromName" | "mailFromEmail" | "auditRetentionMonths" | "createdAt" | "updatedAt", ExtArgs["result"]["appSettings"]>
+export type AppSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "baseCurrency" | "fiscalYearStartMonth" | "timezone" | "journalMode" | "weekStartDay" | "statementLayout" | "defaultTaxRate" | "defaultBulkMarginPct" | "defaultRetailMarginPct" | "invoiceFooterAr" | "invoiceFooterEn" | "documentFooterAr" | "documentFooterEn" | "showTaxColumn" | "documentPaperSize" | "allowNegativeStock" | "allowOverdraft" | "lowStockAlertEnabled" | "overdueInvoiceAlertDays" | "defaultPaymentTermsDays" | "loanDueAlertDays" | "useCompanyBranding" | "defaultLocale" | "defaultTheme" | "defaultCalendar" | "documentCalendar" | "mailEnabled" | "mailFromName" | "mailFromEmail" | "auditRetentionMonths" | "createdAt" | "updatedAt", ExtArgs["result"]["appSettings"]>
 
 export type $AppSettingsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "AppSettings"
@@ -1147,6 +1177,7 @@ export type $AppSettingsPayload<ExtArgs extends runtime.Types.Extensions.Interna
     baseCurrency: $Enums.Currency
     fiscalYearStartMonth: number
     timezone: string
+    journalMode: $Enums.JournalMode
     weekStartDay: number
     statementLayout: $Enums.StatementLayout
     defaultTaxRate: runtime.Decimal
@@ -1602,6 +1633,7 @@ export interface AppSettingsFieldRefs {
   readonly baseCurrency: Prisma.FieldRef<"AppSettings", 'Currency'>
   readonly fiscalYearStartMonth: Prisma.FieldRef<"AppSettings", 'Int'>
   readonly timezone: Prisma.FieldRef<"AppSettings", 'String'>
+  readonly journalMode: Prisma.FieldRef<"AppSettings", 'JournalMode'>
   readonly weekStartDay: Prisma.FieldRef<"AppSettings", 'Int'>
   readonly statementLayout: Prisma.FieldRef<"AppSettings", 'StatementLayout'>
   readonly defaultTaxRate: Prisma.FieldRef<"AppSettings", 'Decimal'>

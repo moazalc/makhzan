@@ -28,6 +28,10 @@ model AppSettings {
   // silently reclassifies every sale near a month boundary. An IANA name, so
   // it carries its own DST history — a fixed "+02:00" offset would not.
   timezone               String   @default("Africa/Tripoli")
+  // Books 2d: whether business actions post journal entries. OFF posts
+  // nothing; SHADOW posts in a savepoint and records failures without
+  // blocking the action; LIVE (Phase 4) lets a failure abort the action.
+  journalMode            JournalMode @default(OFF)
   // The day a week begins on, 0 = Sunday … 6 = Saturday. Drives the "this
   // week" / "last week" report periods and the weekly grouping.
   weekStartDay           Int      @default(0)
@@ -233,4 +237,10 @@ model SavedReportView {
 enum StatementLayout {
   COMBINED
   SPLIT
+}
+
+enum JournalMode {
+  OFF
+  SHADOW
+  LIVE
 }

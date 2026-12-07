@@ -546,6 +546,10 @@ re-run.
 
 **To close.** Order by a unique column, or give the rows distinct descriptions.
 
+**Done in 2b.** The test orders by quantity (its two lines differ there), and
+it and its sibling pick the invoice's lines by quantity rather than position,
+since `getInvoiceCreditables` reads them unordered.
+
 ---
 
 
@@ -567,3 +571,450 @@ completeness.
 
 **To close.** Add the card to the export if the client wants it, and tidy the
 wording.
+
+---
+
+## Journal: known loose ends from Phase 2a
+
+**What.**
+
+- The purge bypass (`makhzan.ledger_purge`) is a convention, not access
+  control. Any database role can `SET` it, and the app role owns the tables
+  anyway.
+- The PENDING_APPROVAL to POSTED paths (unbalanced, closed period) and the
+  REJECTED path are untested. REJECTED is not terminal; Phase 3 decides what
+  it means.
+- The cash account code range 1101-1199 caps the business at 99 bank
+  accounts. After that `createAccount` fails with an untranslated
+  `LEDGER_CODE_RANGE_FULL`.
+- ~~`TRUNCATE` bypasses the immutability triggers~~ Done in 2b (migration
+  `20261203100000_journal_truncate_guard`).
+- ~~`systemAccountId` does a `createMany` on every call~~ Done in 2b.
+- ~~`postJournal` accepts an amount of 0 and JS numbers for money~~ Done in 2b
+  (positive amounts, `Money` narrowed).
+
+**How we found it.** Final review of books Phase 2a (2026-12-02).
+
+**Why it's still open.** None of it can bite while the journal is empty and
+only `postJournal` writes to it.
+
+**To close.** A translated error for the full code range when the 99th bank
+account is in sight.
+
+---
+
+## Books 2b: rules refuse rows with no USD figure or cost
+
+**What.** Every posting rule reads stored figures only. A row with no USD
+figure (`RuleError` `MISSING_USD`) or no unit cost (`MISSING_COST`) is refused,
+never booked as zero. A manual stock movement worth less than a cent is refused
+too (`INVALID_FACTS`), because it would post no lines. Old rows from before the
+USD measurement hit these.
+
+**Why it's still open.** Nothing calls the rules yet.
+
+**To close.** In 2d, decide how history replay treats such rows (skip and list
+them, or fill them first).
+
+**How we found it.** Planning books Phase 2b (2026-12-02).
+
+
+**Done in 2d.** The loaders fill old rows instead (the user chose this on 2026-12-05): rows from before the first USD rate take the first rate ever entered, cost-less stock takes the product's average at the time. Nothing stored is written; the replay lists every fill. Delivery lines with no cost and cross-currency expense payments with no settledAmount are not filled and stay failures (see "Books 2d: what the fill leaves out").
+---
+
+## Books 2b: transfers post nothing while stock is one account
+
+**What.** A warehouse transfer moves stock between warehouses with no
+journal entry. There is one `stock` account, and journal lines carry
+`productId` but no `warehouseId`.
+
+**Why it's still open.** Correct while the books do not split stock by
+warehouse. If they ever do, transfers need a rule.
+
+**To close.** Add a `warehouseId` tag to journal lines and a transfer rule, if
+the business asks for stock by warehouse in the books.
+
+**How we found it.** Planning books Phase 2b (2026-12-02).
+
+---
+
+## Books 2b: USD-cost reconcile skips stock corrections too
+
+**What.** `adjustStock` now records the product's `costPriceUsd` on the
+`ADJUSTMENT` movement. The USD-cost reconcile expects null there, so
+`expectedCostUsd` skips manual `ADJUSTMENT` movements, as it does credit-note
+returns. They still count toward stock on hand.
+
+**Why it's still open.** Nothing checks the stored cost on a correction, and
+the backfill will not fill old nulls on them.
+
+**To close.** In 2d, compare each correction's cost with the product's average
+cost at its time.
+
+**How we found it.** Task 6 of books Phase 2b (2026-12-03).
+
+---
+
+## Books 2b: USD-cost reconcile skips credit-note return movements
+
+**What.** Return movements from a credit note (`SALE_RETURN_IN`,
+`PURCHASE_RETURN_OUT`) now carry a `unitCostUsd` (the credited delivery's or
+receipt's average cost, else `Product.costPriceUsd`). The USD-cost reconcile
+(`lib/reconcile/cost-usd.ts`) replays a running average and has nothing to
+compare that with, so it skips those movements.
+
+**Why it's still open.** Nothing checks the stored cost, and the backfill will
+not fill old nulls on them.
+
+**To close.** In 2d, check each return movement against the delivery or receipt
+cost it was taken from.
+
+**How we found it.** Task 4 of books Phase 2b (2026-12-03).
+
+---
+
+## Books 2b: a landed-cost payment slice can round to 0.00 USD
+
+**What.** `landedCostPayment` drops a line whose USD is 0.00, so a payment slice
+whose booked USD (`landedShareUsd`) rounds to 0.00 leaves no `landedCostsToPay`
+debit, and its held amount in the line's currency goes with it.
+
+**Why it's still open.** Nothing shows whether stored data can produce such a
+slice (a tiny instalment against a large line).
+
+**To close.** In 2d, check whether any `LandedCostPayment` has a zero booked
+share, and decide how to book it.
+
+**How we found it.** Review of books Phase 2b, Task 5 (2026-12-03).
+
+
+**Done in 2d.** A line that holds an amount never drops to 0.00: `keepCents` (applied in `postRule`) books it at 0.01 and sends the cent to `rounding`.
+---
+
+## Books 2b: partial payments of a dinar invoice can leave a cent in receivables
+
+**What.** `invoicePayment` books each `PaymentAllocation.amountUsd` on its own,
+and `paymentFx` rounds each allocation separately. An invoice of 100 LYD at 7
+(14.29 USD in receivables) paid in three parts of 33.33, 33.33 and 33.34
+clears 4.76 + 4.76 + 4.76 = 14.28, leaving 0.01 USD in receivables with
+nothing held. Refunds and landed-cost payments avoid this with a cumulative
+curve; invoice payments do not.
+
+**Why it's still open.** The fix belongs in the service (book each
+allocation's USD as the cumulative booked USD minus what earlier allocations
+cleared) or in a 2d rounding sweep, not in the rule, which only reads stored
+figures.
+
+**To close.** Make the payment service store the cumulative share, or have 2d
+sweep zero-held USD residues on control accounts to `rounding`.
+
+**How we found it.** Final review of books Phase 2b (2026-12-03).
+
+
+**Done in 2d.** Not swept. The nightly check compares held amounts, so a USD-only residue never fails it; Phase 3's revaluation clears it.
+---
+
+## Books 2b: the 2d stock check must add up movements, not qty x average cost
+
+**What.** The `stock` account is built from each movement's own cost: deliveries
+at their frozen cost, returns at the historical delivery or receipt cost,
+manual stock-ins at `Product.costPriceUsd` without moving the average. So the
+balance will not equal on-hand quantity x `costPriceUsd`.
+
+**Why it's still open.** 2d has not written the check yet.
+
+**To close.** In 2d, compare the `stock` account per product with the sum of
+that product's movement values (qty x `unitCostUsd`, rounded per movement as
+the rules round), not with quantity x average cost.
+
+**How we found it.** Final review of books Phase 2b (2026-12-03).
+
+
+**Done in 2d.** `journal-stock` in `lib/reconcile/journal.ts`.
+---
+
+## Books 2b: one unreproduced full-suite failure under load
+
+**What.** During Task 2 of books Phase 2b, one full `pnpm test` run failed a
+test that passed on re-run and in isolation. The machine was running other
+test suites at the same time. It has not happened since and the failing test
+was not recorded.
+
+**Why it's still open.** It could not be reproduced.
+
+**To close.** If a full-suite failure shows up again, record the test name and
+the run's load, and look for a missing `orderBy` or a shared-row race.
+
+**How we found it.** Task 2 of books Phase 2b (2026-12-02).
+
+---
+
+## Books 2b: a tiny refund instalment can round to 0.00 USD
+
+**What.** `creditNoteRefund` drops a line whose USD is 0.00, so a refund of a few
+dirhams (0.03 LYD at 7) leaves no `customerCredit` or `receivables` line, and its
+held amount in the note's currency goes with it. The USD still adds up.
+
+**Why it's still open.** Same case as the landed-cost payment slice above, and
+just as unlikely in real data.
+
+**To close.** Decide it together with the landed-cost slice in 2d.
+
+**How we found it.** Re-reading the final 2b review fixes (2026-12-04).
+
+
+**Done in 2d.** Kept at 0.01 by `keepCents`.
+---
+
+## Books 2c: Phase 3's revaluation must include salary advances
+
+**What.** `giveAdvance`, `repayAdvance` and the deduction in `paySalary` move
+`salaryAdvances` at each event's own rate. After a rate move, an advance repaid
+in full leaves a USD balance with no dinars behind it.
+
+**Why it's still open.** Revaluation is Phase 3, and the spec's account list
+does not name `salaryAdvances`.
+
+**To close.** Add `salaryAdvances` to the accounts the month-end revaluation
+covers.
+
+**How we found it.** Planning books Phase 2c (2026-12-05).
+
+---
+
+## Books 2c: what the 2d nightly check must compare
+
+**What.** Loans share `CreditBalance` with trade debt, and a hand-entered
+receipt can pay down either, so account by account the books will not match it.
+Compare groups, per party and currency: RECEIVABLE = `receivables` +
+`loansGiven`; PAYABLE = `payables` + `customerCredit` + `loansTaken`. Also
+check:
+
+- `expensesToPay` per currency = sum of `amount − paidAmount`
+- `salariesToPay` per employee and currency = sum of `grossSalary − paidAmount − advanceDeducted`
+- `salaryAdvances` per employee = `advanceOutstanding`
+
+**Why it's still open.** 2d has not written the check yet.
+
+**To close.** Write the 2d check with these groups.
+
+**How we found it.** Planning books Phase 2c (2026-12-05).
+
+
+**Done in 2d.** `journal-parties` (the groups), `journal-to-pay` (the three lists plus `landedCostsToPay`), and `journal-cash`, `journal-stock`, `journal-transit`, `journal-coverage`.
+---
+
+## Books 2c: correcting an exchange rate changes invoices already posted
+
+**What.** A rate correction rewrites the stored USD figures on invoices. A
+journal entry already posted from the old figures will no longer match.
+
+**Why it's still open.** Nothing posts yet, so there is nothing to repost.
+
+**To close.** In 2d, make the correction reverse and repost the entries it
+affects.
+
+**How we found it.** Planning books Phase 2c (2026-12-05).
+
+
+**Done in 2d.** `correctExchangeRate` reposts each touched invoice or credit note, its discounts, its payments and its refunds (`repostIfPosted`), keeping the entries' dates. Closed months are Phase 3's question.
+---
+
+## Books 2c: 2d must pair the two rows of an undone party balance
+
+**What.** Undoing a party's opening balance or adjustment after the balance has
+moved writes two `CreditEntry` rows, one on each side. `partyEntry` needs both
+together, at the original row's rates. Only one of them carries `reversalOfId`
+(the column is unique), so the other has no link back. Booked apart, at its own
+day's rate, it can leave hundreds of dollars in opening balances.
+
+**Why it's still open.** Reading the rows is 2d's job.
+
+**To close.** When posting live, pass both rows, since they come from one call.
+For the history replay, the missing part is the original amount less the linked
+row: find the MANUAL row with no cash for the same party, currency, type and
+value date, on the other side, for exactly that amount. Or store the link in a
+new column.
+
+**How we found it.** Final review of books Phase 2c (2026-12-05).
+
+
+**Done in 2d.** New column `CreditEntry.pairedWithId`, set on every crossing. Old rows are paired by matching (same party, currency, type and value date, within a second, for exactly the remainder); an unmatched one fails as "unpaired crossed reversal" and the replay counts it.
+---
+
+## Books 2c: rows worth nothing have nothing to post
+
+**What.** A payslip with a zero gross salary, or any row worth less than a cent,
+gives an entry with no lines, which `postJournal` refuses as `EMPTY_ENTRY`.
+
+**Why it's still open.** The rules only turn facts into lines; deciding what to
+skip is the caller's job.
+
+**To close.** In 2d, skip these rows instead of recording a failure.
+
+**How we found it.** Planning books Phase 2c (2026-12-05).
+
+
+**Done in 2d.** `postSource` returns EMPTY and records nothing; the coverage check accepts a source whose rule gives no lines.
+---
+
+## Books 2c: old expenses on credit have no rule
+
+**What.** `ACCRUED` credit rows with `sourceType` `EXPENSE` came from an older
+expense flow. No rule books them.
+
+**Why it's still open.** Today's code no longer writes them, and we have not
+checked whether production has any.
+
+**To close.** Count them on a production copy before the 2d replay. If there are
+any, add a rule.
+
+**How we found it.** Planning books Phase 2c (2026-12-05).
+
+
+**Done in 2d.** Rule `oldExpenseCredit` (source `OLD_EXPENSE_CREDIT`); the replay prints the count. Still to do: read the count on a production copy.
+---
+
+## Two future-date tests fail just after midnight on a PC east of UTC
+
+**What.** In `tests/banking/manual.test.ts`, "rejects any manual entry dated in
+the future" and "rejects a party opening dated in the future" build tomorrow's
+date in UTC, while `rejectFutureDate` uses the machine's local day. At UTC+4
+they fail between 00:00 and 04:00. With `TZ=UTC` they pass.
+
+**Why it's still open.** Unrelated to the books work.
+
+**To close.** Use the business timezone (`businessIsoDay`) in both the tests and
+`rejectFutureDate`.
+
+**How we found it.** Running the suite at 00:51 during books Phase 2c
+(2026-12-05).
+
+---
+
+## Books 2c: someone who is both customer and vendor can show two wrong lines
+
+**What.** A sale return opens `customerCredit`. Paying that credit back by hand
+debits `payables`, because the party is a vendor. Both lines stay wrong by the
+same amount, in opposite directions. Changing `isVendor` between an entry and
+its undo does the same. Total debts and profit are right.
+
+**Why it's still open.** `CreditBalance` does not say which kind of debt a
+PAYABLE is.
+
+**To close.** Reclassify per party when reporting, or keep one payable account
+per party.
+
+**How we found it.** Final review of books Phase 2c (2026-12-05).
+
+---
+
+## Books 2c: a party share worth under half a cent loses its line
+
+**What.** A 500 LYD receipt against a 0.02 LYD debt posts no `receivables` line,
+so the books keep 0.02 LYD that `CreditBalance` does not have.
+
+**Why it's still open.** Same family as the tiny refund and landed-cost slices
+above.
+
+**To close.** Decide it with those in 2d: give the small side 0.01, or give the
+check a tolerance.
+
+**How we found it.** Final review of books Phase 2c (2026-12-05).
+
+
+**Done in 2d.** Kept at 0.01 by `keepCents`.
+---
+
+## Books 2c: old salary cash rows may have no payslip payment
+
+**What.** Migration `20260713010000_payroll` deleted old `SalaryPayment` rows
+and kept their `SALARY` cash rows. `paySalary` has no facts for those, so the
+replayed cash account would not match `BankAccount.balance`.
+
+**Why it's still open.** We have not checked whether production has any.
+
+**To close.** Count them on a production copy before the 2d replay. If there are
+any, add a rule.
+
+**How we found it.** Final review of books Phase 2c (2026-12-05).
+
+
+**Done in 2d.** Rule `oldSalaryCash` (source `OLD_SALARY_CASH`); the replay prints the count. Still to do: read the count on a production copy.
+---
+
+## A bank account's currency can be changed after it has movements
+
+**What.** `updateAccount` accepts a new currency at any time. The balance then
+reads as the new currency, and `manualCash` would undo an old entry at the wrong
+USD value.
+
+**Why it's still open.** It is older than the books and needs a decision on the
+form.
+
+**To close.** Refuse a currency change once the account has transactions.
+
+**How we found it.** Final review of books Phase 2c (2026-12-05).
+
+---
+
+## A payslip month such as 2026-13 is accepted
+
+**What.** The payslip form's check allows any two digits for the month.
+`payslipDate` would date 2026-13 in January 2027.
+
+**Why it's still open.** Only reachable in a browser without a month picker.
+
+**To close.** Tighten the pattern in `modules/banking/schema.ts` and refuse it
+in `payslipDate`.
+
+**How we found it.** Final review of books Phase 2c (2026-12-05).
+
+---
+
+## Books 2d: what the fill leaves out
+
+**What.** Two kinds of old row are not filled and fail with a recorded reason:
+a delivery line with no `unitCostUsd` (its cost is the product's average, which
+is unknown exactly when a fill would be), and an expense paid from an account in
+another currency whose `settledAmount` could not be read back. The stock check
+also takes a filled cost from the entry it was booked in, so the fill itself is
+not cross-checked.
+
+**Why it's still open.** None of them can be counted without a production copy.
+
+**To close.** Read the replay's failed list on staging; fix the rows or add a
+fill if there are many.
+
+**How we found it.** Building books Phase 2d (2026-12-05).
+
+---
+
+## Books 2d: stock movements from older code paths have no rule
+
+**What.** The journal books stock movements with source `MANUAL`, none (the
+import), `RECEIPT`, `DELIVERY` and `CREDIT_NOTE`. A movement with another source
+(older code wrote `PURCHASE`, `INVOICE` and `ADJUSTMENT`) is booked by nothing.
+The stock check shows it as a difference.
+
+**Why it's still open.** Not known whether production has any.
+
+**To close.** Count them on a production copy; book them like manual movements
+if there are any.
+
+**How we found it.** Building books Phase 2d (2026-12-05).
+
+---
+
+## Books 2d: a big product import posts one entry per opening row
+
+**What.** In shadow mode the import posts every opening-stock movement inside
+its own transaction. Its timeout was raised to 120 s for this; an import of
+many thousands of rows could still run out.
+
+**Why it's still open.** Imports that large are rare, and with the mode OFF
+nothing changes.
+
+**To close.** Post an import's opening stock as one entry, if it ever bites.
+
+**How we found it.** Building books Phase 2d (2026-12-05).

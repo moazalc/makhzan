@@ -35,6 +35,9 @@ import { RecentCard } from "@/components/dashboard/recent-card";
 import { NewMenu, type NewAction } from "@/components/dashboard/new-menu";
 import { fill, monthName } from "@/components/dashboard/format";
 import Link from "next/link";
+import { prisma } from "@/lib/prisma";
+import { booksCheckStatus } from "@/lib/ledger/badge";
+import { BooksBadge } from "@/components/dashboard/books-badge";
 
 /**
  * The landing page. Redesigned 2026-09-22 as three bands, one per reader:
@@ -80,6 +83,8 @@ export default async function DashboardPage({
   const showBanking = can(user, "banking:read");
   const showInvoices = can(user, "invoices:read");
   const showStock = can(user, "stock:read");
+  // Books 2d: the nightly journal check, for admins only.
+  const showBooks = can(user, "settings:manage");
   // runSalesMargin demands both: a reports grant never widens what someone can
   // already see of invoices.
   const showSales = showInvoices && can(user, "reports:sales");
@@ -98,6 +103,7 @@ export default async function DashboardPage({
     openOrderList,
     recentInvoices,
     lowStock,
+    booksStatus,
   ] = await Promise.all([
     showSales ? getDashboardSales() : null,
     showBanking ? getCashPositionByCurrency() : null,
@@ -111,6 +117,7 @@ export default async function DashboardPage({
     showInvoices ? getOpenOrderList(10) : null,
     showInvoices ? getRecentInvoices(6) : [],
     showStock ? getLowStockProducts(10) : null,
+    showBooks ? booksCheckStatus(prisma) : null,
   ]);
 
   const count = (n: number) => formatNumber(n, locale, { maximumFractionDigits: 0 });
@@ -247,7 +254,12 @@ export default async function DashboardPage({
           dateStyle: "long",
           timeZone: settings.timezone,
         })}
-        actions={<NewMenu label={d.newMenu} actions={newActions} />}
+        actions={
+          <div className="flex items-center gap-2">
+            {booksStatus && <BooksBadge status={booksStatus} labels={d.books} />}
+            <NewMenu label={d.newMenu} actions={newActions} />
+          </div>
+        }
         hideBreadcrumbs
       />
 

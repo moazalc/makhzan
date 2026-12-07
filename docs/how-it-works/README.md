@@ -8,6 +8,8 @@ changes in the same commit.
 
 1. [Money and rates](money.md): currencies, exchange rates, what gets frozen
    when, and where profit comes from.
+2. [The books](books.md): the journal, the chart of accounts, and the rules the
+   database enforces.
 
 Coming with the books work (`docs/superpowers/specs/2026-11-17-books-usd-double-entry-design.md`):
 USD measurement, the journal, closing a month, and the exchange-rate tools.
