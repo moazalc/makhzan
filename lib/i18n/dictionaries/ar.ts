@@ -3762,6 +3762,7 @@ const ar: Dictionary = {
       reverses: "يعكس",
       reversedBy: "عُكس بالقيد",
       system: "النظام",
+      details: "التفاصيل",
       lines: "السطور",
       account: "الحساب",
       debit: "مدين (دولار)",

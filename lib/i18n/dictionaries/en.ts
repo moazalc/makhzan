@@ -3885,6 +3885,7 @@ const en = {
       reverses: "Reverses",
       reversedBy: "Reversed by",
       system: "System",
+      details: "Details",
       lines: "Lines",
       account: "Account",
       debit: "Debit (USD)",

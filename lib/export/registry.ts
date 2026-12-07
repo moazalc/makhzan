@@ -157,6 +157,12 @@ import { getAuditLogs, getAuditFilterOptions } from "@/modules/audit/queries";
 import { AUDIT_SORTABLE, type AuditRow } from "@/modules/audit/service";
 import { auditColumns } from "@/modules/audit/columns";
 import { auditFilters } from "@/modules/audit/filters";
+import { entryColumns } from "@/modules/books/entry-columns";
+import { ledgerColumns } from "@/modules/books/ledger-columns";
+import type { LedgerViewRow } from "@/modules/books/ledger";
+import { trialBalanceExportColumns } from "@/modules/books/trial-balance-columns";
+import { ledgerHeldCurrency, loadJournal, loadLedger, loadTrialBalance } from "@/modules/books/list";
+import { ENTRY_SORTABLE } from "@/modules/books/queries";
 
 import {
   defineExport,
@@ -223,6 +229,51 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       }));
 
       return { rows: withCategories, total };
+    },
+  }),
+
+  // Books 3a: the journal, one account's ledger and the trial balance.
+  "books-journal": defineExport({
+    key: "books-journal",
+    permission: "books:read",
+    title: { en: "Journal", ar: "دفتر اليومية" },
+    sortable: ENTRY_SORTABLE,
+    defaultSort: { field: "date", dir: "desc" },
+    columns: () => entryColumns,
+    load: async ({ raw, params }) => {
+      const { rows, total } = await loadJournal(raw, params);
+      return { rows, total };
+    },
+  }),
+
+  "books-ledger": defineExport({
+    key: "books-ledger",
+    permission: "books:read",
+    title: { en: "Account ledger", ar: "دفتر الحساب" },
+    sortable: [],
+    columns: async (raw) => [
+      // The held running balance column depends on the account and the currency filter.
+      ...ledgerColumns(await ledgerHeldCurrency(raw)),
+      exportOnlyColumn<LedgerViewRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
+    ],
+    load: async ({ raw, params }) => {
+      const loaded = await loadLedger(requireParam(raw, "accountId"), raw, params);
+      if (!loaded) throw new ExportInputError("accountId");
+      // The opening row rides on the first chunk; total counts lines only, so chunks stay aligned.
+      return { rows: loaded.rows, total: loaded.total };
+    },
+  }),
+
+  "books-trial-balance": defineExport({
+    key: "books-trial-balance",
+    permission: "books:read",
+    title: { en: "Trial balance", ar: "ميزان المراجعة" },
+    sortable: [],
+    columns: () => trialBalanceExportColumns,
+    // Not paged: a trial balance has far fewer rows than one export chunk.
+    load: async ({ raw, params }) => {
+      const tb = await loadTrialBalance(raw);
+      return { rows: params.page === 1 ? tb.rows : [], total: tb.rows.length };
     },
   }),
 

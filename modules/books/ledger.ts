@@ -75,6 +75,7 @@ export type LedgerLine = {
   entryId: string;
   number: string;
   date: Date;
+  sourceType: string | null;
   source: SourceLink | null;
   partyName: string | null;
   amount: Prisma.Decimal;
@@ -169,6 +170,7 @@ export async function getLedger(f: LedgerFilter, page: { page: number; pageSize:
       entryId: r.entryId,
       number: r.number,
       date: r.date,
+      sourceType: r.sourceType,
       source: r.source,
       partyName: r.partyName,
       amount: dec(r.amount),
@@ -179,4 +181,75 @@ export async function getLedger(f: LedgerFilter, page: { page: number; pageSize:
       runningHeld: openingHeld ? openingHeld.plus(dec(r.runHeld)) : null,
     })),
   };
+}
+
+/** The third parties that appear on an account's posted lines, for its party filter. */
+export async function ledgerParties(accountId: string): Promise<{ id: string; name: string }[]> {
+  return prisma.thirdParty.findMany({
+    where: { journalLines: { some: { accountId, entry: { status: "POSTED" } } } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+}
+
+/**
+ * One row of the ledger as the screen and the export show it: the opening
+ * balance first (page one only), then the lines.
+ */
+export type LedgerViewRow = {
+  id: string;
+  opening: boolean;
+  entryId: string | null;
+  number: string | null;
+  date: Date | null;
+  sourceType: string | null;
+  source: SourceLink | null;
+  partyName: string | null;
+  amount: Prisma.Decimal | null;
+  currency: Currency | null;
+  debitUsd: Prisma.Decimal | null;
+  creditUsd: Prisma.Decimal | null;
+  runningUsd: Prisma.Decimal;
+  runningHeld: Prisma.Decimal | null;
+  /** The currency the held running balance is in. */
+  heldCurrency: Currency | null;
+};
+
+export function ledgerViewRows(ledger: Ledger, page: number, heldCurrency: Currency | null): LedgerViewRow[] {
+  const lines: LedgerViewRow[] = ledger.rows.map((r) => ({
+    id: r.lineId,
+    opening: false,
+    entryId: r.entryId,
+    number: r.number,
+    date: r.date,
+    sourceType: r.sourceType,
+    source: r.source,
+    partyName: r.partyName,
+    amount: r.amount,
+    currency: r.currency,
+    debitUsd: r.debitUsd,
+    creditUsd: r.creditUsd,
+    runningUsd: r.runningUsd,
+    runningHeld: r.runningHeld,
+    heldCurrency,
+  }));
+  if (page !== 1) return lines;
+  const opening: LedgerViewRow = {
+    id: "opening",
+    opening: true,
+    entryId: null,
+    number: null,
+    date: null,
+    sourceType: null,
+    source: null,
+    partyName: null,
+    amount: null,
+    currency: null,
+    debitUsd: null,
+    creditUsd: null,
+    runningUsd: ledger.openingUsd,
+    runningHeld: ledger.openingHeld,
+    heldCurrency,
+  };
+  return [opening, ...lines];
 }
