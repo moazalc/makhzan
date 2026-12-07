@@ -468,6 +468,20 @@ Then add the nightly check to the host cron, after the backup (§1.4):
 **Rollback:** set the mode back to OFF. The journal rows stay; no figure the
 business sees reads them.
 
+### 3.4 Releasing books 3a (reading the books)
+
+No migration. Deploy as usual, then give the Administrator role the new
+permission `books:read`:
+
+```bash
+docker compose --env-file .env.production run --rm migrate pnpm db:seed:rbac
+```
+
+Grant it to any other role by hand in Settings → Roles. With the journal mode
+OFF the Books pages are empty and say so.
+
+**Rollback:** redeploy the previous image. Nothing in the database changed.
+
 ## 4. Logs & diagnosis
 
 ```bash

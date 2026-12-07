@@ -3,7 +3,7 @@
 Read this first, then the master spec:
 `docs/superpowers/specs/2026-11-17-books-usd-double-entry-design.md`.
 
-## Where things stand (updated 2026-12-05, 2d built)
+## Where things stand (updated 2026-12-07, 3a built)
 
 - **Phases 0, 1a, 1b, 1c, 1d: merged and pushed** (`origin/master` has them; 1d merge `8bcfe7e`).
   **Production does NOT run them.** They were deployed on the morning of 2026-12-01 and **rolled
@@ -77,7 +77,18 @@ Read this first, then the master spec:
   - Before the first real replay, read on a production copy: the replay's failed list and its counts
     (`OLD_SALARY_CASH`, `OLD_EXPENSE_CREDIT`, `unpairedCrossed`). Leftovers are in `docs/gaps.md`.
   - **Next is Phase 3** (journal screen, trial balance, manual entries, month close, revaluation).
-- **Phases 3–4:** no plans written yet.
+- **Phase 2 (2a to 2d) merged into `master` on 2026-12-07** (`1e8c13c`), not deployed. The
+  "not merged" notes on the 2a to 2d bullets above are from before that.
+- **Phase 3 split** (user, 2026-12-07): 3a reading the books, 3b manual entries and owner money,
+  3c month close and revaluation, 3d late landed costs. The split, and the problems found for 3b to 3d,
+  are at the top of the 3a plan.
+- **Phase 3a built on branch `feat/books-phase-3a-reading`, not merged, not deployed**
+  (plan `docs/superpowers/plans/2026-12-07-books-phase-3a-reading-the-books.md`). Read-only Books
+  section: journal and entry pages, chart of accounts with per-account ledgers and running balances,
+  trial balance by month (prints and exports), permission `books:read`. No migration; after deploy run
+  `pnpm db:seed:rbac` (runbook §3.4). How it reads: `docs/how-it-works/books.md`, "Reading the books".
+  **Next is 3b** (manual entries, approval, owner capital and drawings).
+- **Phase 4:** no plan written yet.
 
 Starting on another machine: `git fetch && git checkout master`, copy `.env` and `.env.test` by
 hand, `pnpm install`, then `pnpm test` (it migrates `makhzan_test`).

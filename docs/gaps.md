@@ -1018,3 +1018,43 @@ nothing changes.
 **To close.** Post an import's opening stock as one entry, if it ever bites.
 
 **How we found it.** Building books Phase 2d (2026-12-05).
+
+---
+
+## Books 3a: the journal's date filter uses the server's midnight
+
+**What.** The journal list's date filter goes through `dateBounds`, like every
+other list, which reads a picked day from the server's own midnight. An entry
+made between 00:00 and 02:00 Tripoli time can fall outside the day it belongs
+to. The trial balance and the account ledgers filter on the entry's month
+(`period`), which is always the business-timezone month, so they are not
+affected.
+
+**Why it's still open.** Every list in the app shares this behaviour; fixing
+one would make the journal disagree with the others.
+
+**To close.** Make `dateBounds` use the business timezone, for every list at
+once.
+
+**How we found it.** Planning books Phase 3a (2026-12-07).
+
+---
+
+## Books 3a: smaller things left on the books screens
+
+**What.**
+
+- The account ledger has no search box, on purpose: a running balance over the
+  lines that match a word would be a made-up number. Party and currency filters
+  narrow it instead.
+- An income or expense account whose lines are all from before the fiscal year
+  still shows in the trial balance as a row of zeros; its result sits on the
+  "Prior years' result" line.
+- The ledger's opening balance is the first row of page one, so page one shows
+  one row more than the page size.
+
+**Why it's still open.** None changes a figure.
+
+**To close.** Revisit if the client finds any of them confusing.
+
+**How we found it.** Building books Phase 3a (2026-12-07).
