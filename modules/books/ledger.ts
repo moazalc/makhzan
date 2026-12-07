@@ -1,0 +1,182 @@
+import "server-only";
+import { Prisma, type Currency, type LedgerAccountType } from "@/lib/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
+import { HELD_SQL } from "@/lib/ledger/sql";
+import type { MonthRange } from "./period";
+import { resolveEntrySources, type SourceLink } from "./sources";
+
+// ---------------------------------------------------------------------------
+// Account balances and the per-account ledger (books 3a, plan Decisions 8 and
+// 10). A balance is debit − credit in USD; a held balance is the lines' own
+// amounts signed the same way. Only POSTED entries count.
+//
+// The running balance runs over exactly the filtered set (account, party,
+// currency) from its opening, never over a searched subset, and is computed by
+// one window over the whole range before the page is cut, so page two carries
+// on from page one.
+// ---------------------------------------------------------------------------
+
+export type AccountSummary = {
+  id: string;
+  code: string;
+  name: string;
+  nameEn: string | null;
+  type: LedgerAccountType;
+  isControl: boolean;
+  currency: Currency | null;
+  balanceUsd: Prisma.Decimal;
+  /** Set for accounts with a currency (cash accounts). */
+  held: Prisma.Decimal | null;
+};
+
+const HELD = Prisma.raw(HELD_SQL);
+const dec = (v: string | number | null | undefined) => new Prisma.Decimal(v ?? 0);
+
+type BalanceRow = {
+  id: string;
+  code: string;
+  name: string;
+  nameEn: string | null;
+  type: LedgerAccountType;
+  isControl: boolean;
+  currency: Currency | null;
+  usd: string;
+  held: string;
+};
+
+/** Every account with at least one posted line, by code. */
+export async function listAccountBalances(): Promise<AccountSummary[]> {
+  const rows = await prisma.$queryRaw<BalanceRow[]>`
+    SELECT a."id", a."code", a."name", a."nameEn", a."type", a."isControl", a."currency",
+           SUM(l."debitUsd" - l."creditUsd")::text AS usd, SUM(${HELD})::text AS held
+    FROM "JournalLine" l
+    JOIN "JournalEntry" e ON e."id" = l."entryId"
+    JOIN "LedgerAccount" a ON a."id" = l."accountId"
+    WHERE e."status" = 'POSTED'
+    GROUP BY a."id"
+    ORDER BY a."code"`;
+  return rows.map((r) => ({
+    id: r.id,
+    code: r.code,
+    name: r.name,
+    nameEn: r.nameEn,
+    type: r.type,
+    isControl: r.isControl,
+    currency: r.currency,
+    balanceUsd: dec(r.usd),
+    held: r.currency ? dec(r.held) : null,
+  }));
+}
+
+export type LedgerFilter = { accountId: string; range: MonthRange; partyId?: string; currency?: Currency };
+
+export type LedgerLine = {
+  lineId: string;
+  entryId: string;
+  number: string;
+  date: Date;
+  source: SourceLink | null;
+  partyName: string | null;
+  amount: Prisma.Decimal;
+  currency: Currency;
+  debitUsd: Prisma.Decimal;
+  creditUsd: Prisma.Decimal;
+  runningUsd: Prisma.Decimal;
+  runningHeld: Prisma.Decimal | null;
+};
+
+export type Ledger = {
+  account: AccountSummary;
+  openingUsd: Prisma.Decimal;
+  openingHeld: Prisma.Decimal | null;
+  rows: LedgerLine[];
+  total: number;
+};
+
+type LineRow = {
+  lineId: string;
+  entryId: string;
+  number: string;
+  date: Date;
+  sourceType: string | null;
+  sourceId: string | null;
+  partyName: string | null;
+  amount: string;
+  currency: Currency;
+  debitUsd: string;
+  creditUsd: string;
+  runUsd: string;
+  runHeld: string;
+};
+
+export async function getLedger(f: LedgerFilter, page: { page: number; pageSize: number }): Promise<Ledger | null> {
+  const acc = await prisma.ledgerAccount.findUnique({
+    where: { id: f.accountId },
+    select: { id: true, code: true, name: true, nameEn: true, type: true, isControl: true, currency: true },
+  });
+  if (!acc) return null;
+
+  const filtered = Prisma.sql`l."accountId" = ${acc.id} AND e."status" = 'POSTED'
+    ${f.partyId ? Prisma.sql`AND l."counterpartyId" = ${f.partyId}` : Prisma.empty}
+    ${f.currency ? Prisma.sql`AND l."currency" = ${f.currency}::"Currency"` : Prisma.empty}`;
+  const showHeld = Boolean(acc.currency || f.currency);
+
+  const [[opening], [all], [count], lines] = await Promise.all([
+    prisma.$queryRaw<{ usd: string | null; held: string | null }[]>`
+      SELECT SUM(l."debitUsd" - l."creditUsd")::text AS usd, SUM(${HELD})::text AS held
+      FROM "JournalLine" l JOIN "JournalEntry" e ON e."id" = l."entryId"
+      WHERE ${filtered} AND e."period" < ${f.range.from}`,
+    prisma.$queryRaw<{ usd: string | null; held: string | null }[]>`
+      SELECT SUM(l."debitUsd" - l."creditUsd")::text AS usd, SUM(${HELD})::text AS held
+      FROM "JournalLine" l JOIN "JournalEntry" e ON e."id" = l."entryId"
+      WHERE l."accountId" = ${acc.id} AND e."status" = 'POSTED'`,
+    prisma.$queryRaw<{ n: number }[]>`
+      SELECT COUNT(*)::int AS n
+      FROM "JournalLine" l JOIN "JournalEntry" e ON e."id" = l."entryId"
+      WHERE ${filtered} AND e."period" BETWEEN ${f.range.from} AND ${f.range.to}`,
+    prisma.$queryRaw<LineRow[]>`
+      SELECT t."lineId", t."entryId", t."number", t."date", t."sourceType", t."sourceId", t."partyName",
+             t.amount, t."currency", t."debitUsd", t."creditUsd",
+             t."runUsdRaw"::text AS "runUsd", t."runHeldRaw"::text AS "runHeld"
+      FROM (
+        SELECT l."id" AS "lineId", e."id" AS "entryId", e."number", e."date", e."sourceType", e."sourceId",
+               tp."name" AS "partyName", l."amount"::text AS amount, l."currency",
+               l."debitUsd"::text AS "debitUsd", l."creditUsd"::text AS "creditUsd",
+               SUM(l."debitUsd" - l."creditUsd") OVER w AS "runUsdRaw",
+               SUM(${HELD}) OVER w AS "runHeldRaw",
+               ROW_NUMBER() OVER w AS rn
+        FROM "JournalLine" l
+        JOIN "JournalEntry" e ON e."id" = l."entryId"
+        LEFT JOIN "ThirdParty" tp ON tp."id" = l."counterpartyId"
+        WHERE ${filtered} AND e."period" BETWEEN ${f.range.from} AND ${f.range.to}
+        WINDOW w AS (ORDER BY e."date", e."createdAt", e."number", l."id" ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+      ) t
+      ORDER BY t.rn
+      OFFSET ${(page.page - 1) * page.pageSize} LIMIT ${page.pageSize}`,
+  ]);
+
+  const openingUsd = dec(opening?.usd);
+  const openingHeld = showHeld ? dec(opening?.held) : null;
+  const withSources = await resolveEntrySources(lines);
+
+  return {
+    account: { ...acc, balanceUsd: dec(all?.usd), held: acc.currency ? dec(all?.held) : null },
+    openingUsd,
+    openingHeld,
+    total: count?.n ?? 0,
+    rows: withSources.map((r) => ({
+      lineId: r.lineId,
+      entryId: r.entryId,
+      number: r.number,
+      date: r.date,
+      source: r.source,
+      partyName: r.partyName,
+      amount: dec(r.amount),
+      currency: r.currency,
+      debitUsd: dec(r.debitUsd),
+      creditUsd: dec(r.creditUsd),
+      runningUsd: openingUsd.plus(dec(r.runUsd)),
+      runningHeld: openingHeld ? openingHeld.plus(dec(r.runHeld)) : null,
+    })),
+  };
+}
