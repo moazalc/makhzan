@@ -2,7 +2,7 @@ import "server-only";
 import { Prisma, type Currency, type LedgerAccountType } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { HELD_SQL } from "@/lib/ledger/sql";
-import type { MonthRange } from "./period";
+import { fiscalYearStart, type MonthRange } from "./period";
 import { resolveEntrySources, type SourceLink } from "./sources";
 
 // ---------------------------------------------------------------------------
@@ -44,11 +44,20 @@ type BalanceRow = {
   held: string;
 };
 
-/** Every account with at least one posted line, by code. */
-export async function listAccountBalances(): Promise<AccountSummary[]> {
+/** Lines on income and expense accounts before `yearStart` belong to earlier years (plan Decision 12). */
+const inYear = (yearStart: string) =>
+  Prisma.sql`(a."type" NOT IN ('INCOME', 'EXPENSE') OR e."period" >= ${yearStart})`;
+
+/**
+ * Every account with at least one posted line, by code. Income and expense
+ * accounts count only the fiscal year starting at `yearStart`, as the trial
+ * balance does; balance-sheet accounts count everything.
+ */
+export async function listAccountBalances(yearStart: string): Promise<AccountSummary[]> {
   const rows = await prisma.$queryRaw<BalanceRow[]>`
     SELECT a."id", a."code", a."name", a."nameEn", a."type", a."isControl", a."currency",
-           SUM(l."debitUsd" - l."creditUsd")::text AS usd, SUM(${HELD})::text AS held
+           COALESCE(SUM(CASE WHEN ${inYear(yearStart)} THEN l."debitUsd" - l."creditUsd" END), 0)::text AS usd,
+           SUM(${HELD})::text AS held
     FROM "JournalLine" l
     JOIN "JournalEntry" e ON e."id" = l."entryId"
     JOIN "LedgerAccount" a ON a."id" = l."accountId"
@@ -110,7 +119,15 @@ type LineRow = {
   runHeld: string;
 };
 
-export async function getLedger(f: LedgerFilter, page: { page: number; pageSize: number }): Promise<Ledger | null> {
+/**
+ * `balanceFrom` is the current fiscal year's first month, for the account's
+ * headline balance (income and expense accounts count only that year).
+ */
+export async function getLedger(
+  f: LedgerFilter,
+  page: { page: number; pageSize: number },
+  balanceFrom?: string,
+): Promise<Ledger | null> {
   const acc = await prisma.ledgerAccount.findUnique({
     where: { id: f.accountId },
     select: { id: true, code: true, name: true, nameEn: true, type: true, isControl: true, currency: true },
@@ -121,16 +138,22 @@ export async function getLedger(f: LedgerFilter, page: { page: number; pageSize:
     ${f.partyId ? Prisma.sql`AND l."counterpartyId" = ${f.partyId}` : Prisma.empty}
     ${f.currency ? Prisma.sql`AND l."currency" = ${f.currency}::"Currency"` : Prisma.empty}`;
   const showHeld = Boolean(acc.currency || f.currency);
+  // Income and expense accounts open at the start of the fiscal year containing `from`, as in the trial balance.
+  const settings = await prisma.appSettings.findUnique({ where: { id: "app" }, select: { fiscalYearStartMonth: true } });
+  const yearStart = fiscalYearStart(f.range.from, settings?.fiscalYearStartMonth ?? 1);
+  const isProfit = acc.type === "INCOME" || acc.type === "EXPENSE";
+  const openingFrom = isProfit ? Prisma.sql`AND e."period" >= ${yearStart}` : Prisma.empty;
+  const balanceSince = isProfit && balanceFrom ? Prisma.sql`AND e."period" >= ${balanceFrom}` : Prisma.empty;
 
   const [[opening], [all], [count], lines] = await Promise.all([
     prisma.$queryRaw<{ usd: string | null; held: string | null }[]>`
       SELECT SUM(l."debitUsd" - l."creditUsd")::text AS usd, SUM(${HELD})::text AS held
       FROM "JournalLine" l JOIN "JournalEntry" e ON e."id" = l."entryId"
-      WHERE ${filtered} AND e."period" < ${f.range.from}`,
+      WHERE ${filtered} AND e."period" < ${f.range.from} ${openingFrom}`,
     prisma.$queryRaw<{ usd: string | null; held: string | null }[]>`
       SELECT SUM(l."debitUsd" - l."creditUsd")::text AS usd, SUM(${HELD})::text AS held
       FROM "JournalLine" l JOIN "JournalEntry" e ON e."id" = l."entryId"
-      WHERE l."accountId" = ${acc.id} AND e."status" = 'POSTED'`,
+      WHERE l."accountId" = ${acc.id} AND e."status" = 'POSTED' ${balanceSince}`,
     prisma.$queryRaw<{ n: number }[]>`
       SELECT COUNT(*)::int AS n
       FROM "JournalLine" l JOIN "JournalEntry" e ON e."id" = l."entryId"

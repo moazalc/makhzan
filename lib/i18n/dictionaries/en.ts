@@ -3897,7 +3897,7 @@ const en = {
     },
     accounts: {
       title: "Accounts",
-      subtitle: "The chart of accounts with each account's balance. An account opens to its ledger.",
+      subtitle: "The chart of accounts with each account's balance; income and expense accounts show this fiscal year. An account opens to its ledger.",
       empty: "Nothing has been posted to the journal yet.",
       code: "Code",
       name: "Account",

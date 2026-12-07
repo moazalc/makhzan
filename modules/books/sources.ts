@@ -36,7 +36,10 @@ export async function resolveEntrySources<T extends Keyed>(rows: T[]): Promise<(
         prisma.delivery.findMany({ where: { id: { in: ids } }, select: { id: true, invoice: { select: invoiceSelect } } }),
       ),
       q(idsOf(...CASH_ROW_TYPES), (ids) =>
-        prisma.accountTransaction.findMany({ where: { id: { in: ids } }, select: { id: true, ref: true, accountId: true } }),
+        prisma.accountTransaction.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, ref: true, accountId: true, account: { select: { name: true } } },
+        }),
       ),
       q(idsOf("EXPENSE_PAYMENT"), (ids) =>
         prisma.accountTransaction.findMany({ where: { id: { in: ids } }, select: { id: true, ref: true, sourceId: true } }),
@@ -89,7 +92,8 @@ export async function resolveEntrySources<T extends Keyed>(rows: T[]): Promise<(
   for (const d of discounts) links.set(key("INVOICE_DISCOUNT", d.id), inv(d.invoice));
   for (const d of deliveries) links.set(key("DELIVERY", d.id), inv(d.invoice));
   for (const t of cash) {
-    for (const type of CASH_ROW_TYPES) links.set(key(type, t.id), { label: t.ref ?? type, href: `/banking/${t.accountId}` });
+    // Rows from before vouchers were numbered have no ref: name the account instead, so the link stays.
+    for (const type of CASH_ROW_TYPES) links.set(key(type, t.id), { label: t.ref ?? t.account.name, href: `/banking/${t.accountId}` });
   }
   for (const t of expensePays) {
     links.set(key("EXPENSE_PAYMENT", t.id), { label: t.ref ?? "EXPENSE_PAYMENT", href: t.sourceId ? `/banking/expenses/${t.sourceId}` : null });
@@ -99,7 +103,7 @@ export async function resolveEntrySources<T extends Keyed>(rows: T[]): Promise<(
   for (const p of landedPays) {
     links.set(key("LANDED_COST_PAYMENT", p.id), { label: p.landedCost.ref, href: `/invoices/purchases/landed-costs/${p.landedCost.id}` });
   }
-  for (const m of moves) links.set(key("STOCK_MOVEMENT", m.id), { label: m.product.ref, href: `/products/${m.product.id}?tab=movements` });
+  for (const m of moves) links.set(key("STOCK_MOVEMENT", m.id), { label: m.product.ref, href: `/products/${m.product.id}?tab=stock&view=movement` });
   for (const x of expenses) links.set(key("EXPENSE", x.id), { label: x.ref, href: `/banking/expenses/${x.id}` });
   for (const p of payslips) links.set(key("PAYSLIP", p.id), { label: p.ref, href: `/banking/payslips/${p.id}` });
   for (const p of salaryPays) links.set(key("SALARY_PAYMENT", p.id), { label: p.ref, href: `/banking/payslips/${p.payslipId}` });

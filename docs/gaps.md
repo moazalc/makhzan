@@ -1052,6 +1052,10 @@ once.
   "Prior years' result" line.
 - The ledger's opening balance is the first row of page one, so page one shows
   one row more than the page size.
+- The journal search finds an entry by its number, its reason or the name of
+  its document type ("فاتورة", "Goods receipt"), but not by the document's own
+  reference (an invoice number such as INV-0042). That needs a lookup through
+  every source table.
 
 **Why it's still open.** None changes a figure.
 

@@ -34,6 +34,11 @@ type DataTableProps<Row> = {
   pageSize: number;
   sort: Sort | null;
   searchValue: string;
+  /**
+   * False leaves the search box out, for a list whose order or figures a
+   * search would falsify (an account ledger's running balance). Default true.
+   */
+  searchable?: boolean;
   getRowId: (row: Row) => string;
   /**
    * Makes the whole row open this href — the global way into a detail page.
@@ -71,6 +76,7 @@ export async function DataTable<Row>({
   pageSize,
   sort,
   searchValue,
+  searchable = true,
   getRowId,
   getRowHref,
   pageSizeOptions = [...DEFAULT_PAGE_SIZES],
@@ -95,11 +101,13 @@ export async function DataTable<Row>({
       <HiddenColumnsStyle />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-          <DataTableSearch
-            value={searchValue}
-            placeholder={t.searchPlaceholder}
-            clearLabel={t.clear}
-          />
+          {searchable && (
+            <DataTableSearch
+              value={searchValue}
+              placeholder={t.searchPlaceholder}
+              clearLabel={t.clear}
+            />
+          )}
           {filters && filters.length > 0 && (
             <DataTableFilters defs={filters} />
           )}

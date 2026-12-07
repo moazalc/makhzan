@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import type { ListParams } from "@/lib/list-params";
 import { contains, searchWhere } from "@/lib/search";
 import { resolveEntrySources, type SourceLink } from "./sources";
+import { sourceTypesNamed } from "./source-labels";
 
 // ---------------------------------------------------------------------------
 // Reading the journal (books 3a). Only POSTED entries count anywhere on the
@@ -41,7 +42,13 @@ function entryWhere(p: EntryListParams): Prisma.JournalEntryWhereInput {
   if (p.sources?.length) and.push({ sourceType: { in: p.sources } });
   if (p.accountId) and.push({ lines: { some: { accountId: p.accountId } } });
   if (p.partyId) and.push({ lines: { some: { counterpartyId: p.partyId } } });
-  const search = searchWhere(p.q, (t) => [{ number: contains(t) }, { reason: contains(t) }, { sourceType: contains(t) }]);
+  // Every visible column is searchable: the Document column shows the source's plain name.
+  const search = searchWhere(p.q, (t): Prisma.JournalEntryWhereInput[] => [
+    { number: contains(t) },
+    { reason: contains(t) },
+    { sourceType: contains(t) },
+    { sourceType: { in: sourceTypesNamed(t) } },
+  ]);
   if (search) and.push(search);
   return { AND: and };
 }

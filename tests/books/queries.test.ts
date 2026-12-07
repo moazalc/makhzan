@@ -62,6 +62,17 @@ describe("listEntries", () => {
   });
 });
 
+describe("listEntries search over document names", () => {
+  it("finds entries by the document name the column shows, in both languages", async () => {
+    const stock = await systemAccountId(prisma, "stock");
+    const payables = await systemAccountId(prisma, "payables");
+    const r = await post("2026-03-01T10:00:00Z", [dr(stock, "1"), cr(payables, "1")], { sourceType: "RECEIPT", sourceId: "r1" });
+    await post("2026-03-02T10:00:00Z", [dr(stock, "1"), cr(payables, "1")], { sourceType: "LANDED_COST", sourceId: "c1" });
+    expect((await listEntries({ ...base, q: "استلام" })).rows.map((x) => x.number)).toEqual([r.number]);
+    expect((await listEntries({ ...base, q: "goods receipt" })).rows.map((x) => x.number)).toEqual([r.number]);
+  });
+});
+
 describe("getEntry", () => {
   it("returns lines, tags and the reversal link", async () => {
     const stock = await systemAccountId(prisma, "stock");

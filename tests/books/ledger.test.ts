@@ -3,6 +3,7 @@ import { prisma, resetDb } from "../helpers/db";
 import { makeBankAccount, makeThirdParty } from "../helpers/fixtures";
 import { systemAccountId, cashAccountId } from "@/lib/ledger/accounts";
 import { getLedger, listAccountBalances } from "@/modules/books/ledger";
+import { getTrialBalance } from "@/modules/books/trial-balance";
 import { cr, dr, post } from "./helpers";
 
 beforeEach(resetDb);
@@ -95,6 +96,37 @@ describe("getLedger", () => {
   });
 });
 
+describe("income and expense accounts", () => {
+  it("a P&L account's ledger opens at the fiscal year start, matching the trial balance", async () => {
+    const recv = await systemAccountId(prisma, "receivables");
+    const sales = await systemAccountId(prisma, "sales");
+    await post("2025-11-10T10:00:00Z", [dr(recv, "50"), cr(sales, "50")]);
+    await post("2026-01-10T10:00:00Z", [dr(recv, "20"), cr(sales, "20")]);
+    await post("2026-02-10T10:00:00Z", [dr(recv, "5"), cr(sales, "5")]);
+    const range = { from: "2026-02", to: "2026-02" };
+
+    const l = await getLedger({ accountId: sales, range }, all);
+    const tb = (await getTrialBalance(range)).rows.find((r) => r.accountId === sales)!;
+    expect(l!.openingUsd.toString()).toBe(tb.openingUsd.toString());
+    expect(l!.openingUsd.toString()).toBe("-20");
+    expect(l!.rows.at(-1)!.runningUsd.toString()).toBe(tb.closingUsd.toString());
+
+    // A balance-sheet account keeps everything before `from`.
+    const r = await getLedger({ accountId: recv, range }, all);
+    expect(r!.openingUsd.toString()).toBe("70");
+  });
+
+  it("the accounts page shows P&L accounts for the current fiscal year only", async () => {
+    const recv = await systemAccountId(prisma, "receivables");
+    const sales = await systemAccountId(prisma, "sales");
+    await post("2025-11-10T10:00:00Z", [dr(recv, "50"), cr(sales, "50")]);
+    await post("2026-01-10T10:00:00Z", [dr(recv, "20"), cr(sales, "20")]);
+    const rows = await listAccountBalances("2026-01");
+    expect(rows.find((x) => x.id === sales)!.balanceUsd.toString()).toBe("-20");
+    expect(rows.find((x) => x.id === recv)!.balanceUsd.toString()).toBe("70");
+  });
+});
+
 describe("listAccountBalances", () => {
   it("skips accounts with no lines and gives cash held balances", async () => {
     const bank = await makeBankAccount({ currency: "LYD" });
@@ -103,7 +135,7 @@ describe("listAccountBalances", () => {
     await systemAccountId(prisma, "stock"); // exists, never posted to
     await post("2026-01-10T10:00:00Z", [dr(cash, "100", { amount: "700", currency: "LYD", rate: "7" }), cr(sales, "100")]);
 
-    const rows = await listAccountBalances();
+    const rows = await listAccountBalances("2026-01");
     expect(rows.map((r) => r.id).sort()).toEqual([cash, sales].sort());
     const c = rows.find((r) => r.id === cash)!;
     expect(c.balanceUsd.toString()).toBe("100");

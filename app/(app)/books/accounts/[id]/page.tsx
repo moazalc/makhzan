@@ -59,6 +59,7 @@ export default async function AccountLedgerPage({
         pageSize={list.pageSize}
         sort={null}
         searchValue=""
+        searchable={false}
         getRowId={(row) => row.id}
         getRowHref={(row) => (row.entryId ? `/books/journal/${row.entryId}` : null)}
         filters={loaded.filters}

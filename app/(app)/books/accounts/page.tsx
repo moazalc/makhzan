@@ -7,13 +7,13 @@ import { SectionCard } from "@/components/layout/detail";
 import { StaticTable } from "@/components/data-table/static-table";
 import { JournalModeNote } from "@/components/books/journal-mode-note";
 import { accountColumns } from "@/modules/books/account-columns";
-import { listAccountBalances } from "@/modules/books/ledger";
+import { loadAccountBalances } from "@/modules/books/list";
 
 const TYPES: LedgerAccountType[] = ["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"];
 
 export default async function BooksAccountsPage() {
   await guardPage("books:read");
-  const accounts = await listAccountBalances();
+  const accounts = await loadAccountBalances();
   const t = (await getDictionary(await getLocale())).books;
 
   return (

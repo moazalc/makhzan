@@ -7,7 +7,7 @@ import { dateBounds, parseFilters, selectedValues } from "@/components/data-tabl
 import type { FilterDef } from "@/components/data-table/filter-types";
 import { getSettings } from "@/modules/settings/service";
 import { journalFilters, ledgerFilters } from "./filters";
-import { getLedger, ledgerParties, ledgerViewRows, type Ledger, type LedgerViewRow } from "./ledger";
+import { getLedger, ledgerParties, ledgerViewRows, listAccountBalances, type AccountSummary, type Ledger, type LedgerViewRow } from "./ledger";
 import { parseMonthRange, type MonthRange } from "./period";
 import { getTrialBalance, type TrialBalance } from "./trial-balance";
 import { journalFacets, listEntries, type EntryRow } from "./queries";
@@ -58,7 +58,7 @@ export async function loadLedger(accountId: string, raw: Raw, page: { page: numb
   const range = await monthRangeOf(raw);
   const partyId = f.party.values[0];
   const currency = f.currency.values[0] as Currency | undefined;
-  const ledger = await getLedger({ accountId, range, partyId, currency }, page);
+  const ledger = await getLedger({ accountId, range, partyId, currency }, page, (await monthRangeOf({})).from);
   if (!ledger) return null;
   const heldCurrency = currency ?? ledger.account.currency;
   return {
@@ -85,4 +85,9 @@ export async function ledgerHeldCurrency(raw: Raw): Promise<Currency | null> {
   if (!accountId) return null;
   const acc = await prisma.ledgerAccount.findUnique({ where: { id: accountId }, select: { currency: true } });
   return acc?.currency ?? null;
+}
+
+/** The chart of accounts with balances; income and expense accounts for the current fiscal year. */
+export async function loadAccountBalances(): Promise<AccountSummary[]> {
+  return listAccountBalances((await monthRangeOf({})).from);
 }

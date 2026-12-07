@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
-import { dec, makeBankAccount, makeThirdParty } from "../helpers/fixtures";
+import { dec, makeBankAccount, makeProduct, makeThirdParty, makeWarehouse } from "../helpers/fixtures";
 import { resolveEntrySources } from "@/modules/books/sources";
 
 beforeEach(resetDb);
@@ -46,6 +46,26 @@ describe("resolveEntrySources", () => {
     const { account, txn } = await cashRow("RV-2026-000007");
     const [row] = await resolveEntrySources([{ sourceType: "PAYMENT", sourceId: txn.id }]);
     expect(row.source).toEqual({ label: "RV-2026-000007", href: `/banking/${account.id}` });
+  });
+
+  it("links a stock movement to the product's movement log", async () => {
+    const product = await makeProduct();
+    const warehouse = await makeWarehouse();
+    const move = await prisma.stockMovement.create({
+      data: { productId: product.id, warehouseId: warehouse.id, type: "ADJUSTMENT", qtyDelta: dec(1), qtyAfter: dec(1), sourceType: "MANUAL" },
+    });
+    const [row] = await resolveEntrySources([{ sourceType: "STOCK_MOVEMENT", sourceId: move.id }]);
+    expect(row.source).toEqual({ label: product.ref, href: `/products/${product.id}?tab=stock&view=movement` });
+  });
+
+  it("a cash row with no voucher number keeps its link", async () => {
+    const account = await makeBankAccount();
+    const txn = await prisma.accountTransaction.create({
+      data: { accountId: account.id, type: "MANUAL_IN", amountDelta: dec(10), balanceAfter: dec(10) },
+    });
+    const [row] = await resolveEntrySources([{ sourceType: "MANUAL_CASH", sourceId: txn.id }]);
+    expect(row.source?.href).toBe(`/banking/${account.id}`);
+    expect(row.source?.label).not.toBe("MANUAL_CASH");
   });
 
   it("a deleted source gives a label without a link", async () => {
