@@ -1,0 +1,75 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { prisma, resetDb } from "../helpers/db";
+import { dec, makeBankAccount, makeThirdParty } from "../helpers/fixtures";
+import { resolveEntrySources } from "@/modules/books/sources";
+
+beforeEach(resetDb);
+
+async function invoice(direction: "SALE" | "PURCHASE", n: string) {
+  const party = await makeThirdParty();
+  return prisma.invoice.create({
+    data: {
+      ref: `SI-${n}`,
+      number: `INV-${n}`,
+      direction,
+      type: "INVOICE",
+      status: "VALIDATED",
+      customerId: party.id,
+      currency: "LYD",
+      subtotal: dec(10),
+      total: dec(10),
+    },
+  });
+}
+
+async function cashRow(ref: string) {
+  const account = await makeBankAccount();
+  const txn = await prisma.accountTransaction.create({
+    data: { accountId: account.id, type: "INVOICE_PAYMENT_IN", ref, amountDelta: dec(10), balanceAfter: dec(10) },
+  });
+  return { account, txn };
+}
+
+describe("resolveEntrySources", () => {
+  it("links a sale invoice and a purchase invoice", async () => {
+    const sale = await invoice("SALE", "1");
+    const purchase = await invoice("PURCHASE", "2");
+    const [a, b] = await resolveEntrySources([
+      { sourceType: "INVOICE", sourceId: sale.id },
+      { sourceType: "INVOICE", sourceId: purchase.id },
+    ]);
+    expect(a.source).toEqual({ label: "INV-1", href: `/invoices/${sale.id}` });
+    expect(b.source).toEqual({ label: "INV-2", href: `/invoices/purchases/${purchase.id}` });
+  });
+
+  it("links a cash row to its bank account with the voucher number", async () => {
+    const { account, txn } = await cashRow("RV-2026-000007");
+    const [row] = await resolveEntrySources([{ sourceType: "PAYMENT", sourceId: txn.id }]);
+    expect(row.source).toEqual({ label: "RV-2026-000007", href: `/banking/${account.id}` });
+  });
+
+  it("a deleted source gives a label without a link", async () => {
+    const [row] = await resolveEntrySources([{ sourceType: "LANDED_COST", sourceId: "gone" }]);
+    expect(row.source).toEqual({ label: "LANDED_COST", href: null });
+  });
+
+  it("no source gives null", async () => {
+    const [row] = await resolveEntrySources([{ sourceType: null, sourceId: null }]);
+    expect(row.source).toBeNull();
+  });
+
+  it("resolves a mixed page in input order", async () => {
+    const s1 = await invoice("SALE", "11");
+    const s2 = await invoice("SALE", "12");
+    const c1 = await cashRow("RV-1");
+    const c2 = await cashRow("RV-2");
+    const rows = await resolveEntrySources([
+      { sourceType: "PAYMENT", sourceId: c2.txn.id },
+      { sourceType: "INVOICE", sourceId: s1.id },
+      { sourceType: "PAYMENT", sourceId: c1.txn.id },
+      { sourceType: "INVOICE", sourceId: s2.id },
+      { sourceType: "INVOICE", sourceId: s1.id },
+    ]);
+    expect(rows.map((r) => r.source?.label)).toEqual(["RV-2", "INV-11", "RV-1", "INV-12", "INV-11"]);
+  });
+});

@@ -5,6 +5,7 @@ import { invoiceUsd } from "@/lib/ledger/load/selling";
 import { listSources } from "@/lib/ledger/replay";
 import { cents } from "@/lib/ledger/rules/lines";
 import { splitPurchaseSubtotal } from "@/lib/ledger/rules/purchases";
+import { HELD_SQL } from "@/lib/ledger/sql";
 import { runChecks } from "./run";
 import type { Check, CheckFailure, ReconcileDb } from "./types";
 
@@ -17,7 +18,7 @@ import type { Check, CheckFailure, ReconcileDb } from "./types";
 // ---------------------------------------------------------------------------
 
 /** A line's held amount, signed: + on the debit side. */
-const HELD = `(CASE WHEN l."debitUsd" > 0 THEN l."amount" ELSE -l."amount" END)`;
+const HELD = HELD_SQL;
 
 /** The entry is POSTED, not a reversal, and not reversed. */
 const ACTIVE = `e."status" = 'POSTED' AND e."kind" <> 'REVERSAL'
