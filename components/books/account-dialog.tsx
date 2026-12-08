@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { toast } from "@/components/ui/toast";
@@ -44,31 +44,27 @@ export function AccountDialog(
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<AccountType>("EXPENSE");
   const [code, setCode] = useState("");
-  const [state, formAction, pending] = useActionState<BooksFormState, FormData>(
-    rename ? renameAccountAction.bind(null, rename.id) : createAccountAction,
-    {},
-  );
-
-  // Suggest the next free code whenever the dialog opens or the type changes.
-  useEffect(() => {
-    if (rename || !open) return;
-    let stale = false;
-    void suggestCodeAction(type).then((c) => {
-      if (!stale) setCode(c);
-    });
-    return () => {
-      stale = true;
-    };
-  }, [rename, open, type]);
-
-  useEffect(() => {
-    // Keyed on the state object: every action result is a new one, so a second
-    // success in the same mounted page still closes the dialog and toasts.
-    if (state.ok) {
+  const base = rename ? renameAccountAction.bind(null, rename.id) : createAccountAction;
+  // Close and toast in the action itself, after its result: every success
+  // does, including a second one in the same mounted page, and no effect is needed.
+  const [state, formAction, pending] = useActionState<BooksFormState, FormData>(async (prev, formData) => {
+    const result = await base(prev, formData);
+    if (result.ok) {
       setOpen(false);
       toast.success(t.success);
     }
-  }, [state, t.success]);
+    return result;
+  }, {});
+
+  // Suggest the next free code when the dialog opens or the type changes; the
+  // latest request wins.
+  const request = useRef(0);
+  const suggest = (forType: AccountType) => {
+    const mine = ++request.current;
+    void suggestCodeAction(forType).then((c) => {
+      if (mine === request.current) setCode(c);
+    });
+  };
 
   const err = (field: string) => {
     const key = state.errors?.[field]?.[0];
@@ -77,7 +73,13 @@ export function AccountDialog(
   const [lo, hi] = USER_CODE_RANGES[type];
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next && !rename) suggest(type);
+      }}
+    >
       <DialogTrigger render={<Button size="sm" variant={rename ? "outline" : "default"} />}>
         {rename ? <Pencil /> : <Plus />}
         {rename ? t.rename : t.new}
@@ -94,7 +96,11 @@ export function AccountDialog(
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="acc-type">{t.type}</Label>
-                <Select id="acc-type" name="type" value={type} onChange={(e) => setType(e.target.value as AccountType)}>
+                <Select id="acc-type" name="type" value={type} onChange={(e) => {
+                    const next = e.target.value as AccountType;
+                    setType(next);
+                    suggest(next);
+                  }}>
                   {TYPES.map((x) => (
                     <option key={x} value={x}>
                       {dict.books.accountType[x]}
