@@ -169,3 +169,43 @@ transit with what was bought and not yet received, and what is still to pay on
 expenses, salaries and landed costs. It also checks that every business row has
 an entry or a recorded failure. Admins see the result as a small badge on the
 dashboard: "Books check: passed", or the number of problems.
+
+## Reading the books (Phase 3a)
+
+People with the permission "View the journal, account ledgers and trial balance"
+(`books:read`) see a **Books** section with three pages. They only read; nothing
+on them changes a figure.
+
+- **Journal.** Every posted entry, newest first: its number, date, kind, the
+  document it came from (with a link when the document has a page), its reason
+  and its total in dollars. It can be filtered by dates, kind, document type,
+  account and party, and searched by number or reason. An entry opens to its
+  lines: account, debit, credit, the original amount with its currency and rate,
+  and the party, product, warehouse, bank account or employee it concerns. A
+  reversed entry links to the entry that reversed it, and back.
+- **Accounts.** The chart of accounts, grouped into assets, liabilities, equity,
+  income and expenses, with each account's balance. Cash accounts also show the
+  balance in their own currency. An account opens to its **ledger**: an opening
+  balance, then every line in date order with a running balance in dollars (and
+  in the account's own currency for cash accounts). On accounts that hold many
+  parties or currencies, such as receivables, the ledger can be narrowed to one
+  party or one currency; the running balance then follows only those lines.
+- **Trial balance.** For a range of whole months: each account's opening
+  balance, its debits and credits in the range, and its closing balance. The
+  debit and credit totals must match; if they ever do not, the page says so in
+  red. It prints on the usual sheet and exports to CSV or Excel.
+
+**How balances read.** A balance is shown as an amount and a side: مدين (debit)
+or دائن (credit). Assets and expenses normally sit on the debit side; what is
+owed, equity and income on the credit side. In exports a balance is a signed
+number instead, debit positive, so a spreadsheet can add it up.
+
+**The year end.** The books have no closing entries. Income and expense
+accounts start each fiscal year at zero in the trial balance; what they added up
+to in earlier years shows as one computed line under equity, "Prior years'
+result". It is not an account and has no ledger.
+
+**Only posted entries count.** Entries awaiting approval or rejected (manual
+entries, coming in 3b) appear nowhere yet. While the journal mode is OFF nothing
+is posted, so the pages are empty and say so.
+

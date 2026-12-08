@@ -23,6 +23,10 @@ describe("EXPORTABLES", () => {
       [
         "account-transactions",
         "audit",
+        // Books 3a: the journal, an account's ledger, the trial balance.
+        "books-journal",
+        "books-ledger",
+        "books-trial-balance",
         "credit-balances",
         "credit-entries",
         "expenses",

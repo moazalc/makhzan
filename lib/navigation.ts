@@ -14,6 +14,7 @@ import { thirdPartiesNav } from "@/modules/third-parties/nav";
 import { productsNav } from "@/modules/products/nav";
 import { bankingNav } from "@/modules/banking/nav";
 import { invoicesNav } from "@/modules/invoices/nav";
+import { booksNav } from "@/modules/books/nav";
 import { documentsNav } from "@/modules/documents/nav";
 import { reportsNav } from "@/modules/reports/nav";
 import { settingsNav } from "@/modules/settings/nav";
@@ -82,6 +83,8 @@ export const modules: ModuleNav[] = [
   productsNav,
   bankingNav,
   invoicesNav,
+  // The journal reads what every module above posts; after them, before reports.
+  booksNav,
   // Reads across every module above and writes to none of them, so it sits
   // after the modules it reads from and before administration.
   reportsNav,

@@ -100,6 +100,11 @@ export const PERMISSIONS = {
   "reports:receivables": "Aging of money owed to and by us",
   "reports:inventory": "Stock valuation, dead stock and movement analysis",
   "reports:financial": "Cash, expenses, and FX gains and losses",
+
+  // Books Phase 3a: read-only access to the journal, account ledgers and the
+  // trial balance. Separate from reports:financial because the journal shows
+  // every money row of every module at once.
+  "books:read": "View the journal, account ledgers and trial balance",
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
