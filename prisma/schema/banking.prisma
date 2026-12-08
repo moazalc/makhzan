@@ -120,6 +120,8 @@ enum AccountTxnType {
   LANDED_COST // paid freight/customs/clearing on a shipment (money out)
   REFUND_OUT // cash handed back to a customer against a credit note (money out)
   REFUND_IN // cash refunded BY a vendor against a purchase credit note (money in)
+  OWNER_IN // the owner paid money into the business (capital), no counterparty
+  OWNER_OUT // the owner took money out of the business (drawings), no counterparty
 }
 
 // Immutable cash-ledger row. Never updated or deleted — a correction is a NEW

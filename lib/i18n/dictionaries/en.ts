@@ -1905,6 +1905,8 @@ const en = {
       LANDED_COST: "Landed cost",
       REFUND_OUT: "Customer refund",
       REFUND_IN: "Vendor refund",
+      OWNER_IN: "Owner deposit",
+      OWNER_OUT: "Owner withdrawal",
     },
     manual: {
       trigger: "Add transaction",
@@ -1916,6 +1918,8 @@ const en = {
         OPENING: "Starting balance",
         RECEIVE: "Received from someone",
         PAY: "Paid to someone",
+        OWNER_IN: "Owner deposit",
+        OWNER_OUT: "Owner withdrawal",
         ADJUSTMENT: "Adjustment",
       },
       sign: "Direction",

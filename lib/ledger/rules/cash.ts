@@ -71,7 +71,7 @@ export type ManualCashFacts = {
   /** AccountTransaction.valueDate */
   date: Date;
   /** AccountTransaction.type */
-  type: "OPENING" | "ADJUSTMENT" | "MANUAL_IN" | "MANUAL_OUT";
+  type: "OPENING" | "ADJUSTMENT" | "MANUAL_IN" | "MANUAL_OUT" | "OWNER_IN" | "OWNER_OUT";
   /** AccountTransaction.accountId */
   bankAccountId: string;
   /** BankAccount.currency */
@@ -88,7 +88,7 @@ export type ManualCashFacts = {
 
 /**
  * A hand-entered cash row. The other side is openingBalances, cashDifferences,
- * or the party balances it moved, which share the cash's USD.
+ * the owner's capital or drawings, or the party balances it moved, which share the cash's USD.
  *
  * A reversal runs through here too, on its own rows: undoing a receipt can land
  * on the other side of the party's balance, so mirroring the entry would lie.
@@ -106,6 +106,11 @@ export function manualCash(f: ManualCashFacts): RuleEntry {
   if (f.type === "OPENING" || f.type === "ADJUSTMENT") {
     if (f.credits.length > 0) throw new RuleError("INVALID_FACTS", `${f.type} cash moves no party balance`);
     const system = f.type === "OPENING" ? "openingBalances" : "cashDifferences";
+    lines.push(...credit({ system }, usd, usdHeld(usd)));
+  } else if (f.type === "OWNER_IN" || f.type === "OWNER_OUT") {
+    if (f.credits.length > 0) throw new RuleError("INVALID_FACTS", `${f.type} cash moves no party balance`);
+    // A withdrawal's USD is negative, so the same credit() lands on the debit side.
+    const system = f.type === "OWNER_IN" ? "ownerCapital" : "ownerDrawings";
     lines.push(...credit({ system }, usd, usdHeld(usd)));
   } else {
     // Money in must credit the party, money out must debit it.

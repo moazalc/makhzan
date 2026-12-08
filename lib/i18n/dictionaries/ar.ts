@@ -1838,6 +1838,8 @@ const ar: Dictionary = {
       LANDED_COST: "تكاليف استيراد",
       REFUND_OUT: "استرداد للعميل",
       REFUND_IN: "استرداد من المورّد",
+      OWNER_IN: "إيداع المالك",
+      OWNER_OUT: "سحب المالك",
     },
     manual: {
       trigger: "إضافة حركة",
@@ -1847,6 +1849,8 @@ const ar: Dictionary = {
         OPENING: "رصيد أول المدة",
         RECEIVE: "قبض من جهة",
         PAY: "صرف لجهة",
+        OWNER_IN: "إيداع المالك",
+        OWNER_OUT: "سحب المالك",
         ADJUSTMENT: "تسوية",
       },
       sign: "الاتجاه",

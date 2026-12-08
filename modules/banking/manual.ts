@@ -252,6 +252,24 @@ export async function postManualTransaction(input: ManualTxnInput) {
       });
     }
 
+    // The owner's own money: cash and equity only, no party, no آجل leg. The
+    // overdraft guard in postTransaction applies to a withdrawal like any
+    // other money out.
+    if (input.kind === "OWNER_IN" || input.kind === "OWNER_OUT") {
+      const cashTxn = await postTransaction(tx, {
+        accountId: account.id,
+        type: input.kind,
+        amountDelta: input.kind === "OWNER_IN" ? magnitude : magnitude.negated(),
+        sourceType: "MANUAL",
+        valueDate,
+        externalRef: input.externalRef ?? null,
+        description: input.note ?? null,
+        userId,
+      });
+      await postSource(tx, "MANUAL_CASH", cashTxn.id, { createdById: userId });
+      return cashTxn;
+    }
+
     // RECEIVE / PAY: cash leg AND credit leg, atomically. The two sides can
     // never be typed independently (spec D2).
     const direction = input.kind === "RECEIVE" ? "RECEIVABLE" : "PAYABLE";

@@ -456,6 +456,10 @@ export const manualTxnInputSchema = z.discriminatedUnion("kind", [
     acceptCredit: acknowledgement,
     ...manualBase,
   }),
+  // The owner paying money into / taking money out of the business. No party,
+  // no direction to choose: the kind IS the direction.
+  z.object({ kind: z.literal("OWNER_IN"), ...manualBase }),
+  z.object({ kind: z.literal("OWNER_OUT"), ...manualBase }),
   // تسوية. A reason is required and non-blank: it is the row's entire audit
   // value, and an adjustment is excluded from reporting precisely because it is
   // an assertion rather than a document.

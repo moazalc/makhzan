@@ -74,7 +74,9 @@ export const AccountTxnType = {
   INVOICE_PAYMENT_OUT: 'INVOICE_PAYMENT_OUT',
   LANDED_COST: 'LANDED_COST',
   REFUND_OUT: 'REFUND_OUT',
-  REFUND_IN: 'REFUND_IN'
+  REFUND_IN: 'REFUND_IN',
+  OWNER_IN: 'OWNER_IN',
+  OWNER_OUT: 'OWNER_OUT'
 } as const
 
 export type AccountTxnType = (typeof AccountTxnType)[keyof typeof AccountTxnType]

@@ -190,7 +190,7 @@ const loadTransfer: Loader = async (tx, id, ctx) => {
   return { fills, entry: bankTransfer({ transferId: tr.id, date: tr.valueDate, out: await leg("TRANSFER_OUT"), into: await leg("TRANSFER_IN") }) };
 };
 
-const MANUAL_CASH_TYPES = ["OPENING", "ADJUSTMENT", "MANUAL_IN", "MANUAL_OUT"] as const;
+const MANUAL_CASH_TYPES = ["OPENING", "ADJUSTMENT", "MANUAL_IN", "MANUAL_OUT", "OWNER_IN", "OWNER_OUT"] as const;
 
 const loadManualCash: Loader = async (tx, id, ctx) => {
   const fills: Fill[] = [];

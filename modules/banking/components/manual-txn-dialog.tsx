@@ -29,7 +29,7 @@ import { postManualTransactionAction, type ManualFormState } from "../actions";
 // Only the two kinds that are facts about the ACCOUNT. Receipts and payments
 // are facts about a PERSON and live on the third-party page — see
 // `party-ledger-dialog.tsx` for why.
-type Kind = "OPENING" | "ADJUSTMENT";
+type Kind = "OPENING" | "ADJUSTMENT" | "OWNER_IN" | "OWNER_OUT";
 /**
  * One "Add transaction" action on the account page.
  *
@@ -160,7 +160,7 @@ function ManualTxnForm({
 
   const kinds: Kind[] = [
     ...(canAdjust ? (["ADJUSTMENT"] as Kind[]) : []),
-    ...(canManualEntry ? (["OPENING"] as Kind[]) : []),
+    ...(canManualEntry ? (["OPENING", "OWNER_IN", "OWNER_OUT"] as Kind[]) : []),
   ];
 
   return (
@@ -207,15 +207,18 @@ function ManualTxnForm({
             </div>
           </div>
 
-          {/* Both kinds on this screen can go either way. */}
-          <div className="space-y-2">
-            <Label htmlFor="man-sign">{t.sign}</Label>
-            <Select id="man-sign" name="sign" defaultValue="in">
-              <option value="in">{t.signIn}</option>
-              <option value="out">{t.signOut}</option>
-            </Select>
-            {err("sign") && <p className="text-sm text-destructive">{err("sign")}</p>}
-          </div>
+          {/* A starting balance and an adjustment can go either way; the
+              owner kinds carry their direction in the kind itself. */}
+          {kind !== "OWNER_IN" && kind !== "OWNER_OUT" && (
+            <div className="space-y-2">
+              <Label htmlFor="man-sign">{t.sign}</Label>
+              <Select id="man-sign" name="sign" defaultValue="in">
+                <option value="in">{t.signIn}</option>
+                <option value="out">{t.signOut}</option>
+              </Select>
+              {err("sign") && <p className="text-sm text-destructive">{err("sign")}</p>}
+            </div>
+          )}
 
           {kind === "ADJUSTMENT" && (
             <div className="space-y-2">

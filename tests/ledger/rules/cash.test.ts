@@ -119,4 +119,26 @@ describe("manualCash", () => {
   it("a cash row with no USD rate is refused", () => {
     expect(() => manualCash({ ...opening, usdRate: null })).toThrow(expect.objectContaining({ code: "MISSING_USD" }));
   });
+
+  it("owner deposit credits capital", () => {
+    const e = manualCash({
+      ...opening, type: "OWNER_IN", amountDelta: D(650), exchangeRate: D(1), usdRate: D("6.5"), credits: [],
+    });
+    expectBalanced(e);
+    expect(summary(e)).toEqual(["debit cash 100.00", "credit ownerCapital 100.00"]);
+  });
+
+  it("owner withdrawal debits drawings", () => {
+    const e = manualCash({
+      ...opening, type: "OWNER_OUT", amountDelta: D(-650), exchangeRate: D(1), usdRate: D("6.5"), credits: [],
+    });
+    expectBalanced(e);
+    expect(summary(e)).toEqual(["credit cash 100.00", "debit ownerDrawings 100.00"]);
+  });
+
+  it("owner rows move no party", () => {
+    const facts = { ...opening, amountDelta: D(650), usdRate: D("6.5"), credits: [move("RECEIVABLE", -650)] };
+    expect(() => manualCash({ ...facts, type: "OWNER_IN" })).toThrow(invalid);
+    expect(() => manualCash({ ...facts, type: "OWNER_OUT", amountDelta: D(-650) })).toThrow(invalid);
+  });
 });

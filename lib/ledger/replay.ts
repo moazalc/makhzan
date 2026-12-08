@@ -49,7 +49,7 @@ const ORDER: SourceType[] = [
   "LOAN", "LOAN_REPAYMENT", "BANK_TRANSFER", "PARTY_SETTLEMENT", "OLD_SALARY_CASH", "OLD_EXPENSE_CREDIT",
 ];
 
-const MANUAL_CASH_TYPES = ["OPENING", "ADJUSTMENT", "MANUAL_IN", "MANUAL_OUT"] as const;
+const MANUAL_CASH_TYPES = ["OPENING", "ADJUSTMENT", "MANUAL_IN", "MANUAL_OUT", "OWNER_IN", "OWNER_OUT"] as const;
 
 /** Every postable source, plus the undo steps for things undone since. */
 export async function listSources(
