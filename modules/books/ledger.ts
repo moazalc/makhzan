@@ -1,5 +1,5 @@
 import "server-only";
-import { Prisma, type Currency, type LedgerAccountType } from "@/lib/generated/prisma/client";
+import { Prisma, type Currency, type JournalKind, type LedgerAccountType } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { HELD_SQL } from "@/lib/ledger/sql";
 import { fiscalYearStart, type MonthRange } from "./period";
@@ -23,6 +23,8 @@ export type AccountSummary = {
   nameEn: string | null;
   type: LedgerAccountType;
   isControl: boolean;
+  /** Added by a user, so it can be renamed (systemKey `user:…`). */
+  isUser: boolean;
   currency: Currency | null;
   balanceUsd: Prisma.Decimal;
   /** Set for accounts with a currency (cash accounts). */
@@ -39,6 +41,7 @@ type BalanceRow = {
   nameEn: string | null;
   type: LedgerAccountType;
   isControl: boolean;
+  isUser: boolean;
   currency: Currency | null;
   usd: string;
   held: string;
@@ -49,19 +52,22 @@ const inYear = (yearStart: string) =>
   Prisma.sql`(a."type" NOT IN ('INCOME', 'EXPENSE') OR e."period" >= ${yearStart})`;
 
 /**
- * Every account with at least one posted line, by code. Income and expense
+ * Every account with at least one posted line, plus every user-made account
+ * (which shows at zero before its first line), by code. Income and expense
  * accounts count only the fiscal year starting at `yearStart`, as the trial
  * balance does; balance-sheet accounts count everything.
  */
 export async function listAccountBalances(yearStart: string): Promise<AccountSummary[]> {
   const rows = await prisma.$queryRaw<BalanceRow[]>`
     SELECT a."id", a."code", a."name", a."nameEn", a."type", a."isControl", a."currency",
+           (a."systemKey" LIKE 'user:%') AS "isUser",
            COALESCE(SUM(CASE WHEN ${inYear(yearStart)} THEN l."debitUsd" - l."creditUsd" END), 0)::text AS usd,
            SUM(${HELD})::text AS held
-    FROM "JournalLine" l
-    JOIN "JournalEntry" e ON e."id" = l."entryId"
-    JOIN "LedgerAccount" a ON a."id" = l."accountId"
-    WHERE e."status" = 'POSTED'
+    FROM "LedgerAccount" a
+    LEFT JOIN (
+      "JournalLine" l JOIN "JournalEntry" e ON e."id" = l."entryId" AND e."status" = 'POSTED'
+    ) ON l."accountId" = a."id"
+    WHERE e."id" IS NOT NULL OR a."systemKey" LIKE 'user:%'
     GROUP BY a."id"
     ORDER BY a."code"`;
   return rows.map((r) => ({
@@ -71,6 +77,7 @@ export async function listAccountBalances(yearStart: string): Promise<AccountSum
     nameEn: r.nameEn,
     type: r.type,
     isControl: r.isControl,
+    isUser: r.isUser,
     currency: r.currency,
     balanceUsd: dec(r.usd),
     held: r.currency ? dec(r.held) : null,
@@ -84,6 +91,7 @@ export type LedgerLine = {
   entryId: string;
   number: string;
   date: Date;
+  kind: JournalKind;
   sourceType: string | null;
   source: SourceLink | null;
   partyName: string | null;
@@ -108,6 +116,7 @@ type LineRow = {
   entryId: string;
   number: string;
   date: Date;
+  kind: JournalKind;
   sourceType: string | null;
   sourceId: string | null;
   partyName: string | null;
@@ -130,9 +139,10 @@ export async function getLedger(
 ): Promise<Ledger | null> {
   const acc = await prisma.ledgerAccount.findUnique({
     where: { id: f.accountId },
-    select: { id: true, code: true, name: true, nameEn: true, type: true, isControl: true, currency: true },
+    select: { id: true, code: true, name: true, nameEn: true, type: true, isControl: true, currency: true, systemKey: true },
   });
   if (!acc) return null;
+  const { systemKey, ...accRow } = acc;
 
   const filtered = Prisma.sql`l."accountId" = ${acc.id} AND e."status" = 'POSTED'
     ${f.partyId ? Prisma.sql`AND l."counterpartyId" = ${f.partyId}` : Prisma.empty}
@@ -159,11 +169,11 @@ export async function getLedger(
       FROM "JournalLine" l JOIN "JournalEntry" e ON e."id" = l."entryId"
       WHERE ${filtered} AND e."period" BETWEEN ${f.range.from} AND ${f.range.to}`,
     prisma.$queryRaw<LineRow[]>`
-      SELECT t."lineId", t."entryId", t."number", t."date", t."sourceType", t."sourceId", t."partyName",
+      SELECT t."lineId", t."entryId", t."number", t."date", t."kind", t."sourceType", t."sourceId", t."partyName",
              t.amount, t."currency", t."debitUsd", t."creditUsd",
              t."runUsdRaw"::text AS "runUsd", t."runHeldRaw"::text AS "runHeld"
       FROM (
-        SELECT l."id" AS "lineId", e."id" AS "entryId", e."number", e."date", e."sourceType", e."sourceId",
+        SELECT l."id" AS "lineId", e."id" AS "entryId", e."number", e."date", e."kind", e."sourceType", e."sourceId",
                tp."name" AS "partyName", l."amount"::text AS amount, l."currency",
                l."debitUsd"::text AS "debitUsd", l."creditUsd"::text AS "creditUsd",
                SUM(l."debitUsd" - l."creditUsd") OVER w AS "runUsdRaw",
@@ -184,7 +194,7 @@ export async function getLedger(
   const withSources = await resolveEntrySources(lines);
 
   return {
-    account: { ...acc, balanceUsd: dec(all?.usd), held: acc.currency ? dec(all?.held) : null },
+    account: { ...accRow, isUser: systemKey.startsWith("user:"), balanceUsd: dec(all?.usd), held: acc.currency ? dec(all?.held) : null },
     openingUsd,
     openingHeld,
     total: count?.n ?? 0,
@@ -193,6 +203,7 @@ export async function getLedger(
       entryId: r.entryId,
       number: r.number,
       date: r.date,
+      kind: r.kind,
       sourceType: r.sourceType,
       source: r.source,
       partyName: r.partyName,
@@ -225,6 +236,7 @@ export type LedgerViewRow = {
   entryId: string | null;
   number: string | null;
   date: Date | null;
+  kind: JournalKind | null;
   sourceType: string | null;
   source: SourceLink | null;
   partyName: string | null;
@@ -245,6 +257,7 @@ export function ledgerViewRows(ledger: Ledger, page: number, heldCurrency: Curre
     entryId: r.entryId,
     number: r.number,
     date: r.date,
+    kind: r.kind,
     sourceType: r.sourceType,
     source: r.source,
     partyName: r.partyName,
@@ -263,6 +276,7 @@ export function ledgerViewRows(ledger: Ledger, page: number, heldCurrency: Curre
     entryId: null,
     number: null,
     date: null,
+    kind: null,
     sourceType: null,
     source: null,
     partyName: null,

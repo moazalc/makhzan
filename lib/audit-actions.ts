@@ -137,6 +137,11 @@ export const AUDIT_ACTIONS = {
   "backup.request": { en: "Back up now", ar: "نسخ احتياطي الآن" },
   "backup.download": { en: "Download backup", ar: "تنزيل نسخة احتياطية" },
 
+  "ledger-account.create": { en: "Create", ar: "إنشاء" },
+  "ledger-account.update": { en: "Edit", ar: "تعديل" },
+  "journal-entry.create": { en: "Post", ar: "ترحيل" },
+  "journal-entry.reverse": { en: "Reverse", ar: "عكس" },
+
   "export.run": { en: "Export", ar: "تصدير" },
   "import.run": { en: "Import", ar: "استيراد" },
 } as const satisfies Record<string, Label>;
@@ -179,6 +184,8 @@ export const AUDIT_MODULE_LABELS: Record<string, Label> = {
   profile: { en: "Profile", ar: "الملف الشخصي" },
   auth: { en: "Authentication", ar: "الدخول" },
   backup: { en: "Backup", ar: "نسخة احتياطية" },
+  "ledger-account": { en: "Ledger account", ar: "حساب دفتري" },
+  "journal-entry": { en: "Journal entry", ar: "قيد يومية" },
   export: { en: "Export", ar: "تصدير" },
   import: { en: "Import", ar: "استيراد" },
 };

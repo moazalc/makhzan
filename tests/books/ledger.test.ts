@@ -4,7 +4,9 @@ import { makeBankAccount, makeThirdParty } from "../helpers/fixtures";
 import { systemAccountId, cashAccountId } from "@/lib/ledger/accounts";
 import { getLedger, listAccountBalances } from "@/modules/books/ledger";
 import { getTrialBalance } from "@/modules/books/trial-balance";
-import { cr, dr, post } from "./helpers";
+import { cr, dr, post, reverse } from "./helpers";
+import { ledgerColumns } from "@/modules/books/ledger-columns";
+import { ledgerViewRows } from "@/modules/books/ledger";
 
 beforeEach(resetDb);
 
@@ -144,5 +146,22 @@ describe("listAccountBalances", () => {
     expect(s.balanceUsd.toString()).toBe("-100");
     expect(s.held).toBeNull();
     expect(rows[0].code < rows[1].code).toBe(true);
+  });
+});
+
+describe("ledger source label for manual entries", () => {
+  it("a manual line and a reversal of it carry their kind and are labelled", async () => {
+    const stock = await systemAccountId(prisma, "stock");
+    const capital = await systemAccountId(prisma, "ownerCapital");
+    const made = await post("2026-01-10T10:00:00Z", [dr(stock, "10"), cr(capital, "10")], { kind: "MANUAL", reason: "x" });
+    await reverse(made.id, "2026-01-11T10:00:00Z");
+    const l = await getLedger({ accountId: stock, range: { from: "2026-01", to: "2026-01" } }, all);
+    expect(l!.rows.map((r) => r.kind)).toEqual(["MANUAL", "REVERSAL"]);
+    const view = ledgerViewRows(l!, 2, null);
+    const source = ledgerColumns(null).find((c) => c.id === "source")!;
+    const label = (i: number, locale: "en" | "ar") => source.exportValue!(view[i], { locale } as never);
+    expect(label(0, "en")).toBe("Manual entry");
+    expect(label(1, "en")).toBe("Manual entry reversal");
+    expect(label(1, "ar")).toBe("عكس قيد يدوي");
   });
 });

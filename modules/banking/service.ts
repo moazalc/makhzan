@@ -2351,8 +2351,9 @@ export async function getCashFlowThisMonth() {
     // correction with no document behind it. Counting either as a flow would
     // report a number nobody earned or spent (spec §4.7).
     //
-    // MANUAL_IN / MANUAL_OUT are deliberately NOT excluded: that is real cash
-    // that really moved, just recorded by hand.
+    // MANUAL_IN / MANUAL_OUT, and OWNER_IN / OWNER_OUT (Decision 15), are
+    // deliberately NOT excluded: that is real cash that really moved, just
+    // recorded by hand.
     type: { notIn: ["TRANSFER_IN", "TRANSFER_OUT", "OPENING", "ADJUSTMENT"] },
     account: { status: "ACTIVE" },
   } satisfies Prisma.AccountTransactionWhereInput;

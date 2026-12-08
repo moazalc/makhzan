@@ -5,7 +5,7 @@ import { formatMoney } from "@/lib/format";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { LedgerViewRow } from "./ledger";
-import { SourceCell } from "./entry-columns";
+import { SourceCell, sourcelessLabel } from "./entry-columns";
 import { balance, usd } from "./format";
 import { sourceLabel } from "./filters";
 
@@ -44,9 +44,11 @@ export function ledgerColumns(heldCurrency: string | null): Column<LedgerViewRow
     {
       id: "source",
       header: e("source"),
-      cell: (row, { locale }) => (row.opening ? null : <SourceCell type={row.sourceType} link={row.source} locale={locale} />),
+      cell: (row, { locale }) => (row.opening ? null : <SourceCell type={row.sourceType} link={row.source} locale={locale} kind={row.kind ?? undefined} />),
       exportValue: (row, { locale }) =>
-        row.sourceType ? [sourceLabel(row.sourceType)[locale], row.source?.label !== row.sourceType ? row.source?.label : null].filter(Boolean).join(" ") : null,
+        !row.sourceType
+          ? sourcelessLabel(row.kind, locale)
+          : [sourceLabel(row.sourceType)[locale], row.source?.label !== row.sourceType ? row.source?.label : null].filter(Boolean).join(" "),
     },
     {
       id: "party",

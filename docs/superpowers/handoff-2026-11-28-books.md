@@ -3,7 +3,7 @@
 Read this first, then the master spec:
 `docs/superpowers/specs/2026-11-17-books-usd-double-entry-design.md`.
 
-## Where things stand (updated 2026-12-07, 3a built and pushed)
+## Where things stand (updated 2026-12-08, 3b built)
 
 - **Phases 0, 1a, 1b, 1c, 1d: merged and pushed** (`origin/master` has them; 1d merge `8bcfe7e`).
   **Production does NOT run them.** They were deployed on the morning of 2026-12-01 and **rolled
@@ -105,10 +105,21 @@ Read this first, then the master spec:
   **Next:** the user decides whether to merge 3a into `master`; then write the 3b plan (manual
   entries, approval, owner capital and drawings). The things 3b to 3d must handle are listed at the
   top of the 3a plan ("Carried forward for 3b to 3d").
+- **Phase 3b built on branch `feat/books-phase-3b-manual-entries`, not merged, not pushed, not
+  deployed** (plan `docs/superpowers/plans/2026-12-08-books-phase-3b-manual-entries-owner-money.md`).
+  User ledger accounts (code ranges per type, rename, no delete), manual journal entries in USD, LYD
+  or AED with reversal, and owner deposit and withdrawal as bank transaction types `OWNER_IN` and
+  `OWNER_OUT` (capital and drawings). New permission `journal:manual`. No approval step: entries
+  post at once (gaps doc, "Manual entry approval (deferred)"). One migration,
+  `20261208100000_owner_money`; after deploy run `pnpm db:seed:rbac` (runbook §3.5). How it reads:
+  `docs/how-it-works/books.md`, "Manual entries and owner money". Full check on the branch: 2,733
+  tests pass (6 skipped), tsc and build clean, lint 0 errors (11 warnings).
+  **Next:** the user decides whether to merge 3b; then write the 3c plan (month close and
+  revaluation).
 - **Phase 4:** no plan written yet.
 
-Starting on another machine: `git fetch`, then `git checkout feat/books-phase-3a-reading` (or
-`master` once 3a is merged; this handoff is newest on the 3a branch until then). Copy `.env` and
+Starting on another machine: `git fetch`, then `git checkout feat/books-phase-3b-manual-entries` (or
+`master` once 3b is merged; this handoff is newest on the 3b branch until then). Copy `.env` and
 `.env.test` by hand, `pnpm install`, `npx prisma generate`, then `TZ=UTC pnpm test` (it migrates
 `makhzan_test`). Never run migrations, seeds or psql against the database in `.env`: it is a
 production copy.

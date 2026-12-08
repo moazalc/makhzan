@@ -482,6 +482,36 @@ OFF the Books pages are empty and say so.
 
 **Rollback:** redeploy the previous image. Nothing in the database changed.
 
+### 3.5 Releasing books 3b (manual entries and owner money)
+
+One migration, `20261208100000_owner_money`. It adds two values to the
+`AccountTxnType` enum (`OWNER_IN`, `OWNER_OUT`) and backfills nothing. Deploy as
+usual; the `migrate` service applies it. Then run the seed again so the
+Administrator role gets the new permission `journal:manual`:
+
+```bash
+docker compose --env-file .env.production run --rm migrate pnpm db:seed:rbac
+```
+
+Grant it to any other role by hand in Settings → Roles. Manual entries are
+refused while the journal mode is OFF, so they work only once it is SHADOW. Owner
+deposits and withdrawals work in every mode. 3b needs Phases 1 and 2 in
+production first.
+
+**Rollback:** the two enum values stay in the database, and the previous image
+cannot read them: Prisma 7 throws "Value ... not found in enum" when it loads an
+`AccountTransaction` of type `OWNER_IN` or `OWNER_OUT`, so the bank account
+pages, the ledger, vouchers and exports break. Reversing does not help: a
+reversal adds another `OWNER_*` row, because it keeps the original's type. So
+rollback is safe only while this returns 0:
+
+```sql
+SELECT count(*) FROM "AccountTransaction" WHERE "type" IN ('OWNER_IN','OWNER_OUT');
+```
+
+Once it returns anything else, fix forward: rows are immutable, so redeploy a
+fixed 3b image instead of the previous one.
+
 ## 4. Logs & diagnosis
 
 ```bash

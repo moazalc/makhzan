@@ -9,10 +9,33 @@ import { sourceLabel } from "./filters";
 import { usd } from "./format";
 import type { SourceLink } from "./sources";
 
+const manualLabel = (locale: "en" | "ar") => (locale === "ar" ? ar : en).books.manual.manualSource;
+const reversalLabel = (locale: "en" | "ar") => (locale === "ar" ? ar : en).books.manual.reversalSource;
+
+/** The label of an entry with no source document, chosen from its kind; null when it has none. */
+export function sourcelessLabel(kind: string | null | undefined, locale: "en" | "ar"): string | null {
+  if (kind === "MANUAL") return manualLabel(locale);
+  if (kind === "REVERSAL") return reversalLabel(locale);
+  return null;
+}
+
 const header = (key: keyof typeof en.books.entry) => ({ en: en.books.entry[key], ar: ar.books.entry[key] });
 
 /** The document an entry came from: its type, then its reference as a link when it has a page. */
-export function SourceCell({ type, link, locale }: { type: string | null; link: SourceLink | null; locale: "en" | "ar" }) {
+export function SourceCell({
+  type,
+  link,
+  locale,
+  kind: entryKind,
+}: {
+  type: string | null;
+  link: SourceLink | null;
+  locale: "en" | "ar";
+  /** A manual entry, or the reversal of one, has no source; it reads "Manual entry" / "Manual entry reversal" instead of an empty cell (Decision 17). */
+  kind?: string;
+}) {
+  const own = !type ? sourcelessLabel(entryKind, locale) : null;
+  if (own) return <span className="text-muted-foreground">{own}</span>;
   if (!type || !link) return <span className="text-muted-foreground">—</span>;
   const kind = sourceLabel(type)[locale];
   const ref = link.label === type ? null : link.label;
@@ -64,9 +87,11 @@ export const entryColumns: Column<EntryRow>[] = [
   {
     id: "source",
     header: header("source"),
-    cell: (row, { locale }) => <SourceCell type={row.sourceType} link={row.source} locale={locale} />,
+    cell: (row, { locale }) => <SourceCell type={row.sourceType} link={row.source} locale={locale} kind={row.kind} />,
     exportValue: (row, { locale }) =>
-      row.sourceType ? [sourceLabel(row.sourceType)[locale], row.source?.label !== row.sourceType ? row.source?.label : null].filter(Boolean).join(" ") : null,
+      !row.sourceType
+        ? sourcelessLabel(row.kind, locale)
+        : [sourceLabel(row.sourceType)[locale], row.source?.label !== row.sourceType ? row.source?.label : null].filter(Boolean).join(" "),
   },
   {
     id: "reason",

@@ -1,0 +1,2 @@
+ALTER TYPE "AccountTxnType" ADD VALUE 'OWNER_IN';
+ALTER TYPE "AccountTxnType" ADD VALUE 'OWNER_OUT';
