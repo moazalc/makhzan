@@ -278,9 +278,11 @@ Reopening is for the super admin only.
 month, from the first month that has a journal entry up to last month. Each row
 shows Open or Closed, who closed it and when, and the revaluation entry with a
 link. Months close in order: only the oldest open month that has ended shows a
-**Close** button. A note shows at the top when the journal mode is OFF.
+**Review** link. A note shows at the top when the journal mode is OFF. Every
+month up to the newest closed one counts as closed, even one that never had a
+close of its own (a month before the first close, say).
 
-**The close review.** Close opens `/books/periods/[month]`. It shows each check
+**The close review.** Review opens `/books/periods/[month]`. It shows each check
 with pass or fail, the revaluation preview, and a **Close month** button that
 asks first. The button stays off until every check passes. The checks, all
 automatic:
@@ -311,12 +313,12 @@ unrealised exchange account.
 
 - The lines hold amount 0 in their currency: only the dollars move. This is the
   one place the books allow a zero amount.
-- The entry is reversed straight away, dated the first moment of the next
-  month. The next close compares against the books including earlier
+- The entry is reversed straight away, dated the 1st of the next month. The next close compares against the books including earlier
   revaluations, so it only posts what is still missing.
 - Closing again after a reopen posts only the change.
 - The rate is the cash rate at the end of the month's last day (UTC). The
-  preview on the review page shows every line and the total before you close.
+  preview on the review page shows every line and the total before you close;
+  it does not show the rate.
 
 **Reopening.** The newest closed month shows **Reopen** to super admins. It asks
 for a reason, which goes in the audit log, and it asks before it acts. Only the
@@ -325,13 +327,16 @@ revaluation entry stays in the journal, and the next close adjusts for it.
 
 **What a closed month refuses.** A new document dated in a closed month is
 refused, in every module, with the message "That month is closed in the books.
-Pick a date in an open month, or ask the owner to reopen it." Things that reach
+Pick a date in an open month, or ask the owner to reopen it." So is a document
+dated in any month before the newest closed one, and an edit that moves an
+expense's or a landed cost's date into a closed month. Things that reach
 back into an old month move to the first open month instead of failing:
 
 - Undoing something (deleting an expense, reversing a loan, undoing a transfer
-  or a discount, deleting a landed cost) books the reversal at the start of the
+  or a discount, deleting a landed cost) books the reversal on the 1st of the
   first open month.
-- A repost after a correction (a rate fix, for example) does the same.
+- A repost after a correction (a rate fix, or editing an old document while
+  keeping its date) does the same.
 - A late discount on an invoice does the same.
 
 Everything else keeps its own date, which is why a closed month cannot be

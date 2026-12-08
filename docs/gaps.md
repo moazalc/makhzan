@@ -1128,7 +1128,9 @@ a depreciation schedule that posts monthly entries, and disposal.
 
 **What.** Closing a month needs the journal mode to be SHADOW or LIVE, but nothing stops someone setting it to OFF afterwards. While it is OFF nothing posts to the journal, so documents dated in a closed month are accepted by the app and never reach the books.
 
-**Why it's still open.** Switching the journal off is a rare, deliberate act by the owner, and the Periods page shows a note while it is OFF.
+Rerunning the history replay (`pnpm db:replay:journal`) after months are closed aborts the whole replay with PERIOD_CLOSED when any source without an entry (one written while the mode was OFF, say) is dated in a closed month: the replay goes through the same guard, which re-throws a closed month even in forced SHADOW.
+
+**Why it's still open.** Switching the journal off is a rare, deliberate act by the owner, and the Periods page shows a note while it is OFF. The replay is an operator tool, run once at go-live.
 
 **To close.** Refuse the switch to OFF once any month is closed, or at least ask for confirmation that names the closed months.
 
@@ -1154,7 +1156,7 @@ a depreciation schedule that posts monthly entries, and disposal.
 
 **What.** The month-end revaluation reads the rate through the end of the UTC day of the month's last day. The business timezone is Tripoli, two hours ahead, so a rate entered between 00:00 and 02:00 Tripoli time on the 1st of the next month is used to value the closing month.
 
-**Why it's still open.** The window is two hours, and nobody normally enters a rate then. The rate used is shown in the preview before the close.
+**Why it's still open.** The window is two hours, and nobody normally enters a rate then. The preview before the close does not show the rate, so a wrong one shows only as unexpected new USD figures.
 
 **To close.** Read the rate at the real end of the month in the business timezone, the same way the period dates are built.
 
@@ -1170,19 +1172,6 @@ a depreciation schedule that posts monthly entries, and disposal.
 **Why it's still open.** The titles come from the check definitions, which have no Arabic text. It only appears when a check fails.
 
 **To close.** Give each journal check an Arabic title in the dictionaries and look it up by the check's key.
-
-**How we found it.** Building books Phase 3c (2026-12-08).
-
-
----
-
-## Books 3c: a document dated before the first journal month can block every later close
-
-**What.** If a document is back-dated before the first journal month after later months are closed, it posts into that earlier month. That month then counts as open, so closing any later month is refused (an earlier month is open), and the revaluation reversal of a later month would land in a closed month.
-
-**Why it's still open.** It needs a back-dated document after closing, and the journal has no entries before go-live, so it is unlikely.
-
-**To close.** Refuse documents dated before the first journal month once any month is closed, or close that earlier month first.
 
 **How we found it.** Building books Phase 3c (2026-12-08).
 

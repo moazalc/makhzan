@@ -527,10 +527,21 @@ the super admin only, whatever the roles say. Closing needs the journal mode ON
 first: the first close after go-live covers the earliest journal month. 3c needs
 Phases 1 to 3b in production first.
 
-**Rollback:** safe, because nothing in the schema changed. The previous image
-runs against the same database. Months already closed stay closed (the database
-rule is older than 3c), and the revaluation entries and their reversals stay in
-the journal.
+**Rollback:** possible, because nothing in the schema changed, but not free.
+The 3b image runs against the same database, and the revaluation entries and
+their reversals stay in the journal. Months already closed stay locked (the
+database rule is older than 3c), and the 3b image has no Periods page, so
+nobody can reopen them from the app. The 3b image also does not move undos and
+corrections to the first open month: deleting, undoing or correcting anything
+dated in a closed month ends on an error page.
+
+To unlock a month after a rollback, the operator runs this, newest closed month
+first, one month at a time:
+
+```bash
+docker compose --env-file .env.production exec -T db \
+  psql -U makhzan -d makhzan -c "UPDATE \"AccountingPeriod\" SET \"closedAt\" = NULL, \"closedById\" = NULL WHERE period = 'YYYY-MM'" < /dev/null
+```
 
 ## 4. Logs & diagnosis
 
