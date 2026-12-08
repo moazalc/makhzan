@@ -23,6 +23,9 @@ export type CheckItem = { key: "mode" | "ended" | "order" | "failures" | "checks
 type Revaluation = Awaited<ReturnType<typeof computeRevaluation>>;
 
 const periodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { message: "INVALID_PERIOD" });
+/** The journal checks and the revaluation read a lot; the review and the close both get this long. */
+const CLOSE_TX_TIMEOUT = 60_000;
+
 const reopenSchema = z.object({ reason: z.string().trim().min(1, { message: "REQUIRED" }) });
 
 /** The smallest JournalEntry.period, or null for an empty journal. */
@@ -98,15 +101,14 @@ async function evaluateClose(
 export async function reviewClose(period: string): Promise<{ checks: CheckItem[]; revaluation: Revaluation }> {
   await enforce("books:read");
   const p = periodSchema.parse(period);
-  const { items, revaluation } = await prisma.$transaction((tx) => evaluateClose(tx, p));
+  const { items, revaluation } = await prisma.$transaction((tx) => evaluateClose(tx, p), { timeout: CLOSE_TX_TIMEOUT });
   return { checks: items.map(({ key, ok, detail }) => ({ key, ok, ...(detail ? { detail } : {}) })), revaluation };
 }
 
 const closeCmd = command({
   permission: "books:close",
   audit: { action: "accounting-period.close", entityType: "AccountingPeriod" },
-  // The journal checks and the revaluation read a lot; give them room.
-  txOptions: { timeout: 60_000 },
+  txOptions: { timeout: CLOSE_TX_TIMEOUT },
   async handler(ctx, period: string) {
     const { tx } = ctx;
     // One close at a time: two closes racing could both see "earlier closed".
