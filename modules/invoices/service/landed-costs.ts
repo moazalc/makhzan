@@ -17,6 +17,7 @@ import { receiptUnitUsd } from "@/lib/cost-usd";
 import { receivableOf } from "@/lib/purchase-cost";
 import { splitLateLanded, type LateProduct } from "@/lib/landed-late";
 import { InvoiceError, ONE, ZERO, dec, money } from "./shared";
+import { lockInvoice } from "./sales";
 
 
 // ===========================================================================
@@ -238,6 +239,10 @@ export async function createLandedCost(input: LandedCostInput) {
   const user = await getCurrentUser();
   const base = await getBaseCurrency();
   return prisma.$transaction(async (tx) => {
+    // The invoice lock serialises every landed-cost write and receipt on this
+    // purchase: two saves can't both read the same old sum and each write an
+    // adjustment, and a receipt can't miss a cost created alongside it.
+    await lockInvoice(tx, input.invoiceId);
     const invoice = await assertLandedCostWritable(tx, input.invoiceId);
     // Decision 2: once goods are received, a new cost is dated today whatever
     // date was sent.
@@ -293,6 +298,11 @@ export async function updateLandedCost(id: string, input: LandedCostInput) {
   await enforce("invoices:update");
   const base = await getBaseCurrency();
   return prisma.$transaction(async (tx) => {
+    // Lock the invoice before reading the document (see createLandedCost).
+    // A landed cost never changes invoice, so reading its id first is safe.
+    const owner = await tx.landedCost.findUnique({ where: { id }, select: { invoiceId: true } });
+    if (!owner) throw new InvoiceError("LANDED_COST_NOT_FOUND");
+    await lockInvoice(tx, owner.invoiceId);
     const existing = await tx.landedCost.findUnique({
       where: { id },
       select: { invoiceId: true, paidAmount: true, date: true, lines: { select: { amountUsd: true } } },
@@ -358,6 +368,11 @@ function statusFor(total: Prisma.Decimal, paid: Prisma.Decimal) {
 export async function deleteLandedCost(id: string) {
   await enforce("invoices:update");
   const orphaned = await prisma.$transaction(async (tx) => {
+    // Lock the invoice before reading the document (see createLandedCost).
+    // A landed cost never changes invoice, so reading its id first is safe.
+    const owner = await tx.landedCost.findUnique({ where: { id }, select: { invoiceId: true } });
+    if (!owner) throw new InvoiceError("LANDED_COST_NOT_FOUND");
+    await lockInvoice(tx, owner.invoiceId);
     const existing = await tx.landedCost.findUnique({
       where: { id },
       select: { invoiceId: true, paidAmount: true, date: true, lines: { select: { amountUsd: true } } },
@@ -847,7 +862,7 @@ export async function getLandedCost(id: string) {
           },
         },
         adjustments: {
-          orderBy: { createdAt: "desc" },
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           include: { lines: { include: { product: { select: { label: true } } } } },
         },
       },

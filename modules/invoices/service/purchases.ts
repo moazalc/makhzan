@@ -352,6 +352,12 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
   await enforce("invoices:update");
   const user = await getCurrentUser();
   return prisma.$transaction(async (tx) => {
+    // The vendor invoice's lock first, before anything is read: landed-cost
+    // writes take the same lock, so a receipt and a landed-cost create can't
+    // race (the create seeing "not received" while this receipt misses the
+    // uncommitted cost). Nothing in this transaction locks a row before it.
+    const lockOn = await tx.invoice.findUnique({ where: { orderId: input.orderId }, select: { id: true } });
+    if (lockOn) await lockInvoice(tx, lockOn.id);
     const order = await tx.order.findUnique({
       where: { id: input.orderId },
       include: { lines: true, receipts: { where: { status: "VALIDATED" }, include: { lines: true } } },
