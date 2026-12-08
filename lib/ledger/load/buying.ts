@@ -76,7 +76,8 @@ async function landedLineUsd(
 /**
  * Decision 9: on the receipt that brings every order line to fully received,
  * what is left in transit for the order's vendor invoice before it: the goods
- * share, plus its landed costs, less what the order's earlier receipts moved.
+ * share, plus its landed costs as they stood then, less what the order's
+ * earlier receipts and late landed-cost adjustments moved.
  */
 async function transitLeftUsd(
   tx: Tx,
@@ -125,6 +126,19 @@ async function transitLeftUsd(
     const m = await landedLineUsd(l, ctx, fills);
     if (m.usd === null) return null;
     left = left.plus(m.usd);
+  }
+  // Books 3d: the landed total as it stood when this receipt was written (a
+  // change made after it is taken back off), less what the adjustments made
+  // before it already moved out of transit. Landed-cost writes and receipts
+  // take the same invoice lock, so createdAt orders them; a tie (not expected)
+  // counts the adjustment as after the receipt.
+  const adjustments = await tx.landedCostAdjustment.findMany({
+    where: { invoiceId: inv.id },
+    select: { createdAt: true, deltaUsd: true, transitUsd: true },
+  });
+  const self = receipts[at];
+  for (const a of adjustments) {
+    left = a.createdAt.getTime() >= self.createdAt.getTime() ? left.minus(a.deltaUsd) : left.minus(a.transitUsd);
   }
   for (const r of receipts.slice(0, at)) {
     for (const l of r.lines) {

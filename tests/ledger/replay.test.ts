@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
 import { setJournalMode } from "../helpers/ledger";
 import { usdFlow } from "../helpers/reconcile-flow";
-import { lateLandedCost, rate10 } from "../helpers/late-landed";
+import { lateLandedCost, lateOrder, rate10 } from "../helpers/late-landed";
 import { listSources, replayJournal } from "@/lib/ledger/replay";
 import { undoDiscount } from "@/modules/invoices/service";
 import { createAccount, createTransfer, reverseTransfer } from "@/modules/banking/service";
@@ -27,6 +28,11 @@ async function snapshot(): Promise<string[]> {
       ].join("|"),
     )
     .sort();
+}
+
+async function transit(): Promise<string> {
+  const lines = await prisma.journalLine.findMany({ where: { account: { systemKey: "goodsInTransit" } } });
+  return lines.reduce((t, l) => t.plus(l.debitUsd).minus(l.creditUsd), new Prisma.Decimal(0)).toFixed(2);
 }
 
 async function purgeJournal() {
@@ -59,7 +65,8 @@ describe("history replay", () => {
     await rate10();
     await lateLandedCost();
     const only = (rows: string[]) => rows.filter((r) => r.startsWith("LANDED_COST_ADJUSTMENT|"));
-    const live = only(await snapshot());
+    const full = await snapshot();
+    const live = only(full);
     expect(live).toHaveLength(2);
     const { steps } = await prisma.$transaction((tx) => listSources(tx));
     const at = (t: string) => steps.findIndex((s) => s.sourceType === t);
@@ -69,8 +76,34 @@ describe("history replay", () => {
     await setJournalMode("OFF");
     const report = await replayJournal(prisma, { apply: true, checks: [] });
     expect(report.failed).toEqual([]);
-    // Only the adjustment is compared: the receipt's transit-left figure is Task 4's.
-    expect(only(await snapshot())).toEqual(live);
+    expect(await snapshot()).toEqual(full);
+  });
+
+  it("completing receipt after a late cost leaves transit at zero, live and on replay", async () => {
+    await setJournalMode("SHADOW");
+    await rate10();
+    const s = await lateOrder();
+    await s.receive("4");
+    const lc = await s.landed("100");
+    await s.sell(2);
+    await s.receive("6");
+    expect(await transit()).toBe("0.00");
+    // A change after the order completed: the completing receipt must not see it on replay.
+    await s.edit(lc.id, "150");
+    await s.sell(3);
+    await s.remove(lc.id);
+    expect(await transit()).toBe("0.00");
+    expect(await prisma.landedCostAdjustment.count()).toBe(3);
+    // The deleted landed cost's own post and reversals net to nothing and have
+    // no row left to replay from; everything else must come back the same.
+    const live = (await snapshot()).filter((r) => !r.startsWith(`LANDED_COST|${lc.id}|`));
+
+    await purgeJournal();
+    await setJournalMode("OFF");
+    const report = await replayJournal(prisma, { apply: true, checks: [] });
+    expect(report.failed).toEqual([]);
+    expect(await snapshot()).toEqual(live);
+    expect(await transit()).toBe("0.00");
   });
 
   it("a dry run leaves the journal empty", async () => {

@@ -5,11 +5,11 @@ import { asSuperAdmin } from "../../helpers/auth";
 import { expectBalanced, summary } from "../../helpers/ledger";
 import { fullFlow, usdFlow } from "../../helpers/reconcile-flow";
 import { setupSale, makeValidatedInvoice } from "../../helpers/invoice-flow";
-import { lateLandedCost, rate10 } from "../../helpers/late-landed";
+import { lateLandedCost, lateOrder, rate10 } from "../../helpers/late-landed";
 import { loaderFor } from "@/lib/ledger/load";
 import { loadCtx } from "@/lib/ledger/load/fill";
 import { keepCents } from "@/lib/ledger/rules/lines";
-import { avgUsdBefore, type CostEvent } from "@/lib/cost-usd";
+import { avgUsdBefore, replayCostUsd, type CostEvent } from "@/lib/cost-usd";
 import type { LoadCtx, Loaded, SourceType } from "@/lib/ledger/source";
 import {
   confirmOrder,
@@ -164,6 +164,32 @@ describe("landed cost adjustment loader", () => {
   });
 });
 
+describe("receipts after a late landed cost", () => {
+  it("completing receipt after a late cost leaves transit at zero", async () => {
+    await rate10();
+    const s = await lateOrder();
+    await s.receive("4");
+    await s.landed("100");
+    const second = await s.receive("6");
+    // 6 units at $20 ($10 + the doubled freight share); the $40 the adjustment
+    // already moved is not counted again.
+    expect(summary((await load("RECEIPT", second.id)).entry)).toEqual(["debit stock 120.00", "credit goodsInTransit 120.00"]);
+  });
+
+  it("a cost changed after the completing receipt does not change it on reload", async () => {
+    await rate10();
+    const s = await lateOrder();
+    const lc = await s.landed("100");
+    await s.receive("4");
+    await s.edit(lc.id, "150");
+    const second = await s.receive("6");
+    await s.edit(lc.id, "50");
+    await s.remove(lc.id);
+    // Before it: $100 + $150 landed − $80 (4 × $20) − $20 (the edit's 4/10 of $50).
+    expect(summary((await load("RECEIPT", second.id)).entry)).toEqual(["debit stock 150.00", "credit goodsInTransit 150.00"]);
+  });
+});
+
 describe("stock loaders", () => {
   it("a manual stock-in and a write-off", async () => {
     const setup = await setupSale();
@@ -206,5 +232,21 @@ describe("stock loaders", () => {
     expect(avg.get("import")?.toString()).toBe("12");
     expect(avg.get("sale")?.toString()).toBe("12");
     expect(avg.get("adjust")?.toFixed(2)).toBe("13.50");
+  });
+
+  it("a landed event raises the average after a receipt at the same instant, by the stored on-hand", () => {
+    const at = new Date("2026-01-05T00:00:00Z");
+    const later = new Date("2026-01-06T00:00:00Z");
+    const events: CostEvent[] = [
+      { kind: "landed", at, adjustmentLineId: "a", stockUsd: D(40), productOnHand: D(4) },
+      { kind: "receipt", at, receiptId: "r", qty: D(4), unitUsd: D(10), movementIds: ["rm"] },
+      { kind: "movement", at: later, sourceType: "DELIVERY", sourceId: "d", qty: D(-1), movementIds: ["sm"], deliveryLineIds: ["dl"] },
+    ];
+    const r = replayCostUsd(events);
+    expect(r.costPriceUsd?.toFixed(2)).toBe("20.00");
+    expect(r.deliveryLineUsd.get("dl")?.toFixed(2)).toBe("20.00");
+    expect(avgUsdBefore(events).get("sm")?.toFixed(2)).toBe("20.00");
+    // No average yet: nothing to raise.
+    expect(replayCostUsd([events[0]]).costPriceUsd).toBeNull();
   });
 });

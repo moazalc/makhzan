@@ -63,6 +63,9 @@ export type CostEvent =
   | { kind: "hand"; at: Date; id: string; costUsd: D | null }
   | { kind: "receipt"; at: Date; receiptId: string; qty: D; unitUsd: D | null; movementIds: string[] }
   | { kind: "validation"; at: Date; invoiceLineIds: string[] }
+  // Books 3d: a late landed cost's stock share for this product, and the stock
+  // on hand (all warehouses) the live split divided it by.
+  | { kind: "landed"; at: Date; adjustmentLineId: string; stockUsd: D; productOnHand: D }
   | {
       kind: "movement";
       at: Date;
@@ -83,13 +86,27 @@ export type CostReplay = {
 };
 
 // Ties at one instant: a typed cost first, then receipts, then validations,
-// then every other movement.
+// then late landed costs, then every other movement.
 const KIND_ORDER: Record<CostEvent["kind"], number> = {
   hand: 0,
   receipt: 1,
   validation: 2,
-  movement: 3,
+  landed: 3,
+  movement: 4,
 };
+
+/**
+ * A late landed cost on the average (books 3d, Decision 6): its stock share
+ * spread over the stock on hand when it was written. Divided by the on-hand the
+ * live split stored, not the replay's running count, so the replay makes
+ * exactly the live arithmetic; the two agree whenever stock levels match the
+ * movements. No average or no stock: nothing moves (the live split sent the
+ * whole share to cost of goods sold then).
+ */
+function landedAverage(avg: D | null, e: Extract<CostEvent, { kind: "landed" }>): D | null {
+  if (avg === null || e.productOnHand.lessThanOrEqualTo(0)) return avg;
+  return round6(avg.plus(e.stockUsd.dividedBy(e.productOnHand)));
+}
 
 function sortEvents(events: CostEvent[]): CostEvent[] {
   return events
@@ -138,6 +155,9 @@ export function avgUsdBefore(events: CostEvent[]): Map<string, D | null> {
         break;
       case "validation":
         break;
+      case "landed":
+        avg = landedAverage(avg, e);
+        break;
       case "movement":
         mark(e.movementIds);
         onHand = onHand.plus(e.qty);
@@ -176,6 +196,9 @@ export function replayCostUsd(events: CostEvent[]): CostReplay {
       }
       case "validation":
         for (const id of e.invoiceLineIds) out.invoiceLineUsd.set(id, avg);
+        break;
+      case "landed":
+        avg = landedAverage(avg, e);
         break;
       case "movement": {
         if (e.manualUnitUsd !== undefined) {

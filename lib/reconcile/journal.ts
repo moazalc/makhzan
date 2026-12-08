@@ -98,8 +98,13 @@ const journalStock: Check = {
                END AS usd
         FROM "StockMovement" m
         WHERE m."transferId" IS NULL AND m."type" NOT IN ('TRANSFER_IN', 'TRANSFER_OUT')
+      ), late AS (
+        -- Books 3d: a late landed cost's stock share, per product.
+        SELECT "productId", "stockUsd" AS usd FROM "LandedCostAdjustmentLine"
       ), expected AS (
-        SELECT "productId", SUM(usd) AS usd FROM mv GROUP BY 1
+        SELECT "productId", SUM(usd) AS usd
+        FROM (SELECT "productId", usd FROM mv UNION ALL SELECT "productId", usd FROM late) x
+        GROUP BY 1
       ), booked AS (
         SELECT "productId", SUM(usd) AS usd FROM stock GROUP BY 1
       )
@@ -111,8 +116,9 @@ const journalStock: Check = {
 };
 
 // Goods still on the way: per validated vendor invoice, its goods share and
-// landed costs less what its receipts moved — zero once the order is fully
-// received, since the last receipt empties it (2b Decision 9).
+// landed costs less what its receipts and late landed-cost adjustments moved —
+// zero once the order is fully received, since the last receipt empties it
+// (2b Decision 9).
 const journalTransit: Check = {
   key: "journal-transit",
   title: "Goods in transit equals what was bought and not yet received",
@@ -149,6 +155,9 @@ const journalTransit: Check = {
       let left = splitPurchaseSubtotal(u.subtotalUsd, inv.lines).goodsUsd;
       const landed = await tx.landedCostLine.findMany({ where: { landedCost: { invoiceId: inv.id } }, select: { amountUsd: true } });
       for (const l of landed) left = left.plus(l.amountUsd ?? 0);
+      // Books 3d: what late landed-cost adjustments already moved out of transit.
+      const adjusted = await tx.landedCostAdjustment.aggregate({ where: { invoiceId: inv.id }, _sum: { transitUsd: true } });
+      left = left.minus(adjusted._sum.transitUsd ?? 0);
       expected = expected.plus(left.minus(movedUsd));
     }
     const [row] = await db.$queryRawUnsafe<{ usd: string | null }[]>(`

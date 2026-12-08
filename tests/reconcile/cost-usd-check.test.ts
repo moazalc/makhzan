@@ -4,6 +4,7 @@ import { asSuperAdmin } from "../helpers/auth";
 import { dec, makeThirdParty, makeWarehouse } from "../helpers/fixtures";
 import { makeValidatedInvoice } from "../helpers/invoice-flow";
 import { usdFlow } from "../helpers/reconcile-flow";
+import { lateOrder, rate10 } from "../helpers/late-landed";
 import { createProduct } from "@/modules/products/service";
 import { productInputSchema } from "@/modules/products/schema";
 import { adjustStock, receiveStock } from "@/modules/warehouses/service";
@@ -279,6 +280,38 @@ describe("usd-cost", () => {
     });
     const move = await prisma.stockMovement.findFirstOrThrow({ where: { type: "ADJUSTMENT" } });
     expect(move.unitCostUsd).not.toBeNull();
+    expect(await usdCost()).toEqual([]);
+  });
+
+  it("usd-cost replay matches costPriceUsd after a late cost, including a delete", async () => {
+    await rate10();
+    const s = await lateOrder();
+    const cost = async () => (await prisma.product.findUniqueOrThrow({ where: { id: s.productId } })).costPriceUsd!.toFixed(2);
+    await s.receive("10");
+    await s.sell(6);
+    const lc = await s.landed("100");
+    expect(await cost()).toBe("20.00");
+    expect(await usdCost()).toEqual([]);
+
+    await s.sell(2);
+    await s.edit(lc.id, "150");
+    // 2 on hand of 10: $10 of the $50 to stock, $5 a unit.
+    expect(await cost()).toBe("25.00");
+    expect(await usdCost()).toEqual([]);
+
+    await s.remove(lc.id);
+    expect(await cost()).toBe("10.00");
+    expect(await usdCost()).toEqual([]);
+  });
+
+  it("usd-cost replay matches a partly received order costed late, then completed", async () => {
+    await rate10();
+    const s = await lateOrder();
+    await s.receive("4");
+    await s.landed("100");
+    await s.receive("6");
+    const product = await prisma.product.findUniqueOrThrow({ where: { id: s.productId } });
+    expect(product.costPriceUsd!.toFixed(2)).toBe("20.00");
     expect(await usdCost()).toEqual([]);
   });
 });

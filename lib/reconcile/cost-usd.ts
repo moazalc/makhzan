@@ -23,6 +23,7 @@ import type { CheckFailure, ReconcileDb } from "./types";
 //   delivery   — deliverInvoiceTx (same file), SALE_OUT sourced "DELIVERY"
 //   manual in  — receiveStock (modules/warehouses/service.ts), sourced "MANUAL"
 //   hand cost  — recordHandCosts (modules/products/cost-change.ts)
+//   late landed — applyLateLanded (modules/invoices/service/landed-costs.ts)
 // No rule is re-implemented here: every figure comes from lib/cost-usd.ts.
 //
 // Raw reads only (ReconcileDb), so a backfill can run this on its own
@@ -232,6 +233,14 @@ async function load(db: ReconcileDb): Promise<Loaded> {
     FROM "InvoiceLine" l JOIN "Invoice" i ON i."id" = l."invoiceId"`;
   const hands = await db.$queryRaw<{ id: string; productId: string; costUsd: string | null; createdAt: Date }[]>`
     SELECT "id", "productId", "costUsd"::text AS "costUsd", "createdAt" FROM "ProductCostChange"`;
+  // Late landed costs (books 3d): each adjustment line that moved the average.
+  const lateLines = await db.$queryRaw<
+    { id: string; productId: string; stockUsd: string; productOnHand: string; createdAt: Date }[]
+  >`
+    SELECT l."id", l."productId", l."stockUsd"::text AS "stockUsd",
+           l."productOnHand"::text AS "productOnHand", a."createdAt"
+    FROM "LandedCostAdjustmentLine" l JOIN "LandedCostAdjustment" a ON a."id" = l."adjustmentId"
+    WHERE l."stockUsd" <> 0`;
   // Cash rates only — what rateRowOn reads — each with the moment it was
   // corrected away, if it was: a manual stock-in is judged by the rows that
   // existed, uncorrected, when it was written.
@@ -431,6 +440,18 @@ async function load(db: ReconcileDb): Promise<Loaded> {
     else validations.set(k, { productId: l.productId, event: { kind: "validation", at: l.validatedAt, invoiceLineIds: [l.id] } });
   }
   for (const { productId, event } of validations.values()) push(productId, event);
+
+  // A late landed cost raises (or lowers) the average by its stock share, the
+  // way applyLateLanded (modules/invoices/service/landed-costs.ts) did.
+  for (const l of lateLines) {
+    push(l.productId, {
+      kind: "landed",
+      at: l.createdAt,
+      adjustmentLineId: l.id,
+      stockUsd: new Prisma.Decimal(l.stockUsd),
+      productOnHand: new Prisma.Decimal(l.productOnHand),
+    });
+  }
 
   return { events, products, movements, receiptLines, deliveryLines, invoiceLines };
 }

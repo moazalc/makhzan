@@ -6,6 +6,7 @@ import { asSuperAdmin } from "../helpers/auth";
 import { makeThirdParty } from "../helpers/fixtures";
 import { setJournalMode } from "../helpers/ledger";
 import { usdFlow } from "../helpers/reconcile-flow";
+import { lateOrder, rate10 } from "../helpers/late-landed";
 import { runChecks } from "@/lib/reconcile/run";
 import { JOURNAL_CHECKS, recordJournalCheck } from "@/lib/reconcile/journal";
 import { booksCheckStatus } from "@/lib/ledger/badge";
@@ -116,5 +117,50 @@ describe("journal checks", () => {
     const dict = await getDictionary("en");
     const html = renderToStaticMarkup(<BooksBadge status={{ ranAt: new Date(), problems: 0, ok: true }} labels={dict.dashboard.books} />);
     expect(html).toContain("Books check: passed");
+  });
+});
+
+// Books 3d: a landed cost entered, edited or deleted after the goods arrived
+// posts an adjustment. The checks must count it: its stock share per product,
+// and what it moved out of transit on an order still open.
+describe("journal checks after a late landed cost", () => {
+  const transit = async () => {
+    const [row] = await prisma.$queryRawUnsafe<{ usd: string | null }[]>(`
+      SELECT SUM(l."debitUsd" - l."creditUsd")::text AS usd
+      FROM "JournalLine" l JOIN "LedgerAccount" la ON la."id" = l."accountId"
+      WHERE la."systemKey" = 'goodsInTransit'`);
+    return D(row?.usd ?? 0).toFixed(2);
+  };
+
+  it("journal-stock passes after a late cost on stock on hand, then again after a sale at the raised average", async () => {
+    await rate10();
+    const s = await lateOrder();
+    await s.receive("10");
+    await s.sell(6);
+    await s.landed("100");
+    const adj = await prisma.landedCostAdjustmentLine.findFirstOrThrow();
+    expect(adj.stockUsd.toFixed(2)).toBe("40.00");
+    expect(await prisma.journalFailure.count()).toBe(0);
+    expect(await failing()).toEqual({});
+
+    await s.sell(2);
+    const sold = await prisma.deliveryLine.findFirstOrThrow({ orderBy: { id: "desc" }, where: { quantity: D(2) } });
+    expect(sold.unitCostUsd!.toFixed(2)).toBe("20.00");
+    expect(await failing()).toEqual({});
+  });
+
+  it("journal-transit passes on a partly received order with a late cost, and after it completes", async () => {
+    await rate10();
+    const s = await lateOrder();
+    await s.receive("4");
+    await s.landed("100");
+    // $100 goods + $100 freight − $40 received − $40 the adjustment moved.
+    expect(await transit()).toBe("120.00");
+    expect(await failing()).toEqual({});
+
+    await s.receive("6");
+    expect(await transit()).toBe("0.00");
+    expect(await prisma.journalFailure.count()).toBe(0);
+    expect(await failing()).toEqual({});
   });
 });
