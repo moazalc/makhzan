@@ -11,6 +11,7 @@ export const SOURCE_LABELS: Record<string, { en: string; ar: string }> = {
   PAYMENT: { en: "Invoice payment", ar: "دفعة فاتورة" },
   RECEIPT: { en: "Goods receipt", ar: "استلام بضاعة" },
   LANDED_COST: { en: "Landed cost", ar: "تكلفة شحن" },
+  LANDED_COST_ADJUSTMENT: { en: "Landed cost adjustment", ar: "تسوية تكلفة شحن" },
   LANDED_COST_PAYMENT: { en: "Landed cost payment", ar: "دفعة تكلفة شحن" },
   STOCK_MOVEMENT: { en: "Stock movement", ar: "حركة مخزون" },
   EXPENSE: { en: "Expense", ar: "مصروف" },

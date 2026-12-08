@@ -43,7 +43,7 @@ export type ReplayReport = {
 };
 
 const ORDER: SourceType[] = [
-  "MANUAL_CASH", "PARTY_ENTRY", "STOCK_MOVEMENT", "INVOICE", "LANDED_COST", "RECEIPT", "DELIVERY",
+  "MANUAL_CASH", "PARTY_ENTRY", "STOCK_MOVEMENT", "INVOICE", "LANDED_COST", "RECEIPT", "LANDED_COST_ADJUSTMENT", "DELIVERY",
   "PAYMENT", "INVOICE_DISCOUNT", "CREDIT_NOTE", "CREDIT_NOTE_REFUND", "LANDED_COST_PAYMENT",
   "EXPENSE", "EXPENSE_PAYMENT", "PAYSLIP", "SALARY_ADVANCE", "ADVANCE_REPAYMENT", "SALARY_PAYMENT",
   "LOAN", "LOAN_REPAYMENT", "BANK_TRANSFER", "PARTY_SETTLEMENT", "OLD_SALARY_CASH", "OLD_EXPENSE_CREDIT",
@@ -71,6 +71,9 @@ export async function listSources(
   add("DELIVERY", deliveries.map((d) => ({ id: d.id, date: d.deliveredAt ?? d.createdAt, createdAt: d.createdAt })));
   const receipts = await tx.receipt.findMany({ where: { status: "VALIDATED" }, select: { id: true, receivedAt: true, createdAt: true } });
   add("RECEIPT", receipts.map((r) => ({ id: r.id, date: r.receivedAt ?? r.createdAt, createdAt: r.createdAt })));
+
+  const adjustments = await tx.landedCostAdjustment.findMany({ select: { id: true, date: true, createdAt: true } });
+  add("LANDED_COST_ADJUSTMENT", adjustments);
 
   const payments = await tx.accountTransaction.findMany({
     where: { invoiceAllocations: { some: {} } },

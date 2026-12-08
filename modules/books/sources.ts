@@ -26,7 +26,7 @@ export async function resolveEntrySources<T extends Keyed>(rows: T[]): Promise<(
   const q = <R>(ids: string[], run: (ids: string[]) => Promise<R[]>): Promise<R[]> => (ids.length ? run(ids) : Promise.resolve([]));
 
   const invoiceSelect = { id: true, ref: true, number: true, direction: true } as const;
-  const [invoices, discounts, deliveries, cash, expensePays, receipts, landed, landedPays, moves, expenses, payslips, salaryPays, advances, repays, loans, loanRepays, transfers, partyRows, settlements] =
+  const [invoices, discounts, deliveries, cash, expensePays, receipts, landed, adjustments, landedPays, moves, expenses, payslips, salaryPays, advances, repays, loans, loanRepays, transfers, partyRows, settlements] =
     await Promise.all([
       q(idsOf("INVOICE", "CREDIT_NOTE"), (ids) => prisma.invoice.findMany({ where: { id: { in: ids } }, select: invoiceSelect })),
       q(idsOf("INVOICE_DISCOUNT"), (ids) =>
@@ -46,6 +46,12 @@ export async function resolveEntrySources<T extends Keyed>(rows: T[]): Promise<(
       ),
       q(idsOf("RECEIPT"), (ids) => prisma.receipt.findMany({ where: { id: { in: ids } }, select: { id: true, ref: true } })),
       q(idsOf("LANDED_COST"), (ids) => prisma.landedCost.findMany({ where: { id: { in: ids } }, select: { id: true, ref: true } })),
+      q(idsOf("LANDED_COST_ADJUSTMENT"), (ids) =>
+        prisma.landedCostAdjustment.findMany({
+          where: { id: { in: ids } },
+          select: { id: true, invoiceId: true, landedCost: { select: { id: true, ref: true } }, invoice: { select: invoiceSelect } },
+        }),
+      ),
       q(idsOf("LANDED_COST_PAYMENT"), (ids) =>
         prisma.landedCostPayment.findMany({
           where: { id: { in: ids } },
@@ -100,6 +106,14 @@ export async function resolveEntrySources<T extends Keyed>(rows: T[]): Promise<(
   }
   for (const r of receipts) links.set(key("RECEIPT", r.id), { label: r.ref, href: `/invoices/purchases/receipts/${r.id}` });
   for (const c of landed) links.set(key("LANDED_COST", c.id), { label: c.ref, href: `/invoices/purchases/landed-costs/${c.id}` });
+  for (const a of adjustments) {
+    links.set(
+      key("LANDED_COST_ADJUSTMENT", a.id),
+      a.landedCost
+        ? { label: a.landedCost.ref, href: `/invoices/purchases/landed-costs/${a.landedCost.id}` }
+        : inv(a.invoice),
+    );
+  }
   for (const p of landedPays) {
     links.set(key("LANDED_COST_PAYMENT", p.id), { label: p.landedCost.ref, href: `/invoices/purchases/landed-costs/${p.landedCost.id}` });
   }

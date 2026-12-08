@@ -3,7 +3,8 @@ import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
 import { setJournalMode } from "../helpers/ledger";
 import { usdFlow } from "../helpers/reconcile-flow";
-import { replayJournal } from "@/lib/ledger/replay";
+import { lateLandedCost, rate10 } from "../helpers/late-landed";
+import { listSources, replayJournal } from "@/lib/ledger/replay";
 import { undoDiscount } from "@/modules/invoices/service";
 import { createAccount, createTransfer, reverseTransfer } from "@/modules/banking/service";
 
@@ -51,6 +52,25 @@ describe("history replay", () => {
     expect(report.applied).toBe(true);
     expect(await snapshot()).toEqual(live);
     expect(report.failed).toEqual([]);
+  });
+
+  it("a late landed cost adjustment replays at its date, after the receipt", async () => {
+    await setJournalMode("SHADOW");
+    await rate10();
+    await lateLandedCost();
+    const only = (rows: string[]) => rows.filter((r) => r.startsWith("LANDED_COST_ADJUSTMENT|"));
+    const live = only(await snapshot());
+    expect(live).toHaveLength(2);
+    const { steps } = await prisma.$transaction((tx) => listSources(tx));
+    const at = (t: string) => steps.findIndex((s) => s.sourceType === t);
+    expect(at("LANDED_COST_ADJUSTMENT")).toBeGreaterThan(-1);
+    expect(at("LANDED_COST_ADJUSTMENT")).toBeGreaterThan(at("RECEIPT"));
+    await purgeJournal();
+    await setJournalMode("OFF");
+    const report = await replayJournal(prisma, { apply: true, checks: [] });
+    expect(report.failed).toEqual([]);
+    // Only the adjustment is compared: the receipt's transit-left figure is Task 4's.
+    expect(only(await snapshot())).toEqual(live);
   });
 
   it("a dry run leaves the journal empty", async () => {

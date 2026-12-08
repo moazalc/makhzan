@@ -68,6 +68,22 @@ describe("resolveEntrySources", () => {
     expect(row.source?.label).not.toBe("MANUAL_CASH");
   });
 
+  it("links a landed cost adjustment to its landed cost, or to the invoice once that is deleted", async () => {
+    const inv = await invoice("PURCHASE", "3");
+    const lc = await prisma.landedCost.create({ data: { ref: "LC-1", invoiceId: inv.id, date: new Date() } });
+    const mk = (landedCostId: string | null) =>
+      prisma.landedCostAdjustment.create({
+        data: { invoiceId: inv.id, landedCostId, kind: "CREATE", deltaUsd: dec(1), transitUsd: dec(1), remainderUsd: dec(0), date: new Date() },
+      });
+    const [a, b] = [await mk(lc.id), await mk(null)];
+    const [x, y] = await resolveEntrySources([
+      { sourceType: "LANDED_COST_ADJUSTMENT", sourceId: a.id },
+      { sourceType: "LANDED_COST_ADJUSTMENT", sourceId: b.id },
+    ]);
+    expect(x.source).toEqual({ label: "LC-1", href: `/invoices/purchases/landed-costs/${lc.id}` });
+    expect(y.source).toEqual({ label: "INV-3", href: `/invoices/purchases/${inv.id}` });
+  });
+
   it("a deleted source gives a label without a link", async () => {
     const [row] = await resolveEntrySources([{ sourceType: "LANDED_COST", sourceId: "gone" }]);
     expect(row.source).toEqual({ label: "LANDED_COST", href: null });

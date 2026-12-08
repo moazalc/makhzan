@@ -5,6 +5,7 @@ import { asSuperAdmin } from "../../helpers/auth";
 import { expectBalanced, summary } from "../../helpers/ledger";
 import { fullFlow, usdFlow } from "../../helpers/reconcile-flow";
 import { setupSale, makeValidatedInvoice } from "../../helpers/invoice-flow";
+import { lateLandedCost, rate10 } from "../../helpers/late-landed";
 import { loaderFor } from "@/lib/ledger/load";
 import { loadCtx } from "@/lib/ledger/load/fill";
 import { keepCents } from "@/lib/ledger/rules/lines";
@@ -134,6 +135,32 @@ describe("buying loaders", () => {
     const pay = await prisma.landedCostPayment.findFirstOrThrow();
     const paid = await load("LANDED_COST_PAYMENT", pay.id);
     expect([paid.entry.sourceType, paid.entry.sourceId]).toEqual(["LANDED_COST_PAYMENT", pay.id]);
+  });
+});
+
+describe("landed cost adjustment loader", () => {
+  it("returns the rule's entry from the stored split", async () => {
+    await rate10();
+    const { productId } = await lateLandedCost();
+    const adj = await prisma.landedCostAdjustment.findFirstOrThrow({ include: { lines: true } });
+    expect(adj.lines).toHaveLength(1);
+    const { entry } = await load("LANDED_COST_ADJUSTMENT", adj.id);
+    expect([entry.sourceType, entry.sourceId]).toEqual(["LANDED_COST_ADJUSTMENT", adj.id]);
+    expect(entry.date.getTime()).toBe(adj.date.getTime());
+    expect(summary(entry)).toEqual(["debit stock 100.00", "credit goodsInTransit 100.00"]);
+    expect(entry.lines.find((l) => l.side === "debit")!.productId).toBe(productId);
+  });
+
+  it("a stored split with a remainder reads as fully received", async () => {
+    await rate10();
+    await lateLandedCost();
+    const adj = await prisma.landedCostAdjustment.findFirstOrThrow({ include: { lines: true } });
+    // Nudge the stored figures: 99.50 to the product, 0.50 of rounding.
+    await prisma.landedCostAdjustmentLine.updateMany({ where: { adjustmentId: adj.id }, data: { stockUsd: D("99.50"), cogsUsd: D(0) } });
+    await prisma.landedCostAdjustment.update({ where: { id: adj.id }, data: { remainderUsd: D("0.50") } });
+    expect(summary((await load("LANDED_COST_ADJUSTMENT", adj.id)).entry)).toEqual([
+      "debit stock 99.50", "debit rounding 0.50", "credit goodsInTransit 100.00",
+    ]);
   });
 });
 

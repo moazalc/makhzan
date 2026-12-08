@@ -1,5 +1,6 @@
 import { Prisma, type Invoice, type StockMovement } from "@/lib/generated/prisma/client";
 import {
+  adjustLandedCost,
   enterLandedCost,
   landedCostPayment,
   landedShareUsd,
@@ -159,6 +160,23 @@ const loadLandedCost: Loader = async (tx, id, ctx) => {
   return { fills, entry: enterLandedCost({ landedCostId: lc.id, date: lc.date, lines }) };
 };
 
+/**
+ * A late landed cost's adjustment (books 3d). Reads the stored split and does no
+ * recomputing. The order was fully received exactly when the adjustment posted a
+ * remainder; with no remainder, both cases give the same entry.
+ */
+const loadLandedCostAdjustment: Loader = async (tx, id) => {
+  const a = await tx.landedCostAdjustment.findUniqueOrThrow({ where: { id }, include: { lines: { orderBy: { id: "asc" } } } });
+  return {
+    fills: [],
+    entry: adjustLandedCost({
+      adjustmentId: a.id, date: a.date,
+      lines: a.lines.map((l) => ({ productId: l.productId, stockUsd: l.stockUsd, cogsUsd: l.cogsUsd })),
+      remainderUsd: a.remainderUsd, fullyReceived: !a.remainderUsd.isZero(), transitUsd: a.transitUsd,
+    }),
+  };
+};
+
 const loadLandedCostPayment: Loader = async (tx, id, ctx) => {
   const fills: Fill[] = [];
   const p = await tx.landedCostPayment.findUniqueOrThrow({
@@ -222,6 +240,7 @@ const loadStockMovement: Loader = async (tx, id, ctx) => {
 export const BUYING_LOADERS: Partial<Record<SourceType, Loader>> = {
   RECEIPT: loadReceipt,
   LANDED_COST: loadLandedCost,
+  LANDED_COST_ADJUSTMENT: loadLandedCostAdjustment,
   LANDED_COST_PAYMENT: loadLandedCostPayment,
   STOCK_MOVEMENT: loadStockMovement,
 };

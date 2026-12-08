@@ -5,6 +5,7 @@ import { asSuperAdmin } from "../../helpers/auth";
 import { setJournalMode } from "../../helpers/ledger";
 import { usdFlow } from "../../helpers/reconcile-flow";
 import { setupSale } from "../../helpers/invoice-flow";
+import { lateLandedCost, rate10 } from "../../helpers/late-landed";
 import { activeFor, netUsd, openFailures } from "./helpers";
 import { activeEntryFor } from "@/lib/ledger/reverse";
 import {
@@ -51,6 +52,19 @@ describe("live posting: invoices and stock", () => {
     }
     for (const l of await prisma.landedCost.findMany()) await activeFor("LANDED_COST", l.id);
     for (const p of await prisma.landedCostPayment.findMany()) await activeFor("LANDED_COST_PAYMENT", p.id);
+  });
+
+  it("a late landed cost posts its adjustment against goods in transit", async () => {
+    await setJournalMode("SHADOW");
+    await rate10();
+    await lateLandedCost();
+    expect(await openFailures()).toEqual([]);
+    const adj = await prisma.landedCostAdjustment.findFirstOrThrow();
+    const id = await activeFor("LANDED_COST_ADJUSTMENT", adj.id);
+    const lines = await prisma.journalLine.findMany({ where: { entryId: id }, include: { account: { select: { systemKey: true } } } });
+    const net = (k: string) => lines.filter((l) => l.account.systemKey === k).reduce((s, l) => s.plus(l.debitUsd).minus(l.creditUsd), D(0)).toFixed(2);
+    expect(net("stock")).toBe("100.00");
+    expect(net("goodsInTransit")).toBe("-100.00");
   });
 
   it("a counter sale and its refund post and reconcile", async () => {
