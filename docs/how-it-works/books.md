@@ -205,7 +205,62 @@ accounts start each fiscal year at zero in the trial balance; what they added up
 to in earlier years shows as one computed line under equity, "Prior years'
 result". It is not an account and has no ledger.
 
-**Only posted entries count.** Entries awaiting approval or rejected (manual
-entries, coming in 3b) appear nowhere yet. While the journal mode is OFF nothing
-is posted, so the pages are empty and say so.
+**Only posted entries count.** Every entry shown is posted; no entry waits for
+approval (see "Manual entry approval" in `docs/gaps.md`). While the journal mode
+is OFF nothing is posted, so the pages are empty and say so.
 
+## Manual entries and owner money (Phase 3b)
+
+Two ways to put a figure in the books by hand. Both need a permission, and both
+leave a trail in the audit log.
+
+**Manual journal entries.** People with the permission "Post and reverse manual
+journal entries, and add or rename accounts" (`journal:manual`) also need
+`books:read`. They get a **New entry** button on the Journal page.
+
+- An entry has a date (not in the future; empty means now), a reason (required)
+  and at least two lines. Each line is an account, a side (debit or credit), an
+  amount and a currency: USD, LYD or AED.
+- A USD line has rate 1. For LYD and AED the rate box is units of that currency
+  per dollar, and starts at the cash rate on the entry's date. You can change it.
+  The dollar value of a line is the amount divided by the rate, rounded to
+  cents.
+- The form shows the gap between debits and credits in dollars, and Save stays
+  off while the gap is bigger than half a cent per line. A smaller gap, from
+  rounding, is posted to the Rounding account.
+- Which accounts can be picked: every account that is not a control account.
+  Control accounts (receivables, payables, inventory and the like) hold parties,
+  products and warehouses, which a manual line cannot name, so the server refuses
+  them even if a form sends one.
+- An entry posts at once as a "Manual entry" (`قيد يدوي`). There is no approval
+  step. It is refused while the journal mode is OFF, and it cannot be dated in a
+  closed month.
+- **Reverse.** The entry's page has a Reverse button, with a required reason. It
+  posts a mirror entry dated now and links the two. Only a manual entry that is
+  posted and not yet reversed can be reversed. An automatic entry cannot, and a
+  reversal cannot be reversed. To correct a mistake, reverse and post again.
+
+**Your own accounts.** The same permission adds accounts on the Accounts page.
+A user account has a type and a code inside a range for that type: assets
+1500-1999, liabilities 2500-2999, equity 3300-3899, income 4400-4799, expenses
+7000-7999. The form suggests the next free code. Type and code cannot change
+later. The Arabic and English names can be renamed from the account's ledger.
+There is no delete. System, cash and expense-category accounts cannot be renamed
+here. A user account shows on the chart with a small mark, even before it has a
+line.
+
+**Owner money.** On a bank account, "Add transaction" has two new kinds: owner
+deposit (`إيداع المالك`) and owner withdrawal (`سحب المالك`). They work like any
+hand-entered row: amount, date, reference and note, and the permission
+`banking:manual-entry`. A withdrawal bigger than the balance is refused.
+
+- A deposit debits the cash account and credits owner's capital. A withdrawal
+  debits owner's drawings and credits the cash account.
+- The cash flow figure counts them, because the money moved. Profit never does:
+  they land on equity accounts.
+- Undoing one uses the existing reversal of a hand-entered row, which posts the
+  mirror lines, so owner's capital or drawings nets to zero.
+- Unlike manual entries, owner money works in every journal mode, like the rest
+  of banking. With the mode OFF the bank row is saved and nothing is journaled;
+  in SHADOW a failure to post is recorded, not raised.
+- There is one owner. Splitting capital between partners is in `docs/gaps.md`.

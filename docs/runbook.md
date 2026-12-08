@@ -482,6 +482,26 @@ OFF the Books pages are empty and say so.
 
 **Rollback:** redeploy the previous image. Nothing in the database changed.
 
+### 3.5 Releasing books 3b (manual entries and owner money)
+
+One migration, `20261208100000_owner_money`. It adds two values to the
+`AccountTxnType` enum (`OWNER_IN`, `OWNER_OUT`) and backfills nothing. Deploy as
+usual; the `migrate` service applies it. Then run the seed again so the
+Administrator role gets the new permission `journal:manual`:
+
+```bash
+docker compose --env-file .env.production run --rm migrate pnpm db:seed:rbac
+```
+
+Grant it to any other role by hand in Settings → Roles. Manual entries are
+refused while the journal mode is OFF, so they work only once it is SHADOW. Owner
+deposits and withdrawals work in every mode. 3b needs Phases 1 and 2 in
+production first.
+
+**Rollback:** redeploy the previous image. The two enum values stay in the
+database; the old code ignores them. If an owner row was entered, the old app
+shows its type unlabelled, so reverse such rows first.
+
 ## 4. Logs & diagnosis
 
 ```bash

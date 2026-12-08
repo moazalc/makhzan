@@ -1062,3 +1062,62 @@ once.
 **To close.** Revisit if the client finds any of them confusing.
 
 **How we found it.** Building books Phase 3a (2026-12-07).
+
+---
+
+## Books 3b: manual entry approval (deferred)
+
+**What.** Every manual entry posts as POSTED at once. There is no approval limit
+and no `journal:approve` permission. PENDING_APPROVAL and REJECTED exist in the
+enum but nothing uses them. Two things must be decided when approval is built:
+
+- A pending entry needs a number. `JournalEntry.number` is unique and required.
+  Moving an entry from PENDING_APPROVAL to POSTED is an UPDATE, and both the
+  balance trigger and the period trigger fire on UPDATE, so a pending entry whose
+  month has since closed can never be approved.
+- REJECTED is not immutable. The immutability trigger guards POSTED only (see
+  "Journal: known loose ends"). Decide whether REJECTED is final and, if it is,
+  extend the trigger. The paths PENDING_APPROVAL to POSTED and to REJECTED are
+  untested.
+
+**Why it's still open.** The client chose to start without approval (2026-12-08).
+One trusted permission holder posts directly.
+
+**To close.** Add an approval limit setting and a `journal:approve` permission,
+settle the two points above, and test both paths. The month-close checklist in
+3c should then also require that no entry is left pending in the month.
+
+**How we found it.** Planning books Phase 3a (2026-12-07); deferred in 3b
+(2026-12-08).
+
+---
+
+## Books 3b: partners in owner money
+
+**What.** Owner deposits and withdrawals post to one pair of accounts, owner's
+capital and owner's drawings. There is no way to say which partner put money in
+or took it out.
+
+**Why it's still open.** The client has one owner (2026-12-08).
+
+**To close.** Give each partner a capital and a drawings account (user accounts
+can hold them already) and add a partner choice to the owner kinds in "Add
+transaction", with the rule posting to that partner's pair.
+
+**How we found it.** Planning books Phase 3b (2026-12-08).
+
+---
+
+## Books 3b: no fixed-asset register
+
+**What.** Buying equipment, a vehicle or a shop fit-out has no place in the app.
+It can be booked by hand with a manual entry to a user asset account, but nothing
+tracks the asset, its cost or its depreciation.
+
+**Why it's still open.** Out of scope for 3b, and the client has not asked for
+it.
+
+**To close.** Plan a fixed-asset register: assets, purchase date and cost,
+a depreciation schedule that posts monthly entries, and disposal.
+
+**How we found it.** Planning books Phase 3b (2026-12-08).
