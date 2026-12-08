@@ -1,4 +1,6 @@
 import { Prisma } from "@/lib/generated/prisma/client";
+import { round6 } from "@/lib/cost-usd";
+import { cents } from "@/lib/ledger/rules/lines";
 
 // ---------------------------------------------------------------------------
 // Late landed costs (books 3d): how a change to a landed cost, made after goods
@@ -11,8 +13,6 @@ import { Prisma } from "@/lib/generated/prisma/client";
 type D = Prisma.Decimal;
 
 const ZERO = new Prisma.Decimal(0);
-const cents = (v: D) => v.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
-const round6 = (v: D) => v.toDecimalPlaces(6);
 
 export type LateProduct = {
   productId: string;
@@ -64,7 +64,8 @@ export function splitLateLanded(a: {
       ? ZERO
       : cents(p.received.times(p.netUnitUsd).times(a.deltaUsd).div(a.subtotalUsd));
     const S = p.stock;
-    const H = p.received.lt(S.lt(0) ? ZERO : S) ? p.received : S.lt(0) ? ZERO : S;
+    const onHandStock = S.lt(0) ? ZERO : S;
+    const H = p.received.lt(onHandStock) ? p.received : onHandStock;
 
     let stockUsd = ZERO;
     let avgAfterUsd = p.costPriceUsd;

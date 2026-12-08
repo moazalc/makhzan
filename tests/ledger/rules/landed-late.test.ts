@@ -54,6 +54,14 @@ describe("splitLateLanded", () => {
     expect(l.avgAfterUsd!.toFixed(6)).toBe("0.000000");
   });
 
+  it("negative delta cap bites when the average would go below zero", () => {
+    const l = run([prod({ stock: 5, avg: "2" })], -100).lines[0];
+    expect(l.shareUsd.toFixed(2)).toBe("-50.00");
+    expect(l.stockUsd.toFixed(2)).toBe("-10.00");
+    expect(l.cogsUsd.toFixed(2)).toBe("-40.00");
+    expect(l.avgAfterUsd!.toFixed(6)).toBe("0.000000");
+  });
+
   it("negative stock counts as nothing on hand", () => {
     const l = run([prod({ stock: -3 })]).lines[0];
     expect(l.onHandQty.toString()).toBe("0");

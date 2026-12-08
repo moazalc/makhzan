@@ -14,7 +14,7 @@ type D = Prisma.Decimal;
 
 const ZERO = new Prisma.Decimal(0);
 const ONE = new Prisma.Decimal(1);
-const round6 = (v: D) => v.toDecimalPlaces(6);
+export const round6 = (v: D) => v.toDecimalPlaces(6);
 
 /**
  * One received unit in USD: the PO's net unit price in the invoice currency,
