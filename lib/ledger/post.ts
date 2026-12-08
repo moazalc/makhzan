@@ -40,6 +40,12 @@ export type JournalEntryInput = {
   reason?: string | null;
   reversesId?: string | null;
   createdById?: string | null;
+  /**
+   * Lets a line carry amount 0 (books 3c, Decision 7): a revaluation moves USD
+   * with no held amount. Implied by kind REVALUATION; reverseJournal sets it
+   * for a revaluation's reversal.
+   */
+  allowZeroAmount?: boolean;
   lines: JournalLineInput[];
 };
 
@@ -98,6 +104,7 @@ export async function postJournal(
   if (entry.lines.length === 0) throw new JournalError("EMPTY_ENTRY", "An entry needs lines");
 
   // Validate each line as given, then round.
+  const zeroAllowed = entry.kind === "REVALUATION" || entry.allowZeroAmount === true;
   const kept: Rounded[] = [];
   for (const input of entry.lines) {
     const debit = toDecimal(input.debitUsd, "debitUsd");
@@ -107,7 +114,9 @@ export async function postJournal(
     if (debit.isNegative() || credit.isNegative()) {
       throw new JournalError("INVALID_LINE", "Debit and credit must not be negative");
     }
-    if (!amount.gt(0)) throw new JournalError("INVALID_LINE", "amount must be above zero");
+    if (zeroAllowed ? amount.isNegative() : !amount.gt(0)) {
+      throw new JournalError("INVALID_LINE", zeroAllowed ? "amount must not be negative" : "amount must be above zero");
+    }
     if (!rate.gt(0)) throw new JournalError("INVALID_LINE", "rate must be above zero");
     if (debit.gt(0) === credit.gt(0)) {
       throw new JournalError("INVALID_LINE", "A line has exactly one side above zero");

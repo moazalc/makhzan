@@ -149,6 +149,11 @@ export function businessDayStart(now: Date, timezone: string): Date {
   return startOfDay(civilOf(now, timezone), timezone);
 }
 
+/** The instant the 1st of `month` (1–12) of `year` begins in the business timezone. */
+export function businessMonthStart(year: number, month: number, timezone: string): Date {
+  return startOfDay({ year, month, day: 1 }, timezone);
+}
+
 /**
  * `date`'s calendar day ("YYYY-MM-DD") in the business timezone — what a date
  * picker means by "today". The UTC day calls 01:00 in Tripoli yesterday.

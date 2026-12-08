@@ -41,6 +41,8 @@ export async function reverseJournal(
     reason: args.reason,
     reversesId: original.id,
     createdById: args.createdById,
+    // A revaluation's lines hold amount 0 (Decision 7); its mirror must too.
+    allowZeroAmount: original.kind === "REVALUATION",
     lines: original.lines.map((l) => ({
       accountId: l.accountId,
       debitUsd: l.creditUsd,

@@ -3,6 +3,7 @@ import { JournalError } from "./post";
 import { activeEntryFor, reverseJournal } from "./reverse";
 import { postRule } from "./rules/post-rule";
 import { loaderFor, makeLoadCtx } from "./load";
+import { firstOpenDate } from "./periods";
 import type { Fill, LoadCtx, SourceType } from "./source";
 
 // ---------------------------------------------------------------------------
@@ -91,12 +92,26 @@ async function guarded(
   }
 }
 
-async function post(tx: Prisma.TransactionClient, sourceType: SourceType, sourceId: string, opts: PostOpts): Promise<PostResult> {
+/**
+ * Books 3c, Decision 6: a repost (a rate correction or an edit) and a late
+ * discount are dated the first open day when their own date falls in a closed
+ * month. A plain post of any other source keeps its date, so a new document in
+ * a closed month is refused.
+ */
+async function post(
+  tx: Prisma.TransactionClient,
+  sourceType: SourceType,
+  sourceId: string,
+  action: Action,
+  opts: PostOpts,
+): Promise<PostResult> {
   const loader = loaderFor(sourceType);
   if (!loader) throw new Error(`NO_LOADER ${sourceType}`);
   const { entry, fills } = await loader(tx, sourceId, opts.ctx ?? makeLoadCtx(tx));
   if (entry.lines.length === 0) return { status: "EMPTY", fills };
-  const posted = await postRule(tx, entry, { createdById: opts.createdById });
+  const movable = action === "REPOST" || sourceType === "INVOICE_DISCOUNT";
+  const date = movable ? await firstOpenDate(tx, entry.date) : entry.date;
+  const posted = await postRule(tx, { ...entry, date }, { createdById: opts.createdById });
   return { status: "POSTED", entryId: posted.id, fills };
 }
 
@@ -108,7 +123,9 @@ async function unpost(
 ): Promise<PostResult> {
   const active = await activeEntryFor(tx, sourceType, sourceId);
   if (!active) return { status: "EMPTY" };
-  const r = await reverseJournal(tx, { entryId: active, date: args.date, reason: args.reason, createdById: args.createdById });
+  // Every undo path lands here; a reversal never goes into a closed month (Decision 6).
+  const date = await firstOpenDate(tx, args.date);
+  const r = await reverseJournal(tx, { entryId: active, date, reason: args.reason, createdById: args.createdById });
   return { status: "POSTED", entryId: r.id };
 }
 
@@ -119,7 +136,7 @@ export function postSource(
   sourceId: string,
   opts: PostOpts = {},
 ): Promise<PostResult> {
-  return guarded(tx, sourceType, sourceId, "POST", opts, () => post(tx, sourceType, sourceId, opts));
+  return guarded(tx, sourceType, sourceId, "POST", opts, () => post(tx, sourceType, sourceId, "POST", opts));
 }
 
 /** Reverses the source's active entry, if it has one. */
@@ -141,7 +158,7 @@ export function repostSource(
 ): Promise<PostResult> {
   return guarded(tx, sourceType, sourceId, "REPOST", args, async () => {
     await unpost(tx, sourceType, sourceId, args);
-    return post(tx, sourceType, sourceId, args);
+    return post(tx, sourceType, sourceId, "REPOST", args);
   });
 }
 
