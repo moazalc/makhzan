@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { useDict } from "@/components/providers/i18n-provider";
 import { toast } from "@/components/ui/toast";
@@ -48,7 +48,6 @@ export function AccountDialog(
     rename ? renameAccountAction.bind(null, rename.id) : createAccountAction,
     {},
   );
-  const handled = useRef(false);
 
   // Suggest the next free code whenever the dialog opens or the type changes.
   useEffect(() => {
@@ -63,13 +62,13 @@ export function AccountDialog(
   }, [rename, open, type]);
 
   useEffect(() => {
-    if (state.ok && !handled.current) {
-      handled.current = true;
+    // Keyed on the state object: every action result is a new one, so a second
+    // success in the same mounted page still closes the dialog and toasts.
+    if (state.ok) {
       setOpen(false);
       toast.success(t.success);
     }
-    if (!state.ok) handled.current = false;
-  }, [state.ok, t.success]);
+  }, [state, t.success]);
 
   const err = (field: string) => {
     const key = state.errors?.[field]?.[0];

@@ -70,7 +70,8 @@ const createCmd = command({
         WHERE n BETWEEN ${lo} AND ${hi}`;
       code = String((max ?? lo - 1) + 1);
     }
-    if (!/^[0-9]{1,9}$/.test(code) || Number(code) < lo || Number(code) > hi) throw new BooksError("CODE_OUT_OF_RANGE");
+    // Four digits, no leading zero: "01600" must not be a second "1600".
+    if (!/^[1-9][0-9]{3}$/.test(code) || Number(code) < lo || Number(code) > hi) throw new BooksError("CODE_OUT_OF_RANGE");
     if (await tx.ledgerAccount.findUnique({ where: { code }, select: { id: true } })) throw new BooksError("CODE_TAKEN");
 
     const row = await tx.ledgerAccount.create({

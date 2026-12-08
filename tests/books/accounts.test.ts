@@ -50,6 +50,7 @@ describe("user accounts", () => {
     expect(await code(createUserAccount({ type: "ASSET", code: "1200", name: "x" }))).toBe("CODE_OUT_OF_RANGE");
     expect(await code(createUserAccount({ type: "ASSET", code: "abc", name: "x" }))).toBe("CODE_OUT_OF_RANGE");
     await createUserAccount({ type: "ASSET", code: "1600", name: "x" });
+    expect(await code(createUserAccount({ type: "ASSET", code: "01600", name: "y" }))).toBe("CODE_OUT_OF_RANGE");
     expect(await code(createUserAccount({ type: "ASSET", code: "1600", name: "y" }))).toBe("CODE_TAKEN");
   });
 

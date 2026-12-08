@@ -54,5 +54,6 @@ export async function renameAccountAction(id: string, _prev: BooksFormState, for
 
 /** The suggested code for the dialog, re-asked when the type changes. */
 export async function suggestCodeAction(type: LedgerAccountType): Promise<string> {
-  return nextUserCode(type);
+  const parsed = accountInputSchema.shape.type.safeParse(type);
+  return parsed.success ? nextUserCode(parsed.data) : "";
 }
