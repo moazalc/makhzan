@@ -47,7 +47,7 @@ export const EXPENSE_CODE_RANGE = [6101, 6999] as const;
 /**
  * Accounts users add themselves, one range per type. None overlaps a system
  * code or a generated cash or expense code; the account's systemKey is
- * `user:{code}`.
+ * `user:{code}`. A new system account must pick a code outside these ranges.
  */
 export const USER_CODE_RANGES = {
   ASSET: [1500, 1999],

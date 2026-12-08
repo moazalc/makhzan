@@ -118,8 +118,8 @@ Read this first, then the master spec:
   revaluation).
 - **Phase 4:** no plan written yet.
 
-Starting on another machine: `git fetch`, then `git checkout feat/books-phase-3a-reading` (or
-`master` once 3a is merged; this handoff is newest on the 3a branch until then). Copy `.env` and
+Starting on another machine: `git fetch`, then `git checkout feat/books-phase-3b-manual-entries` (or
+`master` once 3b is merged; this handoff is newest on the 3b branch until then). Copy `.env` and
 `.env.test` by hand, `pnpm install`, `npx prisma generate`, then `TZ=UTC pnpm test` (it migrates
 `makhzan_test`). Never run migrations, seeds or psql against the database in `.env`: it is a
 production copy.

@@ -259,7 +259,9 @@ hand-entered row: amount, date, reference and note, and the permission
 - The cash flow figure counts them, because the money moved. Profit never does:
   they land on equity accounts.
 - Undoing one uses the existing reversal of a hand-entered row, which posts the
-  mirror lines, so owner's capital or drawings nets to zero.
+  mirror lines, so owner's capital or drawings nets to zero. As with any
+  hand-entered bank row, undoing a deposit after a later withdrawal can be
+  refused by the overdraft guard when the balance no longer covers it.
 - Unlike manual entries, owner money works in every journal mode, like the rest
   of banking. With the mode OFF the bank row is saved and nothing is journaled;
   in SHADOW a failure to post is recorded, not raised.

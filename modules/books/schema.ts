@@ -34,12 +34,20 @@ export const accountRenameFormToRaw = (fd: FormData) => ({ name: str(fd, "name")
 
 // A manual journal entry (Decision 8). The line count is checked by the service
 // (TOO_FEW_LINES), not here, so a tampered form gets the same readable code.
+/** True when the text is not a plain decimal, or fits `int` integer digits and `dp` decimals. Unreadable text passes: the posting refuses it. */
+function fits(value: string, int: number, dp: number): boolean {
+  const m = /^(\d*)(?:\.(\d*))?$/.exec(value);
+  if (!m) return true;
+  return m[1].replace(/^0+/, "").length <= int && (m[2] ?? "").length <= dp;
+}
+
+// JournalLine.amount is Decimal(16,2) and rate Decimal(18,6): refuse here with a readable code, not a database error.
 const manualLineSchema = z.object({
   accountId: z.string().min(1, { message: "REQUIRED" }),
   side: z.enum(["DEBIT", "CREDIT"]),
-  amount: z.string().trim(),
+  amount: z.string().trim().refine((v) => fits(v, 14, 2), { message: "AMOUNT_INVALID" }),
   currency: z.enum(["USD", "LYD", "AED"]),
-  rate: z.string().trim(),
+  rate: z.string().trim().refine((v) => fits(v, 12, 6), { message: "RATE_INVALID" }),
 });
 
 export const manualEntrySchema = z.object({

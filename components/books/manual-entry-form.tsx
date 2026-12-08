@@ -38,6 +38,7 @@ export function ManualEntryForm({
   const dict = useDict();
   const { locale } = useI18n();
   const t = dict.books.manual;
+  const today = new Date().toISOString().slice(0, 10);
   const [state, formAction, pending] = useActionState<BooksFormState, FormData>(postManualEntryAction, {});
 
   const blank = (key: number, side: ManualLine["side"]): Row => ({ key, accountId: "", side, amount: "", currency: "USD", rate: "", rateEdited: false });
@@ -91,7 +92,7 @@ export function ManualEntryForm({
       <FormGrid>
         <div className="space-y-2">
           <Label htmlFor="date">{t.date}</Label>
-          <Input id="date" name="date" type="date" value={date} onChange={(e) => changeDate(e.target.value)} />
+          <Input id="date" name="date" type="date" max={today} value={date} onChange={(e) => changeDate(e.target.value)} />
           <p className="text-xs text-muted-foreground">{t.dateHint}</p>
           {err("date") && <p className="text-sm text-destructive">{err("date")}</p>}
         </div>

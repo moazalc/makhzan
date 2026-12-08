@@ -1,5 +1,5 @@
 import "server-only";
-import { Prisma, type Currency, type LedgerAccountType } from "@/lib/generated/prisma/client";
+import { Prisma, type Currency, type JournalKind, type LedgerAccountType } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { HELD_SQL } from "@/lib/ledger/sql";
 import { fiscalYearStart, type MonthRange } from "./period";
@@ -91,6 +91,7 @@ export type LedgerLine = {
   entryId: string;
   number: string;
   date: Date;
+  kind: JournalKind;
   sourceType: string | null;
   source: SourceLink | null;
   partyName: string | null;
@@ -115,6 +116,7 @@ type LineRow = {
   entryId: string;
   number: string;
   date: Date;
+  kind: JournalKind;
   sourceType: string | null;
   sourceId: string | null;
   partyName: string | null;
@@ -167,11 +169,11 @@ export async function getLedger(
       FROM "JournalLine" l JOIN "JournalEntry" e ON e."id" = l."entryId"
       WHERE ${filtered} AND e."period" BETWEEN ${f.range.from} AND ${f.range.to}`,
     prisma.$queryRaw<LineRow[]>`
-      SELECT t."lineId", t."entryId", t."number", t."date", t."sourceType", t."sourceId", t."partyName",
+      SELECT t."lineId", t."entryId", t."number", t."date", t."kind", t."sourceType", t."sourceId", t."partyName",
              t.amount, t."currency", t."debitUsd", t."creditUsd",
              t."runUsdRaw"::text AS "runUsd", t."runHeldRaw"::text AS "runHeld"
       FROM (
-        SELECT l."id" AS "lineId", e."id" AS "entryId", e."number", e."date", e."sourceType", e."sourceId",
+        SELECT l."id" AS "lineId", e."id" AS "entryId", e."number", e."date", e."kind", e."sourceType", e."sourceId",
                tp."name" AS "partyName", l."amount"::text AS amount, l."currency",
                l."debitUsd"::text AS "debitUsd", l."creditUsd"::text AS "creditUsd",
                SUM(l."debitUsd" - l."creditUsd") OVER w AS "runUsdRaw",
@@ -201,6 +203,7 @@ export async function getLedger(
       entryId: r.entryId,
       number: r.number,
       date: r.date,
+      kind: r.kind,
       sourceType: r.sourceType,
       source: r.source,
       partyName: r.partyName,
@@ -233,6 +236,7 @@ export type LedgerViewRow = {
   entryId: string | null;
   number: string | null;
   date: Date | null;
+  kind: JournalKind | null;
   sourceType: string | null;
   source: SourceLink | null;
   partyName: string | null;
@@ -253,6 +257,7 @@ export function ledgerViewRows(ledger: Ledger, page: number, heldCurrency: Curre
     entryId: r.entryId,
     number: r.number,
     date: r.date,
+    kind: r.kind,
     sourceType: r.sourceType,
     source: r.source,
     partyName: r.partyName,
@@ -271,6 +276,7 @@ export function ledgerViewRows(ledger: Ledger, page: number, heldCurrency: Curre
     entryId: null,
     number: null,
     date: null,
+    kind: null,
     sourceType: null,
     source: null,
     partyName: null,

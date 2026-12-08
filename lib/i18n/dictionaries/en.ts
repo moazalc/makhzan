@@ -3939,6 +3939,8 @@ const en = {
       NOT_MANUAL: "Only a posted manual entry can be reversed.",
       UNBALANCED: "Debit and credit do not match.",
       PERIOD_CLOSED: "That month is closed: nothing can be posted in it.",
+      AMOUNT_INVALID: "An amount can have at most 2 decimals and must be below 100 trillion.",
+      RATE_INVALID: "A rate can have at most 6 decimals.",
       ENTRY_INVALID: "The entry is not valid.",
       LEDGER_ALREADY_REVERSED: "This entry has already been reversed.",
     },
@@ -3968,6 +3970,7 @@ const en = {
       submit: "Post entry",
       new: "New entry",
       manualSource: "Manual entry",
+      reversalSource: "Manual entry reversal",
     },
     reverse: {
       button: "Reverse",

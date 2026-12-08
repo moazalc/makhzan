@@ -26,6 +26,10 @@ describe("manual entry math", () => {
     expect(lineUsd({ amount: "abc", currency: "USD", rate: "1" })).toBeNull();
   });
 
+  it("is null when the line rounds to zero cents", () => {
+    expect(lineUsd({ amount: "0.01", currency: "LYD", rate: "6.5" })).toBeNull();
+  });
+
   it("balanced allows a rounding cent", () => {
     const t = entryTotals([
       line("DEBIT", "1000", "LYD", "6.5"),

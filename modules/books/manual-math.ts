@@ -34,15 +34,21 @@ function positive(value: string): Decimal | null {
 /**
  * The USD value of a line, rounded half-up to cents: `amount ÷ rate`, where
  * rate is units of the line's currency per USD. A USD line ignores the rate.
- * Null when the amount, or the rate of a non-USD line, is not a positive number.
+ * Null when the amount, or the rate of a non-USD line, is not a positive number,
+ * or when the value rounds to 0.00.
  */
 export function lineUsd(l: Pick<ManualLine, "amount" | "currency" | "rate">): Decimal | null {
   const amount = positive(l.amount);
   if (!amount) return null;
-  if (l.currency === "USD") return amount.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
-  const rate = positive(l.rate);
-  if (!rate) return null;
-  return amount.div(rate).toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+  let usd = amount;
+  if (l.currency !== "USD") {
+    const rate = positive(l.rate);
+    if (!rate) return null;
+    usd = amount.div(rate);
+  }
+  usd = usd.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
+  // A line that rounds to nothing is not a usable line (the journal refuses a zero line).
+  return usd.gt(0) ? usd : null;
 }
 
 export function entryTotals(lines: ManualLine[]): {

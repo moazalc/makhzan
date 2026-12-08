@@ -34,6 +34,10 @@ export function ReverseEntryButton({ entryId }: { entryId: string }) {
           className="w-64"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
+          // Enter would submit the form without the confirmation dialog.
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault();
+          }}
         />
         {error && <p className="text-sm text-destructive">{error}</p>}
       </div>

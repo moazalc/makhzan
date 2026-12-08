@@ -3816,6 +3816,8 @@ const ar: Dictionary = {
       NOT_MANUAL: "لا يُعكس إلا قيد يدوي مرحّل.",
       UNBALANCED: "المدين والدائن غير متطابقين.",
       PERIOD_CLOSED: "هذا الشهر مغلق: لا يمكن الترحيل فيه.",
+      AMOUNT_INVALID: "يقبل المبلغ خانتين عشريتين على الأكثر ويجب أن يقل عن 100 تريليون.",
+      RATE_INVALID: "يقبل سعر الصرف 6 خانات عشرية على الأكثر.",
       ENTRY_INVALID: "القيد غير صالح.",
       LEDGER_ALREADY_REVERSED: "سبق عكس هذا القيد.",
     },
@@ -3845,6 +3847,7 @@ const ar: Dictionary = {
       submit: "ترحيل القيد",
       new: "قيد جديد",
       manualSource: "قيد يدوي",
+      reversalSource: "عكس قيد يدوي",
     },
     reverse: {
       button: "عكس",

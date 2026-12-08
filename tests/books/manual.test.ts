@@ -7,6 +7,7 @@ import { LedgerError } from "@/lib/ledger/accounts";
 import { ForbiddenError } from "@/lib/rbac/enforce";
 import { ZodError } from "zod";
 import { BooksError, createUserAccount } from "@/modules/books/accounts";
+import { manualEntrySchema } from "@/modules/books/schema";
 import { perUsdRate, postManualEntry, reverseManualEntry } from "@/modules/books/manual";
 import type { ManualLine } from "@/modules/books/manual-math";
 import { dr, cr } from "./helpers";
@@ -206,5 +207,25 @@ describe("permission", () => {
       postManualEntry({ reason: "x", lines: [usd(expense, "DEBIT", "5"), usd(capital, "CREDIT", "5")] }),
     ).rejects.toBeInstanceOf(ForbiddenError);
     await expect(reverseManualEntry(made.id, { reason: "x" })).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});
+
+describe("manual line scale and size", () => {
+  const codes = (amount: string, rate = "1", currency: "USD" | "LYD" = "USD") =>
+    manualEntrySchema
+      .safeParse({ reason: "x", lines: [{ accountId: "a", side: "DEBIT", amount, currency, rate }] })
+      .error?.issues.map((i) => i.message) ?? [];
+
+  it("refuses an amount with more than 2 decimals or 1e14 and above", () => {
+    expect(codes("1.005")).toEqual(["AMOUNT_INVALID"]);
+    expect(codes("100000000000000")).toEqual(["AMOUNT_INVALID"]);
+    expect(codes("99999999999999.99")).toEqual([]);
+    expect(codes("12.5")).toEqual([]);
+  });
+
+  it("refuses a rate with more than 6 decimals", () => {
+    expect(codes("5", "6.1234567", "LYD")).toEqual(["RATE_INVALID"]);
+    expect(codes("5", "6.123456", "LYD")).toEqual([]);
+    expect(codes("5", "", "LYD")).toEqual([]);
   });
 });
