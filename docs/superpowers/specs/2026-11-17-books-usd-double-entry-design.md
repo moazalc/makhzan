@@ -330,6 +330,13 @@ opening entry against opening balances. Rehearsed on staging first.
   currency, renamable, never deleted; type and code fixed once used. System
   accounts stay fixed.
 - **One owner** (user, 2026-12-08): owner capital and drawings carry no partner.
+- **Reopening a month is super admin only** (user, 2026-12-08), with a reason,
+  audited. Months close in order; only the latest closed month reopens.
+- **A new document dated in a closed month is refused** (user, 2026-12-08), not
+  moved. Corrections, undos and late discounts of older documents still post in
+  the first open month.
+- **The close checklist is automatic only** (user, 2026-12-08): no hand-ticked
+  items.
 
 ## Not in this round
 
