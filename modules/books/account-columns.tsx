@@ -14,9 +14,16 @@ export const accountColumns: Column<AccountSummary>[] = [
     id: "name",
     header: header("name"),
     cell: (a, { locale }) => (
-      <Link href={`/books/accounts/${a.id}`} className="text-primary hover:underline">
-        {locale === "ar" ? a.name : (a.nameEn ?? a.name)}
-      </Link>
+      <span className="inline-flex items-center gap-2">
+        <Link href={`/books/accounts/${a.id}`} className="text-primary hover:underline">
+          {locale === "ar" ? a.name : (a.nameEn ?? a.name)}
+        </Link>
+        {a.isUser && (
+          <span className="rounded border px-1.5 py-0.5 text-xs text-muted-foreground">
+            {locale === "ar" ? ar.books.accounts.userMark : en.books.accounts.userMark}
+          </span>
+        )}
+      </span>
     ),
   },
   { id: "control", header: header("control"), cell: (a) => (a.isControl ? "✓" : "") },

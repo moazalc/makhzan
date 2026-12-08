@@ -3,9 +3,12 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { parseListParams } from "@/lib/list-params";
 import { guardPage } from "@/lib/rbac/guard";
+import { can } from "@/lib/rbac/access";
+import { getCurrentUser } from "@/lib/rbac/session";
 import { DataTable } from "@/components/data-table/data-table";
 import { Page, PageHeader } from "@/components/layout/page";
 import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
+import { AccountDialog } from "@/components/books/account-dialog";
 import { JournalModeNote } from "@/components/books/journal-mode-note";
 import { MonthRange } from "@/components/books/month-range";
 import { balance } from "@/modules/books/format";
@@ -43,6 +46,11 @@ export default async function AccountLedgerPage({
           </span>
         }
         subtitle={t.ledger.subtitle}
+        actions={
+          acc.isUser && can(await getCurrentUser(), "journal:manual") ? (
+            <AccountDialog mode="rename" account={{ id: acc.id, name: acc.name, nameEn: acc.nameEn }} />
+          ) : undefined
+        }
         breadcrumbs={[{ label: `${acc.code} ${name}` }]}
       />
       <JournalModeNote text={t.modeOff} />

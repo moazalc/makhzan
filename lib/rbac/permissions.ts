@@ -105,6 +105,9 @@ export const PERMISSIONS = {
   // trial balance. Separate from reports:financial because the journal shows
   // every money row of every module at once.
   "books:read": "View the journal, account ledgers and trial balance",
+  // Books Phase 3b: hand-written entries are the one way to put a number in the
+  // books that no document produced, so they get their own key.
+  "journal:manual": "Post and reverse manual journal entries, and add or rename accounts",
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;

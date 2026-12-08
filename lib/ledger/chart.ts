@@ -43,3 +43,16 @@ export const SYSTEM_ACCOUNT_KEYS = Object.keys(SYSTEM_ACCOUNTS) as SystemAccount
 export const CASH_CODE_RANGE = [1101, 1199] as const;
 /** Generated expense accounts, one per expense category: 6101..6999. */
 export const EXPENSE_CODE_RANGE = [6101, 6999] as const;
+
+/**
+ * Accounts users add themselves, one range per type. None overlaps a system
+ * code or a generated cash or expense code; the account's systemKey is
+ * `user:{code}`.
+ */
+export const USER_CODE_RANGES = {
+  ASSET: [1500, 1999],
+  LIABILITY: [2500, 2999],
+  EQUITY: [3300, 3899],
+  INCOME: [4400, 4799],
+  EXPENSE: [7000, 7999],
+} as const satisfies Record<"ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE", readonly [number, number]>;
