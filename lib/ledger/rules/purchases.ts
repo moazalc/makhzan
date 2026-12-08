@@ -250,3 +250,41 @@ export function landedCostPayment(f: LandedCostPaymentFacts): RuleEntry {
     ],
   };
 }
+
+export type AdjustLandedCostFacts = {
+  adjustmentId: string;
+  /** LandedCostAdjustment.date */
+  date: Date;
+  lines: { productId: string; stockUsd: Prisma.Decimal; cogsUsd: Prisma.Decimal }[];
+  /** Posted out of transit only when fullyReceived; 0 otherwise. */
+  remainderUsd: Prisma.Decimal;
+  fullyReceived: boolean;
+  /** What leaves goods in transit: the sum of stock and cost of goods sold, plus the remainder when fully received. */
+  transitUsd: Prisma.Decimal;
+};
+
+/**
+ * A landed cost changed after goods were received: each product's share goes
+ * to stock (still on hand) and cost of goods sold (already sold), against goods
+ * in transit. A negative delta flips every side.
+ */
+export function adjustLandedCost(f: AdjustLandedCostFacts): RuleEntry {
+  const productLines: RuleLine[] = [];
+  for (const l of f.lines) {
+    productLines.push(
+      ...debit({ system: "stock" }, l.stockUsd, usdHeld(l.stockUsd), { productId: l.productId }),
+      ...debit({ system: "cogs" }, l.cogsUsd, usdHeld(l.cogsUsd), { productId: l.productId }),
+    );
+  }
+  let remainderLines: RuleLine[] = [];
+  if (f.fullyReceived) {
+    const account = f.remainderUsd.abs().lte(TRANSIT_ROUNDING_LIMIT_USD) ? "rounding" : "stockDifferences";
+    remainderLines = debit({ system: account }, f.remainderUsd, usdHeld(f.remainderUsd));
+  }
+  return {
+    date: f.date,
+    sourceType: "LANDED_COST_ADJUSTMENT",
+    sourceId: f.adjustmentId,
+    lines: [...productLines, ...remainderLines, ...credit({ system: "goodsInTransit" }, f.transitUsd, usdHeld(f.transitUsd))],
+  };
+}

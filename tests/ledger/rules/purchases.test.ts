@@ -3,7 +3,7 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma, resetDb } from "../../helpers/db";
 import { expectBalanced } from "../../helpers/ledger";
 import {
-  enterLandedCost, landedCostPayment, landedShareUsd, receiveGoods, splitPurchaseSubtotal,
+  adjustLandedCost, enterLandedCost, landedCostPayment, landedShareUsd, receiveGoods, splitPurchaseSubtotal,
   validateVendorInvoice, TRANSIT_ROUNDING_LIMIT_USD,
   type LandedCostPaymentFacts, type VendorInvoiceFacts,
 } from "@/lib/ledger/rules/purchases";
@@ -263,5 +263,36 @@ describe("landed costs", () => {
     });
     const net = lines.reduce((s, l) => s.plus(l.debitUsd).minus(l.creditUsd), new Prisma.Decimal(0));
     expect(net.toFixed(2)).toBe("450.00");
+  });
+
+  it("adjustLandedCost books stock, cogs, remainder against transit and balances", () => {
+    const facts = (sign: 1 | -1, remainder: string, fullyReceived = true) => {
+      const r = D(remainder);
+      const lines = [{ productId: "p1", stockUsd: D(20).times(sign), cogsUsd: D(30).times(sign) }];
+      return { adjustmentId: "a1", date, lines, remainderUsd: r, fullyReceived, transitUsd: fullyReceived ? D(50).times(sign).plus(r) : D(50).times(sign) };
+    };
+    const pos = adjustLandedCost(facts(1, "0.50"));
+    expectBalanced(pos);
+    expect(pos.sourceType).toBe("LANDED_COST_ADJUSTMENT");
+    const st = one(pos, "stock", "debit");
+    expect(st.usd.toFixed(2)).toBe("20.00");
+    expect(st.productId).toBe("p1");
+    expect(one(pos, "cogs", "debit").usd.toFixed(2)).toBe("30.00");
+    expect(one(pos, "rounding", "debit").usd.toFixed(2)).toBe("0.50");
+    expect(one(pos, "goodsInTransit", "credit").usd.toFixed(2)).toBe("50.50");
+    const neg = adjustLandedCost(facts(-1, "-0.50"));
+    expectBalanced(neg);
+    expect(one(neg, "stock", "credit").usd.toFixed(2)).toBe("20.00");
+    expect(one(neg, "cogs", "credit").usd.toFixed(2)).toBe("30.00");
+    expect(one(neg, "rounding", "credit").usd.toFixed(2)).toBe("0.50");
+    expect(one(neg, "goodsInTransit", "debit").usd.toFixed(2)).toBe("50.50");
+    const big = adjustLandedCost(facts(1, "25"));
+    expectBalanced(big);
+    expect(one(big, "stockDifferences", "debit").usd.toFixed(2)).toBe("25.00");
+    expect(find(big, "rounding", "debit")).toHaveLength(0);
+    expect(one(big, "goodsInTransit", "credit").usd.toFixed(2)).toBe("75.00");
+    const part = adjustLandedCost(facts(1, "0", false));
+    expectBalanced(part);
+    expect(part.lines).toHaveLength(3);
   });
 });
