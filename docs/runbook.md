@@ -543,6 +543,23 @@ docker compose --env-file .env.production exec -T db \
   psql -U makhzan -d makhzan -c "UPDATE \"AccountingPeriod\" SET \"closedAt\" = NULL, \"closedById\" = NULL WHERE period = 'YYYY-MM'" < /dev/null
 ```
 
+### 3.7 Releasing books 3d (late landed costs)
+
+One migration, `20261209100000_landed_cost_adjustment`, creates the two tables
+for landed cost adjustments. It is applied by the normal deploy:
+
+```bash
+docker compose --env-file .env.production run --rm migrate
+```
+
+No seed and no backfill: there are no new permissions, and old landed costs
+need nothing. 3d needs Phases 1 to 3c in production first.
+
+**Rollback:** possible but not free. The 3c image runs against the same
+database (it ignores the new tables), but it locks landed costs again once a
+receipt exists, and any adjustment entries already in the journal stay there.
+Prefer fixing forward with a new image.
+
 ## 4. Logs & diagnosis
 
 ```bash

@@ -124,6 +124,17 @@ Read this first, then the master spec:
   `pnpm db:seed:rbac` (runbook §3.6). How it reads: `docs/how-it-works/books.md`, "Closing a month
   and revaluation". Leftovers are in `docs/gaps.md` under "Books 3c".
   **Next:** the user decides whether to merge 3c; then 3d, late landed costs.
+- **Phase 3d built on branch `feat/books-phase-3d`, not merged, not pushed, not deployed.** Late
+  landed costs: the lock is gone, so a landed cost can be added, edited or deleted after goods are
+  received (dated today, USD figures required, still no edit once paid). Each change is a signed
+  difference shared across products, oldest sold first, split into stock, cost of goods sold and
+  goods in transit; it books one "Landed cost adjustment" journal entry and leaves immutable
+  adjustment rows shown on the landed cost page. Only the dollar cost moves. One migration,
+  `20261209100000_landed_cost_adjustment`; no seed (runbook §3.7). How it reads:
+  `docs/how-it-works/books.md`, "Late landed costs". Leftovers are in `docs/gaps.md` under "Books 3d".
+  Full check on the branch: 2,823 tests pass (6 skipped; 229 files, 1 skipped), tsc clean, lint 0
+  errors (11 warnings), build clean.
+  **Next:** the user decides whether to merge 3d; then Phase 4.
 - **Phase 4:** no plan written yet.
 
 Starting on another machine: `git fetch`, then `git checkout feat/books-phase-3b-manual-entries` (or

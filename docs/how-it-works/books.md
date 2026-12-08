@@ -96,7 +96,8 @@ switched on (see "Watch-only mode" below). Until then the journal stays empty.
   a dollar or less is rounding. A bigger one goes to Stock differences, so a
   real mismatch stays visible.
 - **Landed costs** (shipping, customs) are added to Goods in transit and owed
-  to the shipper. Paying them clears that debt.
+  to the shipper. Paying them clears that debt. One entered or changed after
+  goods were received books a difference entry (see "Late landed costs").
 - **Returns** reverse the sale or the purchase: the debt falls, or credit
   opens if the customer had already paid. Stock comes back (or leaves) at the
   cost of the original delivery or receipt. A cash refund pays the credit out.
@@ -341,3 +342,59 @@ back into an old month move to the first open month instead of failing:
 
 Everything else keeps its own date, which is why a closed month cannot be
 changed by posting a new document into it.
+
+## Late landed costs (Phase 3d)
+
+A shipping or customs bill often arrives after the goods have come in. Before
+3d the app locked landed costs once a receipt existed. Now they can be added,
+edited and deleted at any time, and the books follow.
+
+**The rules the screens follow.**
+
+- A cost entered after a receipt is dated **today**. The form shows the date
+  read-only. Editing one later keeps the date it already has.
+- Nothing is locked any more, but a landed cost with any payment on it still
+  cannot be edited or deleted.
+- After a receipt, the change needs dollar figures: the purchase invoice and
+  every line of the cost must have a USD amount. Otherwise the app refuses with
+  "Add the dollar rate first" style wording (`LANDED_COST_NO_USD`). Before any
+  receipt, a cost with no dollar rate is still accepted as before.
+- A received order shows a short banner on the landed cost page saying the
+  change will adjust stock cost and the books today.
+
+**Where the money goes: the three places.** Only the change is booked, as a
+difference: a new cost books its whole amount, an edit books new minus old, a
+delete books the old amount back. The difference is shared across the products
+in proportion to what each was worth on the order, then each product's share is
+split in three:
+
+1. **Stock** - the part that belongs to goods still on hand. The product's
+   dollar cost goes up (or down) by that part spread over the stock.
+2. **Cost of goods sold** - the part that belongs to goods already sold.
+3. **Goods in transit** - what is still on the way, when the order is not fully
+   received. It stays there and the next receipt picks it up. When the order is
+   fully received, whatever is left over (the share of free-text lines, plus
+   cent rounding) is cleared at once: a dollar or less goes to Rounding, more
+   goes to Stock differences.
+
+**Oldest sold first.** For each product, the quantity received so far is
+compared with today's stock across all warehouses. The stock is assumed to be
+the newest goods, so what has left is the oldest. Example: 10 received, 4 on
+hand today, so 6 are counted as sold. Six tenths of that product's share goes to
+cost of goods sold and four tenths to stock.
+
+**One journal entry per change.** It has the source "Landed cost adjustment"
+(Arabic: تسوية تكلفة شحن) and is dated today, so it posts like any new document
+even when the original cost sits in a closed month. Each change also leaves a
+row on the landed cost page (the adjustments table) showing the amount, what
+went to each place, and the product's dollar cost before and after. These rows
+are never edited or deleted. In the journal, the entry links to its landed cost,
+or to the purchase invoice if the landed cost was deleted.
+
+**Only the dollar cost moves.** The dinar cost of the product, the stock
+movements, receipts and the margins of past invoices are not touched. See
+`docs/gaps.md`, "Books 3d".
+
+**Nightly checks.** The goods-in-transit and stock checks count a landed cost as
+it stood before each receipt and then add the adjustments, so a late cost does
+not show as a mismatch.

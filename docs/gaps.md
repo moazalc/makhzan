@@ -1187,3 +1187,68 @@ Rerunning the history replay (`pnpm db:replay:journal`) after months are closed 
 **To close.** Take a table lock on the journal inside the close transaction so postings wait until it finishes.
 
 **How we found it.** Building books Phase 3c (2026-12-08).
+
+
+---
+
+## Books 3d: the dinar cost does not move with a late landed cost
+
+**What.** A landed cost added, edited or deleted after goods were received moves only the dollar cost (the average dollar cost of the product, the stock and the cost of goods sold in the books). The dinar cost (`costPriceBase`), the receipts, the stock movements' unit cost and the margins of invoices already issued stay as they were.
+
+**Why it's still open.** This was the user's decision on 2026-12-08: the dinar side is left alone until the Phase 4 reports decide how a dinar cost should follow a dollar one.
+
+**To close.** Decide whether the dinar cost should follow, then move `costPriceBase` and the stock movements by the same share, and say what happens to past margins.
+
+**How we found it.** Building books Phase 3d (2026-12-08).
+
+
+---
+
+## Books 3d: Sales & margin does not show the cost-of-goods-sold share until the Phase 4 P&L
+
+**What.** The part of a late landed cost that belongs to goods already sold is booked to Cost of goods sold in the journal. The Sales & margin screen reads the cost from the invoices, so it does not show that part.
+
+**Why it's still open.** The share exists only in the journal. The profit and loss report in Phase 4 is where it will show.
+
+**To close.** Build the Phase 4 profit and loss, and make sure it reads cost of goods sold from the journal. Decide whether Sales & margin should note the difference.
+
+**How we found it.** Building books Phase 3d (2026-12-08).
+
+
+---
+
+## Books 3d: a late landed cost can make the usd-cost check flag an old receipt
+
+**What.** A receipt with no stored dollar rate (made before Phase 1b) is still costed from the invoice's current landed cost lines. This happens in the usd-cost check (`receiptRatesFromInvoice` in `lib/reconcile/cost-usd.ts`) and in the backfill (`loadReceiptInvoiceRates`). A late landed cost on such an invoice changes those lines, so the check would flag that receipt's lines.
+
+**Why it's still open.** Only invoices received before Phase 1b with no stored rate are affected, and only when a late cost is entered on them.
+
+**To close.** Store the rate on those old receipts (a one-off backfill), or make the check use the lines as they stood at receipt time.
+
+**How we found it.** Building books Phase 3d (2026-12-08).
+
+
+---
+
+## Books 3d: goods in transit orders adjustments by insert time, receipts by receipt date
+
+**What.** To work out the landed costs "before" a receipt, the transit check orders landed cost adjustments by `createdAt` and receipts by `receivedAt`. A receipt entered with an earlier date could see a different "before" set than the one used when it was posted.
+
+**Why it's still open.** It relies on an adjustment always being inserted after the invoice lock is taken, which the code now guarantees. It only matters for a back-dated receipt on an order that also has a late landed cost.
+
+**To close.** Store on each receipt which adjustments existed when it was posted, or order everything by one clock.
+
+**How we found it.** Building books Phase 3d (2026-12-08).
+
+
+---
+
+## Books 3d: there is no delete button for landed costs
+
+**What.** `deleteLandedCostAction` exists and works (it books the reversal, or an adjustment after a receipt), but no screen calls it. A landed cost cannot be deleted from the app. This was already true before 3d.
+
+**Why it's still open.** It was never added to the landed cost page, and 3d did not change screens beyond the lock.
+
+**To close.** Add a Delete button on the landed cost page using the ConfirmAction dialog, shown only while no payment exists.
+
+**How we found it.** Building books Phase 3d (2026-12-08).
