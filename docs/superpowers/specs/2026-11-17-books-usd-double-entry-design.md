@@ -320,10 +320,20 @@ opening entry against opening balances. Rehearsed on staging first.
   Phase 3.
 - **"Never call it net profit"** (`modules/banking/reports.ts`): retired once the
   P&L reads a complete journal.
+- **Manual entry approval deferred** (user, 2026-12-08): Phase 3b ships manual
+  entries that post at once. `manualEntryApprovalLimit`, `journal:approve`,
+  PENDING_APPROVAL and REJECTED wait for a later phase (the businesses are
+  usually run by their owner alone).
+- **Manual entry lines take a currency** (user, 2026-12-08): USD, LYD or AED;
+  LYD and AED default to the day's cash rate, editable.
+- **Users add their own accounts** (user, 2026-12-08): non-control, no held
+  currency, renamable, never deleted; type and code fixed once used. System
+  accounts stay fixed.
+- **One owner** (user, 2026-12-08): owner capital and drawings carry no partner.
 
 ## Not in this round
 
-- Tax returns, official filing formats, an editable chart of accounts.
+- Tax returns, official filing formats, editing or deleting system accounts.
 - A fixed-asset register (depreciation is a manual entry).
 - A market rate feed. Rates stay hand-entered.
 - Budgets, cost centres, multiple companies.
