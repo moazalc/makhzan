@@ -512,6 +512,26 @@ SELECT count(*) FROM "AccountTransaction" WHERE "type" IN ('OWNER_IN','OWNER_OUT
 Once it returns anything else, fix forward: rows are immutable, so redeploy a
 fixed 3b image instead of the previous one.
 
+### 3.6 Releasing books 3c (month close and revaluation)
+
+No migration. Deploy as usual, then run the seed again so the Administrator role
+gets the new permission `books:close`:
+
+```bash
+docker compose --env-file .env.production run --rm migrate pnpm db:seed:rbac
+```
+
+Grant it to any other role by hand in Settings → Roles. Reopening a month is for
+the super admin only, whatever the roles say. Closing needs the journal mode ON
+(SHADOW or LIVE) and a cash rate for the month's last day. Close months oldest
+first: the first close after go-live covers the earliest journal month. 3c needs
+Phases 1 to 3b in production first.
+
+**Rollback:** safe, because nothing in the schema changed. The previous image
+runs against the same database. Months already closed stay closed (the database
+rule is older than 3c), and the revaluation entries and their reversals stay in
+the journal.
+
 ## 4. Logs & diagnosis
 
 ```bash

@@ -116,6 +116,14 @@ Read this first, then the master spec:
   tests pass (6 skipped), tsc and build clean, lint 0 errors (11 warnings).
   **Next:** the user decides whether to merge 3b; then write the 3c plan (month close and
   revaluation).
+- **Phase 3c built on branch `feat/books-phase-3c`, not merged, not pushed, not deployed.** Month
+  close and revaluation: the `/books/periods` pages, close with an automatic checklist, reopen for
+  the super admin only (latest closed month, with a reason), month-end revaluation reversed on the
+  1st, undos, reposts and late discounts moving to the first open month, and readable closed-month
+  refusals in every module. New permission `books:close`. No migration; after deploy run
+  `pnpm db:seed:rbac` (runbook §3.6). How it reads: `docs/how-it-works/books.md`, "Closing a month
+  and revaluation". Leftovers are in `docs/gaps.md` under "Books 3c".
+  **Next:** the user decides whether to merge 3c; then 3d, late landed costs.
 - **Phase 4:** no plan written yet.
 
 Starting on another machine: `git fetch`, then `git checkout feat/books-phase-3b-manual-entries` (or

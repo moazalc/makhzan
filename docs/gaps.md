@@ -1121,3 +1121,80 @@ it.
 a depreciation schedule that posts monthly entries, and disposal.
 
 **How we found it.** Planning books Phase 3b (2026-12-08).
+
+---
+
+## Books 3c: journal mode can be set to OFF after months are closed
+
+**What.** Closing a month needs the journal mode to be SHADOW or LIVE, but nothing stops someone setting it to OFF afterwards. While it is OFF nothing posts to the journal, so documents dated in a closed month are accepted by the app and never reach the books.
+
+**Why it's still open.** Switching the journal off is a rare, deliberate act by the owner, and the Periods page shows a note while it is OFF.
+
+**To close.** Refuse the switch to OFF once any month is closed, or at least ask for confirmation that names the closed months.
+
+**How we found it.** Building books Phase 3c (2026-12-08).
+
+
+---
+
+## Books 3c: revaluation reads every money account; a new money account type must be added to its list
+
+**What.** The revaluation covers every cash account and a fixed list of party and employee accounts (receivables, customer credit, payables, loans given and taken, salary advances, salaries to pay, expenses to pay, landed costs to pay). A new kind of account that holds a foreign currency would be left out of the revaluation without any warning.
+
+**Why it's still open.** The list is short and every account in it is known today.
+
+**To close.** When a new foreign-currency account type is added, add it to the list in `lib/ledger/revaluation.ts`, and add a test that the new type is revalued.
+
+**How we found it.** Building books Phase 3c (2026-12-08).
+
+
+---
+
+## Books 3c: the revaluation rate counts the end of the UTC day
+
+**What.** The month-end revaluation reads the rate through the end of the UTC day of the month's last day. The business timezone is Tripoli, two hours ahead, so a rate entered between 00:00 and 02:00 Tripoli time on the 1st of the next month is used to value the closing month.
+
+**Why it's still open.** The window is two hours, and nobody normally enters a rate then. The rate used is shown in the preview before the close.
+
+**To close.** Read the rate at the real end of the month in the business timezone, the same way the period dates are built.
+
+**How we found it.** Building books Phase 3c (2026-12-08).
+
+
+---
+
+## Books 3c: failing check titles show in English on the close review
+
+**What.** On the close review page, when a nightly journal check fails, its title shows in English even in the Arabic screen. The reason line next to it is translated.
+
+**Why it's still open.** The titles come from the check definitions, which have no Arabic text. It only appears when a check fails.
+
+**To close.** Give each journal check an Arabic title in the dictionaries and look it up by the check's key.
+
+**How we found it.** Building books Phase 3c (2026-12-08).
+
+
+---
+
+## Books 3c: a document dated before the first journal month can block every later close
+
+**What.** If a document is back-dated before the first journal month after later months are closed, it posts into that earlier month. That month then counts as open, so closing any later month is refused (an earlier month is open), and the revaluation reversal of a later month would land in a closed month.
+
+**Why it's still open.** It needs a back-dated document after closing, and the journal has no entries before go-live, so it is unlikely.
+
+**To close.** Refuse documents dated before the first journal month once any month is closed, or close that earlier month first.
+
+**How we found it.** Building books Phase 3c (2026-12-08).
+
+
+---
+
+## Books 3c: the close does not lock out postings already in flight
+
+**What.** Closing does not stop a posting that is already running. A back-dated post that commits while the close is running can land in the month being closed after the revaluation was worked out, so that month closes with a figure the revaluation did not cover.
+
+**Why it's still open.** The window is a few seconds, and it needs a back-dated post at the same moment as a close, by a different person.
+
+**To close.** Take a table lock on the journal inside the close transaction so postings wait until it finishes.
+
+**How we found it.** Building books Phase 3c (2026-12-08).

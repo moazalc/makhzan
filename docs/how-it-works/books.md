@@ -266,3 +266,73 @@ hand-entered row: amount, date, reference and note, and the permission
   of banking. With the mode OFF the bank row is saved and nothing is journaled;
   in SHADOW a failure to post is recorded, not raised.
 - There is one owner. Splitting capital between partners is in `docs/gaps.md`.
+
+## Closing a month and revaluation (Phase 3c)
+
+Closing a month locks it. After that nothing can be posted into it. The
+permission "Close accounting months" (`books:close`) is needed, plus
+`books:read` to see the page. The Administrator role gets it at re-seed.
+Reopening is for the super admin only.
+
+**The Periods page.** `/books/periods` (Books, then Periods) lists one row per
+month, from the first month that has a journal entry up to last month. Each row
+shows Open or Closed, who closed it and when, and the revaluation entry with a
+link. Months close in order: only the oldest open month that has ended shows a
+**Close** button. A note shows at the top when the journal mode is OFF.
+
+**The close review.** Close opens `/books/periods/[month]`. It shows each check
+with pass or fail, the revaluation preview, and a **Close month** button that
+asks first. The button stays off until every check passes. The checks, all
+automatic:
+
+1. The journal mode is SHADOW or LIVE, not OFF.
+2. The month has ended (it is before the current month in the business
+   timezone).
+3. It is not already closed.
+4. Every earlier month, back to the first journal month, is closed.
+5. No journal failure is waiting, of any date.
+6. Every nightly journal check passes. They run live inside the close.
+7. A cash rate exists at the month's last moment for every currency that needs
+   revaluing.
+
+An empty month closes like any other. If a check fails, the review says which
+one and why. The titles of failing journal checks show in English in the Arabic
+screen; the reason line is translated.
+
+**Revaluation.** Dinar and dirham balances are held in their own currency but
+the books count dollars, so a rate move changes what they are worth. At close,
+the app compares, for every money line group, the dollars on the books with the
+held amount at the month-end rate. The groups are cash accounts, receivables,
+customer credit, payables, loans given and taken, salary advances, salaries to
+pay, expenses to pay and landed costs to pay, split by party, employee, bank
+account and currency. The difference is posted as one entry of kind **Month-end
+revaluation**, dated the month's last moment, with the other side on the
+unrealised exchange account.
+
+- The lines hold amount 0 in their currency: only the dollars move. This is the
+  one place the books allow a zero amount.
+- The entry is reversed straight away, dated the first moment of the next
+  month. The next close compares against the books including earlier
+  revaluations, so it only posts what is still missing.
+- Closing again after a reopen posts only the change.
+- The rate is the cash rate at the end of the month's last day (UTC). The
+  preview on the review page shows every line and the total before you close.
+
+**Reopening.** The newest closed month shows **Reopen** to super admins. It asks
+for a reason, which goes in the audit log, and it asks before it acts. Only the
+newest closed month can be reopened, so earlier ones stay locked. The
+revaluation entry stays in the journal, and the next close adjusts for it.
+
+**What a closed month refuses.** A new document dated in a closed month is
+refused, in every module, with the message "That month is closed in the books.
+Pick a date in an open month, or ask the owner to reopen it." Things that reach
+back into an old month move to the first open month instead of failing:
+
+- Undoing something (deleting an expense, reversing a loan, undoing a transfer
+  or a discount, deleting a landed cost) books the reversal at the start of the
+  first open month.
+- A repost after a correction (a rate fix, for example) does the same.
+- A late discount on an invoice does the same.
+
+Everything else keeps its own date, which is why a closed month cannot be
+changed by posting a new document into it.
