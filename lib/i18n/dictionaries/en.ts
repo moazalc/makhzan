@@ -3039,8 +3039,8 @@ const en = {
       LANDED_COST_LINE_NOT_FOUND: "That cost is no longer on this shipment.",
       DUPLICATE_LINE: "The same cost was paid twice in one go.",
       VENDOR_REQUIRED: "This shipment has no vendor to owe.",
-      LANDED_COST_LOCKED:
-        "The goods have already been received — landed costs are baked into stock and can no longer be changed.",
+      LANDED_COST_NO_USD:
+        "A USD rate is needed for this cost and the invoice before it can be added after the goods arrived.",
       LANDED_COST_PAID: "This document has been paid; correct it by editing rather than deleting.",
       RATE_REQUIRED: "Enter an exchange rate for the amount in another currency.",
       MIXED_CURRENCIES: "One payment cannot settle invoices in different currencies.",
@@ -3096,12 +3096,20 @@ const en = {
       invoiceNet: "Invoice net",
       rate: "Cost multiplier",
       rateHint: "Every product's cost is multiplied by this.",
-      locked: "Goods received — landed costs are now fixed.",
-      lockedShort: "Fixed",
-      // Shown when the goods have landed and NOTHING was ever recorded: the "Add
-      // landed costs" button is gone, and without this the page never says why.
-      lockedNone:
-        "Goods received — landed costs can no longer be added. They have to be recorded before a shipment lands, or the cost uplift can't reach the stock valuation.",
+      receivedBanner:
+        "The goods are already received. A change here is split by where the goods are today: on hand goes into the product cost, sold goes to cost of goods sold.",
+      dateToday: "Dated today, because the goods are already received.",
+      adjustments: "Changes after the goods were received",
+      adjKind: { CREATE: "Added", EDIT: "Edited", DELETE: "Deleted" },
+      adjCols: {
+        date: "Date",
+        kind: "Change",
+        product: "Product",
+        received: "Received",
+        onHand: "On hand",
+        toStock: "To stock",
+        toCogs: "To cost of goods sold",
+      },
       submit: "Save landed costs",
       saveChanges: "Save changes",
       cols: {

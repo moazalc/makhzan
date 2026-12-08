@@ -60,17 +60,16 @@ export default async function ReceivePurchaseOrderPage({
   const locale = await getLocale();
   const t = (await getDictionary(locale)).purchases.receive;
 
-  // Receiving is the point of no return for landed costs — they're editable only
-  // until the goods land, because after that the uplift is already baked into
-  // Product.costPrice and every movement written. Warn while it still matters,
-  // and only when there's genuinely nothing recorded yet.
+  // Landed costs stay editable after the goods land (books 3d), but a cost
+  // recorded first is spread over the receipt itself, while one added later is
+  // split by where the goods are by then. Nudge only when nothing is recorded.
   //
   // The warning is raised at the moment of the click rather than as a banner on
   // arrival: a banner at the top of a long allocation form is read once, before
   // any of the work, and forgotten by the time it would have changed anything.
   const invoiceId = invoice.id;
   const landed = await getInvoiceLandedCosts(invoiceId);
-  const warnLanded = !!landed && landed.rows.length === 0 && !landed.received;
+  const warnLanded = !!landed && landed.rows.length === 0;
 
   return (
     <Page>

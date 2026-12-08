@@ -8,6 +8,7 @@ import { PageActions, PageHeader, type PageHeading } from "@/components/layout/p
 import { CURRENCIES } from "@/lib/currencies";
 import { formatMoney } from "@/lib/format";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Banner } from "@/components/ui/banner";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -79,6 +80,8 @@ export function LandedCostBuilder({
   canCreateCategory,
   backHref,
   edit,
+  received = false,
+  today,
 }: {
   /** Page title + crumbs. The builder renders the header itself — see PageHeading. */
   heading: PageHeading;
@@ -92,6 +95,14 @@ export function LandedCostBuilder({
   canCreateCategory?: boolean;
   backHref: string;
   edit?: LandedCostEdit;
+  /**
+   * The goods are already received (books 3d). A change is still allowed, but
+   * the server dates it today (create) or keeps the document's date (edit), so
+   * the date is shown, not editable.
+   */
+  received?: boolean;
+  /** Today as yyyy-mm-dd: what a new cost is dated once the goods are received. */
+  today?: string;
 }) {
   const { locale, dict } = useI18n();
   const t = dict.purchases.landedCosts;
@@ -102,7 +113,7 @@ export function LandedCostBuilder({
   );
 
   const [containerNo, setContainerNo] = useState(edit?.containerNo ?? "");
-  const [date, setDate] = useState(edit?.date ?? "");
+  const [date, setDate] = useState(edit?.date ?? (received ? (today ?? "") : ""));
   const [note, setNote] = useState(edit?.note ?? "");
   const [rows, setRows] = useState<CostRow[]>(edit?.lines ?? [blankRow(baseCurrency)]);
   // Categories created from the shortcut below. They're merged in locally rather
@@ -173,6 +184,8 @@ export function LandedCostBuilder({
         <ErrorBanner>{formError}</ErrorBanner>
       )}
 
+      {received && <Banner tone="info">{t.receivedBanner}</Banner>}
+
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="space-y-2">
           <Label htmlFor="lc-container">{t.containerNo}</Label>
@@ -186,7 +199,14 @@ export function LandedCostBuilder({
         </div>
         <div className="space-y-2">
           <Label htmlFor="lc-date">{t.date}</Label>
-          <Input id="lc-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Input
+            id="lc-date"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            readOnly={received}
+          />
+          {received && !edit && <p className="text-xs text-muted-foreground">{t.dateToday}</p>}
         </div>
         <div className="space-y-2">
           <Label htmlFor="lc-note">{t.note}</Label>

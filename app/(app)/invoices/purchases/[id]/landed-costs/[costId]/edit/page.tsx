@@ -49,6 +49,7 @@ export default async function EditLandedCostPage({
         categories={categories}
         canCreateCategory={canCreateCategory}
         backHref={`/invoices/purchases/${id}`}
+        received={doc.received}
         edit={{
           id: doc.id,
           containerNo: doc.containerNo ?? "",

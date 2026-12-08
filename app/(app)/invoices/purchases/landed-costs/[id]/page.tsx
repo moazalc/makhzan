@@ -11,6 +11,10 @@ import {
 import { PayLandedCostDialog } from "@/modules/invoices/components/pay-landed-cost-dialog";
 import { landedCostPaymentRows } from "@/modules/invoices/landed-cost-payments";
 import { landedCostPaymentColumns } from "@/modules/invoices/landed-cost-payment-columns";
+import {
+  flattenAdjustments,
+  landedCostAdjustmentColumns,
+} from "@/modules/invoices/landed-cost-adjustment-columns";
 import { SettlementRatesToggle } from "@/modules/invoices/components/settlement-rates-toggle";
 import { StaticTable, StaticTableFootCell } from "@/components/data-table/static-table";
 import type { Column } from "@/components/data-table/types";
@@ -280,6 +284,19 @@ export default async function LandedCostDetailPage({
       </section>
 
       {doc.note && <p className="text-sm text-muted-foreground">{doc.note}</p>}
+
+      {/* Books 3d: what each change made after the goods were received did to
+          each product's cost. Only shown once there is something to show. */}
+      {doc.adjustments.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-medium">{t.adjustments}</h2>
+          <StaticTable
+            columns={landedCostAdjustmentColumns("USD")}
+            rows={flattenAdjustments(doc.adjustments)}
+            getRowId={(r) => r.id}
+          />
+        </section>
+      )}
         </>
       )}
 
