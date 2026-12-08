@@ -6,6 +6,9 @@ import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import { formatDate } from "@/lib/format";
 import { guardPage } from "@/lib/rbac/guard";
+import { can } from "@/lib/rbac/access";
+import { getCurrentUser } from "@/lib/rbac/session";
+import { ReverseEntryButton } from "@/components/books/reverse-entry-button";
 import { Badge } from "@/components/ui/badge";
 import { Page, PageHeader } from "@/components/layout/page";
 import { DetailGrid, DetailRow, DetailValue, SectionCard } from "@/components/layout/detail";
@@ -25,6 +28,9 @@ export default async function JournalEntryPage({ params }: { params: Promise<{ i
   const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.books;
+  // Decision 10: only a posted manual entry that nothing has reversed yet.
+  const reversible =
+    can(await getCurrentUser(), "journal:manual") && entry.kind === "MANUAL" && entry.status === "POSTED" && !entry.reversedBy;
   const totalDr = entry.lines.reduce((s, l) => s.plus(l.debitUsd), new Prisma.Decimal(0));
   const totalCr = entry.lines.reduce((s, l) => s.plus(l.creditUsd), new Prisma.Decimal(0));
   const link = (e: { id: string; number: string } | null) =>
@@ -42,6 +48,7 @@ export default async function JournalEntryPage({ params }: { params: Promise<{ i
         title={<span className="font-mono">{entry.number}</span>}
         badge={<Badge variant="secondary">{t.kind[entry.kind]}</Badge>}
         breadcrumbs={[{ label: entry.number }]}
+        actions={reversible ? <ReverseEntryButton entryId={entry.id} /> : undefined}
       />
       <JournalModeNote text={t.modeOff} />
 
@@ -51,7 +58,7 @@ export default async function JournalEntryPage({ params }: { params: Promise<{ i
           <DetailValue label={t.entry.period} value={entry.period} mono />
           <DetailValue label={t.entry.status} value={t.status[entry.status]} />
           <DetailRow label={t.entry.source}>
-            <SourceCell type={entry.sourceType} link={entry.source} locale={locale} />
+            <SourceCell type={entry.sourceType} link={entry.source} locale={locale} kind={entry.kind} />
           </DetailRow>
           <DetailValue label={t.entry.reason} value={entry.reason} />
           <DetailValue label={t.entry.createdBy} value={entry.createdBy?.name ?? t.entry.system} />

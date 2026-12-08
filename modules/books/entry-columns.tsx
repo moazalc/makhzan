@@ -9,10 +9,24 @@ import { sourceLabel } from "./filters";
 import { usd } from "./format";
 import type { SourceLink } from "./sources";
 
+const manualLabel = (locale: "en" | "ar") => (locale === "ar" ? ar : en).books.manual.manualSource;
+
 const header = (key: keyof typeof en.books.entry) => ({ en: en.books.entry[key], ar: ar.books.entry[key] });
 
 /** The document an entry came from: its type, then its reference as a link when it has a page. */
-export function SourceCell({ type, link, locale }: { type: string | null; link: SourceLink | null; locale: "en" | "ar" }) {
+export function SourceCell({
+  type,
+  link,
+  locale,
+  kind: entryKind,
+}: {
+  type: string | null;
+  link: SourceLink | null;
+  locale: "en" | "ar";
+  /** A MANUAL entry has no source; it reads "Manual entry" instead of an empty cell (Decision 17). */
+  kind?: string;
+}) {
+  if (!type && entryKind === "MANUAL") return <span className="text-muted-foreground">{manualLabel(locale)}</span>;
   if (!type || !link) return <span className="text-muted-foreground">—</span>;
   const kind = sourceLabel(type)[locale];
   const ref = link.label === type ? null : link.label;
@@ -64,9 +78,13 @@ export const entryColumns: Column<EntryRow>[] = [
   {
     id: "source",
     header: header("source"),
-    cell: (row, { locale }) => <SourceCell type={row.sourceType} link={row.source} locale={locale} />,
+    cell: (row, { locale }) => <SourceCell type={row.sourceType} link={row.source} locale={locale} kind={row.kind} />,
     exportValue: (row, { locale }) =>
-      row.sourceType ? [sourceLabel(row.sourceType)[locale], row.source?.label !== row.sourceType ? row.source?.label : null].filter(Boolean).join(" ") : null,
+      !row.sourceType
+        ? row.kind === "MANUAL"
+          ? manualLabel(locale)
+          : null
+        : [sourceLabel(row.sourceType)[locale], row.source?.label !== row.sourceType ? row.source?.label : null].filter(Boolean).join(" "),
   },
   {
     id: "reason",

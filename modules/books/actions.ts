@@ -1,11 +1,22 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import type { z } from "zod";
 import { ForbiddenError } from "@/lib/rbac/enforce";
+import { JournalError } from "@/lib/ledger/post";
+import { LedgerError } from "@/lib/ledger/accounts";
 import type { LedgerAccountType } from "@/lib/generated/prisma/client";
 import { BooksError, createUserAccount, nextUserCode, renameUserAccount } from "./accounts";
-import { accountFormToRaw, accountInputSchema, accountRenameFormToRaw, accountRenameSchema } from "./schema";
+import { postManualEntry, reverseManualEntry } from "./manual";
+import {
+  accountFormToRaw,
+  accountInputSchema,
+  accountRenameFormToRaw,
+  accountRenameSchema,
+  manualEntrySchema,
+  reverseEntrySchema,
+} from "./schema";
 
 export type BooksFormState = { ok?: boolean; errors?: Record<string, string[]> };
 
@@ -56,4 +67,59 @@ export async function renameAccountAction(id: string, _prev: BooksFormState, for
 export async function suggestCodeAction(type: LedgerAccountType): Promise<string> {
   const parsed = accountInputSchema.shape.type.safeParse(type);
   return parsed.success ? nextUserCode(parsed.data) : "";
+}
+
+/** The lines arrive as one JSON string; anything unreadable is an empty list, which the service refuses. */
+function linesOf(formData: FormData): unknown {
+  try {
+    return JSON.parse(String(formData.get("lines") ?? "[]"));
+  } catch {
+    return [];
+  }
+}
+
+/** The ledger's own refusals, as the form shows them. */
+function ledgerErrorState(error: unknown): BooksFormState | null {
+  if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+  if (error instanceof BooksError) return booksErrorState(error);
+  if (error instanceof JournalError && error.code === "UNBALANCED") return { errors: { _form: ["UNBALANCED"] } };
+  if (error instanceof LedgerError && error.code === "LEDGER_ALREADY_REVERSED") {
+    return { errors: { _form: ["LEDGER_ALREADY_REVERSED"] } };
+  }
+  return null;
+}
+
+export async function postManualEntryAction(_prev: BooksFormState, formData: FormData): Promise<BooksFormState> {
+  const date = String(formData.get("date") ?? "").trim();
+  const parsed = manualEntrySchema.safeParse({
+    date: date || undefined,
+    reason: String(formData.get("reason") ?? ""),
+    lines: linesOf(formData),
+  });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  let id: string;
+  try {
+    ({ id } = await postManualEntry(parsed.data));
+  } catch (error) {
+    const state = ledgerErrorState(error);
+    if (state) return state;
+    throw error;
+  }
+  revalidatePath("/books", "layout");
+  redirect(`/books/journal/${id}`);
+}
+
+export async function reverseManualEntryAction(entryId: string, _prev: BooksFormState, formData: FormData): Promise<BooksFormState> {
+  const parsed = reverseEntrySchema.safeParse({ reason: String(formData.get("reason") ?? "") });
+  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  let id: string;
+  try {
+    ({ id } = await reverseManualEntry(entryId, parsed.data));
+  } catch (error) {
+    const state = ledgerErrorState(error);
+    if (state) return state;
+    throw error;
+  }
+  revalidatePath("/books", "layout");
+  redirect(`/books/journal/${id}`);
 }
