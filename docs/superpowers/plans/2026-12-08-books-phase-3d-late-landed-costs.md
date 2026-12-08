@@ -98,7 +98,7 @@ Items marked *(user)* were answered by the user on 2026-12-08. Everything else i
 
   In `purchases.test.ts`, add `adjustLandedCost books stock, cogs, remainder against transit and balances`, which covers the positive and negative cases and the remainder > 1.00 going to `stockDifferences`.
 - [ ] **Step 2: Run them to make sure they fail.** Run `TZ=UTC pnpm vitest run tests/ledger/rules/landed-late.test.ts tests/ledger/rules/purchases.test.ts`. Expected: FAIL (module not found).
-- [ ] **Step 3: Implement** `splitLateLanded` exactly as Decision 6 says. Then implement `adjustLandedCost` with the existing `debit`/`credit`/`usdHeld` helpers and the 1.00 rounding constant that `receiveGoods` uses (export it if it is file-local).
+- [ ] **Step 3: Implement** `splitLateLanded` exactly as Decision 6 says. Then implement `adjustLandedCost` with the existing `debit`/`credit`/`usdHeld` helpers and `TRANSIT_ROUNDING_LIMIT_USD` (already exported).
 - [ ] **Step 4: Run them to make sure they pass.** Same command. Expected: PASS.
 - [ ] **Step 5: Commit** with `feat(books): 3d late landed cost split and rule`.
 
