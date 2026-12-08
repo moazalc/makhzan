@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import type { z } from "zod";
+import { z } from "zod";
 import { ForbiddenError, enforce } from "@/lib/rbac/enforce";
 import { JournalError } from "@/lib/ledger/post";
 import { LedgerError } from "@/lib/ledger/accounts";
 import type { LedgerAccountType } from "@/lib/generated/prisma/client";
 import { BooksError, createUserAccount, nextUserCode, renameUserAccount } from "./accounts";
 import { perUsdRate, postManualEntry, reverseManualEntry } from "./manual";
+import { closePeriod, reopenPeriod } from "./periods";
 import {
   accountFormToRaw,
   accountInputSchema,
@@ -134,4 +135,40 @@ export async function ratesForDateAction(date: string): Promise<{ LYD: string | 
   if (Number.isNaN(d.getTime())) return { LYD: null, AED: null };
   const [lyd, aed] = await Promise.all([perUsdRate("LYD", d), perUsdRate("AED", d)]);
   return { LYD: lyd?.toString() ?? null, AED: aed?.toString() ?? null };
+}
+
+/**
+ * A month close or reopen refused: the books' codes (PERIOD_NOT_ENDED,
+ * ALREADY_CLOSED, EARLIER_OPEN, OPEN_FAILURES, CHECKS_FAILED, NO_RATE,
+ * JOURNAL_OFF, NOT_LATEST_CLOSED, NOT_CLOSED) through ledgerErrorState, and
+ * the input's own (INVALID_PERIOD, a REQUIRED reason) from zod.
+ */
+function periodErrorState(error: unknown): BooksFormState | null {
+  if (error instanceof z.ZodError) return { errors: fieldErrors(error) };
+  return ledgerErrorState(error);
+}
+
+/** Bound to the month; useActionState's state and form data are not needed. */
+export async function closePeriodAction(period: string): Promise<BooksFormState> {
+  try {
+    await closePeriod(period);
+  } catch (error) {
+    const state = periodErrorState(error);
+    if (state) return state;
+    throw error;
+  }
+  revalidatePath("/books", "layout");
+  redirect("/books/periods");
+}
+
+export async function reopenPeriodAction(period: string, _prev: BooksFormState, formData: FormData): Promise<BooksFormState> {
+  try {
+    await reopenPeriod(period, { reason: String(formData.get("reason") ?? "") });
+  } catch (error) {
+    const state = periodErrorState(error);
+    if (state) return state;
+    throw error;
+  }
+  revalidatePath("/books", "layout");
+  redirect("/books/periods");
 }

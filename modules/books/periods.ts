@@ -5,7 +5,7 @@ import { command } from "@/lib/command";
 import { prisma } from "@/lib/prisma";
 import { enforce, ForbiddenError } from "@/lib/rbac/enforce";
 import { currentPeriod, nextPeriod, prevPeriod } from "@/lib/ledger/periods";
-import { computeRevaluation, postRevaluation } from "@/lib/ledger/revaluation";
+import { computeRevaluation, postRevaluation, type RevaluationLine } from "@/lib/ledger/revaluation";
 import { JOURNAL_CHECKS } from "@/lib/reconcile/journal";
 import { runChecks } from "@/lib/reconcile/run";
 import { getSettings } from "@/modules/settings/service";
@@ -18,9 +18,20 @@ import { BooksError, type BooksErrorCode } from "./accounts";
 // throws the first failing item's code, in the order of Decision 3.
 // ---------------------------------------------------------------------------
 
-export type CheckItem = { key: "mode" | "ended" | "order" | "failures" | "checks" | "rates"; ok: boolean; detail?: string };
+/** One checklist item. `code` is what a close refuses with when it fails, for the screen to translate. */
+export type CheckItem = {
+  key: "mode" | "ended" | "order" | "failures" | "checks" | "rates";
+  ok: boolean;
+  code?: BooksErrorCode;
+  detail?: string;
+};
 
 type Revaluation = Awaited<ReturnType<typeof computeRevaluation>>;
+
+/** Who a revaluation line is about, for the review screen: the party, else the employee, else the bank account. */
+export type RevaluationTag = { kind: "counterparty" | "employee" | "bankAccount"; id: string; name: string; nameEn: string | null };
+export type ReviewLine = RevaluationLine & { tag: RevaluationTag | null };
+export type ReviewRevaluation = Omit<Revaluation, "lines"> & { lines: ReviewLine[] };
 
 const periodSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, { message: "INVALID_PERIOD" });
 /** The journal checks and the revaluation read a lot; the review and the close both get this long. */
@@ -97,12 +108,38 @@ async function evaluateClose(
   return { items, revaluation };
 }
 
+/** The names behind the lines' tags, looked up once per kind. */
+async function tagLines(lines: RevaluationLine[]): Promise<ReviewLine[]> {
+  const ids = (pick: (l: RevaluationLine) => string | null) => [...new Set(lines.map(pick).filter((v): v is string => !!v))];
+  const [parties, employees, banks] = await Promise.all([
+    prisma.thirdParty.findMany({ where: { id: { in: ids((l) => l.counterpartyId) } }, select: { id: true, name: true } }),
+    prisma.employee.findMany({ where: { id: { in: ids((l) => l.employeeId) } }, select: { id: true, name: true, nameEn: true } }),
+    prisma.bankAccount.findMany({ where: { id: { in: ids((l) => l.bankAccountId) } }, select: { id: true, name: true, nameEn: true } }),
+  ]);
+  const party = new Map(parties.map((r) => [r.id, r]));
+  const employee = new Map(employees.map((r) => [r.id, r]));
+  const bank = new Map(banks.map((r) => [r.id, r]));
+  return lines.map((l) => {
+    let tag: RevaluationTag | null = null;
+    const p = l.counterpartyId ? party.get(l.counterpartyId) : undefined;
+    const e = l.employeeId ? employee.get(l.employeeId) : undefined;
+    const b = l.bankAccountId ? bank.get(l.bankAccountId) : undefined;
+    if (p) tag = { kind: "counterparty", id: p.id, name: p.name, nameEn: null };
+    else if (e) tag = { kind: "employee", id: e.id, name: e.name, nameEn: e.nameEn };
+    else if (b) tag = { kind: "bankAccount", id: b.id, name: b.name, nameEn: b.nameEn };
+    return { ...l, tag };
+  });
+}
+
 /** What closing `period` would check and post. Writes nothing. */
-export async function reviewClose(period: string): Promise<{ checks: CheckItem[]; revaluation: Revaluation }> {
+export async function reviewClose(period: string): Promise<{ checks: CheckItem[]; revaluation: ReviewRevaluation }> {
   await enforce("books:read");
   const p = periodSchema.parse(period);
   const { items, revaluation } = await prisma.$transaction((tx) => evaluateClose(tx, p), { timeout: CLOSE_TX_TIMEOUT });
-  return { checks: items.map(({ key, ok, detail }) => ({ key, ok, ...(detail ? { detail } : {}) })), revaluation };
+  return {
+    checks: items.map(({ key, ok, code, detail }) => ({ key, ok, ...(ok ? {} : { code }), ...(detail ? { detail } : {}) })),
+    revaluation: { ...revaluation, lines: await tagLines(revaluation.lines) },
+  };
 }
 
 const closeCmd = command({

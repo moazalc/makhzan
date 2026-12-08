@@ -12,5 +12,6 @@ export const booksNav: ModuleNav = {
     { label: { en: "Journal", ar: "دفتر اليومية" }, href: "/books/journal", permission: "books:read" },
     { label: { en: "Accounts", ar: "الحسابات" }, href: "/books/accounts", permission: "books:read" },
     { label: { en: "Trial balance", ar: "ميزان المراجعة" }, href: "/books/trial-balance", permission: "books:read" },
+    { label: { en: "Periods", ar: "الفترات" }, href: "/books/periods", permission: "books:read" },
   ],
 };

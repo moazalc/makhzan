@@ -36,6 +36,7 @@ export type RevaluationLine = {
   accountId: string;
   accountCode: string;
   accountName: string;
+  accountNameEn: string | null;
   counterpartyId: string | null;
   employeeId: string | null;
   bankAccountId: string | null;
@@ -56,6 +57,7 @@ type GroupRow = {
   accountId: string;
   accountCode: string;
   accountName: string;
+  accountNameEn: string | null;
   counterpartyId: string | null;
   employeeId: string | null;
   bankAccountId: string | null;
@@ -79,7 +81,7 @@ export async function computeRevaluation(
   const at = periodEnd(period, timezone);
 
   const groups = await tx.$queryRawUnsafe<GroupRow[]>(
-    `SELECT l."accountId", a."code" AS "accountCode", a."name" AS "accountName",
+    `SELECT l."accountId", a."code" AS "accountCode", a."name" AS "accountName", a."nameEn" AS "accountNameEn",
             l."counterpartyId", l."employeeId", l."bankAccountId", l."currency"::text AS "currency",
             SUM(${HELD_SQL})::text AS "held",
             SUM(l."debitUsd" - l."creditUsd")::text AS "usd"
@@ -89,7 +91,7 @@ export async function computeRevaluation(
       WHERE e."status" = 'POSTED' AND e."period" <= $1
         AND l."currency"::text <> 'USD'
         AND (a."systemKey" LIKE 'cash:%' OR a."systemKey" = ANY($2::text[]))
-      GROUP BY l."accountId", a."code", a."name", l."counterpartyId", l."employeeId", l."bankAccountId", l."currency"
+      GROUP BY l."accountId", a."code", a."name", a."nameEn", l."counterpartyId", l."employeeId", l."bankAccountId", l."currency"
       ORDER BY a."code", l."currency", l."counterpartyId" NULLS FIRST, l."employeeId" NULLS FIRST, l."bankAccountId" NULLS FIRST`,
     period,
     [...MONEY_KEYS],
@@ -111,6 +113,7 @@ export async function computeRevaluation(
       accountId: g.accountId,
       accountCode: g.accountCode,
       accountName: g.accountName,
+      accountNameEn: g.accountNameEn,
       counterpartyId: g.counterpartyId,
       employeeId: g.employeeId,
       bankAccountId: g.bankAccountId,
