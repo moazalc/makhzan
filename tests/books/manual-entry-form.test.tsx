@@ -15,6 +15,7 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/modules/books/actions", () => ({
   postManualEntryAction: async () => ({}),
+  ratesForDateAction: async (date: string) => (date === "2026-01-05" ? { LYD: "5", AED: "2" } : { LYD: "6.5", AED: "1.77" }),
 }));
 
 const { ManualEntryForm } = await import("@/components/books/manual-entry-form");
@@ -99,6 +100,26 @@ describe("ManualEntryForm", () => {
       choose(field("currency", 0) as HTMLSelectElement, "USD");
     });
     expect(container.querySelectorAll('[name="line-rate"]').length).toBe(0);
+  });
+
+  it("refills unedited rates when the date changes, and leaves a hand-edited one", async () => {
+    await act(async () => {
+      choose(field("currency", 0) as HTMLSelectElement, "LYD");
+      choose(field("currency", 1) as HTMLSelectElement, "LYD");
+    });
+    await act(async () => {
+      type(field("rate", 1) as HTMLInputElement, "7");
+    });
+    await act(async () => {
+      type(container.querySelector('input[name="date"]')!, "2026-01-05");
+    });
+    expect((field("rate", 0) as HTMLInputElement).value).toBe("5");
+    expect((field("rate", 1) as HTMLInputElement).value).toBe("7");
+    // A later currency switch uses the new date's rates.
+    await act(async () => {
+      choose(field("currency", 0) as HTMLSelectElement, "AED");
+    });
+    expect((field("rate", 0) as HTMLInputElement).value).toBe("2");
   });
 
   it("lists only the accounts it is given", () => {

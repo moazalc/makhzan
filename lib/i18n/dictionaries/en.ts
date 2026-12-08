@@ -3934,6 +3934,8 @@ const en = {
       JOURNAL_OFF: "The journal is off: nothing can be posted.",
       NOT_MANUAL: "Only a posted manual entry can be reversed.",
       UNBALANCED: "Debit and credit do not match.",
+      PERIOD_CLOSED: "That month is closed: nothing can be posted in it.",
+      ENTRY_INVALID: "The entry is not valid.",
       LEDGER_ALREADY_REVERSED: "This entry has already been reversed.",
     },
     manual: {

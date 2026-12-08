@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { z } from "zod";
-import { ForbiddenError } from "@/lib/rbac/enforce";
+import { ForbiddenError, enforce } from "@/lib/rbac/enforce";
 import { JournalError } from "@/lib/ledger/post";
 import { LedgerError } from "@/lib/ledger/accounts";
 import type { LedgerAccountType } from "@/lib/generated/prisma/client";
 import { BooksError, createUserAccount, nextUserCode, renameUserAccount } from "./accounts";
-import { postManualEntry, reverseManualEntry } from "./manual";
+import { perUsdRate, postManualEntry, reverseManualEntry } from "./manual";
 import {
   accountFormToRaw,
   accountInputSchema,
@@ -82,7 +82,10 @@ function linesOf(formData: FormData): unknown {
 function ledgerErrorState(error: unknown): BooksFormState | null {
   if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
   if (error instanceof BooksError) return booksErrorState(error);
-  if (error instanceof JournalError && error.code === "UNBALANCED") return { errors: { _form: ["UNBALANCED"] } };
+  if (error instanceof JournalError) {
+    const code = error.code === "UNBALANCED" || error.code === "PERIOD_CLOSED" ? error.code : "ENTRY_INVALID";
+    return { errors: { _form: [code] } };
+  }
   if (error instanceof LedgerError && error.code === "LEDGER_ALREADY_REVERSED") {
     return { errors: { _form: ["LEDGER_ALREADY_REVERSED"] } };
   }
@@ -122,4 +125,13 @@ export async function reverseManualEntryAction(entryId: string, _prev: BooksForm
   }
   revalidatePath("/books", "layout");
   redirect(`/books/journal/${id}`);
+}
+
+/** The cash rates (units per USD) the form prefills for an entry date; null where none is on file. */
+export async function ratesForDateAction(date: string): Promise<{ LYD: string | null; AED: string | null }> {
+  await enforce("books:read");
+  const d = date.trim() ? new Date(date) : new Date();
+  if (Number.isNaN(d.getTime())) return { LYD: null, AED: null };
+  const [lyd, aed] = await Promise.all([perUsdRate("LYD", d), perUsdRate("AED", d)]);
+  return { LYD: lyd?.toString() ?? null, AED: aed?.toString() ?? null };
 }

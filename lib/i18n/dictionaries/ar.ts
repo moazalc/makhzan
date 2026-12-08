@@ -3811,6 +3811,8 @@ const ar: Dictionary = {
       JOURNAL_OFF: "دفتر اليومية متوقف: لا يمكن الترحيل.",
       NOT_MANUAL: "لا يُعكس إلا قيد يدوي مرحّل.",
       UNBALANCED: "المدين والدائن غير متطابقين.",
+      PERIOD_CLOSED: "هذا الشهر مغلق: لا يمكن الترحيل فيه.",
+      ENTRY_INVALID: "القيد غير صالح.",
       LEDGER_ALREADY_REVERSED: "سبق عكس هذا القيد.",
     },
     manual: {

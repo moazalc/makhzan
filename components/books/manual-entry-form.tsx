@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2 } from "lucide-react";
 import { useDict, useI18n } from "@/components/providers/i18n-provider";
@@ -12,14 +12,15 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { entryTotals, lineUsd, type ManualLine } from "@/modules/books/manual-math";
-import { postManualEntryAction, type BooksFormState } from "@/modules/books/actions";
+import { postManualEntryAction, ratesForDateAction, type BooksFormState } from "@/modules/books/actions";
 
 export type AccountChoice = { id: string; code: string; name: string; nameEn: string | null };
 
 type Currency = ManualLine["currency"];
 const CURRENCIES: Currency[] = ["USD", "LYD", "AED"];
 
-type Row = ManualLine & { key: number };
+/** `rateEdited`: the user typed this rate, so a date change leaves it alone. */
+type Row = ManualLine & { key: number; rateEdited: boolean };
 
 /**
  * The manual journal entry form (plan Decisions 2, 4, 16). `rates` are units of
@@ -29,7 +30,7 @@ type Row = ManualLine & { key: number };
  */
 export function ManualEntryForm({
   accounts,
-  rates,
+  rates: initialRates,
 }: {
   accounts: AccountChoice[];
   rates: Partial<Record<Currency, string | null>>;
@@ -39,17 +40,32 @@ export function ManualEntryForm({
   const t = dict.books.manual;
   const [state, formAction, pending] = useActionState<BooksFormState, FormData>(postManualEntryAction, {});
 
-  const blank = (key: number, side: ManualLine["side"]): Row => ({ key, accountId: "", side, amount: "", currency: "USD", rate: "" });
+  const blank = (key: number, side: ManualLine["side"]): Row => ({ key, accountId: "", side, amount: "", currency: "USD", rate: "", rateEdited: false });
   const [rows, setRows] = useState<Row[]>(() => [blank(1, "DEBIT"), blank(2, "CREDIT")]);
   const [nextKey, setNextKey] = useState(3);
   // Controlled only to survive the form reset React 19 runs after a failed submit.
   const [date, setDate] = useState("");
   const [reason, setReason] = useState("");
 
-  const update = (key: number, patch: Partial<ManualLine>) =>
+  const [rates, setRates] = useState(initialRates);
+  // The latest date change wins; a slow earlier answer is dropped.
+  const request = useRef(0);
+  const changeDate = (value: string) => {
+    setDate(value);
+    const mine = ++request.current;
+    void ratesForDateAction(value).then((next) => {
+      if (mine !== request.current) return;
+      setRates(next);
+      setRows((all) =>
+        all.map((r) => (r.currency === "USD" || r.rateEdited ? r : { ...r, rate: next[r.currency] ?? "" })),
+      );
+    });
+  };
+
+  const update = (key: number, patch: Partial<Row>) =>
     setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const setCurrency = (key: number, currency: Currency) =>
-    update(key, { currency, rate: currency === "USD" ? "" : (rates[currency] ?? "") });
+    update(key, { currency, rate: currency === "USD" ? "" : (rates[currency] ?? ""), rateEdited: false });
   const addLine = () => {
     setRows((all) => [...all, blank(nextKey, "DEBIT")]);
     setNextKey(nextKey + 1);
@@ -75,7 +91,7 @@ export function ManualEntryForm({
       <FormGrid>
         <div className="space-y-2">
           <Label htmlFor="date">{t.date}</Label>
-          <Input id="date" name="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <Input id="date" name="date" type="date" value={date} onChange={(e) => changeDate(e.target.value)} />
           <p className="text-xs text-muted-foreground">{t.dateHint}</p>
           {err("date") && <p className="text-sm text-destructive">{err("date")}</p>}
         </div>
@@ -171,7 +187,7 @@ export function ManualEntryForm({
                           autoComplete="off"
                           className="text-end tabular-nums"
                           value={r.rate}
-                          onChange={(e) => update(r.key, { rate: e.target.value })}
+                          onChange={(e) => update(r.key, { rate: e.target.value, rateEdited: true })}
                         />
                       )}
                     </td>
