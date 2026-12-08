@@ -31,3 +31,22 @@ export const accountFormToRaw = (fd: FormData) => ({
 });
 
 export const accountRenameFormToRaw = (fd: FormData) => ({ name: str(fd, "name"), nameEn: str(fd, "nameEn") });
+
+// A manual journal entry (Decision 8). The line count is checked by the service
+// (TOO_FEW_LINES), not here, so a tampered form gets the same readable code.
+const manualLineSchema = z.object({
+  accountId: z.string().min(1, { message: "REQUIRED" }),
+  side: z.enum(["DEBIT", "CREDIT"]),
+  amount: z.string().trim(),
+  currency: z.enum(["USD", "LYD", "AED"]),
+  rate: z.string().trim(),
+});
+
+export const manualEntrySchema = z.object({
+  date: text.optional(),
+  reason: z.string().trim().min(1, { message: "REQUIRED" }),
+  lines: z.array(manualLineSchema),
+});
+export type ManualEntryInput = z.input<typeof manualEntrySchema>;
+
+export const reverseEntrySchema = z.object({ reason: z.string().trim().min(1, { message: "REQUIRED" }) });

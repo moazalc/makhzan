@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { entryTotals, lineUsd, type ManualLine } from "@/modules/books/manual-math";
+
+const line = (side: "DEBIT" | "CREDIT", amount: string, currency: "USD" | "LYD" | "AED" = "USD", rate = "1"): ManualLine => ({
+  accountId: "a",
+  side,
+  amount,
+  currency,
+  rate,
+});
+
+describe("manual entry math", () => {
+  it("USD line ignores the rate", () => {
+    expect(lineUsd({ amount: "100", currency: "USD", rate: "7" })?.toFixed(2)).toBe("100.00");
+  });
+
+  it("LYD line divides by the rate to the cent", () => {
+    expect(lineUsd({ amount: "3000", currency: "LYD", rate: "6.5" })?.toFixed(2)).toBe("461.54");
+  });
+
+  it("is null for a missing or non-positive amount or rate", () => {
+    expect(lineUsd({ amount: "", currency: "USD", rate: "1" })).toBeNull();
+    expect(lineUsd({ amount: "0", currency: "USD", rate: "1" })).toBeNull();
+    expect(lineUsd({ amount: "10", currency: "LYD", rate: "" })).toBeNull();
+    expect(lineUsd({ amount: "10", currency: "LYD", rate: "0" })).toBeNull();
+    expect(lineUsd({ amount: "abc", currency: "USD", rate: "1" })).toBeNull();
+  });
+
+  it("balanced allows a rounding cent", () => {
+    const t = entryTotals([
+      line("DEBIT", "1000", "LYD", "6.5"),
+      line("DEBIT", "1000", "LYD", "6.5"),
+      line("DEBIT", "1000", "LYD", "6.5"),
+      line("CREDIT", "3000", "LYD", "6.5"),
+    ]);
+    expect(t.gap.abs().toFixed(2)).toBe("0.01");
+    expect(t.balanced).toBe(true);
+    expect(entryTotals([line("DEBIT", "100"), line("CREDIT", "90")]).balanced).toBe(false);
+  });
+
+  it("is not balanced with an invalid line, one line, or one side only", () => {
+    expect(entryTotals([line("DEBIT", "100"), line("CREDIT", "")]).balanced).toBe(false);
+    expect(entryTotals([line("DEBIT", "100")]).balanced).toBe(false);
+    expect(entryTotals([line("DEBIT", "50"), line("DEBIT", "50")]).balanced).toBe(false);
+  });
+});
