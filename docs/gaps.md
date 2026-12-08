@@ -1234,9 +1234,9 @@ Rerunning the history replay (`pnpm db:replay:journal`) after months are closed 
 
 **What.** To work out the landed costs "before" a receipt, the transit check orders landed cost adjustments by `createdAt` and receipts by `receivedAt`. A receipt entered with an earlier date could see a different "before" set than the one used when it was posted.
 
-**Why it's still open.** It relies on an adjustment always being inserted after the invoice lock is taken, which the code now guarantees. It only matters for a back-dated receipt on an order that also has a late landed cost.
+**Why it's not a problem today.** `Receipt.receivedAt` is always `new Date()` (`modules/invoices/service/purchases.ts`), so a back-dated receipt cannot happen, and an adjustment is always inserted after the invoice lock is taken. The two clocks agree.
 
-**To close.** Store on each receipt which adjustments existed when it was posted, or order everything by one clock.
+**To close.** Only if receipts ever get a user-entered date: then store on each receipt which adjustments existed when it was posted, or order everything by one clock.
 
 **How we found it.** Building books Phase 3d (2026-12-08).
 
@@ -1251,4 +1251,32 @@ Rerunning the history replay (`pnpm db:replay:journal`) after months are closed 
 
 **To close.** Add a Delete button on the landed cost page using the ConfirmAction dialog, shown only while no payment exists.
 
+**Addendum.** The adjustments of a deleted landed cost are not visible on any screen: `landedCostId` is cleared on delete, and the purchase invoice page has no adjustments list. They remain only in the journal (linked to the invoice).
+
 **How we found it.** Building books Phase 3d (2026-12-08).
+
+
+---
+
+## Books 3d: goods returned to the vendor still count as received
+
+**What.** When a late landed cost is split, the quantity "received" is what the receipts say. Goods later returned to the vendor still count as received, so their share of the cost is treated as belonging to goods no longer on hand and goes to Cost of goods sold.
+
+**Why it's still open.** Treating returns as reducing the received quantity needs a decision on how a return interacts with the oldest-sold-first rule.
+
+**To close.** Net returned quantities off the received quantity per product when splitting.
+
+**How we found it.** Final review of books Phase 3d (2026-12-08).
+
+
+---
+
+## Books 3d: product dollar cost is updated without a product row lock
+
+**What.** A late landed cost reads `Product.costPriceUsd`, changes it and writes it back without locking the product row. A concurrent receipt on another purchase order for the same product can lose one of the two updates. The same race already existed between two receipts.
+
+**Why it's still open.** It needs a row lock (or an atomic update) on the product in both the receipt and the adjustment paths.
+
+**To close.** Lock the product rows (`SELECT ... FOR UPDATE`) before reading the cost in both paths.
+
+**How we found it.** Final review of books Phase 3d (2026-12-08).

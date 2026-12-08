@@ -359,7 +359,7 @@ edited and deleted at any time, and the books follow.
   every line of the cost must have a USD amount. Otherwise the app refuses with
   "Add the dollar rate first" style wording (`LANDED_COST_NO_USD`). Before any
   receipt, a cost with no dollar rate is still accepted as before.
-- A received order shows a short banner on the landed cost page saying the
+- A received order shows a short banner on the landed cost form saying the
   change will adjust stock cost and the books today.
 
 **Where the money goes: the three places.** Only the change is booked, as a
@@ -383,11 +383,18 @@ the newest goods, so what has left is the oldest. Example: 10 received, 4 on
 hand today, so 6 are counted as sold. Six tenths of that product's share goes to
 cost of goods sold and four tenths to stock.
 
+A cost cut can never push a product's dollar cost below zero: whatever would
+take it under goes to cost of goods sold instead. With nothing on hand, or with
+no dollar cost on the product yet, the whole share goes to cost of goods sold.
+A landed cost change and a receipt on the same invoice wait for each other, so
+they never run at the same moment.
+
 **One journal entry per change.** It has the source "Landed cost adjustment"
 (Arabic: تسوية تكلفة شحن) and is dated today, so it posts like any new document
 even when the original cost sits in a closed month. Each change also leaves a
-row on the landed cost page (the adjustments table) showing the amount, what
-went to each place, and the product's dollar cost before and after. These rows
+row on the landed cost page (the adjustments table) showing the date, the kind
+of change, the product, the quantity received, the quantity on hand, and the
+dollar amounts that went to stock and to cost of goods sold. These rows
 are never edited or deleted. In the journal, the entry links to its landed cost,
 or to the purchase invoice if the landed cost was deleted.
 

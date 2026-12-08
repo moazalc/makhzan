@@ -558,7 +558,9 @@ need nothing. 3d needs Phases 1 to 3c in production first.
 **Rollback:** possible but not free. The 3c image runs against the same
 database (it ignores the new tables), but it locks landed costs again once a
 receipt exists, and any adjustment entries already in the journal stay there.
-Prefer fixing forward with a new image.
+On the 3c image, journal-transit and journal-stock will flag every invoice that
+has adjustments, and a completing receipt posted under 3c would ignore earlier
+adjustments. Prefer fixing forward with a new image.
 
 ## 4. Logs & diagnosis
 
