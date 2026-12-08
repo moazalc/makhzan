@@ -169,8 +169,13 @@ export async function postJournal(
 
   const { timezone } = await getSettings();
   const period = periodOf(entry.date, timezone);
-  const closed = await tx.accountingPeriod.findUnique({ where: { period }, select: { closedAt: true } });
-  if (closed?.closedAt) {
+  // Every month up to the latest closed one is closed, even without its own
+  // row (closes run in order), so a typo year cannot reach under a close.
+  const closed = await tx.accountingPeriod.findFirst({
+    where: { period: { gte: period }, closedAt: { not: null } },
+    select: { period: true },
+  });
+  if (closed) {
     throw new JournalError("PERIOD_CLOSED", `${period} is closed`);
   }
 

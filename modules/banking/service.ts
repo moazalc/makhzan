@@ -1,5 +1,5 @@
 import "server-only";
-import { postSource, repostSource, unpostSource } from "@/lib/ledger/shadow";
+import { postSource, refuseDateIntoClosedMonth, repostSource, unpostSource } from "@/lib/ledger/shadow";
 import {
   Prisma,
   type AccountTxnType,
@@ -1267,6 +1267,8 @@ export async function updateExpense(id: string, input: ExpenseInput) {
     if (expense.status !== "UNPAID" || !expense.paidAmount.isZero()) {
       throw new BankError("EXPENSE_HAS_PAYMENTS");
     }
+    // A new date in a closed month is refused, like a new expense dated there.
+    if (input.date) await refuseDateIntoClosedMonth(tx, expense.date, new Date(input.date));
     const account = await tx.bankAccount.findUnique({
       where: { id: input.accountId },
       select: { currency: true },

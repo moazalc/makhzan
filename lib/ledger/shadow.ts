@@ -1,9 +1,10 @@
 import type { JournalMode, Prisma } from "@/lib/generated/prisma/client";
-import { JournalError } from "./post";
+import { JournalError, periodOf } from "./post";
 import { activeEntryFor, reverseJournal } from "./reverse";
 import { postRule } from "./rules/post-rule";
 import { loaderFor, makeLoadCtx } from "./load";
-import { firstOpenDate } from "./periods";
+import { firstOpenDate, isPeriodClosedRow } from "./periods";
+import { getSettings } from "@/modules/settings/service";
 import type { Fill, LoadCtx, SourceType } from "./source";
 
 // ---------------------------------------------------------------------------
@@ -36,6 +37,21 @@ const SAVEPOINT = "journal_post";
 export function isPeriodClosed(e: unknown): boolean {
   if (e instanceof JournalError && e.code === "PERIOD_CLOSED") return true;
   return e instanceof Error && /JOURNAL_PERIOD_CLOSED/.test(e.message);
+}
+
+/**
+ * An edit that moves a document's date into a closed month is refused, just as
+ * a new document dated there is (books 3c, I2). Call it before writing the row.
+ * Keeping the date (or a date in the same month) is a correction of an older
+ * document and passes: its repost lands in the first open month. With the
+ * journal OFF nothing posts, so nothing is refused, as for a new document.
+ */
+export async function refuseDateIntoClosedMonth(tx: Prisma.TransactionClient, from: Date, to: Date): Promise<void> {
+  if ((await modeOf(tx)) === "OFF") return;
+  const { timezone } = await getSettings();
+  const target = periodOf(to, timezone);
+  if (target === periodOf(from, timezone)) return;
+  if (await isPeriodClosedRow(tx, target)) throw new JournalError("PERIOD_CLOSED", `${target} is closed`);
 }
 
 async function modeOf(tx: Prisma.TransactionClient): Promise<JournalMode> {

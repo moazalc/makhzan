@@ -3,6 +3,7 @@ import { prisma, resetDb } from "../helpers/db";
 import { periodOf } from "@/lib/ledger/post";
 import {
   currentPeriod,
+  firstDayDate,
   firstOpenDate,
   isPeriodClosedRow,
   nextPeriod,
@@ -27,6 +28,18 @@ describe("period arithmetic", () => {
     expect(prevPeriod("2026-01")).toBe("2025-12");
   });
 
+  it("the first day is UTC midnight of the 1st when that is still in the month", () => {
+    for (let m = 1; m <= 12; m++) {
+      const p = `2026-${String(m).padStart(2, "0")}`;
+      expect(firstDayDate(p, TZ).toISOString()).toBe(`${p}-01T00:00:00.000Z`);
+      expect(periodOf(firstDayDate(p, TZ), TZ)).toBe(p);
+    }
+    // West of UTC, midnight UTC on the 1st is still the previous month: fall back to the true start.
+    const ny = "America/New_York";
+    expect(firstDayDate("2026-05", ny).getTime()).toBe(periodStart("2026-05", ny).getTime());
+    expect(periodOf(firstDayDate("2026-05", ny), ny)).toBe("2026-05");
+  });
+
   it("the current period is the business month", () => {
     // 23:30 UTC on 31 Jan is already 1 Feb in Tripoli.
     expect(currentPeriod(new Date("2026-01-31T23:30:00Z"), TZ)).toBe("2026-02");
@@ -49,9 +62,14 @@ describe("first open date", () => {
     expect(await isPeriodClosedRow(prisma, "2026-03")).toBe(true);
     expect(await isPeriodClosedRow(prisma, "2026-05")).toBe(false);
     expect(await isPeriodClosedRow(prisma, "2026-06")).toBe(false);
+    // Months before the latest closed one are closed even without their own row.
+    expect(await isPeriodClosedRow(prisma, "2026-02")).toBe(true);
+    expect(await isPeriodClosedRow(prisma, "2025-11")).toBe(true);
 
     const march = new Date("2026-03-10T10:00:00Z");
-    expect((await firstOpenDate(prisma, march)).getTime()).toBe(periodStart("2026-05", TZ).getTime());
+    expect((await firstOpenDate(prisma, march)).toISOString()).toBe("2026-05-01T00:00:00.000Z");
+    const beforeAnyRow = new Date("2025-11-10T10:00:00Z");
+    expect((await firstOpenDate(prisma, beforeAnyRow)).toISOString()).toBe("2026-05-01T00:00:00.000Z");
     const may = new Date("2026-05-20T10:00:00Z");
     expect(await firstOpenDate(prisma, may)).toBe(may);
   });

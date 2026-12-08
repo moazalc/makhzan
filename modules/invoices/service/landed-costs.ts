@@ -1,5 +1,5 @@
 import "server-only";
-import { postSource, repostSource, unpostSource } from "@/lib/ledger/shadow";
+import { postSource, refuseDateIntoClosedMonth, repostSource, unpostSource } from "@/lib/ledger/shadow";
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
@@ -189,6 +189,8 @@ export async function updateLandedCost(id: string, input: LandedCostInput) {
     if (!existing) throw new InvoiceError("LANDED_COST_NOT_FOUND");
     await assertLandedCostWritable(tx, existing.invoiceId);
     if (existing.paidAmount.greaterThan(0)) throw new InvoiceError("LANDED_COST_PAID");
+    // A new date in a closed month is refused, like a new landed cost dated there.
+    if (input.date) await refuseDateIntoClosedMonth(tx, existing.date, new Date(input.date));
 
     const date = input.date ? new Date(input.date) : existing.date;
     const tableUsdRate = (await rateRowOn(MEASURE_CURRENCY, date, tx))?.rate ?? null;

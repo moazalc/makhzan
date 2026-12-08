@@ -4,7 +4,7 @@ import type { Prisma } from "@/lib/generated/prisma/client";
 import { command } from "@/lib/command";
 import { prisma } from "@/lib/prisma";
 import { enforce, ForbiddenError } from "@/lib/rbac/enforce";
-import { currentPeriod, nextPeriod, prevPeriod } from "@/lib/ledger/periods";
+import { currentPeriod, latestClosedPeriod, nextPeriod, prevPeriod } from "@/lib/ledger/periods";
 import { computeRevaluation, postRevaluation, type RevaluationLine } from "@/lib/ledger/revaluation";
 import { JOURNAL_CHECKS } from "@/lib/reconcile/journal";
 import { runChecks } from "@/lib/reconcile/run";
@@ -67,22 +67,16 @@ async function evaluateClose(
   const ended = period < now;
   items.push({ key: "ended", code: "PERIOD_NOT_ENDED", ok: ended, ...(ended ? {} : { detail: now }) });
 
-  // (c) Not already closed, then (d) every earlier journal month closed.
-  const row = await tx.accountingPeriod.findUnique({ where: { period }, select: { closedAt: true } });
-  if (row?.closedAt) {
+  // (c) Not already closed, then (d) every earlier journal month closed. A
+  // month counts as closed when it is the latest closed month or before it,
+  // with or without its own row (the same rule postJournal refuses by).
+  const latest = await latestClosedPeriod(tx);
+  if (latest !== null && period <= latest) {
     items.push({ key: "order", code: "ALREADY_CLOSED", ok: false, detail: "already closed" });
   } else {
     const first = (await firstJournalPeriod(tx)) ?? period;
-    const closed = new Set(
-      (
-        await tx.accountingPeriod.findMany({
-          where: { period: { gte: first, lt: period }, closedAt: { not: null } },
-          select: { period: true },
-        })
-      ).map((r) => r.period),
-    );
     const open: string[] = [];
-    for (let p = first; p < period; p = nextPeriod(p)) if (!closed.has(p)) open.push(p);
+    for (let p = first; p < period; p = nextPeriod(p)) if (latest === null || p > latest) open.push(p);
     items.push({ key: "order", code: "EARLIER_OPEN", ok: open.length === 0, ...(open.length ? { detail: open.join(", ") } : {}) });
   }
 
@@ -209,6 +203,8 @@ export async function reopenPeriod(period: string, input: { reason: string }): P
 
 export type PeriodRow = {
   period: string;
+  /** Closed by the rule postJournal uses: the latest closed month or any month before it. */
+  closed: boolean;
   closedAt: Date | null;
   closedBy: string | null;
   revaluationEntry: { id: string; number: string } | null;
@@ -229,7 +225,7 @@ export async function listPeriods(): Promise<PeriodRow[]> {
   const last = prevPeriod(currentPeriod(new Date(), timezone));
   if (first > last) return [];
 
-  const [rows, revaluations] = await Promise.all([
+  const [rows, revaluations, latest] = await Promise.all([
     prisma.accountingPeriod.findMany({
       where: { period: { gte: first, lte: last } },
       select: { period: true, closedAt: true, closedBy: { select: { name: true } } },
@@ -239,6 +235,7 @@ export async function listPeriods(): Promise<PeriodRow[]> {
       orderBy: { createdAt: "asc" },
       select: { id: true, number: true, sourceId: true },
     }),
+    latestClosedPeriod(prisma),
   ]);
   const byPeriod = new Map(rows.map((r) => [r.period, r]));
   // Ascending, so the most recent entry per month wins.
@@ -250,6 +247,7 @@ export async function listPeriods(): Promise<PeriodRow[]> {
     const closedAt = row?.closedAt ?? null;
     out.push({
       period: p,
+      closed: latest !== null && p <= latest,
       closedAt,
       closedBy: closedAt ? (row?.closedBy?.name ?? null) : null,
       revaluationEntry: revalBy.get(p) ?? null,
@@ -257,9 +255,10 @@ export async function listPeriods(): Promise<PeriodRow[]> {
       canReopen: false,
     });
   }
-  const earliestOpen = out.find((r) => !r.closedAt);
+  const earliestOpen = out.find((r) => !r.closed);
   if (earliestOpen) earliestOpen.canClose = true;
-  const latestClosed = out.findLast((r) => r.closedAt);
+  // Only a month with its own closed row can be reopened: the latest one.
+  const latestClosed = out.find((r) => r.period === latest);
   if (latestClosed) latestClosed.canReopen = true;
   return out;
 }

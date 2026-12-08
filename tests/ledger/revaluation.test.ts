@@ -7,7 +7,7 @@ import { setJournalMode } from "../helpers/ledger";
 import { usdFlow } from "../helpers/reconcile-flow";
 import { cr, dr, post } from "../books/helpers";
 import { cashAccountId, systemAccountId } from "@/lib/ledger/accounts";
-import { periodEnd, periodStart } from "@/lib/ledger/periods";
+import { periodEnd } from "@/lib/ledger/periods";
 import { periodOf } from "@/lib/ledger/post";
 import { computeRevaluation, postRevaluation } from "@/lib/ledger/revaluation";
 import { perUsdRateOn } from "@/lib/fx";
@@ -91,7 +91,9 @@ describe("computeRevaluation / postRevaluation", () => {
 
     const reversal = await prisma.journalEntry.findUniqueOrThrow({ where: { id: posted!.reversalId }, include: { lines: true } });
     expect(reversal).toMatchObject({ kind: "REVERSAL", reversesId: entry.id, period: "2026-04", reason: "Revaluation reversal 2026-03" });
-    expect(reversal.date.getTime()).toBe(periodStart("2026-04", await tz()).getTime());
+    // The reversal reads 1 April: UTC midnight, still April in the business timezone.
+    expect(reversal.date.toISOString()).toBe("2026-04-01T00:00:00.000Z");
+    expect(periodOf(reversal.date, await tz())).toBe("2026-04");
     expect(reversal.lines.find((l) => l.accountId === cash)!.creditUsd.toFixed(2)).toBe("4.00");
     expect(reversal.lines.find((l) => l.accountId === fx)!.debitUsd.toFixed(2)).toBe("4.00");
   });

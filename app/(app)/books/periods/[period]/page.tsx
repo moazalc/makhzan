@@ -74,7 +74,7 @@ export default async function PeriodReviewPage({ params }: { params: Promise<{ p
   const dict = await getDictionary(locale);
   const t = dict.books.periods;
   const errors = dict.books.errors as Record<string, string>;
-  const mayClose = can(user, "books:close") && !row.closedAt;
+  const mayClose = can(user, "books:close") && !row.closed;
 
   const reasonOf = (c: CheckItem) => {
     const text = c.code ? (errors[c.code] ?? c.code) : null;

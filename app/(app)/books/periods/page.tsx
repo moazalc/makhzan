@@ -36,7 +36,7 @@ export default async function PeriodsPage() {
     {
       id: "status",
       header: header("status"),
-      cell: (r) => <Badge variant={r.closedAt ? "secondary" : "success"}>{r.closedAt ? t.closed : t.open}</Badge>,
+      cell: (r) => <Badge variant={r.closed ? "secondary" : "success"}>{r.closed ? t.closed : t.open}</Badge>,
     },
     { id: "closedBy", header: header("closedBy"), cell: (r) => r.closedBy ?? "" },
     {

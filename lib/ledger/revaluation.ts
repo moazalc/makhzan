@@ -3,7 +3,7 @@ import { perUsdRateOn } from "@/lib/fx";
 import { getSettings } from "@/modules/settings/service";
 import { BooksError } from "@/modules/books/accounts";
 import { systemAccountId } from "./accounts";
-import { nextPeriod, periodEnd, periodStart } from "./periods";
+import { firstDayDate, nextPeriod, periodEnd } from "./periods";
 import { postJournal, type JournalLineInput } from "./post";
 import { reverseJournal } from "./reverse";
 import { HELD_SQL } from "./sql";
@@ -180,7 +180,7 @@ export async function postRevaluation(
   });
   const reversal = await reverseJournal(tx, {
     entryId: entry.id,
-    date: periodStart(nextPeriod(period), timezone),
+    date: firstDayDate(nextPeriod(period), timezone),
     reason: `Revaluation reversal ${period}`,
     createdById,
   });

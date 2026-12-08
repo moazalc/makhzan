@@ -5,9 +5,9 @@ import { periodOf } from "./post";
 
 // ---------------------------------------------------------------------------
 // Accounting periods ("YYYY-MM" in the business timezone, books 3c Decision 5).
-// The arithmetic is pure; the two lookups read AccountingPeriod. A period is
-// closed when its row has a closedAt; a reopened month keeps its row with
-// closedAt null.
+// The arithmetic is pure; the lookups read AccountingPeriod. A month is closed
+// when it is the latest month whose row has a closedAt, or any month before
+// it; a reopened month keeps its row with closedAt null.
 // ---------------------------------------------------------------------------
 
 const PERIOD = /^(\d{4})-(\d{2})$/;
@@ -44,26 +44,47 @@ export function currentPeriod(now: Date, tz: string): string {
   return periodOf(now, tz);
 }
 
-/** True when the period has a row with closedAt set. */
-export async function isPeriodClosedRow(db: LedgerDb, p: string): Promise<boolean> {
-  const row = await db.accountingPeriod.findUnique({ where: { period: p }, select: { closedAt: true } });
-  return Boolean(row?.closedAt);
+/**
+ * The date an entry moved to period `p` carries: UTC midnight on the 1st, the
+ * app's convention for date-only values, so it reads as the 1st wherever it is
+ * shown. West of UTC that instant is still the previous business month, so
+ * there it falls back to periodStart. periodStart itself stays the true month
+ * start (the close bounds use it).
+ */
+export function firstDayDate(p: string, tz: string): Date {
+  const { year, month } = parse(p);
+  const midnight = new Date(Date.UTC(year, month - 1, 1));
+  return periodOf(midnight, tz) === p ? midnight : periodStart(p, tz);
 }
 
 /**
- * `date` itself when its period is open; otherwise the first instant of the
- * first later period that is not closed (Decision 6). Walks a run of
- * consecutive closed months: March and April closed takes a March date to 1 May.
+ * The latest period with a closed AccountingPeriod row, or null. Closes run in
+ * order and only the latest closed month reopens, so every month up to and
+ * including it counts as closed, with or without its own row (books 3c, I1).
+ */
+export async function latestClosedPeriod(db: LedgerDb): Promise<string | null> {
+  const row = await db.accountingPeriod.findFirst({
+    where: { closedAt: { not: null } },
+    orderBy: { period: "desc" },
+    select: { period: true },
+  });
+  return row?.period ?? null;
+}
+
+/** True when `p` is the latest closed month or any month before it. */
+export async function isPeriodClosedRow(db: LedgerDb, p: string): Promise<boolean> {
+  const latest = await latestClosedPeriod(db);
+  return latest !== null && p <= latest;
+}
+
+/**
+ * `date` itself when its period is open; otherwise the 1st of the month after
+ * the latest closed one (Decision 6, dated by firstDayDate). March and April
+ * closed takes a March date, or any earlier one, to 1 May.
  */
 export async function firstOpenDate(db: LedgerDb, date: Date): Promise<Date> {
   const { timezone } = await getSettings();
-  let p = periodOf(date, timezone);
-  const rows = await db.accountingPeriod.findMany({
-    where: { period: { gte: p }, closedAt: { not: null } },
-    select: { period: true },
-  });
-  const closed = new Set(rows.map((r) => r.period));
-  if (!closed.has(p)) return date;
-  while (closed.has(p)) p = nextPeriod(p);
-  return periodStart(p, timezone);
+  const latest = await latestClosedPeriod(db);
+  if (latest === null || periodOf(date, timezone) > latest) return date;
+  return firstDayDate(nextPeriod(latest), timezone);
 }

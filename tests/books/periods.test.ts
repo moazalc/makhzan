@@ -266,8 +266,30 @@ describe("listPeriods", () => {
     expect(rows[0]).toMatchObject({ closedBy: "Owner", canClose: false, canReopen: true });
     expect(rows[0].closedAt).not.toBeNull();
     expect(rows[0].revaluationEntry).not.toBeNull();
-    expect(rows[1]).toMatchObject({ period: "2026-04", closedAt: null, closedBy: null, canClose: true, canReopen: false });
+    expect(rows[0].closed).toBe(true);
+    expect(rows[1]).toMatchObject({ period: "2026-04", closed: false, closedAt: null, closedBy: null, canClose: true, canReopen: false });
     expect(rows.filter((r) => r.canClose)).toHaveLength(1);
     expect(rows.filter((r) => r.canReopen)).toHaveLength(1);
+  });
+  it("months before the latest closed one count as closed without their own row", async () => {
+    await asSuperAdmin();
+    await setJournalMode("SHADOW");
+    await marchRate();
+    const b = await lydBank();
+    // An entry in 2025-11 from before the rule: the journal starts there, but only March has a row.
+    await b.deposit("2025-11-10T10:00:00Z", "65");
+    await b.deposit("2026-03-10T10:00:00Z", "650");
+    await prisma.accountingPeriod.create({ data: { period: "2026-03", closedAt: new Date() } });
+
+    const rows = await listPeriods();
+    expect(rows[0].period).toBe("2025-11");
+    for (const r of rows.filter((r) => r.period <= "2026-03")) expect(r.closed).toBe(true);
+    expect(rows.find((r) => r.period === "2026-04")).toMatchObject({ closed: false, canClose: true });
+    expect(rows.filter((r) => r.canClose)).toHaveLength(1);
+    expect(rows.find((r) => r.canReopen)!.period).toBe("2026-03");
+
+    await expectRefused(closePeriod("2025-12"), "ALREADY_CLOSED");
+    const review = await reviewClose("2026-04");
+    expect(review.checks.find((c) => c.key === "order")!.ok).toBe(true);
   });
 });
