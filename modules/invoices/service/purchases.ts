@@ -341,9 +341,10 @@ export async function getOrderReceivables(orderId: string): Promise<ReceivableRo
 // goods arriving six weeks later at a different rate did not change what was
 // owed. It is frozen onto `Receipt.exchangeRate` so the receipt explains itself.
 //
-// The landed uplift happens here and only here: costs entered later can't reach
-// stock that has already been valued, which is exactly why they're required
-// before receiving.
+// The landed uplift happens here for costs entered before the receipt. A cost
+// entered or changed after it (books 3d) does not re-cost this receipt: it is
+// written as a LandedCostAdjustment (`applyLateLanded` in landed-costs.ts),
+// which moves only the USD average and cost of goods sold.
 // Receiving is allowed BEFORE the invoice arrives, so it hangs off the PO and leaves
 // it CONFIRMED — the vendor invoice can still be recorded afterwards. Over-receipt
 // is what's guarded against now (see `receivableOf`), not a second receipt.
@@ -361,11 +362,10 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     // A validated vendor invoice is a PRECONDITION for receiving, not an
     // optional extra. Receiving is what bakes the landed-cost multiplier into
     // Product.costPriceBase and every StockMovement, and landed costs can only
-    // be raised against a validated purchase invoice (assertLandedCostWritable)
-    // and only until the first receipt (landedCostsLocked). Allowing a receipt
-    // with no invoice therefore closed the landed-cost window before it ever
-    // opened: the costs became unenterable the moment the goods landed, with no
-    // way back. Requiring the invoice first is what keeps that window non-empty.
+    // be raised against a validated purchase invoice (assertLandedCostWritable).
+    // Requiring the invoice first means the costs can be entered before the
+    // goods land and reach the base cost on the first pass; a cost entered
+    // later is only an adjustment to the USD cost (books 3d).
     //
     // It also removes an FX fork — the goods are always costed at the invoice's
     // frozen rate now, never at the PO's, so the same shipment can't produce two

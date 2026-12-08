@@ -173,6 +173,16 @@ export type PaymentAllocation = Prisma.PaymentAllocationModel
  */
 export type LandedCost = Prisma.LandedCostModel
 /**
+ * Model LandedCostAdjustment
+ * 
+ */
+export type LandedCostAdjustment = Prisma.LandedCostAdjustmentModel
+/**
+ * Model LandedCostAdjustmentLine
+ * 
+ */
+export type LandedCostAdjustmentLine = Prisma.LandedCostAdjustmentLineModel
+/**
  * Model LandedCostLine
  * 
  */

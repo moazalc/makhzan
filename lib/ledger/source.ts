@@ -13,6 +13,7 @@ export type SourceType =
   | "DELIVERY"
   | "RECEIPT"
   | "LANDED_COST"
+  | "LANDED_COST_ADJUSTMENT"
   | "STOCK_MOVEMENT"
   | "OLD_SALARY_CASH"
   | "OLD_EXPENSE_CREDIT";

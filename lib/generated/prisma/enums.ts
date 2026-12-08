@@ -201,6 +201,15 @@ export const LandedCostStatus = {
 export type LandedCostStatus = (typeof LandedCostStatus)[keyof typeof LandedCostStatus]
 
 
+export const LandedCostAdjustmentKind = {
+  CREATE: 'CREATE',
+  EDIT: 'EDIT',
+  DELETE: 'DELETE'
+} as const
+
+export type LandedCostAdjustmentKind = (typeof LandedCostAdjustmentKind)[keyof typeof LandedCostAdjustmentKind]
+
+
 export const LedgerAccountType = {
   ASSET: 'ASSET',
   LIABILITY: 'LIABILITY',

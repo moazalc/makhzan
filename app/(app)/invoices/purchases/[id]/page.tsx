@@ -240,13 +240,12 @@ export default async function VendorInvoiceDetailPage({
 
   // Landed costs (تكاليف الاستيراد) — only ever on a real vendor invoice, never
   // a credit note. `landed.rate` is the multiplier every product's cost is
-  // raised by at receipt; `landed.locked` says the goods have landed and it can
-  // no longer change. Payment accounts aren't filtered by currency here: a USD
+  // raised by at receipt. Payment accounts aren't filtered by currency here: a USD
   // freight bill routinely gets paid out of the dinar account, at a rate typed
   // into the dialog.
   const landed = !isCreditNote ? await getInvoiceLandedCosts(invoice.id) : null;
   const landedRate = landed ? Number(landed.rate) : 1;
-  const canAddLanded = canUpdate && !isDraft && invoice.status !== "CANCELLED" && !!landed && !landed.locked;
+  const canAddLanded = canUpdate && !isDraft && invoice.status !== "CANCELLED" && !!landed;
   const landedAccounts =
     canUpdate && landed && landed.rows.some((r) => Number(r.remaining) > 0)
       ? await getAllPaymentAccounts()
@@ -776,15 +775,6 @@ export default async function VendorInvoiceDetailPage({
         />
       )}
 
-      {/* The one case the tabs below can't cover: the goods landed and nothing
-          was ever recorded, so there are no rows to hang the explanation off and
-          the "Add landed costs" button has simply disappeared. */}
-      {landed && landed.locked && landed.rows.length === 0 && (
-        // A closed window with nothing in it: caution, not information — the
-        // costs for this shipment can never be recorded now.
-        <Banner tone="caution">{lc.lockedNone}</Banner>
-      )}
-
       {(hasLanded || hasSettlements || hasPricing || docs.show) && (
         <PageTabs>
           <PageTab href={tabHref("lines")} active={tab === "lines"}>
@@ -893,11 +883,7 @@ export default async function VendorInvoiceDetailPage({
         <section className="space-y-2">
           <div className="flex items-center gap-3">
             <h2 className="text-sm font-semibold">{lc.title}</h2>
-            {landed.locked && <Badge variant="secondary">{lc.lockedShort}</Badge>}
           </div>
-          {/* Once the goods land the costs are inside the stock valuation, so
-              say so plainly rather than leaving dead edit buttons around. */}
-          {landed.locked && <Banner tone="info">{lc.locked}</Banner>}
 
           {/* A table, not a stack of divs: total / paid / remaining are three
               figures per shipment that only mean anything COMPARED, and in the
@@ -918,7 +904,7 @@ export default async function VendorInvoiceDetailPage({
                       vendorName={invoice.customer.name}
                     />
                   )}
-                  {canUpdate && !landed!.locked && (
+                  {canUpdate && (
                     <Link
                       href={`/invoices/purchases/${invoice.id}/landed-costs/${c.id}/edit`}
                       className={cn(buttonVariants({ size: "sm", variant: "ghost" }))}

@@ -293,6 +293,7 @@ model Invoice {
   allocations PaymentAllocation[]
   discounts   InvoiceDiscount[] // SALE invoices only — see InvoiceDiscount
   landedCosts LandedCost[] // PURCHASE only — freight/customs/clearing on this shipment
+  landedCostAdjustments LandedCostAdjustment[] // PURCHASE only — landed-cost changes after receipt
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -596,17 +597,18 @@ enum LandedCostStatus {
 }
 
 // The extra costs of getting a purchase to the warehouse — freight, customs,
-// clearing, the delivery truck. Raised against a VALIDATED vendor invoice and
-// BEFORE the goods are received, which is the whole reason this model is simple:
-// by the time a receipt runs, the costs are already known, so the uplifted cost
-// goes into the moving weighted average on the first pass. Nothing is ever
-// re-costed after the fact.
+// clearing, the delivery truck. Raised against a VALIDATED vendor invoice,
+// normally BEFORE the goods are received: by the time a receipt runs the costs
+// are already known, so the uplifted cost goes into the moving weighted average
+// on the first pass.
 //
 // MANY per invoice — one per حاوية is the normal case — and they all sum into a
 // single invoice-wide multiplier (see `landedRateOf` in the service).
 //
-// Editable only until the first goods receipt: after that the number is baked
-// into stock, and changing it here would describe a cost the ledger never saw.
+// Still editable after a receipt (books 3d). A change made once goods have
+// landed is written as a LandedCostAdjustment: the signed USD difference, split
+// between stock on hand and cost of goods sold. A cost created after a receipt
+// is dated the day it is entered.
 model LandedCost {
   id  String @id @default(cuid())
   ref String @unique // auto "LC0001"
@@ -634,14 +636,79 @@ model LandedCost {
   date   DateTime @default(now())
   userId String?
 
-  lines    LandedCostLine[]
-  payments LandedCostPayment[]
+  lines       LandedCostLine[]
+  payments    LandedCostPayment[]
+  adjustments LandedCostAdjustment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([invoiceId])
   @@index([status])
+}
+
+enum LandedCostAdjustmentKind {
+  CREATE // a cost entered after the goods were received
+  EDIT // a cost changed after the goods were received
+  DELETE // a cost removed after the goods were received
+}
+
+// Books 3d: a change to a landed cost made AFTER goods on the order were
+// received. Holds the signed USD difference (`deltaUsd`) and how it was split:
+// per product, the stock still on hand takes its share into `costPriceUsd`, the
+// part already sold goes to cost of goods sold. Only USD moves; base-currency
+// costs, receipts and past invoices are untouched.
+//
+// Immutable: written once, never updated or deleted. `landedCostId` is set to
+// null when the landed cost is deleted, so the record of a deletion survives.
+model LandedCostAdjustment {
+  id String @id @default(cuid())
+
+  invoiceId String
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  landedCostId String?
+  landedCost   LandedCost? @relation(fields: [landedCostId], references: [id], onDelete: SetNull)
+
+  kind LandedCostAdjustmentKind
+
+  deltaUsd     Decimal @db.Decimal(16, 2) // new Σ amountUsd − old Σ amountUsd
+  transitUsd   Decimal @db.Decimal(16, 2) // what left goods in transit
+  remainderUsd Decimal @db.Decimal(16, 2) // free-text lines' share + rounding, fully received only
+
+  date   DateTime // always the day the change was made
+  userId String?
+
+  lines LandedCostAdjustmentLine[]
+
+  createdAt DateTime @default(now())
+
+  @@index([invoiceId])
+  @@index([landedCostId])
+}
+
+// One product's share of a LandedCostAdjustment. H = min(R, max(S, 0)).
+model LandedCostAdjustmentLine {
+  id           String               @id @default(cuid())
+  adjustmentId String
+  adjustment   LandedCostAdjustment @relation(fields: [adjustmentId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  receivedQty   Decimal @db.Decimal(14, 3) // R: received so far on the order
+  onHandQty     Decimal @db.Decimal(14, 3) // H: of those, still on hand
+  productOnHand Decimal @db.Decimal(14, 3) // S: the product's stock, all warehouses
+
+  shareUsd Decimal @db.Decimal(16, 2) // the product's share of the delta
+  stockUsd Decimal @db.Decimal(16, 2) // into stock (and the USD average)
+  cogsUsd  Decimal @db.Decimal(16, 2) // into cost of goods sold
+
+  avgBeforeUsd Decimal? @db.Decimal(18, 6)
+  avgAfterUsd  Decimal? @db.Decimal(18, 6)
+
+  @@index([adjustmentId])
+  @@index([productId])
 }
 
 // One cost on a landed-cost document: "sea freight", "customs duty", "truck".
@@ -734,7 +801,7 @@ model LandedCostPayment {
   // NOT a rate the payer chooses: the cost went into stock at this rate and into
   // the reported margin of everything since sold from it, so settling at any
   // other rate would quietly restate closed months. To change it you edit the
-  // landed cost, which is only possible before the goods land.
+  // landed cost, which is refused once any payment exists.
   exchangeRate Decimal @default(1) @db.Decimal(18, 6)
   amountBase   Decimal @default(0) @db.Decimal(16, 2)
 

@@ -70,7 +70,7 @@ export default async function ReceivePurchaseOrderPage({
   // any of the work, and forgotten by the time it would have changed anything.
   const invoiceId = invoice.id;
   const landed = await getInvoiceLandedCosts(invoiceId);
-  const warnLanded = !!landed && landed.rows.length === 0 && !landed.locked;
+  const warnLanded = !!landed && landed.rows.length === 0 && !landed.received;
 
   return (
     <Page>

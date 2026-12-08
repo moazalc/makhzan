@@ -13,23 +13,26 @@ import { postTransaction, postCreditEntry } from "@/modules/banking/service";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
 import type { LandedCostInput, LandedCostPaymentInput } from "../schema";
 import { contains, searchWhere } from "@/lib/search";
+import { receiptUnitUsd } from "@/lib/cost-usd";
+import { receivableOf } from "@/lib/purchase-cost";
+import { splitLateLanded, type LateProduct } from "@/lib/landed-late";
 import { InvoiceError, ONE, ZERO, dec, money } from "./shared";
 
 
 // ===========================================================================
 // Landed costs (تكاليف الاستيراد) — freight, customs, clearing, the truck.
 //
-// Raised against a VALIDATED vendor invoice and BEFORE the goods are received.
-// That ordering is the whole design: the extra costs are already known when a
-// receipt runs, so the uplifted cost goes straight into the moving weighted
-// average on the first pass. Nothing is ever re-costed afterwards, and the
-// "only the unsold units can absorb it" problem never arises.
+// Raised against a VALIDATED vendor invoice, normally BEFORE the goods are
+// received: the extra costs are then already known when a receipt runs, so the
+// uplifted cost goes straight into the moving weighted average on the first
+// pass. `receivePurchaseOrder` refuses to receive against a PO with no
+// validated invoice, so there is always a document to raise them against.
 //
-// Both ends of that window are enforced. This file's guards close it — writable
-// only until the first receipt — and `receivePurchaseOrder` opens it, by
-// refusing to receive against a PO with no validated invoice. Without that
-// second half the window could be skipped entirely: receive first, and the
-// costs were locked out before they could ever be entered.
+// A cost created, edited or deleted AFTER a receipt (books 3d) is still allowed.
+// It writes a LandedCostAdjustment (`applyLateLanded`): the signed USD change,
+// split between the received units still on hand — which raise the product's
+// USD average — and those already sold, which go to cost of goods sold. Only
+// the USD cost moves; base costs, receipts and past margins are untouched.
 //
 // Allocation is ONE invoice-wide multiplier, applied to every product alike:
 //
@@ -69,16 +72,9 @@ export async function landedRateOf(
   return net.plus(landed).dividedBy(net).toDecimalPlaces(6);
 }
 
-// Landed costs are editable only until the goods land. Once ANY receipt on the
-// order has run, the multiplier is inside `Product.costPriceBase`, inside every
-// StockMovement it wrote, and — the reason that actually matters — inside the
-// reported margin of every sale already made from that stock. Editing it would
-// silently restate closed months. Derived from the receipts, so there is no
-// "locked" flag to keep in step.
-async function landedCostsLocked(
-  tx: Prisma.TransactionClient,
-  invoiceId: string,
-): Promise<boolean> {
+// Whether any goods on the invoice's order have been received (a VALIDATED
+// receipt). From then on a landed-cost change is written as an adjustment.
+async function orderReceived(tx: Prisma.TransactionClient, invoiceId: string): Promise<boolean> {
   const invoice = await tx.invoice.findUnique({
     where: { id: invoiceId },
     select: { orderId: true },
@@ -91,19 +87,119 @@ async function landedCostsLocked(
 }
 
 // Shared guard for every write: the invoice must be a PURCHASE invoice that has
-// been validated (costs belong to a real, agreed purchase) and whose goods
-// haven't landed yet.
+// been validated (costs belong to a real, agreed purchase).
 async function assertLandedCostWritable(tx: Prisma.TransactionClient, invoiceId: string) {
   const invoice = await tx.invoice.findUnique({
     where: { id: invoiceId },
-    select: { direction: true, type: true, status: true, currency: true },
+    select: { direction: true, type: true, status: true, currency: true, subtotalUsd: true },
   });
   if (!invoice || invoice.direction !== "PURCHASE" || invoice.type !== "INVOICE")
     throw new InvoiceError("INVOICE_NOT_FOUND");
   if (invoice.status === "DRAFT" || invoice.status === "CANCELLED")
     throw new InvoiceError("INVOICE_NOT_VALIDATED");
-  if (await landedCostsLocked(tx, invoiceId)) throw new InvoiceError("LANDED_COST_LOCKED");
   return invoice;
+}
+
+// Books 3d, Decision 7: a change after a receipt is a USD delta, so every
+// figure it is computed from must be known. Before a receipt nothing is needed.
+function sumUsdOrRefuse(
+  subtotalUsd: Prisma.Decimal | null,
+  lines: { amountUsd: Prisma.Decimal | null }[],
+): Prisma.Decimal {
+  if (subtotalUsd == null || lines.some((l) => l.amountUsd == null))
+    throw new InvoiceError("LANDED_COST_NO_USD");
+  return lines.reduce((s, l) => s.plus(l.amountUsd!), ZERO);
+}
+
+/**
+ * Books 3d: writes the LandedCostAdjustment for a landed-cost change made after
+ * goods on the order were received, and posts it. Returns the adjustment id, or
+ * null when nothing was received yet or the delta is 0.
+ *
+ * Per product on the order: R = received so far (all VALIDATED receipts), S =
+ * stock today (all warehouses), n = the PO line's net unit in USD. The split
+ * itself is `splitLateLanded`. `Product.costPriceUsd` takes the new average for
+ * every line whose stock share is not 0. The rows are written once, never
+ * updated.
+ */
+export async function applyLateLanded(
+  tx: Prisma.TransactionClient,
+  a: {
+    invoiceId: string;
+    landedCostId: string | null;
+    kind: "CREATE" | "EDIT" | "DELETE";
+    deltaUsd: Prisma.Decimal;
+    userId: string | null;
+  },
+): Promise<string | null> {
+  if (a.deltaUsd.isZero()) return null;
+  const invoice = await tx.invoice.findUnique({
+    where: { id: a.invoiceId },
+    select: { orderId: true, exchangeRate: true, usdRate: true, subtotalUsd: true },
+  });
+  if (!invoice?.orderId) return null;
+  const order = await tx.order.findUnique({
+    where: { id: invoice.orderId },
+    include: { lines: true, receipts: { where: { status: "VALIDATED" }, include: { lines: true } } },
+  });
+  if (!order || order.receipts.length === 0) return null;
+  if (invoice.subtotalUsd == null) throw new InvoiceError("LANDED_COST_NO_USD");
+
+  const receivable = receivableOf(order.lines, order.receipts, order.discountPct);
+  const received = [...receivable].filter(([, r]) => r.received.greaterThan(0));
+  const productIds = received.map(([productId]) => productId);
+  const [stockRows, products] = await Promise.all([
+    tx.stockLevel.groupBy({
+      by: ["productId"],
+      where: { productId: { in: productIds } },
+      _sum: { quantity: true },
+    }),
+    tx.product.findMany({
+      where: { id: { in: productIds } },
+      select: { id: true, costPriceUsd: true },
+    }),
+  ]);
+  const stockOf = new Map(stockRows.map((r) => [r.productId, r._sum.quantity ?? ZERO]));
+  const costUsdOf = new Map(products.map((p) => [p.id, p.costPriceUsd]));
+
+  const lateProducts: LateProduct[] = received.map(([productId, r]) => {
+    const netUnitUsd = receiptUnitUsd(r.unitCost, invoice.exchangeRate, invoice.usdRate, ONE);
+    if (netUnitUsd == null) throw new InvoiceError("LANDED_COST_NO_USD");
+    return {
+      productId,
+      received: r.received,
+      stock: stockOf.get(productId) ?? ZERO,
+      netUnitUsd,
+      costPriceUsd: costUsdOf.get(productId) ?? null,
+    };
+  });
+  const fullyReceived = [...receivable.values()].every((r) => r.remaining.lessThanOrEqualTo(0));
+  const split = splitLateLanded({
+    deltaUsd: a.deltaUsd,
+    subtotalUsd: invoice.subtotalUsd,
+    products: lateProducts,
+    fullyReceived,
+  });
+
+  const adjustment = await tx.landedCostAdjustment.create({
+    data: {
+      invoiceId: a.invoiceId,
+      landedCostId: a.landedCostId,
+      kind: a.kind,
+      deltaUsd: a.deltaUsd,
+      transitUsd: split.transitUsd,
+      remainderUsd: split.remainderUsd,
+      date: new Date(),
+      userId: a.userId,
+      lines: { create: split.lines },
+    },
+  });
+  for (const l of split.lines) {
+    if (l.stockUsd.isZero()) continue;
+    await tx.product.update({ where: { id: l.productId }, data: { costPriceUsd: l.avgAfterUsd } });
+  }
+  await postSource(tx, "LANDED_COST_ADJUSTMENT", adjustment.id, { createdById: a.userId });
+  return adjustment.id;
 }
 
 // Convert the submitted rows into BASE currency (Phase 3.5 — it used to be the
@@ -142,11 +238,15 @@ export async function createLandedCost(input: LandedCostInput) {
   const user = await getCurrentUser();
   const base = await getBaseCurrency();
   return prisma.$transaction(async (tx) => {
-    await assertLandedCostWritable(tx, input.invoiceId);
-    const date = input.date ? new Date(input.date) : new Date();
+    const invoice = await assertLandedCostWritable(tx, input.invoiceId);
+    // Decision 2: once goods are received, a new cost is dated today whatever
+    // date was sent.
+    const received = await orderReceived(tx, input.invoiceId);
+    const date = received ? new Date() : input.date ? new Date(input.date) : new Date();
     const tableUsdRate = (await rateRowOn(MEASURE_CURRENCY, date, tx))?.rate ?? null;
     const lines = convertLandedLines(input, base, tableUsdRate);
     const total = lines.reduce((s, l) => s.plus(l.amountBase), ZERO);
+    const deltaUsd = received ? sumUsdOrRefuse(invoice.subtotalUsd, lines) : ZERO;
 
     const ref = await nextRef(tx, "landed-cost");
     const created = await tx.landedCost.create({
@@ -156,20 +256,31 @@ export async function createLandedCost(input: LandedCostInput) {
         containerNo: input.containerNo ?? null,
         note: input.note ?? null,
         total: money(total),
-        date: input.date ? new Date(input.date) : undefined,
+        date: received || input.date ? date : undefined,
         userId: user?.id ?? null,
         lines: { create: lines },
       },
     });
     await postSource(tx, "LANDED_COST", created.id, { createdById: user?.id ?? null });
+    if (received) {
+      await applyLateLanded(tx, {
+        invoiceId: input.invoiceId,
+        landedCostId: created.id,
+        kind: "CREATE",
+        deltaUsd,
+        userId: user?.id ?? null,
+      });
+    }
     return created;
   });
 }
 
 // Wholesale line replacement, same reasoning as the draft-edit screens: nothing
-// downstream points at a LandedCostLine while the goods are still in transit and
-// nothing has been paid, so identity buys nothing and a replace can't drift from
-// what was submitted.
+// downstream points at a LandedCostLine while nothing has been paid, so identity
+// buys nothing and a replace can't drift from what was submitted.
+//
+// After a receipt (books 3d) the edit keeps the document's date and writes an
+// adjustment for the USD difference between the new lines and the old.
 //
 // Once ANY payment exists the replacement is refused outright, because payments
 // now name the line they settled. Dropping and recreating the lines would either
@@ -184,21 +295,28 @@ export async function updateLandedCost(id: string, input: LandedCostInput) {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.landedCost.findUnique({
       where: { id },
-      select: { invoiceId: true, paidAmount: true, date: true },
+      select: { invoiceId: true, paidAmount: true, date: true, lines: { select: { amountUsd: true } } },
     });
     if (!existing) throw new InvoiceError("LANDED_COST_NOT_FOUND");
-    await assertLandedCostWritable(tx, existing.invoiceId);
+    const invoice = await assertLandedCostWritable(tx, existing.invoiceId);
     if (existing.paidAmount.greaterThan(0)) throw new InvoiceError("LANDED_COST_PAID");
+    // Decision 2: after a receipt the document keeps its date; a different
+    // `input.date` is ignored.
+    const received = await orderReceived(tx, existing.invoiceId);
+    const newDate = !received && input.date ? new Date(input.date) : null;
     // A new date in a closed month is refused, like a new landed cost dated there.
-    if (input.date) await refuseDateIntoClosedMonth(tx, existing.date, new Date(input.date));
+    if (newDate) await refuseDateIntoClosedMonth(tx, existing.date, newDate);
 
-    const date = input.date ? new Date(input.date) : existing.date;
+    const date = newDate ?? existing.date;
     const tableUsdRate = (await rateRowOn(MEASURE_CURRENCY, date, tx))?.rate ?? null;
     const lines = convertLandedLines(input, base, tableUsdRate);
     const total = money(lines.reduce((s, l) => s.plus(l.amountBase), ZERO));
     // Editing down past what's already been paid would leave the document
     // over-settled with no way to express the refund.
     if (total.lessThan(existing.paidAmount)) throw new InvoiceError("OVER_PAYMENT");
+    const deltaUsd = received
+      ? sumUsdOrRefuse(invoice.subtotalUsd, lines).minus(sumUsdOrRefuse(invoice.subtotalUsd, existing.lines))
+      : ZERO;
 
     await tx.landedCostLine.deleteMany({ where: { landedCostId: id } });
     const updated = await tx.landedCost.update({
@@ -208,16 +326,20 @@ export async function updateLandedCost(id: string, input: LandedCostInput) {
         note: input.note ?? null,
         total,
         status: statusFor(total, existing.paidAmount),
-        date: input.date ? new Date(input.date) : undefined,
+        date: newDate ?? undefined,
         lines: { create: lines },
       },
     });
+    const userId = (await getCurrentUser())?.id ?? null;
     // 2b Decision 10: reverse the entry as it stood, then post the new figures.
     await repostSource(tx, "LANDED_COST", id, {
       date: existing.date,
       reason: "Landed cost edited",
-      createdById: (await getCurrentUser())?.id ?? null,
+      createdById: userId,
     });
+    if (received) {
+      await applyLateLanded(tx, { invoiceId: existing.invoiceId, landedCostId: id, kind: "EDIT", deltaUsd, userId });
+    }
     return updated;
   });
 }
@@ -228,24 +350,34 @@ function statusFor(total: Prisma.Decimal, paid: Prisma.Decimal) {
   return paid.greaterThanOrEqualTo(total) ? ("PAID" as const) : ("PARTIAL" as const);
 }
 
-// Deletable only while untouched by cash and by the warehouse. A paid document
-// is deleted by first reversing its payments, which the banking ledger has no
-// notion of — so it simply can't be, and the correction is a 0-amount edit.
+// Deletable only while untouched by cash. A paid document is deleted by first
+// reversing its payments, which the banking ledger has no notion of — so it
+// simply can't be, and the correction is a 0-amount edit. After a receipt the
+// delete writes a negative adjustment, which keeps the invoice and outlives the
+// document (its `landedCostId` becomes null).
 export async function deleteLandedCost(id: string) {
   await enforce("invoices:update");
   const orphaned = await prisma.$transaction(async (tx) => {
     const existing = await tx.landedCost.findUnique({
       where: { id },
-      select: { invoiceId: true, paidAmount: true, date: true },
+      select: { invoiceId: true, paidAmount: true, date: true, lines: { select: { amountUsd: true } } },
     });
     if (!existing) throw new InvoiceError("LANDED_COST_NOT_FOUND");
-    await assertLandedCostWritable(tx, existing.invoiceId);
+    const invoice = await assertLandedCostWritable(tx, existing.invoiceId);
     if (existing.paidAmount.greaterThan(0)) throw new InvoiceError("LANDED_COST_PAID");
+    const received = await orderReceived(tx, existing.invoiceId);
+    const deltaUsd = received ? sumUsdOrRefuse(invoice.subtotalUsd, existing.lines).negated() : ZERO;
+    const userId = (await getCurrentUser())?.id ?? null;
     await unpostSource(tx, "LANDED_COST", id, {
       date: existing.date,
       reason: "Landed cost deleted",
-      createdById: (await getCurrentUser())?.id ?? null,
+      createdById: userId,
     });
+    // Written before the delete, so it names the document until the delete
+    // sets its `landedCostId` to null.
+    if (received) {
+      await applyLateLanded(tx, { invoiceId: existing.invoiceId, landedCostId: id, kind: "DELETE", deltaUsd, userId });
+    }
     // The shipment's document folder — customs declaration, bill of lading —
     // goes with it. See the note in deleteExpense for why this is explicit.
     const orphaned = await deleteAttachmentsFor(tx, "LandedCost", id);
@@ -286,7 +418,7 @@ export function accountCurrenciesForLine(lineCurrency: Currency, base: Currency)
 // into `Product.costPriceBase` and into the reported margin of every sale made
 // from this stock, so letting a payer pick a different one would silently
 // restate closed months. Editing the rate means editing the landed cost, which
-// `assertLandedCostWritable` already forbids once the goods have landed.
+// is refused once any payment exists (LANDED_COST_PAID).
 export async function payLandedCost(input: LandedCostPaymentInput) {
   await enforce("invoices:update");
   const user = await getCurrentUser();
@@ -476,7 +608,8 @@ export type LandedCostSummary = {
   rows: LandedCostRow[];
   total: string; // Σ of the documents, in BASE currency
   rate: string; // the multiplier itself, e.g. "1.2"
-  locked: boolean; // goods received — no more edits
+  /** Goods on the order have been received: changes now write adjustments. */
+  received: boolean;
   /** The base currency, so the UI can label `total` without asking again. */
   baseCurrency: Currency;
   /** The invoice's own currency, for the "quoted in" side of the breakdown. */
@@ -526,21 +659,21 @@ export async function getLandedCosts(invoiceId: string): Promise<LandedCostSumma
   ]);
   if (!invoice || invoice.direction !== "PURCHASE") return null;
 
-  const [rows, rate, locked] = await Promise.all([
+  const [rows, rate, received] = await Promise.all([
     prisma.landedCost.findMany({
       where: { invoiceId },
       include: landedCostInclude,
       orderBy: { createdAt: "asc" },
     }),
     landedRateOf(prisma, invoiceId),
-    landedCostsLocked(prisma, invoiceId),
+    orderReceived(prisma, invoiceId),
   ]);
 
   return {
     rows: rows.map(toLandedCostRow),
     total: decimalToString(money(rows.reduce((s, r) => s.plus(r.total), ZERO))),
     rate: decimalToString(rate),
-    locked,
+    received,
     baseCurrency: base,
     invoiceCurrency: invoice.currency,
   };
@@ -713,12 +846,16 @@ export async function getLandedCost(id: string) {
             customer: { select: { name: true } },
           },
         },
+        adjustments: {
+          orderBy: { createdAt: "desc" },
+          include: { lines: { include: { product: { select: { label: true } } } } },
+        },
       },
     }),
     getBaseCurrency(),
   ]);
   if (!doc) return null;
-  const locked = await landedCostsLocked(prisma, doc.invoiceId);
+  const received = await orderReceived(prisma, doc.invoiceId);
 
   return {
     ...toLandedCostRow(doc),
@@ -729,7 +866,22 @@ export async function getLandedCost(id: string) {
     vendorId: doc.invoice.customerId,
     vendorName: doc.invoice.customer?.name ?? "—",
     baseCurrency: base,
-    locked,
+    received,
+    // Books 3d: the changes made after goods were received, newest first.
+    adjustments: doc.adjustments.map((a) => ({
+      id: a.id,
+      kind: a.kind,
+      date: a.date,
+      deltaUsd: decimalToString(a.deltaUsd),
+      lines: a.lines.map((l) => ({
+        productId: l.productId,
+        productName: l.product.label,
+        receivedQty: decimalToString(l.receivedQty),
+        onHandQty: decimalToString(l.onHandQty),
+        stockUsd: decimalToString(l.stockUsd),
+        cogsUsd: decimalToString(l.cogsUsd),
+      })),
+    })),
     // A payment settles ONE cost, either out of an account or onto the vendor's
     // آجل. The shape carries both so the history table can say which — `paidBy`
     // is the discriminator, and the account fields are null on a vendor row.

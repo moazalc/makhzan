@@ -21,11 +21,9 @@ export default async function EditLandedCostPage({
   await guardPage("invoices:read", "invoices:update");
   const { id, costId } = await params;
   const [invoice, doc] = await Promise.all([getInvoiceById(id), getLandedCostById(costId)]);
-  // `locked` is the real guard — once the goods are received the multiplier is
-  // inside Product.costPrice and every movement it wrote, so there is nothing
-  // this screen could honestly change. The invoiceId check keeps a document from
-  // being edited through some other invoice's URL.
-  if (!invoice || !doc || doc.invoiceId !== id || doc.locked) notFound();
+  // The invoiceId check keeps a document from being edited through some other
+  // invoice's URL. Editable after receipt too (books 3d).
+  if (!invoice || !doc || doc.invoiceId !== id) notFound();
 
   const categories = await getCostCategories();
   const canCreateCategory = can(await getCurrentUser(), "expenses:manage");

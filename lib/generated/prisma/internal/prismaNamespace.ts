@@ -415,6 +415,8 @@ export const ModelName = {
   InvoiceDiscount: 'InvoiceDiscount',
   PaymentAllocation: 'PaymentAllocation',
   LandedCost: 'LandedCost',
+  LandedCostAdjustment: 'LandedCostAdjustment',
+  LandedCostAdjustmentLine: 'LandedCostAdjustmentLine',
   LandedCostLine: 'LandedCostLine',
   LandedCostPayment: 'LandedCostPayment',
   LedgerAccount: 'LedgerAccount',
@@ -459,7 +461,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "attachment" | "auditLog" | "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "partySettlement" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "invoiceDiscount" | "paymentAllocation" | "landedCost" | "landedCostLine" | "landedCostPayment" | "ledgerAccount" | "journalEntry" | "journalLine" | "accountingPeriod" | "journalFailure" | "journalCheckRun" | "exchangeRate" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "productCostChange" | "role" | "permission" | "rolePermission" | "userRole" | "appSettings" | "documentSequence" | "userPreference" | "savedReportView" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
+    modelProps: "attachment" | "auditLog" | "user" | "session" | "account" | "verification" | "bankAccount" | "accountTransaction" | "accountTransfer" | "creditBalance" | "creditEntry" | "partySettlement" | "expenseCategory" | "expense" | "employee" | "salaryAdvance" | "advanceRepayment" | "payslip" | "salaryPayment" | "loan" | "order" | "orderLine" | "invoice" | "invoiceLine" | "delivery" | "deliveryLine" | "receipt" | "receiptLine" | "invoiceDiscount" | "paymentAllocation" | "landedCost" | "landedCostAdjustment" | "landedCostAdjustmentLine" | "landedCostLine" | "landedCostPayment" | "ledgerAccount" | "journalEntry" | "journalLine" | "accountingPeriod" | "journalFailure" | "journalCheckRun" | "exchangeRate" | "organization" | "product" | "productCategory" | "productCategoryOnProduct" | "manufacturer" | "productCostChange" | "role" | "permission" | "rolePermission" | "userRole" | "appSettings" | "documentSequence" | "userPreference" | "savedReportView" | "thirdParty" | "warehouse" | "stockLevel" | "stockMovement" | "stockTransfer" | "stockTransferLine"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2754,6 +2756,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.LandedCostCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.LandedCostCountAggregateOutputType> | number
+        }
+      }
+    }
+    LandedCostAdjustment: {
+      payload: Prisma.$LandedCostAdjustmentPayload<ExtArgs>
+      fields: Prisma.LandedCostAdjustmentFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.LandedCostAdjustmentFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.LandedCostAdjustmentFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentPayload>
+        }
+        findFirst: {
+          args: Prisma.LandedCostAdjustmentFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.LandedCostAdjustmentFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentPayload>
+        }
+        findMany: {
+          args: Prisma.LandedCostAdjustmentFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentPayload>[]
+        }
+        create: {
+          args: Prisma.LandedCostAdjustmentCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentPayload>
+        }
+        createMany: {
+          args: Prisma.LandedCostAdjustmentCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.LandedCostAdjustmentCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentPayload>[]
+        }
+        delete: {
+          args: Prisma.LandedCostAdjustmentDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentPayload>
+        }
+        update: {
+          args: Prisma.LandedCostAdjustmentUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentPayload>
+        }
+        deleteMany: {
+          args: Prisma.LandedCostAdjustmentDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.LandedCostAdjustmentUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.LandedCostAdjustmentUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentPayload>[]
+        }
+        upsert: {
+          args: Prisma.LandedCostAdjustmentUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentPayload>
+        }
+        aggregate: {
+          args: Prisma.LandedCostAdjustmentAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateLandedCostAdjustment>
+        }
+        groupBy: {
+          args: Prisma.LandedCostAdjustmentGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LandedCostAdjustmentGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.LandedCostAdjustmentCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LandedCostAdjustmentCountAggregateOutputType> | number
+        }
+      }
+    }
+    LandedCostAdjustmentLine: {
+      payload: Prisma.$LandedCostAdjustmentLinePayload<ExtArgs>
+      fields: Prisma.LandedCostAdjustmentLineFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.LandedCostAdjustmentLineFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentLinePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.LandedCostAdjustmentLineFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentLinePayload>
+        }
+        findFirst: {
+          args: Prisma.LandedCostAdjustmentLineFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentLinePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.LandedCostAdjustmentLineFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentLinePayload>
+        }
+        findMany: {
+          args: Prisma.LandedCostAdjustmentLineFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentLinePayload>[]
+        }
+        create: {
+          args: Prisma.LandedCostAdjustmentLineCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentLinePayload>
+        }
+        createMany: {
+          args: Prisma.LandedCostAdjustmentLineCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.LandedCostAdjustmentLineCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentLinePayload>[]
+        }
+        delete: {
+          args: Prisma.LandedCostAdjustmentLineDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentLinePayload>
+        }
+        update: {
+          args: Prisma.LandedCostAdjustmentLineUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentLinePayload>
+        }
+        deleteMany: {
+          args: Prisma.LandedCostAdjustmentLineDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.LandedCostAdjustmentLineUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.LandedCostAdjustmentLineUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentLinePayload>[]
+        }
+        upsert: {
+          args: Prisma.LandedCostAdjustmentLineUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$LandedCostAdjustmentLinePayload>
+        }
+        aggregate: {
+          args: Prisma.LandedCostAdjustmentLineAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateLandedCostAdjustmentLine>
+        }
+        groupBy: {
+          args: Prisma.LandedCostAdjustmentLineGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LandedCostAdjustmentLineGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.LandedCostAdjustmentLineCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.LandedCostAdjustmentLineCountAggregateOutputType> | number
         }
       }
     }
@@ -5571,6 +5721,39 @@ export const LandedCostScalarFieldEnum = {
 export type LandedCostScalarFieldEnum = (typeof LandedCostScalarFieldEnum)[keyof typeof LandedCostScalarFieldEnum]
 
 
+export const LandedCostAdjustmentScalarFieldEnum = {
+  id: 'id',
+  invoiceId: 'invoiceId',
+  landedCostId: 'landedCostId',
+  kind: 'kind',
+  deltaUsd: 'deltaUsd',
+  transitUsd: 'transitUsd',
+  remainderUsd: 'remainderUsd',
+  date: 'date',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type LandedCostAdjustmentScalarFieldEnum = (typeof LandedCostAdjustmentScalarFieldEnum)[keyof typeof LandedCostAdjustmentScalarFieldEnum]
+
+
+export const LandedCostAdjustmentLineScalarFieldEnum = {
+  id: 'id',
+  adjustmentId: 'adjustmentId',
+  productId: 'productId',
+  receivedQty: 'receivedQty',
+  onHandQty: 'onHandQty',
+  productOnHand: 'productOnHand',
+  shareUsd: 'shareUsd',
+  stockUsd: 'stockUsd',
+  cogsUsd: 'cogsUsd',
+  avgBeforeUsd: 'avgBeforeUsd',
+  avgAfterUsd: 'avgAfterUsd'
+} as const
+
+export type LandedCostAdjustmentLineScalarFieldEnum = (typeof LandedCostAdjustmentLineScalarFieldEnum)[keyof typeof LandedCostAdjustmentLineScalarFieldEnum]
+
+
 export const LandedCostLineScalarFieldEnum = {
   id: 'id',
   landedCostId: 'landedCostId',
@@ -6495,6 +6678,20 @@ export type ListEnumLandedCostStatusFieldRefInput<$PrismaModel> = FieldRefInputT
 
 
 /**
+ * Reference to a field of type 'LandedCostAdjustmentKind'
+ */
+export type EnumLandedCostAdjustmentKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'LandedCostAdjustmentKind'>
+    
+
+
+/**
+ * Reference to a field of type 'LandedCostAdjustmentKind[]'
+ */
+export type ListEnumLandedCostAdjustmentKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'LandedCostAdjustmentKind[]'>
+    
+
+
+/**
  * Reference to a field of type 'LedgerAccountType'
  */
 export type EnumLedgerAccountTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'LedgerAccountType'>
@@ -6956,6 +7153,8 @@ export type GlobalOmitConfig = {
   invoiceDiscount?: Prisma.InvoiceDiscountOmit
   paymentAllocation?: Prisma.PaymentAllocationOmit
   landedCost?: Prisma.LandedCostOmit
+  landedCostAdjustment?: Prisma.LandedCostAdjustmentOmit
+  landedCostAdjustmentLine?: Prisma.LandedCostAdjustmentLineOmit
   landedCostLine?: Prisma.LandedCostLineOmit
   landedCostPayment?: Prisma.LandedCostPaymentOmit
   ledgerAccount?: Prisma.LedgerAccountOmit

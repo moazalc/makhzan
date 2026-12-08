@@ -193,6 +193,7 @@ model Product {
   movements     StockMovement[]
   costChanges   ProductCostChange[]
   transferLines StockTransferLine[]
+  landedCostAdjustmentLines LandedCostAdjustmentLine[]
 
   // DERIVED — normalized comparison keys for duplicate detection, rebuilt from
   // the labels and the three part numbers on every write by `productDupeKeys`

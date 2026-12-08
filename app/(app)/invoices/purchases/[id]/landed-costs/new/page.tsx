@@ -3,7 +3,6 @@ import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
 import {
   getInvoiceById,
-  getInvoiceLandedCosts,
   getCostCategories,
 } from "@/modules/invoices/queries";
 import { LandedCostBuilder } from "@/modules/invoices/components/landed-cost-builder";
@@ -21,10 +20,9 @@ export default async function NewLandedCostPage({
   await guardPage("invoices:read", "invoices:update");
   const { id } = await params;
   const invoice = await getInvoiceById(id);
-  // Landed costs belong to a real, agreed purchase whose goods haven't landed:
-  // a draft has nothing agreed yet, a credit note buys nothing, and a received
-  // shipment is already valued. The detail page only links here when all three
-  // hold, so anything else arriving at this URL is no page at all.
+  // Landed costs belong to a real, agreed purchase: a draft has nothing agreed
+  // yet and a credit note buys nothing. The detail page only links here when
+  // both hold, so anything else arriving at this URL is no page at all.
   if (
     !invoice ||
     invoice.direction !== "PURCHASE" ||
@@ -34,11 +32,7 @@ export default async function NewLandedCostPage({
   )
     notFound();
 
-  const [landed, categories] = await Promise.all([
-    getInvoiceLandedCosts(id),
-    getCostCategories(),
-  ]);
-  if (landed?.locked) notFound();
+  const categories = await getCostCategories();
 
   // The in-place category shortcut is a banking write, so it's offered only to
   // someone who could have made the category over there anyway.

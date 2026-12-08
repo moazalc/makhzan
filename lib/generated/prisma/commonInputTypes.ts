@@ -637,6 +637,23 @@ export type EnumLandedCostStatusWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumLandedCostStatusFilter<$PrismaModel>
 }
 
+export type EnumLandedCostAdjustmentKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.LandedCostAdjustmentKind | Prisma.EnumLandedCostAdjustmentKindFieldRefInput<$PrismaModel>
+  in?: $Enums.LandedCostAdjustmentKind[] | Prisma.ListEnumLandedCostAdjustmentKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.LandedCostAdjustmentKind[] | Prisma.ListEnumLandedCostAdjustmentKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumLandedCostAdjustmentKindFilter<$PrismaModel> | $Enums.LandedCostAdjustmentKind
+}
+
+export type EnumLandedCostAdjustmentKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.LandedCostAdjustmentKind | Prisma.EnumLandedCostAdjustmentKindFieldRefInput<$PrismaModel>
+  in?: $Enums.LandedCostAdjustmentKind[] | Prisma.ListEnumLandedCostAdjustmentKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.LandedCostAdjustmentKind[] | Prisma.ListEnumLandedCostAdjustmentKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumLandedCostAdjustmentKindWithAggregatesFilter<$PrismaModel> | $Enums.LandedCostAdjustmentKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumLandedCostAdjustmentKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumLandedCostAdjustmentKindFilter<$PrismaModel>
+}
+
 export type EnumCurrencyNullableFilter<$PrismaModel = never> = {
   equals?: $Enums.Currency | Prisma.EnumCurrencyFieldRefInput<$PrismaModel> | null
   in?: $Enums.Currency[] | Prisma.ListEnumCurrencyFieldRefInput<$PrismaModel> | null
@@ -1730,6 +1747,23 @@ export type NestedEnumLandedCostStatusWithAggregatesFilter<$PrismaModel = never>
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumLandedCostStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumLandedCostStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumLandedCostAdjustmentKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.LandedCostAdjustmentKind | Prisma.EnumLandedCostAdjustmentKindFieldRefInput<$PrismaModel>
+  in?: $Enums.LandedCostAdjustmentKind[] | Prisma.ListEnumLandedCostAdjustmentKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.LandedCostAdjustmentKind[] | Prisma.ListEnumLandedCostAdjustmentKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumLandedCostAdjustmentKindFilter<$PrismaModel> | $Enums.LandedCostAdjustmentKind
+}
+
+export type NestedEnumLandedCostAdjustmentKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.LandedCostAdjustmentKind | Prisma.EnumLandedCostAdjustmentKindFieldRefInput<$PrismaModel>
+  in?: $Enums.LandedCostAdjustmentKind[] | Prisma.ListEnumLandedCostAdjustmentKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.LandedCostAdjustmentKind[] | Prisma.ListEnumLandedCostAdjustmentKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumLandedCostAdjustmentKindWithAggregatesFilter<$PrismaModel> | $Enums.LandedCostAdjustmentKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumLandedCostAdjustmentKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumLandedCostAdjustmentKindFilter<$PrismaModel>
 }
 
 export type NestedEnumCurrencyNullableFilter<$PrismaModel = never> = {

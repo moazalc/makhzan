@@ -82,6 +82,8 @@ export const ModelName = {
   InvoiceDiscount: 'InvoiceDiscount',
   PaymentAllocation: 'PaymentAllocation',
   LandedCost: 'LandedCost',
+  LandedCostAdjustment: 'LandedCostAdjustment',
+  LandedCostAdjustmentLine: 'LandedCostAdjustmentLine',
   LandedCostLine: 'LandedCostLine',
   LandedCostPayment: 'LandedCostPayment',
   LedgerAccount: 'LedgerAccount',
@@ -756,6 +758,39 @@ export const LandedCostScalarFieldEnum = {
 } as const
 
 export type LandedCostScalarFieldEnum = (typeof LandedCostScalarFieldEnum)[keyof typeof LandedCostScalarFieldEnum]
+
+
+export const LandedCostAdjustmentScalarFieldEnum = {
+  id: 'id',
+  invoiceId: 'invoiceId',
+  landedCostId: 'landedCostId',
+  kind: 'kind',
+  deltaUsd: 'deltaUsd',
+  transitUsd: 'transitUsd',
+  remainderUsd: 'remainderUsd',
+  date: 'date',
+  userId: 'userId',
+  createdAt: 'createdAt'
+} as const
+
+export type LandedCostAdjustmentScalarFieldEnum = (typeof LandedCostAdjustmentScalarFieldEnum)[keyof typeof LandedCostAdjustmentScalarFieldEnum]
+
+
+export const LandedCostAdjustmentLineScalarFieldEnum = {
+  id: 'id',
+  adjustmentId: 'adjustmentId',
+  productId: 'productId',
+  receivedQty: 'receivedQty',
+  onHandQty: 'onHandQty',
+  productOnHand: 'productOnHand',
+  shareUsd: 'shareUsd',
+  stockUsd: 'stockUsd',
+  cogsUsd: 'cogsUsd',
+  avgBeforeUsd: 'avgBeforeUsd',
+  avgAfterUsd: 'avgAfterUsd'
+} as const
+
+export type LandedCostAdjustmentLineScalarFieldEnum = (typeof LandedCostAdjustmentLineScalarFieldEnum)[keyof typeof LandedCostAdjustmentLineScalarFieldEnum]
 
 
 export const LandedCostLineScalarFieldEnum = {

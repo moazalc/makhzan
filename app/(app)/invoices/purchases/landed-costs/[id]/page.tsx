@@ -111,7 +111,6 @@ export default async function LandedCostDetailPage({
         badge={
           <>
             <Badge variant={tone}>{t.status[doc.status]}</Badge>
-            {doc.locked && <Badge variant="outline">{t.lockedShort}</Badge>}
           </>
         }
         meta={
@@ -136,7 +135,7 @@ export default async function LandedCostDetailPage({
                 vendorName={doc.vendorId ? doc.vendorName : null}
               />
             )}
-            {canUpdate && !doc.locked && (
+            {canUpdate && (
               <Link
                 href={`/invoices/purchases/${doc.invoiceId}/landed-costs/${doc.id}/edit`}
                 className={cn(buttonVariants({ variant: "outline", size: "sm" }))}

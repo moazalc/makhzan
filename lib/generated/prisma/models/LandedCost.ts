@@ -279,6 +279,7 @@ export type LandedCostWhereInput = {
   invoice?: Prisma.XOR<Prisma.InvoiceScalarRelationFilter, Prisma.InvoiceWhereInput>
   lines?: Prisma.LandedCostLineListRelationFilter
   payments?: Prisma.LandedCostPaymentListRelationFilter
+  adjustments?: Prisma.LandedCostAdjustmentListRelationFilter
 }
 
 export type LandedCostOrderByWithRelationInput = {
@@ -297,6 +298,7 @@ export type LandedCostOrderByWithRelationInput = {
   invoice?: Prisma.InvoiceOrderByWithRelationInput
   lines?: Prisma.LandedCostLineOrderByRelationAggregateInput
   payments?: Prisma.LandedCostPaymentOrderByRelationAggregateInput
+  adjustments?: Prisma.LandedCostAdjustmentOrderByRelationAggregateInput
 }
 
 export type LandedCostWhereUniqueInput = Prisma.AtLeast<{
@@ -318,6 +320,7 @@ export type LandedCostWhereUniqueInput = Prisma.AtLeast<{
   invoice?: Prisma.XOR<Prisma.InvoiceScalarRelationFilter, Prisma.InvoiceWhereInput>
   lines?: Prisma.LandedCostLineListRelationFilter
   payments?: Prisma.LandedCostPaymentListRelationFilter
+  adjustments?: Prisma.LandedCostAdjustmentListRelationFilter
 }, "id" | "ref">
 
 export type LandedCostOrderByWithAggregationInput = {
@@ -373,6 +376,7 @@ export type LandedCostCreateInput = {
   invoice: Prisma.InvoiceCreateNestedOneWithoutLandedCostsInput
   lines?: Prisma.LandedCostLineCreateNestedManyWithoutLandedCostInput
   payments?: Prisma.LandedCostPaymentCreateNestedManyWithoutLandedCostInput
+  adjustments?: Prisma.LandedCostAdjustmentCreateNestedManyWithoutLandedCostInput
 }
 
 export type LandedCostUncheckedCreateInput = {
@@ -390,6 +394,7 @@ export type LandedCostUncheckedCreateInput = {
   updatedAt?: Date | string
   lines?: Prisma.LandedCostLineUncheckedCreateNestedManyWithoutLandedCostInput
   payments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutLandedCostInput
+  adjustments?: Prisma.LandedCostAdjustmentUncheckedCreateNestedManyWithoutLandedCostInput
 }
 
 export type LandedCostUpdateInput = {
@@ -407,6 +412,7 @@ export type LandedCostUpdateInput = {
   invoice?: Prisma.InvoiceUpdateOneRequiredWithoutLandedCostsNestedInput
   lines?: Prisma.LandedCostLineUpdateManyWithoutLandedCostNestedInput
   payments?: Prisma.LandedCostPaymentUpdateManyWithoutLandedCostNestedInput
+  adjustments?: Prisma.LandedCostAdjustmentUpdateManyWithoutLandedCostNestedInput
 }
 
 export type LandedCostUncheckedUpdateInput = {
@@ -424,6 +430,7 @@ export type LandedCostUncheckedUpdateInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lines?: Prisma.LandedCostLineUncheckedUpdateManyWithoutLandedCostNestedInput
   payments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutLandedCostNestedInput
+  adjustments?: Prisma.LandedCostAdjustmentUncheckedUpdateManyWithoutLandedCostNestedInput
 }
 
 export type LandedCostCreateManyInput = {
@@ -535,6 +542,11 @@ export type LandedCostSumOrderByAggregateInput = {
   paidAmount?: Prisma.SortOrder
 }
 
+export type LandedCostNullableScalarRelationFilter = {
+  is?: Prisma.LandedCostWhereInput | null
+  isNot?: Prisma.LandedCostWhereInput | null
+}
+
 export type LandedCostScalarRelationFilter = {
   is?: Prisma.LandedCostWhereInput
   isNot?: Prisma.LandedCostWhereInput
@@ -586,6 +598,22 @@ export type EnumLandedCostStatusFieldUpdateOperationsInput = {
   set?: $Enums.LandedCostStatus
 }
 
+export type LandedCostCreateNestedOneWithoutAdjustmentsInput = {
+  create?: Prisma.XOR<Prisma.LandedCostCreateWithoutAdjustmentsInput, Prisma.LandedCostUncheckedCreateWithoutAdjustmentsInput>
+  connectOrCreate?: Prisma.LandedCostCreateOrConnectWithoutAdjustmentsInput
+  connect?: Prisma.LandedCostWhereUniqueInput
+}
+
+export type LandedCostUpdateOneWithoutAdjustmentsNestedInput = {
+  create?: Prisma.XOR<Prisma.LandedCostCreateWithoutAdjustmentsInput, Prisma.LandedCostUncheckedCreateWithoutAdjustmentsInput>
+  connectOrCreate?: Prisma.LandedCostCreateOrConnectWithoutAdjustmentsInput
+  upsert?: Prisma.LandedCostUpsertWithoutAdjustmentsInput
+  disconnect?: Prisma.LandedCostWhereInput | boolean
+  delete?: Prisma.LandedCostWhereInput | boolean
+  connect?: Prisma.LandedCostWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.LandedCostUpdateToOneWithWhereWithoutAdjustmentsInput, Prisma.LandedCostUpdateWithoutAdjustmentsInput>, Prisma.LandedCostUncheckedUpdateWithoutAdjustmentsInput>
+}
+
 export type LandedCostCreateNestedOneWithoutLinesInput = {
   create?: Prisma.XOR<Prisma.LandedCostCreateWithoutLinesInput, Prisma.LandedCostUncheckedCreateWithoutLinesInput>
   connectOrCreate?: Prisma.LandedCostCreateOrConnectWithoutLinesInput
@@ -628,6 +656,7 @@ export type LandedCostCreateWithoutInvoiceInput = {
   updatedAt?: Date | string
   lines?: Prisma.LandedCostLineCreateNestedManyWithoutLandedCostInput
   payments?: Prisma.LandedCostPaymentCreateNestedManyWithoutLandedCostInput
+  adjustments?: Prisma.LandedCostAdjustmentCreateNestedManyWithoutLandedCostInput
 }
 
 export type LandedCostUncheckedCreateWithoutInvoiceInput = {
@@ -644,6 +673,7 @@ export type LandedCostUncheckedCreateWithoutInvoiceInput = {
   updatedAt?: Date | string
   lines?: Prisma.LandedCostLineUncheckedCreateNestedManyWithoutLandedCostInput
   payments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutLandedCostInput
+  adjustments?: Prisma.LandedCostAdjustmentUncheckedCreateNestedManyWithoutLandedCostInput
 }
 
 export type LandedCostCreateOrConnectWithoutInvoiceInput = {
@@ -690,6 +720,90 @@ export type LandedCostScalarWhereInput = {
   updatedAt?: Prisma.DateTimeFilter<"LandedCost"> | Date | string
 }
 
+export type LandedCostCreateWithoutAdjustmentsInput = {
+  id?: string
+  ref: string
+  containerNo?: string | null
+  note?: string | null
+  status?: $Enums.LandedCostStatus
+  total?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  date?: Date | string
+  userId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  invoice: Prisma.InvoiceCreateNestedOneWithoutLandedCostsInput
+  lines?: Prisma.LandedCostLineCreateNestedManyWithoutLandedCostInput
+  payments?: Prisma.LandedCostPaymentCreateNestedManyWithoutLandedCostInput
+}
+
+export type LandedCostUncheckedCreateWithoutAdjustmentsInput = {
+  id?: string
+  ref: string
+  invoiceId: string
+  containerNo?: string | null
+  note?: string | null
+  status?: $Enums.LandedCostStatus
+  total?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  date?: Date | string
+  userId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  lines?: Prisma.LandedCostLineUncheckedCreateNestedManyWithoutLandedCostInput
+  payments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutLandedCostInput
+}
+
+export type LandedCostCreateOrConnectWithoutAdjustmentsInput = {
+  where: Prisma.LandedCostWhereUniqueInput
+  create: Prisma.XOR<Prisma.LandedCostCreateWithoutAdjustmentsInput, Prisma.LandedCostUncheckedCreateWithoutAdjustmentsInput>
+}
+
+export type LandedCostUpsertWithoutAdjustmentsInput = {
+  update: Prisma.XOR<Prisma.LandedCostUpdateWithoutAdjustmentsInput, Prisma.LandedCostUncheckedUpdateWithoutAdjustmentsInput>
+  create: Prisma.XOR<Prisma.LandedCostCreateWithoutAdjustmentsInput, Prisma.LandedCostUncheckedCreateWithoutAdjustmentsInput>
+  where?: Prisma.LandedCostWhereInput
+}
+
+export type LandedCostUpdateToOneWithWhereWithoutAdjustmentsInput = {
+  where?: Prisma.LandedCostWhereInput
+  data: Prisma.XOR<Prisma.LandedCostUpdateWithoutAdjustmentsInput, Prisma.LandedCostUncheckedUpdateWithoutAdjustmentsInput>
+}
+
+export type LandedCostUpdateWithoutAdjustmentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  containerNo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumLandedCostStatusFieldUpdateOperationsInput | $Enums.LandedCostStatus
+  total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  invoice?: Prisma.InvoiceUpdateOneRequiredWithoutLandedCostsNestedInput
+  lines?: Prisma.LandedCostLineUpdateManyWithoutLandedCostNestedInput
+  payments?: Prisma.LandedCostPaymentUpdateManyWithoutLandedCostNestedInput
+}
+
+export type LandedCostUncheckedUpdateWithoutAdjustmentsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  ref?: Prisma.StringFieldUpdateOperationsInput | string
+  invoiceId?: Prisma.StringFieldUpdateOperationsInput | string
+  containerNo?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumLandedCostStatusFieldUpdateOperationsInput | $Enums.LandedCostStatus
+  total?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  lines?: Prisma.LandedCostLineUncheckedUpdateManyWithoutLandedCostNestedInput
+  payments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutLandedCostNestedInput
+}
+
 export type LandedCostCreateWithoutLinesInput = {
   id?: string
   ref: string
@@ -704,6 +818,7 @@ export type LandedCostCreateWithoutLinesInput = {
   updatedAt?: Date | string
   invoice: Prisma.InvoiceCreateNestedOneWithoutLandedCostsInput
   payments?: Prisma.LandedCostPaymentCreateNestedManyWithoutLandedCostInput
+  adjustments?: Prisma.LandedCostAdjustmentCreateNestedManyWithoutLandedCostInput
 }
 
 export type LandedCostUncheckedCreateWithoutLinesInput = {
@@ -720,6 +835,7 @@ export type LandedCostUncheckedCreateWithoutLinesInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   payments?: Prisma.LandedCostPaymentUncheckedCreateNestedManyWithoutLandedCostInput
+  adjustments?: Prisma.LandedCostAdjustmentUncheckedCreateNestedManyWithoutLandedCostInput
 }
 
 export type LandedCostCreateOrConnectWithoutLinesInput = {
@@ -752,6 +868,7 @@ export type LandedCostUpdateWithoutLinesInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   invoice?: Prisma.InvoiceUpdateOneRequiredWithoutLandedCostsNestedInput
   payments?: Prisma.LandedCostPaymentUpdateManyWithoutLandedCostNestedInput
+  adjustments?: Prisma.LandedCostAdjustmentUpdateManyWithoutLandedCostNestedInput
 }
 
 export type LandedCostUncheckedUpdateWithoutLinesInput = {
@@ -768,6 +885,7 @@ export type LandedCostUncheckedUpdateWithoutLinesInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   payments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutLandedCostNestedInput
+  adjustments?: Prisma.LandedCostAdjustmentUncheckedUpdateManyWithoutLandedCostNestedInput
 }
 
 export type LandedCostCreateWithoutPaymentsInput = {
@@ -784,6 +902,7 @@ export type LandedCostCreateWithoutPaymentsInput = {
   updatedAt?: Date | string
   invoice: Prisma.InvoiceCreateNestedOneWithoutLandedCostsInput
   lines?: Prisma.LandedCostLineCreateNestedManyWithoutLandedCostInput
+  adjustments?: Prisma.LandedCostAdjustmentCreateNestedManyWithoutLandedCostInput
 }
 
 export type LandedCostUncheckedCreateWithoutPaymentsInput = {
@@ -800,6 +919,7 @@ export type LandedCostUncheckedCreateWithoutPaymentsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   lines?: Prisma.LandedCostLineUncheckedCreateNestedManyWithoutLandedCostInput
+  adjustments?: Prisma.LandedCostAdjustmentUncheckedCreateNestedManyWithoutLandedCostInput
 }
 
 export type LandedCostCreateOrConnectWithoutPaymentsInput = {
@@ -832,6 +952,7 @@ export type LandedCostUpdateWithoutPaymentsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   invoice?: Prisma.InvoiceUpdateOneRequiredWithoutLandedCostsNestedInput
   lines?: Prisma.LandedCostLineUpdateManyWithoutLandedCostNestedInput
+  adjustments?: Prisma.LandedCostAdjustmentUpdateManyWithoutLandedCostNestedInput
 }
 
 export type LandedCostUncheckedUpdateWithoutPaymentsInput = {
@@ -848,6 +969,7 @@ export type LandedCostUncheckedUpdateWithoutPaymentsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lines?: Prisma.LandedCostLineUncheckedUpdateManyWithoutLandedCostNestedInput
+  adjustments?: Prisma.LandedCostAdjustmentUncheckedUpdateManyWithoutLandedCostNestedInput
 }
 
 export type LandedCostCreateManyInvoiceInput = {
@@ -878,6 +1000,7 @@ export type LandedCostUpdateWithoutInvoiceInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lines?: Prisma.LandedCostLineUpdateManyWithoutLandedCostNestedInput
   payments?: Prisma.LandedCostPaymentUpdateManyWithoutLandedCostNestedInput
+  adjustments?: Prisma.LandedCostAdjustmentUpdateManyWithoutLandedCostNestedInput
 }
 
 export type LandedCostUncheckedUpdateWithoutInvoiceInput = {
@@ -894,6 +1017,7 @@ export type LandedCostUncheckedUpdateWithoutInvoiceInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lines?: Prisma.LandedCostLineUncheckedUpdateManyWithoutLandedCostNestedInput
   payments?: Prisma.LandedCostPaymentUncheckedUpdateManyWithoutLandedCostNestedInput
+  adjustments?: Prisma.LandedCostAdjustmentUncheckedUpdateManyWithoutLandedCostNestedInput
 }
 
 export type LandedCostUncheckedUpdateManyWithoutInvoiceInput = {
@@ -918,11 +1042,13 @@ export type LandedCostUncheckedUpdateManyWithoutInvoiceInput = {
 export type LandedCostCountOutputType = {
   lines: number
   payments: number
+  adjustments: number
 }
 
 export type LandedCostCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   lines?: boolean | LandedCostCountOutputTypeCountLinesArgs
   payments?: boolean | LandedCostCountOutputTypeCountPaymentsArgs
+  adjustments?: boolean | LandedCostCountOutputTypeCountAdjustmentsArgs
 }
 
 /**
@@ -949,6 +1075,13 @@ export type LandedCostCountOutputTypeCountPaymentsArgs<ExtArgs extends runtime.T
   where?: Prisma.LandedCostPaymentWhereInput
 }
 
+/**
+ * LandedCostCountOutputType without action
+ */
+export type LandedCostCountOutputTypeCountAdjustmentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.LandedCostAdjustmentWhereInput
+}
+
 
 export type LandedCostSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -966,6 +1099,7 @@ export type LandedCostSelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
   lines?: boolean | Prisma.LandedCost$linesArgs<ExtArgs>
   payments?: boolean | Prisma.LandedCost$paymentsArgs<ExtArgs>
+  adjustments?: boolean | Prisma.LandedCost$adjustmentsArgs<ExtArgs>
   _count?: boolean | Prisma.LandedCostCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["landedCost"]>
 
@@ -1021,6 +1155,7 @@ export type LandedCostInclude<ExtArgs extends runtime.Types.Extensions.InternalA
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
   lines?: boolean | Prisma.LandedCost$linesArgs<ExtArgs>
   payments?: boolean | Prisma.LandedCost$paymentsArgs<ExtArgs>
+  adjustments?: boolean | Prisma.LandedCost$adjustmentsArgs<ExtArgs>
   _count?: boolean | Prisma.LandedCostCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type LandedCostIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1036,6 +1171,7 @@ export type $LandedCostPayload<ExtArgs extends runtime.Types.Extensions.Internal
     invoice: Prisma.$InvoicePayload<ExtArgs>
     lines: Prisma.$LandedCostLinePayload<ExtArgs>[]
     payments: Prisma.$LandedCostPaymentPayload<ExtArgs>[]
+    adjustments: Prisma.$LandedCostAdjustmentPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1447,6 +1583,7 @@ export interface Prisma__LandedCostClient<T, Null = never, ExtArgs extends runti
   invoice<T extends Prisma.InvoiceDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.InvoiceDefaultArgs<ExtArgs>>): Prisma.Prisma__InvoiceClient<runtime.Types.Result.GetResult<Prisma.$InvoicePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   lines<T extends Prisma.LandedCost$linesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LandedCost$linesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$LandedCostLinePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   payments<T extends Prisma.LandedCost$paymentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LandedCost$paymentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$LandedCostPaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  adjustments<T extends Prisma.LandedCost$adjustmentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.LandedCost$adjustmentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$LandedCostAdjustmentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1934,6 +2071,30 @@ export type LandedCost$paymentsArgs<ExtArgs extends runtime.Types.Extensions.Int
   take?: number
   skip?: number
   distinct?: Prisma.LandedCostPaymentScalarFieldEnum | Prisma.LandedCostPaymentScalarFieldEnum[]
+}
+
+/**
+ * LandedCost.adjustments
+ */
+export type LandedCost$adjustmentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the LandedCostAdjustment
+   */
+  select?: Prisma.LandedCostAdjustmentSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the LandedCostAdjustment
+   */
+  omit?: Prisma.LandedCostAdjustmentOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.LandedCostAdjustmentInclude<ExtArgs> | null
+  where?: Prisma.LandedCostAdjustmentWhereInput
+  orderBy?: Prisma.LandedCostAdjustmentOrderByWithRelationInput | Prisma.LandedCostAdjustmentOrderByWithRelationInput[]
+  cursor?: Prisma.LandedCostAdjustmentWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.LandedCostAdjustmentScalarFieldEnum | Prisma.LandedCostAdjustmentScalarFieldEnum[]
 }
 
 /**

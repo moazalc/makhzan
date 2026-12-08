@@ -65,7 +65,7 @@ export class InvoiceError extends Error {
       | "WAREHOUSE_REQUIRED" // a returned-to-stock line must name a warehouse
       | "LANDED_COST_NOT_FOUND"
       | "LANDED_COST_LINE_NOT_FOUND" // a settlement named a cost that isn't on this document
-      | "LANDED_COST_LOCKED" // goods already received — the multiplier is baked into stock
+      | "LANDED_COST_NO_USD" // a change after receipt needs every USD figure (books 3d)
       | "LANDED_COST_PAID" // cash has moved against it; it can no longer be edited or deleted
       | "DUPLICATE_LINE" // one submission settled the same cost twice
       | "VENDOR_REQUIRED" // "the vendor paid it" needs a vendor on the invoice
