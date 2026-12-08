@@ -27,6 +27,7 @@ export const SOURCE_LABELS: Record<string, { en: string; ar: string }> = {
   PARTY_SETTLEMENT: { en: "Settlement", ar: "تسوية بين جهات" },
   OLD_SALARY_CASH: { en: "Old salary payment", ar: "دفع راتب قديم" },
   OLD_EXPENSE_CREDIT: { en: "Old expense on credit", ar: "مصروف آجل قديم" },
+  REVALUATION: { en: "Month-end revaluation", ar: "إعادة تقييم نهاية الشهر" },
 };
 
 export const sourceLabel = (type: string) => SOURCE_LABELS[type] ?? { en: type, ar: type };

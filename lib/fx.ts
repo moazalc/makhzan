@@ -192,6 +192,27 @@ export async function rateOn(
   return row.rate;
 }
 
+/**
+ * Units of `currency` per USD on `date`, from the cash rates, to 6 places:
+ * rate(USD) / rate(currency). USD is 1. Null when either rate is missing.
+ * Never the bank rate. (Books: manual entries and the month-end revaluation.)
+ */
+export async function perUsdRateOn(
+  currency: Currency,
+  date: Date,
+  db: Db = prisma,
+): Promise<Prisma.Decimal | null> {
+  if (currency === "USD") return new Prisma.Decimal(1);
+  try {
+    const usd = await rateOn("USD", date, db);
+    const own = await rateOn(currency, date, db);
+    return usd.div(own).toDecimalPlaces(6, Prisma.Decimal.ROUND_HALF_UP);
+  } catch (e) {
+    if (e instanceof FxError && e.code === "NO_RATE") return null;
+    throw e;
+  }
+}
+
 /** Today's rate, for prefilling a form. Same contract as `rateOn`. */
 export async function currentRate(currency: Currency, db: Db = prisma): Promise<Prisma.Decimal> {
   return rateOn(currency, new Date(), db);

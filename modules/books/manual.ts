@@ -2,8 +2,7 @@ import "server-only";
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { Currency } from "@/lib/generated/prisma/client";
 import { command } from "@/lib/command";
-import { prisma } from "@/lib/prisma";
-import { FxError, rateOn } from "@/lib/fx";
+import { perUsdRateOn } from "@/lib/fx";
 import { postJournal } from "@/lib/ledger/post";
 import { reverseJournal } from "@/lib/ledger/reverse";
 import { BooksError } from "./accounts";
@@ -16,23 +15,8 @@ import { manualEntrySchema, reverseEntrySchema, type ManualEntryInput } from "./
 // and the number. No approval step: an entry posts at once.
 // ---------------------------------------------------------------------------
 
-type Db = Prisma.TransactionClient | typeof prisma;
-
-/**
- * Units of `currency` per USD on `date`, from the cash rates, to 6 places.
- * USD is 1. Null when either rate is missing. Never the bank rate.
- */
-export async function perUsdRate(currency: Currency, date: Date, db: Db = prisma): Promise<Prisma.Decimal | null> {
-  if (currency === "USD") return new Prisma.Decimal(1);
-  try {
-    const usd = await rateOn("USD", date, db);
-    const own = await rateOn(currency, date, db);
-    return usd.div(own).toDecimalPlaces(6, Prisma.Decimal.ROUND_HALF_UP);
-  } catch (e) {
-    if (e instanceof FxError && e.code === "NO_RATE") return null;
-    throw e;
-  }
-}
+/** Re-exported under its old name; the rate now lives in lib/fx.ts (books 3c, Decision 10). */
+export const perUsdRate = perUsdRateOn;
 
 /** A date-only form value is UTC midnight (as banking's valueDateOf); empty means now. */
 function entryDateOf(date?: string): Date {
@@ -74,7 +58,7 @@ const postCmd = command({
       let rate = l.rate.trim();
       if (l.currency === "USD") rate = "1";
       else if (rate === "") {
-        if (!cache.has(l.currency)) cache.set(l.currency, await perUsdRate(l.currency, date, tx));
+        if (!cache.has(l.currency)) cache.set(l.currency, await perUsdRateOn(l.currency, date, tx));
         const filled = cache.get(l.currency);
         if (!filled) throw new BooksError("NO_RATE");
         rate = filled.toString();
