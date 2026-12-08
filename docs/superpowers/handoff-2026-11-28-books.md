@@ -3,6 +3,38 @@
 Read this first, then the master spec:
 `docs/superpowers/specs/2026-11-17-books-usd-double-entry-design.md`.
 
+## Current status (2026-12-08, end of day): read this block first
+
+- **Phases 0 to 3d are all on `origin/master`** (head `a95ac4d`). 3a and 3b came in through merge
+  commits; 3c and 3d were fast-forwarded. The "not merged" or "not pushed" notes further down are
+  older than this block.
+- **Nothing after Phase 0 runs on production.** As of the last note, production is still `e10790e`
+  on a detached HEAD (see below). Phases 1 to 3d go out together in one release when the client is
+  ready. Run the runbook sections in order, §3.1 to §3.7 (Phase 1, the Phase 2 journal and shadow posting, then 3a to 3d).
+  - Phase 3b's migration is `20261208100000_owner_money`; 3d's is
+    `20261209100000_landed_cost_adjustment`; 3c has none.
+  - Run `pnpm db:seed:rbac` once after the migrations. It adds `books:read`, `journal:manual` and
+    `books:close`.
+  - After release, the client enters today's USD cash and bank rates.
+- **Last full check on master** (`a95ac4d`): 2,824 tests pass (6 skipped), tsc clean, lint 0 errors
+  (11 warnings), build clean.
+- **Open work**
+  - **Phase 4 (reports and going live, spec "Phase 4").** No plan yet. It is the next step:
+    brainstorm, then a plan, approved before any code.
+  - **`hotfix/print-idle-close`** is pushed but not merged into master (one commit, `67c4e52`).
+    Merging it is the user's call.
+  - **Leftovers from each phase** are in `docs/gaps.md`, under "Books 3b", "Books 3c" and
+    "Books 3d". For 3d these are:
+    - the dinar cost does not move;
+    - Sales & margin does not show the cost-of-goods-sold share yet;
+    - pre-1b receipts use the invoice's current rates;
+    - there is no delete button for landed costs;
+    - returned goods still count as received;
+    - there is no product row lock on `costPriceUsd`.
+- **Picking up:** `git fetch && git checkout master`. Then copy `.env` and `.env.test` by hand,
+  run `pnpm install`, `npx prisma generate` and `TZ=UTC pnpm test`. Never run migrations, seeds or
+  psql against the database in `.env`: it is a production copy.
+
 ## Where things stand (updated 2026-12-08, 3b built)
 
 - **Phases 0, 1a, 1b, 1c, 1d: merged and pushed** (`origin/master` has them; 1d merge `8bcfe7e`).
@@ -124,7 +156,7 @@ Read this first, then the master spec:
   `pnpm db:seed:rbac` (runbook §3.6). How it reads: `docs/how-it-works/books.md`, "Closing a month
   and revaluation". Leftovers are in `docs/gaps.md` under "Books 3c".
   **Next:** the user decides whether to merge 3c; then 3d, late landed costs.
-- **Phase 3d built on branch `feat/books-phase-3d`, not merged, not pushed, not deployed.** Late
+- **Phase 3d built on branch `feat/books-phase-3d`; merged into `master` (fast-forward) and pushed 2026-12-08, not deployed.** Late
   landed costs: the lock is gone, so a landed cost can be added, edited or deleted after goods are
   received (dated today, USD figures required, still no edit once paid). Each change is a signed
   difference shared across products, oldest sold first, split into stock, cost of goods sold and
@@ -134,7 +166,7 @@ Read this first, then the master spec:
   `docs/how-it-works/books.md`, "Late landed costs". Leftovers are in `docs/gaps.md` under "Books 3d".
   Full check on the branch: 2,823 tests pass (6 skipped; 229 files, 1 skipped), tsc clean, lint 0
   errors (11 warnings), build clean.
-  **Next:** the user decides whether to merge 3d; then Phase 4.
+  Full suite on master after the review fixes: 2,824 pass (6 skipped). **Next:** Phase 4.
 - **Phase 4:** no plan written yet.
 
 Starting on another machine: `git fetch`, then `git checkout feat/books-phase-3b-manual-entries` (or
