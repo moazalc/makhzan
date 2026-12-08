@@ -145,6 +145,16 @@ describe("actions say PERIOD_CLOSED", () => {
     expect(await prisma.paymentAllocation.count()).toBe(0);
   });
 
+  it("invoices: validating a draft dated in a closed month goes back to the invoice with the code", async () => {
+    const setup = await setupSale();
+    const { invoice } = await makeDraftInvoice(setup);
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { date: new Date("2026-03-28T10:00:00Z") } });
+    await close("2026-03");
+    const caught = await refusal(() => invoiceActions.validateInvoiceAction(invoice.id));
+    expect((caught as Error).message).toBe(`NEXT_REDIRECT:/invoices/${invoice.id}?error=PERIOD_CLOSED`);
+    expect((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status).toBe("DRAFT");
+  });
+
   it("warehouses: a stock adjustment", async () => {
     const [product, warehouse] = await Promise.all([makeProduct({ costPriceUsd: "5" }), makeWarehouse()]);
     await receiveStock({ productId: product.id, warehouseId: warehouse.id, quantity: "10", initial: true, reason: "" } as never);

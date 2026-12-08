@@ -330,8 +330,18 @@ export async function setDueDateAction(
   return { ok: true };
 }
 
+// Validating posts the amount owed at the invoice's own date, so a draft dated
+// in a closed month is refused. The reason goes to the invoice page as
+// `?error=`, as the banking undo pages do; anything unknown still throws.
 export async function validateInvoiceAction(id: string): Promise<void> {
-  await validateInvoice(id);
+  try {
+    await validateInvoice(id);
+  } catch (error) {
+    if (isPeriodClosed(error)) redirect(`/invoices/${id}?error=PERIOD_CLOSED`);
+    if (error instanceof InvoiceError) redirect(`/invoices/${id}?error=${error.code}`);
+    if (error instanceof ForbiddenError) redirect(`/invoices/${id}?error=FORBIDDEN`);
+    throw error;
+  }
   revalidatePath(`/invoices/${id}`);
   revalidatePath("/invoices");
 }

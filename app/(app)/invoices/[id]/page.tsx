@@ -52,6 +52,7 @@ import { SummaryItem, SummaryStrip } from "@/components/layout/detail";
 import { VoucherSummary } from "@/modules/invoices/components/voucher-summary";
 import { documentVouchers } from "@/modules/invoices/vouchers";
 import { Banner } from "@/components/ui/banner";
+import { ErrorBanner } from "@/components/ui/error-banner";
 import { paymentDocTone, returnTone } from "@/modules/invoices/status-tone";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -133,6 +134,10 @@ export default async function InvoiceDetailPage({
   const calendar = await getCalendar();
   const dict = await getDictionary(locale);
   const t = dict.invoices.invoiceDetail;
+  const errorCode = typeof sp.error === "string" ? sp.error : undefined;
+  const errorMsg = errorCode
+    ? ((dict.invoices.errors as Record<string, string>)[errorCode] ?? errorCode)
+    : undefined;
 
   // Which currency this page states its money in. A USD invoice can be read in
   // base without anything stored changing — the document's own frozen rate does
@@ -452,6 +457,7 @@ export default async function InvoiceDetailPage({
 
   return (
     <Page>
+      <ErrorBanner>{errorMsg}</ErrorBanner>
       <PageHeader
         // The number is the title; the customer moves to the line under it,
         // as a link — it used to be plain text in the title, a dead end.
