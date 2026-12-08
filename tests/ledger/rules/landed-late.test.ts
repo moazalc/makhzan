@@ -77,4 +77,18 @@ describe("splitLateLanded", () => {
     expect(full.transitUsd.toFixed(2)).toBe("100.00");
     expect(full.fullyReceived).toBe(true);
   });
+
+  it("negative cap rounds down so the average never goes below zero", () => {
+    const r = splitLateLanded({
+      deltaUsd: D(-100),
+      subtotalUsd: D(300),
+      products: [prod({ received: 3, stock: 3, n: 100, avg: "2.001667" })],
+      fullyReceived: false,
+    });
+    const l = r.lines[0];
+    expect(l.shareUsd.toFixed(2)).toBe("-100.00");
+    expect(l.stockUsd.toFixed(2)).toBe("-6.00");
+    expect(l.cogsUsd.toFixed(2)).toBe("-94.00");
+    expect(l.avgAfterUsd!.toFixed(6)).toBe("0.001667");
+  });
 });

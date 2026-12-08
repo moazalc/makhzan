@@ -28,7 +28,7 @@ Items marked *(user)* were answered by the user on 2026-12-08. Everything else i
    - product share = `cents(R × n × deltaUsd ÷ subtotalUsd)`;
    - stock share = `cents(share × H ÷ R)`; cost of goods sold = share − stock share;
    - the stock share goes to stock only when `H > 0` and `costPriceUsd` is not null; otherwise all of the share goes to cost of goods sold;
-   - for a negative stock share, the stock share is capped so the new average is not below 0 (`|stock share| ≤ cents(S × costPriceUsd)`), and the excess goes to cost of goods sold;
+   - for a negative stock share, the stock share is capped so the new average is not below 0 (`|stock share| ≤ S × costPriceUsd`, rounded down to cents), and the excess goes to cost of goods sold;
    - new average `costPriceUsd` = `round6(old + stock share ÷ S)`.
 
    **Order fully received** (every product line has `R ≥` ordered qty): the whole delta leaves transit. The remainder `delta − Σ product shares` (free-text lines' share plus rounding) goes to `rounding` when `|remainder| ≤ 1.00` USD (`TRANSIT_ROUNDING_LIMIT_USD`), and to `stockDifferences` when it is larger, as `receiveGoods` does. Otherwise the remainder stays in transit, and later receipts pick it up through the multiplier.

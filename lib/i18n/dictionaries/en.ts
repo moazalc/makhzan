@@ -3030,7 +3030,7 @@ const en = {
       RECEIPT_MISMATCH: "Received quantities cannot exceed what is still outstanding.",
       NO_RECEIVABLE_LINES: "This order has no products to receive.",
       RECEIPT_NEEDS_INVOICE:
-        "Create and validate the vendor invoice before receiving. Landed costs can only be added up to that point.",
+        "Create and validate the vendor invoice before receiving.",
       NOT_CREDITABLE: "This document can't be returned.",
       NOTHING_TO_CREDIT: "Every line on this invoice has already been returned in full.",
       CREDIT_MISMATCH: "Returned quantities cannot exceed what is still available to return.",
@@ -3041,7 +3041,7 @@ const en = {
       VENDOR_REQUIRED: "This shipment has no vendor to owe.",
       LANDED_COST_NO_USD:
         "A USD rate is needed for this cost and the invoice before it can be added after the goods arrived.",
-      LANDED_COST_PAID: "This document has been paid; correct it by editing rather than deleting.",
+      LANDED_COST_PAID: "This cost has a payment, so it can't be changed or deleted.",
       RATE_REQUIRED: "Enter an exchange rate for the amount in another currency.",
       MIXED_CURRENCIES: "One payment cannot settle invoices in different currencies.",
       PAYMENT_METHOD_REQUIRED: "Choose how the customer paid: cash or transfer.",
@@ -3324,11 +3324,10 @@ const en = {
       statusOver: "{product} is more than the outstanding quantity.",
       shortBy: "Still need {qty}",
       overStock: "Only {qty} in {warehouse}.",
-      // Receiving is the point of no return for landed costs, and the only warning
-      // that matters is the one BEFORE it — afterwards the option is just gone.
+      // A nudge: costs entered before receiving go into this receipt's cost.
       landedWarningTitle: "No landed costs recorded",
       landedWarning:
-        "Receiving fixes this shipment's landed costs for good, and none have been recorded yet. If there is freight, customs or clearing to add, add it first.",
+        "Landed costs entered before receiving go into this receipt's cost. Costs added later are split by where the goods are by then.",
       landedWarningAction: "Add landed costs",
       receiveAnyway: "Receive anyway",
     },

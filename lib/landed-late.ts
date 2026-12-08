@@ -72,10 +72,11 @@ export function splitLateLanded(a: {
     if (H.gt(0) && p.costPriceUsd !== null && p.received.gt(0)) {
       stockUsd = cents(share.times(H).div(p.received));
       if (stockUsd.isNegative()) {
-        const cap = cents(S.times(p.costPriceUsd));
+        const cap = S.times(p.costPriceUsd).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN);
         if (stockUsd.abs().gt(cap)) stockUsd = cap.negated();
       }
       avgAfterUsd = round6(p.costPriceUsd.plus(stockUsd.div(S)));
+      if (avgAfterUsd.isNegative()) avgAfterUsd = ZERO;
     }
     return {
       productId: p.productId,
