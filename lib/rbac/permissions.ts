@@ -108,6 +108,9 @@ export const PERMISSIONS = {
   // Books Phase 3b: hand-written entries are the one way to put a number in the
   // books that no document produced, so they get their own key.
   "journal:manual": "Post and reverse manual journal entries, and add or rename accounts",
+  // Books Phase 3c: closing a month freezes it and posts its revaluation.
+  // Reopening additionally needs a super admin.
+  "books:close": "Close accounting months",
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;

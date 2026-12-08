@@ -23,7 +23,14 @@ export type BooksErrorCode =
   | "FUTURE_DATE"
   | "NO_RATE"
   | "JOURNAL_OFF"
-  | "NOT_MANUAL";
+  | "NOT_MANUAL"
+  | "PERIOD_NOT_ENDED"
+  | "ALREADY_CLOSED"
+  | "EARLIER_OPEN"
+  | "OPEN_FAILURES"
+  | "CHECKS_FAILED"
+  | "NOT_LATEST_CLOSED"
+  | "NOT_CLOSED";
 
 export class BooksError extends Error {
   constructor(

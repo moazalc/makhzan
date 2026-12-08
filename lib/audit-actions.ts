@@ -141,6 +141,8 @@ export const AUDIT_ACTIONS = {
   "ledger-account.update": { en: "Edit", ar: "تعديل" },
   "journal-entry.create": { en: "Post", ar: "ترحيل" },
   "journal-entry.reverse": { en: "Reverse", ar: "عكس" },
+  "accounting-period.close": { en: "Close month", ar: "إغلاق الشهر" },
+  "accounting-period.reopen": { en: "Reopen month", ar: "إعادة فتح الشهر" },
 
   "export.run": { en: "Export", ar: "تصدير" },
   "import.run": { en: "Import", ar: "استيراد" },
@@ -186,6 +188,7 @@ export const AUDIT_MODULE_LABELS: Record<string, Label> = {
   backup: { en: "Backup", ar: "نسخة احتياطية" },
   "ledger-account": { en: "Ledger account", ar: "حساب دفتري" },
   "journal-entry": { en: "Journal entry", ar: "قيد يومية" },
+  "accounting-period": { en: "Accounting period", ar: "فترة محاسبية" },
   export: { en: "Export", ar: "تصدير" },
   import: { en: "Import", ar: "استيراد" },
 };
