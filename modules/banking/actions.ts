@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { ForbiddenError } from "@/lib/rbac/enforce";
+import { isPeriodClosed } from "@/lib/ledger/shadow";
 import {
   bankAccountInputSchema,
   accountFormToRaw,
@@ -115,6 +116,13 @@ function fieldErrors(error: z.ZodError): Record<string, string[]> {
 
 const FORBIDDEN_STATE: FormState = { errors: { _form: ["FORBIDDEN"] } };
 
+// The `?error=` code a detail-page redirect carries for a refused undo.
+function errorCodeOf(error: unknown): string {
+  if (error instanceof BankError) return error.code;
+  if (isPeriodClosed(error)) return "PERIOD_CLOSED";
+  return "FORBIDDEN";
+}
+
 function isUniqueViolation(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"
@@ -191,6 +199,7 @@ export async function createTransferAction(
     ({ txnIds } = await createTransfer(parsed.data));
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
     throw error;
@@ -231,6 +240,7 @@ export async function createPartySettlementAction(
     id = settlement.id;
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
     throw error;
@@ -250,9 +260,9 @@ export async function reverseTransferAction(id: string): Promise<void> {
   try {
     await reverseTransfer(id);
   } catch (error) {
-    if (error instanceof BankError || error instanceof ForbiddenError) {
+    if (error instanceof BankError || error instanceof ForbiddenError || isPeriodClosed(error)) {
       redirect(
-        `/banking/transfers/${id}?error=${error instanceof BankError ? error.code : "FORBIDDEN"}`,
+        `/banking/transfers/${id}?error=${errorCodeOf(error)}`,
       );
     }
     throw error;
@@ -303,6 +313,7 @@ export async function createExpenseAction(
     await createExpense(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
   }
@@ -324,6 +335,7 @@ export async function updateExpenseAction(
     await updateExpense(id, parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
   }
@@ -348,6 +360,7 @@ export async function payExpenseAction(
     ({ cashTxnId } = await payExpense(id, parsed.data));
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
   }
@@ -362,9 +375,9 @@ export async function deleteExpenseAction(id: string): Promise<void> {
   try {
     await deleteExpense(id);
   } catch (error) {
-    if (error instanceof BankError || error instanceof ForbiddenError) {
+    if (error instanceof BankError || error instanceof ForbiddenError || isPeriodClosed(error)) {
       // Surface the reason on the detail page rather than a raw throw.
-      redirect(`/banking/expenses/${id}?error=${error instanceof BankError ? error.code : "FORBIDDEN"}`);
+      redirect(`/banking/expenses/${id}?error=${errorCodeOf(error)}`);
     }
     throw error;
   }
@@ -442,6 +455,7 @@ export async function createAdvanceAction(
     await createAdvance(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
   }
@@ -463,6 +477,7 @@ export async function createAdvanceRepaymentAction(
     await createAdvanceRepayment(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
   }
@@ -486,6 +501,7 @@ export async function createPayslipAction(
     await createPayslip(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
   }
@@ -507,6 +523,7 @@ export async function paySalaryAction(
     await paySalary(payslipId, parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
   }
@@ -531,6 +548,7 @@ export async function createLoanAction(
     created = await createLoan(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
     throw error;
@@ -557,6 +575,7 @@ export async function repayLoanAction(
     await repayLoan(loanId, parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
   }
@@ -574,9 +593,9 @@ export async function reverseLoanAction(id: string): Promise<void> {
   try {
     await reverseLoan(id);
   } catch (error) {
-    if (error instanceof BankError || error instanceof ForbiddenError) {
+    if (error instanceof BankError || error instanceof ForbiddenError || isPeriodClosed(error)) {
       redirect(
-        `/banking/loans/${id}?error=${error instanceof BankError ? error.code : "FORBIDDEN"}`,
+        `/banking/loans/${id}?error=${errorCodeOf(error)}`,
       );
     }
     throw error;
@@ -613,6 +632,7 @@ export async function postManualTransactionAction(
     txnId = txn.id;
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) {
       // Name what is holding the debt, so the message is actionable rather than
       // merely correct (spec §4.4). Best-effort: a failure to enumerate must not
@@ -672,6 +692,7 @@ export async function postPartyAdjustmentAction(
     entryId = entry.id;
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) {
       // Same courtesy as a blocked settlement: name the invoices holding the
       // debt so the message is actionable. Best-effort — a failure to enumerate
@@ -715,6 +736,7 @@ export async function postPartyOpeningAction(
     entryId = entry.id;
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
   }
@@ -741,6 +763,7 @@ export async function reverseTransactionAction(
     counterpartyId = reversal.counterpartyId;
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
   }
@@ -767,6 +790,7 @@ export async function reverseCreditEntryAction(
     counterpartyId = reversal.counterpartyId;
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof BankError) return { errors: { _form: [error.code] } };
     throw error;
   }

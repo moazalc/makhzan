@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { ForbiddenError } from "@/lib/rbac/enforce";
+import { isPeriodClosed } from "@/lib/ledger/shadow";
 import {
   warehouseInputSchema,
   warehouseFormToRaw,
@@ -121,6 +122,7 @@ export async function receiveStockAction(
     await receiveStock(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     throw error;
   }
 
@@ -150,6 +152,7 @@ export async function adjustStockAction(
     await adjustStock(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof StockError) return { errors: { _form: [error.code] } };
     throw error;
   }
@@ -182,6 +185,7 @@ export async function createTransferAction(
     await createTransfer(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return FORBIDDEN_STATE;
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof StockError) return { errors: { _form: [error.code] } };
     if (isUniqueViolation(error)) return { errors: { _form: ["DUPLICATE"] } };
     throw error;

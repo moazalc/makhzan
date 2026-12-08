@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { recordDailyRates } from "./daily";
 import { ForbiddenError } from "@/lib/rbac/enforce";
+import { isPeriodClosed } from "@/lib/ledger/shadow";
 import {
   dailyRatesSchema,
   exchangeRateCorrectionSchema,
@@ -44,6 +45,7 @@ export async function recordExchangeRateAction(
     await recordExchangeRate(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return { errors: { _form: ["FORBIDDEN"] } };
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof MoneyError) return { errors: { currency: [error.code] } };
     throw error;
   }
@@ -77,6 +79,7 @@ export async function correctExchangeRateAction(
     result = await correctExchangeRate(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return { errors: { _form: ["FORBIDDEN"] } };
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof MoneyError) {
       const field = error.code === "SAME_RATE" ? "rateToBase" : "_form";
       return { errors: { [field]: [error.code] } };
@@ -105,6 +108,7 @@ export async function recordDailyRatesAction(
     await recordDailyRates(parsed.data);
   } catch (error) {
     if (error instanceof ForbiddenError) return { errors: { _form: ["FORBIDDEN"] } };
+    if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof MoneyError) return { errors: { _form: [error.code] } };
     throw error;
   }

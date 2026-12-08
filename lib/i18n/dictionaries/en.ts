@@ -1490,6 +1490,7 @@ const en = {
       transfer: "Transfer",
     },
     errors: {
+      PERIOD_CLOSED: "That month is closed in the books. Pick a date in an open month, or ask the owner to reopen it.",
       REQUIRED: "This field is required.",
       INVALID_NUMBER: "Enter a valid number.",
       MUST_BE_POSITIVE: "Enter a quantity greater than zero.",
@@ -1764,6 +1765,7 @@ const en = {
         note: "Note",
       },
       errors: {
+        PERIOD_CLOSED: "That month is closed in the books. Pick a date in an open month, or ask the owner to reopen it.",
         REQUIRED: "This field is required.",
         INVALID_NUMBER: "Enter a valid number.",
         INVALID_DATE: "Enter a valid date.",
@@ -1777,6 +1779,7 @@ const en = {
       },
     },
     errors: {
+      PERIOD_CLOSED: "That month is closed in the books. Pick a date in an open month, or ask the owner to reopen it.",
       NO_RATE: "No exchange rate has been recorded for this currency on or before this date.",
       RATE_REQUIRED: "Enter an exchange rate for the amount in another currency.",
       RATE_NOT_ONE: "Amounts in the same currency always use a rate of 1.",
@@ -2360,6 +2363,7 @@ const en = {
       empty: "No outstanding credit.",
     },
     errors: {
+      PERIOD_CLOSED: "That month is closed in the books. Pick a date in an open month, or ask the owner to reopen it.",
       REQUIRED: "Required.",
       INVALID_NUMBER: "Enter a valid number.",
       MUST_BE_POSITIVE: "Must be greater than zero.",
@@ -2988,6 +2992,7 @@ const en = {
       },
     },
     errors: {
+      PERIOD_CLOSED: "That month is closed in the books. Pick a date in an open month, or ask the owner to reopen it.",
       FORBIDDEN: "You don't have permission to do that.",
       DUPLICATE: "That reference is already taken.",
       INVALID_PAYLOAD: "The form data was malformed.",
