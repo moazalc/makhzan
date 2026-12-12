@@ -1,0 +1,81 @@
+# Builds the Docker images for an environment branch and pushes them to GHCR.
+# The server never builds: its update script pulls the images tagged with the
+# branch name, runs migrations, and restarts the app.
+#
+#   dev        -> makhzan-dev.cn7bro.com
+#   staging    -> makhzan-staging.cn7bro.com
+#   production -> makhzan.cn7bro.com
+#
+# Two images per build:
+#   ghcr.io/moazalc/makhzan:<branch>        the app (Dockerfile target `runner`)
+#   ghcr.io/moazalc/makhzan-tools:<branch>  Prisma CLI for `prisma migrate deploy`
+#                                           (target `builder`; the update script
+#                                           removes it after migrating, it is big)
+#
+# Every build is also tagged with its commit (<branch>-sha-<7 chars>) so a
+# deploy can be rolled back to any earlier build.
+name: Build image
+
+on:
+  push:
+    branches: [dev, staging, production]
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  APP_IMAGE: ghcr.io/${{ github.repository_owner }}/makhzan
+  TOOLS_IMAGE: ghcr.io/${{ github.repository_owner }}/makhzan-tools
+
+jobs:
+  build:
+    if: contains(fromJSON('["dev","staging","production"]'), github.ref_name)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Short commit id
+        id: meta
+        run: echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The app has no NEXT_PUBLIC_* build args, so the same Dockerfile builds
+      # every environment; only the tag differs.
+      - name: App image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: runner
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.APP_IMAGE }}:${{ github.ref_name }}
+            ${{ env.APP_IMAGE }}:${{ github.ref_name }}-sha-${{ steps.meta.outputs.short_sha }}
+          cache-from: type=gha,scope=${{ github.ref_name }}
+          cache-to: type=gha,scope=${{ github.ref_name }},mode=max
+
+      # Reuses the builder stage from the step above (same buildx builder).
+      - name: Tools image (migrations)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: builder
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.TOOLS_IMAGE }}:${{ github.ref_name }}
+            ${{ env.TOOLS_IMAGE }}:${{ github.ref_name }}-sha-${{ steps.meta.outputs.short_sha }}
+          cache-from: type=gha,scope=${{ github.ref_name }}
