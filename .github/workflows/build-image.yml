@@ -1,19 +1,21 @@
-# Builds the Docker images for an environment branch and pushes them to GHCR.
-# The server never builds: its update script pulls the images tagged with the
-# branch name, runs migrations, and restarts the app.
+# Builds the Docker images for an environment branch and sends them straight
+# to the cloud server over SSH (no registry):
 #
 #   dev        -> makhzan-dev.cn7bro.com
 #   staging    -> makhzan-staging.cn7bro.com
 #   production -> makhzan.cn7bro.com
 #
 # Two images per build:
-#   ghcr.io/moazalc/makhzan:<branch>        the app (Dockerfile target `runner`)
-#   ghcr.io/moazalc/makhzan-tools:<branch>  Prisma CLI for `prisma migrate deploy`
-#                                           (target `builder`; the update script
-#                                           removes it after migrating, it is big)
+#   makhzan:<branch> + makhzan:<branch>-sha-<7>   the app (Dockerfile target `runner`)
+#   makhzan-tools:<branch>                        Prisma CLI for `prisma migrate deploy`
+#                                                 (target `builder`; big, so the update
+#                                                 script removes it after migrating)
 #
-# Every build is also tagged with its commit (<branch>-sha-<7 chars>) so a
-# deploy can be rolled back to any earlier build.
+# Nothing goes live here: on the server, `update makhzan-<branch>` (or
+# `deploy makhzan <branch>` from a PC) migrates and switches to the new build.
+#
+# Needs the repository secret CLOUD_SSH_KEY: a key that the server only lets
+# run /usr/local/bin/ci-load (it can load images and nothing else).
 name: Build image
 
 on:
@@ -27,11 +29,10 @@ concurrency:
 
 permissions:
   contents: read
-  packages: write
 
 env:
-  APP_IMAGE: ghcr.io/${{ github.repository_owner }}/makhzan
-  TOOLS_IMAGE: ghcr.io/${{ github.repository_owner }}/makhzan-tools
+  CLOUD_HOST: 159.173.145.233
+  CLOUD_HOST_KEY: "159.173.145.233 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP4sgMxlIf0RdeGx2HcHLjiZt5dDKp7LQxIDtiDtw1uO"
 
 jobs:
   build:
@@ -40,17 +41,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Short commit id
+      - name: Build tag
         id: meta
-        run: echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        run: echo "tag=${{ github.ref_name }}-sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
-
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
 
       # The app has no NEXT_PUBLIC_* build args, so the same Dockerfile builds
       # every environment; only the tag differs.
@@ -60,10 +55,10 @@ jobs:
           context: .
           target: runner
           platforms: linux/amd64
-          push: true
+          load: true
           tags: |
-            ${{ env.APP_IMAGE }}:${{ github.ref_name }}
-            ${{ env.APP_IMAGE }}:${{ github.ref_name }}-sha-${{ steps.meta.outputs.short_sha }}
+            makhzan:${{ github.ref_name }}
+            makhzan:${{ steps.meta.outputs.tag }}
           cache-from: type=gha,scope=${{ github.ref_name }}
           cache-to: type=gha,scope=${{ github.ref_name }},mode=max
 
@@ -74,8 +69,19 @@ jobs:
           context: .
           target: builder
           platforms: linux/amd64
-          push: true
-          tags: |
-            ${{ env.TOOLS_IMAGE }}:${{ github.ref_name }}
-            ${{ env.TOOLS_IMAGE }}:${{ github.ref_name }}-sha-${{ steps.meta.outputs.short_sha }}
+          load: true
+          tags: makhzan-tools:${{ github.ref_name }}
           cache-from: type=gha,scope=${{ github.ref_name }}
+
+      - name: Send to the server
+        env:
+          CLOUD_SSH_KEY: ${{ secrets.CLOUD_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "$CLOUD_SSH_KEY" > ~/.ssh/cloud && chmod 600 ~/.ssh/cloud
+          echo "$CLOUD_HOST_KEY" > ~/.ssh/known_hosts
+          # One archive for both images, so the layers they share are sent once.
+          docker save makhzan:${{ github.ref_name }} makhzan:${{ steps.meta.outputs.tag }} \
+                      makhzan-tools:${{ github.ref_name }} \
+            | gzip -1 \
+            | ssh -i ~/.ssh/cloud -o IdentitiesOnly=yes ubuntu@"$CLOUD_HOST"
