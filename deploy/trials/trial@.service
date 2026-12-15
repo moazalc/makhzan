@@ -1,0 +1,11 @@
+[Unit]
+Description=Client trial %i, awake
+After=docker.service
+StartLimitIntervalSec=0
+
+[Service]
+# serve starts the container, then becomes the proxy. The proxy exits after 30
+# idle minutes, and that puts the container back to sleep.
+ExecStart=/usr/local/lib/trials/serve %i
+ExecStopPost=-/usr/bin/docker stop -t 10 trial-%i
+TimeoutStopSec=40

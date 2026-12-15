@@ -1,0 +1,28 @@
+__HOST__ {
+	import log trial-__NAME__
+	header X-Robots-Tag "noindex, nofollow"
+	request_body {
+		max_size 25MiB
+	}
+
+	# Bots find new sites through their public certificates. Only a signed-in
+	# visitor or the login page may wake the app: the same rule as proxy.ts.
+	@wakes {
+		path /login* /api/auth* /api/public* /_next/static* /_next/image* /favicon.ico*
+	}
+	@signedin header_regexp Cookie better-auth\.session_token=
+
+	handle /robots.txt {
+		respond "User-agent: *
+Disallow: /"
+	}
+	handle @wakes {
+		import trial-app __NAME__
+	}
+	handle @signedin {
+		import trial-app __NAME__
+	}
+	handle {
+		redir /login 307
+	}
+}

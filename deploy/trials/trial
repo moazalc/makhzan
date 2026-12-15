@@ -1,0 +1,331 @@
+#!/usr/bin/env bash
+# Client trials: one sleeping copy of Makhzan per client.
+#
+#   trial create <name> [--password X] [--days N]   new empty trial; prints the login
+#   trial list                                      every trial and its days left
+#   trial extend <name> <days>                      more time; reopens an ended trial
+#   trial password <name> [new]                     reset the admin password
+#   trial delete <name>                             final backup, then delete
+#   trial release                                   move every trial to the build dev is running
+#   trial daily                                     reminders, endings, deletions (runs at 06:00 UTC)
+#
+#   trial create <name> --from file.dump            start from an existing database
+#
+# Design: docs/superpowers/specs/2026-12-15-client-trials-design.md
+# Never run `db:seed` on an existing trial: it brings back admin@makhzan.local / admin.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || exec sudo -- "$(readlink -f "$0")" "$@"
+umask 077
+
+ROOT=/srv/trials
+CLIENTS=/srv/trials/clients
+SHARE=/usr/local/share/trials
+BACKUP=/srv/backups/backup.sh
+. /usr/local/lib/trials/lib.sh
+. /srv/trials/config
+
+say() { echo "[$(date -u +%T)] $*"; }
+die() { echo "trial: $*" >&2; exit 1; }
+db_of() { echo "trial_${1//-/_}"; }
+sql() { docker exec -i trials-db psql -qAtX -v ON_ERROR_STOP=1 -U postgres "$@"; }   # SQL comes from stdin
+load() { . "$CLIENTS/$1/.env"; . "$CLIENTS/$1/trial.conf"; }                        # NAME HOST IP ... ENDS STATE
+names() { local d; for d in "$CLIENTS"/*/; do [ -f "$d/trial.conf" ] && basename "$d"; done; return 0; }
+need() { valid_name "${1:-}" && [ -f "$CLIENTS/$1/trial.conf" ] || die "no trial called '${1:-}'. Trials: $(names | paste -sd' ')"; }
+put() { # put <file> <KEY> <value>: values are dates, tags and words, never anything needing quotes
+  sed -i "/^$2=/d" "$1"; echo "$2=$3" >> "$1"
+}
+compose() { local n=$1; shift; docker compose -p "trial-$n" -f "$ROOT/compose.app.yml" --env-file "$CLIENTS/$n/.env" "$@" </dev/null; }
+
+# Commands that change something run one at a time.
+lock() { exec 8> "$ROOT/.lock"; flock -w "${1:-5}" 8 || die "another trial command is running"; }
+
+tools() { # tools <client> <tag> <command>: run a project script against one client's database
+  ( load "$1"
+    export DATABASE_URL="postgres://$DB_NAME:$DB_PASSWORD@trials-db:5432/$DB_NAME"
+    docker run --rm --network trials --memory 1g -e DATABASE_URL -e ADMIN_EMAIL -e ADMIN_PASSWORD \
+      "makhzan-tools:$2" sh -c "$3" </dev/null )
+}
+
+set_site() { # set_site <client> active|ended
+  ( load "$1"; local_file=/etc/caddy/trials/$1.caddy
+    sed "s/__HOST__/$HOST/g; s/__NAME__/$NAME/g" "$SHARE/$2.caddy" > "$local_file"; chmod 644 "$local_file" )
+  reload_caddy
+}
+reload_caddy() {
+  local out
+  out=$(sudo -u caddy caddy validate --config /etc/caddy/Caddyfile 2>&1) || { echo "$out" | tail -5 >&2; return 1; }
+  systemctl reload caddy
+}
+awake() { systemctl is-active -q "trial@$1.service"; }
+start() { systemctl enable -q --now "trial@$1.socket"; }
+stop() { systemctl disable -q --now "trial@$1.socket" 2>/dev/null || true; systemctl stop "trial@$1.service" 2>/dev/null || true; }
+
+new_database() { # new_database <client>: empty, and only its own user may connect
+  ( load "$1"
+    sql <<SQL
+drop database if exists $DB_NAME with (force);
+create database $DB_NAME owner $DB_NAME;
+revoke connect, temporary on database $DB_NAME from public;
+SQL
+  )
+}
+restore_into() { # restore_into <client> <dump>
+  new_database "$1"
+  docker exec -i trials-db pg_restore -U postgres -d "$(db_of "$1")" --role="$(db_of "$1")" \
+    --no-owner --no-privileges --exit-on-error < "$2"
+}
+
+destroy() { # destroy <client>: removes one client from this server. Paths are spelled out on purpose.
+  local client=${1:?}
+  valid_name "$client" || die "refusing to delete '$client'"
+  stop "$client"
+  docker rm -f "trial-$client" >/dev/null 2>&1 || true
+  rm -f "/etc/caddy/trials/${client:?}.caddy"
+  reload_caddy || true
+  rm -f "/var/log/caddy/trial-${client:?}.log" "/run/trials/${client:?}.sock" "/srv/trials/predeploy/${client:?}.dump"
+  sql <<SQL
+drop database if exists $(db_of "$client") with (force);
+drop role if exists $(db_of "$client");
+SQL
+  rm -rf "/srv/trials/clients/${client:?}"
+}
+
+can_log_in() { # can_log_in <client> <password>: the real thing, over HTTPS
+  local host=$1.$DOMAIN body code= i
+  body=$(E=$1@makhzan.local P=$2 python3 -Ic 'import json,os; print(json.dumps({"email":os.environ["E"],"password":os.environ["P"]}))')
+  for i in $(seq 1 40); do
+    code=$(curl -s -o /dev/null -m 60 -w '%{http_code}' -H 'Content-Type: application/json' -H "Origin: https://$host" \
+      --data-binary @- "https://$host/api/auth/sign-in/email" <<<"$body") || true
+    [ "$code" = 200 ] && return 0
+    [ "$code" = 401 ] && break       # it answered, and the login is wrong: waiting will not help
+    sleep 3                          # a new address needs a few seconds to get its certificate
+  done
+  echo "the login answered HTTP $code" >&2; return 1
+}
+
+CREATING=
+undo_create() { [ -z "$CREATING" ] || { say "failed, removing what was created"; set +e; destroy "$CREATING" >/dev/null 2>&1; }; }
+
+cmd_create() {
+  local name=${1:-} password= days=$TRIAL_DAYS from= used ip= n i out steps
+  valid_name "$name" || die "a name is 2-20 lowercase letters, digits or hyphens, and not one of:$RESERVED"
+  shift
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --password) password=${2:?}; shift 2 ;;
+      --days) days=${2:?}; shift 2 ;;
+      --from) from=$(readlink -f "${2:?}"); shift 2 ;;
+      *) die "unknown option $1" ;;
+    esac
+  done
+  [[ $days =~ ^[1-9][0-9]{0,2}$ ]] || die "--days must be a number from 1 to 999"
+  [ -z "$from" ] || [ -s "$from" ] || die "no dump at $from"
+  password=${password:-${name}1234}
+  lock
+  [ ! -e "$CLIENTS/$name" ] || die "'$name' already exists, nothing changed"
+  [ -n "$IMAGE_TAG" ] || die "no build chosen yet: run 'trial release' first"
+  for i in makhzan makhzan-tools; do
+    docker image inspect "$i:$IMAGE_TAG" >/dev/null 2>&1 || die "image $i:$IMAGE_TAG is missing: run 'trial release'"
+  done
+  [ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -ge 3 ] || die "less than 3 GB of disk is free"
+  used=$(cat "$CLIENTS"/*/.env 2>/dev/null | sed -n 's/^IP=10\.99\.0\.//p') || true
+  for n in $(seq 10 250); do grep -qx "$n" <<<"$used" || { ip=10.99.0.$n; break; }; done
+  [ -n "$ip" ] || die "no free address left"
+
+  CREATING=$name; trap undo_create EXIT
+  say "creating $name"
+  mkdir -p "$CLIENTS/$name/storage"; chown 1001:1001 "$CLIENTS/$name/storage"
+  cat > "$CLIENTS/$name/.env" <<ENV
+NAME=$name
+HOST=$name.$DOMAIN
+IP=$ip
+IMAGE_TAG=$IMAGE_TAG
+DB_NAME=$(db_of "$name")
+DB_PASSWORD=$(openssl rand -hex 24)
+AUTH_SECRET=$(openssl rand -hex 32)
+ENV
+  cat > "$CLIENTS/$name/trial.conf" <<CONF
+CREATED=$(today)
+ENDS=$(add_days "$(today)" "$days")
+STATE=active
+REMINDED=
+CONF
+  ( load "$name"; sql <<SQL
+create role $DB_NAME login password '$DB_PASSWORD' connection limit 20;
+SQL
+  )
+  export ADMIN_EMAIL=$name@makhzan.local ADMIN_PASSWORD=$password
+  steps='pnpm -s exec prisma migrate deploy'
+  if [ -n "$from" ]; then say "restoring $(basename "$from")"; restore_into "$name" "$from"
+  else new_database "$name"; steps+=' && pnpm -s db:seed && pnpm -s db:seed:ledger'; fi
+  say "preparing the database"
+  out=$(tools "$name" "$IMAGE_TAG" "$steps && pnpm -s db:set-admin" 2>&1) || { tail -20 <<<"$out" >&2; exit 1; }
+  compose "$name" --progress quiet create
+  start "$name"
+  set_site "$name" active
+  say "checking the login at https://$name.$DOMAIN"
+  can_log_in "$name" "$password"
+  CREATING=
+  load "$name"
+  cat <<DONE
+
+  Address:   https://$HOST
+  Username:  $ADMIN_EMAIL
+  Password:  $password
+  Ends:      $ENDS ($days days)
+
+DONE
+}
+
+cmd_list() {
+  local n left size seen
+  printf '%-16s %-8s %-11s %-14s %-8s %s\n' NAME STATE ENDS "DAYS LEFT" SIZE "LAST WOKEN"
+  for n in $(names); do (
+    load "$n"; left=$(days_until "$ENDS")
+    [ "$STATE" = ended ] && left="deleted in $((left + KEEP_DAYS))"
+    size=$(( ($(sql <<<"select pg_database_size('$DB_NAME')") + $(du -sb "$CLIENTS/$n/storage" | cut -f1)) / 1048576 ))
+    seen=$(date -u -r "$CLIENTS/$n/last-wake" '+%F %H:%M' 2>/dev/null || echo never)
+    awake "$n" && seen="awake now"
+    printf '%-16s %-8s %-11s %-14s %-8s %s\n' "$n" "$STATE" "$ENDS" "$left" "${size}MB" "$seen"
+  ); done
+}
+
+cmd_extend() {
+  local n=${1:-} days=${2:-} from; need "$n"
+  [[ $days =~ ^[1-9][0-9]{0,2}$ ]] || die "usage: trial extend <name> <days>"
+  lock; load "$n"
+  from=$ENDS; [ "$STATE" = active ] || from=$(today)
+  put "$CLIENTS/$n/trial.conf" ENDS "$(add_days "$from" "$days")"
+  put "$CLIENTS/$n/trial.conf" REMINDED ""
+  if [ "$STATE" != active ]; then
+    start "$n"; set_site "$n" active; put "$CLIENTS/$n/trial.conf" STATE active
+  fi
+  load "$n"; say "$n now ends on $ENDS ($(days_until "$ENDS") days left)"
+}
+
+cmd_password() {
+  local n=${1:-}; need "$n"; lock; load "$n"
+  export ADMIN_EMAIL=$n@makhzan.local ADMIN_PASSWORD=${2:-${n}1234}
+  tools "$n" "$IMAGE_TAG" 'pnpm -s db:set-admin'
+  echo "  Username: $ADMIN_EMAIL"; echo "  Password: $ADMIN_PASSWORD"
+}
+
+final_backup() { sudo -u ubuntu "$BACKUP" one "trial-$1"; }
+
+cmd_delete() {
+  local n=${1:-} typed; need "$n"; load "$n"
+  echo "This deletes $HOST, its database and its files. A final backup goes to R2 first."
+  read -rp "Type the name to confirm: " typed
+  [ "$typed" = "$n" ] || die "not deleted"
+  lock; final_backup "$n" || die "the final backup failed, so nothing was deleted"
+  destroy "$n"; say "$n deleted"
+}
+
+cmd_release() {
+  local latest running sha= tag n t i failed=() current
+  lock 60
+  latest=$(docker image inspect -f '{{.Id}}' makhzan:dev 2>/dev/null) || die "no dev build on this server"
+  running=$(docker inspect -f '{{.Image}}' makhzan-dev-app-1 2>/dev/null) || running=
+  [ "$latest" = "$running" ] || die "a newer dev build is here but dev is not running it. Run 'update makhzan-dev', check it, then release."
+  for t in $(docker images --format '{{.Tag}}' makhzan | grep '^dev-sha-'); do
+    [ "$(docker image inspect -f '{{.Id}}' "makhzan:$t")" = "$latest" ] && { sha=${t#dev-sha-}; break; }
+  done
+  [ -n "$sha" ] || die "cannot tell which commit the dev build came from"
+  tag=trial-$sha
+  if ! docker image inspect "makhzan-tools:$tag" >/dev/null 2>&1; then
+    docker image inspect makhzan-tools:dev >/dev/null 2>&1 || die "makhzan-tools:dev is gone. Re-run the 'Build image' workflow for dev on GitHub, then try again."
+    docker tag makhzan-tools:dev "makhzan-tools:$tag"
+  fi
+  docker tag makhzan:dev "makhzan:$tag"
+  say "releasing $tag"
+  mkdir -p "$ROOT/predeploy"
+  for n in $(names); do
+    current=$(load "$n"; echo "$IMAGE_TAG")
+    [ "$current" != "$tag" ] || { say "$n: already on it"; continue; }
+    if release_one "$n" "$tag" "$current"; then say "$n: done"; else failed+=("$n"); fi
+  done
+  [ ${#failed[@]} -eq 0 ] || die "put back on their previous build: ${failed[*]}"
+  put "$ROOT/config" IMAGE_TAG "$tag"
+  # forget builds that no client uses any more
+  for i in $(docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^makhzan(-tools)?:trial-'); do
+    [ "${i##*:}" = "$tag" ] || grep -qsx "IMAGE_TAG=${i##*:}" "$CLIENTS"/*/.env || docker image rm "$i" >/dev/null || true
+  done
+}
+
+answers() { # answers <client>: wakes it and opens the login page
+  local code; code=$(curl -s -o /dev/null -m 90 -w '%{http_code}' --unix-socket "/run/trials/$1.sock" http://trial/login) || true
+  [ "$code" = 200 ]
+}
+
+release_one() { # release_one <client> <new tag> <old tag>
+  local n=$1 new=$2 old=$3 dump=$ROOT/predeploy/$1.dump state out
+  state=$(load "$n"; echo "$STATE")
+  say "$n: $old -> $new"
+  stop "$n"
+  docker exec trials-db pg_dump -U postgres -Fc "$(db_of "$n")" > "$dump" </dev/null && [ -s "$dump" ] ||
+    { say "$n: the backup failed, left as it was"; [ "$state" = ended ] || start "$n"; return 1; }
+  if out=$(tools "$n" "$new" 'pnpm -s exec prisma migrate deploy && pnpm -s db:seed:rbac && pnpm -s db:seed:sequences' 2>&1) &&
+     put "$CLIENTS/$n/.env" IMAGE_TAG "$new" && compose "$n" --progress quiet create --force-recreate &&
+     { [ "$state" = ended ] || { start "$n" && answers "$n"; }; }; then return 0; fi
+  say "$n: FAILED, putting it back"; tail -8 <<<"$out"
+  stop "$n"
+  restore_into "$n" "$dump" || say "$n: RESTORE FAILED, its backup is $dump"
+  put "$CLIENTS/$n/.env" IMAGE_TAG "$old"
+  compose "$n" --progress quiet create --force-recreate || true
+  [ "$state" = ended ] || start "$n"
+  return 1
+}
+
+# --- every morning ------------------------------------------------------------
+
+hc() { sed -n "s/^$1=//p" /srv/backups/offsite.env | tail -1; }
+OUTBOX=/srv/trials/outbox     # messages wait here until healthchecks.io has accepted them
+
+send_outbox() {
+  local own url; own=$(hc HC_TRIALS_URL); url=${own:-$(hc HC_SERVER_URL)}
+  if [ -s "$OUTBOX" ]; then
+    [ -n "$url" ] || die "no healthchecks.io address in /srv/backups/offsite.env"
+    curl -fsS -m 20 --retry 5 -o /dev/null --data-binary "@$OUTBOX" "$url/fail"
+    rm -f /srv/trials/outbox
+    # An alert is only sent when a check changes from up to down, so put it back
+    # up for the next one. (The shared server check does that by itself.)
+    [ -z "$own" ] || sleep "${TRIAL_RESET_WAIT:-120}"
+  fi
+  [ -z "$own" ] || curl -fsS -m 20 --retry 5 -o /dev/null --data-raw "no trial reminders due" "$own"
+}
+
+cmd_daily() {
+  lock 1800
+  local n left due status=0
+  for n in $(names); do
+    load "$n"; left=$(days_until "$ENDS")
+    if [ "$STATE" = active ] && [ "$left" -le 0 ]; then
+      stop "$n"; set_site "$n" ended
+      put "$CLIENTS/$n/trial.conf" STATE ended; put "$CLIENTS/$n/trial.conf" REMINDED ""
+      echo "TRIAL ENDED: $n ($HOST). The data is kept until $(add_days "$ENDS" "$KEEP_DAYS"). To reopen it: trial extend $n 30" >> "$OUTBOX"
+    elif [ "$STATE" = active ]; then
+      due=$(due_reminder "$left" "$REMINDED")
+      [ -z "$due" ] || {
+        echo "TRIAL REMINDER: $n ends in $left day(s), on $ENDS ($HOST). To give more time: trial extend $n 30" >> "$OUTBOX"
+        put "$CLIENTS/$n/trial.conf" REMINDED "$due"; }
+    elif [ $((left + KEEP_DAYS)) -le 0 ]; then
+      if final_backup "$n"; then
+        destroy "$n"; echo "TRIAL DELETED: $n. A final backup is in R2 for 90 days." >> "$OUTBOX"
+      else
+        status=1; echo "TRIAL NOT DELETED: the final backup of $n failed, so nothing was removed." >> "$OUTBOX"
+      fi
+    elif [ $((left + KEEP_DAYS)) -le 7 ] && [ "$REMINDED" != delete ]; then
+      echo "TRIAL DATA: $n will be deleted on $(add_days "$ENDS" "$KEEP_DAYS"). To keep it: trial extend $n 30" >> "$OUTBOX"
+      put "$CLIENTS/$n/trial.conf" REMINDED delete
+    fi
+  done
+  [ ! -s "$OUTBOX" ] || cat "$OUTBOX"
+  send_outbox
+  return $status
+}
+
+cmd=${1:-}; shift || true
+case $cmd in
+  create|list|extend|password|delete|release|daily) "cmd_$cmd" "$@" ;;
+  *) sed -n '2,15p' "$(readlink -f "$0")" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

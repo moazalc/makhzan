@@ -1,0 +1,6 @@
+# Installed as /etc/caddy/trials/_shared.caddy, so it loads before the clients.
+(trial-app) {
+	reverse_proxy unix//run/trials/{args[0]}.sock {
+		header_up X-Real-IP {remote_host}
+	}
+}

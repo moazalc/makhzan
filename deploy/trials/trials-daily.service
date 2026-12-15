@@ -1,0 +1,7 @@
+[Unit]
+Description=Client trials: reminders, endings and deletions
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/trial daily

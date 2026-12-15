@@ -1,0 +1,7 @@
+__HOST__ {
+	import log trial-__NAME__
+	header X-Robots-Tag "noindex, nofollow"
+	root * /usr/local/share/trials
+	rewrite * /ended.html
+	file_server
+}

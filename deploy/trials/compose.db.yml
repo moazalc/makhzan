@@ -1,0 +1,32 @@
+# One Postgres for every client trial. Each client has their own database and
+# user. Production never uses this one.
+name: trials-db
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: trials-db
+    restart: unless-stopped
+    command: ["postgres", "-c", "max_connections=200"]
+    environment:
+      POSTGRES_PASSWORD: ${DB_SUPERUSER_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      trials:
+        ipv4_address: 10.99.0.2
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+
+volumes:
+  pgdata:
+
+networks:
+  trials:
+    name: trials
+    ipam:
+      config:
+        - subnet: 10.99.0.0/24

@@ -17,6 +17,7 @@
     "db:seed:rbac": "tsx prisma/seed-rbac.ts",
     "db:seed:sequences": "tsx prisma/seed-sequences.ts",
     "db:seed:ledger": "tsx prisma/seed-ledger.ts",
+    "db:set-admin": "tsx prisma/set-admin.ts",
     "db:seed:third-parties": "tsx prisma/seed-third-parties.ts",
     "db:seed:products": "tsx prisma/seed-products.ts",
     "storage:sweep": "tsx prisma/storage-sweep.ts",

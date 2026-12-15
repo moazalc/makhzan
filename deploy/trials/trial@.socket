@@ -1,0 +1,11 @@
+[Unit]
+Description=Client trial %i, waiting for a visitor
+
+[Socket]
+ListenStream=/run/trials/%i.sock
+SocketUser=caddy
+SocketMode=0600
+TriggerLimitIntervalSec=0
+
+[Install]
+WantedBy=sockets.target

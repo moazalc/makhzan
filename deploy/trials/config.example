@@ -1,0 +1,12 @@
+# /srv/trials/config: settings for client trials.
+DOMAIN=trial.cn7bro.com
+TRIAL_DAYS=30
+KEEP_DAYS=30
+# A trial goes to sleep after this long without a visitor, and wakes only if at
+# least this much memory is available.
+IDLE=30min
+NEED_MB=500
+# Shown on the "your trial has ended" page. Run install.sh again after a change.
+CONTACT=""
+# The build new trials get. Set by `trial release`.
+IMAGE_TAG=

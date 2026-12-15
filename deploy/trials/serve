@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# serve <client>: wakes one client's app and passes traffic to it. Run by
+# trial@<client>.service with the client's socket already open on fd 3.
+set -uo pipefail
+name=$1
+. /srv/trials/config   # IDLE, NEED_MB
+as_nobody=(setpriv --reuid nobody --regid nogroup --clear-groups)
+
+busy() {
+  echo "cannot wake $name: $1"
+  echo "$(date -u '+%F %T') $name: $1" > /run/trials/busy
+  exec "${as_nobody[@]}" python3 -I /usr/local/lib/trials/busy.py
+}
+
+free=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
+[ "$free" -ge "$NEED_MB" ] || busy "only ${free} MB of memory available"
+
+ip=$(sed -n 's/^IP=//p' "/srv/trials/clients/$name/.env")
+docker start "trial-$name" >/dev/null </dev/null || busy "the container does not start"
+
+for _ in $(seq 1 200); do
+  code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "http://$ip:3000/login" 3<&-)
+  if [ "$code" != 000 ] && [ "$code" -lt 500 ]; then
+    touch "/srv/trials/clients/$name/last-wake"
+    # exec keeps this process id, which is what hands over the open socket
+    exec "${as_nobody[@]}" /usr/lib/systemd/systemd-socket-proxyd --exit-idle-time="$IDLE" "$ip:3000"
+  fi
+  sleep 0.2
+done
+docker stop -t 5 "trial-$name" >/dev/null </dev/null
+busy "the app did not answer"
