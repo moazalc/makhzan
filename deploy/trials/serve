@@ -18,8 +18,10 @@ free=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
 ip=$(sed -n 's/^IP=//p' "/srv/trials/clients/$name/.env")
 docker start "trial-$name" >/dev/null </dev/null || busy "the container does not start"
 
+# Any answer means it is up. Not the login page: building that takes seconds, and
+# a visitor who is already signed in would wait for a page they never see.
 for _ in $(seq 1 200); do
-  code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "http://$ip:3000/login" 3<&-)
+  code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "http://$ip:3000/robots.txt" 3<&-)
   if [ "$code" != 000 ] && [ "$code" -lt 500 ]; then
     touch "/srv/trials/clients/$name/last-wake"
     # exec keeps this process id, which is what hands over the open socket

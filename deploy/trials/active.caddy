@@ -23,6 +23,6 @@ Disallow: /"
 		import trial-app __NAME__
 	}
 	handle {
-		redir /login 307
+		redir * /login 307
 	}
 }

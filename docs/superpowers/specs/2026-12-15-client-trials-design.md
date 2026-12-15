@@ -1,7 +1,8 @@
 # Client trials
 
 **Date:** 2026-12-15
-**Status:** Approved 2026-12-15
+**Status:** Built 2026-12-15. Ali moved and Mustafa created the same day; dev still holds
+Ali's original data until step 7 of §7
 **Runs on:** the `cloud` server (2 CPUs, 3.8 GB RAM, 38 GB disk)
 
 ---
@@ -96,8 +97,8 @@ nothing to add to Caddy.
 4. When it exits, the container stops. Data is in Postgres and `storage/`, so
    nothing is lost.
 
-**Waking takes about 4 seconds.** Measured on the server: 7 as the image comes, and 4
-with Node's compile cache on and source maps off, which is how trials run.
+**Waking takes about 6 seconds**, measured on the server through the real address.
+Source maps are off in trials, which saves about 1.5 of them.
 
 **Bots must not wake trials.** Each new HTTPS certificate is listed publicly, and
 bots visit the names they find there. Caddy therefore applies the same rule as
@@ -266,6 +267,8 @@ dates, expiry and the undo after a failed create.
   trying staging with their own data in November, so check that before it is retired.
 - A web page for managing trials.
 - Clients signing up for a trial themselves.
+- Bringing a deleted trial back under a new name. Its admin login carries the old one, so
+  use `trial create <same name> --from <dump>`, then unpack its files into `storage/`.
 - Turning a trial into a paid production site. The backup files are enough to do it
   by hand the first time.
 

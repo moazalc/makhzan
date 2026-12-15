@@ -14,9 +14,8 @@ services:
       BETTER_AUTH_URL: https://${HOST}
       STORAGE_ROOT: /app/storage
       BACKUP_ROOT: /app/backups
-      # Wakes in about 4 seconds instead of 7: compiled code is kept between
-      # starts, and source maps (named lines in error traces) are off.
-      NODE_COMPILE_CACHE: /tmp/node-compile-cache
+      # Source maps (named lines in error traces) are off: it wakes about 1.5
+      # seconds sooner. Reproduce a trial's error on dev to see the lines.
       NODE_OPTIONS: ""
     volumes:
       - /srv/trials/clients/${NAME}/storage:/app/storage

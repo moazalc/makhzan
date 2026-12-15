@@ -1,7 +1,7 @@
 # Builds the Docker images for an environment branch and sends them straight
 # to the cloud server over SSH (no registry):
 #
-#   dev        -> makhzan-dev.cn7bro.com
+#   dev        -> dev.trial.cn7bro.com (and client trials, with `trial release`)
 #   staging    -> makhzan-staging.cn7bro.com
 #   production -> makhzan.cn7bro.com
 #

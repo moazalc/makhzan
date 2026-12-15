@@ -9,7 +9,8 @@
 #   trial release                                   move every trial to the build dev is running
 #   trial daily                                     reminders, endings, deletions (runs at 06:00 UTC)
 #
-#   trial create <name> --from file.dump            start from an existing database
+#   trial create <name> --from file.dump            start from an existing database; to bring back
+#                                                   a deleted trial, use its old name
 #
 # Design: docs/superpowers/specs/2026-12-15-client-trials-design.md
 # Never run `db:seed` on an existing trial: it brings back admin@makhzan.local / admin.
@@ -276,6 +277,11 @@ release_one() { # release_one <client> <new tag> <old tag>
   return 1
 }
 
+cmd_refresh() { # after install.sh: rewrite every client's site from the current template
+  local n; lock 60
+  for n in $(names); do set_site "$n" "$(load "$n"; echo "$STATE")"; done
+}
+
 # --- every morning ------------------------------------------------------------
 
 hc() { sed -n "s/^$1=//p" /srv/backups/offsite.env | tail -1; }
@@ -326,6 +332,6 @@ cmd_daily() {
 
 cmd=${1:-}; shift || true
 case $cmd in
-  create|list|extend|password|delete|release|daily) "cmd_$cmd" "$@" ;;
-  *) sed -n '2,15p' "$(readlink -f "$0")" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  create|list|extend|password|delete|release|daily|refresh) "cmd_$cmd" "$@" ;;
+  *) sed -n '2,16p' "$(readlink -f "$0")" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

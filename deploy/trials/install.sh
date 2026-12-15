@@ -33,4 +33,5 @@ revoke connect on database template1 from public;
 SQL
 systemctl daemon-reload
 systemctl enable -q --now trials-daily.timer
+trial refresh
 echo "client trials installed"
