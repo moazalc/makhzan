@@ -2,11 +2,28 @@
 
 # Prisma 7 is driver-adapter based (no bundled query engine), so Alpine is safe
 # — there is no native engine that needs glibc/OpenSSL.
+# shared-base:begin  (CI hashes everything up to shared-base:end to name the prebuilt
+# chromium image; bump CHROMIUM_REV to pick up a newer Chromium)
 FROM node:22-alpine AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH="$PNPM_HOME:$PATH"
 RUN corepack enable
 WORKDIR /app
+
+# ---- chromium: the heavy (~950 MB) layer, kept apart from everything that changes ----
+# CI builds this stage once, pushes it to GHCR, and every branch builds `runner` on
+# that same image (--build-context chromium=docker-image://...), so the server stores
+# one copy instead of one per branch. Without CI this is just an ordinary stage.
+FROM base AS chromium
+ARG CHROMIUM_REV=1
+RUN addgroup -g 1001 -S nodejs && adduser -u 1001 -S nextjs -G nodejs
+# Server-side PDF printing (lib/print/pdf.ts): a headless Chromium lays out
+# every printed document, so page breaks are the same whatever browser asked.
+# The Noto fonts are for the page-number footer, which Chromium draws with
+# system fonts (the documents themselves use the app's self-hosted fonts).
+RUN apk add --no-cache chromium font-noto font-noto-arabic
+ENV CHROMIUM_PATH=/usr/bin/chromium-browser
+# shared-base:end
 
 # ---- deps: install ALL dependencies (dev included; needed to build) ----
 FROM base AS deps
@@ -26,7 +43,7 @@ ENV DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholde
 RUN pnpm build
 
 # ---- runner: slim production image (standalone output only) ----
-FROM base AS runner
+FROM chromium AS runner
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
@@ -34,13 +51,6 @@ ENV HOSTNAME=0.0.0.0
 # Resolve stack traces through the source maps below, so a crash in the
 # container log names a real file and line instead of a minified chunk offset.
 ENV NODE_OPTIONS=--enable-source-maps
-RUN addgroup -g 1001 -S nodejs && adduser -u 1001 -S nextjs -G nodejs
-# Server-side PDF printing (lib/print/pdf.ts): a headless Chromium lays out
-# every printed document, so page breaks are the same whatever browser asked.
-# The Noto fonts are for the page-number footer, which Chromium draws with
-# system fonts (the documents themselves use the app's self-hosted fonts).
-RUN apk add --no-cache chromium font-noto font-noto-arabic
-ENV CHROMIUM_PATH=/usr/bin/chromium-browser
 
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
