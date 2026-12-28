@@ -244,7 +244,14 @@ export type JournalStatus = (typeof JournalStatus)[keyof typeof JournalStatus]
 export const Currency = {
   LYD: 'LYD',
   USD: 'USD',
-  AED: 'AED'
+  AED: 'AED',
+  EUR: 'EUR',
+  GBP: 'GBP',
+  SAR: 'SAR',
+  QAR: 'QAR',
+  EGP: 'EGP',
+  TRY: 'TRY',
+  CNY: 'CNY'
 } as const
 
 export type Currency = (typeof Currency)[keyof typeof Currency]

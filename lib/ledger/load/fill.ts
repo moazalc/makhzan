@@ -1,5 +1,6 @@
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
-import { MEASURE_CURRENCY, mainValue } from "@/lib/measure";
+import { getMainCurrency } from "@/lib/fx";
+import { mainValue } from "@/lib/measure";
 import type { Fill, LoadCtx } from "../source";
 
 // Filling in old rows that have no main-currency value (books 2d, Decision 1). The
@@ -9,7 +10,7 @@ type Tx = Prisma.TransactionClient;
 
 /** A currency's first rate ever entered: earliest effectiveFrom among rows no correction replaced. */
 export async function firstRate(tx: Tx, currency: Currency): Promise<Prisma.Decimal | null> {
-  if (currency === MEASURE_CURRENCY) return new Prisma.Decimal(1);
+  if (currency === (await getMainCurrency())) return new Prisma.Decimal(1);
   const row = await tx.currencyRate.findFirst({
     where: { currency, correctedBy: { is: null } },
     orderBy: [{ effectiveFrom: "asc" }, { createdAt: "asc" }],

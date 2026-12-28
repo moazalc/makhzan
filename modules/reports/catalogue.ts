@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { MEASURE_CURRENCY } from "@/lib/currencies";
 import { ArrowLeftRight, Boxes, Clock, TrendingUp } from "lucide-react";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
@@ -292,7 +291,8 @@ export const CATALOGUE = {
       // A position keeps its currency (R1), so ONE is reported at a time and
       // the reader is told which others have a balance. Summing dinars and
       // dollars into a single "outstanding" is the bug this prevents.
-      currency: z.string().catch(MEASURE_CURRENCY).default(MEASURE_CURRENCY),
+      // The main one unless another is picked (the engine fills it in).
+      currency: z.string().default(""),
     }),
     columns: agingColumns,
     rowId: (row) => row.id,

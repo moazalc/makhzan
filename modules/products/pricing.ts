@@ -1,4 +1,3 @@
-import { MEASURE_CURRENCY } from "@/lib/measure";
 import { Prisma } from "@/lib/generated/prisma/client";
 
 // ---------------------------------------------------------------------------
@@ -39,11 +38,11 @@ const money = (v: Prisma.Decimal) => v.toDecimalPlaces(2);
  */
 export const PRICE_ROUNDING_DP = 0;
 
-/** Dollars are priced to the cent: $1.20 at 30% is $1.56, not $2. */
-export const USD_PRICE_ROUNDING_DP = 2;
+/** The main currency is priced to the cent: 1.20 at 30% is 1.56, not 2. */
+export const MAIN_PRICE_ROUNDING_DP = 2;
 
-export function roundPrice(value: Prisma.Decimal, currency: string): Prisma.Decimal {
-  const dp = currency === MEASURE_CURRENCY ? USD_PRICE_ROUNDING_DP : PRICE_ROUNDING_DP;
+export function roundPrice(value: Prisma.Decimal, inMain: boolean): Prisma.Decimal {
+  const dp = inMain ? MAIN_PRICE_ROUNDING_DP : PRICE_ROUNDING_DP;
   return value.toDecimalPlaces(dp, Prisma.Decimal.ROUND_HALF_UP);
 }
 
@@ -51,10 +50,9 @@ export function roundPrice(value: Prisma.Decimal, currency: string): Prisma.Deci
 const pct = (v: Prisma.Decimal) => v.toDecimalPlaces(3);
 
 /**
- * A margin can only be applied when there is a USD cost to apply it to. The
- * list currency of the product no longer matters: applying a price switches
- * the product to USD (see the apply command), so an LYD-listed part is simply
- * repriced into dollars rather than skipped.
+ * A margin can only be applied when there is a cost to apply it to. The list
+ * currency of the product does not matter: applying a price moves the product to
+ * the main currency (see the apply command).
  */
 export function isRepriceable(input: { costPriceMain: Prisma.Decimal | null }): boolean {
   return input.costPriceMain != null && input.costPriceMain.greaterThan(0);
@@ -64,9 +62,10 @@ export function isRepriceable(input: { costPriceMain: Prisma.Decimal | null }): 
 export function priceFromMargin(
   cost: Prisma.Decimal,
   marginPct: Prisma.Decimal,
-  currency: string,
+  /** The price is in the main currency, as the cost always is. */
+  inMain: boolean,
 ): Prisma.Decimal {
-  return roundPrice(cost.times(dec(100).plus(marginPct)).dividedBy(100), currency);
+  return roundPrice(cost.times(dec(100).plus(marginPct)).dividedBy(100), inMain);
 }
 
 /**
@@ -117,11 +116,12 @@ export type SuggestedPrices = { sellPrice: Prisma.Decimal; retailPrice: Prisma.D
 export function suggestPrices(
   cost: Prisma.Decimal,
   policy: MarginPolicy,
-  currency: string,
+  /** The price is in the main currency, as the cost always is. */
+  inMain: boolean,
 ): SuggestedPrices {
   return {
-    sellPrice: priceFromMargin(cost, policy.bulkMarginPct, currency),
-    retailPrice: priceFromMargin(cost, policy.retailMarginPct, currency),
+    sellPrice: priceFromMargin(cost, policy.bulkMarginPct, inMain),
+    retailPrice: priceFromMargin(cost, policy.retailMarginPct, inMain),
   };
 }
 
@@ -149,12 +149,13 @@ export function reconcileMargin(
   cost: Prisma.Decimal | null,
   price: Prisma.Decimal | null,
   submittedMargin: Prisma.Decimal | null,
-  currency: string,
+  /** The price is in the main currency, as the cost always is. */
+  inMain: boolean,
 ): Prisma.Decimal | null {
   if (cost == null || cost.lessThanOrEqualTo(0) || price == null) {
     return submittedMargin;
   }
-  if (submittedMargin != null && priceFromMargin(cost, submittedMargin, currency).equals(roundPrice(price, currency))) {
+  if (submittedMargin != null && priceFromMargin(cost, submittedMargin, inMain).equals(roundPrice(price, inMain))) {
     return submittedMargin;
   }
   return marginFromPrice(cost, price);

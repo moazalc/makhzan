@@ -162,7 +162,7 @@ describe("dictionaries", () => {
       expect(errs.LANDED_COST_NO_USD).toBeTruthy();
     }
     expect((en.invoices.errors as Record<string, string>).LANDED_COST_NO_USD).toBe(
-      "A USD rate is needed for this cost and the invoice before it can be added after the goods arrived.",
+      "An exchange rate is needed for this cost and the invoice before it can be added after the goods arrived.",
     );
   });
 });

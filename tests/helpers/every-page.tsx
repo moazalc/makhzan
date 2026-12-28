@@ -7,6 +7,7 @@ import { DirectionProvider } from "@/components/ui/direction";
 import { Toaster } from "@/components/ui/toast";
 import type { CurrencyCode } from "@/lib/currencies";
 import { getDictionary } from "@/lib/i18n/dictionaries";
+import { getMainCurrency } from "@/lib/fx";
 import { prisma } from "@/lib/prisma";
 import { createAdvance, createLoan, createTransfer } from "@/modules/banking/service";
 import { confirmOrder, createInvoiceFromPO, createOrder, createPurchaseOrder } from "@/modules/invoices/service";
@@ -56,12 +57,17 @@ async function all(rows: Promise<{ id: string }[]>, what: string) {
 }
 
 /** One of everything. `only` keeps the whole company in that one currency. */
-export async function sampleCompany(only?: "USD") {
+export async function sampleCompany(only?: CurrencyCode) {
   await resetDb();
+  if (only) {
+    const settings = { mainCurrency: only, otherCurrencies: [] };
+    await prisma.appSettings.upsert({ where: { id: "app" }, create: { id: "app", ...settings }, update: settings });
+  }
   const viewer = await asSuperAdmin();
   const flow = await usdFlow({ partyOpenings: true, only });
-  const currency = only ?? ("LYD" as const);
-  const usd = await prisma.bankAccount.findFirstOrThrow({ where: { currency: "USD", id: { not: flow.accountId } } });
+  const main = only ?? "USD";
+  const currency = only ?? "LYD";
+  const usd = await prisma.bankAccount.findFirstOrThrow({ where: { currency: main, id: { not: flow.accountId } } });
   const employee = await prisma.employee.findFirstOrThrow();
   const transfer = await createTransfer({ fromAccountId: flow.accountId, toAccountId: usd.id, fromAmount: "500", ...(!only && { rate: "0.2" }) });
   await createAdvance({ employeeId: employee.id, accountId: flow.accountId, amount: "100" });
@@ -78,7 +84,7 @@ export async function sampleCompany(only?: "USD") {
   await createOrder(draft);
   await createPurchaseOrder(draft);
   await makeDraftInvoice(flow, undefined, currency);
-  const po = await createPurchaseOrder({ ...draft, currency: "USD" });
+  const po = await createPurchaseOrder({ ...draft, currency: main });
   await confirmOrder(po.id);
   await createInvoiceFromPO(po.id);
   const second = await makeWarehouse();
@@ -141,7 +147,7 @@ export async function open(
   const errors: unknown[] = [];
   const stream = await renderToReadableStream(
     <DirectionProvider direction="ltr">
-      <I18nProvider value={{ locale: "en", dir: "ltr", dict, calendar: "gregorian", mainCurrency: "USD", currencies }}>
+      <I18nProvider value={{ locale: "en", dir: "ltr", dict, calendar: "gregorian", mainCurrency: await getMainCurrency(), currencies }}>
         <Toaster>{page}</Toaster>
       </I18nProvider>
     </DirectionProvider>,

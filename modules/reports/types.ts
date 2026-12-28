@@ -149,7 +149,7 @@ export type ReportResult<Row> = {
 /** Everything a report's `run` is given, parsed from the URL and nothing else. */
 export type ReportParams<Extra> = {
   /**
-   * The currency the business is MEASURED in (`MEASURE_CURRENCY`): what a
+   * The currency the business is MEASURED in (the main currency): what a
    * report of flows (sales, margin, stock value) is shown in. Holdings stay in
    * their own currency.
    */

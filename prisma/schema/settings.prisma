@@ -21,6 +21,10 @@ model AppSettings {
   // this. Changing it later is a re-costing exercise, not a setting — every
   // frozen base value in history was computed against the old one.
   baseCurrency           Currency @default(LYD)
+  // The currency every cost, price, total and report is in. Every stored *Main
+  // value was worked out against it, so it is chosen before the first
+  // transaction and never edited after.
+  mainCurrency           Currency @default(USD)
   // What the company also sells, buys or pays in. Empty hides every currency box.
   otherCurrencies        Currency[] @default([LYD])
   fiscalYearStartMonth   Int      @default(1) // 1–12; also drives YEARLY sequence resets

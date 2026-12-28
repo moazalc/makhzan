@@ -1,3 +1,4 @@
+import { getMainCurrency } from "@/lib/fx";
 import { notFound } from "next/navigation";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -36,6 +37,8 @@ export default async function AccountLedgerPage({
   const acc = ledger.account;
   const name = locale === "ar" ? acc.name : (acc.nameEn ?? acc.name);
 
+  const main = await getMainCurrency();
+
   return (
     <Page>
       <PageHeader
@@ -55,12 +58,12 @@ export default async function AccountLedgerPage({
       />
       <JournalModeNote text={t.modeOff} />
       <SummaryStrip>
-        <SummaryItem label={t.accounts.balance} value={balance(acc.balanceMain, locale)} />
+        <SummaryItem label={t.accounts.balance.replace("{currency}", main)} value={balance(acc.balanceMain, locale)} />
         {acc.held && acc.currency && <SummaryItem label={t.accounts.held} value={balance(acc.held, locale, acc.currency)} />}
       </SummaryStrip>
       <MonthRange from={range.from} to={range.to} labels={t.range} />
       <DataTable
-        columns={ledgerColumns(loaded.heldCurrency)}
+        columns={ledgerColumns(main, loaded.heldCurrency)}
         rows={loaded.rows}
         total={loaded.total}
         page={list.page}

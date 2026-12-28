@@ -1,6 +1,7 @@
 import { Prisma, type Currency, type JournalKind } from "@/lib/generated/prisma/client";
 import { nextRef } from "@/lib/sequence";
 import { businessIsoDay } from "@/lib/reports/period";
+import { getMainCurrency } from "@/lib/fx";
 import { getSettings } from "@/modules/settings/service";
 import { systemAccountId } from "./accounts";
 
@@ -94,7 +95,7 @@ function toDecimal(value: Money | undefined, what: string): Prisma.Decimal {
  *
  * Rounding: each side is rounded half-up to cents. A line that rounds to
  * 0.00 on both sides is dropped. A leftover gap of at most half a cent per
- * input line goes to the `rounding` account as one extra USD line; anything
+ * input line goes to the `rounding` account as one extra main-currency line; anything
  * bigger is UNBALANCED and nothing is written, no number used.
  */
 export async function postJournal(
@@ -162,7 +163,7 @@ export async function postJournal(
       debitMain: gap.isNegative() ? amount : ZERO,
       creditMain: gap.isNegative() ? ZERO : amount,
       amount,
-      currency: "USD",
+      currency: await getMainCurrency(),
       rate: ONE,
     });
   }

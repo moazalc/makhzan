@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { writeAudit } from "@/lib/audit";
 import { reserveRefs } from "@/lib/sequence";
 import { toData } from "@/modules/products/service";
-import { perMainRates } from "@/lib/fx";
+import { getMainCurrency, perMainRates } from "@/lib/fx";
 import { recordHandCosts } from "@/modules/products/cost-change";
 import { normalizeName } from "./coerce";
 import type { ImportResource } from "./fields";
@@ -102,10 +102,11 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
 
     // 5. The products themselves.
     const perMain = await perMainRates(tx);
+    const main = await getMainCurrency();
     await tx.product.createMany({
       data: ready.map((row) => ({
         ref: row.input.ref!,
-        ...toData(row.input, perMain[row.input.currency] ? new Prisma.Decimal(perMain[row.input.currency]!) : null),
+        ...toData(row.input, perMain[row.input.currency] ? new Prisma.Decimal(perMain[row.input.currency]!) : null, main),
         // The plan may have resolved this to an id already (an override the
         // user set on the review screen); otherwise it is by name.
         manufacturerId:

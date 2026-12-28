@@ -1,7 +1,7 @@
 import "server-only";
+import { getMainCurrency } from "@/lib/fx";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { MEASURE_CURRENCY } from "@/lib/measure";
 import { enforce } from "@/lib/rbac/enforce";
 import type { ResolvedPeriod } from "@/lib/reports/period";
 
@@ -97,7 +97,7 @@ export async function runExpenseSummary(period: ResolvedPeriod): Promise<Expense
     rows: summary,
     totalMain: totalMain === null ? null : totalMain.toDecimalPlaces(2).toString(),
     unmeasured,
-    measureCurrency: MEASURE_CURRENCY,
+    measureCurrency: await getMainCurrency(),
     marginLessExpensesMain: (marginMain) =>
       marginMain === null || totalMain === null
         ? null

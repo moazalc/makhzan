@@ -1701,15 +1701,6 @@ const en = {
     },
   },
   money: {
-    daily: {
-      title: "Today's rates",
-      intro: "Enter today's dollar rates before you start. Cash is the street rate; bank is the transfer rate.",
-      cash: "Cash rate (1 USD)",
-      bank: "Bank rate (1 USD, مصرف)",
-      save: "Save rates",
-      saving: "Saving…",
-      later: "Later",
-    },
     rates: {
       title: "Exchange rates",
       subtitle:
@@ -2016,7 +2007,7 @@ const en = {
       padToAccount: "In cash, to account",
       padDated: "Dated",
       padVia: "By",
-      padRate: "Paid in dinars at {rate}",
+      padRate: "Paid at a rate of {rate}",
       padFx: "Equivalent to {amount} at an agreed rate of {rate}",
       forWhat: "Being",
       settles: "Settles",
@@ -3062,11 +3053,11 @@ const en = {
       DUPLICATE_LINE: "The same cost was paid twice in one go.",
       VENDOR_REQUIRED: "This shipment has no vendor to owe.",
       LANDED_COST_NO_USD:
-        "A USD rate is needed for this cost and the invoice before it can be added after the goods arrived.",
+        "An exchange rate is needed for this cost and the invoice before it can be added after the goods arrived.",
       LANDED_COST_PAID: "This cost has a payment, so it can't be changed or deleted.",
       RATE_REQUIRED: "Enter an exchange rate for the amount in another currency.",
       MIXED_CURRENCIES: "One payment cannot settle invoices in different currencies.",
-      SALE_MUST_BE_USD: "Sales to named customers are in US dollars (USD).",
+      SALE_MUST_BE_USD: "Sales to named customers are in US dollars ({currency}).",
       ROUNDING_TOO_LARGE: "That is more than rounding (1%). Change a price or give a discount instead.",
       OVER_SETTLEMENT:
         "There is nothing left owing to credit against — the balance is already settled.",
@@ -3752,9 +3743,8 @@ const en = {
       "Profit is calculated on {costed} of {total} lines. {uncosted} have no recorded cost, so their sales count but they are left out of profit.",
     coverageNone:
       "No line in this period has a recorded cost, so no profit can be calculated. A product needs a cost before its sales can show a profit.",
-    // Documents with no dollar rate: in the dinar figures, out of the dollar ones.
-    unmeasured: "{n} document(s) have no dollar rate and are left out of the dollar figures.",
-    // The one-off page that sets the old dinar figures beside the new dollar ones.
+    // Documents with no rate on file: counted, and out of every figure.
+    unmeasured: "{n} document(s) have no exchange rate and are left out of the figures.",
     aging: {
       title: "Who owes us",
       description:
@@ -3808,7 +3798,7 @@ const en = {
         issued: "Profit shows as soon as the invoice is issued, whether it is paid or not.",
         cost: "Until the goods are delivered, it uses the product's cost on the day the invoice was issued. After delivery, the real cost replaces it.",
         returns: "Returns reduce profit in the month of the return.",
-        dash: "A dash (—) means the products have no cost recorded, or the document has no dollar rate, so their profit can't be calculated.",
+        dash: "A dash (—) means the products have no cost recorded, or the document has no exchange rate, so their profit can't be calculated.",
       },
       description:
         "What you sold, what those goods cost you, and what is left — by customer, product, brand or month.",
@@ -3897,8 +3887,8 @@ const en = {
       details: "Details",
       lines: "Lines",
       account: "Account",
-      debit: "Debit (USD)",
-      credit: "Credit (USD)",
+      debit: "Debit ({currency})",
+      credit: "Credit ({currency})",
       held: "Amount",
       rate: "Rate",
       tags: "Tags",
@@ -3912,7 +3902,7 @@ const en = {
       name: "Account",
       control: "Control",
       currency: "Currency",
-      balance: "Balance (USD)",
+      balance: "Balance ({currency})",
       held: "Balance in currency",
       userMark: "User account",
     },
@@ -3971,13 +3961,12 @@ const en = {
       credit: "Credit",
       amount: "Amount",
       currency: "Currency",
-      rate: "Rate (per USD)",
-      usd: "USD",
+      rate: "Rate (per {currency})",
       addLine: "Add a line",
       removeLine: "Remove this line",
-      totalDebit: "Total debit (USD)",
-      totalCredit: "Total credit (USD)",
-      difference: "Difference (USD)",
+      totalDebit: "Total debit ({currency})",
+      totalCredit: "Total credit ({currency})",
+      difference: "Difference ({currency})",
       balanced: "The entry balances.",
       unbalanced: "Debit and credit must match before saving.",
       submit: "Post entry",
@@ -3995,7 +3984,6 @@ const en = {
     ledger: {
       subtitle: "Every posted line on this account, oldest first, with its running balance.",
       opening: "Opening balance",
-      running: "Balance (USD)",
       runningHeld: "Balance ({currency})",
       party: "Party",
       entry: "Entry",

@@ -46,6 +46,8 @@ type ArabicNoun = {
   accusative: string;
   /** دينار — the singular genitive, after round hundreds and thousands. */
   genitive: string;
+  /** ليرة, هللة: the number in front of it takes the other gender's form. */
+  feminine?: true;
 };
 
 type CurrencyWords = {
@@ -121,6 +123,162 @@ const WORDS: Record<CurrencyCode, CurrencyWords> = {
         plural: "فلوس",
         accusative: "فلساً",
         genitive: "فلس",
+      },
+    },
+  },
+  EUR: {
+    en: {
+      unit: { one: "euro", many: "euros" },
+      sub: { one: "cent", many: "cents" },
+    },
+    ar: {
+      unit: {
+        one: "يورو",
+        dual: "اثنان يورو",
+        plural: "يورو",
+        accusative: "يورو",
+        genitive: "يورو",
+      },
+      sub: {
+        one: "سنت",
+        dual: "سنتان",
+        plural: "سنتات",
+        accusative: "سنتاً",
+        genitive: "سنت",
+      },
+    },
+  },
+  GBP: {
+    en: {
+      unit: { one: "pound sterling", many: "pounds sterling" },
+      sub: { one: "penny", many: "pence" },
+    },
+    ar: {
+      unit: {
+        one: "جنيه إسترليني",
+        dual: "جنيهان إسترلينيان",
+        plural: "جنيهات إسترلينية",
+        accusative: "جنيهاً إسترلينياً",
+        genitive: "جنيه إسترليني",
+      },
+      sub: {
+        one: "بنس",
+        dual: "بنسان",
+        plural: "بنسات",
+        accusative: "بنساً",
+        genitive: "بنس",
+      },
+    },
+  },
+  SAR: {
+    en: {
+      unit: { one: "riyal", many: "riyals" },
+      sub: { one: "halala", many: "halalas" },
+    },
+    ar: {
+      unit: {
+        one: "ريال",
+        dual: "ريالان",
+        plural: "ريالات",
+        accusative: "ريالاً",
+        genitive: "ريال",
+      },
+      sub: {
+        one: "هللة",
+        dual: "هللتان",
+        plural: "هللات",
+        accusative: "هللةً",
+        genitive: "هللة",
+        feminine: true,
+      },
+    },
+  },
+  QAR: {
+    en: {
+      unit: { one: "riyal", many: "riyals" },
+      sub: { one: "dirham", many: "dirhams" },
+    },
+    ar: {
+      unit: {
+        one: "ريال",
+        dual: "ريالان",
+        plural: "ريالات",
+        accusative: "ريالاً",
+        genitive: "ريال",
+      },
+      sub: {
+        one: "درهم",
+        dual: "درهمان",
+        plural: "دراهم",
+        accusative: "درهماً",
+        genitive: "درهم",
+      },
+    },
+  },
+  EGP: {
+    en: {
+      unit: { one: "Egyptian pound", many: "Egyptian pounds" },
+      sub: { one: "piastre", many: "piastres" },
+    },
+    ar: {
+      unit: {
+        one: "جنيه مصري",
+        dual: "جنيهان مصريان",
+        plural: "جنيهات مصرية",
+        accusative: "جنيهاً مصرياً",
+        genitive: "جنيه مصري",
+      },
+      sub: {
+        one: "قرش",
+        dual: "قرشان",
+        plural: "قروش",
+        accusative: "قرشاً",
+        genitive: "قرش",
+      },
+    },
+  },
+  TRY: {
+    en: {
+      unit: { one: "lira", many: "liras" },
+      sub: { one: "kurus", many: "kurus" },
+    },
+    ar: {
+      unit: {
+        one: "ليرة",
+        dual: "ليرتان",
+        plural: "ليرات",
+        accusative: "ليرةً",
+        genitive: "ليرة",
+        feminine: true,
+      },
+      sub: {
+        one: "قرش",
+        dual: "قرشان",
+        plural: "قروش",
+        accusative: "قرشاً",
+        genitive: "قرش",
+      },
+    },
+  },
+  CNY: {
+    en: {
+      unit: { one: "yuan", many: "yuan" },
+      sub: { one: "fen", many: "fen" },
+    },
+    ar: {
+      unit: {
+        one: "يوان",
+        dual: "يوانان",
+        plural: "يوانات",
+        accusative: "يواناً",
+        genitive: "يوان",
+      },
+      sub: {
+        one: "فين",
+        dual: "فينان",
+        plural: "فينات",
+        accusative: "فيناً",
+        genitive: "فين",
       },
     },
   },
@@ -211,9 +369,10 @@ function englishAmount(whole: number, frac: number, words: CurrencyWords): strin
 // Arabic
 // ---------------------------------------------------------------------------
 
-// Index is the value: AR_ONES[3] === "ثلاثة". Every noun this module counts is
-// masculine, so these are always the ـة forms (the 3–10 gender-polarity rule
-// wants the opposite gender to the counted noun) — there is no second table.
+// Index is the value: AR_ONES[3] === "ثلاثة". The 3–10 gender-polarity rule wants
+// the opposite gender to the counted noun: the ـة forms for a masculine one, and
+// the second table for the feminine few (ليرة, هللة). ألف, مليون and مليار are
+// masculine, so only the units that touch the noun itself ever change.
 const AR_ONES = [
   "", "واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة", "عشرة",
 ];
@@ -223,6 +382,18 @@ const AR_TEENS = [
   "أحد عشر", "اثنا عشر", "ثلاثة عشر", "أربعة عشر", "خمسة عشر",
   "ستة عشر", "سبعة عشر", "ثمانية عشر", "تسعة عشر",
 ];
+
+const AR_ONES_F = [
+  "", "واحدة", "اثنتان", "ثلاث", "أربع", "خمس", "ست", "سبع", "ثماني", "تسع", "عشر",
+];
+
+const AR_TEENS_F = [
+  "إحدى عشرة", "اثنتا عشرة", "ثلاث عشرة", "أربع عشرة", "خمس عشرة",
+  "ست عشرة", "سبع عشرة", "ثماني عشرة", "تسع عشرة",
+];
+
+/** Before a ten: إحدى وعشرون, ثمانٍ وعشرون. */
+const AR_ONES_F_JOINED = AR_ONES_F.with(1, "إحدى").with(8, "ثمانٍ");
 
 /** Indexed by the tens digit: AR_TENS[5] === "خمسون". */
 const AR_TENS = [
@@ -265,7 +436,7 @@ const AR_CONSTRUCT: Record<string, string> = {
  * The number alone, as the segments that get joined with و. Units come before
  * tens (واحد وعشرون), and larger scales lead.
  */
-function arSegments(n: number): string[] {
+function arSegments(n: number, feminine = false): string[] {
   const segments: string[] = [];
   let rest = n;
 
@@ -282,11 +453,11 @@ function arSegments(n: number): string[] {
 
   const last2 = rest % 100;
   if (last2 > 0) {
-    if (last2 <= 10) segments.push(AR_ONES[last2]);
-    else if (last2 < 20) segments.push(AR_TEENS[last2 - 11]);
+    if (last2 <= 10) segments.push((feminine ? AR_ONES_F : AR_ONES)[last2]);
+    else if (last2 < 20) segments.push((feminine ? AR_TEENS_F : AR_TEENS)[last2 - 11]);
     else {
       const ones = last2 % 10;
-      if (ones > 0) segments.push(AR_ONES[ones]);
+      if (ones > 0) segments.push((feminine ? AR_ONES_F_JOINED : AR_ONES)[ones]);
       segments.push(AR_TENS[Math.floor(last2 / 10)]);
     }
   }
@@ -313,11 +484,11 @@ function arNounForm(count: number, noun: ArabicNoun): string {
 function arCounted(n: number, noun: ArabicNoun): string {
   if (n === 0) return `صفر ${noun.genitive}`;
   // The idiom puts the noun first and the number after it: دينار واحد.
-  if (n === 1) return `${noun.one} واحد`;
+  if (n === 1) return `${noun.one} ${noun.feminine ? "واحدة" : "واحد"}`;
   // Two needs no number word at all — the noun's own dual carries it.
   if (n === 2) return noun.dual;
 
-  const segments = arSegments(n);
+  const segments = arSegments(n, noun.feminine);
   if (n % 100 === 0) {
     const last = segments.length - 1;
     segments[last] = AR_CONSTRUCT[segments[last]] ?? segments[last];

@@ -1,4 +1,4 @@
-import { Prisma, type PrismaClient } from "@/lib/generated/prisma/client";
+import { Prisma, type Currency, type PrismaClient } from "@/lib/generated/prisma/client";
 import {
   CASH_CODE_RANGE,
   EXPENSE_CODE_RANGE,
@@ -49,7 +49,7 @@ type Source = {
   nameEn: string | null;
   type: "ASSET" | "EXPENSE";
   isControl: boolean;
-  currency: "LYD" | "USD" | "AED" | null;
+  currency: Currency | null;
 };
 
 // Shared by cash and expense accounts: find by systemKey, else (under the

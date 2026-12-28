@@ -104,6 +104,10 @@ const CURRENCY_MARKERS: string[] = [
   "دولار",
   "درهم",
   "ريال",
+  "ليرة",
+  "جنيه",
+  "يورو",
+  "يوان",
 ];
 
 function stripCurrency(input: string): string {

@@ -16,7 +16,7 @@ import {
 } from "@/lib/sequences";
 import { diff } from "@/lib/audit";
 import { decimalToString } from "@/lib/format";
-import { DEFAULT_CURRENCY, MEASURE_CURRENCY } from "@/lib/currencies";
+import { DEFAULT_CURRENCY, DEFAULT_MAIN_CURRENCY } from "@/lib/currencies";
 import type { Currency, SequenceReset, StatementLayout } from "@/lib/generated/prisma/client";
 import type { SequenceInput, SettingsInput } from "./schema";
 
@@ -31,9 +31,9 @@ const APP_ID = "app";
  */
 export type AppSettingsView = {
   /**
-   * The books' currency (Phase 3.5). Read-only from the settings UI on purpose:
-   * every frozen `*Base` value in history was computed against it, so changing
-   * it is a re-costing exercise, not a preference. Set by the seed.
+   * The books' currency. Not on the settings form on purpose: every stored
+   * `*Main` value was worked out against it, so changing it is a re-costing
+   * exercise, not a preference.
    */
   mainCurrency: Currency;
   /** What the company takes beside its main currency. Empty hides every currency box. */
@@ -78,7 +78,7 @@ export type AppSettingsView = {
  * change behaviour — because settings weren't seeded.
  */
 export const DEFAULT_SETTINGS: AppSettingsView = {
-  mainCurrency: MEASURE_CURRENCY,
+  mainCurrency: DEFAULT_MAIN_CURRENCY,
   otherCurrencies: [DEFAULT_CURRENCY],
   fiscalYearStartMonth: 1,
   timezone: "Africa/Tripoli",
@@ -129,7 +129,7 @@ export const getSettings = cache(async (): Promise<AppSettingsView> => {
   const row = await prisma.appSettings.findUnique({ where: { id: APP_ID } });
   if (!row) return DEFAULT_SETTINGS;
   return {
-    mainCurrency: MEASURE_CURRENCY,
+    mainCurrency: row.mainCurrency,
     otherCurrencies: row.otherCurrencies,
     fiscalYearStartMonth: row.fiscalYearStartMonth,
     timezone: row.timezone,

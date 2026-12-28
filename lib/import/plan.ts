@@ -1,5 +1,5 @@
 import "server-only";
-import { MEASURE_CURRENCY } from "@/lib/measure";
+import { getMainCurrency } from "@/lib/fx";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
@@ -117,7 +117,7 @@ function readRow(
  * everything, since that is what a form submits and the schema is shared with
  * one.
  */
-function toProductRaw(values: Record<string, unknown>) {
+function toProductRaw(values: Record<string, unknown>, mainCurrency: string) {
   const str = (key: string) => (values[key] === undefined ? "" : String(values[key]));
   const bool = (key: string, fallback: boolean) =>
     values[key] === undefined ? fallback : Boolean(values[key]);
@@ -137,7 +137,7 @@ function toProductRaw(values: Record<string, unknown>) {
     nature: str("nature"),
     manufacturerId: "", // resolved by the commit, not by the schema
     country: str("country"),
-    currency: str("currency") || MEASURE_CURRENCY,
+    currency: str("currency") || mainCurrency,
     sellPrice: str("sellPrice"),
     retailPrice: str("retailPrice"),
     costPriceMain: str("costPriceMain"),
@@ -175,6 +175,7 @@ export async function planImport(args: PlanArgs): Promise<ImportPlan> {
 
   const fields = new Map(args.resource.fields.map((field) => [field.key, field]));
   const overrides = args.overrides ?? {};
+  const mainCurrency = await getMainCurrency();
 
   // --- pass 1: per row ------------------------------------------------------
 
@@ -211,7 +212,7 @@ export async function planImport(args: PlanArgs): Promise<ImportPlan> {
       .map((name) => name.trim())
       .filter(Boolean);
 
-    const parsed = productInputSchema.safeParse(toProductRaw(values));
+    const parsed = productInputSchema.safeParse(toProductRaw(values, mainCurrency));
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         errors.push({

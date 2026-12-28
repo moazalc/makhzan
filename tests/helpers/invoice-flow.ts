@@ -1,3 +1,4 @@
+import type { Currency } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import {
   confirmOrder,
@@ -26,7 +27,7 @@ export type SaleSetup = {
 };
 
 /** Customer + product + warehouse + a cash account, in dinars unless told otherwise. */
-export async function setupSale(options: { openingBalance?: number; currency?: "LYD" | "USD" } = {}) {
+export async function setupSale(options: { openingBalance?: number; currency?: Currency } = {}) {
   const currency = options.currency ?? "LYD";
   const [customer, product, warehouse] = await Promise.all([
     makeThirdParty(),
@@ -78,7 +79,7 @@ const toLineInput = (productId: string) => (line: LineSpec, index: number) => ({
 export async function makeValidatedInvoice(
   setup: Pick<SaleSetup, "customerId" | "productId">,
   lines: LineSpec[] = [{ quantity: 1, unitPrice: 100 }],
-  currency: "LYD" | "USD" = "LYD",
+  currency: Currency = "LYD",
   // Whole-document discount, as the builders submit it (a percentage string).
   discountPct = "0",
 ) {
@@ -98,7 +99,7 @@ export async function makeValidatedInvoice(
 export async function makeDraftInvoice(
   setup: Pick<SaleSetup, "customerId" | "productId">,
   lines: LineSpec[] = [{ quantity: 1, unitPrice: 100 }],
-  currency: "LYD" | "USD" = "LYD",
+  currency: Currency = "LYD",
 ) {
   const order = await createOrder({
     customerId: setup.customerId,

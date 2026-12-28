@@ -1,3 +1,4 @@
+import { getMainCurrency } from "@/lib/fx";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getLocale } from "@/lib/i18n/locale";
@@ -42,7 +43,7 @@ export default async function JournalPage({
       />
       <JournalModeNote text={t.modeOff} />
       <DataTable
-        columns={entryColumns}
+        columns={entryColumns(await getMainCurrency())}
         rows={rows}
         total={total}
         page={params.page}

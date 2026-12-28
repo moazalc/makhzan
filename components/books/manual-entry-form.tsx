@@ -23,7 +23,7 @@ type Row = ManualLine & { key: number; rateEdited: boolean };
 
 /**
  * The manual journal entry form (plan Decisions 2, 4, 16). `rates` are units of
- * each currency per USD for today, as strings; a missing one leaves the rate
+ * each currency per one of the main currency for today, as strings; a missing one leaves the rate
  * box empty for the user. The balance is shown live from the same arithmetic
  * the server posts with; the server still has the final word.
  */
@@ -117,10 +117,10 @@ export function ManualEntryForm({
                 {manyCurrencies && (
                   <>
                     <th>{t.currency}</th>
-                    <th>{t.rate}</th>
+                    <th>{t.rate.replace("{currency}", main)}</th>
                   </>
                 )}
-                <th className="text-end">{t.usd}</th>
+                <th className="text-end">{main}</th>
                 <th />
               </tr>
             </thead>
@@ -188,7 +188,7 @@ export function ManualEntryForm({
                           {r.currency !== main && (
                             <Input
                               name="line-rate"
-                              aria-label={t.rate}
+                              aria-label={t.rate.replace("{currency}", main)}
                               type="text"
                               inputMode="decimal"
                               dir="ltr"
@@ -230,15 +230,15 @@ export function ManualEntryForm({
       </div>
 
       <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-6 gap-y-1 tabular-nums">
-        <dt className="text-muted-foreground">{t.totalDebit}</dt>
+        <dt className="text-muted-foreground">{t.totalDebit.replace("{currency}", main)}</dt>
         <dd className="text-end" data-testid="total-debit">
           {fixed(totals.debit)}
         </dd>
-        <dt className="text-muted-foreground">{t.totalCredit}</dt>
+        <dt className="text-muted-foreground">{t.totalCredit.replace("{currency}", main)}</dt>
         <dd className="text-end" data-testid="total-credit">
           {fixed(totals.credit)}
         </dd>
-        <dt className="font-medium">{t.difference}</dt>
+        <dt className="font-medium">{t.difference.replace("{currency}", main)}</dt>
         <dd className={cn("text-end font-medium", totals.balanced ? "text-success" : "text-destructive")} data-testid="gap">
           {fixed(totals.gap.abs())}
         </dd>

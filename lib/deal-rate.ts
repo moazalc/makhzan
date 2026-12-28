@@ -14,7 +14,9 @@ import { RATE_PLACES, invertRate } from "@/lib/measure";
 //   the main currency           → nothing is asked
 //
 // Everything else follows. A 730 LYD bill paid from the dollar account at 7.5
-// takes $97.33 out and was worth $97.33; no second rate is looked up.
+// takes $97.33 out and was worth $97.33; no second rate is looked up. Only when
+// neither side is the main currency is one read, the account's: a record paid
+// with foreign money was worth what that money was.
 // ---------------------------------------------------------------------------
 
 type Tx = Prisma.TransactionClient;
@@ -53,9 +55,12 @@ export async function dealRates(
   }
 
   const toAccount = resolveRate(currency, accountCurrency, deal.rate);
+  const cash =
+    currency === main ? invertRate(toAccount) : accountCurrency === main ? resolveRate(main, main) : await onFile(accountCurrency);
   return {
-    record: accountCurrency === main ? toAccount.toDecimalPlaces(RATE_PLACES) : await onFile(currency),
-    cash: currency === main ? invertRate(toAccount) : await onFile(accountCurrency),
+    // Worth what was paid for it, so the two sides of one payment never disagree.
+    record: currency === main ? resolveRate(main, main) : toAccount.times(cash).toDecimalPlaces(RATE_PLACES),
+    cash,
     toAccount,
     crosses: true,
     inAccount: (a) => a.times(toAccount).toDecimalPlaces(2),

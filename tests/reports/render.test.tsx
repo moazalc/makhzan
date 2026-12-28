@@ -169,9 +169,9 @@ describe("the coverage note", () => {
 });
 
 describe("the unmeasured note", () => {
-  it("says how many documents have no dollar rate", async () => {
+  it("says how many documents have no exchange rate", async () => {
     const html = await render(UnmeasuredNote({ locale: "en", unmeasured: 3 }));
-    expect(html).toContain("3 document(s) have no dollar rate");
+    expect(html).toContain("3 document(s) have no exchange rate");
   });
 
   it("renders nothing when every document is measured", async () => {
@@ -453,7 +453,7 @@ describe("the printed report sheet", () => {
     expect(html).toContain("5");
   });
 
-  it("prints how many documents are left out of the dollar figures", async () => {
+  it("prints how many documents are left out of the figures", async () => {
     const html = await sheet({
       result: {
         rows: [row("a", "1000", "400")],
@@ -461,7 +461,7 @@ describe("the printed report sheet", () => {
         meta: { rowCount: 1, currency: "USD", unmeasured: 3 },
       },
     });
-    expect(html).toContain("3 document(s) have no dollar rate");
+    expect(html).toContain("3 document(s) have no exchange rate");
   });
 
   it("prints money in the measurement currency", async () => {

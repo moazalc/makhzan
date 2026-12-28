@@ -12,7 +12,12 @@ export function sideOf(d: Prisma.Decimal): Side | null {
 
 const SIDE_LABEL = { DR: { en: "Dr", ar: "مدين" }, CR: { en: "Cr", ar: "دائن" } } as const;
 
-/** A USD figure with two decimals, no currency code (the column header names it). */
+/** A label with its "{currency}" filled in. */
+export function inCurrency(label: { en: string; ar: string }, currency: string): { en: string; ar: string } {
+  return { en: label.en.replace("{currency}", currency), ar: label.ar.replace("{currency}", currency) };
+}
+
+/** A main-currency figure with two decimals, no currency code (the column header names it). */
 export function usd(d: Prisma.Decimal, locale: Locale): string {
   return new Intl.NumberFormat(locale === "ar" ? "ar" : "en", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
     Number(d.toFixed(2)),

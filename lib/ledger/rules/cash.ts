@@ -80,7 +80,7 @@ export type ManualCashFacts = {
   /** The CreditEntry rows whose cashTxnId is this row; [] for OPENING and ADJUSTMENT */
   credits: PartyMove[];
   /** Those rows' currency and what the cash settled of it, when that is not the cash's own. */
-  debt?: Held | null;
+  debt?: Held & { currency: Currency } | null;
 };
 
 /**

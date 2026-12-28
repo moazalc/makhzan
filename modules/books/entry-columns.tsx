@@ -6,7 +6,7 @@ import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { EntryDetail, EntryRow } from "./queries";
 import { sourceLabel } from "./filters";
-import { usd } from "./format";
+import { inCurrency, usd } from "./format";
 import type { SourceLink } from "./sources";
 
 const manualLabel = (locale: "en" | "ar") => (locale === "ar" ? ar : en).books.manual.manualSource;
@@ -54,7 +54,7 @@ export function SourceCell({
   );
 }
 
-export const entryColumns: Column<EntryRow>[] = [
+export const entryColumns = (main: string): Column<EntryRow>[] => [
   {
     id: "number",
     header: { en: "Entry", ar: "القيد" },
@@ -101,7 +101,7 @@ export const entryColumns: Column<EntryRow>[] = [
   },
   {
     id: "total",
-    header: { en: "Total (USD)", ar: "الإجمالي (دولار)" },
+    header: { en: `Total (${main})`, ar: `الإجمالي (${main})` },
     align: "end",
     cell: (row, { locale }) => usd(row.totalMain, locale),
     exportValue: (row) => Number(row.totalMain.toFixed(2)),
@@ -112,7 +112,7 @@ export const entryColumns: Column<EntryRow>[] = [
 type EntryLine = EntryDetail["lines"][number];
 
 /** An entry's lines on its own page. */
-export const entryLineColumns: Column<EntryLine>[] = [
+export const entryLineColumns = (main: string): Column<EntryLine>[] => [
   {
     id: "account",
     header: header("account"),
@@ -125,13 +125,13 @@ export const entryLineColumns: Column<EntryLine>[] = [
   },
   {
     id: "debit",
-    header: header("debit"),
+    header: inCurrency(header("debit"), main),
     align: "end",
     cell: (line, { locale }) => (line.debitMain.gt(0) ? usd(line.debitMain, locale) : ""),
   },
   {
     id: "credit",
-    header: header("credit"),
+    header: inCurrency(header("credit"), main),
     align: "end",
     cell: (line, { locale }) => (line.creditMain.gt(0) ? usd(line.creditMain, locale) : ""),
   },

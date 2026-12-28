@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from "@/lib/generated/prisma/client";
-import { MEASURE_CURRENCY } from "@/lib/measure";
+import { DEFAULT_MAIN_CURRENCY } from "@/lib/currencies";
 import { settleBookWorth, type SettledWorth } from "@/lib/ledger/settle-worth";
 import { CHECKS } from "@/lib/reconcile/checks";
 import { JOURNAL_CHECKS } from "@/lib/reconcile/journal";
@@ -72,14 +72,14 @@ export async function moveToMainCurrency(
     return await db.$transaction(
       async (tx) => {
         const before = await figures(tx);
-        const settings = await tx.appSettings.findUnique({ where: { id: "app" }, select: { journalMode: true } });
+        const settings = await tx.appSettings.findUnique({ where: { id: "app" }, select: { journalMode: true, mainCurrency: true } });
         const journal = !!settings && settings.journalMode !== "OFF";
 
         const { tables } = await fillMain(tx);
         const costs = await fillCostMain(tx);
         const worth = await settleBookWorth(tx, { journal, userId: opts.userId });
 
-        const other = { not: MEASURE_CURRENCY };
+        const other = { not: settings?.mainCurrency ?? DEFAULT_MAIN_CURRENCY };
         const products = await tx.product.findMany({
           where: { currency: other, status: "ACTIVE" },
           orderBy: { ref: "asc" },

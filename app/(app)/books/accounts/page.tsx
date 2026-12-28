@@ -1,3 +1,4 @@
+import { getMainCurrency } from "@/lib/fx";
 import type { LedgerAccountType } from "@/lib/generated/prisma/client";
 import { getLocale } from "@/lib/i18n/locale";
 import { getDictionary } from "@/lib/i18n/dictionaries";
@@ -16,6 +17,7 @@ const TYPES: LedgerAccountType[] = ["ASSET", "LIABILITY", "EQUITY", "INCOME", "E
 
 export default async function BooksAccountsPage() {
   await guardPage("books:read");
+  const columns = accountColumns(await getMainCurrency());
   const accounts = await loadAccountBalances();
   const t = (await getDictionary(await getLocale())).books;
   const canManual = can(await getCurrentUser(), "journal:manual");
@@ -25,14 +27,14 @@ export default async function BooksAccountsPage() {
       <PageHeader title={t.accounts.title} subtitle={t.accounts.subtitle} actions={canManual ? <AccountDialog mode="create" /> : undefined} />
       <JournalModeNote text={t.modeOff} />
       {accounts.length === 0 ? (
-        <StaticTable columns={accountColumns} rows={[]} getRowId={(a) => a.id} emptyLabel={t.accounts.empty} />
+        <StaticTable columns={columns} rows={[]} getRowId={(a) => a.id} emptyLabel={t.accounts.empty} />
       ) : (
         TYPES.map((type) => {
           const rows = accounts.filter((a) => a.type === type);
           if (rows.length === 0) return null;
           return (
             <SectionCard key={type} title={t.accountType[type]} contentClassName="p-0">
-              <StaticTable columns={accountColumns} rows={rows} getRowId={(a) => a.id} />
+              <StaticTable columns={columns} rows={rows} getRowId={(a) => a.id} />
             </SectionCard>
           );
         })

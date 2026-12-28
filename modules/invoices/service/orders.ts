@@ -1,5 +1,4 @@
 import "server-only";
-import { MEASURE_CURRENCY } from "@/lib/measure";
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
@@ -13,12 +12,12 @@ import { InvoiceError, ZERO, dec, documentRates, lineAmounts, money, orderInclud
 
 
 /**
- * Named customers buy in dollars (Phase 1c, Decision 9). A sale order may be
- * USD, or keep the currency an existing draft already has. The sale actions ask
- * this; the service stays general so older LYD documents keep working.
+ * Named customers buy in the main currency (Phase 1c, Decision 9). A sale order
+ * may be in it, or keep the currency an existing draft already has. The sale actions ask
+ * this; the service stays general so older documents keep working.
  */
-export function saleCurrencyAllowed(next: Currency, current: Currency | null): boolean {
-  return next === MEASURE_CURRENCY || next === current;
+export function saleCurrencyAllowed(next: Currency, current: Currency | null, main: Currency): boolean {
+  return next === main || next === current;
 }
 
 export type OrderRow = Prisma.OrderGetPayload<{ include: typeof orderInclude }>;

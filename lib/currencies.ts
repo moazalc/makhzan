@@ -30,6 +30,13 @@ export const CURRENCIES = [
   { code: "LYD", decimals: 2, nameEn: "Libyan Dinar", nameAr: "دينار ليبي", symbolAr: "د.ل" },
   { code: "USD", decimals: 2, nameEn: "US Dollar", nameAr: "دولار أمريكي", symbolAr: "$" },
   { code: "AED", decimals: 2, nameEn: "UAE Dirham", nameAr: "درهم إماراتي", symbolAr: "د.إ" },
+  { code: "EUR", decimals: 2, nameEn: "Euro", nameAr: "يورو", symbolAr: "€" },
+  { code: "GBP", decimals: 2, nameEn: "British Pound", nameAr: "جنيه إسترليني", symbolAr: "£" },
+  { code: "SAR", decimals: 2, nameEn: "Saudi Riyal", nameAr: "ريال سعودي", symbolAr: "ر.س" },
+  { code: "QAR", decimals: 2, nameEn: "Qatari Riyal", nameAr: "ريال قطري", symbolAr: "ر.ق" },
+  { code: "EGP", decimals: 2, nameEn: "Egyptian Pound", nameAr: "جنيه مصري", symbolAr: "ج.م" },
+  { code: "TRY", decimals: 2, nameEn: "Turkish Lira", nameAr: "ليرة تركية", symbolAr: "₺" },
+  { code: "CNY", decimals: 2, nameEn: "Chinese Yuan", nameAr: "يوان صيني", symbolAr: "¥" },
 ] as const satisfies readonly Currency[];
 
 export const CURRENCY_CODES = CURRENCIES.map((c) => c.code) as [
@@ -43,7 +50,7 @@ export const CURRENCY_CODES = CURRENCIES.map((c) => c.code) as [
 export const DEFAULT_CURRENCY: CurrencyCode = "LYD";
 
 /** Strongest first: the usual way to quote a pair with no rate on file yet. */
-const BY_STRENGTH: readonly CurrencyCode[] = ["USD", "AED", "LYD"];
+const BY_STRENGTH: readonly CurrencyCode[] = ["GBP", "EUR", "USD", "QAR", "AED", "SAR", "LYD", "CNY", "TRY", "EGP"];
 
 /** Of two currencies, the one people say "one" of: "1 USD = 7.3 LYD". */
 export function strongerOf(a: string, b: string): string {
@@ -51,12 +58,8 @@ export function strongerOf(a: string, b: string): string {
   return rank(a) <= rank(b) ? a : b;
 }
 
-/**
- * The currency every document also measures itself in (see `rateToMain`). Here and
- * not in lib/measure.ts because the menu reads it, and that file loads the
- * database client, which the browser must not.
- */
-export const MEASURE_CURRENCY: CurrencyCode = "USD";
+/** The main currency before anyone has chosen one; the same as the DB column's default. */
+export const DEFAULT_MAIN_CURRENCY: CurrencyCode = "USD";
 
 const BY_CODE = new Map(CURRENCIES.map((c) => [c.code, c]));
 

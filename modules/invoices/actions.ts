@@ -6,7 +6,7 @@ import { z } from "zod";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { saleCurrencyAllowed } from "./service/orders";
-import { FxError } from "@/lib/fx";
+import { FxError, getMainCurrency } from "@/lib/fx";
 import { ForbiddenError, enforce } from "@/lib/rbac/enforce";
 import { isPeriodClosed } from "@/lib/ledger/shadow";
 import { StockError } from "@/modules/warehouses/service";
@@ -127,7 +127,7 @@ export async function createOrderAction(
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
   // Named customers buy in dollars (Phase 1c, Decision 9) — here, not in the
   // service, which stays general for the LYD documents already written.
-  if (!saleCurrencyAllowed(parsed.data.currency, null)) {
+  if (!saleCurrencyAllowed(parsed.data.currency, null, await getMainCurrency())) {
     return { errors: { _form: ["SALE_MUST_BE_USD"] } };
   }
 
@@ -200,7 +200,7 @@ export async function updateOrderAction(
       // another non-USD one. A missing draft is the service's ORDER_NOT_FOUND.
       await enforce("invoices:update");
       const stored = await prisma.order.findUnique({ where: { id }, select: { currency: true } });
-      if (stored && !saleCurrencyAllowed(input.currency, stored.currency)) {
+      if (stored && !saleCurrencyAllowed(input.currency, stored.currency, await getMainCurrency())) {
         throw new InvoiceError("SALE_MUST_BE_USD");
       }
       return updateOrder(id, input);
@@ -232,7 +232,7 @@ export async function updateInvoiceAction(
       // move to USD. Permission first; a missing draft is INVOICE_NOT_FOUND.
       await enforce("invoices:update");
       const stored = await prisma.invoice.findUnique({ where: { id }, select: { currency: true } });
-      if (stored && !saleCurrencyAllowed(input.currency, stored.currency)) {
+      if (stored && !saleCurrencyAllowed(input.currency, stored.currency, await getMainCurrency())) {
         throw new InvoiceError("SALE_MUST_BE_USD");
       }
       return updateInvoice(id, input);

@@ -3,12 +3,12 @@ import type { Column } from "@/components/data-table/types";
 import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { AccountSummary } from "./ledger";
-import { balance } from "./format";
+import { balance, inCurrency } from "./format";
 
 const header = (key: keyof typeof en.books.accounts) => ({ en: en.books.accounts[key], ar: ar.books.accounts[key] });
 
 /** The chart of accounts with balances (plan Decision 8). */
-export const accountColumns: Column<AccountSummary>[] = [
+export const accountColumns = (main: string): Column<AccountSummary>[] => [
   { id: "code", header: header("code"), cell: (a) => <span className="font-mono text-xs">{a.code}</span> },
   {
     id: "name",
@@ -30,7 +30,7 @@ export const accountColumns: Column<AccountSummary>[] = [
   { id: "currency", header: header("currency"), cell: (a) => a.currency ?? "" },
   {
     id: "balance",
-    header: header("balance"),
+    header: inCurrency(header("balance"), main),
     align: "end",
     cell: (a, { locale }) => <span className="whitespace-nowrap">{balance(a.balanceMain, locale)}</span>,
   },

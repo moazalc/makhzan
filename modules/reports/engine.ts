@@ -133,11 +133,11 @@ function upgradeSearch(report: AnyReportMeta, search: URLSearchParams): URLSearc
  * falls back to it rather than throwing. A report is a read behind a
  * permission; a malformed link should show the default view, not a 500.
  */
-function resolveExtras<Extra>(report: AnyReportMeta, search: URLSearchParams): Extra {
+function resolveExtras<Extra>(report: AnyReportMeta, search: URLSearchParams, currency: string): Extra {
   if (!report.extras) return {} as Extra;
-  const raw = Object.fromEntries(search.entries());
+  const raw = { currency, ...Object.fromEntries(search.entries()) };
   const parsed = report.extras.safeParse(raw);
-  return (parsed.success ? parsed.data : report.extras.parse({})) as Extra;
+  return (parsed.success ? parsed.data : report.extras.parse({ currency })) as Extra;
 }
 
 /**
@@ -178,7 +178,7 @@ export function parseReportParams<Row, Extra>(
     compare,
     dimension: resolveDimension(report as AnyReportMeta, search),
     filters: resolveFilters(report as AnyReportMeta, search, filterDefs),
-    extra: resolveExtras<Extra>(report as AnyReportMeta, search),
+    extra: resolveExtras<Extra>(report as AnyReportMeta, search, settings.measureCurrency),
     search,
     q: (search.get("q") ?? "").trim(),
   };
@@ -220,7 +220,7 @@ export function reportQuery<Row, Extra>(
   // Extras are compared against the schema's own defaults, so a report never
   // has to restate which of its values are the boring ones.
   if (report.extras) {
-    const defaults = report.extras.safeParse({});
+    const defaults = report.extras.safeParse({ currency: params.measureCurrency });
     const baseline = (defaults.success ? defaults.data : {}) as Record<string, unknown>;
     for (const [key, value] of Object.entries(params.extra as Record<string, unknown>)) {
       if (value === undefined || value === null) continue;

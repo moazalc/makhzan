@@ -49,10 +49,10 @@ const form = (data: unknown, documentId?: string) => {
 
 describe("saleCurrencyAllowed", () => {
   it("allows USD, or the draft's own currency", () => {
-    expect(saleCurrencyAllowed("USD", null)).toBe(true);
-    expect(saleCurrencyAllowed("LYD", null)).toBe(false);
-    expect(saleCurrencyAllowed("LYD", "LYD")).toBe(true);
-    expect(saleCurrencyAllowed("AED", "LYD")).toBe(false);
+    expect(saleCurrencyAllowed("USD", null, "USD")).toBe(true);
+    expect(saleCurrencyAllowed("LYD", null, "USD")).toBe(false);
+    expect(saleCurrencyAllowed("LYD", "LYD", "USD")).toBe(true);
+    expect(saleCurrencyAllowed("AED", "LYD", "USD")).toBe(false);
   });
 });
 

@@ -158,7 +158,7 @@ describe("ledger source label for manual entries", () => {
     const l = await getLedger({ accountId: stock, range: { from: "2026-01", to: "2026-01" } }, all);
     expect(l!.rows.map((r) => r.kind)).toEqual(["MANUAL", "REVERSAL"]);
     const view = ledgerViewRows(l!, 2, null);
-    const source = ledgerColumns(null).find((c) => c.id === "source")!;
+    const source = ledgerColumns("USD", null).find((c) => c.id === "source")!;
     const label = (i: number, locale: "en" | "ar") => source.exportValue!(view[i], { locale } as never);
     expect(label(0, "en")).toBe("Manual entry");
     expect(label(1, "en")).toBe("Manual entry reversal");

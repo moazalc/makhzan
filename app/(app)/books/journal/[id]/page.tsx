@@ -1,3 +1,4 @@
+import { getMainCurrency } from "@/lib/fx";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Prisma } from "@/lib/generated/prisma/client";
@@ -69,7 +70,7 @@ export default async function JournalEntryPage({ params }: { params: Promise<{ i
       </SectionCard>
 
       <StaticTable
-        columns={entryLineColumns}
+        columns={entryLineColumns(await getMainCurrency())}
         rows={entry.lines}
         getRowId={(l) => l.id}
         footer={

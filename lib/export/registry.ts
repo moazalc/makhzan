@@ -10,7 +10,6 @@ import {
 import { decimalToNumber } from "@/lib/format";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { getMainCurrency, perMainRates } from "@/lib/fx";
-import { MEASURE_CURRENCY } from "@/lib/measure";
 import { getInvoiceDetailById, getInvoiceLandedCosts, getOrderById } from "@/modules/invoices/queries";
 import { invoiceLineColumns } from "@/modules/invoices/invoice-line-columns";
 import { invoiceMoneyView, wantsMainView } from "@/modules/invoices/money-view";
@@ -251,7 +250,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     title: { en: "Journal", ar: "دفتر اليومية" },
     sortable: ENTRY_SORTABLE,
     defaultSort: { field: "date", dir: "desc" },
-    columns: () => entryColumns,
+    columns: async () => entryColumns(await getMainCurrency()),
     load: async ({ raw, params }) => {
       const { rows, total } = await loadJournal(raw, params);
       return { rows, total };
@@ -265,7 +264,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     sortable: [],
     columns: async (raw) => [
       // The held running balance column depends on the account and the currency filter.
-      ...ledgerColumns(await ledgerHeldCurrency(raw)),
+      ...ledgerColumns(await getMainCurrency(), await ledgerHeldCurrency(raw)),
       exportOnlyColumn<LedgerViewRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
     ],
     load: async ({ raw, params }) => {
@@ -281,7 +280,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     permission: "books:read",
     title: { en: "Trial balance", ar: "ميزان المراجعة" },
     sortable: [],
-    columns: () => trialBalanceExportColumns,
+    columns: async () => trialBalanceExportColumns(await getMainCurrency()),
     // Not paged: a trial balance has far fewer rows than one export chunk.
     load: async ({ raw, params }) => {
       const tb = await loadTrialBalance(raw);
@@ -356,7 +355,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       ...stockColumns({
         warehouses: [],
         canAdjust: false,
-        measureCurrency: MEASURE_CURRENCY,
+        measureCurrency: await getMainCurrency(),
       }),
       exportOnlyColumn<StockLevelRow>({
         id: "warehouse",

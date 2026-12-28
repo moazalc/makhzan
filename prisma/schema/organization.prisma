@@ -40,7 +40,7 @@ model Organization {
   stampPath String?
 
   // `baseCurrency` was dropped in Phase 3.5: it was free text that no
-  // calculation ever read. The books' currency is AppSettings.baseCurrency.
+  // calculation ever read. The books' currency is AppSettings.mainCurrency.
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

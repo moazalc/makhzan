@@ -1,6 +1,6 @@
 import "server-only";
+import { getMainCurrency } from "@/lib/fx";
 import { getSettings } from "@/modules/settings/service";
-import { MEASURE_CURRENCY } from "@/lib/measure";
 import { resolvePeriod, type PeriodSettings, type ResolvedPeriod } from "@/lib/reports/period";
 import type { ReportParams } from "@/modules/reports/types";
 import { runSalesMargin, type SalesMarginExtra, type SalesMarginRow } from "./reports";
@@ -186,7 +186,7 @@ export async function getSalesPulse(now: Date = new Date()) {
   ]);
 
   return {
-    currency: MEASURE_CURRENCY,
+    currency: await getMainCurrency(),
     month: figures(trendRun.rows.find((row) => row.id === thisMonth)),
     previous: figures(previousRun.totals),
     comparison,
@@ -227,7 +227,7 @@ export async function getPartyHistory(
   const yearDocuments = measured.reduce((sum, row) => sum + row.documents, 0);
 
   return {
-    currency: MEASURE_CURRENCY,
+    currency: await getMainCurrency(),
     trend: monthlyTrend(run.rows, firstMonth),
     thisYear: thisYear.length > 0 && measured.length === 0 ? null : yearRevenue,
     averageDocument: yearDocuments > 0 ? yearRevenue / yearDocuments : null,

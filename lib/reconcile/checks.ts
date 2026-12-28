@@ -1,5 +1,5 @@
 import type { Check, CheckFailure, ReconcileDb } from "./types";
-import { MEASURE_CURRENCY, RATE_PLACES, mainValueSql } from "@/lib/measure";
+import { MAIN_SQL, RATE_PLACES, mainValueSql } from "@/lib/measure";
 import { costMainFailures } from "./cost-usd";
 
 // ---------------------------------------------------------------------------
@@ -87,7 +87,7 @@ export const stockLevel: Check = {
 // `$queryRawUnsafe` acceptable here.
 // ---------------------------------------------------------------------------
 
-const MAIN = `'${MEASURE_CURRENCY}'`;
+const MAIN = MAIN_SQL;
 const CENT = "0.01";
 
 type Measured = {
@@ -174,14 +174,16 @@ function measureSql(): string {
     ownRate(m.table, m.currency, m.joins);
   }
 
-  // What paid a landed cost and the payment are worth the same, to a cent of rounding.
+  // What paid a landed cost and the payment are worth the same, to a cent of
+  // rounding, and the account's own rounding: half a cent of pounds is a third
+  // of an Egyptian one.
   const landedSource = `ABS(COALESCE(c."amountDeltaMain", e."amountDeltaMain"))`;
   parts.push(
     `SELECT ${failure("LandedCostPayment", "amountMain", `t."amountMain"`, landedSource)}
      FROM "LandedCostPayment" t
      LEFT JOIN "AccountTransaction" c ON c."id" = t."cashTxnId"
      LEFT JOIN "CreditEntry" e ON e."id" = t."creditEntryId"
-     WHERE ABS(t."amountMain" - ${landedSource}) > ${CENT}`,
+     WHERE ABS(t."amountMain" - ${landedSource}) > ${CENT} + 0.005 * COALESCE(c."rateToMain", 0)`,
   );
 
   // A payment follows its amount and rate, unless the counter rounded the money

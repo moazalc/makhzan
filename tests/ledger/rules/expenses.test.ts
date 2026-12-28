@@ -25,7 +25,7 @@ describe("expenses", () => {
     expect([e.sourceType, e.sourceId]).toEqual(["EXPENSE", "e1"]);
     expect(summary(e)).toEqual(["debit expense 100.00", "credit expensesToPay 100.00"]);
     expect(lineOn(e, "expense", "debit")!.account).toEqual({ expense: "cat1" });
-    expect(lineOn(e, "expense", "debit")!.currency).toBe("USD");
+    expect(lineOn(e, "expense", "debit")!.currency).toBeNull();
     const owed = lineOn(e, "expensesToPay", "credit")!;
     expect([owed.amount.toFixed(2), owed.currency, owed.rate.toString()]).toEqual(["700.00", "LYD", "7"]);
   });

@@ -1,5 +1,5 @@
 import { Prisma } from "@/lib/generated/prisma/client";
-import { MEASURE_CURRENCY } from "@/lib/currencies";
+import { DEFAULT_MAIN_CURRENCY } from "@/lib/currencies";
 
 // ---------------------------------------------------------------------------
 // What an amount is worth in the main currency.
@@ -14,7 +14,8 @@ import { MEASURE_CURRENCY } from "@/lib/currencies";
 // replay exactly what the writes froze. `lib/fx.ts` adds the lookup.
 // ---------------------------------------------------------------------------
 
-export { MEASURE_CURRENCY };
+/** The main currency's code as SQL text, for statements that measure in the database. */
+export const MAIN_SQL = `COALESCE((SELECT s."mainCurrency"::text FROM "AppSettings" s WHERE s."id" = 'app'), '${DEFAULT_MAIN_CURRENCY}')`;
 
 /**
  * The moment a document dated `date` reads its rate at. A rate takes effect

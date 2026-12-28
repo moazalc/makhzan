@@ -6014,6 +6014,7 @@ export type UserRoleScalarFieldEnum = (typeof UserRoleScalarFieldEnum)[keyof typ
 export const AppSettingsScalarFieldEnum = {
   id: 'id',
   baseCurrency: 'baseCurrency',
+  mainCurrency: 'mainCurrency',
   otherCurrencies: 'otherCurrencies',
   fiscalYearStartMonth: 'fiscalYearStartMonth',
   timezone: 'timezone',

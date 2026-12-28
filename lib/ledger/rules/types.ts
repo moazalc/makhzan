@@ -16,8 +16,9 @@ export type RuleLine = {
   usd: Prisma.Decimal;
   /** > 0, in `currency`. */
   amount: Prisma.Decimal;
-  currency: Currency;
-  /** Units of `currency` per USD; 1 for USD. */
+  /** Null: the main currency. Rules are pure and do not know which that is; postRule does. */
+  currency: Currency | null;
+  /** Units of `currency` per one of the main currency; 1 for the main currency. */
   rate: Prisma.Decimal;
   counterpartyId?: string | null;
   productId?: string | null;

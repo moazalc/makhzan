@@ -3,7 +3,7 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import type { Currency } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { CURRENCY_CODES } from "@/lib/currencies";
-import { MEASURE_CURRENCY, perMainOf, rateMoment } from "@/lib/measure";
+import { perMainOf, rateMoment } from "@/lib/measure";
 import { getSettings } from "@/modules/settings/service";
 
 // ---------------------------------------------------------------------------
@@ -57,25 +57,25 @@ export function money(value: Prisma.Decimal): Prisma.Decimal {
 
 /**
  * The currency the company measures itself in: every cost, price, total and
- * report. Still fixed (`MEASURE_CURRENCY`); it becomes a setting later, which is
- * why screens ask for it here instead of naming a currency.
+ * report. The company's own choice (AppSettings.mainCurrency), so nothing names
+ * a currency in code: it asks here.
  */
 export async function getMainCurrency(): Promise<Currency> {
-  return MEASURE_CURRENCY;
+  return (await getSettings()).mainCurrency;
 }
 
 /** The main currency, then every other the company uses. */
 export async function getCurrencies(): Promise<[Currency, ...Currency[]]> {
-  const [main, { otherCurrencies }] = await Promise.all([getMainCurrency(), getSettings()]);
+  const { mainCurrency: main, otherCurrencies } = await getSettings();
   return [main, ...otherCurrencies.filter((c) => c !== main)];
 }
 
 /** Reads work on the global client or inside a transaction. */
 type Db = Prisma.TransactionClient | typeof prisma;
 
-// The measurement currency and the rate moment live in `lib/measure.ts`, so
-// scripts can use them; re-exported so every existing import keeps working.
-export { MEASURE_CURRENCY, rateMoment };
+// The rate moment lives in `lib/measure.ts`, so scripts can use it; re-exported
+// so every existing import keeps working.
+export { rateMoment };
 
 /**
  * A rate into the main currency, the table row it came from and the moment that

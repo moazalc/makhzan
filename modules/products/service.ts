@@ -1,5 +1,5 @@
 import "server-only";
-import { perMainRateOn } from "@/lib/fx";
+import { getMainCurrency, perMainRateOn } from "@/lib/fx";
 import { Prisma, type ProductNature, type BoxType } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
@@ -231,12 +231,13 @@ export async function createProduct(input: ProductInput) {
   await enforce("products:create");
   const user = await getCurrentUser();
   const perMain = await perMainRateOn(input.currency, new Date());
+  const main = await getMainCurrency();
   return prisma.$transaction(async (tx) => {
     const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "product");
     const product = await tx.product.create({
       data: {
         ref,
-        ...toData(input, perMain),
+        ...toData(input, perMain, main),
         ...(input.manufacturerId
           ? { manufacturer: { connect: { id: input.manufacturerId } } }
           : {}),
@@ -265,13 +266,14 @@ export async function updateProduct(id: string, input: ProductInput) {
   await enforce("products:update");
   const user = await getCurrentUser();
   const perMain = await perMainRateOn(input.currency, new Date());
+  const main = await getMainCurrency();
   return prisma.$transaction(async (tx) => {
     const before = await tx.product.findUnique({ where: { id }, select: { costPriceMain: true } });
     const product = await tx.product.update({
       where: { id },
       data: {
         ...(input.ref?.trim() ? { ref: input.ref.trim() } : {}),
-        ...toData(input, perMain),
+        ...toData(input, perMain, main),
         manufacturer: input.manufacturerId
           ? { connect: { id: input.manufacturerId } }
           : { disconnect: true },
@@ -325,7 +327,7 @@ export async function restoreProduct(id: string) {
 // against that cost restated; with no rate, the submitted margin stands.
 //
 // The cost itself is not in the row: `recordHandCosts` writes it.
-export function toData(input: ProductInput, perMain: Prisma.Decimal | null) {
+export function toData(input: ProductInput, perMain: Prisma.Decimal | null, main: string) {
   const cost =
     input.costPriceMain != null && perMain != null
       ? new Prisma.Decimal(input.costPriceMain).times(perMain)
@@ -351,8 +353,8 @@ export function toData(input: ProductInput, perMain: Prisma.Decimal | null) {
     currency: input.currency,
     sellPrice: input.sellPrice ?? null,
     retailPrice: input.retailPrice ?? null,
-    bulkMarginPct: reconcileMargin(cost, price(input.sellPrice), pct(input.bulkMarginPct), input.currency),
-    retailMarginPct: reconcileMargin(cost, price(input.retailPrice), pct(input.retailMarginPct), input.currency),
+    bulkMarginPct: reconcileMargin(cost, price(input.sellPrice), pct(input.bulkMarginPct), input.currency === main),
+    retailMarginPct: reconcileMargin(cost, price(input.retailPrice), pct(input.retailMarginPct), input.currency === main),
     priceLocked: input.priceLocked,
     taxRate: input.taxRate ?? null,
     unit: input.unit,

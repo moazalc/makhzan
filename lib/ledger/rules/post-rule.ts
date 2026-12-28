@@ -1,4 +1,5 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { getMainCurrency } from "@/lib/fx";
 import { cashAccountId, expenseAccountId, systemAccountId } from "../accounts";
 import { postJournal, type JournalLineInput } from "../post";
 import { keepCents } from "./lines";
@@ -25,13 +26,14 @@ export async function postRule(
     return id;
   };
 
+  const main = await getMainCurrency();
   const lines: JournalLineInput[] = [];
   for (const l of keepCents(entry.lines)) {
     lines.push({
       accountId: await resolve(l.account),
       ...(l.side === "debit" ? { debitMain: l.usd } : { creditMain: l.usd }),
       amount: l.amount,
-      currency: l.currency,
+      currency: l.currency ?? main,
       rate: l.rate,
       counterpartyId: l.counterpartyId,
       productId: l.productId,

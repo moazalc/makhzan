@@ -49,7 +49,9 @@ async function main() {
   // Without one, `rateOn` refuses to guess (by design) and a fresh database
   // cannot take a dinar payment at all — the first thing anyone tries.
   // These are placeholders: the real rate is entered at /settings/exchange-rates.
-  const OPENING_RATES = [
+  // They are dollar rates, so a company in another main currency starts with none.
+  const main = (await prisma.appSettings.findUnique({ where: { id: "app" }, select: { mainCurrency: true } }))?.mainCurrency ?? "USD";
+  const OPENING_RATES = main !== "USD" ? [] : [
     { currency: "LYD" as const, rateToMain: "0.2" },
     { currency: "AED" as const, rateToMain: "0.272" },
   ];

@@ -6,7 +6,7 @@ import en from "@/lib/i18n/dictionaries/en";
 import ar from "@/lib/i18n/dictionaries/ar";
 import type { LedgerViewRow } from "./ledger";
 import { SourceCell, sourcelessLabel } from "./entry-columns";
-import { balance, usd } from "./format";
+import { balance, inCurrency, usd } from "./format";
 import { sourceLabel } from "./filters";
 
 const l = (key: keyof typeof en.books.ledger) => ({ en: en.books.ledger[key], ar: ar.books.ledger[key] });
@@ -14,7 +14,7 @@ const e = (key: keyof typeof en.books.entry) => ({ en: en.books.entry[key], ar: 
 const num = (d: { toFixed(n: number): string } | null) => (d ? Number(d.toFixed(2)) : null);
 
 /** The ledger's columns. The held running balance column is added only when there is one to show. */
-export function ledgerColumns(heldCurrency: string | null): Column<LedgerViewRow>[] {
+export function ledgerColumns(main: string, heldCurrency: string | null): Column<LedgerViewRow>[] {
   const cols: Column<LedgerViewRow>[] = [
     {
       id: "date",
@@ -66,7 +66,7 @@ export function ledgerColumns(heldCurrency: string | null): Column<LedgerViewRow
     },
     {
       id: "debit",
-      header: e("debit"),
+      header: inCurrency(e("debit"), main),
       align: "end",
       cell: (row, { locale }) => (row.debitMain?.gt(0) ? usd(row.debitMain, locale) : ""),
       exportValue: (row) => num(row.debitMain),
@@ -74,7 +74,7 @@ export function ledgerColumns(heldCurrency: string | null): Column<LedgerViewRow
     },
     {
       id: "credit",
-      header: e("credit"),
+      header: inCurrency(e("credit"), main),
       align: "end",
       cell: (row, { locale }) => (row.creditMain?.gt(0) ? usd(row.creditMain, locale) : ""),
       exportValue: (row) => num(row.creditMain),
@@ -82,7 +82,7 @@ export function ledgerColumns(heldCurrency: string | null): Column<LedgerViewRow
     },
     {
       id: "running",
-      header: { en: "Balance (USD, Dr +)", ar: "الرصيد (دولار، المدين +)" },
+      header: { en: `Balance (${main}, Dr +)`, ar: `الرصيد (${main}، المدين +)` },
       align: "end",
       cell: (row, { locale }) => <span className="whitespace-nowrap font-medium">{balance(row.runningMain, locale)}</span>,
       exportValue: (row) => num(row.runningMain),
@@ -92,10 +92,7 @@ export function ledgerColumns(heldCurrency: string | null): Column<LedgerViewRow
   if (heldCurrency) {
     cols.push({
       id: "runningHeld",
-      header: {
-        en: en.books.ledger.runningHeld.replace("{currency}", heldCurrency),
-        ar: ar.books.ledger.runningHeld.replace("{currency}", heldCurrency),
-      },
+      header: inCurrency(l("runningHeld"), heldCurrency),
       align: "end",
       cell: (row, { locale }) =>
         row.runningHeld ? <span className="whitespace-nowrap">{balance(row.runningHeld, locale, heldCurrency)}</span> : "",

@@ -1,6 +1,5 @@
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
-import { MEASURE_CURRENCY } from "@/lib/measure";
-import { perMainRateOn } from "@/lib/fx";
+import { getMainCurrency, perMainRateOn } from "@/lib/fx";
 import { worthInMain } from "@/lib/main-money";
 import { cashAccountId, systemAccountId } from "./accounts";
 import { postJournal } from "./post";
@@ -96,7 +95,7 @@ export async function settleBookWorth(
             accountId: await systemAccountId(tx, "realisedFx"),
             ...side(!difference.isPositive()),
             amount: difference.abs(),
-            currency: MEASURE_CURRENCY,
+            currency: await getMainCurrency(),
             rate: "1",
           },
         ],

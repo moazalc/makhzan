@@ -1,7 +1,7 @@
 import "server-only";
-import { MEASURE_CURRENCY } from "@/lib/measure";
-import { Prisma } from "@/lib/generated/prisma/client";
+import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { DEFAULT_MAIN_CURRENCY } from "@/lib/currencies";
 import { command } from "@/lib/command";
 import { enforce } from "@/lib/rbac/enforce";
 import { getSettings } from "@/modules/settings/service";
@@ -122,9 +122,11 @@ type ShipmentCost = {
   purchaseUnitCostMain: Prisma.Decimal | null;
 };
 
+type Defaults = MarginPolicy & { /** What the cost is in, and every price once applied. */ main: Currency };
+
 function toRow(
   p: ProductRow,
-  defaults: MarginPolicy,
+  defaults: Defaults,
   shipment: ShipmentCost | null,
 ): RepriceRow {
   // The policy a row OPENS with, in order of what it actually tells you:
@@ -143,7 +145,7 @@ function toRow(
   // Only a USD-listed product has a price comparable with the USD cost. An
   // LYD-listed one has a dinar price: dividing it by a dollar cost would imply
   // a margin of several hundred percent, so it falls through to the default.
-  const inMain = p.currency === MEASURE_CURRENCY;
+  const inMain = p.currency === defaults.main;
   const implied: MarginPolicy = {
     bulkMarginPct: (inMain ? marginFromPrice(p.costPriceMain, p.sellPrice) : null) ?? defaults.bulkMarginPct,
     retailMarginPct:
@@ -158,7 +160,7 @@ function toRow(
       ? "NO_COST"
       : null;
 
-  const suggested = skip == null ? suggestPrices(p.costPriceMain!, policy, MEASURE_CURRENCY) : null;
+  const suggested = skip == null ? suggestPrices(p.costPriceMain!, policy, true) : null;
 
   return {
     productId: p.id,
@@ -192,9 +194,10 @@ function toRow(
   };
 }
 
-async function loadDefaults(): Promise<MarginPolicy> {
+async function loadDefaults(): Promise<Defaults> {
   const settings = await getSettings();
   return {
+    main: settings.mainCurrency,
     bulkMarginPct: new Prisma.Decimal(settings.defaultBulkMarginPct),
     retailMarginPct: new Prisma.Decimal(settings.defaultRetailMarginPct),
   };
@@ -433,7 +436,8 @@ const repriceProductsCmd = command({
       ctx.tx.appSettings.findUnique({ where: { id: "app" } }),
       ctx.tx.product.findMany({ where: { id: { in: ids } }, select: productSelect }),
     ]);
-    const defaults: MarginPolicy = {
+    const defaults: Defaults = {
+      main: settingsRow?.mainCurrency ?? DEFAULT_MAIN_CURRENCY,
       bulkMarginPct: settingsRow?.defaultBulkMarginPct ?? new Prisma.Decimal(0),
       retailMarginPct: settingsRow?.defaultRetailMarginPct ?? new Prisma.Decimal(0),
     };
@@ -467,7 +471,7 @@ const repriceProductsCmd = command({
       const inForce = effectivePolicy(p, defaults);
       const bulkMarginPct = parsePct(item.bulkMarginPct) ?? inForce.bulkMarginPct;
       const retailMarginPct = parsePct(item.retailMarginPct) ?? inForce.retailMarginPct;
-      const suggested = suggestPrices(p.costPriceMain!, { bulkMarginPct, retailMarginPct }, MEASURE_CURRENCY);
+      const suggested = suggestPrices(p.costPriceMain!, { bulkMarginPct, retailMarginPct }, true);
 
       // A no-op is not an update. Nothing is written and nothing is counted, so
       // "N products repriced" means N prices or rules actually moved — it used
@@ -476,7 +480,7 @@ const repriceProductsCmd = command({
         stored != null && stored.equals(next);
       // An LYD-listed product always changes: applying moves it to USD.
       if (
-        p.currency === MEASURE_CURRENCY &&
+        p.currency === defaults.main &&
         !priceDrift(p, suggested) &&
         sameRule(p.bulkMarginPct, bulkMarginPct) &&
         sameRule(p.retailMarginPct, retailMarginPct)
@@ -493,13 +497,13 @@ const repriceProductsCmd = command({
           retailPrice: suggested.retailPrice,
           // Prices are in USD from here on (Decision 10): the cost they were
           // derived from is dollars, so the list currency follows it.
-          currency: MEASURE_CURRENCY,
+          currency: defaults.main,
         },
       });
       updated += 1;
       changes.push({
         ref: p.ref,
-        currency: { from: p.currency, to: MEASURE_CURRENCY },
+        currency: { from: p.currency, to: defaults.main },
         bulkMarginPct: bulkMarginPct.toString(),
         retailMarginPct: retailMarginPct.toString(),
         sellPrice: { from: p.sellPrice?.toString() ?? null, to: suggested.sellPrice.toString() },

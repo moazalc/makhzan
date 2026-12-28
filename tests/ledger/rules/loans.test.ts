@@ -44,7 +44,7 @@ describe("loans", () => {
     expectBalanced(taken);
     expect(summary(given)).toEqual(["debit loansGiven 1000.00", "credit openingBalances 1000.00"]);
     expect(summary(taken)).toEqual(["debit openingBalances 1000.00", "credit loansTaken 1000.00"]);
-    expect(lineOn(given, "openingBalances", "credit")!.currency).toBe("USD");
+    expect(lineOn(given, "openingBalances", "credit")!.currency).toBeNull();
   });
 
   it("a repayment to us after the rate moved", () => {

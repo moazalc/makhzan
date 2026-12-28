@@ -187,7 +187,7 @@ describe("amountInWords — refusals and rounding", () => {
   });
 
   it("refuses an unknown currency", () => {
-    expect(() => amountInWords("1", "EUR", "en")).toThrow(UnknownCurrencyError);
+    expect(() => amountInWords("1", "XXX", "en")).toThrow(UnknownCurrencyError);
   });
 
   it("rounds to the currency's own precision before splitting", () => {
@@ -199,5 +199,35 @@ describe("amountInWords — refusals and rounding", () => {
     // 99.999 → 100.00. The words must not say ninety-nine and a hundred piastres.
     expect(amountInWords("99.999", "LYD", "en")).toBe("One hundred dinars only");
     expect(amountInWords("99.999", "LYD", "ar")).toBe("مائة دينار فقط");
+  });
+});
+
+describe("amountInWords — every currency", () => {
+  const ar = (value: string, currency: string) => amountInWords(value, currency, "ar");
+  const en = (value: string, currency: string) => amountInWords(value, currency, "en");
+
+  it("tells the pounds apart", () => {
+    expect(en("2.50", "GBP")).toBe("Two pounds sterling and fifty pence only");
+    expect(en("2.50", "EGP")).toBe("Two Egyptian pounds and fifty piastres only");
+    expect(ar("5", "GBP")).toBe("خمسة جنيهات إسترلينية فقط");
+    expect(ar("20", "EGP")).toBe("عشرون جنيهاً مصرياً فقط");
+  });
+
+  it("does not decline the euro", () => {
+    expect(ar("1", "EUR")).toBe("يورو واحد فقط");
+    expect(ar("2", "EUR")).toBe("اثنان يورو فقط");
+    expect(ar("5.10", "EUR")).toBe("خمسة يورو وعشرة سنتات فقط");
+  });
+
+  it("agrees with a feminine currency", () => {
+    expect(ar("1", "TRY")).toBe("ليرة واحدة فقط");
+    expect(ar("2", "TRY")).toBe("ليرتان فقط");
+    expect(ar("3", "TRY")).toBe("ثلاث ليرات فقط");
+    expect(ar("12", "TRY")).toBe("اثنتا عشرة ليرةً فقط");
+    expect(ar("21", "TRY")).toBe("إحدى وعشرون ليرةً فقط");
+    expect(ar("28", "TRY")).toBe("ثمانٍ وعشرون ليرةً فقط");
+    // The thousands count ألف, which is masculine whatever is being counted.
+    expect(ar("3005", "TRY")).toBe("ثلاثة آلاف وخمس ليرات فقط");
+    expect(ar("4.03", "SAR")).toBe("أربعة ريالات وثلاث هللات فقط");
   });
 });

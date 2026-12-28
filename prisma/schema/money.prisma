@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Money & currency. The company keeps its books in ONE base currency
-// (AppSettings.baseCurrency, LYD). Every transaction records the currency it
+// (AppSettings.mainCurrency). Every transaction records the currency it
 // happened in, the rate in force, and its base-currency value — and the base
 // value is FROZEN, because a rate is a point-in-time fact, not a lookup.
 //
@@ -21,6 +21,13 @@ enum Currency {
   LYD
   USD
   AED
+  EUR
+  GBP
+  SAR
+  QAR
+  EGP
+  TRY
+  CNY
 }
 
 // Libya quotes two dinar rates for the dollar: CASH (كاش) and BANK (مصرف).

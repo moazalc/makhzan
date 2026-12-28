@@ -1,5 +1,4 @@
 import type { EnumOption } from "@/lib/import/coerce";
-import { MEASURE_CURRENCY } from "@/lib/measure";
 import {
   boolField,
   countryField,
@@ -209,10 +208,9 @@ export const productImportFields: ImportField[] = [
     key: "currency",
     header: { en: "Currency", ar: "العملة" },
     help: {
-      en: `The currency the sell and retail prices are in. Defaults to the main currency, ${MEASURE_CURRENCY}.`,
-      ar: `عملة سعري الجملة والقطعة. الافتراضي العملة الرئيسية ${MEASURE_CURRENCY}.`,
+      en: `The currency the sell and retail prices are in. Defaults to the main currency.`,
+      ar: `عملة سعري الجملة والقطعة. الافتراضي العملة الرئيسية.`,
     },
-    example: MEASURE_CURRENCY,
     options: CURRENCIES_OPT,
     aliases: ["curr", "ccy", "العمله"],
   }),
@@ -236,14 +234,14 @@ export const productImportFields: ImportField[] = [
     key: "costPriceMain",
     // The currency is in the heading: a sheet from when costs were typed in
     // dinars must not match this column without a look.
-    header: { en: `Cost price (${MEASURE_CURRENCY})`, ar: `سعر التكلفة (${MEASURE_CURRENCY})` },
+    header: { en: "Cost price (main currency)", ar: "سعر التكلفة (العملة الرئيسية)" },
     help: {
-      en: `What the product costs you, in ${MEASURE_CURRENCY}. Recalculated on every goods receipt afterwards.`,
-      ar: `تكلفة الصنف بعملة ${MEASURE_CURRENCY}. يُعاد حسابها مع كل استلام بضاعة لاحقًا.`,
+      en: `What the product costs you, in the main currency. Recalculated on every goods receipt afterwards.`,
+      ar: `تكلفة الصنف بالعملة الرئيسية. يُعاد حسابها مع كل استلام بضاعة لاحقًا.`,
     },
     example: "32.00",
     money: true,
-    aliases: ["cost", "cost price", "buy price", "purchase price", "التكلفة", "سعر الشراء", "الكلفة"],
+    aliases: ["cost", "cost price (usd)", "سعر التكلفة (usd)", "cost price", "buy price", "purchase price", "التكلفة", "سعر الشراء", "الكلفة"],
   }),
   numberField({
     key: "bulkMarginPct",
@@ -329,14 +327,14 @@ export const productImportFields: ImportField[] = [
   }),
   numberField({
     key: "unitCost",
-    header: { en: `Opening unit cost (${MEASURE_CURRENCY})`, ar: `تكلفة الوحدة الافتتاحية (${MEASURE_CURRENCY})` },
+    header: { en: "Opening unit cost (main currency)", ar: "تكلفة الوحدة الافتتاحية (العملة الرئيسية)" },
     help: {
-      en: `What the opening quantity cost per unit, in ${MEASURE_CURRENCY}.`,
-      ar: `تكلفة الوحدة للكمية الافتتاحية بعملة ${MEASURE_CURRENCY}.`,
+      en: `What the opening quantity cost per unit, in the main currency.`,
+      ar: `تكلفة الوحدة للكمية الافتتاحية بالعملة الرئيسية.`,
     },
     money: true,
     permission: "stock:adjust",
-    aliases: ["opening cost", "unit cost", "تكلفة الوحدة"],
+    aliases: ["opening cost", "opening unit cost (usd)", "تكلفة الوحدة الافتتاحية (usd)", "unit cost", "تكلفة الوحدة"],
   }),
 
   // --- measurements --------------------------------------------------------

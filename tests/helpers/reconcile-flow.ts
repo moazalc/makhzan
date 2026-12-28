@@ -1,3 +1,5 @@
+import type { Currency } from "@/lib/generated/prisma/enums";
+import { getMainCurrency } from "@/lib/fx";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/lib/generated/prisma/client";
 import {
@@ -41,7 +43,7 @@ import { makeValidatedInvoice, setupSale } from "./invoice-flow";
 const dec = (value: string) => new Prisma.Decimal(value);
 
 /** One purchase (PO → vendor invoice → receive → pay) and one sale (→ deliver → pay). */
-export async function fullFlow(currency: "LYD" | "USD" = "LYD") {
+export async function fullFlow(currency: Currency = "LYD") {
   const setup = await setupSale({ openingBalance: 10000, currency });
 
   const po = await createPurchaseOrder({
@@ -84,9 +86,11 @@ export async function fullFlow(currency: "LYD" | "USD" = "LYD") {
  * paid across currencies, a payslip and its payment, and a cross-currency
  * party settlement. `only` runs it all in one currency.
  */
-export async function usdFlow(options: { partyOpenings?: boolean; typedRates?: boolean; only?: "USD" } = {}) {
+export async function usdFlow(options: { partyOpenings?: boolean; typedRates?: boolean; only?: Currency } = {}) {
   // Rates agreed on the payment itself, which no rate list can reproduce later.
   const typed = options.typedRates ?? true;
+  const main = options.only ?? "USD";
+  const books = await getMainCurrency();
   const cur = options.only ?? "LYD";
   const third = options.only ?? "AED";
   const setup = await fullFlow(cur);
@@ -125,8 +129,8 @@ export async function usdFlow(options: { partyOpenings?: boolean; typedRates?: b
   const landed = await createLandedCost({
     invoiceId: bill.id,
     lines: [
-      { label: "Customs", categoryId: category.id, amount: "1500", currency: cur, ...(cur === "LYD" && { perMain: "5" }) },
-      { label: "Freight", categoryId: category.id, amount: "200", currency: "USD" },
+      { label: "Customs", categoryId: category.id, amount: "1500", currency: cur, ...(cur !== books && { perMain: "5" }) },
+      { label: "Freight", categoryId: category.id, amount: "200", currency: main, ...(main !== books && { perMain: "1.1" }) },
     ],
   });
   const landedLines = await prisma.landedCostLine.findMany({ where: { landedCostId: landed.id } });
@@ -142,7 +146,7 @@ export async function usdFlow(options: { partyOpenings?: boolean; typedRates?: b
     })),
   });
 
-  const usdAccount = await createAccount({ name: "USD", type: "CURRENT", currency: "USD", isDefault: false });
+  const usdAccount = await createAccount({ name: "Second", type: "CURRENT", currency: main, isDefault: false });
   const expense = await createExpense({ categoryId: category.id, accountId: usdAccount.id, amount: "100" });
   await payExpense(expense.id, { amount: "100", accountId: setup.accountId, ...(!options.only && { rate: typed ? "11" : "5" }) });
 
@@ -155,12 +159,12 @@ export async function usdFlow(options: { partyOpenings?: boolean; typedRates?: b
   // `partyOpenings`: state the two balances the way a user would (a journal
   // source of their own), instead of raw rows no business action writes.
   if (options.partyOpenings) {
-    await postPartyOpeningBalance({ counterpartyId: a.id, currency: "USD", direction: "RECEIVABLE", amount: "1000" });
+    await postPartyOpeningBalance({ counterpartyId: a.id, currency: main, direction: "RECEIVABLE", amount: "1000" });
     await postPartyOpeningBalance({ counterpartyId: b.id, currency: third, direction: "PAYABLE", amount: "5000" });
   } else await prisma.$transaction(async (tx) => {
     await postCreditEntry(tx, {
       counterpartyId: a.id,
-      currency: "USD",
+      currency: main,
       direction: "RECEIVABLE",
       type: "ACCRUED",
       amountDelta: dec("1000"),
@@ -175,7 +179,7 @@ export async function usdFlow(options: { partyOpenings?: boolean; typedRates?: b
   });
   await createPartySettlement({
     fromPartyId: a.id,
-    fromCurrency: "USD",
+    fromCurrency: main,
     fromDirection: "RECEIVABLE",
     fromAmount: "1000",
     toPartyId: b.id,

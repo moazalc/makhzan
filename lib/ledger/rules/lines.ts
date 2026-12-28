@@ -4,7 +4,7 @@ import { RuleError, type AccountRef, type RuleLine } from "./types";
 
 const ONE = new Prisma.Decimal(1);
 
-export type Held = { amount: Prisma.Decimal; currency: Currency; rate: Prisma.Decimal };
+export type Held = { amount: Prisma.Decimal; /** Null: the main currency. */ currency: Currency | null; rate: Prisma.Decimal };
 export type Tags = Pick<RuleLine, "counterpartyId" | "productId" | "bankAccountId" | "employeeId">;
 
 /** 2 dp, half up. */
@@ -89,7 +89,7 @@ export function credit(account: AccountRef, usd: Prisma.Decimal, held: Held, tag
 }
 
 export function usdHeld(usd: Prisma.Decimal): Held {
-  return { amount: usd.abs(), currency: "USD", rate: ONE };
+  return { amount: usd.abs(), currency: null, rate: ONE };
 }
 
 

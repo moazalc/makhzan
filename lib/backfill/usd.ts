@@ -1,5 +1,5 @@
 import { Prisma } from "@/lib/generated/prisma/client";
-import { MEASURE_CURRENCY, mainValueSql } from "@/lib/measure";
+import { MAIN_SQL, mainValueSql } from "@/lib/measure";
 
 // ---------------------------------------------------------------------------
 // Gives every money row written without a main-currency value the one a write
@@ -27,7 +27,7 @@ const SETTLED = /^(\d+(?:\.\d+)?) ([A-Z]{3}) @ (\d+(?:\.\d+)?)$/;
 export const rateSql = (currency: string, date: string) => {
   const live = `FROM "CurrencyRate" r WHERE r."currency" = ${currency}
     AND NOT EXISTS (SELECT 1 FROM "CurrencyRate" c WHERE c."correctsId" = r."id")`;
-  return `CASE WHEN ${currency}::text = '${MEASURE_CURRENCY}' THEN 1 ELSE COALESCE(
+  return `CASE WHEN ${currency}::text = ${MAIN_SQL} THEN 1 ELSE COALESCE(
     (SELECT r."rateToMain" ${live} AND r."effectiveFrom" <= LEAST(t."createdAt",
        date_trunc('day', ${date}) + interval '1 day' - interval '1 millisecond')
      ORDER BY r."effectiveFrom" DESC, r."createdAt" DESC LIMIT 1),
@@ -127,8 +127,8 @@ export async function fillMain(tx: Tx): Promise<FillReport> {
     `t."amountMain" IS NULL`,
     `UPDATE "LandedCostPayment" t SET "rateToMain" = v.rate, "amountMain" = v.main
      FROM (SELECT t."id",
-             CASE WHEN t."lineCurrency"::text = '${MEASURE_CURRENCY}' THEN 1 ELSE COALESCE(t."rateToMain", ${shareRate("c")}, ${shareRate("e")}) END AS rate,
-             CASE WHEN t."lineCurrency"::text = '${MEASURE_CURRENCY}' THEN t."lineAmount" ELSE COALESCE(${share("amountBase", "c")}, ${share("amountBase", "e")}) END AS main
+             CASE WHEN t."lineCurrency"::text = ${MAIN_SQL} THEN 1 ELSE COALESCE(t."rateToMain", ${shareRate("c")}, ${shareRate("e")}) END AS rate,
+             CASE WHEN t."lineCurrency"::text = ${MAIN_SQL} THEN t."lineAmount" ELSE COALESCE(${share("amountBase", "c")}, ${share("amountBase", "e")}) END AS main
            FROM "LandedCostPayment" t
            LEFT JOIN "AccountTransaction" c ON c."id" = t."cashTxnId"
            LEFT JOIN "CreditEntry" e ON e."id" = t."creditEntryId") v
