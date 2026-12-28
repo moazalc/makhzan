@@ -1,5 +1,5 @@
 import type { Check, CheckFailure, ReconcileDb } from "./types";
-import { costUsdFailures } from "./cost-usd";
+import { costMainFailures } from "./cost-usd";
 
 // ---------------------------------------------------------------------------
 // Every ledger in Makhzan is immutable rows plus a denormalized balance written
@@ -102,49 +102,49 @@ type Measured = {
 const MEASURED: Measured[] = [
   {
     table: "AccountTransaction",
-    pairs: [["amountDeltaBase", "amountDeltaUsd"]],
+    pairs: [["amountDeltaBase", "amountDeltaMain"]],
     currency: `a."currency"`,
     joins: `JOIN "BankAccount" a ON a."id" = t."accountId"`,
     moment: `t."valueDate"`,
   },
   {
     table: "CreditEntry",
-    pairs: [["amountDeltaBase", "amountDeltaUsd"]],
+    pairs: [["amountDeltaBase", "amountDeltaMain"]],
     currency: `t."currency"`,
     moment: `t."valueDate"`,
   },
-  { table: "PaymentAllocation", pairs: [["amountBase", "amountUsd"]] },
-  { table: "InvoiceDiscount", pairs: [["amountBase", "amountUsd"]] },
+  { table: "PaymentAllocation", pairs: [["amountBase", "amountMain"]] },
+  { table: "InvoiceDiscount", pairs: [["amountBase", "amountMain"]] },
   {
     table: "LandedCostLine",
-    pairs: [["amountBase", "amountUsd"]],
+    pairs: [["amountBase", "amountMain"]],
     currency: `t."currency"`,
     joins: `JOIN "LandedCost" lc ON lc."id" = t."landedCostId"`,
     moment: `lc."date"`,
   },
-  { table: "LandedCostPayment", pairs: [["amountBase", "amountUsd"]], currency: `t."lineCurrency"` },
+  { table: "LandedCostPayment", pairs: [["amountBase", "amountMain"]], currency: `t."lineCurrency"` },
   { table: "PartySettlement", pairs: [], moment: `t."valueDate"` },
-  { table: "Expense", pairs: [["amountBase", "amountUsd"]], currency: `t."currency"`, moment: `t."date"` },
-  { table: "SalaryAdvance", pairs: [["amountBase", "amountUsd"]], currency: `t."currency"`, moment: `t."date"` },
-  { table: "AdvanceRepayment", pairs: [["amountBase", "amountUsd"]], currency: `t."currency"`, moment: `t."date"` },
-  { table: "Payslip", pairs: [["grossSalaryBase", "grossSalaryUsd"]], currency: `t."currency"`, moment: `t."createdAt"` },
-  { table: "SalaryPayment", pairs: [["amountBase", "amountUsd"]], currency: `t."currency"`, moment: `t."date"` },
-  { table: "Loan", pairs: [["principalBase", "principalUsd"]], currency: `t."currency"`, moment: `t."date"` },
+  { table: "Expense", pairs: [["amountBase", "amountMain"]], currency: `t."currency"`, moment: `t."date"` },
+  { table: "SalaryAdvance", pairs: [["amountBase", "amountMain"]], currency: `t."currency"`, moment: `t."date"` },
+  { table: "AdvanceRepayment", pairs: [["amountBase", "amountMain"]], currency: `t."currency"`, moment: `t."date"` },
+  { table: "Payslip", pairs: [["grossSalaryBase", "grossSalaryMain"]], currency: `t."currency"`, moment: `t."createdAt"` },
+  { table: "SalaryPayment", pairs: [["amountBase", "amountMain"]], currency: `t."currency"`, moment: `t."date"` },
+  { table: "Loan", pairs: [["principalBase", "principalMain"]], currency: `t."currency"`, moment: `t."date"` },
 ];
 
 /** The Invoice figures measured at the invoice's own `usdRate`. */
 const INVOICE_PAIRS: [string, string][] = [
-  ["subtotalBase", "subtotalUsd"],
-  ["taxTotalBase", "taxTotalUsd"],
-  ["refundedAmountBase", "refundedAmountUsd"],
-  ["lateDiscountBase", "lateDiscountUsd"],
+  ["subtotalBase", "subtotalMain"],
+  ["taxTotalBase", "taxTotalMain"],
+  ["refundedAmountBase", "refundedAmountMain"],
+  ["lateDiscountBase", "lateDiscountMain"],
 ];
 
 const failure = (table: string, column: string, stored: string, expected: string) =>
   `'${table}' AS "table", t."id" AS "id", '${column}' AS "column", (${stored})::text AS "stored", (${expected})::text AS "expected"`;
 
 /** A sum of USD values that is unknown (null) when any of them is. */
-const sumUsd = (expr: string, nullable: string) =>
+const sumMain = (expr: string, nullable: string) =>
   `CASE WHEN COUNT(*) FILTER (WHERE ${nullable} IS NULL) > 0 THEN NULL ELSE COALESCE(SUM(${expr}), 0) END`;
 
 const union = (parts: string[]) => `${parts.map((q) => `(${q})`).join("\nUNION ALL\n")}\nORDER BY 1, 3, 2`;
@@ -188,21 +188,21 @@ function measureSql(): string {
      WHERE t."lineCurrency" IS DISTINCT FROM 'USD' AND t."usdRate" IS NOT NULL
        AND t."usdRate" IS DISTINCT FROM e."usdRate"`,
     // Worth the same as the cash that paid it, to a cent of rounding.
-    `SELECT ${failure("LandedCostPayment", "amountUsd", `t."amountUsd"`, `-c."amountDeltaUsd"`)}
+    `SELECT ${failure("LandedCostPayment", "amountMain", `t."amountMain"`, `-c."amountDeltaMain"`)}
      FROM "LandedCostPayment" t
      JOIN "AccountTransaction" c ON c."id" = t."cashTxnId"
-     WHERE t."lineCurrency" IS DISTINCT FROM 'USD' AND ABS(t."amountUsd" + c."amountDeltaUsd") > 0.01`,
+     WHERE t."lineCurrency" IS DISTINCT FROM 'USD' AND ABS(t."amountMain" + c."amountDeltaMain") > 0.01`,
   );
 
   // The USD gain or loss: what the payment was worth less what the obligation
   // was booked at, both in dollars, signed like fxGainLossBase — less the bank
   // rate difference a transfer books on its own (null before 1c, read as 0).
   const booked = `ROUND(ROUND(t."amount" * i."exchangeRate", 2) / i."usdRate", 2)`;
-  const fx = `(CASE WHEN i."direction" = 'SALE' THEN 1 ELSE -1 END) * (t."amountUsd" - ${booked}) - COALESCE(t."bankRateDiffUsd", 0)`;
+  const fx = `(CASE WHEN i."direction" = 'SALE' THEN 1 ELSE -1 END) * (t."amountMain" - ${booked}) - COALESCE(t."bankRateDiffMain", 0)`;
   parts.push(
-    `SELECT ${failure("PaymentAllocation", "bankRateDiffUsd", `t."bankRateDiffUsd"`, "NULL")}
+    `SELECT ${failure("PaymentAllocation", "bankRateDiffMain", `t."bankRateDiffMain"`, "NULL")}
      FROM "PaymentAllocation" t
-     WHERE t."bankRateDiffUsd" IS NOT NULL AND t."rateType" IS DISTINCT FROM 'BANK'`,
+     WHERE t."bankRateDiffMain" IS NOT NULL AND t."rateType" IS DISTINCT FROM 'BANK'`,
   );
   // The bank rate difference itself (Decision 8), replayed from the stored
   // allocation rather than trusted: a transfer of a USD debt into a base
@@ -211,69 +211,69 @@ function measureSql(): string {
   // usdRate IS the cash rate, inherited from its cash row, which read the
   // same table row `paymentFx` measured against. The gap, in USD at that rate:
   //   round((amountBase − round(amount × usdRate, 2)) ÷ usdRate, 2)
-  // Checked on its own so a gap moved together with fxGainLossUsd (which the
+  // Checked on its own so a gap moved together with fxGainLossMain (which the
   // FX check subtracts it from) is still caught. A measured transfer with no
   // gap at all is caught too.
   const baseCurrency = `COALESCE((SELECT s."baseCurrency"::text FROM "AppSettings" s LIMIT 1), 'LYD')`;
   const bankGap = `ROUND((t."amountBase" - ROUND(t."amount" * t."usdRate", 2)) / t."usdRate", 2)`;
   parts.push(
-    `SELECT ${failure("PaymentAllocation", "bankRateDiffUsd", `t."bankRateDiffUsd"`, bankGap)}
+    `SELECT ${failure("PaymentAllocation", "bankRateDiffMain", `t."bankRateDiffMain"`, bankGap)}
      FROM "PaymentAllocation" t
      JOIN "AccountTransaction" c ON c."id" = t."cashTxnId"
      JOIN "BankAccount" b ON b."id" = c."accountId"
-     WHERE t."rateType" = 'BANK' AND t."usdRate" IS NOT NULL AND t."bankRateDiffUsd" IS NOT NULL
+     WHERE t."rateType" = 'BANK' AND t."usdRate" IS NOT NULL AND t."bankRateDiffMain" IS NOT NULL
        AND b."currency"::text = ${baseCurrency}
-       AND t."bankRateDiffUsd" IS DISTINCT FROM ${bankGap}`,
-    `SELECT ${failure("PaymentAllocation", "bankRateDiffUsd", `t."bankRateDiffUsd"`, bankGap)}
+       AND t."bankRateDiffMain" IS DISTINCT FROM ${bankGap}`,
+    `SELECT ${failure("PaymentAllocation", "bankRateDiffMain", `t."bankRateDiffMain"`, bankGap)}
      FROM "PaymentAllocation" t
-     WHERE t."rateType" = 'BANK' AND t."usdRate" IS NOT NULL AND t."bankRateDiffUsd" IS NULL`,
+     WHERE t."rateType" = 'BANK' AND t."usdRate" IS NOT NULL AND t."bankRateDiffMain" IS NULL`,
   );
   parts.push(
-    `SELECT ${failure("PaymentAllocation", "fxGainLossUsd", `t."fxGainLossUsd"`, fx)}
+    `SELECT ${failure("PaymentAllocation", "fxGainLossMain", `t."fxGainLossMain"`, fx)}
      FROM "PaymentAllocation" t JOIN "Invoice" i ON i."id" = t."invoiceId"
-     WHERE t."usdRate" IS NOT NULL AND t."fxGainLossUsd" IS DISTINCT FROM ${fx}`,
-    `SELECT ${failure("PaymentAllocation", "fxGainLossUsd", `t."fxGainLossUsd"`, "NULL")}
+     WHERE t."usdRate" IS NOT NULL AND t."fxGainLossMain" IS DISTINCT FROM ${fx}`,
+    `SELECT ${failure("PaymentAllocation", "fxGainLossMain", `t."fxGainLossMain"`, "NULL")}
      FROM "PaymentAllocation" t
-     WHERE t."usdRate" IS NULL AND t."fxGainLossUsd" IS NOT NULL AND t."fxGainLossUsd" <> 0`,
+     WHERE t."usdRate" IS NULL AND t."fxGainLossMain" IS NOT NULL AND t."fxGainLossMain" <> 0`,
   );
 
-  // Invoices: measured once `totalUsd` is set (a null total is an invoice not
+  // Invoices: measured once `totalMain` is set (a null total is an invoice not
   // yet measured, which is usd-rate-missing's to report).
-  const measuredInvoice = `t."totalUsd" IS NOT NULL`;
+  const measuredInvoice = `t."totalMain" IS NOT NULL`;
   for (const [base, usd] of INVOICE_PAIRS) pair("Invoice", "", base, usd, measuredInvoice);
-  const paid = `(SELECT ${sumUsd(`a."amountUsd"`, `a."amountUsd"`)} FROM "PaymentAllocation" a WHERE a."invoiceId" = t."id")`;
+  const paid = `(SELECT ${sumMain(`a."amountMain"`, `a."amountMain"`)} FROM "PaymentAllocation" a WHERE a."invoiceId" = t."id")`;
   parts.push(
-    `SELECT ${failure("Invoice", "totalUsd", `t."totalUsd"`, `t."subtotalUsd" + t."taxTotalUsd"`)} FROM "Invoice" t
-     WHERE ${measuredInvoice} AND t."totalUsd" IS DISTINCT FROM t."subtotalUsd" + t."taxTotalUsd"`,
-    `SELECT ${failure("Invoice", "paidAmountUsd", `t."paidAmountUsd"`, paid)} FROM "Invoice" t
-     WHERE ${measuredInvoice} AND t."paidAmountUsd" IS DISTINCT FROM ${paid}`,
+    `SELECT ${failure("Invoice", "totalMain", `t."totalMain"`, `t."subtotalMain" + t."taxTotalMain"`)} FROM "Invoice" t
+     WHERE ${measuredInvoice} AND t."totalMain" IS DISTINCT FROM t."subtotalMain" + t."taxTotalMain"`,
+    `SELECT ${failure("Invoice", "paidAmountMain", `t."paidAmountMain"`, paid)} FROM "Invoice" t
+     WHERE ${measuredInvoice} AND t."paidAmountMain" IS DISTINCT FROM ${paid}`,
   );
 
   // A counter sale priced at the bank rate (Phase 1c, Decision 7): the part of
   // its USD value that came from the bank rate, over the lines priced from a USD
-  // list price at that rate (`bankPriced`) — `counterBankRateDiffUsd` in
+  // list price at that rate (`bankPriced`) — `counterBankRateDiffMain` in
   // lib/measure.ts, replayed from the stored lines. NULL when no line is
   // bank-priced (SUM over no rows), and on everything not priced at BANK.
   const bankBase = `(SELECT ROUND(SUM(l."lineSubtotal") * t."exchangeRate", 2) + ROUND(SUM(l."lineTax") * t."exchangeRate", 2)
     FROM "InvoiceLine" l WHERE l."invoiceId" = t."id" AND l."bankPriced")`;
   const counterGap = `(ROUND(${bankBase} / t."usdRate", 2) - ROUND(${bankBase} / t."priceRate", 2))`;
   parts.push(
-    `SELECT ${failure("Invoice", "bankRateDiffUsd", `t."bankRateDiffUsd"`, counterGap)} FROM "Invoice" t
-     WHERE t."priceRateType" = 'BANK' AND t."bankRateDiffUsd" IS DISTINCT FROM ${counterGap}`,
-    `SELECT ${failure("Invoice", "bankRateDiffUsd", `t."bankRateDiffUsd"`, "NULL")} FROM "Invoice" t
-     WHERE t."priceRateType" IS DISTINCT FROM 'BANK' AND t."bankRateDiffUsd" IS NOT NULL`,
+    `SELECT ${failure("Invoice", "bankRateDiffMain", `t."bankRateDiffMain"`, counterGap)} FROM "Invoice" t
+     WHERE t."priceRateType" = 'BANK' AND t."bankRateDiffMain" IS DISTINCT FROM ${counterGap}`,
+    `SELECT ${failure("Invoice", "bankRateDiffMain", `t."bankRateDiffMain"`, "NULL")} FROM "Invoice" t
+     WHERE t."priceRateType" IS DISTINCT FROM 'BANK' AND t."bankRateDiffMain" IS NOT NULL`,
   );
 
   // A settlement's USD difference is the sum of its two legs' position effects.
-  const legs = `(SELECT ${sumUsd(
-    `CASE WHEN e."direction" = 'RECEIVABLE' THEN e."amountDeltaUsd" ELSE -e."amountDeltaUsd" END`,
-    `e."amountDeltaUsd"`,
+  const legs = `(SELECT ${sumMain(
+    `CASE WHEN e."direction" = 'RECEIVABLE' THEN e."amountDeltaMain" ELSE -e."amountDeltaMain" END`,
+    `e."amountDeltaMain"`,
   )} FROM "CreditEntry" e WHERE e."sourceType" = 'SETTLEMENT' AND e."sourceId" = t."id")`;
   parts.push(
-    `SELECT ${failure("PartySettlement", "fxDifferenceUsd", `t."fxDifferenceUsd"`, legs)} FROM "PartySettlement" t
-     WHERE t."usdRate" IS NOT NULL AND t."fxDifferenceUsd" IS DISTINCT FROM ${legs}`,
-    `SELECT ${failure("PartySettlement", "fxDifferenceUsd", `t."fxDifferenceUsd"`, "NULL")} FROM "PartySettlement" t
-     WHERE t."usdRate" IS NULL AND t."fxDifferenceUsd" IS NOT NULL AND t."fxDifferenceUsd" <> 0`,
+    `SELECT ${failure("PartySettlement", "fxDifferenceMain", `t."fxDifferenceMain"`, legs)} FROM "PartySettlement" t
+     WHERE t."usdRate" IS NOT NULL AND t."fxDifferenceMain" IS DISTINCT FROM ${legs}`,
+    `SELECT ${failure("PartySettlement", "fxDifferenceMain", `t."fxDifferenceMain"`, "NULL")} FROM "PartySettlement" t
+     WHERE t."usdRate" IS NULL AND t."fxDifferenceMain" IS NOT NULL AND t."fxDifferenceMain" <> 0`,
   );
 
   return union(parts);
@@ -305,7 +305,7 @@ function missingSql(): string {
     );
   }
   parts.push(
-    `SELECT ${row("Invoice")} FROM "Invoice" t WHERE t."totalUsd" IS NULL AND t."usdRate" IS NOT NULL`,
+    `SELECT ${row("Invoice")} FROM "Invoice" t WHERE t."totalMain" IS NULL AND t."usdRate" IS NOT NULL`,
     `SELECT ${row("PaymentAllocation")} FROM "PaymentAllocation" t
      JOIN "AccountTransaction" c ON c."id" = t."cashTxnId"
      WHERE t."usdRate" IS NULL AND c."usdRate" IS NOT NULL`,
@@ -343,7 +343,7 @@ export const USD_CHECKS: Check[] = [usdMeasure, usdRateMissing];
 const usdCost: Check = {
   key: "usd-cost",
   title: "USD costs follow a replay of the stock ledger",
-  run: costUsdFailures,
+  run: costMainFailures,
 };
 
 export const COST_CHECKS: Check[] = [usdCost];

@@ -76,7 +76,7 @@ export default async function OrderDetailPage({
           })),
           docDiscountPct,
           (i) => {
-            const cost = order.lines[i].product?.costPriceUsd;
+            const cost = order.lines[i].product?.costPriceMain;
             return cost ? mainCostIn(cost.toString(), perMain) : null;
           },
         );

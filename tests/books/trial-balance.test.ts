@@ -26,9 +26,9 @@ describe("getTrialBalance", () => {
 
     const tb = await getTrialBalance({ from: "2026-02", to: "2026-02" });
     const c = row(tb.rows, cash);
-    expect([s(c.openingUsd), s(c.debitUsd), s(c.creditUsd), s(c.closingUsd)]).toEqual(["100", "0", "0", "100"]);
+    expect([s(c.openingMain), s(c.debitMain), s(c.creditMain), s(c.closingMain)]).toEqual(["100", "0", "0", "100"]);
     const st = row(tb.rows, stock);
-    expect([s(st.openingUsd), s(st.creditUsd), s(st.closingUsd)]).toEqual(["0", "40", "-40"]);
+    expect([s(st.openingMain), s(st.creditMain), s(st.closingMain)]).toEqual(["0", "40", "-40"]);
     expect(tb.balanced).toEqual({ opening: true, movement: true, closing: true });
     expect(s(tb.totals.debit)).toBe("40");
     expect(s(tb.totals.closingDr)).toBe("140");
@@ -42,7 +42,7 @@ describe("getTrialBalance", () => {
     const jan = await getTrialBalance({ from: "2026-01", to: "2026-01" });
     expect(jan.rows).toHaveLength(0);
     const feb = await getTrialBalance({ from: "2026-02", to: "2026-02" });
-    expect(s(row(feb.rows, stock).debitUsd)).toBe("9");
+    expect(s(row(feb.rows, stock).debitMain)).toBe("9");
   });
 
   it("a reversal nets out but both entries show", async () => {
@@ -52,7 +52,7 @@ describe("getTrialBalance", () => {
     await reverse(x.id, "2026-02-06T10:00:00Z");
     const tb = await getTrialBalance({ from: "2026-02", to: "2026-02" });
     const st = row(tb.rows, stock);
-    expect([s(st.debitUsd), s(st.creditUsd), s(st.closingUsd)]).toEqual(["10", "10", "0"]);
+    expect([s(st.debitMain), s(st.creditMain), s(st.closingMain)]).toEqual(["10", "10", "0"]);
   });
 
   it("income opens at zero in a new year and the prior-years line balances", async () => {
@@ -62,16 +62,16 @@ describe("getTrialBalance", () => {
     await post("2025-11-10T10:00:00Z", [dr(cash, "50"), cr(sales, "50")]);
 
     const tb = await getTrialBalance({ from: "2026-01", to: "2026-01" });
-    expect(s(row(tb.rows, sales).openingUsd)).toBe("0");
-    expect(s(row(tb.rows, cash).openingUsd)).toBe("50");
+    expect(s(row(tb.rows, sales).openingMain)).toBe("0");
+    expect(s(row(tb.rows, cash).openingMain)).toBe("50");
     const prior = row(tb.rows, null);
-    expect(s(prior.openingUsd)).toBe("-50");
+    expect(s(prior.openingMain)).toBe("-50");
     expect(prior.type).toBe("EQUITY");
     expect(tb.balanced.opening).toBe(true);
 
     await setFiscalStart(7);
     const fy = await getTrialBalance({ from: "2026-01", to: "2026-01" });
-    expect(s(row(fy.rows, sales).openingUsd)).toBe("-50");
+    expect(s(row(fy.rows, sales).openingMain)).toBe("-50");
     expect(fy.rows.find((r) => r.accountId === null)).toBeUndefined();
   });
 

@@ -252,7 +252,7 @@ export async function getOrder(id: string) {
           manufacturer: { select: { name: true } },
           unit: true,
           // Moving-average cost, USD — the order page's potential profit.
-          costPriceUsd: true,
+          costPriceMain: true,
         },
       })
     : [];

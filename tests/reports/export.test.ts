@@ -164,7 +164,7 @@ describe("the export is what the screen showed", () => {
     await aSale();
     const resource = findExportable("report-sales-margin")!;
     const columns = await resource.columns(raw({ direction: "purchase" }));
-    expect(columns.map((c) => c.id)).not.toContain("marginUsd");
+    expect(columns.map((c) => c.id)).not.toContain("marginMain");
   });
 });
 
@@ -220,10 +220,10 @@ describe("the export follows the table: filters, search and sort", () => {
   it("comes out in the order the screen is sorted in", async () => {
     await aSale();
     await aSale();
-    const asc = (await load({ by: "party", sort: "revenueUsd.asc" })).rows as { revenueUsd: string }[];
+    const asc = (await load({ by: "party", sort: "revenueMain.asc" })).rows as { revenueMain: string }[];
     const desc = (await load({ by: "party", sort: "label.desc" })).rows as { label: string }[];
     expect(asc).toHaveLength(2);
-    expect(Number(asc[0].revenueUsd)).toBeLessThanOrEqual(Number(asc[1].revenueUsd));
+    expect(Number(asc[0].revenueMain)).toBeLessThanOrEqual(Number(asc[1].revenueMain));
     expect(desc[0].label.localeCompare(desc[1].label)).toBeGreaterThanOrEqual(0);
   });
 

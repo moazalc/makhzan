@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { getMainCurrency, resolveRate } from "@/lib/fx";
-import { plusUsd, toUsd } from "@/lib/measure";
+import { plusMain, toMain } from "@/lib/measure";
 import { invoiceRemaining, settledStatus } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
@@ -336,17 +336,17 @@ async function validateInvoiceTx(
   if (invoice.direction === "SALE" && productIds.length > 0) {
     const products = await tx.product.findMany({
       where: { id: { in: productIds } },
-      select: { id: true, costPriceBase: true, costPriceUsd: true },
+      select: { id: true, costPriceBase: true, costPriceMain: true },
     });
     const costOf = new Map(products.map((p) => [p.id, p.costPriceBase]));
-    const costUsdOf = new Map(products.map((p) => [p.id, p.costPriceUsd]));
+    const costMainOf = new Map(products.map((p) => [p.id, p.costPriceMain]));
     for (const line of invoice.lines) {
       if (!line.productId) continue;
       await tx.invoiceLine.update({
         where: { id: line.id },
         data: {
           expectedUnitCostBase: costOf.get(line.productId) ?? null,
-          expectedUnitCostUsd: costUsdOf.get(line.productId) ?? null,
+          expectedUnitCostMain: costMainOf.get(line.productId) ?? null,
         },
       });
     }
@@ -463,10 +463,10 @@ async function deliverInvoiceTx(
   // "cost us nothing" rather than "not known".
   const costed = await tx.product.findMany({
     where: { id: { in: [...required.keys()] } },
-    select: { id: true, costPriceBase: true, costPriceUsd: true },
+    select: { id: true, costPriceBase: true, costPriceMain: true },
   });
   const unitCostOf = new Map(costed.map((p) => [p.id, p.costPriceBase]));
-  const unitCostUsdOf = new Map(costed.map((p) => [p.id, p.costPriceUsd]));
+  const unitCostMainOf = new Map(costed.map((p) => [p.id, p.costPriceMain]));
 
   const ref = await nextRef(tx, "delivery");
   const delivery = await tx.delivery.create({
@@ -488,7 +488,7 @@ async function deliverInvoiceTx(
           // back through the movement ledger's polymorphic source. Null stays
           // null: unknown cost is not free cost.
           unitCostBase: unitCostOf.get(l.productId) ?? null,
-          unitCostUsd: unitCostUsdOf.get(l.productId) ?? null,
+          unitCostMain: unitCostMainOf.get(l.productId) ?? null,
         })),
       },
     },
@@ -502,7 +502,7 @@ async function deliverInvoiceTx(
       type: "SALE_OUT",
       qtyDelta: dec(l.quantity).negated(),
       unitCost: unitCostOf.get(l.productId) ?? null,
-      unitCostUsd: unitCostUsdOf.get(l.productId) ?? null,
+      unitCostMain: unitCostMainOf.get(l.productId) ?? null,
       sourceType: "DELIVERY",
       sourceId: delivery.id,
       userId,
@@ -776,7 +776,7 @@ async function registerPaymentTx(
         exchangeRate: true,
         paidAmountBase: true,
         usdRate: true,
-        paidAmountUsd: true,
+        paidAmountMain: true,
         creditNotes: { select: { status: true, total: true, refundedAmount: true } },
       },
     });
@@ -809,8 +809,8 @@ async function registerPaymentTx(
         amountBase: settled.amountBase,
         fxGainLossBase: settled.fxGainLossBase,
         usdRate: cashTxn.usdRate,
-        amountUsd: settled.amountUsd,
-        fxGainLossUsd: settled.fxGainLossUsd,
+        amountMain: settled.amountMain,
+        fxGainLossMain: settled.fxGainLossMain,
       },
     });
 
@@ -838,7 +838,7 @@ async function registerPaymentTx(
       data: {
         paidAmount,
         paidAmountBase: invoice.paidAmountBase.plus(settled.amountBase),
-        paidAmountUsd: plusUsd(invoice.paidAmountUsd, settled.amountUsd),
+        paidAmountMain: plusMain(invoice.paidAmountMain, settled.amountMain),
         status: settledStatus({ ...invoice, paidAmount }),
       },
     });
@@ -966,7 +966,7 @@ async function giveDiscountTx(
       amount,
       amountBase,
       usdRate: invoice.usdRate,
-      amountUsd: toUsd(amountBase, invoice.usdRate),
+      amountMain: toMain(amountBase, invoice.usdRate),
       pct: input.pct ? dec(input.pct) : null,
       rounding: options.rounding ?? false,
       date,
@@ -983,7 +983,7 @@ async function giveDiscountTx(
     data: {
       lateDiscount,
       lateDiscountBase,
-      lateDiscountUsd: toUsd(lateDiscountBase, invoice.usdRate),
+      lateDiscountMain: toMain(lateDiscountBase, invoice.usdRate),
       status: settledStatus({ ...invoice, lateDiscount }),
     },
   });
@@ -1063,7 +1063,7 @@ export async function undoDiscount(id: string) {
       data: {
         lateDiscount,
         lateDiscountBase,
-        lateDiscountUsd: toUsd(lateDiscountBase, invoice.usdRate),
+        lateDiscountMain: toMain(lateDiscountBase, invoice.usdRate),
         status: settledStatus({ ...invoice, lateDiscount }),
       },
     });

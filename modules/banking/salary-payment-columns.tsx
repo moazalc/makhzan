@@ -26,7 +26,7 @@ export const salaryPaymentColumns: Column<SalaryPaymentRow>[] = [
     header: header("amount"),
     align: "end",
     cell: (row, ctx) => (
-      <MoneyPair amount={row.amount} currency={row.currency} main={row.amountUsd} ctx={ctx} className="font-medium" />
+      <MoneyPair amount={row.amount} currency={row.currency} main={row.amountMain} ctx={ctx} className="font-medium" />
     ),
   },
   {

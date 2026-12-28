@@ -31,7 +31,7 @@ export type AdvanceRepaymentAvgAggregateOutputType = {
   exchangeRate: runtime.Decimal | null
   amountBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  amountUsd: runtime.Decimal | null
+  amountMain: runtime.Decimal | null
 }
 
 export type AdvanceRepaymentSumAggregateOutputType = {
@@ -39,7 +39,7 @@ export type AdvanceRepaymentSumAggregateOutputType = {
   exchangeRate: runtime.Decimal | null
   amountBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  amountUsd: runtime.Decimal | null
+  amountMain: runtime.Decimal | null
 }
 
 export type AdvanceRepaymentMinAggregateOutputType = {
@@ -51,7 +51,7 @@ export type AdvanceRepaymentMinAggregateOutputType = {
   exchangeRate: runtime.Decimal | null
   amountBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  amountUsd: runtime.Decimal | null
+  amountMain: runtime.Decimal | null
   accountId: string | null
   date: Date | null
   note: string | null
@@ -68,7 +68,7 @@ export type AdvanceRepaymentMaxAggregateOutputType = {
   exchangeRate: runtime.Decimal | null
   amountBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  amountUsd: runtime.Decimal | null
+  amountMain: runtime.Decimal | null
   accountId: string | null
   date: Date | null
   note: string | null
@@ -85,7 +85,7 @@ export type AdvanceRepaymentCountAggregateOutputType = {
   exchangeRate: number
   amountBase: number
   usdRate: number
-  amountUsd: number
+  amountMain: number
   accountId: number
   date: number
   note: number
@@ -100,7 +100,7 @@ export type AdvanceRepaymentAvgAggregateInputType = {
   exchangeRate?: true
   amountBase?: true
   usdRate?: true
-  amountUsd?: true
+  amountMain?: true
 }
 
 export type AdvanceRepaymentSumAggregateInputType = {
@@ -108,7 +108,7 @@ export type AdvanceRepaymentSumAggregateInputType = {
   exchangeRate?: true
   amountBase?: true
   usdRate?: true
-  amountUsd?: true
+  amountMain?: true
 }
 
 export type AdvanceRepaymentMinAggregateInputType = {
@@ -120,7 +120,7 @@ export type AdvanceRepaymentMinAggregateInputType = {
   exchangeRate?: true
   amountBase?: true
   usdRate?: true
-  amountUsd?: true
+  amountMain?: true
   accountId?: true
   date?: true
   note?: true
@@ -137,7 +137,7 @@ export type AdvanceRepaymentMaxAggregateInputType = {
   exchangeRate?: true
   amountBase?: true
   usdRate?: true
-  amountUsd?: true
+  amountMain?: true
   accountId?: true
   date?: true
   note?: true
@@ -154,7 +154,7 @@ export type AdvanceRepaymentCountAggregateInputType = {
   exchangeRate?: true
   amountBase?: true
   usdRate?: true
-  amountUsd?: true
+  amountMain?: true
   accountId?: true
   date?: true
   note?: true
@@ -258,7 +258,7 @@ export type AdvanceRepaymentGroupByOutputType = {
   exchangeRate: runtime.Decimal
   amountBase: runtime.Decimal
   usdRate: runtime.Decimal | null
-  amountUsd: runtime.Decimal | null
+  amountMain: runtime.Decimal | null
   accountId: string
   date: Date
   note: string | null
@@ -298,7 +298,7 @@ export type AdvanceRepaymentWhereInput = {
   exchangeRate?: Prisma.DecimalFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: Prisma.DecimalNullableFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.DecimalNullableFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.StringFilter<"AdvanceRepayment"> | string
   date?: Prisma.DateTimeFilter<"AdvanceRepayment"> | Date | string
   note?: Prisma.StringNullableFilter<"AdvanceRepayment"> | string | null
@@ -317,7 +317,7 @@ export type AdvanceRepaymentOrderByWithRelationInput = {
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
-  amountUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  amountMain?: Prisma.SortOrderInput | Prisma.SortOrder
   accountId?: Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -339,7 +339,7 @@ export type AdvanceRepaymentWhereUniqueInput = Prisma.AtLeast<{
   exchangeRate?: Prisma.DecimalFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: Prisma.DecimalNullableFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.DecimalNullableFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.StringFilter<"AdvanceRepayment"> | string
   date?: Prisma.DateTimeFilter<"AdvanceRepayment"> | Date | string
   note?: Prisma.StringNullableFilter<"AdvanceRepayment"> | string | null
@@ -358,7 +358,7 @@ export type AdvanceRepaymentOrderByWithAggregationInput = {
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
-  amountUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  amountMain?: Prisma.SortOrderInput | Prisma.SortOrder
   accountId?: Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -383,7 +383,7 @@ export type AdvanceRepaymentScalarWhereWithAggregatesInput = {
   exchangeRate?: Prisma.DecimalWithAggregatesFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalWithAggregatesFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableWithAggregatesFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: Prisma.DecimalNullableWithAggregatesFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.DecimalNullableWithAggregatesFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.StringWithAggregatesFilter<"AdvanceRepayment"> | string
   date?: Prisma.DateTimeWithAggregatesFilter<"AdvanceRepayment"> | Date | string
   note?: Prisma.StringNullableWithAggregatesFilter<"AdvanceRepayment"> | string | null
@@ -399,7 +399,7 @@ export type AdvanceRepaymentCreateInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Date | string
   note?: string | null
   userId?: string | null
@@ -417,7 +417,7 @@ export type AdvanceRepaymentUncheckedCreateInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId: string
   date?: Date | string
   note?: string | null
@@ -433,7 +433,7 @@ export type AdvanceRepaymentUpdateInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -451,7 +451,7 @@ export type AdvanceRepaymentUncheckedUpdateInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -468,7 +468,7 @@ export type AdvanceRepaymentCreateManyInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId: string
   date?: Date | string
   note?: string | null
@@ -484,7 +484,7 @@ export type AdvanceRepaymentUpdateManyMutationInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -500,7 +500,7 @@ export type AdvanceRepaymentUncheckedUpdateManyInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -527,7 +527,7 @@ export type AdvanceRepaymentCountOrderByAggregateInput = {
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  amountUsd?: Prisma.SortOrder
+  amountMain?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrder
@@ -540,7 +540,7 @@ export type AdvanceRepaymentAvgOrderByAggregateInput = {
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  amountUsd?: Prisma.SortOrder
+  amountMain?: Prisma.SortOrder
 }
 
 export type AdvanceRepaymentMaxOrderByAggregateInput = {
@@ -552,7 +552,7 @@ export type AdvanceRepaymentMaxOrderByAggregateInput = {
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  amountUsd?: Prisma.SortOrder
+  amountMain?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrder
@@ -569,7 +569,7 @@ export type AdvanceRepaymentMinOrderByAggregateInput = {
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  amountUsd?: Prisma.SortOrder
+  amountMain?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
   date?: Prisma.SortOrder
   note?: Prisma.SortOrder
@@ -582,7 +582,7 @@ export type AdvanceRepaymentSumOrderByAggregateInput = {
   exchangeRate?: Prisma.SortOrder
   amountBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  amountUsd?: Prisma.SortOrder
+  amountMain?: Prisma.SortOrder
 }
 
 export type AdvanceRepaymentCreateNestedManyWithoutAccountInput = {
@@ -677,7 +677,7 @@ export type AdvanceRepaymentCreateWithoutAccountInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Date | string
   note?: string | null
   userId?: string | null
@@ -694,7 +694,7 @@ export type AdvanceRepaymentUncheckedCreateWithoutAccountInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Date | string
   note?: string | null
   userId?: string | null
@@ -739,7 +739,7 @@ export type AdvanceRepaymentScalarWhereInput = {
   exchangeRate?: Prisma.DecimalFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: Prisma.DecimalNullableFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.DecimalNullableFilter<"AdvanceRepayment"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.StringFilter<"AdvanceRepayment"> | string
   date?: Prisma.DateTimeFilter<"AdvanceRepayment"> | Date | string
   note?: Prisma.StringNullableFilter<"AdvanceRepayment"> | string | null
@@ -755,7 +755,7 @@ export type AdvanceRepaymentCreateWithoutEmployeeInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Date | string
   note?: string | null
   userId?: string | null
@@ -771,7 +771,7 @@ export type AdvanceRepaymentUncheckedCreateWithoutEmployeeInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId: string
   date?: Date | string
   note?: string | null
@@ -814,7 +814,7 @@ export type AdvanceRepaymentCreateManyAccountInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Date | string
   note?: string | null
   userId?: string | null
@@ -829,7 +829,7 @@ export type AdvanceRepaymentUpdateWithoutAccountInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -846,7 +846,7 @@ export type AdvanceRepaymentUncheckedUpdateWithoutAccountInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -862,7 +862,7 @@ export type AdvanceRepaymentUncheckedUpdateManyWithoutAccountInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -877,7 +877,7 @@ export type AdvanceRepaymentCreateManyEmployeeInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId: string
   date?: Date | string
   note?: string | null
@@ -893,7 +893,7 @@ export type AdvanceRepaymentUpdateWithoutEmployeeInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -909,7 +909,7 @@ export type AdvanceRepaymentUncheckedUpdateWithoutEmployeeInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -925,7 +925,7 @@ export type AdvanceRepaymentUncheckedUpdateManyWithoutEmployeeInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amountBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  amountUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  amountMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -944,7 +944,7 @@ export type AdvanceRepaymentSelect<ExtArgs extends runtime.Types.Extensions.Inte
   exchangeRate?: boolean
   amountBase?: boolean
   usdRate?: boolean
-  amountUsd?: boolean
+  amountMain?: boolean
   accountId?: boolean
   date?: boolean
   note?: boolean
@@ -963,7 +963,7 @@ export type AdvanceRepaymentSelectCreateManyAndReturn<ExtArgs extends runtime.Ty
   exchangeRate?: boolean
   amountBase?: boolean
   usdRate?: boolean
-  amountUsd?: boolean
+  amountMain?: boolean
   accountId?: boolean
   date?: boolean
   note?: boolean
@@ -982,7 +982,7 @@ export type AdvanceRepaymentSelectUpdateManyAndReturn<ExtArgs extends runtime.Ty
   exchangeRate?: boolean
   amountBase?: boolean
   usdRate?: boolean
-  amountUsd?: boolean
+  amountMain?: boolean
   accountId?: boolean
   date?: boolean
   note?: boolean
@@ -1001,7 +1001,7 @@ export type AdvanceRepaymentSelectScalar = {
   exchangeRate?: boolean
   amountBase?: boolean
   usdRate?: boolean
-  amountUsd?: boolean
+  amountMain?: boolean
   accountId?: boolean
   date?: boolean
   note?: boolean
@@ -1009,7 +1009,7 @@ export type AdvanceRepaymentSelectScalar = {
   createdAt?: boolean
 }
 
-export type AdvanceRepaymentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "employeeId" | "amount" | "currency" | "exchangeRate" | "amountBase" | "usdRate" | "amountUsd" | "accountId" | "date" | "note" | "userId" | "createdAt", ExtArgs["result"]["advanceRepayment"]>
+export type AdvanceRepaymentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "employeeId" | "amount" | "currency" | "exchangeRate" | "amountBase" | "usdRate" | "amountMain" | "accountId" | "date" | "note" | "userId" | "createdAt", ExtArgs["result"]["advanceRepayment"]>
 export type AdvanceRepaymentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
   account?: boolean | Prisma.BankAccountDefaultArgs<ExtArgs>
@@ -1038,7 +1038,7 @@ export type $AdvanceRepaymentPayload<ExtArgs extends runtime.Types.Extensions.In
     exchangeRate: runtime.Decimal
     amountBase: runtime.Decimal
     usdRate: runtime.Decimal | null
-    amountUsd: runtime.Decimal | null
+    amountMain: runtime.Decimal | null
     accountId: string
     date: Date
     note: string | null
@@ -1477,7 +1477,7 @@ export interface AdvanceRepaymentFieldRefs {
   readonly exchangeRate: Prisma.FieldRef<"AdvanceRepayment", 'Decimal'>
   readonly amountBase: Prisma.FieldRef<"AdvanceRepayment", 'Decimal'>
   readonly usdRate: Prisma.FieldRef<"AdvanceRepayment", 'Decimal'>
-  readonly amountUsd: Prisma.FieldRef<"AdvanceRepayment", 'Decimal'>
+  readonly amountMain: Prisma.FieldRef<"AdvanceRepayment", 'Decimal'>
   readonly accountId: Prisma.FieldRef<"AdvanceRepayment", 'String'>
   readonly date: Prisma.FieldRef<"AdvanceRepayment", 'DateTime'>
   readonly note: Prisma.FieldRef<"AdvanceRepayment", 'String'>

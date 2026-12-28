@@ -50,8 +50,8 @@ export type ReceiptListRow = ReceiptRow & {
 function receiptValue(lines: ReceiptRow["lines"]): Prisma.Decimal | null {
   let sum = ZERO;
   for (const l of lines) {
-    if (l.unitCostUsd == null) return null;
-    sum = sum.plus(l.quantity.times(l.unitCostUsd));
+    if (l.unitCostMain == null) return null;
+    sum = sum.plus(l.quantity.times(l.unitCostMain));
   }
   return money(sum);
 }
@@ -185,9 +185,9 @@ export type ReceiptDetail = {
   mainCurrency: Currency;
   // Both frozen at receipt time. Together they explain the whole distance
   // between the invoice figure and the cost booked to stock:
-  //   unitCost = orderNetUnit ÷ perUsd × landedRate
-  // `perUsd` is this many of the order's currency to one dollar; "" when unknown.
-  perUsd: string;
+  //   unitCost = orderNetUnit ÷ perMain × landedRate
+  // `perMain` is this many of the order's currency to one dollar; "" when unknown.
+  perMain: string;
   landedRate: string;
   order: { id: string; ref: string };
   vendor: { id: string; code: string; name: string };
@@ -226,12 +226,12 @@ export async function getReceipt(id: string): Promise<ReceiptDetail | null> {
     note: receipt.note,
     orderCurrency: receipt.order.currency,
     mainCurrency: await getMainCurrency(),
-    perUsd: decimalToString(
+    perMain: decimalToString(
       receipt.order.currency === MEASURE_CURRENCY
         ? "1"
         : receipt.usdRate?.dividedBy(receipt.exchangeRate).toDecimalPlaces(6),
     ),
-    landedRate: (receipt.landedRateUsd ?? receipt.landedRate).toString(),
+    landedRate: (receipt.landedRateMain ?? receipt.landedRate).toString(),
     order: { id: receipt.order.id, ref: receipt.order.ref },
     vendor: receipt.order.customer,
     lines: receipt.lines.map((l) => ({
@@ -246,7 +246,7 @@ export async function getReceipt(id: string): Promise<ReceiptDetail | null> {
       warehouseId: l.warehouseId,
       warehouse: labels.warehouse.get(l.warehouseId)?.name ?? "—",
       quantity: l.quantity.toString(),
-      unitCost: l.unitCostUsd?.toString() ?? null,
+      unitCost: l.unitCostMain?.toString() ?? null,
     })),
     totalValue: decimalToString(receiptValue(receipt.lines)),
   };

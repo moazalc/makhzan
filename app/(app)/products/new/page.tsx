@@ -5,7 +5,7 @@ import { createProductAction } from "@/modules/products/actions";
 import { getCategoryTree, getManufacturerOptions } from "@/modules/products/queries";
 import { peekNextProductRef } from "@/modules/products/service";
 import { Page, PageHeader } from "@/components/layout/page";
-import { perUsdRates } from "@/lib/fx";
+import { perMainRates } from "@/lib/fx";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function NewProductPage() {
@@ -23,7 +23,7 @@ export default async function NewProductPage() {
     <Page>
       <PageHeader title={dict.products.newTitle} />
       <ProductForm
-        perMain={await perUsdRates()}
+        perMain={await perMainRates()}
         action={createProductAction}
         nextRef={nextRef}
         categories={categories}

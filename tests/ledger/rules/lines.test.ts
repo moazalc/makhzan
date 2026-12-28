@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
-import { clearedUsd, currencyPerUsd, debit, requireUsd, usdHeld, usdOf } from "@/lib/ledger/rules/lines";
+import { clearedMain, currencyPerMain, debit, requireMain, usdHeld, usdOf } from "@/lib/ledger/rules/lines";
 import { RuleError } from "@/lib/ledger/rules/types";
 
 const D = (v: string | number) => new Prisma.Decimal(v);
@@ -15,26 +15,26 @@ describe("rule line helpers", () => {
     expect(debit(ref, D(0), usdHeld(D(0)))).toEqual([]);
   });
 
-  it("currencyPerUsd", () => {
-    expect(currencyPerUsd("USD", D(1), null).toString()).toBe("1");
-    expect(currencyPerUsd("LYD", D(1), D(7)).toString()).toBe("7");
-    expect(currencyPerUsd("AED", D("1.9"), D(7)).toString()).toBe("3.684211");
-    expect(() => currencyPerUsd("LYD", D(1), null)).toThrow(RuleError);
+  it("currencyPerMain", () => {
+    expect(currencyPerMain("USD", D(1), null).toString()).toBe("1");
+    expect(currencyPerMain("LYD", D(1), D(7)).toString()).toBe("7");
+    expect(currencyPerMain("AED", D("1.9"), D(7)).toString()).toBe("3.684211");
+    expect(() => currencyPerMain("LYD", D(1), null)).toThrow(RuleError);
     try {
-      currencyPerUsd("LYD", D(1), null);
+      currencyPerMain("LYD", D(1), null);
     } catch (e) {
       expect((e as RuleError).code).toBe("MISSING_USD");
     }
   });
 
-  it("requireUsd refuses null", () => {
+  it("requireMain refuses null", () => {
     try {
-      requireUsd(null, "invoice.totalUsd");
+      requireMain(null, "invoice.totalMain");
       expect.unreachable();
     } catch (e) {
       expect(e).toBeInstanceOf(RuleError);
       expect((e as RuleError).code).toBe("MISSING_USD");
-      expect((e as RuleError).message).toContain("invoice.totalUsd");
+      expect((e as RuleError).message).toContain("invoice.totalMain");
     }
   });
 
@@ -44,19 +44,19 @@ describe("rule line helpers", () => {
     expect(() => usdOf(D(1400), "LYD", D(1), null)).toThrow(expect.objectContaining({ code: "MISSING_USD" }));
   });
 
-  it("clearedUsd instalments add up to the booked figure", () => {
+  it("clearedMain instalments add up to the booked figure", () => {
     const parts = [D("33.33"), D("33.33"), D("33.34")];
     let before = D(0);
     let sum = D(0);
     for (const part of parts) {
-      sum = sum.plus(clearedUsd(D("14.29"), D(100), before, part));
+      sum = sum.plus(clearedMain(D("14.29"), D(100), before, part));
       before = before.plus(part);
     }
     expect(sum.toFixed(2)).toBe("14.29");
   });
 
-  it("clearedUsd refuses more than the total", () => {
-    expect(() => clearedUsd(D(100), D(100), D(70), D("30.01"))).toThrow(
+  it("clearedMain refuses more than the total", () => {
+    expect(() => clearedMain(D(100), D(100), D(70), D("30.01"))).toThrow(
       expect.objectContaining({ code: "INVALID_FACTS" }),
     );
   });

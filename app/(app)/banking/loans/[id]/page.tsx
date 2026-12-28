@@ -82,7 +82,7 @@ export default async function LoanDetailPage({
       <SummaryStrip>
         <SummaryItem
           label={t.principal}
-          value={<MoneyPair amount={loan.principal} currency={loan.currency} main={loan.principalUsd} ctx={ctx} />}
+          value={<MoneyPair amount={loan.principal} currency={loan.currency} main={loan.principalMain} ctx={ctx} />}
         />
         <SummaryItem
           label={t.outstanding}

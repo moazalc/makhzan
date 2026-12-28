@@ -11,7 +11,7 @@ export function cents(d: Prisma.Decimal): Prisma.Decimal {
   return d.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
 }
 
-export function requireUsd(v: Prisma.Decimal | null | undefined, what: string): Prisma.Decimal {
+export function requireMain(v: Prisma.Decimal | null | undefined, what: string): Prisma.Decimal {
   if (v === null || v === undefined) throw new RuleError("MISSING_USD", `${what} has no USD figure`);
   return v;
 }
@@ -25,7 +25,7 @@ export function requireCost(v: Prisma.Decimal | null | undefined, what: string):
  * Units of `currency` per USD: 1 for USD, otherwise usdRate / exchangeRate to
  * 6 places. For the base currency that is the row's usdRate.
  */
-export function currencyPerUsd(
+export function currencyPerMain(
   currency: Currency,
   exchangeRate: Prisma.Decimal,
   usdRate: Prisma.Decimal | null,
@@ -57,10 +57,10 @@ export function usdOf(
 /**
  * The booked USD that settling `amount` clears, after `before` of `total` was
  * already settled. A cumulative curve, so instalments that add up to the total
- * clear exactly `bookedUsd`.
+ * clear exactly `bookedMain`.
  */
-export function clearedUsd(
-  bookedUsd: Prisma.Decimal,
+export function clearedMain(
+  bookedMain: Prisma.Decimal,
   total: Prisma.Decimal,
   before: Prisma.Decimal,
   amount: Prisma.Decimal,
@@ -69,7 +69,7 @@ export function clearedUsd(
   if (total.lte(0) || amount.lte(0) || before.lt(0) || after.gt(total)) {
     throw new RuleError("INVALID_FACTS", `cannot settle ${amount} after ${before} of ${total}`);
   }
-  const c = (x: Prisma.Decimal) => (x.gte(total) ? bookedUsd : cents(bookedUsd.times(x).div(total)));
+  const c = (x: Prisma.Decimal) => (x.gte(total) ? bookedMain : cents(bookedMain.times(x).div(total)));
   return c(after).minus(c(before));
 }
 

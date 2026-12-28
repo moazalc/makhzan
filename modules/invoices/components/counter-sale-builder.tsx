@@ -256,7 +256,7 @@ export function CounterSaleBuilder({
   const grandTotal = lines.reduce((s, l) => s + lineTotal(l, docDiscount), 0);
   const profit = orderProfit(lines, docDiscount, (i) => {
     const p = known.get(lines[i].productId);
-    return p ? mainCostIn(p.costPriceUsd, 1) : null;
+    return p ? mainCostIn(p.costPriceMain, 1) : null;
   });
 
   // What the customer hands over. Rounding the coins is his to agree at the

@@ -74,24 +74,24 @@ describe("receiving writes the USD cost", () => {
     const receipt = await receiveAll(order.id, s);
 
     const stored = await prisma.receipt.findUniqueOrThrow({ where: { id: receipt.id }, include: { lines: true } });
-    expect(stored.landedRateUsd!.equals(dec("1.2"))).toBe(true);
+    expect(stored.landedRateMain!.equals(dec("1.2"))).toBe(true);
     expect(stored.usdRate!.equals(inv.usdRate!)).toBe(true);
-    expect(stored.lines[0].unitCostUsd!.equals(dec(12))).toBe(true);
+    expect(stored.lines[0].unitCostMain!.equals(dec(12))).toBe(true);
     const move = await prisma.stockMovement.findFirstOrThrow({ where: { type: "PURCHASE_IN", sourceId: receipt.id } });
-    expect(move.unitCostUsd!.equals(dec(12))).toBe(true);
-    expect((await product(s.productId)).costPriceUsd!.equals(dec(12))).toBe(true);
+    expect(move.unitCostMain!.equals(dec(12))).toBe(true);
+    expect((await product(s.productId)).costPriceMain!.equals(dec(12))).toBe(true);
   });
 
   it("a second receipt blends the USD average", async () => {
     const s = await setup();
     const first = await purchase(s, { currency: "USD", unitPrice: "12", quantity: "10" });
     await receiveAll(first.order.id, s);
-    expect((await product(s.productId)).costPriceUsd!.equals(dec(12))).toBe(true);
+    expect((await product(s.productId)).costPriceMain!.equals(dec(12))).toBe(true);
 
     const second = await purchase(s, { currency: "USD", unitPrice: "8", quantity: "10" });
     await receiveAll(second.order.id, s);
 
-    expect((await product(s.productId)).costPriceUsd!.equals(dec(10))).toBe(true);
+    expect((await product(s.productId)).costPriceMain!.equals(dec(10))).toBe(true);
   });
 
   it("an unknown unit cost leaves the average unknown and never blocks receiving", async () => {
@@ -104,14 +104,14 @@ describe("receiving writes the USD cost", () => {
 
     const stored = await prisma.receipt.findUniqueOrThrow({ where: { id: receipt.id }, include: { lines: true } });
     expect(stored.usdRate).toBeNull();
-    expect(stored.landedRateUsd).toBeNull();
-    expect(stored.lines[0].unitCostUsd).toBeNull();
+    expect(stored.landedRateMain).toBeNull();
+    expect(stored.lines[0].unitCostMain).toBeNull();
     expect(stored.lines[0].unitCost.equals(dec(95))).toBe(true);
     const move = await prisma.stockMovement.findFirstOrThrow({ where: { type: "PURCHASE_IN", sourceId: receipt.id } });
-    expect(move.unitCostUsd).toBeNull();
+    expect(move.unitCostMain).toBeNull();
     expect(move.unitCost!.equals(dec(95))).toBe(true);
     const p = await product(s.productId);
-    expect(p.costPriceUsd).toBeNull();
+    expect(p.costPriceMain).toBeNull();
     expect(p.costPriceBase!.equals(dec(95))).toBe(true);
   });
 });

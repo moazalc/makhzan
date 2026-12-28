@@ -26,8 +26,8 @@ const usdRate = (rate: string, effectiveFrom = new Date(Date.now() - 3_600_000))
 
 const str = (value: Prisma.Decimal | null) => (value === null ? null : value.toFixed(2));
 
-const lineInput = (categoryId: string, customs = "1500", perUsd = "10") => [
-  { label: "Customs", categoryId, amount: customs, currency: "LYD" as const, perUsd },
+const lineInput = (categoryId: string, customs = "1500", perMain = "10") => [
+  { label: "Customs", categoryId, amount: customs, currency: "LYD" as const, perMain },
   { label: "Freight", categoryId, amount: "200", currency: "USD" as const },
 ];
 
@@ -74,9 +74,9 @@ describe("landed cost lines", () => {
     const customs = await lineOf(s.docId, "Customs");
     const freight = await lineOf(s.docId, "Freight");
     expect(customs.usdRate?.toString()).toBe("10");
-    expect(str(customs.amountUsd)).toBe("150.00");
+    expect(str(customs.amountMain)).toBe("150.00");
     expect(freight.usdRate?.toString()).toBe("10");
-    expect(str(freight.amountUsd)).toBe("200.00");
+    expect(str(freight.amountMain)).toBe("200.00");
   });
 
   it("take a dinar rate that is not the table's", async () => {
@@ -84,13 +84,13 @@ describe("landed cost lines", () => {
     await updateLandedCost(s.docId, { invoiceId: s.invoiceId, lines: lineInput(s.categoryId, "1500", "12") });
     const customs = await lineOf(s.docId, "Customs");
     expect(customs.usdRate?.toString()).toBe("12");
-    expect(str(customs.amountUsd)).toBe("125.00");
+    expect(str(customs.amountMain)).toBe("125.00");
   });
 
   it("are re-measured when the document is edited", async () => {
     const s = await setup();
     await updateLandedCost(s.docId, { invoiceId: s.invoiceId, lines: lineInput(s.categoryId, "3000") });
-    expect(str((await lineOf(s.docId, "Customs")).amountUsd)).toBe("300.00");
+    expect(str((await lineOf(s.docId, "Customs")).amountMain)).toBe("300.00");
   });
 });
 
@@ -115,12 +115,12 @@ describe("landed cost payments", () => {
     const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: paid.cashTxnId! } });
     expect(paid.usdRate?.toString()).toBe("12");
     expect(paid.usdRate?.equals(cash.usdRate!)).toBe(true);
-    expect(str(paid.amountUsd)).toBe("125.00");
+    expect(str(paid.amountMain)).toBe("125.00");
 
     const paidFreight = await prisma.landedCostPayment.findFirstOrThrow({
       where: { landedCostLineId: freight.id },
     });
     expect(paidFreight.usdRate?.toString()).toBe("10");
-    expect(str(paidFreight.amountUsd)).toBe("200.00");
+    expect(str(paidFreight.amountMain)).toBe("200.00");
   });
 });

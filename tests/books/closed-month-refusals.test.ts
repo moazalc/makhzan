@@ -72,7 +72,7 @@ describe("services refuse a closed month", () => {
   });
 
   it("a stock adjustment", async () => {
-    const [product, warehouse] = await Promise.all([makeProduct({ costPriceUsd: "5" }), makeWarehouse()]);
+    const [product, warehouse] = await Promise.all([makeProduct({ costPriceMain: "5" }), makeWarehouse()]);
     await receiveStock({ productId: product.id, warehouseId: warehouse.id, quantity: "10", initial: true, reason: "" } as never);
     await closeNow();
     const before = await prisma.stockMovement.count();
@@ -156,7 +156,7 @@ describe("actions say PERIOD_CLOSED", () => {
   });
 
   it("warehouses: a stock adjustment", async () => {
-    const [product, warehouse] = await Promise.all([makeProduct({ costPriceUsd: "5" }), makeWarehouse()]);
+    const [product, warehouse] = await Promise.all([makeProduct({ costPriceMain: "5" }), makeWarehouse()]);
     await receiveStock({ productId: product.id, warehouseId: warehouse.id, quantity: "10", initial: true, reason: "" } as never);
     await closeNow();
     const state = await warehouseActions.adjustStockAction(

@@ -86,10 +86,10 @@ export default async function SettlementDetailPage({
 
       {/* Only shown when there is one. A same-currency settlement has no gap by
           construction, and a row reading "0.00" would invite the question. */}
-      {crossCurrency && settlement.fxDifferenceUsd && !settlement.fxDifferenceUsd.isZero() && (
+      {crossCurrency && settlement.fxDifferenceMain && !settlement.fxDifferenceMain.isZero() && (
         <SectionCard title={td.fxDifference}>
           <p className="text-lg font-semibold tabular-nums">
-            {formatMoney(settlement.fxDifferenceUsd, mainCurrency, locale)}
+            {formatMoney(settlement.fxDifferenceMain, mainCurrency, locale)}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">{td.fxDifferenceNote}</p>
         </SectionCard>
@@ -132,7 +132,7 @@ export default async function SettlementDetailPage({
               header: { en: "Change", ar: "الحركة" },
               align: "end",
               cell: (row, ctx) => (
-                <MoneyPair amount={row.amountDelta} currency={row.currency} main={row.amountDeltaUsd} ctx={ctx} />
+                <MoneyPair amount={row.amountDelta} currency={row.currency} main={row.amountDeltaMain} ctx={ctx} />
               ),
             },
             {

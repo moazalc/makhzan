@@ -14,14 +14,14 @@ beforeEach(resetDb);
 
 const dr = (accountId: string, amount: string): JournalLineInput => ({
   accountId,
-  debitUsd: amount,
+  debitMain: amount,
   amount,
   currency: "USD",
   rate: "1",
 });
 const cr = (accountId: string, amount: string): JournalLineInput => ({
   accountId,
-  creditUsd: amount,
+  creditMain: amount,
   amount,
   currency: "USD",
   rate: "1",
@@ -47,7 +47,7 @@ describe("postJournal", () => {
   it("a zero or negative original amount is refused", async () => {
     const a = await accounts();
     for (const amount of ["0", "-5"]) {
-      const bad = { accountId: a.stock, debitUsd: "5", amount, currency: "USD" as const, rate: "1" };
+      const bad = { accountId: a.stock, debitMain: "5", amount, currency: "USD" as const, rate: "1" };
       const p = post({ lines: [bad, cr(a.payables, "5")] });
       await expect(p).rejects.toBeInstanceOf(JournalError);
       await expect(p).rejects.toMatchObject({ code: "INVALID_LINE" });
@@ -56,7 +56,7 @@ describe("postJournal", () => {
 
   it("a zero rate is refused", async () => {
     const a = await accounts();
-    const bad = { accountId: a.stock, debitUsd: "5", amount: "5", currency: "USD" as const, rate: "0" };
+    const bad = { accountId: a.stock, debitMain: "5", amount: "5", currency: "USD" as const, rate: "0" };
     await expect(post({ lines: [bad, cr(a.payables, "5")] })).rejects.toMatchObject({ code: "INVALID_LINE" });
   });
 
@@ -81,12 +81,12 @@ describe("postJournal", () => {
     expect(entry.lineCount).toBe(2);
     expect(entry.lines).toHaveLength(2);
     const stock = entry.lines.find((l) => l.accountId === a.stock)!;
-    expect(stock.debitUsd.toString()).toBe("100");
+    expect(stock.debitMain.toString()).toBe("100");
     expect(stock.productId).toBe(product.id);
     expect(stock.warehouseId).toBe(warehouse.id);
-    expect(stock.creditUsd.toString()).toBe("0");
+    expect(stock.creditMain.toString()).toBe("0");
     const pay = entry.lines.find((l) => l.accountId === a.payables)!;
-    expect(pay.creditUsd.toString()).toBe("100");
+    expect(pay.creditMain.toString()).toBe("100");
     expect(pay.counterpartyId).toBe(party.id);
   });
 
@@ -94,7 +94,7 @@ describe("postJournal", () => {
     const a = await accounts();
     const res = await post({
       lines: [
-        { accountId: a.stock, debitUsd: "100", amount: "500", currency: "LYD", rate: "5" },
+        { accountId: a.stock, debitMain: "100", amount: "500", currency: "LYD", rate: "5" },
         cr(a.payables, "100"),
       ],
     });
@@ -116,8 +116,8 @@ describe("postJournal", () => {
     expect(entry.lines).toHaveLength(4); // the 3 given lines plus the rounding line
     expect(entry.lineCount).toBe(4);
     const r = entry.lines.find((l) => l.accountId === a.rounding)!;
-    expect(r.creditUsd.toString()).toBe("0.01");
-    expect(r.debitUsd.toString()).toBe("0");
+    expect(r.creditMain.toString()).toBe("0.01");
+    expect(r.debitMain.toString()).toBe("0");
     expect(r.currency).toBe("USD");
     expect(r.rate.toString()).toBe("1");
     expect(r.amount.toString()).toBe("0.01");
@@ -153,7 +153,7 @@ describe("postJournal", () => {
     });
     await expect(
       post({
-        lines: [{ ...dr(a.stock, "5"), creditUsd: "5" }, cr(a.payables, "5")],
+        lines: [{ ...dr(a.stock, "5"), creditMain: "5" }, cr(a.payables, "5")],
       }),
     ).rejects.toMatchObject({ code: "INVALID_LINE" });
   });

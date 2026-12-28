@@ -43,8 +43,8 @@ describe("kept cents", () => {
   it("a tiny refund instalment keeps its customer credit line", () => {
     const f: RefundFacts = {
       cashTxnId: "tx1", date, direction: "SALE", counterpartyId: "c1", bankAccountId: "acc1", currency: "LYD",
-      cashAmount: D("-0.03"), cashExchangeRate: D(1), cashUsdRate: D("7.2"), cashUsd: D("0.00"),
-      total: D(1400), creditOpened: D(1400), totalUsd: D(200), exchangeRate: D(1), usdRate: D(7),
+      cashAmount: D("-0.03"), cashExchangeRate: D(1), cashUsdRate: D("7.2"), cashMain: D("0.00"),
+      total: D(1400), creditOpened: D(1400), totalMain: D(200), exchangeRate: D(1), usdRate: D(7),
       refundedBefore: D(0),
     };
     const e = kept(creditNoteRefund(f));
@@ -73,7 +73,7 @@ describe("kept cents", () => {
     const e = kept(
       landedCostPayment({
         paymentId: "lp1", date, lineAmount: D("0.01"), lineCurrency: "LYD", lineExchangeRate: D(1), lineUsdRate: D(7),
-        bookedUsd: D("0.00"), amountUsd: D("0.00"),
+        bookedMain: D("0.00"), amountMain: D("0.00"),
         paidFrom: { method: "CASH", bankAccountId: "b1", currency: "LYD", amount: D("0.01"), exchangeRate: D(1), usdRate: D(7) },
       }),
     );
@@ -94,8 +94,8 @@ describe("kept cents", () => {
     const posted = await prisma.$transaction((tx) => postRule(tx, entry));
     const lines = await prisma.journalLine.findMany({ where: { entryId: posted.id }, include: { account: true } });
     const byKey = Object.fromEntries(lines.map((l) => [l.account.systemKey, l]));
-    expect(byKey.receivables.debitUsd.toFixed(2)).toBe("0.01");
+    expect(byKey.receivables.debitMain.toFixed(2)).toBe("0.01");
     expect(byKey.receivables.amount.toFixed(2)).toBe("0.02");
-    expect(byKey.rounding.creditUsd.toFixed(2)).toBe("0.01");
+    expect(byKey.rounding.creditMain.toFixed(2)).toBe("0.01");
   });
 });

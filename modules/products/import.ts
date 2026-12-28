@@ -233,7 +233,7 @@ export const productImportFields: ImportField[] = [
     aliases: ["retail", "unit price", "piece price", "سعر التجزئة", "سعر المفرق", "القطعة"],
   }),
   numberField({
-    key: "costPriceUsd",
+    key: "costPriceMain",
     // The currency is in the heading: a sheet from when costs were typed in
     // dinars must not match this column without a look.
     header: { en: `Cost price (${MEASURE_CURRENCY})`, ar: `سعر التكلفة (${MEASURE_CURRENCY})` },

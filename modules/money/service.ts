@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { command, type CommandCtx } from "@/lib/command";
 import { getCurrencies, getBaseCurrency, getMainCurrency, toBase } from "@/lib/fx";
-import { MEASURE_CURRENCY, plusUsd, toUsd } from "@/lib/measure";
+import { MEASURE_CURRENCY, plusMain, toMain } from "@/lib/measure";
 import { decimalToString } from "@/lib/format";
 import { getSettings } from "@/modules/settings/service";
 import { businessIsoDay } from "@/lib/reports/period";
@@ -280,7 +280,7 @@ async function usageOf(db: Db, rate: Awaited<ReturnType<typeof rateOrThrow>>) {
         taxTotalBase: true,
         refundedAmountBase: true,
         lateDiscountBase: true,
-        totalUsd: true,
+        totalMain: true,
       },
     }),
     db.invoice.findMany({
@@ -377,14 +377,14 @@ function measureInvoice(i: {
   lateDiscountBase: Prisma.Decimal;
   usdRate: Prisma.Decimal | null;
 }) {
-  const subtotalUsd = toUsd(i.subtotalBase, i.usdRate);
-  const taxTotalUsd = toUsd(i.taxTotalBase, i.usdRate);
+  const subtotalMain = toMain(i.subtotalBase, i.usdRate);
+  const taxTotalMain = toMain(i.taxTotalBase, i.usdRate);
   return {
-    subtotalUsd,
-    taxTotalUsd,
-    totalUsd: plusUsd(subtotalUsd, taxTotalUsd),
-    refundedAmountUsd: toUsd(i.refundedAmountBase, i.usdRate),
-    lateDiscountUsd: toUsd(i.lateDiscountBase, i.usdRate),
+    subtotalMain,
+    taxTotalMain,
+    totalMain: plusMain(subtotalMain, taxTotalMain),
+    refundedAmountMain: toMain(i.refundedAmountBase, i.usdRate),
+    lateDiscountMain: toMain(i.lateDiscountBase, i.usdRate),
   };
 }
 
@@ -441,7 +441,7 @@ const correctExchangeRateCmd = command({
             totalBase: subtotalBase.plus(taxTotalBase),
           }),
           ...(i.usdRateId === wrong.id && { usdRate: rate, usdRateId: row.id }),
-          ...(i.totalUsd !== null && measureInvoice({ ...i, subtotalBase, taxTotalBase, usdRate })),
+          ...(i.totalMain !== null && measureInvoice({ ...i, subtotalBase, taxTotalBase, usdRate })),
         },
       });
     }

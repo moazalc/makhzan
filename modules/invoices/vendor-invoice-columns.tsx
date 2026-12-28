@@ -144,7 +144,7 @@ export const vendorInvoiceColumns: Column<Row>[] = [
     header: header("total"),
     align: "end",
     sortable: true,
-    cell: (row, ctx) => <MoneyPair amount={row.total} currency={row.currency} main={row.totalUsd} ctx={ctx} />,
+    cell: (row, ctx) => <MoneyPair amount={row.total} currency={row.currency} main={row.totalMain} ctx={ctx} />,
     exportValue: (row) => decimalToNumber(row.total),
     exportFormat: "money",
   },

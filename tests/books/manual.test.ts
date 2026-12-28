@@ -8,7 +8,7 @@ import { ForbiddenError } from "@/lib/rbac/enforce";
 import { ZodError } from "zod";
 import { BooksError, createUserAccount } from "@/modules/books/accounts";
 import { manualEntrySchema } from "@/modules/books/schema";
-import { perUsdRate, postManualEntry, reverseManualEntry } from "@/modules/books/manual";
+import { perMainRate, postManualEntry, reverseManualEntry } from "@/modules/books/manual";
 import type { ManualLine } from "@/modules/books/manual-math";
 import { dr, cr } from "./helpers";
 
@@ -80,7 +80,7 @@ describe("postManualEntry", () => {
     expect(line.amount.toFixed(2)).toBe("650.00");
     expect(line.currency).toBe("LYD");
     expect(line.rate.toString()).toBe("6.5");
-    expect(line.debitUsd.toFixed(2)).toBe("100.00");
+    expect(line.debitMain.toFixed(2)).toBe("100.00");
   });
 
   it("LYD lines that round post with a rounding cent", async () => {
@@ -100,7 +100,7 @@ describe("postManualEntry", () => {
     const lines = await prisma.journalLine.findMany({ where: { entryId: made.id } });
     expect(lines).toHaveLength(5);
     const r = lines.find((x) => x.accountId === rounding)!;
-    expect(r.creditUsd.toFixed(2)).toBe("0.01");
+    expect(r.creditMain.toFixed(2)).toBe("0.01");
   });
 
   it("a control account is refused even if posted directly", async () => {
@@ -157,12 +157,12 @@ describe("postManualEntry", () => {
     const made = await postManualEntry({ reason: "x", date: "2026-11-15", lines });
     const line = await prisma.journalLine.findFirstOrThrow({ where: { entryId: made.id, accountId: expense } });
     expect(line.rate.toString()).toBe("6.4");
-    expect(await perUsdRate("LYD", new Date("2026-11-15"))).not.toBeNull();
+    expect(await perMainRate("LYD", new Date("2026-11-15"))).not.toBeNull();
 
     await prisma.exchangeRate.deleteMany({ where: { currency: "USD" } });
     expect(await codeOf(postManualEntry({ reason: "x", date: "2026-11-15", lines }))).toBe("NO_RATE");
-    expect(await perUsdRate("LYD", new Date("2026-11-15"))).toBeNull();
-    expect((await perUsdRate("USD", new Date()))?.toString()).toBe("1");
+    expect(await perMainRate("LYD", new Date("2026-11-15"))).toBeNull();
+    expect((await perMainRate("USD", new Date()))?.toString()).toBe("1");
   });
 });
 
@@ -174,7 +174,7 @@ describe("reverseManualEntry", () => {
     const e = await prisma.journalEntry.findUniqueOrThrow({ where: { id: rev.id }, include: { lines: true } });
     expect(e).toMatchObject({ kind: "REVERSAL", reversesId: made.id, reason: "خطأ" });
     const l = e.lines.find((x) => x.accountId === expense)!;
-    expect(l.creditUsd.toFixed(2)).toBe("50.00");
+    expect(l.creditMain.toFixed(2)).toBe("50.00");
     expect(await codeOf(reverseManualEntry(made.id, { reason: "again" }))).toBe("LEDGER_ALREADY_REVERSED");
   });
 

@@ -1,5 +1,5 @@
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
-import { credit, currencyPerUsd, debit, usdHeld, usdOf } from "./lines";
+import { credit, currencyPerMain, debit, usdHeld, usdOf } from "./lines";
 import { debitDelta, partyLine, partyLines, type PartyMove } from "./party";
 import { RuleError, type RuleEntry } from "./types";
 
@@ -27,7 +27,7 @@ export function partyEntry(f: PartyEntryFacts): RuleEntry {
   const side = debitDelta(f.moves[0]).isNegative() ? "credit" : "debit";
   const total = f.moves.reduce((sum, m) => sum.plus(m.amountDelta.abs()), new Prisma.Decimal(0));
   const usd = usdOf(total, f.currency, f.exchangeRate, f.usdRate);
-  const rate = currencyPerUsd(f.currency, f.exchangeRate, f.usdRate);
+  const rate = currencyPerMain(f.currency, f.exchangeRate, f.usdRate);
   const system = f.type === "OPENING" ? "openingBalances" : "debtAdjustments";
   const otherSide = side === "credit" ? debit : credit;
   return {
@@ -71,7 +71,7 @@ export function partySettlement(f: SettlementFacts): RuleEntry {
   const lines = f.legs.flatMap((l) => {
     const usd = usdOf(l.amountDelta.abs(), l.currency, l.exchangeRate, l.usdRate);
     gap = debitDelta(l).isNegative() ? gap.minus(usd) : gap.plus(usd);
-    return partyLine(l, usd, l.currency, currencyPerUsd(l.currency, l.exchangeRate, l.usdRate));
+    return partyLine(l, usd, l.currency, currencyPerMain(l.currency, l.exchangeRate, l.usdRate));
   });
   lines.push(...credit({ system: "realisedFx" }, gap, usdHeld(gap)));
   return { date: f.date, sourceType: "PARTY_SETTLEMENT", sourceId: f.settlementId, lines };

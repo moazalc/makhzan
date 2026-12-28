@@ -96,6 +96,6 @@ export function rowChange(
         : signs.every((s) => s < 0)
           ? "down"
           : "mixed";
-  const toUsd = crossCurrency && (bulk.to !== null || retail.to !== null);
-  return { bulk, retail, changed: bulk.changed || retail.changed || toUsd, direction, crossCurrency };
+  const toMain = crossCurrency && (bulk.to !== null || retail.to !== null);
+  return { bulk, retail, changed: bulk.changed || retail.changed || toMain, direction, crossCurrency };
 }

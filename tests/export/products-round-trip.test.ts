@@ -65,7 +65,7 @@ async function seed() {
       currency: "USD",
       sellPrice: "45.00",
       retailPrice: "55.00",
-      costPriceUsd: "32.00",
+      costPriceMain: "32.00",
       taxRate: "5.00",
       forSale: true,
       forPurchase: true,

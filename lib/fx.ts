@@ -167,7 +167,7 @@ export async function rateOn(
  * rate(USD) / rate(currency). USD is 1. Null when either rate is missing.
  * Never the bank rate.
  */
-export async function perUsdRateOn(
+export async function perMainRateOn(
   currency: Currency,
   date: Date,
   db: Db = prisma,
@@ -216,10 +216,10 @@ export async function rateOnOrNull(
  * Today's rates the way people say them: this many of each currency to one of
  * the main currency. Null where either side has no rate on file.
  */
-export async function perUsdRates(db: Db = prisma): Promise<Record<string, string | null>> {
+export async function perMainRates(db: Db = prisma): Promise<Record<string, string | null>> {
   const now = new Date();
   const entries = await Promise.all(
-    CURRENCY_CODES.map(async (code) => [code, (await perUsdRateOn(code, now, db))?.toString() ?? null] as const),
+    CURRENCY_CODES.map(async (code) => [code, (await perMainRateOn(code, now, db))?.toString() ?? null] as const),
   );
   return Object.fromEntries(entries);
 }

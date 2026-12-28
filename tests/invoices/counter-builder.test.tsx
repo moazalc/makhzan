@@ -34,7 +34,7 @@ const product = {
   currency: "USD",
   retailPrice: "100",
   sellPrice: "90",
-  costPriceUsd: "80",
+  costPriceMain: "80",
   taxRate: "0",
   onHand: "5",
   reserved: "0",

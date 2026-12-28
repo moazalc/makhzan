@@ -49,16 +49,16 @@ describe("documents", () => {
   it("an LYD invoice measures its totals", async () => {
     const setup = await setupSale();
     const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000, taxRate: 10 }]);
-    expect(str(invoice.subtotalUsd)).toBe("100.00");
-    expect(str(invoice.taxTotalUsd)).toBe("10.00");
-    expect(str(invoice.totalUsd)).toBe("110.00");
-    expect(str(invoice.paidAmountUsd)).toBe("0.00");
+    expect(str(invoice.subtotalMain)).toBe("100.00");
+    expect(str(invoice.taxTotalMain)).toBe("10.00");
+    expect(str(invoice.totalMain)).toBe("110.00");
+    expect(str(invoice.paidAmountMain)).toBe("0.00");
   });
 
   it("a USD invoice measures to its own totals", async () => {
     const setup = await setupSale({ currency: "USD" });
     const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 100 }], "USD");
-    expect(str(invoice.totalUsd)).toBe("100.00");
+    expect(str(invoice.totalMain)).toBe("100.00");
   });
 });
 
@@ -66,7 +66,7 @@ describe("payments", () => {
   it("an LYD credit sale paid after the dinar fell shows the USD loss", async () => {
     const setup = await setupSale();
     const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000 }]);
-    expect(str(invoice.totalUsd)).toBe("100.00");
+    expect(str(invoice.totalMain)).toBe("100.00");
     await usdRate("12.5", new Date());
 
     await registerPayment({
@@ -76,10 +76,10 @@ describe("payments", () => {
     });
     const alloc = await allocationOf(invoice.id);
     expect(alloc.usdRate?.toString()).toBe("12.5");
-    expect(str(alloc.amountUsd)).toBe("80.00");
-    expect(str(alloc.fxGainLossUsd)).toBe("-20.00");
+    expect(str(alloc.amountMain)).toBe("80.00");
+    expect(str(alloc.fxGainLossMain)).toBe("-20.00");
     expect(str(alloc.fxGainLossBase)).toBe("0.00");
-    expect(str((await reload(invoice.id)).paidAmountUsd)).toBe("80.00");
+    expect(str((await reload(invoice.id)).paidAmountMain)).toBe("80.00");
   });
 
   it("dinars taken at a typed rate are worth exactly the dollars they clear", async () => {
@@ -97,11 +97,11 @@ describe("payments", () => {
     const alloc = await allocationOf(invoice.id);
     expect(str(alloc.amountBase)).toBe("1200.00");
     expect(alloc.usdRate?.toString()).toBe("12");
-    expect(str(alloc.amountUsd)).toBe("100.00");
-    expect(str(alloc.fxGainLossUsd)).toBe("0.00");
+    expect(str(alloc.amountMain)).toBe("100.00");
+    expect(str(alloc.fxGainLossMain)).toBe("0.00");
     const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: alloc.cashTxnId! } });
     expect(alloc.usdRate?.equals(cash.usdRate!)).toBe(true);
-    expect(str(cash.amountDeltaUsd)).toBe("100.00");
+    expect(str(cash.amountDeltaMain)).toBe("100.00");
   });
 
   it("a vendor payment signs the USD difference like the base one", async () => {
@@ -130,7 +130,7 @@ describe("payments", () => {
     expect(str(alloc.fxGainLossBase)).toBe("-200.00");
     // The bill was $100 and exactly $100 of it is cleared. What the dinars had
     // cost us is the drawer's gain or loss, on the cash row.
-    expect(str(alloc.fxGainLossUsd)).toBe("0.00");
+    expect(str(alloc.fxGainLossMain)).toBe("0.00");
     const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: alloc.cashTxnId } });
     // 1,200 dinars that came in at 10 were worth $120.
     expect(str(cash.bookWorthDeltaMain)).toBe("-120.00");
@@ -139,18 +139,18 @@ describe("payments", () => {
 });
 
 describe("discounts and refunds", () => {
-  it("a late discount and its undo move lateDiscountUsd", async () => {
+  it("a late discount and its undo move lateDiscountMain", async () => {
     const setup = await setupSale();
     const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000 }]);
 
     const discount = await giveDiscount({ invoiceId: invoice.id, amount: "50" });
     const row = await prisma.invoiceDiscount.findUniqueOrThrow({ where: { id: discount.id } });
     expect(row.usdRate?.toString()).toBe("10");
-    expect(str(row.amountUsd)).toBe("5.00");
-    expect(str((await reload(invoice.id)).lateDiscountUsd)).toBe("5.00");
+    expect(str(row.amountMain)).toBe("5.00");
+    expect(str((await reload(invoice.id)).lateDiscountMain)).toBe("5.00");
 
     await undoDiscount(discount.id);
-    expect(str((await reload(invoice.id)).lateDiscountUsd)).toBe("0.00");
+    expect(str((await reload(invoice.id)).lateDiscountMain)).toBe("0.00");
   });
 
   it("a credit note and its refund measure at the note's rate", async () => {
@@ -172,8 +172,8 @@ describe("discounts and refunds", () => {
 
     await refundCreditNote({ creditNoteId: note.id, accountId: setup.accountId, amount: "400" });
     const saved = await reload(note.id);
-    expect(str(saved.totalUsd)).toBe("100.00");
-    expect(str(saved.refundedAmountUsd)).toBe("40.00");
+    expect(str(saved.totalMain)).toBe("100.00");
+    expect(str(saved.refundedAmountMain)).toBe("40.00");
   });
 
   it("a counter sale measures everything it writes", async () => {
@@ -199,12 +199,12 @@ describe("discounts and refunds", () => {
       ],
     });
     const saved = await reload(invoice.id);
-    expect(str(saved.totalUsd)).toBe("500.00");
-    expect(str(saved.paidAmountUsd)).toBe("500.00");
+    expect(str(saved.totalMain)).toBe("500.00");
+    expect(str(saved.paidAmountMain)).toBe("500.00");
     const alloc = await allocationOf(invoice.id);
-    expect(str(alloc.amountUsd)).toBe("500.00");
+    expect(str(alloc.amountMain)).toBe("500.00");
     const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: alloc.cashTxnId! } });
-    expect(str(cash.amountDeltaUsd)).toBe("500.00");
+    expect(str(cash.amountDeltaMain)).toBe("500.00");
   });
 });
 
@@ -229,7 +229,7 @@ describe("vendor payments", () => {
     // figure; the payment starts meanwhile and must build on what it commits.
     let paying: Promise<unknown> | undefined;
     await prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`UPDATE "Invoice" SET "paidAmountUsd" = 7 WHERE id = ${bill.id}`;
+      await tx.$executeRaw`UPDATE "Invoice" SET "paidAmountMain" = 7 WHERE id = ${bill.id}`;
       paying = payVendor({
         customerId: vendor.id,
         accountId: lyd.id,
@@ -239,6 +239,6 @@ describe("vendor payments", () => {
     });
     await paying;
 
-    expect(str((await reload(bill.id)).paidAmountUsd)).toBe("17.00");
+    expect(str((await reload(bill.id)).paidAmountMain)).toBe("17.00");
   });
 });

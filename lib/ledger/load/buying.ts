@@ -3,7 +3,7 @@ import {
   adjustLandedCost,
   enterLandedCost,
   landedCostPayment,
-  landedShareUsd,
+  landedShareMain,
   receiveGoods,
   splitPurchaseSubtotal,
   validateVendorInvoice,
@@ -13,7 +13,7 @@ import { cents } from "../rules/lines";
 import { RuleError } from "../rules/types";
 import type { Fill, LoadCtx, Loaded, Loader, SourceType } from "../source";
 import { before, measured } from "./fill";
-import { invoiceUsd } from "./selling";
+import { invoiceMain } from "./selling";
 
 // ---------------------------------------------------------------------------
 // Fact loaders for the buying side and stock (books 2d, Task 4): vendor
@@ -29,22 +29,22 @@ const ZERO = new Prisma.Decimal(0);
  * replay's average for the product at that movement, else the product's
  * current USD cost; each fill is reported. Null when none is known.
  */
-export async function stockCostUsd(
+export async function stockCostMain(
   tx: Tx,
-  m: Pick<StockMovement, "id" | "productId" | "unitCostUsd">,
+  m: Pick<StockMovement, "id" | "productId" | "unitCostMain">,
   ctx: LoadCtx,
   fills: Fill[],
 ): Promise<Prisma.Decimal | null> {
-  if (m.unitCostUsd !== null) return m.unitCostUsd;
-  const avg = ctx.avgUsdBefore?.(m.id);
+  if (m.unitCostMain !== null) return m.unitCostMain;
+  const avg = ctx.avgMainBefore?.(m.id);
   if (avg) {
-    fills.push({ kind: "StockMovement", id: m.id, what: `unitCostUsd ${avg.toString()} (average at the time)` });
+    fills.push({ kind: "StockMovement", id: m.id, what: `unitCostMain ${avg.toString()} (average at the time)` });
     return avg;
   }
-  const p = await tx.product.findUnique({ where: { id: m.productId }, select: { costPriceUsd: true } });
-  if (p?.costPriceUsd) {
-    fills.push({ kind: "StockMovement", id: m.id, what: `unitCostUsd ${p.costPriceUsd.toString()} (product cost)` });
-    return p.costPriceUsd;
+  const p = await tx.product.findUnique({ where: { id: m.productId }, select: { costPriceMain: true } });
+  if (p?.costPriceMain) {
+    fills.push({ kind: "StockMovement", id: m.id, what: `unitCostMain ${p.costPriceMain.toString()} (product cost)` });
+    return p.costPriceMain;
   }
   return null;
 }
@@ -54,23 +54,23 @@ export async function loadVendorInvoice(
   ctx: LoadCtx,
 ): Promise<Loaded> {
   const fills: Fill[] = [];
-  const u = await invoiceUsd(inv, ctx, fills);
+  const u = await invoiceMain(inv, ctx, fills);
   return {
     fills,
     entry: validateVendorInvoice({
       invoiceId: inv.id, date: inv.date, vendorId: inv.customerId, currency: inv.currency,
       exchangeRate: inv.exchangeRate, usdRate: u.usdRate, total: inv.total,
-      subtotalUsd: u.subtotalUsd, taxTotalUsd: u.taxTotalUsd, totalUsd: u.totalUsd, lines: inv.lines,
+      subtotalMain: u.subtotalMain, taxTotalMain: u.taxTotalMain, totalMain: u.totalMain, lines: inv.lines,
     }),
   };
 }
 
-async function landedLineUsd(
-  l: { id: string; amount: Prisma.Decimal; amountBase: Prisma.Decimal; currency: Invoice["currency"]; exchangeRate: Prisma.Decimal; usdRate: Prisma.Decimal | null; amountUsd: Prisma.Decimal | null },
+async function landedLineMain(
+  l: { id: string; amount: Prisma.Decimal; amountBase: Prisma.Decimal; currency: Invoice["currency"]; exchangeRate: Prisma.Decimal; usdRate: Prisma.Decimal | null; amountMain: Prisma.Decimal | null },
   ctx: LoadCtx,
   fills: Fill[],
 ) {
-  return measured({ ...l, base: l.amountBase, usd: l.amountUsd }, ctx, fills, "LandedCostLine", l.id);
+  return measured({ ...l, base: l.amountBase, usd: l.amountMain }, ctx, fills, "LandedCostLine", l.id);
 }
 
 /**
@@ -79,7 +79,7 @@ async function landedLineUsd(
  * share, plus its landed costs as they stood then, less what the order's
  * earlier receipts and late landed-cost adjustments moved.
  */
-async function transitLeftUsd(
+async function transitLeftMain(
   tx: Tx,
   receipt: { id: string; orderId: string },
   ctx: LoadCtx,
@@ -118,12 +118,12 @@ async function transitLeftUsd(
     if ([...ordered].every(([p, q]) => (prior.get(p) ?? ZERO).gte(q))) return null;
   }
 
-  const u = await invoiceUsd(inv, ctx, fills);
-  if (u.subtotalUsd === null) return null;
-  let left = splitPurchaseSubtotal(u.subtotalUsd, inv.lines).goodsUsd;
+  const u = await invoiceMain(inv, ctx, fills);
+  if (u.subtotalMain === null) return null;
+  let left = splitPurchaseSubtotal(u.subtotalMain, inv.lines).goodsMain;
   const landed = await tx.landedCostLine.findMany({ where: { landedCost: { invoiceId: inv.id } } });
   for (const l of landed) {
-    const m = await landedLineUsd(l, ctx, fills);
+    const m = await landedLineMain(l, ctx, fills);
     if (m.usd === null) return null;
     left = left.plus(m.usd);
   }
@@ -134,16 +134,16 @@ async function transitLeftUsd(
   // counts the adjustment as after the receipt.
   const adjustments = await tx.landedCostAdjustment.findMany({
     where: { invoiceId: inv.id },
-    select: { createdAt: true, deltaUsd: true, transitUsd: true },
+    select: { createdAt: true, deltaMain: true, transitMain: true },
   });
   const self = receipts[at];
   for (const a of adjustments) {
-    left = a.createdAt.getTime() >= self.createdAt.getTime() ? left.minus(a.deltaUsd) : left.minus(a.transitUsd);
+    left = a.createdAt.getTime() >= self.createdAt.getTime() ? left.minus(a.deltaMain) : left.minus(a.transitMain);
   }
   for (const r of receipts.slice(0, at)) {
     for (const l of r.lines) {
-      if (l.unitCostUsd === null) return null;
-      left = left.minus(cents(l.quantity.times(l.unitCostUsd)));
+      if (l.unitCostMain === null) return null;
+      left = left.minus(cents(l.quantity.times(l.unitCostMain)));
     }
   }
   return left;
@@ -157,8 +157,8 @@ const loadReceipt: Loader = async (tx, id, ctx) => {
     fills,
     entry: receiveGoods({
       receiptId: r.id, date: r.receivedAt,
-      lines: r.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitCostUsd: l.unitCostUsd })),
-      transitLeftUsd: await transitLeftUsd(tx, r, ctx, fills),
+      lines: r.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitCostMain: l.unitCostMain })),
+      transitLeftMain: await transitLeftMain(tx, r, ctx, fills),
     }),
   };
 };
@@ -168,8 +168,8 @@ const loadLandedCost: Loader = async (tx, id, ctx) => {
   const lc = await tx.landedCost.findUniqueOrThrow({ where: { id }, include: { lines: { orderBy: { id: "asc" } } } });
   const lines = [];
   for (const l of lc.lines) {
-    const m = await landedLineUsd(l, ctx, fills);
-    lines.push({ amount: l.amount, currency: l.currency, exchangeRate: l.exchangeRate, usdRate: m.usdRate, amountUsd: m.usd });
+    const m = await landedLineMain(l, ctx, fills);
+    lines.push({ amount: l.amount, currency: l.currency, exchangeRate: l.exchangeRate, usdRate: m.usdRate, amountMain: m.usd });
   }
   return { fills, entry: enterLandedCost({ landedCostId: lc.id, date: lc.date, lines }) };
 };
@@ -185,8 +185,8 @@ const loadLandedCostAdjustment: Loader = async (tx, id) => {
     fills: [],
     entry: adjustLandedCost({
       adjustmentId: a.id, date: a.date,
-      lines: a.lines.map((l) => ({ productId: l.productId, stockUsd: l.stockUsd, cogsUsd: l.cogsUsd })),
-      remainderUsd: a.remainderUsd, fullyReceived: !a.remainderUsd.isZero(), transitUsd: a.transitUsd,
+      lines: a.lines.map((l) => ({ productId: l.productId, stockMain: l.stockMain, cogsMain: l.cogsMain })),
+      remainderMain: a.remainderMain, fullyReceived: !a.remainderMain.isZero(), transitMain: a.transitMain,
     }),
   };
 };
@@ -203,12 +203,12 @@ const loadLandedCostPayment: Loader = async (tx, id, ctx) => {
   });
   const line = p.landedCostLine;
   if (!line) throw new RuleError("INVALID_FACTS", `landed-cost payment ${id} names no line`);
-  const lm = await landedLineUsd(line, ctx, fills);
-  if (lm.usd === null) throw new RuleError("MISSING_USD", "LandedCostLine.amountUsd");
+  const lm = await landedLineMain(line, ctx, fills);
+  if (lm.usd === null) throw new RuleError("MISSING_USD", "LandedCostLine.amountMain");
   const earlier = await tx.landedCostPayment.findMany({ where: { landedCostLineId: line.id, ...before(p) }, select: { lineAmount: true } });
   const paidBefore = earlier.reduce((s, r) => s.plus(r.lineAmount), ZERO);
-  const bookedUsd = landedShareUsd({ lineAmount: line.amount, lineAmountUsd: lm.usd, paidBefore, paying: p.lineAmount });
-  const pm = await measured({ currency: line.currency, exchangeRate: p.exchangeRate, usdRate: p.usdRate, base: p.amountBase, usd: p.amountUsd }, ctx, fills, "LandedCostPayment", id);
+  const bookedMain = landedShareMain({ lineAmount: line.amount, lineAmountMain: lm.usd, paidBefore, paying: p.lineAmount });
+  const pm = await measured({ currency: line.currency, exchangeRate: p.exchangeRate, usdRate: p.usdRate, base: p.amountBase, usd: p.amountMain }, ctx, fills, "LandedCostPayment", id);
 
   let paidFrom: Parameters<typeof landedCostPayment>[0]["paidFrom"];
   let date: Date;
@@ -229,7 +229,7 @@ const loadLandedCostPayment: Loader = async (tx, id, ctx) => {
     fills,
     entry: landedCostPayment({
       paymentId: p.id, date, lineAmount: p.lineAmount, lineCurrency: line.currency,
-      lineExchangeRate: line.exchangeRate, lineUsdRate: lm.usdRate, bookedUsd, amountUsd: pm.usd, paidFrom,
+      lineExchangeRate: line.exchangeRate, lineUsdRate: lm.usdRate, bookedMain, amountMain: pm.usd, paidFrom,
     }),
   };
 };
@@ -246,7 +246,7 @@ const loadStockMovement: Loader = async (tx, id, ctx) => {
     fills,
     entry: manualStockMovement({
       movementId: m.id, date: m.createdAt, productId: m.productId, type, reasonCode: m.reasonCode,
-      qtyDelta: m.qtyDelta, unitCostUsd: await stockCostUsd(tx, m, ctx, fills),
+      qtyDelta: m.qtyDelta, unitCostMain: await stockCostMain(tx, m, ctx, fills),
     }),
   };
 };

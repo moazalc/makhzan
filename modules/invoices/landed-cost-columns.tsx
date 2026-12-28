@@ -210,7 +210,7 @@ export function invoiceLandedCostColumns({
                   that was agreed, not just the result it produced. */}
               {line.currency !== mainCurrency && (
                 <span className="text-muted-foreground tabular-nums">
-                  {formatMoney(line.amount, line.currency, l)} ÷ {Number(line.perUsd)}
+                  {formatMoney(line.amount, line.currency, l)} ÷ {Number(line.perMain)}
                 </span>
               )}
             </li>

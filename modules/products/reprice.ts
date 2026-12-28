@@ -46,7 +46,7 @@ export type RepriceRow = {
   manufacturerEn: string | null;
   currency: string;
   /** Moving weighted-average cost in USD. Null when never purchased. */
-  costPriceUsd: string | null;
+  costPriceMain: string | null;
 /** How many units of this product the shipment actually delivered. */
   receivedQuantity: string | null;
   /**
@@ -65,17 +65,17 @@ export type RepriceRow = {
   /**
    * What one unit of this shipment ended up costing, ALL IN, in USD: the
    * vendor's price plus its share of freight and customs. This is
-   * `receiptLine.unitCostUsd` as stored — the figure that went into the
+   * `receiptLine.unitCostMain` as stored — the figure that went into the
    * weighted average. Null when the receipt predates USD costs.
    *
    * Shown beside `purchaseUnitPrice`, the pair reads as the sentence the buyer
    * thinks in: "I paid $23 a unit, and by the time it was on the shelf it had
    * cost me $25.40."
    *
-   * It differs from `costPriceUsd` whenever the product has been bought
+   * It differs from `costPriceMain` whenever the product has been bought
    * before: this is what THIS container cost, that is the blend to date.
    */
-  purchaseUnitCostUsd: string | null;
+  purchaseUnitCostMain: string | null;
   /** Live prices, in the product's own currency (USD once repriced). */
   sellPrice: string | null;
   retailPrice: string | null;
@@ -102,7 +102,7 @@ const productSelect = {
   oemNumber: true,
   manufacturer: { select: { name: true, nameEn: true } },
   currency: true,
-  costPriceUsd: true,
+  costPriceMain: true,
   sellPrice: true,
   retailPrice: true,
   bulkMarginPct: true,
@@ -119,7 +119,7 @@ type ShipmentCost = {
   purchaseUnitPrice: Prisma.Decimal;
   purchaseCurrency: string;
   /** All-in cost of a unit on this shipment, USD. Null = unknown (old receipt). */
-  purchaseUnitCostUsd: Prisma.Decimal | null;
+  purchaseUnitCostMain: Prisma.Decimal | null;
 };
 
 function toRow(
@@ -143,11 +143,11 @@ function toRow(
   // Only a USD-listed product has a price comparable with the USD cost. An
   // LYD-listed one has a dinar price: dividing it by a dollar cost would imply
   // a margin of several hundred percent, so it falls through to the default.
-  const inUsd = p.currency === MEASURE_CURRENCY;
+  const inMain = p.currency === MEASURE_CURRENCY;
   const implied: MarginPolicy = {
-    bulkMarginPct: (inUsd ? marginFromPrice(p.costPriceUsd, p.sellPrice) : null) ?? defaults.bulkMarginPct,
+    bulkMarginPct: (inMain ? marginFromPrice(p.costPriceMain, p.sellPrice) : null) ?? defaults.bulkMarginPct,
     retailMarginPct:
-      (inUsd ? marginFromPrice(p.costPriceUsd, p.retailPrice) : null) ?? defaults.retailMarginPct,
+      (inMain ? marginFromPrice(p.costPriceMain, p.retailPrice) : null) ?? defaults.retailMarginPct,
   };
   const policy = effectivePolicy(p, implied);
   // Locked is checked BEFORE repriceability so a market-priced part reads as a
@@ -158,7 +158,7 @@ function toRow(
       ? "NO_COST"
       : null;
 
-  const suggested = skip == null ? suggestPrices(p.costPriceUsd!, policy, MEASURE_CURRENCY) : null;
+  const suggested = skip == null ? suggestPrices(p.costPriceMain!, policy, MEASURE_CURRENCY) : null;
 
   return {
     productId: p.id,
@@ -170,12 +170,12 @@ function toRow(
     manufacturer: p.manufacturer?.name ?? null,
     manufacturerEn: p.manufacturer?.nameEn ?? null,
     currency: p.currency,
-    costPriceUsd: p.costPriceUsd ? decimalToString(p.costPriceUsd) : null,
+    costPriceMain: p.costPriceMain ? decimalToString(p.costPriceMain) : null,
     receivedQuantity: shipment ? decimalToString(shipment.quantity) : null,
     purchaseUnitPrice: shipment ? decimalToString(shipment.purchaseUnitPrice) : null,
     purchaseCurrency: shipment?.purchaseCurrency ?? null,
-    purchaseUnitCostUsd: shipment?.purchaseUnitCostUsd
-      ? decimalToString(shipment.purchaseUnitCostUsd)
+    purchaseUnitCostMain: shipment?.purchaseUnitCostMain
+      ? decimalToString(shipment.purchaseUnitCostMain)
       : null,
     sellPrice: p.sellPrice ? decimalToString(p.sellPrice) : null,
     retailPrice: p.retailPrice ? decimalToString(p.retailPrice) : null,
@@ -187,7 +187,7 @@ function toRow(
     suggestedRetailPrice: suggested ? decimalToString(suggested.retailPrice) : null,
     // An LYD-listed product always wants repricing: its prices are in the
     // wrong currency whatever their numbers say.
-    drifted: suggested ? !inUsd || priceDrift(p, suggested) : false,
+    drifted: suggested ? !inMain || priceDrift(p, suggested) : false,
     skip,
   };
 }
@@ -236,7 +236,7 @@ export async function getShipmentPricing(invoiceId: string): Promise<RepriceRow[
       },
       receipts: {
         where: { status: "VALIDATED" },
-        select: { lines: { select: { productId: true, quantity: true, unitCostUsd: true } } },
+        select: { lines: { select: { productId: true, quantity: true, unitCostMain: true } } },
       },
     },
   });
@@ -244,7 +244,7 @@ export async function getShipmentPricing(invoiceId: string): Promise<RepriceRow[
 
   const receivable = receivableOf(order.lines, order.receipts, order.discountPct);
 
-  // The all-in unit cost in USD, taken straight from `receiptLine.unitCostUsd`
+  // The all-in unit cost in USD, taken straight from `receiptLine.unitCostMain`
   // (stored already uplifted, and the figure that went into the weighted
   // average). Weighted by quantity across receipts, because a second
   // instalment can land at a different rate. Lines with no USD cost (receipts
@@ -257,11 +257,11 @@ export async function getShipmentPricing(invoiceId: string): Promise<RepriceRow[
   for (const receipt of order.receipts) {
     for (const l of receipt.lines) {
       qty.set(l.productId, (qty.get(l.productId) ?? zero).plus(l.quantity));
-      if (l.unitCostUsd == null) continue;
+      if (l.unitCostMain == null) continue;
       costedQty.set(l.productId, (costedQty.get(l.productId) ?? zero).plus(l.quantity));
       costedValue.set(
         l.productId,
-        (costedValue.get(l.productId) ?? zero).plus(l.unitCostUsd.times(l.quantity)),
+        (costedValue.get(l.productId) ?? zero).plus(l.unitCostMain.times(l.quantity)),
       );
     }
   }
@@ -274,7 +274,7 @@ export async function getShipmentPricing(invoiceId: string): Promise<RepriceRow[
         quantity: q,
         purchaseUnitPrice: receivable.get(productId)?.unitCost ?? zero,
         purchaseCurrency: order.currency,
-        purchaseUnitCostUsd:
+        purchaseUnitCostMain:
           cq && cq.greaterThan(0)
             ? costedValue.get(productId)!.dividedBy(cq).toDecimalPlaces(2)
             : null,
@@ -467,7 +467,7 @@ const repriceProductsCmd = command({
       const inForce = effectivePolicy(p, defaults);
       const bulkMarginPct = parsePct(item.bulkMarginPct) ?? inForce.bulkMarginPct;
       const retailMarginPct = parsePct(item.retailMarginPct) ?? inForce.retailMarginPct;
-      const suggested = suggestPrices(p.costPriceUsd!, { bulkMarginPct, retailMarginPct }, MEASURE_CURRENCY);
+      const suggested = suggestPrices(p.costPriceMain!, { bulkMarginPct, retailMarginPct }, MEASURE_CURRENCY);
 
       // A no-op is not an update. Nothing is written and nothing is counted, so
       // "N products repriced" means N prices or rules actually moved — it used

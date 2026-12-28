@@ -25,7 +25,7 @@ export type WarehousePickOption = { id: string; ref: string; name: string };
 // Decimals, not as floats: `Number(32.98) * Number(10)` is 329.79999999999995,
 // which formatMoney hides but the spreadsheet export would print in full.
 const lineValue = (
-  price: StockLevelRow["product"]["costPriceUsd"],
+  price: StockLevelRow["product"]["costPriceMain"],
   qty: StockLevelRow["quantity"],
 ) => (price == null ? null : price.mul(qty));
 
@@ -119,10 +119,10 @@ export function stockColumns({
       align: "end",
       cell: (row, { locale }) => (
         <span className="whitespace-nowrap tabular-nums">
-          {formatMoney(row.product.costPriceUsd, measureCurrency, locale)}
+          {formatMoney(row.product.costPriceMain, measureCurrency, locale)}
         </span>
       ),
-      exportValue: (row) => decimalToNumber(row.product.costPriceUsd),
+      exportValue: (row) => decimalToNumber(row.product.costPriceMain),
       exportFormat: "money",
     },
     {
@@ -131,10 +131,10 @@ export function stockColumns({
       align: "end",
       cell: (row, { locale }) => (
         <span className="whitespace-nowrap tabular-nums">
-          {formatMoney(lineValue(row.product.costPriceUsd, row.quantity), measureCurrency, locale)}
+          {formatMoney(lineValue(row.product.costPriceMain, row.quantity), measureCurrency, locale)}
         </span>
       ),
-      exportValue: (row) => decimalToNumber(lineValue(row.product.costPriceUsd, row.quantity)),
+      exportValue: (row) => decimalToNumber(lineValue(row.product.costPriceMain, row.quantity)),
       exportFormat: "money",
     },
     {

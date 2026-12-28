@@ -26,9 +26,9 @@ describe("warehouse summary", () => {
   it("values the stock, counts the uncosted, and finds what needs reordering", async () => {
     const [here, there] = await Promise.all([makeWarehouse(), makeWarehouse()]);
     const [split, plenty, uncosted, empty, elsewhere] = await Promise.all([
-      makeProduct({ minStock: dec(10), costPriceBase: dec(5), costPriceUsd: dec(5) }), // 3 here + 4 there = 7 < 10
-      makeProduct({ minStock: dec(5), costPriceBase: dec(2), costPriceUsd: dec(2) }), // 20 here
-      makeProduct({ costPriceBase: dec(40), costPriceUsd: null }), // 2 here, dinar cost only
+      makeProduct({ minStock: dec(10), costPriceBase: dec(5), costPriceMain: dec(5) }), // 3 here + 4 there = 7 < 10
+      makeProduct({ minStock: dec(5), costPriceBase: dec(2), costPriceMain: dec(2) }), // 20 here
+      makeProduct({ costPriceBase: dec(40), costPriceMain: null }), // 2 here, dinar cost only
       makeProduct({ minStock: dec(1), costPriceBase: dec(9) }), // 0 here
       makeProduct({ minStock: dec(10), costPriceBase: dec(1) }), // low, but held only there
     ]);

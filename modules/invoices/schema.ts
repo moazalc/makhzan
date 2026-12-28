@@ -207,7 +207,7 @@ export type RefundInput = z.infer<typeof refundInputSchema>;
 // --- Landed costs (تكاليف الاستيراد) -----------------------------------------
 
 // One cost on the shipment. `amount` is what was quoted, in `currency`;
-// `perUsd` is the rate people type: how many of `currency` one dollar buys. It is
+// `perMain` is the rate people type: how many of `currency` one dollar buys. It is
 // ignored on a dollar row and required on any other. Zero amounts are allowed — a
 // cost line placeheld at 0 until the bill lands is legitimate, and it simply
 // contributes nothing to the multiplier.
@@ -216,7 +216,7 @@ const landedCostLineSchema = z.object({
   categoryId: z.string().min(1, { message: "REQUIRED" }),
   amount: money,
   currency,
-  perUsd: text.optional(),
+  perMain: text.optional(),
 });
 
 export const landedCostInputSchema = z.object({

@@ -246,12 +246,12 @@ describe("correcting a rate", () => {
       lines: [line(usd.productId, "10")],
     });
     await confirmOrder(draftOrder.id);
-    const draftUsd = await createInvoiceFromOrder(draftOrder.id);
-    expect(draftUsd.totalBase.equals(dec("725"))).toBe(true);
+    const draftMain = await createInvoiceFromOrder(draftOrder.id);
+    expect(draftMain.totalBase.equals(dec("725"))).toBe(true);
 
     const usage = await getRateUsage(wrong.id);
     const actionOf = (id: string) => usage.find((u) => u.id === id)?.action;
-    expect(actionOf(draftUsd.id)).toBe("update");
+    expect(actionOf(draftMain.id)).toBe("update");
     expect(actionOf(draftOrder.id)).toBe("update");
     expect(actionOf(cash.id)).toBe("locked");
     expect(actionOf(oldDinarSale.id)).toBe("locked");
@@ -261,7 +261,7 @@ describe("correcting a rate", () => {
     const result = await correctExchangeRate({ id: wrong.id, rateToBase: "7.25", note: "Typo" });
     expect(result).toMatchObject({ updated: 2, locked: 2 });
 
-    const draftAfter = await prisma.invoice.findUniqueOrThrow({ where: { id: draftUsd.id } });
+    const draftAfter = await prisma.invoice.findUniqueOrThrow({ where: { id: draftMain.id } });
     expect(draftAfter.exchangeRate.equals(dec("7.25"))).toBe(true);
     expect(draftAfter.totalBase.equals(dec("72.5"))).toBe(true);
     expect(draftAfter.rateId).toBe(result.id);
@@ -271,7 +271,7 @@ describe("correcting a rate", () => {
     expect(await prisma.accountTransaction.findUniqueOrThrow({ where: { id: cash.id } })).toEqual(cash);
     const saleAfter = await prisma.invoice.findUniqueOrThrow({ where: { id: oldDinarSale.id } });
     expect(saleAfter.usdRate?.equals(dec("72.5"))).toBe(true);
-    expect(saleAfter.totalUsd?.equals(oldDinarSale.totalUsd!)).toBe(true);
+    expect(saleAfter.totalMain?.equals(oldDinarSale.totalMain!)).toBe(true);
   });
 
   it("refuses to correct a rate twice, or to the same number", async () => {

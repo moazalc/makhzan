@@ -145,7 +145,7 @@ function toProductRaw(values: Record<string, unknown>) {
     currency: str("currency") || MEASURE_CURRENCY,
     sellPrice: str("sellPrice"),
     retailPrice: str("retailPrice"),
-    costPriceUsd: str("costPriceUsd"),
+    costPriceMain: str("costPriceMain"),
     bulkMarginPct: str("bulkMarginPct"),
     retailMarginPct: str("retailMarginPct"),
     priceLocked: bool("priceLocked", false),

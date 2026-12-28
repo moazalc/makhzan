@@ -11,7 +11,7 @@ import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { nextRef } from "@/lib/sequence";
 import { rateOn, rateRowOn, toBase, usdRateFor } from "@/lib/fx";
-import { MEASURE_CURRENCY, plusUsd, toUsd } from "@/lib/measure";
+import { MEASURE_CURRENCY, plusMain, toMain } from "@/lib/measure";
 import { contains, searchWhere } from "@/lib/search";
 import { BankError, postCreditEntry } from "./service";
 import type { PartySettlementInput } from "./schema";
@@ -100,12 +100,12 @@ export type SettlementRow = SettlementRecord & {
 async function withWorth(rows: SettlementRecord[]): Promise<SettlementRow[]> {
   const entries = await prisma.creditEntry.findMany({
     where: { sourceType: "SETTLEMENT", sourceId: { in: rows.map((r) => r.id) } },
-    select: { sourceId: true, counterpartyId: true, direction: true, currency: true, amountDeltaUsd: true },
+    select: { sourceId: true, counterpartyId: true, direction: true, currency: true, amountDeltaMain: true },
   });
   const worth = (id: string, party: string, direction: string, currency: string) =>
     entries
       .find((e) => e.sourceId === id && e.counterpartyId === party && e.direction === direction && e.currency === currency)
-      ?.amountDeltaUsd?.abs() ?? null;
+      ?.amountDeltaMain?.abs() ?? null;
   return rows.map((r) => ({
     ...r,
     fromMain: worth(r.id, r.fromPartyId, r.fromDirection, r.fromCurrency),
@@ -291,11 +291,11 @@ export async function createPartySettlement(input: PartySettlementInput) {
     // credit entry will freeze (postCreditEntry computes the identical value).
     const fromUsdRate = await usdRateFor(input.fromCurrency, fromRate, valueDate, tx);
     const toUsdRate = await usdRateFor(input.toCurrency, toRate, valueDate, tx);
-    const fromUsd = toUsd(toBase(fromDelta, fromRate), fromUsdRate);
-    const toUsdValue = toUsd(toBase(toDelta, toRate), toUsdRate);
-    const fxDifferenceUsd = plusUsd(
-      fromUsd && positionEffect(input.fromDirection, fromUsd),
-      toUsdValue && positionEffect(input.toDirection, toUsdValue),
+    const fromMain = toMain(toBase(fromDelta, fromRate), fromUsdRate);
+    const toMainValue = toMain(toBase(toDelta, toRate), toUsdRate);
+    const fxDifferenceMain = plusMain(
+      fromMain && positionEffect(input.fromDirection, fromMain),
+      toMainValue && positionEffect(input.toDirection, toMainValue),
     );
     const usdRate = (await rateRowOn(MEASURE_CURRENCY, valueDate, tx))?.rate ?? null;
 
@@ -314,7 +314,7 @@ export async function createPartySettlement(input: PartySettlementInput) {
         rate,
         fxDifferenceBase,
         usdRate,
-        fxDifferenceUsd,
+        fxDifferenceMain,
         valueDate,
         note: input.note ?? null,
         userId: user?.id ?? null,

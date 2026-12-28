@@ -21,9 +21,9 @@ export type LateProduct = {
   /** S: the product's stock today, all warehouses */
   stock: D;
   /** n: the PO line's net unit price in USD */
-  netUnitUsd: D;
+  netUnitMain: D;
   /** the product's current USD average, null when unknown */
-  costPriceUsd: D | null;
+  costPriceMain: D | null;
 };
 
 export type LateSplitLine = {
@@ -33,67 +33,67 @@ export type LateSplitLine = {
   onHandQty: D;
   /** S */
   productOnHand: D;
-  shareUsd: D;
-  stockUsd: D;
-  cogsUsd: D;
-  avgBeforeUsd: D | null;
-  avgAfterUsd: D | null;
+  shareMain: D;
+  stockMain: D;
+  cogsMain: D;
+  avgBeforeMain: D | null;
+  avgAfterMain: D | null;
 };
 
 export type LateSplit = {
   lines: LateSplitLine[];
-  remainderUsd: D;
-  transitUsd: D;
+  remainderMain: D;
+  transitMain: D;
   fullyReceived: boolean;
 };
 
 /**
- * Splits `deltaUsd` of landed cost over the received products in proportion to
+ * Splits `deltaMain` of landed cost over the received products in proportion to
  * R × n. When the order is fully received the whole delta leaves transit and
  * the remainder (free-text lines' share, rounding) is returned; otherwise only
  * the product shares leave and the remainder stays in transit.
  */
 export function splitLateLanded(a: {
-  deltaUsd: D;
-  subtotalUsd: D;
+  deltaMain: D;
+  subtotalMain: D;
   products: LateProduct[];
   fullyReceived: boolean;
 }): LateSplit {
   const lines: LateSplitLine[] = a.products.map((p) => {
-    const share = a.subtotalUsd.isZero()
+    const share = a.subtotalMain.isZero()
       ? ZERO
-      : cents(p.received.times(p.netUnitUsd).times(a.deltaUsd).div(a.subtotalUsd));
+      : cents(p.received.times(p.netUnitMain).times(a.deltaMain).div(a.subtotalMain));
     const S = p.stock;
     const onHandStock = S.lt(0) ? ZERO : S;
     const H = p.received.lt(onHandStock) ? p.received : onHandStock;
 
-    let stockUsd = ZERO;
-    let avgAfterUsd = p.costPriceUsd;
-    if (H.gt(0) && p.costPriceUsd !== null && p.received.gt(0)) {
-      stockUsd = cents(share.times(H).div(p.received));
-      if (stockUsd.isNegative()) {
-        const cap = S.times(p.costPriceUsd).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN);
-        if (stockUsd.abs().gt(cap)) stockUsd = cap.negated();
+    let stockMain = ZERO;
+    let avgAfterMain = p.costPriceMain;
+    if (H.gt(0) && p.costPriceMain !== null && p.received.gt(0)) {
+      stockMain = cents(share.times(H).div(p.received));
+      if (stockMain.isNegative()) {
+        const cap = S.times(p.costPriceMain).toDecimalPlaces(2, Prisma.Decimal.ROUND_DOWN);
+        if (stockMain.abs().gt(cap)) stockMain = cap.negated();
       }
-      avgAfterUsd = round6(p.costPriceUsd.plus(stockUsd.div(S)));
-      if (avgAfterUsd.isNegative()) avgAfterUsd = ZERO;
+      avgAfterMain = round6(p.costPriceMain.plus(stockMain.div(S)));
+      if (avgAfterMain.isNegative()) avgAfterMain = ZERO;
     }
     return {
       productId: p.productId,
       receivedQty: p.received,
       onHandQty: H,
       productOnHand: S,
-      shareUsd: share,
-      stockUsd,
-      cogsUsd: share.minus(stockUsd),
-      avgBeforeUsd: p.costPriceUsd,
-      avgAfterUsd,
+      shareMain: share,
+      stockMain,
+      cogsMain: share.minus(stockMain),
+      avgBeforeMain: p.costPriceMain,
+      avgAfterMain,
     };
   });
 
-  const shares = lines.reduce((s, l) => s.plus(l.shareUsd), ZERO);
+  const shares = lines.reduce((s, l) => s.plus(l.shareMain), ZERO);
   if (a.fullyReceived) {
-    return { lines, remainderUsd: a.deltaUsd.minus(shares), transitUsd: a.deltaUsd, fullyReceived: true };
+    return { lines, remainderMain: a.deltaMain.minus(shares), transitMain: a.deltaMain, fullyReceived: true };
   }
-  return { lines, remainderUsd: ZERO, transitUsd: shares, fullyReceived: false };
+  return { lines, remainderMain: ZERO, transitMain: shares, fullyReceived: false };
 }

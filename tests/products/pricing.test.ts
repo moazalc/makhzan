@@ -76,14 +76,14 @@ describe("marginFromPrice", () => {
 
 describe("isRepriceable", () => {
   it("needs a USD cost", () => {
-    expect(isRepriceable({ costPriceUsd: null })).toBe(false);
-    expect(isRepriceable({ costPriceUsd: d(0) })).toBe(false);
+    expect(isRepriceable({ costPriceMain: null })).toBe(false);
+    expect(isRepriceable({ costPriceMain: d(0) })).toBe(false);
   });
 
   it("allows any product with a USD cost, whatever it is listed in today", () => {
     // Applying a price switches the product to USD, so an LYD-listed part is
     // repriced rather than skipped.
-    expect(isRepriceable({ costPriceUsd: d(10) })).toBe(true);
+    expect(isRepriceable({ costPriceMain: d(10) })).toBe(true);
   });
 });
 

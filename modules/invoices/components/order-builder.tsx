@@ -411,7 +411,7 @@ export function OrderBuilder({
   const grandTotal = lines.reduce((s, l) => s + lineTotal(l, docDiscount), 0);
   const profit = orderProfit(lines, docDiscount, (i) => {
     const p = known.get(lines[i].productId);
-    return p ? mainCostIn(p.costPriceUsd, perMainOf(currency)) : null;
+    return p ? mainCostIn(p.costPriceMain, perMainOf(currency)) : null;
   });
   const canSubmit = Boolean(customerId && lines.length > 0);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));

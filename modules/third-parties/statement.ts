@@ -8,7 +8,7 @@ import {
 } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
-import { getMainCurrency, perUsdRateOn, money } from "@/lib/fx";
+import { getMainCurrency, perMainRateOn, money } from "@/lib/fx";
 import { getSettings } from "@/modules/settings/service";
 import { countAttachmentsAcross } from "@/modules/attachments/rollup";
 import { netByCurrency } from "./net";
@@ -539,7 +539,7 @@ export async function getPartyStatement(
       credit,
       balance: ZERO,
       perMain: entry.usdRate?.dividedBy(entry.exchangeRate).toDecimalPlaces(6) ?? null,
-      amountMain: entry.amountDeltaUsd?.abs() ?? null,
+      amountMain: entry.amountDeltaMain?.abs() ?? null,
       settledVia: cash
         ? {
             ref: cash.ref,
@@ -782,7 +782,7 @@ async function buildSummary(
   const missing = new Set<Currency>();
 
   const position = async (block: SummaryInput): Promise<StatementPosition> => {
-    const rate = await perUsdRateOn(block.currency, asOf);
+    const rate = await perMainRateOn(block.currency, asOf);
     if (!rate) missing.add(block.currency);
     return {
       currency: block.currency,

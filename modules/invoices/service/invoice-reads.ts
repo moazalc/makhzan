@@ -1,7 +1,7 @@
 import "server-only";
 import { Prisma, type Currency, type RateType } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { landedRateUsd } from "@/lib/cost-usd";
+import { landedRateMain } from "@/lib/cost-usd";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
@@ -199,7 +199,7 @@ async function invoiceListTotals(where: Prisma.InvoiceWhereInput) {
       currency: true,
       status: true,
       total: true,
-      totalUsd: true,
+      totalMain: true,
       paidAmount: true,
       lateDiscount: true,
       creditNotes: { select: { status: true, total: true, refundedAmount: true } },
@@ -211,7 +211,7 @@ async function invoiceListTotals(where: Prisma.InvoiceWhereInput) {
   for (const row of rows) {
     const sums = byCurrency.get(row.currency) ?? { total: ZERO, totalMain: ZERO, remaining: ZERO };
     sums.total = sums.total.plus(row.total);
-    sums.totalMain = row.totalUsd && sums.totalMain ? sums.totalMain.plus(row.totalUsd) : null;
+    sums.totalMain = row.totalMain && sums.totalMain ? sums.totalMain.plus(row.totalMain) : null;
     if (row.status !== "DRAFT") sums.remaining = sums.remaining.plus(invoiceRemaining(row));
     byCurrency.set(row.currency, sums);
   }
@@ -292,9 +292,9 @@ const productInvoiceLineInclude = {
       exchangeRate: true,
       usdRate: true,
       total: true,
-      totalUsd: true,
+      totalMain: true,
       // The landed-cost multiplier's denominator — see landedRatesFor below.
-      subtotalUsd: true,
+      subtotalMain: true,
       customer: { select: { id: true, name: true } },
     },
   },
@@ -435,7 +435,7 @@ export type LastProductPurchase = Awaited<ReturnType<typeof getLastProductPurcha
 /**
  * The landed-cost multiplier for a PAGE of invoices, in one query.
  *
- * Same arithmetic as the receipt's (`landedRateUsd`) — (net + landed) / net, in
+ * Same arithmetic as the receipt's (`landedRateMain`) — (net + landed) / net, in
  * dollars, so the result is dimensionless and can multiply a cost in any currency — but
  * batched, because a product's history is a page of documents rather than one.
  * An invoice with no costs entered (and every SALE invoice, which cannot carry
@@ -443,24 +443,24 @@ export type LastProductPurchase = Awaited<ReturnType<typeof getLastProductPurcha
  * uplift, and the plain and landed columns agree.
  */
 export async function landedRatesFor(
-  invoices: { id: string; subtotalUsd: Prisma.Decimal | null }[],
+  invoices: { id: string; subtotalMain: Prisma.Decimal | null }[],
 ): Promise<Map<string, Prisma.Decimal>> {
   const ids = [...new Set(invoices.map((i) => i.id))];
   if (!ids.length) return new Map();
 
   const docs = await prisma.landedCost.findMany({
     where: { invoiceId: { in: ids } },
-    select: { invoiceId: true, lines: { select: { amountUsd: true } } },
+    select: { invoiceId: true, lines: { select: { amountMain: true } } },
   });
   const linesOf = new Map<string, (Prisma.Decimal | null)[]>();
   for (const doc of docs) {
-    linesOf.set(doc.invoiceId, [...(linesOf.get(doc.invoiceId) ?? []), ...doc.lines.map((l) => l.amountUsd)]);
+    linesOf.set(doc.invoiceId, [...(linesOf.get(doc.invoiceId) ?? []), ...doc.lines.map((l) => l.amountMain)]);
   }
 
-  const netOf = new Map(invoices.map((i) => [i.id, i.subtotalUsd]));
+  const netOf = new Map(invoices.map((i) => [i.id, i.subtotalMain]));
   const rates = new Map<string, Prisma.Decimal>();
   for (const [invoiceId, lines] of linesOf) {
-    const rate = landedRateUsd(netOf.get(invoiceId) ?? null, lines);
+    const rate = landedRateMain(netOf.get(invoiceId) ?? null, lines);
     if (rate && !rate.equals(1)) rates.set(invoiceId, rate);
   }
   return rates;

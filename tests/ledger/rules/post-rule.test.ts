@@ -30,7 +30,7 @@ describe("postRule", () => {
     expect(row.sourceType).toBe("TEST");
     const cash = row.lines.find((l) => l.bankAccountId === bank.id)!;
     expect(cash.accountId).toBe(await cashAccountId(prisma, bank.id));
-    expect(cash.debitUsd.toFixed(2)).toBe("100.00");
+    expect(cash.debitMain.toFixed(2)).toBe("100.00");
     const sales = row.lines.find((l) => l.bankAccountId === null)!;
     expect(sales.accountId).toBe(await systemAccountId(prisma, "sales"));
   });
@@ -58,10 +58,10 @@ describe("postRule", () => {
     expectBalanced(entry);
     const posted = await prisma.$transaction((tx) => postRule(tx, entry));
     const lines = await prisma.journalLine.findMany({ where: { entryId: posted.id } });
-    const expense = lines.find((l) => l.debitUsd.gt(0))!;
+    const expense = lines.find((l) => l.debitMain.gt(0))!;
     expect(expense.accountId).toBe(await expenseAccountId(prisma, category.id));
     expect(expense.employeeId).toBeNull();
-    expect(lines.find((l) => l.creditUsd.gt(0))!.employeeId).toBe(employee.id);
+    expect(lines.find((l) => l.creditMain.gt(0))!.employeeId).toBe(employee.id);
   });
 
   it("the 2c accounts exist", async () => {

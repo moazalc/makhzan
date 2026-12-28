@@ -17,7 +17,7 @@ function dateCell(d: Date, ctx: DateContext) {
 
 /** What a leg was worth when it moved, from the ledger row it wrote. */
 const legWorth = (row: TransferRow, type: "TRANSFER_OUT" | "TRANSFER_IN") =>
-  row.transactions.find((t) => t.type === type)?.amountDeltaUsd?.abs() ?? null;
+  row.transactions.find((t) => t.type === type)?.amountDeltaMain?.abs() ?? null;
 
 export const transferColumns: Column<TransferRow>[] = [
   {

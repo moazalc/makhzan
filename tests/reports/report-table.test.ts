@@ -63,11 +63,11 @@ describe("the report table", () => {
     marginBase: cogs === null ? null : String(Number(revenue) - Number(cogs)),
     marginPct: null,
     costedRevenueBase: cogs === null ? "0" : revenue,
-    revenueUsd: revenue,
-    cogsUsd: cogs,
-    marginUsd: cogs === null ? null : String(Number(revenue) - Number(cogs)),
-    marginPctUsd: null,
-    costedRevenueUsd: cogs === null ? "0" : revenue,
+    revenueMain: revenue,
+    cogsMain: cogs,
+    marginMain: cogs === null ? null : String(Number(revenue) - Number(cogs)),
+    marginPctMain: null,
+    costedRevenueMain: cogs === null ? "0" : revenue,
     quantity: "1",
     documents: 1,
     uncostedLines: cogs === null ? 1 : 0,
@@ -110,9 +110,9 @@ describe("the report table", () => {
     expect(t.costedRevenueBase).toBe("950");
     expect(t.marginBase).toBe("840");
     expect(t.marginPct).toBe("88.42");
-    expect(t.revenueUsd).toBe("1950");
-    expect(t.marginUsd).toBe("840");
-    expect(t.marginPctUsd).toBe("88.42");
+    expect(t.revenueMain).toBe("1950");
+    expect(t.marginMain).toBe("840");
+    expect(t.marginPctMain).toBe("88.42");
     expect(summarizeSalesMargin([])).toBeNull();
   });
 });

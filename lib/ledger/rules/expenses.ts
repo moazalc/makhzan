@@ -1,5 +1,5 @@
 import type { Currency, Prisma } from "@/lib/generated/prisma/client";
-import { clearedUsd, credit, currencyPerUsd, debit, requireUsd, usdHeld } from "./lines";
+import { clearedMain, credit, currencyPerMain, debit, requireMain, usdHeld } from "./lines";
 import { RuleError, type RuleEntry } from "./types";
 
 export type ExpenseFacts = {
@@ -17,14 +17,14 @@ export type ExpenseFacts = {
   exchangeRate: Prisma.Decimal;
   /** Expense.usdRate */
   usdRate: Prisma.Decimal | null;
-  /** Expense.amountUsd */
-  amountUsd: Prisma.Decimal | null;
+  /** Expense.amountMain */
+  amountMain: Prisma.Decimal | null;
 };
 
 /** An expense counts when it is recorded, paid or not. Dr its category, Cr expensesToPay. */
 export function recordExpense(f: ExpenseFacts): RuleEntry {
-  const usd = requireUsd(f.amountUsd, "Expense.amountUsd");
-  const held = { amount: f.amount, currency: f.currency, rate: currencyPerUsd(f.currency, f.exchangeRate, f.usdRate) };
+  const usd = requireMain(f.amountMain, "Expense.amountMain");
+  const held = { amount: f.amount, currency: f.currency, rate: currencyPerMain(f.currency, f.exchangeRate, f.usdRate) };
   return {
     date: f.date,
     sourceType: "EXPENSE",
@@ -57,8 +57,8 @@ export type ExpensePaymentFacts = {
   cashExchangeRate: Prisma.Decimal;
   /** AccountTransaction.usdRate */
   cashUsdRate: Prisma.Decimal | null;
-  /** AccountTransaction.amountDeltaUsd */
-  cashUsd: Prisma.Decimal | null;
+  /** AccountTransaction.amountDeltaMain */
+  cashMain: Prisma.Decimal | null;
 };
 
 /**
@@ -68,30 +68,30 @@ export type ExpensePaymentFacts = {
  */
 export function payExpense(f: ExpensePaymentFacts): RuleEntry {
   const x = f.expense;
-  const bookedUsd = requireUsd(x.amountUsd, "Expense.amountUsd");
-  const settled = requireUsd(f.settledAmount, "AccountTransaction.settledAmount");
-  const cashUsd = requireUsd(f.cashUsd, "AccountTransaction.amountDeltaUsd").abs();
+  const bookedMain = requireMain(x.amountMain, "Expense.amountMain");
+  const settled = requireMain(f.settledAmount, "AccountTransaction.settledAmount");
+  const cashMain = requireMain(f.cashMain, "AccountTransaction.amountDeltaMain").abs();
   if (!f.cashAmount.lt(0)) throw new RuleError("INVALID_FACTS", "an expense payment must take money out");
 
-  const owedUsd = clearedUsd(bookedUsd, x.amount, f.settledBefore, settled);
-  const gap = owedUsd.minus(cashUsd);
+  const owedMain = clearedMain(bookedMain, x.amount, f.settledBefore, settled);
+  const gap = owedMain.minus(cashMain);
   return {
     date: f.date,
     sourceType: "EXPENSE_PAYMENT",
     sourceId: f.cashTxnId,
     lines: [
-      ...debit({ system: "expensesToPay" }, owedUsd, {
+      ...debit({ system: "expensesToPay" }, owedMain, {
         amount: settled,
         currency: x.currency,
-        rate: currencyPerUsd(x.currency, x.exchangeRate, x.usdRate),
+        rate: currencyPerMain(x.currency, x.exchangeRate, x.usdRate),
       }),
       ...credit(
         { cash: f.bankAccountId },
-        cashUsd,
+        cashMain,
         {
           amount: f.cashAmount,
           currency: f.accountCurrency,
-          rate: currencyPerUsd(f.accountCurrency, f.cashExchangeRate, f.cashUsdRate),
+          rate: currencyPerMain(f.accountCurrency, f.cashExchangeRate, f.cashUsdRate),
         },
         { bankAccountId: f.bankAccountId },
       ),

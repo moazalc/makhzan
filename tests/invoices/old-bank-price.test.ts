@@ -29,7 +29,7 @@ async function oldTransferSale() {
   await prisma.invoiceLine.updateMany({ where: { invoiceId: invoice.id }, data: { bankPriced: true } });
   await prisma.invoice.update({
     where: { id: invoice.id },
-    data: { priceRateType: "BANK", priceRate: dec("7.5"), bankRateDiffUsd: dec("7.14") },
+    data: { priceRateType: "BANK", priceRate: dec("7.5"), bankRateDiffMain: dec("7.14") },
   });
   return { setup, invoice };
 }
@@ -40,9 +40,9 @@ describe("an old bank-priced sale", () => {
   it("still passes the nightly check, and one that drifted does not", async () => {
     const { invoice } = await oldTransferSale();
     expect(await measure()).toEqual([]);
-    await prisma.invoice.update({ where: { id: invoice.id }, data: { bankRateDiffUsd: dec("7.15") } });
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { bankRateDiffMain: dec("7.15") } });
     expect(await measure()).toEqual([
-      expect.objectContaining({ id: invoice.id, column: "bankRateDiffUsd", expected: "7.14" }),
+      expect.objectContaining({ id: invoice.id, column: "bankRateDiffMain", expected: "7.14" }),
     ]);
   });
 
@@ -56,7 +56,7 @@ describe("an old bank-priced sale", () => {
       refundAccountId: setup.accountId,
       refundAmount: "750",
     });
-    expect(note.bankRateDiffUsd?.toFixed(2)).toBe("7.14");
+    expect(note.bankRateDiffMain?.toFixed(2)).toBe("7.14");
     expect(await measure()).toEqual([]);
   });
 });

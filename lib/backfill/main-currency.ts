@@ -5,8 +5,8 @@ import { CHECKS } from "@/lib/reconcile/checks";
 import { JOURNAL_CHECKS } from "@/lib/reconcile/journal";
 import { runChecks } from "@/lib/reconcile/run";
 import type { CheckResult } from "@/lib/reconcile/types";
-import { fillCostUsd } from "./cost-usd";
-import { fillUsd } from "./usd";
+import { fillCostMain } from "./cost-usd";
+import { fillMain } from "./usd";
 
 // ---------------------------------------------------------------------------
 // Moving an existing client onto the main currency (main currency design,
@@ -58,9 +58,9 @@ async function figures(tx: Tx): Promise<Map<string, string>> {
     SELECT 'account ' || "ref" AS "what", "balance"::text AS "value" FROM "BankAccount"
     UNION ALL SELECT 'stock ' || "productId" || ' ' || "warehouseId", "quantity"::text FROM "StockLevel"
     UNION ALL SELECT 'debt ' || "counterpartyId" || ' ' || "currency" || ' ' || "direction", "balance"::text FROM "CreditBalance"
-    UNION ALL SELECT 'invoice ' || "id", "totalUsd"::text FROM "Invoice" WHERE "totalUsd" IS NOT NULL
-    UNION ALL SELECT 'cost of ' || "id", "unitCostUsd"::text FROM "StockMovement" WHERE "unitCostUsd" IS NOT NULL
-    UNION ALL SELECT 'part cost ' || "id", "costPriceUsd"::text FROM "Product" WHERE "costPriceUsd" IS NOT NULL`;
+    UNION ALL SELECT 'invoice ' || "id", "totalMain"::text FROM "Invoice" WHERE "totalMain" IS NOT NULL
+    UNION ALL SELECT 'cost of ' || "id", "unitCostMain"::text FROM "StockMovement" WHERE "unitCostMain" IS NOT NULL
+    UNION ALL SELECT 'part cost ' || "id", "costPriceMain"::text FROM "Product" WHERE "costPriceMain" IS NOT NULL`;
   return new Map(rows.map((r) => [r.what, r.value]));
 }
 
@@ -75,8 +75,8 @@ export async function moveToMainCurrency(
         const settings = await tx.appSettings.findUnique({ where: { id: "app" }, select: { journalMode: true } });
         const journal = !!settings && settings.journalMode !== "OFF";
 
-        const { tables } = await fillUsd(tx, { firstRate: true });
-        const costs = await fillCostUsd(tx);
+        const { tables } = await fillMain(tx, { firstRate: true });
+        const costs = await fillCostMain(tx);
         const worth = await settleBookWorth(tx, { journal, userId: opts.userId });
 
         const other = { not: MEASURE_CURRENCY };

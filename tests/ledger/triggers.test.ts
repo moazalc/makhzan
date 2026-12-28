@@ -43,8 +43,8 @@ const create = (
       lines: {
         create: lines.map((l) => ({
           accountId: l.account === "A" ? A : B,
-          debitUsd: l.debit ?? "0",
-          creditUsd: l.credit ?? "0",
+          debitMain: l.debit ?? "0",
+          creditMain: l.credit ?? "0",
           amount: l.debit ?? l.credit ?? "0",
           currency: "USD" as const,
           rate: "1",
@@ -95,14 +95,14 @@ describe("journal database rules", () => {
               create: [
                 {
                   accountId: A,
-                  debitUsd: "10.00",
+                  debitMain: "10.00",
                   amount: "10.00",
                   currency: "USD",
                   rate: "1",
                 },
                 {
                   accountId: B,
-                  creditUsd: "9.00",
+                  creditMain: "9.00",
                   amount: "9.00",
                   currency: "USD",
                   rate: "1",
@@ -264,7 +264,7 @@ describe("journal database rules", () => {
     const e = await posted();
     await expect(
       prisma.$transaction(async (tx) => {
-        for (const side of [{ debitUsd: "5.00", accountId: A }, { creditUsd: "5.00", accountId: B }]) {
+        for (const side of [{ debitMain: "5.00", accountId: A }, { creditMain: "5.00", accountId: B }]) {
           await tx.journalLine.create({
             data: { entryId: e.id, amount: "5.00", currency: "USD", rate: "1", ...side },
           });
@@ -286,8 +286,8 @@ describe("journal database rules", () => {
             lineCount: 3,
             lines: {
               create: [
-                { accountId: A, debitUsd: "10.00", amount: "10.00", currency: "USD", rate: "1" },
-                { accountId: B, creditUsd: "10.00", amount: "10.00", currency: "USD", rate: "1" },
+                { accountId: A, debitMain: "10.00", amount: "10.00", currency: "USD", rate: "1" },
+                { accountId: B, creditMain: "10.00", amount: "10.00", currency: "USD", rate: "1" },
               ],
             },
           },
@@ -310,8 +310,8 @@ describe("journal database rules", () => {
           lineCount: 2,
           lines: {
             create: [
-              { accountId: A, debitUsd: "10.00", amount: "10.00", currency: "USD", rate: "1" },
-              { accountId: B, creditUsd: "9.00", amount: "9.00", currency: "USD", rate: "1" },
+              { accountId: A, debitMain: "10.00", amount: "10.00", currency: "USD", rate: "1" },
+              { accountId: B, creditMain: "9.00", amount: "9.00", currency: "USD", rate: "1" },
             ],
           },
         },

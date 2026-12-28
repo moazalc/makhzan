@@ -55,7 +55,7 @@ export default async function AccountLedgerPage({
       />
       <JournalModeNote text={t.modeOff} />
       <SummaryStrip>
-        <SummaryItem label={t.accounts.balance} value={balance(acc.balanceUsd, locale)} />
+        <SummaryItem label={t.accounts.balance} value={balance(acc.balanceMain, locale)} />
         {acc.held && acc.currency && <SummaryItem label={t.accounts.held} value={balance(acc.held, locale, acc.currency)} />}
       </SummaryStrip>
       <MonthRange from={range.from} to={range.to} labels={t.range} />

@@ -30,22 +30,22 @@ export type LandedCostAdjustmentLineAvgAggregateOutputType = {
   receivedQty: runtime.Decimal | null
   onHandQty: runtime.Decimal | null
   productOnHand: runtime.Decimal | null
-  shareUsd: runtime.Decimal | null
-  stockUsd: runtime.Decimal | null
-  cogsUsd: runtime.Decimal | null
-  avgBeforeUsd: runtime.Decimal | null
-  avgAfterUsd: runtime.Decimal | null
+  shareMain: runtime.Decimal | null
+  stockMain: runtime.Decimal | null
+  cogsMain: runtime.Decimal | null
+  avgBeforeMain: runtime.Decimal | null
+  avgAfterMain: runtime.Decimal | null
 }
 
 export type LandedCostAdjustmentLineSumAggregateOutputType = {
   receivedQty: runtime.Decimal | null
   onHandQty: runtime.Decimal | null
   productOnHand: runtime.Decimal | null
-  shareUsd: runtime.Decimal | null
-  stockUsd: runtime.Decimal | null
-  cogsUsd: runtime.Decimal | null
-  avgBeforeUsd: runtime.Decimal | null
-  avgAfterUsd: runtime.Decimal | null
+  shareMain: runtime.Decimal | null
+  stockMain: runtime.Decimal | null
+  cogsMain: runtime.Decimal | null
+  avgBeforeMain: runtime.Decimal | null
+  avgAfterMain: runtime.Decimal | null
 }
 
 export type LandedCostAdjustmentLineMinAggregateOutputType = {
@@ -55,11 +55,11 @@ export type LandedCostAdjustmentLineMinAggregateOutputType = {
   receivedQty: runtime.Decimal | null
   onHandQty: runtime.Decimal | null
   productOnHand: runtime.Decimal | null
-  shareUsd: runtime.Decimal | null
-  stockUsd: runtime.Decimal | null
-  cogsUsd: runtime.Decimal | null
-  avgBeforeUsd: runtime.Decimal | null
-  avgAfterUsd: runtime.Decimal | null
+  shareMain: runtime.Decimal | null
+  stockMain: runtime.Decimal | null
+  cogsMain: runtime.Decimal | null
+  avgBeforeMain: runtime.Decimal | null
+  avgAfterMain: runtime.Decimal | null
 }
 
 export type LandedCostAdjustmentLineMaxAggregateOutputType = {
@@ -69,11 +69,11 @@ export type LandedCostAdjustmentLineMaxAggregateOutputType = {
   receivedQty: runtime.Decimal | null
   onHandQty: runtime.Decimal | null
   productOnHand: runtime.Decimal | null
-  shareUsd: runtime.Decimal | null
-  stockUsd: runtime.Decimal | null
-  cogsUsd: runtime.Decimal | null
-  avgBeforeUsd: runtime.Decimal | null
-  avgAfterUsd: runtime.Decimal | null
+  shareMain: runtime.Decimal | null
+  stockMain: runtime.Decimal | null
+  cogsMain: runtime.Decimal | null
+  avgBeforeMain: runtime.Decimal | null
+  avgAfterMain: runtime.Decimal | null
 }
 
 export type LandedCostAdjustmentLineCountAggregateOutputType = {
@@ -83,11 +83,11 @@ export type LandedCostAdjustmentLineCountAggregateOutputType = {
   receivedQty: number
   onHandQty: number
   productOnHand: number
-  shareUsd: number
-  stockUsd: number
-  cogsUsd: number
-  avgBeforeUsd: number
-  avgAfterUsd: number
+  shareMain: number
+  stockMain: number
+  cogsMain: number
+  avgBeforeMain: number
+  avgAfterMain: number
   _all: number
 }
 
@@ -96,22 +96,22 @@ export type LandedCostAdjustmentLineAvgAggregateInputType = {
   receivedQty?: true
   onHandQty?: true
   productOnHand?: true
-  shareUsd?: true
-  stockUsd?: true
-  cogsUsd?: true
-  avgBeforeUsd?: true
-  avgAfterUsd?: true
+  shareMain?: true
+  stockMain?: true
+  cogsMain?: true
+  avgBeforeMain?: true
+  avgAfterMain?: true
 }
 
 export type LandedCostAdjustmentLineSumAggregateInputType = {
   receivedQty?: true
   onHandQty?: true
   productOnHand?: true
-  shareUsd?: true
-  stockUsd?: true
-  cogsUsd?: true
-  avgBeforeUsd?: true
-  avgAfterUsd?: true
+  shareMain?: true
+  stockMain?: true
+  cogsMain?: true
+  avgBeforeMain?: true
+  avgAfterMain?: true
 }
 
 export type LandedCostAdjustmentLineMinAggregateInputType = {
@@ -121,11 +121,11 @@ export type LandedCostAdjustmentLineMinAggregateInputType = {
   receivedQty?: true
   onHandQty?: true
   productOnHand?: true
-  shareUsd?: true
-  stockUsd?: true
-  cogsUsd?: true
-  avgBeforeUsd?: true
-  avgAfterUsd?: true
+  shareMain?: true
+  stockMain?: true
+  cogsMain?: true
+  avgBeforeMain?: true
+  avgAfterMain?: true
 }
 
 export type LandedCostAdjustmentLineMaxAggregateInputType = {
@@ -135,11 +135,11 @@ export type LandedCostAdjustmentLineMaxAggregateInputType = {
   receivedQty?: true
   onHandQty?: true
   productOnHand?: true
-  shareUsd?: true
-  stockUsd?: true
-  cogsUsd?: true
-  avgBeforeUsd?: true
-  avgAfterUsd?: true
+  shareMain?: true
+  stockMain?: true
+  cogsMain?: true
+  avgBeforeMain?: true
+  avgAfterMain?: true
 }
 
 export type LandedCostAdjustmentLineCountAggregateInputType = {
@@ -149,11 +149,11 @@ export type LandedCostAdjustmentLineCountAggregateInputType = {
   receivedQty?: true
   onHandQty?: true
   productOnHand?: true
-  shareUsd?: true
-  stockUsd?: true
-  cogsUsd?: true
-  avgBeforeUsd?: true
-  avgAfterUsd?: true
+  shareMain?: true
+  stockMain?: true
+  cogsMain?: true
+  avgBeforeMain?: true
+  avgAfterMain?: true
   _all?: true
 }
 
@@ -250,11 +250,11 @@ export type LandedCostAdjustmentLineGroupByOutputType = {
   receivedQty: runtime.Decimal
   onHandQty: runtime.Decimal
   productOnHand: runtime.Decimal
-  shareUsd: runtime.Decimal
-  stockUsd: runtime.Decimal
-  cogsUsd: runtime.Decimal
-  avgBeforeUsd: runtime.Decimal | null
-  avgAfterUsd: runtime.Decimal | null
+  shareMain: runtime.Decimal
+  stockMain: runtime.Decimal
+  cogsMain: runtime.Decimal
+  avgBeforeMain: runtime.Decimal | null
+  avgAfterMain: runtime.Decimal | null
   _count: LandedCostAdjustmentLineCountAggregateOutputType | null
   _avg: LandedCostAdjustmentLineAvgAggregateOutputType | null
   _sum: LandedCostAdjustmentLineSumAggregateOutputType | null
@@ -287,11 +287,11 @@ export type LandedCostAdjustmentLineWhereInput = {
   receivedQty?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: Prisma.DecimalNullableFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: Prisma.DecimalNullableFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: Prisma.DecimalNullableFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: Prisma.DecimalNullableFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   adjustment?: Prisma.XOR<Prisma.LandedCostAdjustmentScalarRelationFilter, Prisma.LandedCostAdjustmentWhereInput>
   product?: Prisma.XOR<Prisma.ProductScalarRelationFilter, Prisma.ProductWhereInput>
 }
@@ -303,11 +303,11 @@ export type LandedCostAdjustmentLineOrderByWithRelationInput = {
   receivedQty?: Prisma.SortOrder
   onHandQty?: Prisma.SortOrder
   productOnHand?: Prisma.SortOrder
-  shareUsd?: Prisma.SortOrder
-  stockUsd?: Prisma.SortOrder
-  cogsUsd?: Prisma.SortOrder
-  avgBeforeUsd?: Prisma.SortOrderInput | Prisma.SortOrder
-  avgAfterUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  shareMain?: Prisma.SortOrder
+  stockMain?: Prisma.SortOrder
+  cogsMain?: Prisma.SortOrder
+  avgBeforeMain?: Prisma.SortOrderInput | Prisma.SortOrder
+  avgAfterMain?: Prisma.SortOrderInput | Prisma.SortOrder
   adjustment?: Prisma.LandedCostAdjustmentOrderByWithRelationInput
   product?: Prisma.ProductOrderByWithRelationInput
 }
@@ -322,11 +322,11 @@ export type LandedCostAdjustmentLineWhereUniqueInput = Prisma.AtLeast<{
   receivedQty?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: Prisma.DecimalNullableFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: Prisma.DecimalNullableFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: Prisma.DecimalNullableFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: Prisma.DecimalNullableFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   adjustment?: Prisma.XOR<Prisma.LandedCostAdjustmentScalarRelationFilter, Prisma.LandedCostAdjustmentWhereInput>
   product?: Prisma.XOR<Prisma.ProductScalarRelationFilter, Prisma.ProductWhereInput>
 }, "id">
@@ -338,11 +338,11 @@ export type LandedCostAdjustmentLineOrderByWithAggregationInput = {
   receivedQty?: Prisma.SortOrder
   onHandQty?: Prisma.SortOrder
   productOnHand?: Prisma.SortOrder
-  shareUsd?: Prisma.SortOrder
-  stockUsd?: Prisma.SortOrder
-  cogsUsd?: Prisma.SortOrder
-  avgBeforeUsd?: Prisma.SortOrderInput | Prisma.SortOrder
-  avgAfterUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  shareMain?: Prisma.SortOrder
+  stockMain?: Prisma.SortOrder
+  cogsMain?: Prisma.SortOrder
+  avgBeforeMain?: Prisma.SortOrderInput | Prisma.SortOrder
+  avgAfterMain?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.LandedCostAdjustmentLineCountOrderByAggregateInput
   _avg?: Prisma.LandedCostAdjustmentLineAvgOrderByAggregateInput
   _max?: Prisma.LandedCostAdjustmentLineMaxOrderByAggregateInput
@@ -360,11 +360,11 @@ export type LandedCostAdjustmentLineScalarWhereWithAggregatesInput = {
   receivedQty?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: Prisma.DecimalNullableWithAggregatesFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: Prisma.DecimalNullableWithAggregatesFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: Prisma.DecimalNullableWithAggregatesFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: Prisma.DecimalNullableWithAggregatesFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type LandedCostAdjustmentLineCreateInput = {
@@ -372,11 +372,11 @@ export type LandedCostAdjustmentLineCreateInput = {
   receivedQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand: runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   adjustment: Prisma.LandedCostAdjustmentCreateNestedOneWithoutLinesInput
   product: Prisma.ProductCreateNestedOneWithoutLandedCostAdjustmentLinesInput
 }
@@ -388,11 +388,11 @@ export type LandedCostAdjustmentLineUncheckedCreateInput = {
   receivedQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand: runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type LandedCostAdjustmentLineUpdateInput = {
@@ -400,11 +400,11 @@ export type LandedCostAdjustmentLineUpdateInput = {
   receivedQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   adjustment?: Prisma.LandedCostAdjustmentUpdateOneRequiredWithoutLinesNestedInput
   product?: Prisma.ProductUpdateOneRequiredWithoutLandedCostAdjustmentLinesNestedInput
 }
@@ -416,11 +416,11 @@ export type LandedCostAdjustmentLineUncheckedUpdateInput = {
   receivedQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type LandedCostAdjustmentLineCreateManyInput = {
@@ -430,11 +430,11 @@ export type LandedCostAdjustmentLineCreateManyInput = {
   receivedQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand: runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type LandedCostAdjustmentLineUpdateManyMutationInput = {
@@ -442,11 +442,11 @@ export type LandedCostAdjustmentLineUpdateManyMutationInput = {
   receivedQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type LandedCostAdjustmentLineUncheckedUpdateManyInput = {
@@ -456,11 +456,11 @@ export type LandedCostAdjustmentLineUncheckedUpdateManyInput = {
   receivedQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type LandedCostAdjustmentLineListRelationFilter = {
@@ -480,22 +480,22 @@ export type LandedCostAdjustmentLineCountOrderByAggregateInput = {
   receivedQty?: Prisma.SortOrder
   onHandQty?: Prisma.SortOrder
   productOnHand?: Prisma.SortOrder
-  shareUsd?: Prisma.SortOrder
-  stockUsd?: Prisma.SortOrder
-  cogsUsd?: Prisma.SortOrder
-  avgBeforeUsd?: Prisma.SortOrder
-  avgAfterUsd?: Prisma.SortOrder
+  shareMain?: Prisma.SortOrder
+  stockMain?: Prisma.SortOrder
+  cogsMain?: Prisma.SortOrder
+  avgBeforeMain?: Prisma.SortOrder
+  avgAfterMain?: Prisma.SortOrder
 }
 
 export type LandedCostAdjustmentLineAvgOrderByAggregateInput = {
   receivedQty?: Prisma.SortOrder
   onHandQty?: Prisma.SortOrder
   productOnHand?: Prisma.SortOrder
-  shareUsd?: Prisma.SortOrder
-  stockUsd?: Prisma.SortOrder
-  cogsUsd?: Prisma.SortOrder
-  avgBeforeUsd?: Prisma.SortOrder
-  avgAfterUsd?: Prisma.SortOrder
+  shareMain?: Prisma.SortOrder
+  stockMain?: Prisma.SortOrder
+  cogsMain?: Prisma.SortOrder
+  avgBeforeMain?: Prisma.SortOrder
+  avgAfterMain?: Prisma.SortOrder
 }
 
 export type LandedCostAdjustmentLineMaxOrderByAggregateInput = {
@@ -505,11 +505,11 @@ export type LandedCostAdjustmentLineMaxOrderByAggregateInput = {
   receivedQty?: Prisma.SortOrder
   onHandQty?: Prisma.SortOrder
   productOnHand?: Prisma.SortOrder
-  shareUsd?: Prisma.SortOrder
-  stockUsd?: Prisma.SortOrder
-  cogsUsd?: Prisma.SortOrder
-  avgBeforeUsd?: Prisma.SortOrder
-  avgAfterUsd?: Prisma.SortOrder
+  shareMain?: Prisma.SortOrder
+  stockMain?: Prisma.SortOrder
+  cogsMain?: Prisma.SortOrder
+  avgBeforeMain?: Prisma.SortOrder
+  avgAfterMain?: Prisma.SortOrder
 }
 
 export type LandedCostAdjustmentLineMinOrderByAggregateInput = {
@@ -519,22 +519,22 @@ export type LandedCostAdjustmentLineMinOrderByAggregateInput = {
   receivedQty?: Prisma.SortOrder
   onHandQty?: Prisma.SortOrder
   productOnHand?: Prisma.SortOrder
-  shareUsd?: Prisma.SortOrder
-  stockUsd?: Prisma.SortOrder
-  cogsUsd?: Prisma.SortOrder
-  avgBeforeUsd?: Prisma.SortOrder
-  avgAfterUsd?: Prisma.SortOrder
+  shareMain?: Prisma.SortOrder
+  stockMain?: Prisma.SortOrder
+  cogsMain?: Prisma.SortOrder
+  avgBeforeMain?: Prisma.SortOrder
+  avgAfterMain?: Prisma.SortOrder
 }
 
 export type LandedCostAdjustmentLineSumOrderByAggregateInput = {
   receivedQty?: Prisma.SortOrder
   onHandQty?: Prisma.SortOrder
   productOnHand?: Prisma.SortOrder
-  shareUsd?: Prisma.SortOrder
-  stockUsd?: Prisma.SortOrder
-  cogsUsd?: Prisma.SortOrder
-  avgBeforeUsd?: Prisma.SortOrder
-  avgAfterUsd?: Prisma.SortOrder
+  shareMain?: Prisma.SortOrder
+  stockMain?: Prisma.SortOrder
+  cogsMain?: Prisma.SortOrder
+  avgBeforeMain?: Prisma.SortOrder
+  avgAfterMain?: Prisma.SortOrder
 }
 
 export type LandedCostAdjustmentLineCreateNestedManyWithoutAdjustmentInput = {
@@ -626,11 +626,11 @@ export type LandedCostAdjustmentLineCreateWithoutAdjustmentInput = {
   receivedQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand: runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   product: Prisma.ProductCreateNestedOneWithoutLandedCostAdjustmentLinesInput
 }
 
@@ -640,11 +640,11 @@ export type LandedCostAdjustmentLineUncheckedCreateWithoutAdjustmentInput = {
   receivedQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand: runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type LandedCostAdjustmentLineCreateOrConnectWithoutAdjustmentInput = {
@@ -683,11 +683,11 @@ export type LandedCostAdjustmentLineScalarWhereInput = {
   receivedQty?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: Prisma.DecimalNullableFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: Prisma.DecimalNullableFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain?: Prisma.DecimalFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: Prisma.DecimalNullableFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: Prisma.DecimalNullableFilter<"LandedCostAdjustmentLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type LandedCostAdjustmentLineCreateWithoutProductInput = {
@@ -695,11 +695,11 @@ export type LandedCostAdjustmentLineCreateWithoutProductInput = {
   receivedQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand: runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   adjustment: Prisma.LandedCostAdjustmentCreateNestedOneWithoutLinesInput
 }
 
@@ -709,11 +709,11 @@ export type LandedCostAdjustmentLineUncheckedCreateWithoutProductInput = {
   receivedQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand: runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type LandedCostAdjustmentLineCreateOrConnectWithoutProductInput = {
@@ -748,11 +748,11 @@ export type LandedCostAdjustmentLineCreateManyAdjustmentInput = {
   receivedQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand: runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type LandedCostAdjustmentLineUpdateWithoutAdjustmentInput = {
@@ -760,11 +760,11 @@ export type LandedCostAdjustmentLineUpdateWithoutAdjustmentInput = {
   receivedQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   product?: Prisma.ProductUpdateOneRequiredWithoutLandedCostAdjustmentLinesNestedInput
 }
 
@@ -774,11 +774,11 @@ export type LandedCostAdjustmentLineUncheckedUpdateWithoutAdjustmentInput = {
   receivedQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type LandedCostAdjustmentLineUncheckedUpdateManyWithoutAdjustmentInput = {
@@ -787,11 +787,11 @@ export type LandedCostAdjustmentLineUncheckedUpdateManyWithoutAdjustmentInput = 
   receivedQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type LandedCostAdjustmentLineCreateManyProductInput = {
@@ -800,11 +800,11 @@ export type LandedCostAdjustmentLineCreateManyProductInput = {
   receivedQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty: runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand: runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type LandedCostAdjustmentLineUpdateWithoutProductInput = {
@@ -812,11 +812,11 @@ export type LandedCostAdjustmentLineUpdateWithoutProductInput = {
   receivedQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   adjustment?: Prisma.LandedCostAdjustmentUpdateOneRequiredWithoutLinesNestedInput
 }
 
@@ -826,11 +826,11 @@ export type LandedCostAdjustmentLineUncheckedUpdateWithoutProductInput = {
   receivedQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type LandedCostAdjustmentLineUncheckedUpdateManyWithoutProductInput = {
@@ -839,11 +839,11 @@ export type LandedCostAdjustmentLineUncheckedUpdateManyWithoutProductInput = {
   receivedQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   onHandQty?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   productOnHand?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  shareUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  stockUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  cogsUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  avgBeforeUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  avgAfterUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  shareMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  stockMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  cogsMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  avgBeforeMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  avgAfterMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 
@@ -855,11 +855,11 @@ export type LandedCostAdjustmentLineSelect<ExtArgs extends runtime.Types.Extensi
   receivedQty?: boolean
   onHandQty?: boolean
   productOnHand?: boolean
-  shareUsd?: boolean
-  stockUsd?: boolean
-  cogsUsd?: boolean
-  avgBeforeUsd?: boolean
-  avgAfterUsd?: boolean
+  shareMain?: boolean
+  stockMain?: boolean
+  cogsMain?: boolean
+  avgBeforeMain?: boolean
+  avgAfterMain?: boolean
   adjustment?: boolean | Prisma.LandedCostAdjustmentDefaultArgs<ExtArgs>
   product?: boolean | Prisma.ProductDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["landedCostAdjustmentLine"]>
@@ -871,11 +871,11 @@ export type LandedCostAdjustmentLineSelectCreateManyAndReturn<ExtArgs extends ru
   receivedQty?: boolean
   onHandQty?: boolean
   productOnHand?: boolean
-  shareUsd?: boolean
-  stockUsd?: boolean
-  cogsUsd?: boolean
-  avgBeforeUsd?: boolean
-  avgAfterUsd?: boolean
+  shareMain?: boolean
+  stockMain?: boolean
+  cogsMain?: boolean
+  avgBeforeMain?: boolean
+  avgAfterMain?: boolean
   adjustment?: boolean | Prisma.LandedCostAdjustmentDefaultArgs<ExtArgs>
   product?: boolean | Prisma.ProductDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["landedCostAdjustmentLine"]>
@@ -887,11 +887,11 @@ export type LandedCostAdjustmentLineSelectUpdateManyAndReturn<ExtArgs extends ru
   receivedQty?: boolean
   onHandQty?: boolean
   productOnHand?: boolean
-  shareUsd?: boolean
-  stockUsd?: boolean
-  cogsUsd?: boolean
-  avgBeforeUsd?: boolean
-  avgAfterUsd?: boolean
+  shareMain?: boolean
+  stockMain?: boolean
+  cogsMain?: boolean
+  avgBeforeMain?: boolean
+  avgAfterMain?: boolean
   adjustment?: boolean | Prisma.LandedCostAdjustmentDefaultArgs<ExtArgs>
   product?: boolean | Prisma.ProductDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["landedCostAdjustmentLine"]>
@@ -903,14 +903,14 @@ export type LandedCostAdjustmentLineSelectScalar = {
   receivedQty?: boolean
   onHandQty?: boolean
   productOnHand?: boolean
-  shareUsd?: boolean
-  stockUsd?: boolean
-  cogsUsd?: boolean
-  avgBeforeUsd?: boolean
-  avgAfterUsd?: boolean
+  shareMain?: boolean
+  stockMain?: boolean
+  cogsMain?: boolean
+  avgBeforeMain?: boolean
+  avgAfterMain?: boolean
 }
 
-export type LandedCostAdjustmentLineOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "adjustmentId" | "productId" | "receivedQty" | "onHandQty" | "productOnHand" | "shareUsd" | "stockUsd" | "cogsUsd" | "avgBeforeUsd" | "avgAfterUsd", ExtArgs["result"]["landedCostAdjustmentLine"]>
+export type LandedCostAdjustmentLineOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "adjustmentId" | "productId" | "receivedQty" | "onHandQty" | "productOnHand" | "shareMain" | "stockMain" | "cogsMain" | "avgBeforeMain" | "avgAfterMain", ExtArgs["result"]["landedCostAdjustmentLine"]>
 export type LandedCostAdjustmentLineInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   adjustment?: boolean | Prisma.LandedCostAdjustmentDefaultArgs<ExtArgs>
   product?: boolean | Prisma.ProductDefaultArgs<ExtArgs>
@@ -937,11 +937,11 @@ export type $LandedCostAdjustmentLinePayload<ExtArgs extends runtime.Types.Exten
     receivedQty: runtime.Decimal
     onHandQty: runtime.Decimal
     productOnHand: runtime.Decimal
-    shareUsd: runtime.Decimal
-    stockUsd: runtime.Decimal
-    cogsUsd: runtime.Decimal
-    avgBeforeUsd: runtime.Decimal | null
-    avgAfterUsd: runtime.Decimal | null
+    shareMain: runtime.Decimal
+    stockMain: runtime.Decimal
+    cogsMain: runtime.Decimal
+    avgBeforeMain: runtime.Decimal | null
+    avgAfterMain: runtime.Decimal | null
   }, ExtArgs["result"]["landedCostAdjustmentLine"]>
   composites: {}
 }
@@ -1373,11 +1373,11 @@ export interface LandedCostAdjustmentLineFieldRefs {
   readonly receivedQty: Prisma.FieldRef<"LandedCostAdjustmentLine", 'Decimal'>
   readonly onHandQty: Prisma.FieldRef<"LandedCostAdjustmentLine", 'Decimal'>
   readonly productOnHand: Prisma.FieldRef<"LandedCostAdjustmentLine", 'Decimal'>
-  readonly shareUsd: Prisma.FieldRef<"LandedCostAdjustmentLine", 'Decimal'>
-  readonly stockUsd: Prisma.FieldRef<"LandedCostAdjustmentLine", 'Decimal'>
-  readonly cogsUsd: Prisma.FieldRef<"LandedCostAdjustmentLine", 'Decimal'>
-  readonly avgBeforeUsd: Prisma.FieldRef<"LandedCostAdjustmentLine", 'Decimal'>
-  readonly avgAfterUsd: Prisma.FieldRef<"LandedCostAdjustmentLine", 'Decimal'>
+  readonly shareMain: Prisma.FieldRef<"LandedCostAdjustmentLine", 'Decimal'>
+  readonly stockMain: Prisma.FieldRef<"LandedCostAdjustmentLine", 'Decimal'>
+  readonly cogsMain: Prisma.FieldRef<"LandedCostAdjustmentLine", 'Decimal'>
+  readonly avgBeforeMain: Prisma.FieldRef<"LandedCostAdjustmentLine", 'Decimal'>
+  readonly avgAfterMain: Prisma.FieldRef<"LandedCostAdjustmentLine", 'Decimal'>
 }
     
 

@@ -39,8 +39,8 @@ describe("reverseJournal", () => {
     expect(rev.lines).toHaveLength(orig.lines.length);
     for (const o of orig.lines) {
       const m = rev.lines.find((l) => l.accountId === o.accountId)!;
-      expect(m.debitUsd.toFixed(2)).toBe(o.creditUsd.toFixed(2));
-      expect(m.creditUsd.toFixed(2)).toBe(o.debitUsd.toFixed(2));
+      expect(m.debitMain.toFixed(2)).toBe(o.creditMain.toFixed(2));
+      expect(m.creditMain.toFixed(2)).toBe(o.debitMain.toFixed(2));
       expect(m.amount.toFixed(2)).toBe(o.amount.toFixed(2));
       expect(m.currency).toBe(o.currency);
       expect(m.rate.toString()).toBe(o.rate.toString());
@@ -85,8 +85,8 @@ describe("reverseJournal", () => {
         lines: {
           create: lines.map((l) => ({
             accountId: l.accountId,
-            debitUsd: l.debitUsd,
-            creditUsd: l.creditUsd,
+            debitMain: l.debitMain,
+            creditMain: l.creditMain,
             amount: l.amount,
             currency: l.currency,
             rate: l.rate,
@@ -103,6 +103,6 @@ describe("reverseJournal", () => {
     e.lines[1] = { ...e.lines[1], account: { system: "salaryAdvances" }, employeeId: employee.id };
     const r = await reverse((await post(e)).id);
     const lines = await prisma.journalLine.findMany({ where: { entryId: r.id } });
-    expect(lines.find((l) => l.debitUsd.gt(0))!.employeeId).toBe(employee.id);
+    expect(lines.find((l) => l.debitMain.gt(0))!.employeeId).toBe(employee.id);
   });
 });

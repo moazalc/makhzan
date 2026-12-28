@@ -16,11 +16,11 @@ type HandCostSource = Extract<CostChangeSource, "FORM" | "IMPORT">;
 export async function recordHandCost(
   tx: Prisma.TransactionClient,
   productId: string,
-  costUsd: Prisma.Decimal | null,
+  costMain: Prisma.Decimal | null,
   source: HandCostSource,
   userId: string | null,
 ): Promise<void> {
-  await recordHandCosts(tx, [{ productId, costUsd }], source, userId);
+  await recordHandCosts(tx, [{ productId, costMain }], source, userId);
 }
 
 /**
@@ -30,7 +30,7 @@ export async function recordHandCost(
  */
 export async function recordHandCosts(
   tx: Prisma.TransactionClient,
-  entries: { productId: string; costUsd: Prisma.Decimal | null }[],
+  entries: { productId: string; costMain: Prisma.Decimal | null }[],
   source: HandCostSource,
   userId: string | null,
 ): Promise<void> {
@@ -38,18 +38,18 @@ export async function recordHandCosts(
   const rate = (await rateRowOn(MEASURE_CURRENCY, new Date(), tx))?.rate ?? null;
   const rows = entries.map((e) => ({
     productId: e.productId,
-    costUsd: e.costUsd,
-    usdRate: e.costUsd == null ? null : rate,
-    costBase: e.costUsd == null || rate == null ? null : toBase(e.costUsd, rate),
+    costMain: e.costMain,
+    usdRate: e.costMain == null ? null : rate,
+    costBase: e.costMain == null || rate == null ? null : toBase(e.costMain, rate),
   }));
   await tx.productCostChange.createMany({ data: rows.map((r) => ({ ...r, source, userId })) });
 
   // One statement whatever the number of distinct costs.
   await tx.$executeRaw`
-    UPDATE "Product" p SET "costPriceUsd" = v."usd", "costPriceBase" = v."base"
+    UPDATE "Product" p SET "costPriceMain" = v."usd", "costPriceBase" = v."base"
     FROM unnest(
       ${rows.map((r) => r.productId)}::text[],
-      ${rows.map((r) => r.costUsd?.toFixed(6) ?? null)}::numeric[],
+      ${rows.map((r) => r.costMain?.toFixed(6) ?? null)}::numeric[],
       ${rows.map((r) => r.costBase?.toFixed(2) ?? null)}::numeric[]
     ) AS v("id", "usd", "base")
     WHERE p."id" = v."id"`;

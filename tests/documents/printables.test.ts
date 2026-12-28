@@ -104,7 +104,7 @@ describe("cash voucher", () => {
     const fromDinars = await post(dinars.id, "ADJUSTMENT", "100");
     const row = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: fromDinars.id } });
     expect((await getVoucherForPrint(fromDinars.id))?.voucher.main).toMatchObject({
-      amount: row.amountDeltaUsd!.toString(),
+      amount: row.amountDeltaMain!.toString(),
       currency: "USD",
     });
 

@@ -220,18 +220,18 @@ export function productInvoiceColumns({
       // The whole document, repeated on each of its lines — the figure that
       // says whether this was a small order or one line of a big one.
       //
-      // `totalUsd` is read as STORED rather than restated through the view (see
+      // `totalMain` is read as STORED rather than restated through the view (see
       // money-view.ts): a recomputation can only drift from it.
       id: "invoiceTotal",
       header: header("invoiceTotal"),
       align: "end",
       cell: (row, { locale }) => {
         const inv = row.invoice;
-        const known = inv.totalUsd !== null;
+        const known = inv.totalMain !== null;
         return (
           <span className="whitespace-nowrap tabular-nums text-muted-foreground">
             {formatMoney(
-              (inv.totalUsd ?? inv.total).mul(sign(row)),
+              (inv.totalMain ?? inv.total).mul(sign(row)),
               known ? mainCurrency : inv.currency,
               locale,
             )}
@@ -240,7 +240,7 @@ export function productInvoiceColumns({
       },
       exportValue: (row) =>
         decimalToNumber(
-          (row.invoice.totalUsd ?? row.invoice.total).mul(sign(row)),
+          (row.invoice.totalMain ?? row.invoice.total).mul(sign(row)),
         ),
       exportFormat: "money",
     },

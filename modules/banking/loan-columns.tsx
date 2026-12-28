@@ -55,7 +55,7 @@ export const loanColumns: Column<LoanRow>[] = [
     sortable: true,
     align: "end",
     cell: (row, ctx) => (
-      <MoneyPair amount={row.principal} currency={row.currency} main={row.principalUsd} ctx={ctx} />
+      <MoneyPair amount={row.principal} currency={row.currency} main={row.principalMain} ctx={ctx} />
     ),
     exportValue: (row) => decimalToNumber(row.principal),
     exportFormat: "money",

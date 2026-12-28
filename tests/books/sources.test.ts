@@ -73,7 +73,7 @@ describe("resolveEntrySources", () => {
     const lc = await prisma.landedCost.create({ data: { ref: "LC-1", invoiceId: inv.id, date: new Date() } });
     const mk = (landedCostId: string | null) =>
       prisma.landedCostAdjustment.create({
-        data: { invoiceId: inv.id, landedCostId, kind: "CREATE", deltaUsd: dec(1), transitUsd: dec(1), remainderUsd: dec(0), date: new Date() },
+        data: { invoiceId: inv.id, landedCostId, kind: "CREATE", deltaMain: dec(1), transitMain: dec(1), remainderMain: dec(0), date: new Date() },
       });
     const [a, b] = [await mk(lc.id), await mk(null)];
     const [x, y] = await resolveEntrySources([

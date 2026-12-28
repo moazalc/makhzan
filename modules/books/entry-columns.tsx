@@ -103,8 +103,8 @@ export const entryColumns: Column<EntryRow>[] = [
     id: "total",
     header: { en: "Total (USD)", ar: "الإجمالي (دولار)" },
     align: "end",
-    cell: (row, { locale }) => usd(row.totalUsd, locale),
-    exportValue: (row) => Number(row.totalUsd.toFixed(2)),
+    cell: (row, { locale }) => usd(row.totalMain, locale),
+    exportValue: (row) => Number(row.totalMain.toFixed(2)),
     exportFormat: "money",
   },
 ];
@@ -127,13 +127,13 @@ export const entryLineColumns: Column<EntryLine>[] = [
     id: "debit",
     header: header("debit"),
     align: "end",
-    cell: (line, { locale }) => (line.debitUsd.gt(0) ? usd(line.debitUsd, locale) : ""),
+    cell: (line, { locale }) => (line.debitMain.gt(0) ? usd(line.debitMain, locale) : ""),
   },
   {
     id: "credit",
     header: header("credit"),
     align: "end",
-    cell: (line, { locale }) => (line.creditUsd.gt(0) ? usd(line.creditUsd, locale) : ""),
+    cell: (line, { locale }) => (line.creditMain.gt(0) ? usd(line.creditMain, locale) : ""),
   },
   {
     id: "held",

@@ -76,7 +76,7 @@ describe("stock valuation", () => {
     // multiplying it out to zero is how a business concludes it is holding
     // nothing.
     const warehouse = await makeWarehouse();
-    const known = await makeProduct({ costPriceBase: dec(25), costPriceUsd: dec(5) });
+    const known = await makeProduct({ costPriceBase: dec(25), costPriceMain: dec(5) });
     const unknown = await makeProduct();
     await stock(known.id, warehouse.id, 40);
     await stock(unknown.id, warehouse.id, 10);
@@ -142,7 +142,7 @@ describe("stock valuation", () => {
 
   it("ranks by value so the reader starts where the money is", async () => {
     const [a, b] = await Promise.all([makeWarehouse(), makeWarehouse()]);
-    const product = await makeProduct({ costPriceBase: dec(10), costPriceUsd: dec(2) });
+    const product = await makeProduct({ costPriceBase: dec(10), costPriceMain: dec(2) });
     await stock(product.id, a.id, 2);
     await stock(product.id, b.id, 9);
 
@@ -221,8 +221,8 @@ describe("dead stock", () => {
 
   it("ranks by value at risk, which is the order anyone would act in", async () => {
     const warehouse = await makeWarehouse();
-    const cheap = await makeProduct({ costPriceBase: dec(1), costPriceUsd: dec(0.2) });
-    const dear = await makeProduct({ costPriceBase: dec(100), costPriceUsd: dec(20) });
+    const cheap = await makeProduct({ costPriceBase: dec(1), costPriceMain: dec(0.2) });
+    const dear = await makeProduct({ costPriceBase: dec(100), costPriceMain: dec(20) });
     await stock(cheap.id, warehouse.id, 50);
     await stock(dear.id, warehouse.id, 50);
 
@@ -252,44 +252,44 @@ describe("stock value in dollars", () => {
 
   it("stock is valued at USD cost", async () => {
     const warehouse = await makeWarehouse();
-    const product = await makeProduct({ costPriceBase: dec(70), costPriceUsd: dec(10) });
+    const product = await makeProduct({ costPriceBase: dec(70), costPriceMain: dec(10) });
     await stock(product.id, warehouse.id, 10);
 
     const result = await runInventory(params());
 
     expect(result.rows[0].valueBase).toBe("700");
-    expect(result.rows[0].valueUsd).toBe("100");
+    expect(result.rows[0].valueMain).toBe("100");
   });
 
   it("no USD cost means unknown value", async () => {
     const warehouse = await makeWarehouse();
-    const known = await makeProduct({ costPriceBase: dec(70), costPriceUsd: dec(10) });
-    const unknown = await makeProduct({ costPriceBase: dec(50), costPriceUsd: null });
+    const known = await makeProduct({ costPriceBase: dec(70), costPriceMain: dec(10) });
+    const unknown = await makeProduct({ costPriceBase: dec(50), costPriceMain: null });
     await stock(known.id, warehouse.id, 10);
     await stock(unknown.id, warehouse.id, 10);
 
     const result = await runInventory(by("product"));
     const rows = Object.fromEntries(result.rows.map((r) => [r.id, r]));
 
-    expect(rows[unknown.id].valueUsd).toBeNull();
+    expect(rows[unknown.id].valueMain).toBeNull();
     expect(rows[unknown.id].valueBase).toBe("500");
-    expect(rows[known.id].valueUsd).toBe("100");
-    expect(result.totals?.valueUsd).toBeNull();
+    expect(rows[known.id].valueMain).toBe("100");
+    expect(result.totals?.valueMain).toBeNull();
     expect(result.totals?.valueBase).toBe("1200");
   });
 
   it("summarize uses dollar values", () => {
-    const row = (valueUsd: string | null) => ({
+    const row = (valueMain: string | null) => ({
       id: "x",
       label: "x",
       quantity: "1",
       valueBase: "1",
-      valueUsd,
+      valueMain,
       daysSinceSale: null,
       products: 1,
     });
-    expect(summarizeInventory([row("100"), row("20.5")])?.valueUsd).toBe("120.5");
-    expect(summarizeInventory([row("100"), row(null)])?.valueUsd).toBeNull();
+    expect(summarizeInventory([row("100"), row("20.5")])?.valueMain).toBe("120.5");
+    expect(summarizeInventory([row("100"), row(null)])?.valueMain).toBeNull();
   });
 });
 
@@ -301,8 +301,8 @@ describe("stock value in dollars: coverage and ranking", () => {
 
   it("a dinar-only product is counted as uncosted", async () => {
     const warehouse = await makeWarehouse();
-    const costed = await makeProduct({ costPriceBase: dec(70), costPriceUsd: dec(10) });
-    const dinarOnly = await makeProduct({ costPriceBase: dec(50), costPriceUsd: null });
+    const costed = await makeProduct({ costPriceBase: dec(70), costPriceMain: dec(10) });
+    const dinarOnly = await makeProduct({ costPriceBase: dec(50), costPriceMain: null });
     await stock(costed.id, warehouse.id, 1);
     await stock(dinarOnly.id, warehouse.id, 1);
 
@@ -313,8 +313,8 @@ describe("stock value in dollars: coverage and ranking", () => {
 
   it("ranks by dollar value, not dinar value", async () => {
     const warehouse = await makeWarehouse();
-    const cheapInDinars = await makeProduct({ costPriceBase: dec(1), costPriceUsd: dec(100) });
-    const dearInDinars = await makeProduct({ costPriceBase: dec(1000), costPriceUsd: dec(2) });
+    const cheapInDinars = await makeProduct({ costPriceBase: dec(1), costPriceMain: dec(100) });
+    const dearInDinars = await makeProduct({ costPriceBase: dec(1000), costPriceMain: dec(2) });
     await stock(cheapInDinars.id, warehouse.id, 1);
     await stock(dearInDinars.id, warehouse.id, 1);
 
@@ -325,14 +325,14 @@ describe("stock value in dollars: coverage and ranking", () => {
 
   it("rows with unknown dollar value sort last", async () => {
     const warehouse = await makeWarehouse();
-    const unknown = await makeProduct({ costPriceBase: dec(5000), costPriceUsd: null });
-    const known = await makeProduct({ costPriceBase: dec(1), costPriceUsd: dec(1) });
+    const unknown = await makeProduct({ costPriceBase: dec(5000), costPriceMain: null });
+    const known = await makeProduct({ costPriceBase: dec(1), costPriceMain: dec(1) });
     await stock(unknown.id, warehouse.id, 1);
     await stock(known.id, warehouse.id, 1);
 
     const result = await runInventory(by("product"));
 
     expect(result.rows.map((r) => r.id)).toEqual([known.id, unknown.id]);
-    expect(result.rows[1].valueUsd).toBeNull();
+    expect(result.rows[1].valueMain).toBeNull();
   });
 });

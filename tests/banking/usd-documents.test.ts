@@ -49,7 +49,7 @@ describe("expenses", () => {
     const category = await createExpenseCategory({ name: "كهرباء" });
     const expense = await createExpense({ categoryId: category.id, accountId: acc.id, amount: "500" });
     expect(expense.usdRate?.toString()).toBe("10");
-    expect(str(expense.amountUsd)).toBe("50.00");
+    expect(str(expense.amountMain)).toBe("50.00");
   });
 
   it("editing an expense re-freezes its rate, base and USD value", async () => {
@@ -69,7 +69,7 @@ describe("expenses", () => {
     expect(updated.exchangeRate.toString()).toBe("12.5");
     expect(str(updated.amountBase)).toBe("12500.00");
     expect(updated.usdRate?.toString()).toBe("12.5");
-    expect(str(updated.amountUsd)).toBe("1000.00");
+    expect(str(updated.amountMain)).toBe("1000.00");
   });
 
   it("paying an expense in its own currency records the settled amount at rate 1", async () => {
@@ -132,11 +132,11 @@ describe("payroll and loans", () => {
       payslip: await prisma.payslip.findUniqueOrThrow({ where: { id: payslip.id } }),
       loan: await prisma.loan.findUniqueOrThrow({ where: { id: loan.id } }),
     };
-    expect(str(saved.advance.amountUsd)).toBe("30.00");
-    expect(str(saved.repayment.amountUsd)).toBe("10.00");
-    expect(str(saved.payslip.grossSalaryUsd)).toBe("200.00");
-    expect(str(payment.amountUsd)).toBe("150.00");
-    expect(str(saved.loan.principalUsd)).toBe("100.00");
+    expect(str(saved.advance.amountMain)).toBe("30.00");
+    expect(str(saved.repayment.amountMain)).toBe("10.00");
+    expect(str(saved.payslip.grossSalaryMain)).toBe("200.00");
+    expect(str(payment.amountMain)).toBe("150.00");
+    expect(str(saved.loan.principalMain)).toBe("100.00");
     for (const row of [saved.advance, saved.repayment, saved.payslip, payment, saved.loan]) {
       expect(row.usdRate?.toString()).toBe("10");
     }

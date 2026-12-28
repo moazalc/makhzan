@@ -3,7 +3,7 @@ import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
 import { makeThirdParty } from "../helpers/fixtures";
 import { setJournalMode } from "../helpers/ledger";
-import { netUsd, openFailures } from "../ledger/live/helpers";
+import { netMain, openFailures } from "../ledger/live/helpers";
 import {
   createAccount,
   createAdvance,
@@ -32,10 +32,10 @@ import { runChecks } from "@/lib/reconcile/run";
 let lyd = "";
 let usd = "";
 
-async function rate(perUsd: string) {
+async function rate(perMain: string) {
   await prisma.exchangeRate.deleteMany({ where: { currency: "USD" } });
   await prisma.exchangeRate.create({
-    data: { currency: "USD", rateToBase: perUsd, effectiveFrom: new Date("2020-01-01") },
+    data: { currency: "USD", rateToBase: perMain, effectiveFrom: new Date("2020-01-01") },
   });
 }
 
@@ -53,7 +53,7 @@ const balance = async (id: string) =>
 const worth = async (id: string) =>
   (await prisma.bankAccount.findUniqueOrThrow({ where: { id } })).bookWorthMain?.toFixed(2);
 /** Exchange gain/loss so far: a loss is positive (it sits on the debit side). */
-const exchangeLoss = () => netUsd("realisedFx");
+const exchangeLoss = () => netMain("realisedFx");
 
 async function agree() {
   expect(await openFailures()).toEqual([]);
@@ -102,7 +102,7 @@ describe("an expense", () => {
   it("in dinars from the dinar drawer costs what the dinars are worth that day", async () => {
     await fund("730", "7"); // cost $104.29
     const rent = await expense(lyd, "730");
-    expect(rent.amountUsd!.toFixed(2)).toBe("100.00");
+    expect(rent.amountMain!.toFixed(2)).toBe("100.00");
     await payExpense(rent.id, { amount: "730" });
 
     expect(await balance(lyd)).toBe("0.00");
@@ -113,7 +113,7 @@ describe("an expense", () => {
   it("takes the rate typed on it over the one on file", async () => {
     // 7.5 dinars to the dollar, as the rate box submits it.
     const rent = await expense(lyd, "750", "0.1333333333");
-    expect([rent.usdRate!.toString(), rent.amountUsd!.toFixed(2)]).toEqual(["7.5", "100.00"]);
+    expect([rent.usdRate!.toString(), rent.amountMain!.toFixed(2)]).toEqual(["7.5", "100.00"]);
   });
 
   it("in dinars, paid from the dollar account at the rate typed", async () => {
@@ -144,7 +144,7 @@ describe("salaries", () => {
 
     expect(await balance(usd)).toBe("902.67");
     expect((await prisma.payslip.findUniqueOrThrow({ where: { id: slip.id } })).status).toBe("PAID");
-    expect(await netUsd("salariesToPay")).toBe("0.00");
+    expect(await netMain("salariesToPay")).toBe("0.00");
     expect(await exchangeLoss()).toBe("-2.67");
     await agree();
   });
@@ -157,7 +157,7 @@ describe("salaries", () => {
 
     expect(await balance(lyd)).toBe("730.00");
     expect((await prisma.employee.findUniqueOrThrow({ where: { id: e.id } })).advanceOutstanding.toFixed(2)).toBe("0.00");
-    expect(await netUsd("salaryAdvances")).toBe("0.00");
+    expect(await netMain("salaryAdvances")).toBe("0.00");
     await agree();
   });
 });

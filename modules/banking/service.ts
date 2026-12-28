@@ -31,7 +31,7 @@ import { dealRates } from "@/lib/deal-rate";
 import { getMainCurrency, rateOn, toBase, usdRateFor } from "@/lib/fx";
 import { moveWorth } from "@/lib/book-worth";
 import { worthAtDocument } from "@/lib/main-money";
-import { toUsd } from "@/lib/measure";
+import { toMain } from "@/lib/measure";
 import type {
   BankAccountInput,
   TransferInput,
@@ -186,16 +186,16 @@ async function worthOf(
   tx: Prisma.TransactionClient,
   account: { balance: Prisma.Decimal; bookWorthMain: Prisma.Decimal | null; currency: Currency },
   move: Pick<PostTxnArgs, "amountDelta" | "keepsWorth" | "bookWorth"> & {
-    amountDeltaUsd: Prisma.Decimal | null;
+    amountDeltaMain: Prisma.Decimal | null;
     undoOf: { bookWorthDeltaMain: Prisma.Decimal | null; fxGainLossMain: Prisma.Decimal | null } | null;
   },
 ): Promise<{ worthDelta: Prisma.Decimal; gainLoss: Prisma.Decimal; after: Prisma.Decimal } | null> {
-  if (move.amountDeltaUsd === null) return null;
+  if (move.amountDeltaMain === null) return null;
   // An account from before book worth starts at today's rate, on its first movement.
   const opening = async () => {
     if (account.balance.isZero()) return ZERO;
     const rate = await rateOn(account.currency, new Date(), tx);
-    return toUsd(toBase(account.balance, rate), await usdRateFor(account.currency, rate, new Date(), tx));
+    return toMain(toBase(account.balance, rate), await usdRateFor(account.currency, rate, new Date(), tx));
   };
   const worth = account.bookWorthMain ?? (await opening());
   if (worth === null) return null;
@@ -213,7 +213,7 @@ async function worthOf(
     worth,
     amountDelta: move.amountDelta,
     // Dinars from another dinar account arrive at what they cost there.
-    valueDelta: move.bookWorth ?? move.amountDeltaUsd,
+    valueDelta: move.bookWorth ?? move.amountDeltaMain,
   });
   return after(moved.worthDelta, move.keepsWorth ? ZERO : moved.gainLoss);
 }
@@ -248,8 +248,8 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
   const usdRate =
     args.usdRate ?? undoOf?.usdRate ?? (await usdRateFor(account.currency, exchangeRate, valueDate, tx));
   const amountDeltaBase = toBase(args.amountDelta, exchangeRate);
-  const amountDeltaUsd = toUsd(amountDeltaBase, usdRate);
-  const worth = await worthOf(tx, account, { ...args, amountDeltaUsd, undoOf });
+  const amountDeltaMain = toMain(amountDeltaBase, usdRate);
+  const worth = await worthOf(tx, account, { ...args, amountDeltaMain, undoOf });
 
   const balanceAfter = account.balance.plus(args.amountDelta);
   // Hard floor: the الحد الادنى المسموح, or 0 when none is set.
@@ -291,7 +291,7 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
       exchangeRate,
       amountDeltaBase,
       usdRate,
-      amountDeltaUsd,
+      amountDeltaMain,
       bookWorthDeltaMain: worth?.worthDelta ?? null,
       fxGainLossMain: worth?.gainLoss ?? null,
       settledAmount: args.settledAmount ?? null,
@@ -420,7 +420,7 @@ async function writeCreditRow(
       exchangeRate,
       amountDeltaBase: toBase(amountDelta, exchangeRate),
       usdRate,
-      amountDeltaUsd: toUsd(toBase(amountDelta, exchangeRate), usdRate),
+      amountDeltaMain: toMain(toBase(amountDelta, exchangeRate), usdRate),
       // Both halves of a crossing carry the same cash link: one payment funded
       // them, and the statement must be able to reach it from either row.
       cashTxnId: args.cashTxnId ?? null,
@@ -589,17 +589,17 @@ export async function listAccounts(params: ListAccountsParams) {
 
 /** Sums movements in their own currency and in main, counting the ones with no main value. */
 const WORTH_SUM = {
-  _sum: { amountDelta: true, amountDeltaUsd: true },
-  _count: { _all: true, amountDeltaUsd: true },
+  _sum: { amountDelta: true, amountDeltaMain: true },
+  _count: { _all: true, amountDeltaMain: true },
 } as const;
 
 /** The main-currency size of such a sum. Null when one movement has none: a partial sum is a wrong number. */
 function summedWorth(r: {
-  _sum: { amountDeltaUsd: Prisma.Decimal | null };
-  _count: { _all: number; amountDeltaUsd: number };
+  _sum: { amountDeltaMain: Prisma.Decimal | null };
+  _count: { _all: number; amountDeltaMain: number };
 }): Prisma.Decimal | null {
-  if (r._count._all !== r._count.amountDeltaUsd) return null;
-  return (r._sum.amountDeltaUsd ?? new Prisma.Decimal(0)).abs();
+  if (r._count._all !== r._count.amountDeltaMain) return null;
+  return (r._sum.amountDeltaMain ?? new Prisma.Decimal(0)).abs();
 }
 
 export type LedgerTotals = {
@@ -962,7 +962,7 @@ export async function listPartyCashMovements(partyId: string, take = 8) {
       ref: true,
       type: true,
       amountDelta: true,
-      amountDeltaUsd: true,
+      amountDeltaMain: true,
       valueDate: true,
       account: { select: { id: true, name: true, nameEn: true, currency: true } },
     },
@@ -976,7 +976,7 @@ export async function listPartyCashMovements(partyId: string, take = 8) {
 const transferInclude = {
   fromAccount: { select: { id: true, ref: true, name: true, currency: true } },
   toAccount: { select: { id: true, ref: true, name: true, currency: true } },
-  transactions: { select: { type: true, amountDeltaUsd: true } },
+  transactions: { select: { type: true, amountDeltaMain: true } },
 } satisfies Prisma.AccountTransferInclude;
 
 export type TransferRow = Prisma.AccountTransferGetPayload<{
@@ -1138,7 +1138,7 @@ const transferDetailInclude = {
   toAccount: { select: { id: true, ref: true, name: true, currency: true } },
   reversalOf: { select: { id: true, ref: true } },
   reversedBy: { select: { id: true, ref: true } },
-  transactions: { select: { type: true, amountDeltaUsd: true } },
+  transactions: { select: { type: true, amountDeltaMain: true } },
 } satisfies Prisma.AccountTransferInclude;
 
 export type TransferDetail = Prisma.AccountTransferGetPayload<{
@@ -1342,7 +1342,7 @@ function expenseViewWhere(view: ExpenseView): Prisma.ExpenseWhereInput {
 export async function getExpenseSummary(now = new Date()) {
   await enforce("banking:read");
   const from = new Date(now.getFullYear(), now.getMonth(), 1);
-  const money = { currency: true, amount: true, paidAmount: true, exchangeRate: true, usdRate: true, amountUsd: true } as const;
+  const money = { currency: true, amount: true, paidAmount: true, exchangeRate: true, usdRate: true, amountMain: true } as const;
   const [unpaid, paid, month, open] = await Promise.all([
     prisma.expense.count({ where: expenseViewWhere("unpaid") }),
     prisma.expense.count({ where: expenseViewWhere("paid") }),
@@ -1366,7 +1366,7 @@ export async function getExpenseSummary(now = new Date()) {
   const left = (r: Row) => r.amount.minus(r.paidAmount);
   return {
     counts: { unpaid, paid } satisfies Record<ExpenseView, number>,
-    spentThisMonth: totalOf(month, (r) => r.amount, (r) => r.amountUsd),
+    spentThisMonth: totalOf(month, (r) => r.amount, (r) => r.amountMain),
     toPay: totalOf(open, left, (r) => worthAtDocument(left(r), r)),
   };
 }
@@ -1407,7 +1407,7 @@ export async function createExpense(input: ExpenseInput) {
         exchangeRate,
         amountBase,
         usdRate,
-        amountUsd: toUsd(amountBase, usdRate),
+        amountMain: toMain(amountBase, usdRate),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         userId: user?.id ?? null,
@@ -1463,7 +1463,7 @@ export async function updateExpense(id: string, input: ExpenseInput) {
         exchangeRate,
         amountBase,
         usdRate,
-        amountUsd: toUsd(amountBase, usdRate),
+        amountMain: toMain(amountBase, usdRate),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
       },
@@ -1791,7 +1791,7 @@ export async function createAdvance(input: AdvanceInput) {
         exchangeRate: advanceRate,
         amountBase: toBase(amount, advanceRate),
         usdRate: advanceUsdRate,
-        amountUsd: toUsd(toBase(amount, advanceRate), advanceUsdRate),
+        amountMain: toMain(toBase(amount, advanceRate), advanceUsdRate),
         accountId: input.accountId,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -1854,7 +1854,7 @@ export async function createAdvanceRepayment(input: AdvanceRepaymentInput) {
         exchangeRate: repaymentRate,
         amountBase: toBase(amount, repaymentRate),
         usdRate: repaymentUsdRate,
-        amountUsd: toUsd(toBase(amount, repaymentRate), repaymentUsdRate),
+        amountMain: toMain(toBase(amount, repaymentRate), repaymentUsdRate),
         accountId: input.accountId,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -1979,7 +1979,7 @@ export async function createPayslip(input: PayslipInput) {
         exchangeRate: payslipRate,
         grossSalaryBase: toBase(gross, payslipRate),
         usdRate: payslipUsdRate,
-        grossSalaryUsd: toUsd(toBase(gross, payslipRate), payslipUsdRate),
+        grossSalaryMain: toMain(toBase(gross, payslipRate), payslipUsdRate),
         note: input.note ?? null,
       },
     });
@@ -2042,7 +2042,7 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
         exchangeRate: paymentRate,
         amountBase: toBase(amount, paymentRate),
         usdRate: paymentUsdRate,
-        amountUsd: toUsd(toBase(amount, paymentRate), paymentUsdRate),
+        amountMain: toMain(toBase(amount, paymentRate), paymentUsdRate),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         userId: user?.id ?? null,
@@ -2170,7 +2170,7 @@ export async function createLoan(input: LoanInput) {
         exchangeRate: loanRate,
         principalBase: toBase(principal, loanRate),
         usdRate: loanUsdRate,
-        principalUsd: toUsd(toBase(principal, loanRate), loanUsdRate),
+        principalMain: toMain(toBase(principal, loanRate), loanUsdRate),
         accountId: input.accountId ?? null,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -2570,12 +2570,12 @@ export async function getCashFlowThisMonth() {
   const side = (amountDelta: Prisma.DecimalFilter<"AccountTransaction">) =>
     prisma.accountTransaction.aggregate({
       where: { ...inWindow, id: { notIn: cancelled }, amountDelta },
-      _sum: { amountDeltaUsd: true },
+      _sum: { amountDeltaMain: true },
     });
   const [ins, outs] = await Promise.all([side({ gt: 0 }), side({ lt: 0 })]);
 
-  const inflow = ins._sum.amountDeltaUsd ?? new Prisma.Decimal(0);
-  const outflow = (outs._sum.amountDeltaUsd ?? new Prisma.Decimal(0)).abs();
+  const inflow = ins._sum.amountDeltaMain ?? new Prisma.Decimal(0);
+  const outflow = (outs._sum.amountDeltaMain ?? new Prisma.Decimal(0)).abs();
 
   return {
     from,
@@ -2744,10 +2744,10 @@ export async function getVoucherForPrint(id: string) {
     // "USD 100 ≈ USD 100 at 1" on a voucher reads as a fault. Also when `rate`
     // is printed below: one voucher never states two rates.
     main:
-      withMethod || txn.account.currency === mainCurrency || !txn.amountDeltaUsd || !txn.usdRate
+      withMethod || txn.account.currency === mainCurrency || !txn.amountDeltaMain || !txn.usdRate
         ? null
         : {
-            amount: txn.amountDeltaUsd.abs().toString(),
+            amount: txn.amountDeltaMain.abs().toString(),
             rate: `1 ${mainCurrency} = ${txn.usdRate.dividedBy(txn.exchangeRate).toDecimalPlaces(6)} ${txn.account.currency}`,
             currency: mainCurrency,
           },

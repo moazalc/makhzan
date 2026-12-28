@@ -31,8 +31,8 @@ export default async function JournalEntryPage({ params }: { params: Promise<{ i
   // Decision 10: only a posted manual entry that nothing has reversed yet.
   const reversible =
     can(await getCurrentUser(), "journal:manual") && entry.kind === "MANUAL" && entry.status === "POSTED" && !entry.reversedBy;
-  const totalDr = entry.lines.reduce((s, l) => s.plus(l.debitUsd), new Prisma.Decimal(0));
-  const totalCr = entry.lines.reduce((s, l) => s.plus(l.creditUsd), new Prisma.Decimal(0));
+  const totalDr = entry.lines.reduce((s, l) => s.plus(l.debitMain), new Prisma.Decimal(0));
+  const totalCr = entry.lines.reduce((s, l) => s.plus(l.creditMain), new Prisma.Decimal(0));
   const link = (e: { id: string; number: string } | null) =>
     e ? (
       <Link href={`/books/journal/${e.id}`} className="font-mono text-primary hover:underline">

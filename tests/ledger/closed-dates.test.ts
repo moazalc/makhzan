@@ -154,7 +154,7 @@ describe("editing a date into a closed month", () => {
     await usdFlow();
     const bill = await prisma.invoice.findFirstOrThrow({ where: { direction: "PURCHASE", status: "VALIDATED", vendorRef: "V-2" } });
     const cat = await prisma.expenseCategory.findFirstOrThrow();
-    const lines = [{ label: "Storage", categoryId: cat.id, amount: "500", currency: "LYD" as const, perUsd: "5" }];
+    const lines = [{ label: "Storage", categoryId: cat.id, amount: "500", currency: "LYD" as const, perMain: "5" }];
     const lc = await createLandedCost({ invoiceId: bill.id, lines });
     await close(prevPeriod(periodOf(now(), TZ)));
     const entries = await prisma.journalEntry.count();
@@ -181,8 +181,8 @@ describe("zero amounts only for revaluation", () => {
       date: new Date("2026-12-05T10:00:00Z"),
       kind,
       lines: [
-        { accountId: receivables, debitUsd: "10", amount: "0", currency: "LYD" as const, rate: "5" },
-        { accountId: fx, creditUsd: "10", amount: "10", currency: "USD" as const, rate: "1" },
+        { accountId: receivables, debitMain: "10", amount: "0", currency: "LYD" as const, rate: "5" },
+        { accountId: fx, creditMain: "10", amount: "10", currency: "USD" as const, rate: "1" },
       ],
     });
 

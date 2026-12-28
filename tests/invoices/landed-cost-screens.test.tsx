@@ -41,7 +41,7 @@ const builder = (extra: { received?: boolean }) => (
     invoiceRef="INV-1"
     mainCurrency="USD"
     invoiceNet="1000"
-    perUsd={{ USD: "1", LYD: "7.5", AED: null }}
+    perMain={{ USD: "1", LYD: "7.5", AED: null }}
     categories={[]}
     backHref="/x"
     edit={{
@@ -73,14 +73,14 @@ describe("landed cost form after receipt", () => {
 });
 
 describe("landed cost form in dollars", () => {
-  const withLines = (lines: { currency: string; amount: string; perUsd: string }[]) => (
+  const withLines = (lines: { currency: string; amount: string; perMain: string }[]) => (
     <LandedCostBuilder
       heading={{ title: "T" }}
       invoiceId="i1"
       invoiceRef="INV-1"
       mainCurrency="USD"
       invoiceNet="1000"
-      perUsd={{ USD: "1", LYD: "7.5", AED: null }}
+      perMain={{ USD: "1", LYD: "7.5", AED: null }}
       categories={[]}
       backHref="/x"
       edit={{
@@ -96,8 +96,8 @@ describe("landed cost form in dollars", () => {
   it("divides a dinar cost by its rate and totals in dollars", () => {
     const html = wrap(
       withLines([
-        { currency: "USD", amount: "50", perUsd: "1" },
-        { currency: "LYD", amount: "1500", perUsd: "7.5" },
+        { currency: "USD", amount: "50", perMain: "1" },
+        { currency: "LYD", amount: "1500", perMain: "7.5" },
       ]),
     );
     expect(html).toContain("USD 200.00"); // the customs row
@@ -107,8 +107,8 @@ describe("landed cost form in dollars", () => {
   });
 
   it("offers a rate box only on a row that needs one", () => {
-    expect(wrap(withLines([{ currency: "USD", amount: "50", perUsd: "1" }]))).not.toContain("1 USD =");
-    expect(wrap(withLines([{ currency: "LYD", amount: "50", perUsd: "" }]))).toContain("1 USD =");
+    expect(wrap(withLines([{ currency: "USD", amount: "50", perMain: "1" }]))).not.toContain("1 USD =");
+    expect(wrap(withLines([{ currency: "LYD", amount: "50", perMain: "" }]))).toContain("1 USD =");
   });
 });
 
@@ -118,15 +118,15 @@ describe("landed cost adjustments table", () => {
       id: "a1",
       kind: "EDIT" as const,
       date: new Date("2026-12-05T00:00:00Z"),
-      deltaUsd: "100.00",
+      deltaMain: "100.00",
       lines: [
         {
           productId: "p1",
           productName: "Brake pad",
           receivedQty: "10.000",
           onHandQty: "4.000",
-          stockUsd: "40.00",
-          cogsUsd: "60.00",
+          stockMain: "40.00",
+          cogsMain: "60.00",
         },
       ],
     },

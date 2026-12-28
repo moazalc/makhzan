@@ -11,7 +11,7 @@ import {
   decimalToNumber,
 } from "@/lib/format";
 import { countryName } from "@/lib/countries";
-import { getMainCurrency, perUsdRateOn } from "@/lib/fx";
+import { getMainCurrency, perMainRateOn } from "@/lib/fx";
 import { getProductById } from "@/modules/products/queries";
 import {
   getProductStock,
@@ -85,8 +85,8 @@ import {
 
 /** What 1 of `currency` is worth in dollars today; null with no rate on file. */
 async function usdPer(currency: Currency): Promise<Prisma.Decimal | null> {
-  const perUsd = await perUsdRateOn(currency, new Date());
-  return perUsd && new Prisma.Decimal(1).div(perUsd);
+  const perMain = await perMainRateOn(currency, new Date());
+  return perMain && new Prisma.Decimal(1).div(perMain);
 }
 
 export default async function ProductDetailPage({
@@ -373,11 +373,11 @@ export default async function ProductDetailPage({
               currency={record.currency}
               retail={{
                 price: record.retailPrice,
-                margin: priceMargin({ price: record.retailPrice, rate, cost: record.costPriceUsd }),
+                margin: priceMargin({ price: record.retailPrice, rate, cost: record.costPriceMain }),
               }}
               bulk={{
                 price: record.sellPrice,
-                margin: priceMargin({ price: record.sellPrice, rate, cost: record.costPriceUsd }),
+                margin: priceMargin({ price: record.sellPrice, rate, cost: record.costPriceMain }),
               }}
               targets={{
                 retail: target(policy.retailMarginPct),
@@ -404,7 +404,7 @@ export default async function ProductDetailPage({
             {canReadInvoices && (
               <LastBoughtTile
                 purchase={lastPurchase}
-                costNow={record.costPriceUsd}
+                costNow={record.costPriceMain}
                 costCurrency={mainCurrency}
                 href={lastPurchase ? invoiceHref("PURCHASE", lastPurchase.invoiceId) : null}
                 now={now}
@@ -572,7 +572,7 @@ async function InvoicesTab({
 /**
  * Where the stock is and what it is worth, warehouse by warehouse.
  *
- * The cost is the company's one cost, measured in dollars (`costPriceUsd`), so
+ * The cost is the company's one cost, measured in dollars (`costPriceMain`), so
  * it is never converted. The list prices are the product's own currency and are
  * converted at TODAY's rate — a price is live policy, not a frozen document
  * figure. With no rate on file there is nothing honest to convert with, so the
@@ -594,7 +594,7 @@ async function WarehousesTab({
     defaultSort: { field: "warehouse", dir: "asc" },
   });
 
-  const perMain = await perUsdRateOn(product.currency, new Date());
+  const perMain = await perMainRateOn(product.currency, new Date());
   const converted = perMain !== null;
   const priceRate = perMain ? new Prisma.Decimal(1).dividedBy(perMain) : new Prisma.Decimal(1);
   const priceCurrency = converted ? mainCurrency : product.currency;
@@ -625,7 +625,7 @@ async function WarehousesTab({
         />
         <SummaryItem
           label={t.totals.cost}
-          value={formatMoney(valueAt(product.costPriceUsd, false), mainCurrency, locale)}
+          value={formatMoney(valueAt(product.costPriceMain, false), mainCurrency, locale)}
         />
         <SummaryItem
           label={t.totals.retail}
@@ -642,7 +642,7 @@ async function WarehousesTab({
           measureCurrency: mainCurrency,
           pricing: {
             unit: product.unit,
-            costPriceUsd: product.costPriceUsd,
+            costPriceMain: product.costPriceMain,
             retailPrice: product.retailPrice,
             sellPrice: product.sellPrice,
             priceRate,

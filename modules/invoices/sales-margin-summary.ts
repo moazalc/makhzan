@@ -38,13 +38,13 @@ export function summarizeSalesMargin(rows: SalesMarginRow[]): SalesMarginRow | n
 
   // The same rules in dollars, over the MEASURED rows only (a row with no
   // dollar rate behind it has a null revenue); unknown when none is measured.
-  const measured = rows.filter((r) => r.revenueUsd !== null);
-  const revenueUsd = measured.length === 0 ? null : measured.reduce((sum, r) => sum + cents(r.revenueUsd!), 0);
-  const costedUsd = measured.filter((r) => r.cogsUsd !== null);
-  const cogsUsd = costedUsd.length === 0 ? null : costedUsd.reduce((sum, r) => sum + cents(r.cogsUsd!), 0);
-  const costedRevenueUsd =
-    measured.length === 0 ? null : costedUsd.reduce((sum, r) => sum + cents(r.costedRevenueUsd!), 0);
-  const marginUsd = cogsUsd === null || costedRevenueUsd === null ? null : costedRevenueUsd - cogsUsd;
+  const measured = rows.filter((r) => r.revenueMain !== null);
+  const revenueMain = measured.length === 0 ? null : measured.reduce((sum, r) => sum + cents(r.revenueMain!), 0);
+  const costedMain = measured.filter((r) => r.cogsMain !== null);
+  const cogsMain = costedMain.length === 0 ? null : costedMain.reduce((sum, r) => sum + cents(r.cogsMain!), 0);
+  const costedRevenueMain =
+    measured.length === 0 ? null : costedMain.reduce((sum, r) => sum + cents(r.costedRevenueMain!), 0);
+  const marginMain = cogsMain === null || costedRevenueMain === null ? null : costedRevenueMain - cogsMain;
 
   return {
     id: "__total__",
@@ -54,11 +54,11 @@ export function summarizeSalesMargin(rows: SalesMarginRow[]): SalesMarginRow | n
     marginBase: margin === null ? null : money(margin),
     marginPct: pct(margin, costedRevenue),
     costedRevenueBase: money(costedRevenue),
-    revenueUsd: revenueUsd === null ? null : money(revenueUsd),
-    cogsUsd: cogsUsd === null ? null : money(cogsUsd),
-    marginUsd: marginUsd === null ? null : money(marginUsd),
-    marginPctUsd: costedRevenueUsd === null ? null : pct(marginUsd, costedRevenueUsd),
-    costedRevenueUsd: costedRevenueUsd === null ? null : money(costedRevenueUsd),
+    revenueMain: revenueMain === null ? null : money(revenueMain),
+    cogsMain: cogsMain === null ? null : money(cogsMain),
+    marginMain: marginMain === null ? null : money(marginMain),
+    marginPctMain: costedRevenueMain === null ? null : pct(marginMain, costedRevenueMain),
+    costedRevenueMain: costedRevenueMain === null ? null : money(costedRevenueMain),
     quantity: String(rows.reduce((sum, r) => sum + milli(r.quantity), 0) / 1000),
     documents: rows.reduce((sum, r) => sum + r.documents, 0),
     uncostedLines: rows.reduce((sum, r) => sum + r.uncostedLines, 0),

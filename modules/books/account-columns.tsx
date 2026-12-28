@@ -32,7 +32,7 @@ export const accountColumns: Column<AccountSummary>[] = [
     id: "balance",
     header: header("balance"),
     align: "end",
-    cell: (a, { locale }) => <span className="whitespace-nowrap">{balance(a.balanceUsd, locale)}</span>,
+    cell: (a, { locale }) => <span className="whitespace-nowrap">{balance(a.balanceMain, locale)}</span>,
   },
   {
     id: "held",

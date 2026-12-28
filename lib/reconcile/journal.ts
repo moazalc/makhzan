@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/lib/generated/prisma/client";
 import { loaderFor } from "@/lib/ledger/load";
 import { loadCtx } from "@/lib/ledger/load/fill";
-import { invoiceUsd } from "@/lib/ledger/load/selling";
+import { invoiceMain } from "@/lib/ledger/load/selling";
 import { listSources } from "@/lib/ledger/replay";
 import { cents } from "@/lib/ledger/rules/lines";
 import { splitPurchaseSubtotal } from "@/lib/ledger/rules/purchases";
@@ -37,7 +37,7 @@ const journalCash: Check = {
              a."bookWorthMain"::text AS "bookWorth", COALESCE(j.usd, 0)::text AS "journalWorth"
       FROM "BankAccount" a
       LEFT JOIN (
-        SELECT la."systemKey", SUM(${HELD}) AS held, SUM(l."debitUsd" - l."creditUsd") AS usd
+        SELECT la."systemKey", SUM(${HELD}) AS held, SUM(l."debitMain" - l."creditMain") AS usd
         FROM "JournalLine" l JOIN "LedgerAccount" la ON la."id" = l."accountId"
         WHERE la."systemKey" LIKE 'cash:%'
         GROUP BY la."systemKey"
@@ -80,7 +80,7 @@ const journalStock: Check = {
   run: (db) =>
     db.$queryRawUnsafe<CheckFailure[]>(`
       WITH stock AS (
-        SELECT l."productId", l."entryId", (l."debitUsd" - l."creditUsd") AS usd
+        SELECT l."productId", l."entryId", (l."debitMain" - l."creditMain") AS usd
         FROM "JournalLine" l JOIN "LedgerAccount" la ON la."id" = l."accountId"
         WHERE la."systemKey" = 'stock'
       ), active AS (
@@ -88,7 +88,7 @@ const journalStock: Check = {
       ), mv AS (
         SELECT m."productId",
                CASE
-                 WHEN m."unitCostUsd" IS NOT NULL THEN SIGN(m."qtyDelta") * ROUND(ABS(m."qtyDelta") * m."unitCostUsd", 2)
+                 WHEN m."unitCostMain" IS NOT NULL THEN SIGN(m."qtyDelta") * ROUND(ABS(m."qtyDelta") * m."unitCostMain", 2)
                  WHEN m."sourceType" IS NULL OR m."sourceType" = 'MANUAL' THEN COALESCE((
                    SELECT SUM(s.usd) FROM stock s JOIN active a ON a."id" = s."entryId"
                    WHERE a."sourceType" = 'STOCK_MOVEMENT' AND a."sourceId" = m."id" AND s."productId" = m."productId"), 0)
@@ -101,7 +101,7 @@ const journalStock: Check = {
         WHERE m."transferId" IS NULL AND m."type" NOT IN ('TRANSFER_IN', 'TRANSFER_OUT')
       ), late AS (
         -- Books 3d: a late landed cost's stock share, per product.
-        SELECT "productId", "stockUsd" AS usd FROM "LandedCostAdjustmentLine"
+        SELECT "productId", "stockMain" AS usd FROM "LandedCostAdjustmentLine"
       ), expected AS (
         SELECT "productId", SUM(usd) AS usd
         FROM (SELECT "productId", usd FROM mv UNION ALL SELECT "productId", usd FROM late) x
@@ -141,28 +141,28 @@ const journalTransit: Check = {
     let expected = new Prisma.Decimal(0);
     for (const inv of invoices) {
       const received = new Map<string, Prisma.Decimal>();
-      let movedUsd = new Prisma.Decimal(0);
+      let movedMain = new Prisma.Decimal(0);
       for (const r of inv.order?.receipts ?? []) {
         for (const l of r.lines) {
           received.set(l.productId, (received.get(l.productId) ?? new Prisma.Decimal(0)).plus(l.quantity));
-          movedUsd = movedUsd.plus(cents(l.quantity.times(l.unitCostUsd ?? 0)));
+          movedMain = movedMain.plus(cents(l.quantity.times(l.unitCostMain ?? 0)));
         }
       }
       const lines = inv.order?.lines.filter((l) => l.productId) ?? [];
       const done = lines.length > 0 && lines.every((l) => (received.get(l.productId!) ?? new Prisma.Decimal(0)).gte(l.quantity));
       if (done) continue;
-      const u = await invoiceUsd(inv, ctx, []);
-      if (u.subtotalUsd === null) continue;
-      let left = splitPurchaseSubtotal(u.subtotalUsd, inv.lines).goodsUsd;
-      const landed = await tx.landedCostLine.findMany({ where: { landedCost: { invoiceId: inv.id } }, select: { amountUsd: true } });
-      for (const l of landed) left = left.plus(l.amountUsd ?? 0);
+      const u = await invoiceMain(inv, ctx, []);
+      if (u.subtotalMain === null) continue;
+      let left = splitPurchaseSubtotal(u.subtotalMain, inv.lines).goodsMain;
+      const landed = await tx.landedCostLine.findMany({ where: { landedCost: { invoiceId: inv.id } }, select: { amountMain: true } });
+      for (const l of landed) left = left.plus(l.amountMain ?? 0);
       // Books 3d: what late landed-cost adjustments already moved out of transit.
-      const adjusted = await tx.landedCostAdjustment.aggregate({ where: { invoiceId: inv.id }, _sum: { transitUsd: true } });
-      left = left.minus(adjusted._sum.transitUsd ?? 0);
-      expected = expected.plus(left.minus(movedUsd));
+      const adjusted = await tx.landedCostAdjustment.aggregate({ where: { invoiceId: inv.id }, _sum: { transitMain: true } });
+      left = left.minus(adjusted._sum.transitMain ?? 0);
+      expected = expected.plus(left.minus(movedMain));
     }
     const [row] = await db.$queryRawUnsafe<{ usd: string | null }[]>(`
-      SELECT SUM(l."debitUsd" - l."creditUsd")::text AS usd
+      SELECT SUM(l."debitMain" - l."creditMain")::text AS usd
       FROM "JournalLine" l JOIN "LedgerAccount" la ON la."id" = l."accountId"
       WHERE la."systemKey" = 'goodsInTransit'`);
     const journal = new Prisma.Decimal(row?.usd ?? 0);

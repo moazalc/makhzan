@@ -18,8 +18,8 @@ export type Money = Prisma.Decimal | string;
 export type JournalLineInput = {
   accountId: string;
   /** Exactly one of the two sides is above zero. */
-  debitUsd?: Money;
-  creditUsd?: Money;
+  debitMain?: Money;
+  creditMain?: Money;
   /** The original amount, positive, in `currency`. */
   amount: Money;
   currency: Currency;
@@ -107,8 +107,8 @@ export async function postJournal(
   const zeroAllowed = entry.kind === "REVALUATION" || entry.allowZeroAmount === true;
   const kept: Rounded[] = [];
   for (const input of entry.lines) {
-    const debit = toDecimal(input.debitUsd, "debitUsd");
-    const credit = toDecimal(input.creditUsd, "creditUsd");
+    const debit = toDecimal(input.debitMain, "debitMain");
+    const credit = toDecimal(input.creditMain, "creditMain");
     const amount = toDecimal(input.amount, "amount");
     const rate = toDecimal(input.rate, "rate");
     if (debit.isNegative() || credit.isNegative()) {
@@ -138,8 +138,8 @@ export async function postJournal(
   const lines: Prisma.JournalLineCreateWithoutEntryInput[] = [];
   const base = (l: Rounded): Prisma.JournalLineCreateWithoutEntryInput => ({
     account: { connect: { id: l.input.accountId } },
-    debitUsd: l.debit,
-    creditUsd: l.credit,
+    debitMain: l.debit,
+    creditMain: l.credit,
     amount: new Prisma.Decimal(l.input.amount),
     currency: l.input.currency,
     rate: new Prisma.Decimal(l.input.rate),
@@ -159,8 +159,8 @@ export async function postJournal(
     const amount = gap.abs();
     lines.push({
       account: { connect: { id: roundingId } },
-      debitUsd: gap.isNegative() ? amount : ZERO,
-      creditUsd: gap.isNegative() ? ZERO : amount,
+      debitMain: gap.isNegative() ? amount : ZERO,
+      creditMain: gap.isNegative() ? ZERO : amount,
       amount,
       currency: "USD",
       rate: ONE,

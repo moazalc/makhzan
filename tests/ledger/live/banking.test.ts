@@ -3,7 +3,7 @@ import { prisma, resetDb } from "../../helpers/db";
 import { asSuperAdmin } from "../../helpers/auth";
 import { makeThirdParty } from "../../helpers/fixtures";
 import { setJournalMode } from "../../helpers/ledger";
-import { activeFor, netUsd, openFailures } from "./helpers";
+import { activeFor, netMain, openFailures } from "./helpers";
 import { activeEntryFor } from "@/lib/ledger/reverse";
 import {
   createAccount,
@@ -110,10 +110,10 @@ describe("live posting: banking", () => {
     expect(second).not.toBe(first);
     const reversal = await prisma.journalEntry.findFirstOrThrow({ where: { reversesId: first } });
     expect(reversal.date.toISOString().slice(0, 10)).toBe("2026-11-10");
-    expect(await netUsd("expensesToPay")).toBe("-200.00");
+    expect(await netMain("expensesToPay")).toBe("-200.00");
     await deleteExpense(x.id);
     expect(await activeEntryFor(prisma, "EXPENSE", x.id)).toBeNull();
-    expect(await netUsd("expensesToPay")).toBe("0.00");
+    expect(await netMain("expensesToPay")).toBe("0.00");
   });
 
   it("reversing a transfer reverses its entry", async () => {
@@ -136,7 +136,7 @@ describe("live posting: banking", () => {
     await reverseLoan(loan.id);
     expect(await activeEntryFor(prisma, "LOAN", loan.id)).toBeNull();
     expect(await prisma.journalEntry.count({ where: { reversesId: entry } })).toBe(1);
-    expect(await netUsd("loansTaken")).toBe("0.00");
+    expect(await netMain("loansTaken")).toBe("0.00");
   });
 
   it("reversing a manual cash row books the reversal at the original's rates", async () => {
@@ -146,7 +146,7 @@ describe("live posting: banking", () => {
     await newRate("8");
     const rev = await reverseManualTransaction(m.id, { reason: "typo" });
     await activeFor("MANUAL_CASH", rev.id);
-    expect(await netUsd("customerCredit")).toBe("0.00");
+    expect(await netMain("customerCredit")).toBe("0.00");
     expect(await openFailures()).toEqual([]);
   });
 
@@ -159,7 +159,7 @@ describe("live posting: banking", () => {
     await reverseCreditEntry(opening.id, { reason: "typo" });
     const first = await prisma.creditEntry.findFirstOrThrow({ where: { reversalOfId: opening.id } });
     await activeFor("PARTY_ENTRY", first.id);
-    expect(await netUsd("openingBalances")).toBe("0.00");
+    expect(await netMain("openingBalances")).toBe("0.00");
     expect(await openFailures()).toEqual([]);
   });
 });

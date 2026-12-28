@@ -1,5 +1,5 @@
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
-import { credit, currencyPerUsd, debit, requireUsd, usdHeld } from "./lines";
+import { credit, currencyPerMain, debit, requireMain, usdHeld } from "./lines";
 import type { RuleEntry, RuleLine } from "./types";
 
 export type PaymentFacts = {
@@ -24,12 +24,12 @@ export type PaymentFacts = {
   allocations: {
     /** PaymentAllocation.amount, invoice currency */
     amount: Prisma.Decimal;
-    /** PaymentAllocation.amountUsd */
-    amountUsd: Prisma.Decimal | null;
-    /** PaymentAllocation.fxGainLossUsd */
-    fxGainLossUsd: Prisma.Decimal | null;
-    /** PaymentAllocation.bankRateDiffUsd */
-    bankRateDiffUsd: Prisma.Decimal | null;
+    /** PaymentAllocation.amountMain */
+    amountMain: Prisma.Decimal | null;
+    /** PaymentAllocation.fxGainLossMain */
+    fxGainLossMain: Prisma.Decimal | null;
+    /** PaymentAllocation.bankRateDiffMain */
+    bankRateDiffMain: Prisma.Decimal | null;
     /** Invoice.currency */
     invoiceCurrency: Currency;
     /** Invoice.exchangeRate */
@@ -51,21 +51,21 @@ export function invoicePayment(f: PaymentFacts): RuleEntry {
   const party = { system: sale ? "receivables" : "payables" } as const;
   const tags = { counterpartyId: f.counterpartyId };
   const lines: RuleLine[] = [];
-  let cashUsd = ZERO;
+  let cashMain = ZERO;
 
   for (const a of f.allocations) {
-    const amountUsd = requireUsd(a.amountUsd, "PaymentAllocation.amountUsd");
-    const fx = a.fxGainLossUsd ?? ZERO;
-    const gap = a.bankRateDiffUsd ?? ZERO;
-    cashUsd = cashUsd.plus(amountUsd);
-    const partyUsd = sale ? amountUsd.minus(fx).minus(gap) : amountUsd.plus(fx).minus(gap);
+    const amountMain = requireMain(a.amountMain, "PaymentAllocation.amountMain");
+    const fx = a.fxGainLossMain ?? ZERO;
+    const gap = a.bankRateDiffMain ?? ZERO;
+    cashMain = cashMain.plus(amountMain);
+    const partyMain = sale ? amountMain.minus(fx).minus(gap) : amountMain.plus(fx).minus(gap);
     const held = {
       amount: a.amount,
       currency: a.invoiceCurrency,
-      rate: currencyPerUsd(a.invoiceCurrency, a.invoiceExchangeRate, a.invoiceUsdRate),
+      rate: currencyPerMain(a.invoiceCurrency, a.invoiceExchangeRate, a.invoiceUsdRate),
     };
     lines.push(
-      ...(sale ? credit(party, partyUsd, held, tags) : debit(party, partyUsd, held, tags)),
+      ...(sale ? credit(party, partyMain, held, tags) : debit(party, partyMain, held, tags)),
       ...credit({ system: "realisedFx" }, fx, usdHeld(fx)),
       ...(sale
         ? credit({ system: "bankRateDifference" }, gap, usdHeld(gap))
@@ -76,12 +76,12 @@ export function invoicePayment(f: PaymentFacts): RuleEntry {
   const cashHeld = {
     amount: f.cashAmount.abs(),
     currency: f.accountCurrency,
-    rate: currencyPerUsd(f.accountCurrency, f.cashExchangeRate, f.cashUsdRate),
+    rate: currencyPerMain(f.accountCurrency, f.cashExchangeRate, f.cashUsdRate),
   };
   const cashTags = { bankAccountId: f.bankAccountId };
   const cashLines = sale
-    ? debit({ cash: f.bankAccountId }, cashUsd, cashHeld, cashTags)
-    : credit({ cash: f.bankAccountId }, cashUsd, cashHeld, cashTags);
+    ? debit({ cash: f.bankAccountId }, cashMain, cashHeld, cashTags)
+    : credit({ cash: f.bankAccountId }, cashMain, cashHeld, cashTags);
 
   return { date: f.date, sourceType: "PAYMENT", sourceId: f.cashTxnId, lines: [...cashLines, ...lines] };
 }

@@ -29,13 +29,13 @@ export type AggregateReceiptLine = {
 export type ReceiptLineAvgAggregateOutputType = {
   quantity: runtime.Decimal | null
   unitCost: runtime.Decimal | null
-  unitCostUsd: runtime.Decimal | null
+  unitCostMain: runtime.Decimal | null
 }
 
 export type ReceiptLineSumAggregateOutputType = {
   quantity: runtime.Decimal | null
   unitCost: runtime.Decimal | null
-  unitCostUsd: runtime.Decimal | null
+  unitCostMain: runtime.Decimal | null
 }
 
 export type ReceiptLineMinAggregateOutputType = {
@@ -46,7 +46,7 @@ export type ReceiptLineMinAggregateOutputType = {
   orderLineId: string | null
   quantity: runtime.Decimal | null
   unitCost: runtime.Decimal | null
-  unitCostUsd: runtime.Decimal | null
+  unitCostMain: runtime.Decimal | null
 }
 
 export type ReceiptLineMaxAggregateOutputType = {
@@ -57,7 +57,7 @@ export type ReceiptLineMaxAggregateOutputType = {
   orderLineId: string | null
   quantity: runtime.Decimal | null
   unitCost: runtime.Decimal | null
-  unitCostUsd: runtime.Decimal | null
+  unitCostMain: runtime.Decimal | null
 }
 
 export type ReceiptLineCountAggregateOutputType = {
@@ -68,7 +68,7 @@ export type ReceiptLineCountAggregateOutputType = {
   orderLineId: number
   quantity: number
   unitCost: number
-  unitCostUsd: number
+  unitCostMain: number
   _all: number
 }
 
@@ -76,13 +76,13 @@ export type ReceiptLineCountAggregateOutputType = {
 export type ReceiptLineAvgAggregateInputType = {
   quantity?: true
   unitCost?: true
-  unitCostUsd?: true
+  unitCostMain?: true
 }
 
 export type ReceiptLineSumAggregateInputType = {
   quantity?: true
   unitCost?: true
-  unitCostUsd?: true
+  unitCostMain?: true
 }
 
 export type ReceiptLineMinAggregateInputType = {
@@ -93,7 +93,7 @@ export type ReceiptLineMinAggregateInputType = {
   orderLineId?: true
   quantity?: true
   unitCost?: true
-  unitCostUsd?: true
+  unitCostMain?: true
 }
 
 export type ReceiptLineMaxAggregateInputType = {
@@ -104,7 +104,7 @@ export type ReceiptLineMaxAggregateInputType = {
   orderLineId?: true
   quantity?: true
   unitCost?: true
-  unitCostUsd?: true
+  unitCostMain?: true
 }
 
 export type ReceiptLineCountAggregateInputType = {
@@ -115,7 +115,7 @@ export type ReceiptLineCountAggregateInputType = {
   orderLineId?: true
   quantity?: true
   unitCost?: true
-  unitCostUsd?: true
+  unitCostMain?: true
   _all?: true
 }
 
@@ -213,7 +213,7 @@ export type ReceiptLineGroupByOutputType = {
   orderLineId: string | null
   quantity: runtime.Decimal
   unitCost: runtime.Decimal
-  unitCostUsd: runtime.Decimal | null
+  unitCostMain: runtime.Decimal | null
   _count: ReceiptLineCountAggregateOutputType | null
   _avg: ReceiptLineAvgAggregateOutputType | null
   _sum: ReceiptLineSumAggregateOutputType | null
@@ -247,7 +247,7 @@ export type ReceiptLineWhereInput = {
   orderLineId?: Prisma.StringNullableFilter<"ReceiptLine"> | string | null
   quantity?: Prisma.DecimalFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: Prisma.DecimalNullableFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: Prisma.DecimalNullableFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   receipt?: Prisma.XOR<Prisma.ReceiptScalarRelationFilter, Prisma.ReceiptWhereInput>
 }
 
@@ -259,7 +259,7 @@ export type ReceiptLineOrderByWithRelationInput = {
   orderLineId?: Prisma.SortOrderInput | Prisma.SortOrder
   quantity?: Prisma.SortOrder
   unitCost?: Prisma.SortOrder
-  unitCostUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  unitCostMain?: Prisma.SortOrderInput | Prisma.SortOrder
   receipt?: Prisma.ReceiptOrderByWithRelationInput
 }
 
@@ -274,7 +274,7 @@ export type ReceiptLineWhereUniqueInput = Prisma.AtLeast<{
   orderLineId?: Prisma.StringNullableFilter<"ReceiptLine"> | string | null
   quantity?: Prisma.DecimalFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: Prisma.DecimalNullableFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: Prisma.DecimalNullableFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   receipt?: Prisma.XOR<Prisma.ReceiptScalarRelationFilter, Prisma.ReceiptWhereInput>
 }, "id">
 
@@ -286,7 +286,7 @@ export type ReceiptLineOrderByWithAggregationInput = {
   orderLineId?: Prisma.SortOrderInput | Prisma.SortOrder
   quantity?: Prisma.SortOrder
   unitCost?: Prisma.SortOrder
-  unitCostUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  unitCostMain?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.ReceiptLineCountOrderByAggregateInput
   _avg?: Prisma.ReceiptLineAvgOrderByAggregateInput
   _max?: Prisma.ReceiptLineMaxOrderByAggregateInput
@@ -305,7 +305,7 @@ export type ReceiptLineScalarWhereWithAggregatesInput = {
   orderLineId?: Prisma.StringNullableWithAggregatesFilter<"ReceiptLine"> | string | null
   quantity?: Prisma.DecimalWithAggregatesFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalWithAggregatesFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: Prisma.DecimalNullableWithAggregatesFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: Prisma.DecimalNullableWithAggregatesFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type ReceiptLineCreateInput = {
@@ -315,7 +315,7 @@ export type ReceiptLineCreateInput = {
   orderLineId?: string | null
   quantity: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost: runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   receipt: Prisma.ReceiptCreateNestedOneWithoutLinesInput
 }
 
@@ -327,7 +327,7 @@ export type ReceiptLineUncheckedCreateInput = {
   orderLineId?: string | null
   quantity: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost: runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type ReceiptLineUpdateInput = {
@@ -337,7 +337,7 @@ export type ReceiptLineUpdateInput = {
   orderLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   quantity?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   receipt?: Prisma.ReceiptUpdateOneRequiredWithoutLinesNestedInput
 }
 
@@ -349,7 +349,7 @@ export type ReceiptLineUncheckedUpdateInput = {
   orderLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   quantity?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type ReceiptLineCreateManyInput = {
@@ -360,7 +360,7 @@ export type ReceiptLineCreateManyInput = {
   orderLineId?: string | null
   quantity: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost: runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type ReceiptLineUpdateManyMutationInput = {
@@ -370,7 +370,7 @@ export type ReceiptLineUpdateManyMutationInput = {
   orderLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   quantity?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type ReceiptLineUncheckedUpdateManyInput = {
@@ -381,7 +381,7 @@ export type ReceiptLineUncheckedUpdateManyInput = {
   orderLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   quantity?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type ReceiptLineListRelationFilter = {
@@ -402,13 +402,13 @@ export type ReceiptLineCountOrderByAggregateInput = {
   orderLineId?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
   unitCost?: Prisma.SortOrder
-  unitCostUsd?: Prisma.SortOrder
+  unitCostMain?: Prisma.SortOrder
 }
 
 export type ReceiptLineAvgOrderByAggregateInput = {
   quantity?: Prisma.SortOrder
   unitCost?: Prisma.SortOrder
-  unitCostUsd?: Prisma.SortOrder
+  unitCostMain?: Prisma.SortOrder
 }
 
 export type ReceiptLineMaxOrderByAggregateInput = {
@@ -419,7 +419,7 @@ export type ReceiptLineMaxOrderByAggregateInput = {
   orderLineId?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
   unitCost?: Prisma.SortOrder
-  unitCostUsd?: Prisma.SortOrder
+  unitCostMain?: Prisma.SortOrder
 }
 
 export type ReceiptLineMinOrderByAggregateInput = {
@@ -430,13 +430,13 @@ export type ReceiptLineMinOrderByAggregateInput = {
   orderLineId?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
   unitCost?: Prisma.SortOrder
-  unitCostUsd?: Prisma.SortOrder
+  unitCostMain?: Prisma.SortOrder
 }
 
 export type ReceiptLineSumOrderByAggregateInput = {
   quantity?: Prisma.SortOrder
   unitCost?: Prisma.SortOrder
-  unitCostUsd?: Prisma.SortOrder
+  unitCostMain?: Prisma.SortOrder
 }
 
 export type ReceiptLineCreateNestedManyWithoutReceiptInput = {
@@ -488,7 +488,7 @@ export type ReceiptLineCreateWithoutReceiptInput = {
   orderLineId?: string | null
   quantity: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost: runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type ReceiptLineUncheckedCreateWithoutReceiptInput = {
@@ -498,7 +498,7 @@ export type ReceiptLineUncheckedCreateWithoutReceiptInput = {
   orderLineId?: string | null
   quantity: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost: runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type ReceiptLineCreateOrConnectWithoutReceiptInput = {
@@ -538,7 +538,7 @@ export type ReceiptLineScalarWhereInput = {
   orderLineId?: Prisma.StringNullableFilter<"ReceiptLine"> | string | null
   quantity?: Prisma.DecimalFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: Prisma.DecimalNullableFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: Prisma.DecimalNullableFilter<"ReceiptLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type ReceiptLineCreateManyReceiptInput = {
@@ -548,7 +548,7 @@ export type ReceiptLineCreateManyReceiptInput = {
   orderLineId?: string | null
   quantity: runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost: runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type ReceiptLineUpdateWithoutReceiptInput = {
@@ -558,7 +558,7 @@ export type ReceiptLineUpdateWithoutReceiptInput = {
   orderLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   quantity?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type ReceiptLineUncheckedUpdateWithoutReceiptInput = {
@@ -568,7 +568,7 @@ export type ReceiptLineUncheckedUpdateWithoutReceiptInput = {
   orderLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   quantity?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 export type ReceiptLineUncheckedUpdateManyWithoutReceiptInput = {
@@ -578,7 +578,7 @@ export type ReceiptLineUncheckedUpdateManyWithoutReceiptInput = {
   orderLineId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   quantity?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   unitCost?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  unitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  unitCostMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
 }
 
 
@@ -591,7 +591,7 @@ export type ReceiptLineSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   orderLineId?: boolean
   quantity?: boolean
   unitCost?: boolean
-  unitCostUsd?: boolean
+  unitCostMain?: boolean
   receipt?: boolean | Prisma.ReceiptDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["receiptLine"]>
 
@@ -603,7 +603,7 @@ export type ReceiptLineSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   orderLineId?: boolean
   quantity?: boolean
   unitCost?: boolean
-  unitCostUsd?: boolean
+  unitCostMain?: boolean
   receipt?: boolean | Prisma.ReceiptDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["receiptLine"]>
 
@@ -615,7 +615,7 @@ export type ReceiptLineSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   orderLineId?: boolean
   quantity?: boolean
   unitCost?: boolean
-  unitCostUsd?: boolean
+  unitCostMain?: boolean
   receipt?: boolean | Prisma.ReceiptDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["receiptLine"]>
 
@@ -627,10 +627,10 @@ export type ReceiptLineSelectScalar = {
   orderLineId?: boolean
   quantity?: boolean
   unitCost?: boolean
-  unitCostUsd?: boolean
+  unitCostMain?: boolean
 }
 
-export type ReceiptLineOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "receiptId" | "productId" | "warehouseId" | "orderLineId" | "quantity" | "unitCost" | "unitCostUsd", ExtArgs["result"]["receiptLine"]>
+export type ReceiptLineOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "receiptId" | "productId" | "warehouseId" | "orderLineId" | "quantity" | "unitCost" | "unitCostMain", ExtArgs["result"]["receiptLine"]>
 export type ReceiptLineInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   receipt?: boolean | Prisma.ReceiptDefaultArgs<ExtArgs>
 }
@@ -654,7 +654,7 @@ export type $ReceiptLinePayload<ExtArgs extends runtime.Types.Extensions.Interna
     orderLineId: string | null
     quantity: runtime.Decimal
     unitCost: runtime.Decimal
-    unitCostUsd: runtime.Decimal | null
+    unitCostMain: runtime.Decimal | null
   }, ExtArgs["result"]["receiptLine"]>
   composites: {}
 }
@@ -1086,7 +1086,7 @@ export interface ReceiptLineFieldRefs {
   readonly orderLineId: Prisma.FieldRef<"ReceiptLine", 'String'>
   readonly quantity: Prisma.FieldRef<"ReceiptLine", 'Decimal'>
   readonly unitCost: Prisma.FieldRef<"ReceiptLine", 'Decimal'>
-  readonly unitCostUsd: Prisma.FieldRef<"ReceiptLine", 'Decimal'>
+  readonly unitCostMain: Prisma.FieldRef<"ReceiptLine", 'Decimal'>
 }
     
 

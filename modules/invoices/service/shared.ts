@@ -9,7 +9,7 @@ import {
   resolveRate,
   toBase,
 } from "@/lib/fx";
-import { plusUsd, toUsd } from "@/lib/measure";
+import { plusMain, toMain } from "@/lib/measure";
 import { lineAmounts } from "@/lib/purchase-cost";
 
 // Domain error with a short CODE the action layer maps to a localized message,
@@ -295,9 +295,9 @@ export function paymentFx(args: {
   const delta = amountBase.minus(bookedBase);
   // The same gap in USD: what the settlement was worth in dollars against what
   // the obligation was booked at in dollars. Unknown if either side is.
-  const amountUsd = toUsd(amountBase, args.usdRate);
-  const bookedUsd = toUsd(bookedBase, args.invoiceUsdRate);
-  const deltaUsd = amountUsd && bookedUsd && amountUsd.minus(bookedUsd);
+  const amountMain = toMain(amountBase, args.usdRate);
+  const bookedMain = toMain(bookedBase, args.invoiceUsdRate);
+  const deltaMain = amountMain && bookedMain && amountMain.minus(bookedMain);
   return {
     cash,
     amountBase,
@@ -305,8 +305,8 @@ export function paymentFx(args: {
     // allocation so the row explains its own base figure.
     exchangeRate: args.invoiceToAccount.times(args.accountToBase),
     fxGainLossBase: args.direction === "SALE" ? delta : delta.negated(),
-    amountUsd,
-    fxGainLossUsd: deltaUsd && (args.direction === "SALE" ? deltaUsd : deltaUsd.negated()),
+    amountMain,
+    fxGainLossMain: deltaMain && (args.direction === "SALE" ? deltaMain : deltaMain.negated()),
   };
 }
 
@@ -321,8 +321,8 @@ export function baseTotals(
   const taxTotalBase = toBase(taxTotal, rate);
   // Measured in USD at the document's usdRate (lib/measure.ts), summed the
   // same way so the three agree.
-  const subtotalUsd = toUsd(subtotalBase, usdRate);
-  const taxTotalUsd = toUsd(taxTotalBase, usdRate);
+  const subtotalMain = toMain(subtotalBase, usdRate);
+  const taxTotalMain = toMain(taxTotalBase, usdRate);
   return {
     subtotalBase,
     taxTotalBase,
@@ -330,9 +330,9 @@ export function baseTotals(
     // base figures agree with each other exactly — a reader who adds the first
     // two must land on the third.
     totalBase: subtotalBase.plus(taxTotalBase),
-    subtotalUsd,
-    taxTotalUsd,
-    totalUsd: plusUsd(subtotalUsd, taxTotalUsd),
+    subtotalMain,
+    taxTotalMain,
+    totalMain: plusMain(subtotalMain, taxTotalMain),
   };
 }
 
@@ -451,7 +451,7 @@ export const invoiceInclude = {
   // statement, where the reversal explains them.
   discounts: {
     where: { cancelledAt: null },
-    select: { id: true, amount: true, amountUsd: true, date: true, note: true, rounding: true },
+    select: { id: true, amount: true, amountMain: true, date: true, note: true, rounding: true },
     orderBy: { date: "asc" },
   },
   // Credit notes raised against this document, and (when this row IS one) the
@@ -470,11 +470,11 @@ export const invoiceInclude = {
       total: true,
       // The credit note's own frozen dollar figure — what the main-currency view
       // of the parent invoice subtracts, rather than re-converting `total`.
-      totalUsd: true,
+      totalMain: true,
       refundedAmount: true,
       // The refund's own frozen dollar figure, for the same reason: the exchange
       // gain or loss survives the restatement.
-      refundedAmountUsd: true,
+      refundedAmountMain: true,
       // What the return opened as credit — its status and its refund room.
       creditOpened: true,
       // For the invoice's Returns card: what came back, and whether to stock.

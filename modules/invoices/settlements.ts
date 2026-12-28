@@ -19,7 +19,7 @@ export type SettlementKind = "PAYMENT" | "CREDIT_NOTE" | "REFUND" | "DISCOUNT";
  * One row of the settlement table, already resolved to what the cell renderers
  * need — no Prisma shapes, no direction logic left to do at render time.
  *
- * `amount` and `amountUsd` are UNSIGNED. The sign is a display decision that
+ * `amount` and `amountMain` are UNSIGNED. The sign is a display decision that
  * `sign` carries separately, because the same figure reads `+` on a sale and `−`
  * on a purchase and neither is the stored value's fault.
  */
@@ -47,7 +47,7 @@ export type SettlementRow = {
   /** In the document's currency. */
   amount: string;
   /** Its value in the main currency, at its own day's rate. "" when unknown. */
-  amountUsd: string;
+  amountMain: string;
   /**
    * What really left or reached the account, when that was in another currency:
    * 700 LYD taken against a $100 invoice. `rate` is that many to one of the
@@ -85,7 +85,7 @@ export type SettlementAllocation = {
   id: string;
   amount: DecimalLike;
   amountBase: DecimalLike;
-  amountUsd: DecimalLike | null;
+  amountMain: DecimalLike | null;
   exchangeRate: DecimalLike;
   /** How a USD debt paid in dinars was paid; null when no method applies. */
   rateType?: "CASH" | "BANK" | null;
@@ -104,7 +104,7 @@ export type SettlementCreditNote = {
   number: string | null;
   status: InvoiceStatus;
   total: DecimalLike;
-  totalUsd: DecimalLike | null;
+  totalMain: DecimalLike | null;
   refundedAmount: DecimalLike;
   creditOpened: DecimalLike;
   date: Date;
@@ -123,7 +123,7 @@ export type SettlementRefund = {
   externalRef: string | null;
   valueDate: Date;
   amountDelta: DecimalLike;
-  amountDeltaUsd: DecimalLike | null;
+  amountDeltaMain: DecimalLike | null;
   account: { id: string; name: string; nameEn: string | null };
 };
 
@@ -131,7 +131,7 @@ export type SettlementRefund = {
 export type SettlementDiscount = {
   id: string;
   amount: DecimalLike;
-  amountUsd: DecimalLike | null;
+  amountMain: DecimalLike | null;
   date: Date;
   note: string | null;
 };
@@ -178,7 +178,7 @@ export function settlementRows({
       account: a.cashTxn?.account ?? null,
       status: null,
       amount: str(a.amount),
-      amountUsd: str(a.amountUsd),
+      amountMain: str(a.amountMain),
       cashLeg:
         a.cashTxn && a.cashTxn.account.currency !== currency && a.cashTxn.account.currency === baseCurrency
           ? { amount: str(a.amountBase), currency: baseCurrency, rate: str(a.exchangeRate) }
@@ -202,7 +202,7 @@ export function settlementRows({
       // for life, so the raw value says nothing about the money.
       status: returnStatus(c),
       amount: str(c.total),
-      amountUsd: str(c.totalUsd),
+      amountMain: str(c.totalMain),
       cashLeg: null,
       sign: "−" as const,
       tone: (isSale ? "destructive" : "success") as "success" | "destructive",
@@ -217,7 +217,7 @@ export function settlementRows({
       account: r.account,
       status: null,
       amount: magnitude(r.amountDelta),
-      amountUsd: magnitude(r.amountDeltaUsd),
+      amountMain: magnitude(r.amountDeltaMain),
       cashLeg: null,
       // Off the ledger's own sign, not off the direction: this is the one row
       // type where the stored figure already knows which way the cash went.
@@ -234,7 +234,7 @@ export function settlementRows({
       status: null,
       note: d.note,
       amount: str(d.amount),
-      amountUsd: str(d.amountUsd),
+      amountMain: str(d.amountMain),
       cashLeg: null,
       // Money let off, never collected: it costs us, like a return.
       sign: "−" as const,

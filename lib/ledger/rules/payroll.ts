@@ -1,5 +1,5 @@
 import type { Currency, Prisma } from "@/lib/generated/prisma/client";
-import { clearedUsd, credit, currencyPerUsd, debit, requireUsd, usdHeld, usdOf, type Held } from "./lines";
+import { clearedMain, credit, currencyPerMain, debit, requireMain, usdHeld, usdOf, type Held } from "./lines";
 import { RuleError, type RuleEntry, type RuleLine } from "./types";
 
 type Measured = {
@@ -14,7 +14,7 @@ type Measured = {
 const held = (amount: Prisma.Decimal, m: Measured) => ({
   amount,
   currency: m.currency,
-  rate: currencyPerUsd(m.currency, m.exchangeRate, m.usdRate),
+  rate: currencyPerMain(m.currency, m.exchangeRate, m.usdRate),
 });
 
 /** A cash row in another currency than the record it belongs to. */
@@ -33,8 +33,8 @@ export type PayslipFacts = Measured & {
   createdPeriod: string;
   /** Payslip.grossSalary */
   gross: Prisma.Decimal;
-  /** Payslip.grossSalaryUsd */
-  grossUsd: Prisma.Decimal | null;
+  /** Payslip.grossSalaryMain */
+  grossMain: Prisma.Decimal | null;
 };
 
 /**
@@ -52,7 +52,7 @@ export function payslipDate(f: Pick<PayslipFacts, "period" | "createdAt" | "crea
 
 /** Dr salaries, Cr salariesToPay. */
 export function issuePayslip(f: PayslipFacts): RuleEntry {
-  const usd = requireUsd(f.grossUsd, "Payslip.grossSalaryUsd");
+  const usd = requireMain(f.grossMain, "Payslip.grossSalaryMain");
   return {
     date: payslipDate(f),
     sourceType: "PAYSLIP",
@@ -73,13 +73,13 @@ export type SalaryPaymentFacts = Measured & {
   /** Payslip.employeeId */
   employeeId: string;
   /** The payslip being paid */
-  payslip: Measured & Pick<PayslipFacts, "gross" | "grossUsd">;
+  payslip: Measured & Pick<PayslipFacts, "gross" | "grossMain">;
   /** Sum of amount + advanceDeduction over the payslip's earlier payments (by createdAt, then id) */
   settledBefore: Prisma.Decimal;
   /** SalaryPayment.amount */
   amount: Prisma.Decimal;
-  /** SalaryPayment.amountUsd */
-  amountUsd: Prisma.Decimal | null;
+  /** SalaryPayment.amountMain */
+  amountMain: Prisma.Decimal | null;
   /** SalaryPayment.accountId; null when nothing but a deduction */
   bankAccountId: string | null;
   /** What left the account, when it is not in the payslip's currency */
@@ -93,30 +93,30 @@ export type SalaryPaymentFacts = Measured & {
  * salaryAdvances at the payment's own rate. The gap is realised FX.
  */
 export function paySalary(f: SalaryPaymentFacts): RuleEntry {
-  const grossUsd = requireUsd(f.payslip.grossUsd, "Payslip.grossSalaryUsd");
+  const grossMain = requireMain(f.payslip.grossMain, "Payslip.grossSalaryMain");
   if (f.amount.lt(0) || f.advanceDeduction.lt(0)) {
     throw new RuleError("INVALID_FACTS", "a salary payment cannot be negative");
   }
   const settled = f.amount.plus(f.advanceDeduction);
-  const owedUsd = clearedUsd(grossUsd, f.payslip.gross, f.settledBefore, settled);
+  const owedMain = clearedMain(grossMain, f.payslip.gross, f.settledBefore, settled);
   const employee = { employeeId: f.employeeId };
 
-  const lines: RuleLine[] = debit({ system: "salariesToPay" }, owedUsd, held(settled, f.payslip), employee);
-  let gap = owedUsd;
+  const lines: RuleLine[] = debit({ system: "salariesToPay" }, owedMain, held(settled, f.payslip), employee);
+  let gap = owedMain;
   if (f.amount.gt(0)) {
     if (f.bankAccountId === null) throw new RuleError("INVALID_FACTS", "a cash salary payment needs an account");
-    const cashUsd = f.cash
-      ? requireUsd(f.cash.usd, "AccountTransaction.amountDeltaUsd").abs()
-      : requireUsd(f.amountUsd, "SalaryPayment.amountUsd");
-    gap = gap.minus(cashUsd);
+    const cashMain = f.cash
+      ? requireMain(f.cash.usd, "AccountTransaction.amountDeltaMain").abs()
+      : requireMain(f.amountMain, "SalaryPayment.amountMain");
+    gap = gap.minus(cashMain);
     lines.push(
-      ...credit({ cash: f.bankAccountId }, cashUsd, f.cash ?? held(f.amount, f), { bankAccountId: f.bankAccountId }),
+      ...credit({ cash: f.bankAccountId }, cashMain, f.cash ?? held(f.amount, f), { bankAccountId: f.bankAccountId }),
     );
   }
   if (f.advanceDeduction.gt(0)) {
-    const advanceUsd = usdOf(f.advanceDeduction, f.currency, f.exchangeRate, f.usdRate);
-    gap = gap.minus(advanceUsd);
-    lines.push(...credit({ system: "salaryAdvances" }, advanceUsd, held(f.advanceDeduction, f), employee));
+    const advanceMain = usdOf(f.advanceDeduction, f.currency, f.exchangeRate, f.usdRate);
+    gap = gap.minus(advanceMain);
+    lines.push(...credit({ system: "salaryAdvances" }, advanceMain, held(f.advanceDeduction, f), employee));
   }
   lines.push(...credit({ system: "realisedFx" }, gap, usdHeld(gap)));
 
@@ -131,26 +131,26 @@ export type AdvanceFacts = Measured & {
   /** accountId */
   bankAccountId: string;
   amount: Prisma.Decimal;
-  amountUsd: Prisma.Decimal | null;
+  amountMain: Prisma.Decimal | null;
   /** What moved in the account, when it is not in the employee's currency */
   cash?: CashHeld | null;
 };
 
 function advanceLines(f: AdvanceFacts, given: boolean): RuleLine[] {
-  const usd = requireUsd(f.amountUsd, given ? "SalaryAdvance.amountUsd" : "AdvanceRepayment.amountUsd");
+  const usd = requireMain(f.amountMain, given ? "SalaryAdvance.amountMain" : "AdvanceRepayment.amountMain");
   const h = held(f.amount, f);
   const cash = { cash: f.bankAccountId };
   const cashTags = { bankAccountId: f.bankAccountId };
   const advances = { system: "salaryAdvances" } as const;
   const employee = { employeeId: f.employeeId };
-  const cashUsd = f.cash ? requireUsd(f.cash.usd, "AccountTransaction.amountDeltaUsd").abs() : usd;
+  const cashMain = f.cash ? requireMain(f.cash.usd, "AccountTransaction.amountDeltaMain").abs() : usd;
   const cashHeld = f.cash ?? h;
   // At one typed rate both sides are the same dollars; only a cent of rounding can differ.
-  const gain = given ? usd.minus(cashUsd) : cashUsd.minus(usd);
+  const gain = given ? usd.minus(cashMain) : cashMain.minus(usd);
   return [
     ...(given
-      ? [...debit(advances, usd, h, employee), ...credit(cash, cashUsd, cashHeld, cashTags)]
-      : [...debit(cash, cashUsd, cashHeld, cashTags), ...credit(advances, usd, h, employee)]),
+      ? [...debit(advances, usd, h, employee), ...credit(cash, cashMain, cashHeld, cashTags)]
+      : [...debit(cash, cashMain, cashHeld, cashTags), ...credit(advances, usd, h, employee)]),
     ...credit({ system: "realisedFx" }, gain, usdHeld(gain)),
   ];
 }

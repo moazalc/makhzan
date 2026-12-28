@@ -27,15 +27,15 @@ export type AggregateJournalLine = {
 }
 
 export type JournalLineAvgAggregateOutputType = {
-  debitUsd: runtime.Decimal | null
-  creditUsd: runtime.Decimal | null
+  debitMain: runtime.Decimal | null
+  creditMain: runtime.Decimal | null
   amount: runtime.Decimal | null
   rate: runtime.Decimal | null
 }
 
 export type JournalLineSumAggregateOutputType = {
-  debitUsd: runtime.Decimal | null
-  creditUsd: runtime.Decimal | null
+  debitMain: runtime.Decimal | null
+  creditMain: runtime.Decimal | null
   amount: runtime.Decimal | null
   rate: runtime.Decimal | null
 }
@@ -44,8 +44,8 @@ export type JournalLineMinAggregateOutputType = {
   id: string | null
   entryId: string | null
   accountId: string | null
-  debitUsd: runtime.Decimal | null
-  creditUsd: runtime.Decimal | null
+  debitMain: runtime.Decimal | null
+  creditMain: runtime.Decimal | null
   amount: runtime.Decimal | null
   currency: $Enums.Currency | null
   rate: runtime.Decimal | null
@@ -60,8 +60,8 @@ export type JournalLineMaxAggregateOutputType = {
   id: string | null
   entryId: string | null
   accountId: string | null
-  debitUsd: runtime.Decimal | null
-  creditUsd: runtime.Decimal | null
+  debitMain: runtime.Decimal | null
+  creditMain: runtime.Decimal | null
   amount: runtime.Decimal | null
   currency: $Enums.Currency | null
   rate: runtime.Decimal | null
@@ -76,8 +76,8 @@ export type JournalLineCountAggregateOutputType = {
   id: number
   entryId: number
   accountId: number
-  debitUsd: number
-  creditUsd: number
+  debitMain: number
+  creditMain: number
   amount: number
   currency: number
   rate: number
@@ -91,15 +91,15 @@ export type JournalLineCountAggregateOutputType = {
 
 
 export type JournalLineAvgAggregateInputType = {
-  debitUsd?: true
-  creditUsd?: true
+  debitMain?: true
+  creditMain?: true
   amount?: true
   rate?: true
 }
 
 export type JournalLineSumAggregateInputType = {
-  debitUsd?: true
-  creditUsd?: true
+  debitMain?: true
+  creditMain?: true
   amount?: true
   rate?: true
 }
@@ -108,8 +108,8 @@ export type JournalLineMinAggregateInputType = {
   id?: true
   entryId?: true
   accountId?: true
-  debitUsd?: true
-  creditUsd?: true
+  debitMain?: true
+  creditMain?: true
   amount?: true
   currency?: true
   rate?: true
@@ -124,8 +124,8 @@ export type JournalLineMaxAggregateInputType = {
   id?: true
   entryId?: true
   accountId?: true
-  debitUsd?: true
-  creditUsd?: true
+  debitMain?: true
+  creditMain?: true
   amount?: true
   currency?: true
   rate?: true
@@ -140,8 +140,8 @@ export type JournalLineCountAggregateInputType = {
   id?: true
   entryId?: true
   accountId?: true
-  debitUsd?: true
-  creditUsd?: true
+  debitMain?: true
+  creditMain?: true
   amount?: true
   currency?: true
   rate?: true
@@ -243,8 +243,8 @@ export type JournalLineGroupByOutputType = {
   id: string
   entryId: string
   accountId: string
-  debitUsd: runtime.Decimal
-  creditUsd: runtime.Decimal
+  debitMain: runtime.Decimal
+  creditMain: runtime.Decimal
   amount: runtime.Decimal
   currency: $Enums.Currency
   rate: runtime.Decimal
@@ -282,8 +282,8 @@ export type JournalLineWhereInput = {
   id?: Prisma.StringFilter<"JournalLine"> | string
   entryId?: Prisma.StringFilter<"JournalLine"> | string
   accountId?: Prisma.StringFilter<"JournalLine"> | string
-  debitUsd?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFilter<"JournalLine"> | $Enums.Currency
   rate?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -305,8 +305,8 @@ export type JournalLineOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   entryId?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
-  debitUsd?: Prisma.SortOrder
-  creditUsd?: Prisma.SortOrder
+  debitMain?: Prisma.SortOrder
+  creditMain?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   rate?: Prisma.SortOrder
@@ -331,8 +331,8 @@ export type JournalLineWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.JournalLineWhereInput | Prisma.JournalLineWhereInput[]
   entryId?: Prisma.StringFilter<"JournalLine"> | string
   accountId?: Prisma.StringFilter<"JournalLine"> | string
-  debitUsd?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFilter<"JournalLine"> | $Enums.Currency
   rate?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -354,8 +354,8 @@ export type JournalLineOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   entryId?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
-  debitUsd?: Prisma.SortOrder
-  creditUsd?: Prisma.SortOrder
+  debitMain?: Prisma.SortOrder
+  creditMain?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   rate?: Prisma.SortOrder
@@ -378,8 +378,8 @@ export type JournalLineScalarWhereWithAggregatesInput = {
   id?: Prisma.StringWithAggregatesFilter<"JournalLine"> | string
   entryId?: Prisma.StringWithAggregatesFilter<"JournalLine"> | string
   accountId?: Prisma.StringWithAggregatesFilter<"JournalLine"> | string
-  debitUsd?: Prisma.DecimalWithAggregatesFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalWithAggregatesFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalWithAggregatesFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalWithAggregatesFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalWithAggregatesFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyWithAggregatesFilter<"JournalLine"> | $Enums.Currency
   rate?: Prisma.DecimalWithAggregatesFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -392,8 +392,8 @@ export type JournalLineScalarWhereWithAggregatesInput = {
 
 export type JournalLineCreateInput = {
   id?: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -410,8 +410,8 @@ export type JournalLineUncheckedCreateInput = {
   id?: string
   entryId: string
   accountId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -424,8 +424,8 @@ export type JournalLineUncheckedCreateInput = {
 
 export type JournalLineUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -442,8 +442,8 @@ export type JournalLineUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   entryId?: Prisma.StringFieldUpdateOperationsInput | string
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -458,8 +458,8 @@ export type JournalLineCreateManyInput = {
   id?: string
   entryId: string
   accountId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -472,8 +472,8 @@ export type JournalLineCreateManyInput = {
 
 export type JournalLineUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -483,8 +483,8 @@ export type JournalLineUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   entryId?: Prisma.StringFieldUpdateOperationsInput | string
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -509,8 +509,8 @@ export type JournalLineCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   entryId?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
-  debitUsd?: Prisma.SortOrder
-  creditUsd?: Prisma.SortOrder
+  debitMain?: Prisma.SortOrder
+  creditMain?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   rate?: Prisma.SortOrder
@@ -522,8 +522,8 @@ export type JournalLineCountOrderByAggregateInput = {
 }
 
 export type JournalLineAvgOrderByAggregateInput = {
-  debitUsd?: Prisma.SortOrder
-  creditUsd?: Prisma.SortOrder
+  debitMain?: Prisma.SortOrder
+  creditMain?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   rate?: Prisma.SortOrder
 }
@@ -532,8 +532,8 @@ export type JournalLineMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   entryId?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
-  debitUsd?: Prisma.SortOrder
-  creditUsd?: Prisma.SortOrder
+  debitMain?: Prisma.SortOrder
+  creditMain?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   rate?: Prisma.SortOrder
@@ -548,8 +548,8 @@ export type JournalLineMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   entryId?: Prisma.SortOrder
   accountId?: Prisma.SortOrder
-  debitUsd?: Prisma.SortOrder
-  creditUsd?: Prisma.SortOrder
+  debitMain?: Prisma.SortOrder
+  creditMain?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   currency?: Prisma.SortOrder
   rate?: Prisma.SortOrder
@@ -561,8 +561,8 @@ export type JournalLineMinOrderByAggregateInput = {
 }
 
 export type JournalLineSumOrderByAggregateInput = {
-  debitUsd?: Prisma.SortOrder
-  creditUsd?: Prisma.SortOrder
+  debitMain?: Prisma.SortOrder
+  creditMain?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   rate?: Prisma.SortOrder
 }
@@ -863,8 +863,8 @@ export type JournalLineUncheckedUpdateManyWithoutWarehouseNestedInput = {
 
 export type JournalLineCreateWithoutBankAccountInput = {
   id?: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -880,8 +880,8 @@ export type JournalLineUncheckedCreateWithoutBankAccountInput = {
   id?: string
   entryId: string
   accountId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -924,8 +924,8 @@ export type JournalLineScalarWhereInput = {
   id?: Prisma.StringFilter<"JournalLine"> | string
   entryId?: Prisma.StringFilter<"JournalLine"> | string
   accountId?: Prisma.StringFilter<"JournalLine"> | string
-  debitUsd?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFilter<"JournalLine"> | $Enums.Currency
   rate?: Prisma.DecimalFilter<"JournalLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -938,8 +938,8 @@ export type JournalLineScalarWhereInput = {
 
 export type JournalLineCreateWithoutEmployeeInput = {
   id?: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -955,8 +955,8 @@ export type JournalLineUncheckedCreateWithoutEmployeeInput = {
   id?: string
   entryId: string
   accountId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -994,8 +994,8 @@ export type JournalLineUpdateManyWithWhereWithoutEmployeeInput = {
 
 export type JournalLineCreateWithoutAccountInput = {
   id?: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1010,8 +1010,8 @@ export type JournalLineCreateWithoutAccountInput = {
 export type JournalLineUncheckedCreateWithoutAccountInput = {
   id?: string
   entryId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1050,8 +1050,8 @@ export type JournalLineUpdateManyWithWhereWithoutAccountInput = {
 
 export type JournalLineCreateWithoutEntryInput = {
   id?: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1066,8 +1066,8 @@ export type JournalLineCreateWithoutEntryInput = {
 export type JournalLineUncheckedCreateWithoutEntryInput = {
   id?: string
   accountId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1106,8 +1106,8 @@ export type JournalLineUpdateManyWithWhereWithoutEntryInput = {
 
 export type JournalLineCreateWithoutProductInput = {
   id?: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1123,8 +1123,8 @@ export type JournalLineUncheckedCreateWithoutProductInput = {
   id?: string
   entryId: string
   accountId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1162,8 +1162,8 @@ export type JournalLineUpdateManyWithWhereWithoutProductInput = {
 
 export type JournalLineCreateWithoutCounterpartyInput = {
   id?: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1179,8 +1179,8 @@ export type JournalLineUncheckedCreateWithoutCounterpartyInput = {
   id?: string
   entryId: string
   accountId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1218,8 +1218,8 @@ export type JournalLineUpdateManyWithWhereWithoutCounterpartyInput = {
 
 export type JournalLineCreateWithoutWarehouseInput = {
   id?: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1235,8 +1235,8 @@ export type JournalLineUncheckedCreateWithoutWarehouseInput = {
   id?: string
   entryId: string
   accountId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1276,8 +1276,8 @@ export type JournalLineCreateManyBankAccountInput = {
   id?: string
   entryId: string
   accountId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1289,8 +1289,8 @@ export type JournalLineCreateManyBankAccountInput = {
 
 export type JournalLineUpdateWithoutBankAccountInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1306,8 +1306,8 @@ export type JournalLineUncheckedUpdateWithoutBankAccountInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   entryId?: Prisma.StringFieldUpdateOperationsInput | string
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1321,8 +1321,8 @@ export type JournalLineUncheckedUpdateManyWithoutBankAccountInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   entryId?: Prisma.StringFieldUpdateOperationsInput | string
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1336,8 +1336,8 @@ export type JournalLineCreateManyEmployeeInput = {
   id?: string
   entryId: string
   accountId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1349,8 +1349,8 @@ export type JournalLineCreateManyEmployeeInput = {
 
 export type JournalLineUpdateWithoutEmployeeInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1366,8 +1366,8 @@ export type JournalLineUncheckedUpdateWithoutEmployeeInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   entryId?: Prisma.StringFieldUpdateOperationsInput | string
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1381,8 +1381,8 @@ export type JournalLineUncheckedUpdateManyWithoutEmployeeInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   entryId?: Prisma.StringFieldUpdateOperationsInput | string
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1395,8 +1395,8 @@ export type JournalLineUncheckedUpdateManyWithoutEmployeeInput = {
 export type JournalLineCreateManyAccountInput = {
   id?: string
   entryId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1409,8 +1409,8 @@ export type JournalLineCreateManyAccountInput = {
 
 export type JournalLineUpdateWithoutAccountInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1425,8 +1425,8 @@ export type JournalLineUpdateWithoutAccountInput = {
 export type JournalLineUncheckedUpdateWithoutAccountInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   entryId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1440,8 +1440,8 @@ export type JournalLineUncheckedUpdateWithoutAccountInput = {
 export type JournalLineUncheckedUpdateManyWithoutAccountInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   entryId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1455,8 +1455,8 @@ export type JournalLineUncheckedUpdateManyWithoutAccountInput = {
 export type JournalLineCreateManyEntryInput = {
   id?: string
   accountId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1469,8 +1469,8 @@ export type JournalLineCreateManyEntryInput = {
 
 export type JournalLineUpdateWithoutEntryInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1485,8 +1485,8 @@ export type JournalLineUpdateWithoutEntryInput = {
 export type JournalLineUncheckedUpdateWithoutEntryInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1500,8 +1500,8 @@ export type JournalLineUncheckedUpdateWithoutEntryInput = {
 export type JournalLineUncheckedUpdateManyWithoutEntryInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1516,8 +1516,8 @@ export type JournalLineCreateManyProductInput = {
   id?: string
   entryId: string
   accountId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1529,8 +1529,8 @@ export type JournalLineCreateManyProductInput = {
 
 export type JournalLineUpdateWithoutProductInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1546,8 +1546,8 @@ export type JournalLineUncheckedUpdateWithoutProductInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   entryId?: Prisma.StringFieldUpdateOperationsInput | string
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1561,8 +1561,8 @@ export type JournalLineUncheckedUpdateManyWithoutProductInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   entryId?: Prisma.StringFieldUpdateOperationsInput | string
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1576,8 +1576,8 @@ export type JournalLineCreateManyCounterpartyInput = {
   id?: string
   entryId: string
   accountId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1589,8 +1589,8 @@ export type JournalLineCreateManyCounterpartyInput = {
 
 export type JournalLineUpdateWithoutCounterpartyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1606,8 +1606,8 @@ export type JournalLineUncheckedUpdateWithoutCounterpartyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   entryId?: Prisma.StringFieldUpdateOperationsInput | string
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1621,8 +1621,8 @@ export type JournalLineUncheckedUpdateManyWithoutCounterpartyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   entryId?: Prisma.StringFieldUpdateOperationsInput | string
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1636,8 +1636,8 @@ export type JournalLineCreateManyWarehouseInput = {
   id?: string
   entryId: string
   accountId: string
-  debitUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: runtime.Decimal | runtime.DecimalJsLike | number | string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   currency: $Enums.Currency
   rate: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1649,8 +1649,8 @@ export type JournalLineCreateManyWarehouseInput = {
 
 export type JournalLineUpdateWithoutWarehouseInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1666,8 +1666,8 @@ export type JournalLineUncheckedUpdateWithoutWarehouseInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   entryId?: Prisma.StringFieldUpdateOperationsInput | string
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1681,8 +1681,8 @@ export type JournalLineUncheckedUpdateManyWithoutWarehouseInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   entryId?: Prisma.StringFieldUpdateOperationsInput | string
   accountId?: Prisma.StringFieldUpdateOperationsInput | string
-  debitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  creditUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  debitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  creditMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   currency?: Prisma.EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1698,8 +1698,8 @@ export type JournalLineSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   id?: boolean
   entryId?: boolean
   accountId?: boolean
-  debitUsd?: boolean
-  creditUsd?: boolean
+  debitMain?: boolean
+  creditMain?: boolean
   amount?: boolean
   currency?: boolean
   rate?: boolean
@@ -1721,8 +1721,8 @@ export type JournalLineSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   id?: boolean
   entryId?: boolean
   accountId?: boolean
-  debitUsd?: boolean
-  creditUsd?: boolean
+  debitMain?: boolean
+  creditMain?: boolean
   amount?: boolean
   currency?: boolean
   rate?: boolean
@@ -1744,8 +1744,8 @@ export type JournalLineSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   id?: boolean
   entryId?: boolean
   accountId?: boolean
-  debitUsd?: boolean
-  creditUsd?: boolean
+  debitMain?: boolean
+  creditMain?: boolean
   amount?: boolean
   currency?: boolean
   rate?: boolean
@@ -1767,8 +1767,8 @@ export type JournalLineSelectScalar = {
   id?: boolean
   entryId?: boolean
   accountId?: boolean
-  debitUsd?: boolean
-  creditUsd?: boolean
+  debitMain?: boolean
+  creditMain?: boolean
   amount?: boolean
   currency?: boolean
   rate?: boolean
@@ -1779,7 +1779,7 @@ export type JournalLineSelectScalar = {
   employeeId?: boolean
 }
 
-export type JournalLineOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "entryId" | "accountId" | "debitUsd" | "creditUsd" | "amount" | "currency" | "rate" | "counterpartyId" | "productId" | "warehouseId" | "bankAccountId" | "employeeId", ExtArgs["result"]["journalLine"]>
+export type JournalLineOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "entryId" | "accountId" | "debitMain" | "creditMain" | "amount" | "currency" | "rate" | "counterpartyId" | "productId" | "warehouseId" | "bankAccountId" | "employeeId", ExtArgs["result"]["journalLine"]>
 export type JournalLineInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   entry?: boolean | Prisma.JournalEntryDefaultArgs<ExtArgs>
   account?: boolean | Prisma.LedgerAccountDefaultArgs<ExtArgs>
@@ -1823,8 +1823,8 @@ export type $JournalLinePayload<ExtArgs extends runtime.Types.Extensions.Interna
     id: string
     entryId: string
     accountId: string
-    debitUsd: runtime.Decimal
-    creditUsd: runtime.Decimal
+    debitMain: runtime.Decimal
+    creditMain: runtime.Decimal
     amount: runtime.Decimal
     currency: $Enums.Currency
     rate: runtime.Decimal
@@ -2266,8 +2266,8 @@ export interface JournalLineFieldRefs {
   readonly id: Prisma.FieldRef<"JournalLine", 'String'>
   readonly entryId: Prisma.FieldRef<"JournalLine", 'String'>
   readonly accountId: Prisma.FieldRef<"JournalLine", 'String'>
-  readonly debitUsd: Prisma.FieldRef<"JournalLine", 'Decimal'>
-  readonly creditUsd: Prisma.FieldRef<"JournalLine", 'Decimal'>
+  readonly debitMain: Prisma.FieldRef<"JournalLine", 'Decimal'>
+  readonly creditMain: Prisma.FieldRef<"JournalLine", 'Decimal'>
   readonly amount: Prisma.FieldRef<"JournalLine", 'Decimal'>
   readonly currency: Prisma.FieldRef<"JournalLine", 'Currency'>
   readonly rate: Prisma.FieldRef<"JournalLine", 'Decimal'>

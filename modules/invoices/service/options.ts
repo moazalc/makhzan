@@ -99,7 +99,7 @@ export type SellableProductRow = {
    * at old rates, so restating it at today's gives a wrong cost once the dinar
    * has moved ($100 bought at 5 came back as $71 at 7).
    */
-  costPriceUsd: string;
+  costPriceMain: string;
   taxRate: string;
   onHand: string;
   reserved: string;
@@ -166,7 +166,7 @@ export async function searchSellableProducts(params: {
         carName: true,
         retailPrice: true,
         sellPrice: true,
-        costPriceUsd: true,
+        costPriceMain: true,
         taxRate: true,
         currency: true,
         manufacturer: { select: { name: true } },
@@ -194,7 +194,7 @@ export async function searchSellableProducts(params: {
       currency: p.currency,
       retailPrice: decimalToString(p.retailPrice ?? p.sellPrice ?? ZERO),
       sellPrice: decimalToString(p.sellPrice ?? ZERO),
-      costPriceUsd: decimalToString(p.costPriceUsd),
+      costPriceMain: decimalToString(p.costPriceMain),
       taxRate: decimalToString(p.taxRate ?? ZERO),
       onHand: stock.onHand,
       reserved: stock.reserved,

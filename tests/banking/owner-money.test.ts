@@ -24,7 +24,7 @@ beforeEach(async () => {
 async function net(systemKey: string): Promise<string> {
   const lines = await prisma.journalLine.findMany({ where: { account: { systemKey } } });
   return lines
-    .reduce((sum, l) => sum.plus(l.debitUsd).minus(l.creditUsd), new Prisma.Decimal(0))
+    .reduce((sum, l) => sum.plus(l.debitMain).minus(l.creditMain), new Prisma.Decimal(0))
     .toFixed(2);
 }
 
@@ -41,8 +41,8 @@ describe("owner money", () => {
     const credit = await prisma.journalLine.findFirstOrThrow({
       where: { entryId: entries[0].id, account: { systemKey: "ownerCapital" } },
     });
-    expect(credit.creditUsd.gt(0)).toBe(true);
-    expect(credit.debitUsd.toFixed(2)).toBe("0.00");
+    expect(credit.creditMain.gt(0)).toBe(true);
+    expect(credit.debitMain.toFixed(2)).toBe("0.00");
   });
 
   it("a withdrawal above the balance is refused", async () => {

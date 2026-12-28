@@ -35,7 +35,7 @@ export type InvoiceLineAvgAggregateOutputType = {
   lineTax: runtime.Decimal | null
   lineTotal: runtime.Decimal | null
   expectedUnitCostBase: runtime.Decimal | null
-  expectedUnitCostUsd: runtime.Decimal | null
+  expectedUnitCostMain: runtime.Decimal | null
 }
 
 export type InvoiceLineSumAggregateOutputType = {
@@ -47,7 +47,7 @@ export type InvoiceLineSumAggregateOutputType = {
   lineTax: runtime.Decimal | null
   lineTotal: runtime.Decimal | null
   expectedUnitCostBase: runtime.Decimal | null
-  expectedUnitCostUsd: runtime.Decimal | null
+  expectedUnitCostMain: runtime.Decimal | null
 }
 
 export type InvoiceLineMinAggregateOutputType = {
@@ -65,7 +65,7 @@ export type InvoiceLineMinAggregateOutputType = {
   lineTax: runtime.Decimal | null
   lineTotal: runtime.Decimal | null
   expectedUnitCostBase: runtime.Decimal | null
-  expectedUnitCostUsd: runtime.Decimal | null
+  expectedUnitCostMain: runtime.Decimal | null
   bankPriced: boolean | null
 }
 
@@ -84,7 +84,7 @@ export type InvoiceLineMaxAggregateOutputType = {
   lineTax: runtime.Decimal | null
   lineTotal: runtime.Decimal | null
   expectedUnitCostBase: runtime.Decimal | null
-  expectedUnitCostUsd: runtime.Decimal | null
+  expectedUnitCostMain: runtime.Decimal | null
   bankPriced: boolean | null
 }
 
@@ -103,7 +103,7 @@ export type InvoiceLineCountAggregateOutputType = {
   lineTax: number
   lineTotal: number
   expectedUnitCostBase: number
-  expectedUnitCostUsd: number
+  expectedUnitCostMain: number
   bankPriced: number
   _all: number
 }
@@ -118,7 +118,7 @@ export type InvoiceLineAvgAggregateInputType = {
   lineTax?: true
   lineTotal?: true
   expectedUnitCostBase?: true
-  expectedUnitCostUsd?: true
+  expectedUnitCostMain?: true
 }
 
 export type InvoiceLineSumAggregateInputType = {
@@ -130,7 +130,7 @@ export type InvoiceLineSumAggregateInputType = {
   lineTax?: true
   lineTotal?: true
   expectedUnitCostBase?: true
-  expectedUnitCostUsd?: true
+  expectedUnitCostMain?: true
 }
 
 export type InvoiceLineMinAggregateInputType = {
@@ -148,7 +148,7 @@ export type InvoiceLineMinAggregateInputType = {
   lineTax?: true
   lineTotal?: true
   expectedUnitCostBase?: true
-  expectedUnitCostUsd?: true
+  expectedUnitCostMain?: true
   bankPriced?: true
 }
 
@@ -167,7 +167,7 @@ export type InvoiceLineMaxAggregateInputType = {
   lineTax?: true
   lineTotal?: true
   expectedUnitCostBase?: true
-  expectedUnitCostUsd?: true
+  expectedUnitCostMain?: true
   bankPriced?: true
 }
 
@@ -186,7 +186,7 @@ export type InvoiceLineCountAggregateInputType = {
   lineTax?: true
   lineTotal?: true
   expectedUnitCostBase?: true
-  expectedUnitCostUsd?: true
+  expectedUnitCostMain?: true
   bankPriced?: true
   _all?: true
 }
@@ -292,7 +292,7 @@ export type InvoiceLineGroupByOutputType = {
   lineTax: runtime.Decimal
   lineTotal: runtime.Decimal
   expectedUnitCostBase: runtime.Decimal | null
-  expectedUnitCostUsd: runtime.Decimal | null
+  expectedUnitCostMain: runtime.Decimal | null
   bankPriced: boolean
   _count: InvoiceLineCountAggregateOutputType | null
   _avg: InvoiceLineAvgAggregateOutputType | null
@@ -334,7 +334,7 @@ export type InvoiceLineWhereInput = {
   lineTax?: Prisma.DecimalFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal?: Prisma.DecimalFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: Prisma.DecimalNullableFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: Prisma.DecimalNullableFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: Prisma.DecimalNullableFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: Prisma.BoolFilter<"InvoiceLine"> | boolean
   invoice?: Prisma.XOR<Prisma.InvoiceScalarRelationFilter, Prisma.InvoiceWhereInput>
 }
@@ -354,7 +354,7 @@ export type InvoiceLineOrderByWithRelationInput = {
   lineTax?: Prisma.SortOrder
   lineTotal?: Prisma.SortOrder
   expectedUnitCostBase?: Prisma.SortOrderInput | Prisma.SortOrder
-  expectedUnitCostUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  expectedUnitCostMain?: Prisma.SortOrderInput | Prisma.SortOrder
   bankPriced?: Prisma.SortOrder
   invoice?: Prisma.InvoiceOrderByWithRelationInput
 }
@@ -377,7 +377,7 @@ export type InvoiceLineWhereUniqueInput = Prisma.AtLeast<{
   lineTax?: Prisma.DecimalFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal?: Prisma.DecimalFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: Prisma.DecimalNullableFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: Prisma.DecimalNullableFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: Prisma.DecimalNullableFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: Prisma.BoolFilter<"InvoiceLine"> | boolean
   invoice?: Prisma.XOR<Prisma.InvoiceScalarRelationFilter, Prisma.InvoiceWhereInput>
 }, "id">
@@ -397,7 +397,7 @@ export type InvoiceLineOrderByWithAggregationInput = {
   lineTax?: Prisma.SortOrder
   lineTotal?: Prisma.SortOrder
   expectedUnitCostBase?: Prisma.SortOrderInput | Prisma.SortOrder
-  expectedUnitCostUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  expectedUnitCostMain?: Prisma.SortOrderInput | Prisma.SortOrder
   bankPriced?: Prisma.SortOrder
   _count?: Prisma.InvoiceLineCountOrderByAggregateInput
   _avg?: Prisma.InvoiceLineAvgOrderByAggregateInput
@@ -424,7 +424,7 @@ export type InvoiceLineScalarWhereWithAggregatesInput = {
   lineTax?: Prisma.DecimalWithAggregatesFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal?: Prisma.DecimalWithAggregatesFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: Prisma.DecimalNullableWithAggregatesFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: Prisma.DecimalNullableWithAggregatesFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: Prisma.DecimalNullableWithAggregatesFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: Prisma.BoolWithAggregatesFilter<"InvoiceLine"> | boolean
 }
 
@@ -442,7 +442,7 @@ export type InvoiceLineCreateInput = {
   lineTax: runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: boolean
   invoice: Prisma.InvoiceCreateNestedOneWithoutLinesInput
 }
@@ -462,7 +462,7 @@ export type InvoiceLineUncheckedCreateInput = {
   lineTax: runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: boolean
 }
 
@@ -480,7 +480,7 @@ export type InvoiceLineUpdateInput = {
   lineTax?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: Prisma.BoolFieldUpdateOperationsInput | boolean
   invoice?: Prisma.InvoiceUpdateOneRequiredWithoutLinesNestedInput
 }
@@ -500,7 +500,7 @@ export type InvoiceLineUncheckedUpdateInput = {
   lineTax?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
@@ -519,7 +519,7 @@ export type InvoiceLineCreateManyInput = {
   lineTax: runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: boolean
 }
 
@@ -537,7 +537,7 @@ export type InvoiceLineUpdateManyMutationInput = {
   lineTax?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
@@ -556,7 +556,7 @@ export type InvoiceLineUncheckedUpdateManyInput = {
   lineTax?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
@@ -585,7 +585,7 @@ export type InvoiceLineCountOrderByAggregateInput = {
   lineTax?: Prisma.SortOrder
   lineTotal?: Prisma.SortOrder
   expectedUnitCostBase?: Prisma.SortOrder
-  expectedUnitCostUsd?: Prisma.SortOrder
+  expectedUnitCostMain?: Prisma.SortOrder
   bankPriced?: Prisma.SortOrder
 }
 
@@ -598,7 +598,7 @@ export type InvoiceLineAvgOrderByAggregateInput = {
   lineTax?: Prisma.SortOrder
   lineTotal?: Prisma.SortOrder
   expectedUnitCostBase?: Prisma.SortOrder
-  expectedUnitCostUsd?: Prisma.SortOrder
+  expectedUnitCostMain?: Prisma.SortOrder
 }
 
 export type InvoiceLineMaxOrderByAggregateInput = {
@@ -616,7 +616,7 @@ export type InvoiceLineMaxOrderByAggregateInput = {
   lineTax?: Prisma.SortOrder
   lineTotal?: Prisma.SortOrder
   expectedUnitCostBase?: Prisma.SortOrder
-  expectedUnitCostUsd?: Prisma.SortOrder
+  expectedUnitCostMain?: Prisma.SortOrder
   bankPriced?: Prisma.SortOrder
 }
 
@@ -635,7 +635,7 @@ export type InvoiceLineMinOrderByAggregateInput = {
   lineTax?: Prisma.SortOrder
   lineTotal?: Prisma.SortOrder
   expectedUnitCostBase?: Prisma.SortOrder
-  expectedUnitCostUsd?: Prisma.SortOrder
+  expectedUnitCostMain?: Prisma.SortOrder
   bankPriced?: Prisma.SortOrder
 }
 
@@ -648,7 +648,7 @@ export type InvoiceLineSumOrderByAggregateInput = {
   lineTax?: Prisma.SortOrder
   lineTotal?: Prisma.SortOrder
   expectedUnitCostBase?: Prisma.SortOrder
-  expectedUnitCostUsd?: Prisma.SortOrder
+  expectedUnitCostMain?: Prisma.SortOrder
 }
 
 export type InvoiceLineCreateNestedManyWithoutInvoiceInput = {
@@ -707,7 +707,7 @@ export type InvoiceLineCreateWithoutInvoiceInput = {
   lineTax: runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: boolean
 }
 
@@ -725,7 +725,7 @@ export type InvoiceLineUncheckedCreateWithoutInvoiceInput = {
   lineTax: runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: boolean
 }
 
@@ -773,7 +773,7 @@ export type InvoiceLineScalarWhereInput = {
   lineTax?: Prisma.DecimalFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal?: Prisma.DecimalFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: Prisma.DecimalNullableFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: Prisma.DecimalNullableFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: Prisma.DecimalNullableFilter<"InvoiceLine"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: Prisma.BoolFilter<"InvoiceLine"> | boolean
 }
 
@@ -791,7 +791,7 @@ export type InvoiceLineCreateManyInvoiceInput = {
   lineTax: runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: boolean
 }
 
@@ -809,7 +809,7 @@ export type InvoiceLineUpdateWithoutInvoiceInput = {
   lineTax?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
@@ -827,7 +827,7 @@ export type InvoiceLineUncheckedUpdateWithoutInvoiceInput = {
   lineTax?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
@@ -845,7 +845,7 @@ export type InvoiceLineUncheckedUpdateManyWithoutInvoiceInput = {
   lineTax?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   lineTotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   expectedUnitCostBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  expectedUnitCostUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  expectedUnitCostMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   bankPriced?: Prisma.BoolFieldUpdateOperationsInput | boolean
 }
 
@@ -866,7 +866,7 @@ export type InvoiceLineSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   lineTax?: boolean
   lineTotal?: boolean
   expectedUnitCostBase?: boolean
-  expectedUnitCostUsd?: boolean
+  expectedUnitCostMain?: boolean
   bankPriced?: boolean
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["invoiceLine"]>
@@ -886,7 +886,7 @@ export type InvoiceLineSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   lineTax?: boolean
   lineTotal?: boolean
   expectedUnitCostBase?: boolean
-  expectedUnitCostUsd?: boolean
+  expectedUnitCostMain?: boolean
   bankPriced?: boolean
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["invoiceLine"]>
@@ -906,7 +906,7 @@ export type InvoiceLineSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   lineTax?: boolean
   lineTotal?: boolean
   expectedUnitCostBase?: boolean
-  expectedUnitCostUsd?: boolean
+  expectedUnitCostMain?: boolean
   bankPriced?: boolean
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["invoiceLine"]>
@@ -926,11 +926,11 @@ export type InvoiceLineSelectScalar = {
   lineTax?: boolean
   lineTotal?: boolean
   expectedUnitCostBase?: boolean
-  expectedUnitCostUsd?: boolean
+  expectedUnitCostMain?: boolean
   bankPriced?: boolean
 }
 
-export type InvoiceLineOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "invoiceId" | "creditsLineId" | "warehouseId" | "productId" | "description" | "quantity" | "unitPrice" | "discountPct" | "taxRate" | "lineSubtotal" | "lineTax" | "lineTotal" | "expectedUnitCostBase" | "expectedUnitCostUsd" | "bankPriced", ExtArgs["result"]["invoiceLine"]>
+export type InvoiceLineOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "invoiceId" | "creditsLineId" | "warehouseId" | "productId" | "description" | "quantity" | "unitPrice" | "discountPct" | "taxRate" | "lineSubtotal" | "lineTax" | "lineTotal" | "expectedUnitCostBase" | "expectedUnitCostMain" | "bankPriced", ExtArgs["result"]["invoiceLine"]>
 export type InvoiceLineInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
 }
@@ -964,7 +964,7 @@ export type $InvoiceLinePayload<ExtArgs extends runtime.Types.Extensions.Interna
     /**
      * The same expected cost in USD (Phase 1b); null = unknown.
      */
-    expectedUnitCostUsd: runtime.Decimal | null
+    expectedUnitCostMain: runtime.Decimal | null
     /**
      * Counter sales only (Phase 1c): this line's price is the product's USD list
      * price converted at the bank rate (مصرف), so its share of the total carries
@@ -1410,7 +1410,7 @@ export interface InvoiceLineFieldRefs {
   readonly lineTax: Prisma.FieldRef<"InvoiceLine", 'Decimal'>
   readonly lineTotal: Prisma.FieldRef<"InvoiceLine", 'Decimal'>
   readonly expectedUnitCostBase: Prisma.FieldRef<"InvoiceLine", 'Decimal'>
-  readonly expectedUnitCostUsd: Prisma.FieldRef<"InvoiceLine", 'Decimal'>
+  readonly expectedUnitCostMain: Prisma.FieldRef<"InvoiceLine", 'Decimal'>
   readonly bankPriced: Prisma.FieldRef<"InvoiceLine", 'Boolean'>
 }
     

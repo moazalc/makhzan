@@ -10,8 +10,8 @@ const invalid = expect.objectContaining({ code: "INVALID_FACTS" });
 
 const transfer: TransferFacts = {
   transferId: "tr1", date,
-  out: { bankAccountId: "b1", currency: "LYD", amountDelta: D(-1000), amountDeltaUsd: D("-142.86"), exchangeRate: D(1), usdRate: D(7) },
-  into: { bankAccountId: "b2", currency: "LYD", amountDelta: D(1000), amountDeltaUsd: D("142.86"), exchangeRate: D(1), usdRate: D(7) },
+  out: { bankAccountId: "b1", currency: "LYD", amountDelta: D(-1000), amountDeltaMain: D("-142.86"), exchangeRate: D(1), usdRate: D(7) },
+  into: { bankAccountId: "b2", currency: "LYD", amountDelta: D(1000), amountDeltaMain: D("142.86"), exchangeRate: D(1), usdRate: D(7) },
 };
 
 const opening: ManualCashFacts = {
@@ -38,8 +38,8 @@ describe("bankTransfer", () => {
   it("changing dinars to dollars above the day's rate books an exchange loss", () => {
     const e = bankTransfer({
       ...transfer,
-      out: { ...transfer.out, amountDelta: D(-7500), amountDeltaUsd: D("-1071.43") },
-      into: { ...transfer.into, currency: "USD", amountDelta: D(1000), amountDeltaUsd: D(1000), exchangeRate: D(7) },
+      out: { ...transfer.out, amountDelta: D(-7500), amountDeltaMain: D("-1071.43") },
+      into: { ...transfer.into, currency: "USD", amountDelta: D(1000), amountDeltaMain: D(1000), exchangeRate: D(7) },
     });
     expectBalanced(e);
     expect(summary(e)).toEqual(["debit cash 1000.00", "credit cash 1071.43", "debit realisedFx 71.43"]);
@@ -50,7 +50,7 @@ describe("bankTransfer", () => {
   });
 
   it("a transfer leg with no USD figure is refused", () => {
-    expect(() => bankTransfer({ ...transfer, out: { ...transfer.out, amountDeltaUsd: null } })).toThrow(
+    expect(() => bankTransfer({ ...transfer, out: { ...transfer.out, amountDeltaMain: null } })).toThrow(
       expect.objectContaining({ code: "MISSING_USD" }),
     );
   });

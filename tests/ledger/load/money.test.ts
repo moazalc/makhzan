@@ -191,7 +191,7 @@ describe("money loaders", () => {
     const acc = await lyd();
     const cat = await createExpenseCategory({ name: "إيجار" });
     const x = await createExpense({ categoryId: cat.id, accountId: acc.id, amount: "700" });
-    await prisma.expense.update({ where: { id: x.id }, data: { usdRate: null, amountUsd: null } });
+    await prisma.expense.update({ where: { id: x.id }, data: { usdRate: null, amountMain: null } });
     const { entry, fills } = await load("EXPENSE", x.id);
     expect(summary(entry)).toEqual(["debit expense 140.00", "credit expensesToPay 140.00"]);
     expect(fills.map((f) => f.what)).toEqual(["usdRate 5 (first rate)", "usd 140.00 from base"]);

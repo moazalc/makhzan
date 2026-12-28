@@ -55,7 +55,7 @@ describe("the exchange gain/loss report", () => {
     expect(rows.some((r) => Number(r.gain) > 0)).toBe(true);
 
     const lines = await prisma.journalLine.findMany({ where: { account: { systemKey: "realisedFx" } } });
-    const account = lines.reduce((s, l) => s + Number(l.creditUsd) - Number(l.debitUsd), 0).toFixed(2);
+    const account = lines.reduce((s, l) => s + Number(l.creditMain) - Number(l.debitMain), 0).toFixed(2);
     expect((result.totals as ExchangeRow).gain).toBe(account);
     const { params } = await run();
     expect(await runExchangeTotal(params.period)).toBe(account);
@@ -86,7 +86,7 @@ describe("beside profit", () => {
       report: sales,
       params,
       columns: [],
-      result: { rows: [], totals: { marginUsd: "100" }, meta: { rowCount: 0, baseCurrency: "LYD" } },
+      result: { rows: [], totals: { marginMain: "100" }, meta: { rowCount: 0, baseCurrency: "LYD" } },
       expenses: null,
       exchange,
       ctx: { locale: "en" } as never,

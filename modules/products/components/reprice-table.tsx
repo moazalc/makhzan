@@ -85,8 +85,8 @@ const PRICE_KEY = { bulk: "bulkPrice", retail: "retailPrice" } as const;
  * change, and the current figure is one line below the box.
  */
 function seed(row: RepriceRow): Draft {
-  const cost = Number(row.costPriceUsd);
-  const priced = row.costPriceUsd != null && Number.isFinite(cost) && cost > 0;
+  const cost = Number(row.costPriceMain);
+  const priced = row.costPriceMain != null && Number.isFinite(cost) && cost > 0;
   const price = (margin: string) => {
     const m = num(margin);
     return priced && m != null ? priceFromMargin(cost, m) : "";
@@ -176,8 +176,8 @@ export function RepriceTable({
   );
 
   const costOf = (row: RepriceRow) => {
-    const c = Number(row.costPriceUsd);
-    return row.costPriceUsd != null && Number.isFinite(c) && c > 0 ? c : null;
+    const c = Number(row.costPriceMain);
+    return row.costPriceMain != null && Number.isFinite(c) && c > 0 ? c : null;
   };
 
   /** Edit a margin → the price follows. */
@@ -425,12 +425,12 @@ export function RepriceTable({
                             )}
                       </td>
                       <td className={cn(TD, "text-end tabular-nums text-muted-foreground")}>
-                        {usd(row.purchaseUnitCostUsd)}
+                        {usd(row.purchaseUnitCostMain)}
                       </td>
                     </>
                   )}
 
-                  <td className={cn(TD, "text-end tabular-nums")}>{usd(row.costPriceUsd)}</td>
+                  <td className={cn(TD, "text-end tabular-nums")}>{usd(row.costPriceMain)}</td>
 
                   {(["bulk", "retail"] as const).map((tier) => (
                     <td key={tier} className={cn(TD, "text-end")}>
@@ -722,9 +722,9 @@ function ExportMenu({
         row.oemNumber ?? "",
         row.manufacturer ?? "",
         ...(showShipmentCosts
-          ? [row.receivedQuantity ?? "", row.purchaseUnitPrice ?? "", row.purchaseUnitCostUsd ?? ""]
+          ? [row.receivedQuantity ?? "", row.purchaseUnitPrice ?? "", row.purchaseUnitCostMain ?? ""]
           : []),
-        row.costPriceUsd ?? "",
+        row.costPriceMain ?? "",
         d.bulkMargin,
         d.retailMargin,
         d.bulkPrice,

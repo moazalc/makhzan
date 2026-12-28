@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import {
   measureRate,
-  plusUsd,
+  plusMain,
   rateMoment,
-  toUsd,
+  toMain,
   usdRateAt,
   type UsdRateRow,
 } from "@/lib/measure";
@@ -20,20 +20,20 @@ const at = (iso: string) => new Date(iso);
 const str = (value: Prisma.Decimal | null) =>
   value === null ? null : value.toFixed(2);
 
-describe("toUsd", () => {
+describe("toMain", () => {
   it("divides base by the rate and rounds to cents", () => {
-    expect(str(toUsd(dec(1000), dec(12)))).toBe("83.33");
-    expect(str(toUsd(dec(1000), dec(11)))).toBe("90.91");
-    expect(str(toUsd(dec(-1000), dec(8)))).toBe("-125.00");
-    expect(toUsd(dec(1000), null)).toBeNull();
+    expect(str(toMain(dec(1000), dec(12)))).toBe("83.33");
+    expect(str(toMain(dec(1000), dec(11)))).toBe("90.91");
+    expect(str(toMain(dec(-1000), dec(8)))).toBe("-125.00");
+    expect(toMain(dec(1000), null)).toBeNull();
   });
 });
 
-describe("plusUsd", () => {
+describe("plusMain", () => {
   it("propagates null", () => {
-    expect(str(plusUsd(dec(1), dec(2)))).toBe("3.00");
-    expect(plusUsd(null, dec(2))).toBeNull();
-    expect(plusUsd(dec(1), null)).toBeNull();
+    expect(str(plusMain(dec(1), dec(2)))).toBe("3.00");
+    expect(plusMain(null, dec(2))).toBeNull();
+    expect(plusMain(dec(1), null)).toBeNull();
   });
 });
 
@@ -68,7 +68,7 @@ describe("USD rows", () => {
     for (const a of amounts) {
       for (const r of rates) {
         const base = dec(a).mul(dec(r)).toDecimalPlaces(2);
-        expect(toUsd(base, dec(r))?.equals(dec(a)), `${a} @ ${r}`).toBe(true);
+        expect(toMain(base, dec(r))?.equals(dec(a)), `${a} @ ${r}`).toBe(true);
       }
     }
   });

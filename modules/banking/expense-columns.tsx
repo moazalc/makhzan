@@ -62,7 +62,7 @@ export const expenseColumns: Column<ExpenseRow>[] = [
     sortable: true,
     align: "end",
     cell: (row, ctx) => (
-      <MoneyPair amount={row.amount} currency={row.currency} main={row.amountUsd} ctx={ctx} className="font-medium" />
+      <MoneyPair amount={row.amount} currency={row.currency} main={row.amountMain} ctx={ctx} className="font-medium" />
     ),
     exportValue: (row) => decimalToNumber(row.amount),
     exportFormat: "money",

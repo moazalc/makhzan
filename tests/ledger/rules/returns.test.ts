@@ -4,7 +4,7 @@ import { expectBalanced } from "../../helpers/ledger";
 import {
   creditNote,
   creditNoteRefund,
-  crossedUsdOf,
+  crossedMainOf,
   type CreditNoteFacts,
   type RefundFacts,
 } from "@/lib/ledger/rules/returns";
@@ -17,7 +17,7 @@ const base: CreditNoteFacts = {
   noteId: "cn1", date, direction: "SALE", counterpartyId: "c1",
   currency: "USD", exchangeRate: D(1), usdRate: null,
   total: D(950), creditOpened: D(0),
-  subtotalUsd: D(950), taxTotalUsd: D(0), totalUsd: D(950), bankRateDiffUsd: null,
+  subtotalMain: D(950), taxTotalMain: D(0), totalMain: D(950), bankRateDiffMain: null,
   stockLines: [],
 };
 
@@ -26,7 +26,7 @@ const find = (e: RuleEntry, key: string, side: string) =>
 
 describe("creditNote", () => {
   it("a return on an unpaid invoice reduces receivables", () => {
-    const e = creditNote({ ...base, stockLines: [{ productId: "p1", quantity: D(2), unitCostUsd: D(10) }] });
+    const e = creditNote({ ...base, stockLines: [{ productId: "p1", quantity: D(2), unitCostMain: D(10) }] });
     expectBalanced(e);
     expect(e.sourceType).toBe("CREDIT_NOTE");
     expect(e.sourceId).toBe("cn1");
@@ -46,7 +46,7 @@ describe("creditNote", () => {
   it("a return on a paid invoice credits customer credit", () => {
     const e = creditNote({
       ...base, creditOpened: D(200),
-      stockLines: [{ productId: "p1", quantity: D(2), unitCostUsd: D(10) }],
+      stockLines: [{ productId: "p1", quantity: D(2), unitCostMain: D(10) }],
     });
     expectBalanced(e);
     const rec = find(e, "receivables", "credit")!;
@@ -62,7 +62,7 @@ describe("creditNote", () => {
   it("a counter return reverses the bank rate gap", () => {
     const e = creditNote({
       ...base, currency: "LYD", usdRate: D(7), total: D(7500), creditOpened: D(7500),
-      subtotalUsd: D("1071.43"), totalUsd: D("1071.43"), bankRateDiffUsd: D("71.43"),
+      subtotalMain: D("1071.43"), totalMain: D("1071.43"), bankRateDiffMain: D("71.43"),
     });
     expectBalanced(e);
     expect(find(e, "salesReturns", "debit")!.usd.toFixed(2)).toBe("1000.00");
@@ -76,7 +76,7 @@ describe("creditNote", () => {
   });
 
   it("a sale return books tax back", () => {
-    const e = creditNote({ ...base, total: D(1050), subtotalUsd: D(1000), taxTotalUsd: D(50), totalUsd: D(1050) });
+    const e = creditNote({ ...base, total: D(1050), subtotalMain: D(1000), taxTotalMain: D(50), totalMain: D(1050) });
     expectBalanced(e);
     expect(find(e, "tax", "debit")!.usd.toFixed(2)).toBe("50.00");
     expect(find(e, "receivables", "credit")!.usd.toFixed(2)).toBe("1050.00");
@@ -84,8 +84,8 @@ describe("creditNote", () => {
 
   it("a purchase return books the cost difference to cost of goods sold", () => {
     const e = creditNote({
-      ...base, direction: "PURCHASE", total: D(300), subtotalUsd: D(300), totalUsd: D(300),
-      stockLines: [{ productId: "p1", quantity: D(3), unitCostUsd: D(110) }],
+      ...base, direction: "PURCHASE", total: D(300), subtotalMain: D(300), totalMain: D(300),
+      stockLines: [{ productId: "p1", quantity: D(3), unitCostMain: D(110) }],
     });
     expectBalanced(e);
     const pay = find(e, "payables", "debit")!;
@@ -98,7 +98,7 @@ describe("creditNote", () => {
   });
 
   it("a purchase price credit with no goods back credits cost of goods sold", () => {
-    const e = creditNote({ ...base, direction: "PURCHASE", total: D(50), subtotalUsd: D(50), totalUsd: D(50) });
+    const e = creditNote({ ...base, direction: "PURCHASE", total: D(50), subtotalMain: D(50), totalMain: D(50) });
     expectBalanced(e);
     expect(find(e, "payables", "debit")!.usd.toFixed(2)).toBe("50.00");
     expect(find(e, "cogs", "credit")!.usd.toFixed(2)).toBe("50.00");
@@ -108,8 +108,8 @@ describe("creditNote", () => {
   it("a purchase return on a paid invoice debits receivables for the crossed part", () => {
     const e = creditNote({
       ...base, direction: "PURCHASE", total: D(300), creditOpened: D(100),
-      subtotalUsd: D(290), taxTotalUsd: D(10), totalUsd: D(300),
-      stockLines: [{ productId: "p1", quantity: D(2), unitCostUsd: D(145) }],
+      subtotalMain: D(290), taxTotalMain: D(10), totalMain: D(300),
+      stockLines: [{ productId: "p1", quantity: D(2), unitCostMain: D(145) }],
     });
     expectBalanced(e);
     expect(find(e, "payables", "debit")!.usd.toFixed(2)).toBe("200.00");
@@ -121,7 +121,7 @@ describe("creditNote", () => {
 
   it("a return line with no cost is refused", () => {
     try {
-      creditNote({ ...base, stockLines: [{ productId: "p1", quantity: D(2), unitCostUsd: null }] });
+      creditNote({ ...base, stockLines: [{ productId: "p1", quantity: D(2), unitCostMain: null }] });
       expect.unreachable();
     } catch (err) {
       expect(err).toBeInstanceOf(RuleError);
@@ -130,7 +130,7 @@ describe("creditNote", () => {
   });
 
   it("a note with no USD total is refused", () => {
-    expect(() => creditNote({ ...base, totalUsd: null })).toThrowError(
+    expect(() => creditNote({ ...base, totalMain: null })).toThrowError(
       expect.objectContaining({ code: "MISSING_USD" }),
     );
   });
@@ -138,7 +138,7 @@ describe("creditNote", () => {
   it("a fully crossed note with tax uses the stored total", () => {
     const e = creditNote({
       ...base, currency: "LYD", exchangeRate: D(1), usdRate: D(7), total: D("20.06"), creditOpened: D("20.06"),
-      subtotalUsd: D("1.43"), taxTotalUsd: D("1.43"), totalUsd: D("2.86"),
+      subtotalMain: D("1.43"), taxTotalMain: D("1.43"), totalMain: D("2.86"),
     });
     expectBalanced(e);
     const cc = find(e, "customerCredit", "credit")!;
@@ -157,19 +157,19 @@ describe("creditNote", () => {
 
   it("a purchase note with a bank rate difference is refused", () => {
     expect(() =>
-      creditNote({ ...base, direction: "PURCHASE", bankRateDiffUsd: D(5) }),
+      creditNote({ ...base, direction: "PURCHASE", bankRateDiffMain: D(5) }),
     ).toThrowError(expect.objectContaining({ code: "INVALID_FACTS" }));
   });
 
   it("a total that is not subtotal plus tax is refused, not absorbed by rounding", () => {
-    expect(() => creditNote({ ...base, totalUsd: D("950.01") })).toThrowError(
+    expect(() => creditNote({ ...base, totalMain: D("950.01") })).toThrowError(
       expect.objectContaining({ code: "INVALID_FACTS" }),
     );
   });
   it("a crossed part that rounds to nothing takes a cent from the kept part", () => {
     const e = creditNote({
       ...base, currency: "LYD", usdRate: D(7), total: D(700), creditOpened: D("0.01"),
-      subtotalUsd: D(100), totalUsd: D(100),
+      subtotalMain: D(100), totalMain: D(100),
     });
     expectBalanced(e);
     const cc = find(e, "customerCredit", "credit")!;
@@ -183,7 +183,7 @@ describe("creditNote", () => {
   it("a kept part that rounds to nothing takes a cent from the crossed part", () => {
     const e = creditNote({
       ...base, direction: "PURCHASE", currency: "LYD", usdRate: D(7), total: D("20.06"), creditOpened: D("20.05"),
-      subtotalUsd: D("1.43"), taxTotalUsd: D("1.43"), totalUsd: D("2.86"),
+      subtotalMain: D("1.43"), taxTotalMain: D("1.43"), totalMain: D("2.86"),
     });
     expectBalanced(e);
     const rec = find(e, "receivables", "debit")!;
@@ -198,7 +198,7 @@ describe("creditNote", () => {
     expect(() =>
       creditNote({
         ...base, currency: "LYD", usdRate: D(7), total: D("0.07"), creditOpened: D("0.03"),
-        subtotalUsd: D("0.01"), totalUsd: D("0.01"),
+        subtotalMain: D("0.01"), totalMain: D("0.01"),
       }),
     ).toThrowError(expect.objectContaining({ code: "INVALID_FACTS" }));
   });
@@ -208,8 +208,8 @@ describe("creditNote", () => {
 // A LYD note at 7 that crossed all of its 1400 LYD: 200.00 USD of credit.
 const refundBase: RefundFacts = {
   cashTxnId: "tx1", date, direction: "SALE", counterpartyId: "c1", bankAccountId: "acc1", currency: "LYD",
-  cashAmount: D(-1400), cashExchangeRate: D(1), cashUsdRate: D("7.2"), cashUsd: D("-194.44"),
-  total: D(1400), creditOpened: D(1400), totalUsd: D(200), exchangeRate: D(1), usdRate: D(7),
+  cashAmount: D(-1400), cashExchangeRate: D(1), cashUsdRate: D("7.2"), cashMain: D("-194.44"),
+  total: D(1400), creditOpened: D(1400), totalMain: D(200), exchangeRate: D(1), usdRate: D(7),
   refundedBefore: D(0),
 };
 
@@ -237,8 +237,8 @@ describe("creditNoteRefund", () => {
   });
 
   it("two instalments clear exactly the credit the note booked", () => {
-    const first = creditNoteRefund({ ...refundBase, cashAmount: D(-700), cashUsd: D("-97.22") });
-    const second = creditNoteRefund({ ...refundBase, cashAmount: D(-700), cashUsd: D("-97.22"), refundedBefore: D(700) });
+    const first = creditNoteRefund({ ...refundBase, cashAmount: D(-700), cashMain: D("-97.22") });
+    const second = creditNoteRefund({ ...refundBase, cashAmount: D(-700), cashMain: D("-97.22"), refundedBefore: D(700) });
     expectBalanced(first);
     expectBalanced(second);
     const a = find(first, "customerCredit", "debit")!;
@@ -249,13 +249,13 @@ describe("creditNoteRefund", () => {
 
   it("instalments that would round apart one by one still add up to the booked USD", () => {
     // 100 LYD at 7 = 14.29 USD; 33.33 + 33.33 + 33.34 converted one by one is 14.28.
-    const note = { ...refundBase, total: D(100), creditOpened: D(100), totalUsd: D("14.29") };
+    const note = { ...refundBase, total: D(100), creditOpened: D(100), totalMain: D("14.29") };
     const parts = [D("33.33"), D("33.33"), D("33.34")];
     let before = D(0);
     let usd = D(0);
     for (const part of parts) {
       const e = creditNoteRefund({
-        ...note, cashAmount: part.negated(), cashUsdRate: D(7), cashUsd: part.div(7).toDecimalPlaces(2).negated(),
+        ...note, cashAmount: part.negated(), cashUsdRate: D(7), cashMain: part.div(7).toDecimalPlaces(2).negated(),
         refundedBefore: before,
       });
       expectBalanced(e);
@@ -266,8 +266,8 @@ describe("creditNoteRefund", () => {
   });
 
   it("a refund on a partly crossed note clears the crossed part's USD", () => {
-    const note = { total: D(2100), creditOpened: D(1400), totalUsd: D(300) };
-    expect(crossedUsdOf({ ...refundBase, ...note }).toFixed(2)).toBe("200.00");
+    const note = { total: D(2100), creditOpened: D(1400), totalMain: D(300) };
+    expect(crossedMainOf({ ...refundBase, ...note }).toFixed(2)).toBe("200.00");
     const e = creditNoteRefund({ ...refundBase, ...note });
     expectBalanced(e);
     expect(find(e, "customerCredit", "debit")!.usd.toFixed(2)).toBe("200.00");
@@ -275,8 +275,8 @@ describe("creditNoteRefund", () => {
 
   it("a vendor refund lands in cash and clears receivables at the note's USD", () => {
     const e = creditNoteRefund({
-      ...refundBase, direction: "PURCHASE", total: D(700), creditOpened: D(700), totalUsd: D(100),
-      cashAmount: D(700), cashUsd: D("97.22"),
+      ...refundBase, direction: "PURCHASE", total: D(700), creditOpened: D(700), totalMain: D(100),
+      cashAmount: D(700), cashMain: D("97.22"),
     });
     expectBalanced(e);
     const cash = cashLine(e);
@@ -291,16 +291,16 @@ describe("creditNoteRefund", () => {
   });
 
   it("a refund with no USD figure is refused", () => {
-    expect(() => creditNoteRefund({ ...refundBase, cashUsd: null })).toThrowError(
+    expect(() => creditNoteRefund({ ...refundBase, cashMain: null })).toThrowError(
       expect.objectContaining({ code: "MISSING_USD" }),
     );
   });
 
   it("cash moving the wrong way is refused", () => {
     for (const f of [
-      { ...refundBase, cashAmount: D(1400), cashUsd: D("194.44") },
+      { ...refundBase, cashAmount: D(1400), cashMain: D("194.44") },
       { ...refundBase, direction: "PURCHASE" as const },
-      { ...refundBase, cashAmount: D(0), cashUsd: D(0) },
+      { ...refundBase, cashAmount: D(0), cashMain: D(0) },
     ]) {
       expect(() => creditNoteRefund(f)).toThrowError(expect.objectContaining({ code: "INVALID_FACTS" }));
     }

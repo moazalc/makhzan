@@ -59,7 +59,7 @@ export type VendorOption = { id: string; code: string; name: string; currency: s
 
 // Row shape flows from the server action's return type (kept in lockstep with the
 // service without importing the server-only module). Same shape as the sale
-// picker, so the fields line up — we just read `costPriceUsd` instead of sell price.
+// picker, so the fields line up — we just read `costPriceMain` instead of sell price.
 type PurchaseProduct = Awaited<
   ReturnType<typeof searchPurchasableProductsAction>
 >["rows"][number];
@@ -247,16 +247,16 @@ export function PurchaseOrderBuilder({
   /** The product's dollar cost in the document's currency. Null when the cost
    *  or a rate is missing: a silent 1 is exactly how a 140-dinar part becomes a
    *  $140 line. */
-  const costInDocCurrency = (costUsd: string): string | null => {
+  const costInDocCurrency = (costMain: string): string | null => {
     const n = currency === mainCurrency ? 1 : Number(effectiveRate);
-    return mainCostIn(costUsd, n > 0 ? n : null)?.toFixed(2) ?? null;
+    return mainCostIn(costMain, n > 0 ? n : null)?.toFixed(2) ?? null;
   };
 
   // The catalogue quotes in the DOCUMENT's currency, because the figure on the
   // button is the figure the click puts on the line. An em-dash means "no rate
   // on file" — a prompt to fill the rate chip in, not a cost of nothing.
   const costLabel = (p: PurchaseProduct) => {
-    const converted = costInDocCurrency(p.costPriceUsd);
+    const converted = costInDocCurrency(p.costPriceMain);
     return converted == null ? "—" : formatMoney(converted, currency, locale);
   };
 
@@ -266,7 +266,7 @@ export function PurchaseOrderBuilder({
     if (!p || !qty || Number(qty) <= 0) return;
     // No rate on file → the part still goes on the order, priced 0, for the
     // buyer to fill in. An empty cost is a visible gap; a wrong one is not.
-    const price = costInDocCurrency(p.costPriceUsd) ?? "0";
+    const price = costInDocCurrency(p.costPriceMain) ?? "0";
     setLines((prev) => {
       const i = prev.findIndex((l) => l.productId === productId);
       const line: Line = {

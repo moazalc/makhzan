@@ -75,7 +75,7 @@ export const productInputSchema = z
     currency: z.enum(CURRENCY_CODES),
     sellPrice: numeric,
     retailPrice: numeric,
-    costPriceUsd: numeric,
+    costPriceMain: numeric,
     // Margins may be negative (clearing stock under cost) and may exceed 100
     // (a markup OVER cost, not a share of the price), so they cannot reuse the
     // `numeric` used for money.
@@ -139,7 +139,7 @@ export function productFormToRaw(formData: FormData) {
     currency: str("currency"),
     sellPrice: str("sellPrice"),
     retailPrice: str("retailPrice"),
-    costPriceUsd: str("costPriceUsd"),
+    costPriceMain: str("costPriceMain"),
     bulkMarginPct: str("bulkMarginPct"),
     retailMarginPct: str("retailMarginPct"),
     priceLocked: formData.get("priceLocked") === "on",

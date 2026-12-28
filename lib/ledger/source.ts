@@ -27,7 +27,7 @@ export type LoadCtx = {
   /** The first USD cash rate ever entered, for rows from before it (Decision 1). Memoised. */
   firstUsdRate: () => Promise<Prisma.Decimal | null>;
   /** The replay's running USD average just before a movement; live posting leaves it out. */
-  avgUsdBefore?: (movementId: string) => Prisma.Decimal | null | undefined;
+  avgMainBefore?: (movementId: string) => Prisma.Decimal | null | undefined;
 };
 
 export type Loader = (tx: Prisma.TransactionClient, id: string, ctx: LoadCtx) => Promise<Loaded>;

@@ -185,7 +185,7 @@ export default async function LandedCostDetailPage({
         />
         <SummaryItem
           label={t.invoiceNet}
-          value={formatMoney(doc.invoiceNetUsd, main, locale)}
+          value={formatMoney(doc.invoiceNetMain, main, locale)}
           tone="muted"
         />
       </SummaryStrip>
@@ -236,7 +236,7 @@ export default async function LandedCostDetailPage({
               header: h(t.cols.amount),
               align: "end",
               cell: (l, ctx) => (
-                <MoneyPair amount={l.amount} currency={l.currency} main={l.amountUsd} ctx={ctx} lead="own" />
+                <MoneyPair amount={l.amount} currency={l.currency} main={l.amountMain} ctx={ctx} lead="own" />
               ),
             },
             {
@@ -245,7 +245,7 @@ export default async function LandedCostDetailPage({
               align: "end",
               cell: (l) => (
                 <span className="text-muted-foreground">
-                  {l.currency === main ? "—" : formatNumber(l.perUsd, locale, { maximumFractionDigits: 6 })}
+                  {l.currency === main ? "—" : formatNumber(l.perMain, locale, { maximumFractionDigits: 6 })}
                 </span>
               ),
             },
@@ -253,7 +253,7 @@ export default async function LandedCostDetailPage({
               id: "converted",
               header: h(`${t.cols.converted} (${main})`),
               align: "end",
-              cell: (l) => <span className="font-medium">{formatMoney(l.amountUsd, main, locale)}</span>,
+              cell: (l) => <span className="font-medium">{formatMoney(l.amountMain, main, locale)}</span>,
             },
             {
               id: "remaining",
@@ -266,7 +266,7 @@ export default async function LandedCostDetailPage({
                   <MoneyPair
                     amount={l.remaining}
                     currency={l.currency}
-                    main={worthInMain(l.remaining, l.perUsd)}
+                    main={worthInMain(l.remaining, l.perMain)}
                     ctx={ctx}
                   />
                 ),

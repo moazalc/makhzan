@@ -1,5 +1,5 @@
 import "server-only";
-import { perUsdRateOn } from "@/lib/fx";
+import { perMainRateOn } from "@/lib/fx";
 import { Prisma, type ProductNature, type BoxType } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
@@ -230,7 +230,7 @@ export async function peekNextProductRef(): Promise<string> {
 export async function createProduct(input: ProductInput) {
   await enforce("products:create");
   const user = await getCurrentUser();
-  const perMain = await perUsdRateOn(input.currency, new Date());
+  const perMain = await perMainRateOn(input.currency, new Date());
   return prisma.$transaction(async (tx) => {
     const ref = input.ref?.trim() ? input.ref.trim() : await nextRef(tx, "product");
     const product = await tx.product.create({
@@ -248,11 +248,11 @@ export async function createProduct(input: ProductInput) {
       },
     });
     // A typed cost is a change from "none": record it (same transaction).
-    if (input.costPriceUsd != null) {
+    if (input.costPriceMain != null) {
       await recordHandCost(
         tx,
         product.id,
-        new Prisma.Decimal(input.costPriceUsd).toDecimalPlaces(6),
+        new Prisma.Decimal(input.costPriceMain).toDecimalPlaces(6),
         "FORM",
         user?.id ?? null,
       );
@@ -264,9 +264,9 @@ export async function createProduct(input: ProductInput) {
 export async function updateProduct(id: string, input: ProductInput) {
   await enforce("products:update");
   const user = await getCurrentUser();
-  const perMain = await perUsdRateOn(input.currency, new Date());
+  const perMain = await perMainRateOn(input.currency, new Date());
   return prisma.$transaction(async (tx) => {
-    const before = await tx.product.findUnique({ where: { id }, select: { costPriceUsd: true } });
+    const before = await tx.product.findUnique({ where: { id }, select: { costPriceMain: true } });
     const product = await tx.product.update({
       where: { id },
       data: {
@@ -286,10 +286,10 @@ export async function updateProduct(id: string, input: ProductInput) {
     });
     // Only an actual change to the typed cost is recorded (10 vs "10.00" is none).
     const next =
-      input.costPriceUsd != null
-        ? new Prisma.Decimal(input.costPriceUsd).toDecimalPlaces(6)
+      input.costPriceMain != null
+        ? new Prisma.Decimal(input.costPriceMain).toDecimalPlaces(6)
         : null;
-    const prev = before?.costPriceUsd ?? null;
+    const prev = before?.costPriceMain ?? null;
     const changed = next == null || prev == null ? next !== prev : !next.equals(prev);
     if (changed) await recordHandCost(tx, id, next, "FORM", user?.id ?? null);
     return product;
@@ -327,8 +327,8 @@ export async function restoreProduct(id: string) {
 // The cost itself is not in the row: `recordHandCosts` writes it.
 export function toData(input: ProductInput, perMain: Prisma.Decimal | null) {
   const cost =
-    input.costPriceUsd != null && perMain != null
-      ? new Prisma.Decimal(input.costPriceUsd).times(perMain)
+    input.costPriceMain != null && perMain != null
+      ? new Prisma.Decimal(input.costPriceMain).times(perMain)
       : null;
   const price = (v: string | undefined) => (v != null ? new Prisma.Decimal(v) : null);
   const pct = (v: string | undefined) => (v != null ? new Prisma.Decimal(v) : null);

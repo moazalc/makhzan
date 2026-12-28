@@ -8,14 +8,14 @@ import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { dealRates } from "@/lib/deal-rate";
 import { getBaseCurrency, getMainCurrency, rateRowOn, toBase } from "@/lib/fx";
-import { MEASURE_CURRENCY, toUsd } from "@/lib/measure";
+import { MEASURE_CURRENCY, toMain } from "@/lib/measure";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
 import { deleteAttachmentsFor, removeStoredFiles } from "@/modules/attachments/service";
 import type { LandedCostInput, LandedCostPaymentInput } from "../schema";
 import { contains, searchWhere } from "@/lib/search";
-import { landedRateUsd, receiptUnitUsd } from "@/lib/cost-usd";
-import { landedShareUsd } from "@/lib/ledger/rules/purchases";
+import { landedRateMain, receiptUnitMain } from "@/lib/cost-usd";
+import { landedShareMain } from "@/lib/ledger/rules/purchases";
 import { receivableOf } from "@/lib/purchase-cost";
 import { splitLateLanded, type LateProduct } from "@/lib/landed-late";
 import { InvoiceError, ONE, ZERO, dec, money } from "./shared";
@@ -94,7 +94,7 @@ async function orderReceived(tx: Prisma.TransactionClient, invoiceId: string): P
 async function assertLandedCostWritable(tx: Prisma.TransactionClient, invoiceId: string) {
   const invoice = await tx.invoice.findUnique({
     where: { id: invoiceId },
-    select: { direction: true, type: true, status: true, currency: true, subtotalUsd: true },
+    select: { direction: true, type: true, status: true, currency: true, subtotalMain: true },
   });
   if (!invoice || invoice.direction !== "PURCHASE" || invoice.type !== "INVOICE")
     throw new InvoiceError("INVOICE_NOT_FOUND");
@@ -105,13 +105,13 @@ async function assertLandedCostWritable(tx: Prisma.TransactionClient, invoiceId:
 
 // Books 3d, Decision 7: a change after a receipt is a USD delta, so every
 // figure it is computed from must be known. Before a receipt nothing is needed.
-function sumUsdOrRefuse(
-  subtotalUsd: Prisma.Decimal | null,
-  lines: { amountUsd: Prisma.Decimal | null }[],
+function sumMainOrRefuse(
+  subtotalMain: Prisma.Decimal | null,
+  lines: { amountMain: Prisma.Decimal | null }[],
 ): Prisma.Decimal {
-  if (subtotalUsd == null || lines.some((l) => l.amountUsd == null))
+  if (subtotalMain == null || lines.some((l) => l.amountMain == null))
     throw new InvoiceError("LANDED_COST_NO_USD");
-  return lines.reduce((s, l) => s.plus(l.amountUsd!), ZERO);
+  return lines.reduce((s, l) => s.plus(l.amountMain!), ZERO);
 }
 
 /**
@@ -121,7 +121,7 @@ function sumUsdOrRefuse(
  *
  * Per product on the order: R = received so far (all VALIDATED receipts), S =
  * stock today (all warehouses), n = the PO line's net unit in USD. The split
- * itself is `splitLateLanded`. `Product.costPriceUsd` takes the new average for
+ * itself is `splitLateLanded`. `Product.costPriceMain` takes the new average for
  * every line whose stock share is not 0. The rows are written once, never
  * updated.
  */
@@ -131,14 +131,14 @@ export async function applyLateLanded(
     invoiceId: string;
     landedCostId: string | null;
     kind: "CREATE" | "EDIT" | "DELETE";
-    deltaUsd: Prisma.Decimal;
+    deltaMain: Prisma.Decimal;
     userId: string | null;
   },
 ): Promise<string | null> {
-  if (a.deltaUsd.isZero()) return null;
+  if (a.deltaMain.isZero()) return null;
   const invoice = await tx.invoice.findUnique({
     where: { id: a.invoiceId },
-    select: { orderId: true, exchangeRate: true, usdRate: true, subtotalUsd: true },
+    select: { orderId: true, exchangeRate: true, usdRate: true, subtotalMain: true },
   });
   if (!invoice?.orderId) return null;
   const order = await tx.order.findUnique({
@@ -146,7 +146,7 @@ export async function applyLateLanded(
     include: { lines: true, receipts: { where: { status: "VALIDATED" }, include: { lines: true } } },
   });
   if (!order || order.receipts.length === 0) return null;
-  if (invoice.subtotalUsd == null) throw new InvoiceError("LANDED_COST_NO_USD");
+  if (invoice.subtotalMain == null) throw new InvoiceError("LANDED_COST_NO_USD");
 
   const receivable = receivableOf(order.lines, order.receipts, order.discountPct);
   const received = [...receivable].filter(([, r]) => r.received.greaterThan(0));
@@ -159,27 +159,27 @@ export async function applyLateLanded(
     }),
     tx.product.findMany({
       where: { id: { in: productIds } },
-      select: { id: true, costPriceUsd: true },
+      select: { id: true, costPriceMain: true },
     }),
   ]);
   const stockOf = new Map(stockRows.map((r) => [r.productId, r._sum.quantity ?? ZERO]));
-  const costUsdOf = new Map(products.map((p) => [p.id, p.costPriceUsd]));
+  const costMainOf = new Map(products.map((p) => [p.id, p.costPriceMain]));
 
   const lateProducts: LateProduct[] = received.map(([productId, r]) => {
-    const netUnitUsd = receiptUnitUsd(r.unitCost, invoice.exchangeRate, invoice.usdRate, ONE);
-    if (netUnitUsd == null) throw new InvoiceError("LANDED_COST_NO_USD");
+    const netUnitMain = receiptUnitMain(r.unitCost, invoice.exchangeRate, invoice.usdRate, ONE);
+    if (netUnitMain == null) throw new InvoiceError("LANDED_COST_NO_USD");
     return {
       productId,
       received: r.received,
       stock: stockOf.get(productId) ?? ZERO,
-      netUnitUsd,
-      costPriceUsd: costUsdOf.get(productId) ?? null,
+      netUnitMain,
+      costPriceMain: costMainOf.get(productId) ?? null,
     };
   });
   const fullyReceived = [...receivable.values()].every((r) => r.remaining.lessThanOrEqualTo(0));
   const split = splitLateLanded({
-    deltaUsd: a.deltaUsd,
-    subtotalUsd: invoice.subtotalUsd,
+    deltaMain: a.deltaMain,
+    subtotalMain: invoice.subtotalMain,
     products: lateProducts,
     fullyReceived,
   });
@@ -189,24 +189,24 @@ export async function applyLateLanded(
       invoiceId: a.invoiceId,
       landedCostId: a.landedCostId,
       kind: a.kind,
-      deltaUsd: a.deltaUsd,
-      transitUsd: split.transitUsd,
-      remainderUsd: split.remainderUsd,
+      deltaMain: a.deltaMain,
+      transitMain: split.transitMain,
+      remainderMain: split.remainderMain,
       date: new Date(),
       userId: a.userId,
       lines: { create: split.lines },
     },
   });
   for (const l of split.lines) {
-    if (l.stockUsd.isZero()) continue;
-    await tx.product.update({ where: { id: l.productId }, data: { costPriceUsd: l.avgAfterUsd } });
+    if (l.stockMain.isZero()) continue;
+    await tx.product.update({ where: { id: l.productId }, data: { costPriceMain: l.avgAfterMain } });
   }
   await postSource(tx, "LANDED_COST_ADJUSTMENT", adjustment.id, { createdById: a.userId });
   return adjustment.id;
 }
 
 // What each submitted row is worth in dollars, at the rate typed on it. A dollar
-// row is its own amount. Any other row MUST carry a real `perUsd` ("1 USD = 7
+// row is its own amount. Any other row MUST carry a real `perMain` ("1 USD = 7
 // LYD") — a silent 1 would record a 1,500 LYD customs bill as $1,500.
 //
 // The base columns are still written beside it: a base row's own rate says what
@@ -219,7 +219,7 @@ function convertLandedLines(
 ) {
   return input.lines.map((l) => {
     const currency = l.currency as Currency;
-    const typed = currency === MEASURE_CURRENCY ? ONE : perUsdOf(l.perUsd);
+    const typed = currency === MEASURE_CURRENCY ? ONE : perMainOf(l.perMain);
     // Base per USD: the typed rate itself on a base row, else the one on file.
     const usdRate = currency === base ? typed : tableUsdRate;
     if (usdRate == null) throw new InvoiceError("LANDED_COST_NO_USD");
@@ -233,12 +233,12 @@ function convertLandedLines(
       exchangeRate: rate,
       amountBase,
       usdRate,
-      amountUsd: toUsd(amountBase, usdRate),
+      amountMain: toMain(amountBase, usdRate),
     };
   });
 }
 
-function perUsdOf(typed: string | undefined): Prisma.Decimal {
+function perMainOf(typed: string | undefined): Prisma.Decimal {
   if (!typed || !/^\d+(\.\d+)?$/.test(typed) || Number(typed) <= 0) throw new InvoiceError("RATE_REQUIRED");
   return dec(typed);
 }
@@ -260,7 +260,7 @@ export async function createLandedCost(input: LandedCostInput) {
     const tableUsdRate = (await rateRowOn(MEASURE_CURRENCY, date, tx))?.rate ?? null;
     const lines = convertLandedLines(input, base, tableUsdRate);
     const total = lines.reduce((s, l) => s.plus(l.amountBase), ZERO);
-    const deltaUsd = received ? sumUsdOrRefuse(invoice.subtotalUsd, lines) : ZERO;
+    const deltaMain = received ? sumMainOrRefuse(invoice.subtotalMain, lines) : ZERO;
 
     const ref = await nextRef(tx, "landed-cost");
     const created = await tx.landedCost.create({
@@ -281,7 +281,7 @@ export async function createLandedCost(input: LandedCostInput) {
         invoiceId: input.invoiceId,
         landedCostId: created.id,
         kind: "CREATE",
-        deltaUsd,
+        deltaMain,
         userId: user?.id ?? null,
       });
     }
@@ -314,7 +314,7 @@ export async function updateLandedCost(id: string, input: LandedCostInput) {
     await lockInvoice(tx, owner.invoiceId);
     const existing = await tx.landedCost.findUnique({
       where: { id },
-      select: { invoiceId: true, paidAmount: true, date: true, lines: { select: { amountUsd: true } } },
+      select: { invoiceId: true, paidAmount: true, date: true, lines: { select: { amountMain: true } } },
     });
     if (!existing) throw new InvoiceError("LANDED_COST_NOT_FOUND");
     const invoice = await assertLandedCostWritable(tx, existing.invoiceId);
@@ -333,8 +333,8 @@ export async function updateLandedCost(id: string, input: LandedCostInput) {
     // Editing down past what's already been paid would leave the document
     // over-settled with no way to express the refund.
     if (total.lessThan(existing.paidAmount)) throw new InvoiceError("OVER_PAYMENT");
-    const deltaUsd = received
-      ? sumUsdOrRefuse(invoice.subtotalUsd, lines).minus(sumUsdOrRefuse(invoice.subtotalUsd, existing.lines))
+    const deltaMain = received
+      ? sumMainOrRefuse(invoice.subtotalMain, lines).minus(sumMainOrRefuse(invoice.subtotalMain, existing.lines))
       : ZERO;
 
     await tx.landedCostLine.deleteMany({ where: { landedCostId: id } });
@@ -357,7 +357,7 @@ export async function updateLandedCost(id: string, input: LandedCostInput) {
       createdById: userId,
     });
     if (received) {
-      await applyLateLanded(tx, { invoiceId: existing.invoiceId, landedCostId: id, kind: "EDIT", deltaUsd, userId });
+      await applyLateLanded(tx, { invoiceId: existing.invoiceId, landedCostId: id, kind: "EDIT", deltaMain, userId });
     }
     return updated;
   });
@@ -384,13 +384,13 @@ export async function deleteLandedCost(id: string) {
     await lockInvoice(tx, owner.invoiceId);
     const existing = await tx.landedCost.findUnique({
       where: { id },
-      select: { invoiceId: true, paidAmount: true, date: true, lines: { select: { amountUsd: true } } },
+      select: { invoiceId: true, paidAmount: true, date: true, lines: { select: { amountMain: true } } },
     });
     if (!existing) throw new InvoiceError("LANDED_COST_NOT_FOUND");
     const invoice = await assertLandedCostWritable(tx, existing.invoiceId);
     if (existing.paidAmount.greaterThan(0)) throw new InvoiceError("LANDED_COST_PAID");
     const received = await orderReceived(tx, existing.invoiceId);
-    const deltaUsd = received ? sumUsdOrRefuse(invoice.subtotalUsd, existing.lines).negated() : ZERO;
+    const deltaMain = received ? sumMainOrRefuse(invoice.subtotalMain, existing.lines).negated() : ZERO;
     const userId = (await getCurrentUser())?.id ?? null;
     await unpostSource(tx, "LANDED_COST", id, {
       date: existing.date,
@@ -400,7 +400,7 @@ export async function deleteLandedCost(id: string) {
     // Written before the delete, so it names the document until the delete
     // sets its `landedCostId` to null.
     if (received) {
-      await applyLateLanded(tx, { invoiceId: existing.invoiceId, landedCostId: id, kind: "DELETE", deltaUsd, userId });
+      await applyLateLanded(tx, { invoiceId: existing.invoiceId, landedCostId: id, kind: "DELETE", deltaMain, userId });
     }
     // The shipment's document folder — customs declaration, bill of lading —
     // goes with it. See the note in deleteExpense for why this is explicit.
@@ -561,7 +561,7 @@ export async function payLandedCost(input: LandedCostPaymentInput) {
           exchangeRate: rate,
           amountBase,
           usdRate,
-          amountUsd: toUsd(amountBase, usdRate),
+          amountMain: toMain(amountBase, usdRate),
         },
       });
       await postSource(tx, "LANDED_COST_PAYMENT", lcp.id, { createdById: user?.id ?? null });
@@ -600,9 +600,9 @@ export type LandedCostLineRow = {
   /** The frozen rate into base. */
   exchangeRate: string;
   /** The rate as people read it: this many `currency` to one dollar. "" when unknown. */
-  perUsd: string;
+  perMain: string;
   /** What the cost is worth in dollars, at that rate. "" when unknown. */
-  amountUsd: string;
+  amountMain: string;
   /** Settled so far, in THIS line's currency. */
   paidAmount: string;
   /** Still owed on this cost, in THIS line's currency. */
@@ -646,15 +646,15 @@ const landedCostInclude = {
  * is always the total, whatever the rate was on the day money moved.
  */
 function usdTotals(
-  lines: { amount: Prisma.Decimal; paidAmount: Prisma.Decimal; amountUsd: Prisma.Decimal | null }[],
+  lines: { amount: Prisma.Decimal; paidAmount: Prisma.Decimal; amountMain: Prisma.Decimal | null }[],
 ): { total: Prisma.Decimal; paid: Prisma.Decimal } | null {
   let total = ZERO;
   let paid = ZERO;
   for (const l of lines) {
-    if (l.amountUsd == null) return null;
-    total = total.plus(l.amountUsd);
+    if (l.amountMain == null) return null;
+    total = total.plus(l.amountMain);
     paid = paid.plus(
-      landedShareUsd({ lineAmount: l.amount, lineAmountUsd: l.amountUsd, paidBefore: ZERO, paying: l.paidAmount }),
+      landedShareMain({ lineAmount: l.amount, lineAmountMain: l.amountMain, paidBefore: ZERO, paying: l.paidAmount }),
     );
   }
   return { total, paid };
@@ -682,10 +682,10 @@ function toLandedCostRow(
       amount: decimalToString(l.amount),
       currency: l.currency,
       exchangeRate: decimalToString(l.exchangeRate),
-      perUsd: decimalToString(
+      perMain: decimalToString(
         l.currency === MEASURE_CURRENCY ? ONE : l.usdRate?.dividedBy(l.exchangeRate).toDecimalPlaces(6),
       ),
-      amountUsd: decimalToString(l.amountUsd),
+      amountMain: decimalToString(l.amountMain),
       paidAmount: decimalToString(l.paidAmount),
       remaining: decimalToString(l.amount.minus(l.paidAmount)),
     })),
@@ -697,7 +697,7 @@ export async function getLandedCosts(invoiceId: string): Promise<LandedCostSumma
   const [invoice, base, main] = await Promise.all([
     prisma.invoice.findUnique({
       where: { id: invoiceId },
-      select: { currency: true, direction: true, subtotalUsd: true },
+      select: { currency: true, direction: true, subtotalMain: true },
     }),
     getBaseCurrency(),
     getMainCurrency(),
@@ -717,7 +717,7 @@ export async function getLandedCosts(invoiceId: string): Promise<LandedCostSumma
   const lines = rows.flatMap((r) => r.lines);
   // The multiplier the dollar cost took. The base one only stands in for an old
   // purchase with no dollar value on file.
-  const rate = landedRateUsd(invoice.subtotalUsd, lines.map((l) => l.amountUsd)) ?? baseRate;
+  const rate = landedRateMain(invoice.subtotalMain, lines.map((l) => l.amountMain)) ?? baseRate;
   return {
     rows: rows.map(toLandedCostRow),
     total: decimalToString(usdTotals(lines)?.total),
@@ -847,7 +847,7 @@ async function pageByTotal(
 ): Promise<string[]> {
   const docs = await prisma.landedCost.findMany({
     where,
-    select: { id: true, lines: { select: { amount: true, paidAmount: true, amountUsd: true } } },
+    select: { id: true, lines: { select: { amount: true, paidAmount: true, amountMain: true } } },
     orderBy: { id: "asc" },
   });
   const totals = docs.map((d) => ({ id: d.id, total: usdTotals(d.lines)?.total ?? null }));
@@ -920,7 +920,7 @@ export async function getLandedCost(id: string) {
             vendorRef: true,
             currency: true,
             subtotal: true,
-            subtotalUsd: true,
+            subtotalMain: true,
             customerId: true,
             customer: { select: { name: true } },
           },
@@ -941,13 +941,13 @@ export async function getLandedCost(id: string) {
   // were made, so the payments add up to the paid figure above them.
   const lineById = new Map(doc.lines.map((l) => [l.id, l]));
   const paidBefore = new Map<string, Prisma.Decimal>();
-  const clearedUsd = (p: (typeof doc.payments)[number]) => {
+  const clearedMain = (p: (typeof doc.payments)[number]) => {
     const line = p.landedCostLineId ? lineById.get(p.landedCostLineId) : undefined;
-    if (!line) return p.amountUsd;
-    if (line.amountUsd == null) return null;
+    if (!line) return p.amountMain;
+    if (line.amountMain == null) return null;
     const before = paidBefore.get(line.id) ?? ZERO;
     paidBefore.set(line.id, before.plus(p.lineAmount));
-    return landedShareUsd({ lineAmount: line.amount, lineAmountUsd: line.amountUsd, paidBefore: before, paying: p.lineAmount });
+    return landedShareMain({ lineAmount: line.amount, lineAmountMain: line.amountMain, paidBefore: before, paying: p.lineAmount });
   };
 
   return {
@@ -955,7 +955,7 @@ export async function getLandedCost(id: string) {
     invoiceId: doc.invoiceId,
     invoiceRef: doc.invoice.vendorRef ?? doc.invoice.ref,
     invoiceCurrency: doc.invoice.currency,
-    invoiceNetUsd: decimalToString(doc.invoice.subtotalUsd),
+    invoiceNetMain: decimalToString(doc.invoice.subtotalMain),
     vendorId: doc.invoice.customerId,
     vendorName: doc.invoice.customer?.name ?? "—",
     mainCurrency: main,
@@ -966,14 +966,14 @@ export async function getLandedCost(id: string) {
       id: a.id,
       kind: a.kind,
       date: a.date,
-      deltaUsd: decimalToString(a.deltaUsd),
+      deltaMain: decimalToString(a.deltaMain),
       lines: a.lines.map((l) => ({
         productId: l.productId,
         productName: l.product.label,
         receivedQty: decimalToString(l.receivedQty),
         onHandQty: decimalToString(l.onHandQty),
-        stockUsd: decimalToString(l.stockUsd),
-        cogsUsd: decimalToString(l.cogsUsd),
+        stockMain: decimalToString(l.stockMain),
+        cogsMain: decimalToString(l.cogsMain),
       })),
     })),
     // A payment settles ONE cost, either out of an account or onto the vendor's
@@ -985,12 +985,12 @@ export async function getLandedCost(id: string) {
       /** The cost this settled. Null on rows written before payments were line-scoped. */
       lineLabel: p.landedCostLine?.label ?? null,
       /** In dollars — its share of the document's paid figure. */
-      amountUsd: decimalToString(clearedUsd(p)),
+      amountMain: decimalToString(clearedMain(p)),
       /** In the cost's own currency — what the user actually settled. */
       lineAmount: decimalToString(p.lineAmount),
       lineCurrency: p.lineCurrency,
       /** The cost's own rate, this many of its currency to one dollar. */
-      perUsd: decimalToString(
+      perMain: decimalToString(
         p.lineCurrency === MEASURE_CURRENCY
           ? ONE
           : (p.landedCostLineId ? lineById.get(p.landedCostLineId) : undefined)?.usdRate

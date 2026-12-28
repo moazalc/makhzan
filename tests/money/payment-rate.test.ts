@@ -72,7 +72,7 @@ describe("paying a dollar debt in dinars", () => {
     expect(str(drawer.balance)).toBe("7300.00");
     expect(str(drawer.bookWorthMain)).toBe("1000.00");
     const rows = await prisma.paymentAllocation.findMany({ where: { invoiceId: invoice.id } });
-    expect(rows.map((r) => str(r.fxGainLossUsd))).toEqual(["0.00", "0.00"]);
+    expect(rows.map((r) => str(r.fxGainLossMain))).toEqual(["0.00", "0.00"]);
     expect(rows.map((r) => r.rateType)).toEqual([null, null]);
     expect(await failures()).toEqual([]);
   });

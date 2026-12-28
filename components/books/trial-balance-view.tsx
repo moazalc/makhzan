@@ -39,12 +39,12 @@ export function TrialBalanceView({ tb, locale, dict, print = false }: { tb: Tria
             <span className={r.accountId === null ? "italic" : undefined}>{name}</span>
           )}
         </td>
-        <td className={num}>{side(r.openingUsd, "DR")}</td>
-        <td className={num}>{side(r.openingUsd, "CR")}</td>
-        <td className={num}>{gross(r.debitUsd)}</td>
-        <td className={num}>{gross(r.creditUsd)}</td>
-        <td className={num}>{side(r.closingUsd, "DR")}</td>
-        <td className={num}>{side(r.closingUsd, "CR")}</td>
+        <td className={num}>{side(r.openingMain, "DR")}</td>
+        <td className={num}>{side(r.openingMain, "CR")}</td>
+        <td className={num}>{gross(r.debitMain)}</td>
+        <td className={num}>{gross(r.creditMain)}</td>
+        <td className={num}>{side(r.closingMain, "DR")}</td>
+        <td className={num}>{side(r.closingMain, "CR")}</td>
         <td className={num}>{r.closingHeld && r.currency ? formatMoney(r.closingHeld, r.currency, locale) : ""}</td>
       </tr>
     );

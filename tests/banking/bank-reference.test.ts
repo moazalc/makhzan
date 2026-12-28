@@ -78,8 +78,8 @@ async function purchaseWithLandedCost() {
     invoiceId: invoice.id,
     lines: [
       { label: "Freight", categoryId: category.id, amount: "200", currency: "USD" },
-      { label: "Customs", categoryId: category.id, amount: "1500", currency: "LYD", perUsd: "9" },
-      { label: "Agent", categoryId: category.id, amount: "50", currency: "LYD", perUsd: "9" },
+      { label: "Customs", categoryId: category.id, amount: "1500", currency: "LYD", perMain: "9" },
+      { label: "Agent", categoryId: category.id, amount: "50", currency: "LYD", perMain: "9" },
     ],
   });
   const lines = await prisma.landedCostLine.findMany({ where: { landedCostId: doc.id } });

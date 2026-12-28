@@ -23,7 +23,7 @@ async function snapshot(): Promise<string[]> {
     .map((l) =>
       [
         l.entry.sourceType, l.entry.sourceId, l.entry.kind, l.account.code,
-        l.debitUsd.toFixed(2), l.creditUsd.toFixed(2), l.amount.toFixed(2), l.currency, l.rate.toString(),
+        l.debitMain.toFixed(2), l.creditMain.toFixed(2), l.amount.toFixed(2), l.currency, l.rate.toString(),
         l.counterpartyId ?? "", l.productId ?? "", l.bankAccountId ?? "", l.employeeId ?? "",
       ].join("|"),
     )
@@ -32,7 +32,7 @@ async function snapshot(): Promise<string[]> {
 
 async function transit(): Promise<string> {
   const lines = await prisma.journalLine.findMany({ where: { account: { systemKey: "goodsInTransit" } } });
-  return lines.reduce((t, l) => t.plus(l.debitUsd).minus(l.creditUsd), new Prisma.Decimal(0)).toFixed(2);
+  return lines.reduce((t, l) => t.plus(l.debitMain).minus(l.creditMain), new Prisma.Decimal(0)).toFixed(2);
 }
 
 async function purgeJournal() {

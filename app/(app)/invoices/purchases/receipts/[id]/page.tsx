@@ -132,7 +132,7 @@ export default async function GoodsReceiptDetailPage({
         {crossCurrency && (
           <SummaryItem
             label={t.rate}
-            value={`1 ${main} = ${formatNumber(receipt.perUsd, locale, { maximumFractionDigits: 6 })} ${receipt.orderCurrency}`}
+            value={`1 ${main} = ${formatNumber(receipt.perMain, locale, { maximumFractionDigits: 6 })} ${receipt.orderCurrency}`}
           />
         )}
         {Number(receipt.landedRate) !== 1 && (

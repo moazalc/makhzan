@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/lib/generated/prisma/client";
-import { handCostUsd } from "@/lib/cost-usd";
+import { handCostMain } from "@/lib/cost-usd";
 import { COST_CHECKS, stockLevel, USD_CHECKS } from "@/lib/reconcile/checks";
-import { expectedCostUsd, loadReceiptInvoiceRates } from "@/lib/reconcile/cost-usd";
+import { expectedCostMain, loadReceiptInvoiceRates } from "@/lib/reconcile/cost-usd";
 import { runChecks } from "@/lib/reconcile/run";
 import type { CheckResult } from "@/lib/reconcile/types";
 
@@ -10,7 +10,7 @@ import type { CheckResult } from "@/lib/reconcile/types";
 //
 // Rows written before USD costs existed get the value the replay of the stock
 // ledger says the live writes would have frozen. The replay is read out of
-// lib/reconcile/cost-usd.ts (`expectedCostUsd`), the same function the usd-cost
+// lib/reconcile/cost-usd.ts (`expectedCostMain`), the same function the usd-cost
 // check compares against, so this file never replays anything itself.
 //
 // Safety, as in the 1a backfill:
@@ -29,7 +29,7 @@ export type ReviewRow = {
   productId: string;
   label: string;
   costPriceBase: string;
-  costPriceUsd: string;
+  costPriceMain: string;
   cashRate: string;
   asLyd: string;
   diffPct: string;
@@ -100,7 +100,7 @@ async function fillReceiptRates(
   const landedRates: { id: string; value: D }[] = [];
   const skipped: ReceiptRatesSkipped[] = [];
   for (const r of await loadReceiptInvoiceRates(tx)) {
-    if (r.usdRate != null && r.landedRateUsd != null) continue;
+    if (r.usdRate != null && r.landedRateMain != null) continue;
     const rates = r.fromInvoice;
     if (rates == null) continue;
     if (!r.receiptExchangeRate.equals(rates.exchangeRate)) {
@@ -113,14 +113,14 @@ async function fillReceiptRates(
       continue;
     }
     if (r.usdRate == null && rates.usdRate != null) usdRates.push({ id: r.id, value: rates.usdRate });
-    if (r.landedRateUsd == null && rates.landedRateUsd != null) landedRates.push({ id: r.id, value: rates.landedRateUsd });
+    if (r.landedRateMain == null && rates.landedRateMain != null) landedRates.push({ id: r.id, value: rates.landedRateMain });
   }
   return {
     columns: {
       "Receipt.usdRate": { candidates: usdRates.length, filled: await setWhereNull(tx, "Receipt", "usdRate", usdRates) },
-      "Receipt.landedRateUsd": {
+      "Receipt.landedRateMain": {
         candidates: landedRates.length,
-        filled: await setWhereNull(tx, "Receipt", "landedRateUsd", landedRates),
+        filled: await setWhereNull(tx, "Receipt", "landedRateMain", landedRates),
       },
     },
     skipped,
@@ -130,8 +130,8 @@ async function fillReceiptRates(
 /** Fills every null cost column the replay knows. */
 async function fillFromReplay(tx: Tx): Promise<{ columns: Record<string, ColumnReport>; replayedNull: Set<string> }> {
   const byColumn = new Map<string, { table: string; column: string; rows: { id: string; value: D }[] }>();
-  const replayedNull = new Set<string>(); // products whose replayed costPriceUsd is unknown
-  for (const e of await expectedCostUsd(tx)) {
+  const replayedNull = new Set<string>(); // products whose replayed costPriceMain is unknown
+  for (const e of await expectedCostMain(tx)) {
     if (e.table === "Product" && e.expected == null) replayedNull.add(e.id);
     if (e.stored != null || e.expected == null) continue;
     const key = `${e.table}.${e.column}`;
@@ -155,29 +155,29 @@ async function writeHandRows(tx: Tx, replayedNull: Set<string>, rate: D | null):
   if (rate == null || replayedNull.size === 0) return 0;
   const products = await tx.$queryRaw<{ id: string; costPriceBase: string }[]>`
     SELECT "id", "costPriceBase"::text AS "costPriceBase" FROM "Product"
-    WHERE "costPriceBase" IS NOT NULL AND "costPriceUsd" IS NULL AND "id" = ANY(${[...replayedNull]}::text[])`;
+    WHERE "costPriceBase" IS NOT NULL AND "costPriceMain" IS NULL AND "id" = ANY(${[...replayedNull]}::text[])`;
   const createdAt = new Date();
   const rows = products.flatMap((p) => {
     const costBase = new Prisma.Decimal(p.costPriceBase);
-    const costUsd = handCostUsd(costBase, rate);
-    return costUsd == null ? [] : [{ productId: p.id, costBase, usdRate: rate, costUsd, source: "BACKFILL" as const, createdAt }];
+    const costMain = handCostMain(costBase, rate);
+    return costMain == null ? [] : [{ productId: p.id, costBase, usdRate: rate, costMain, source: "BACKFILL" as const, createdAt }];
   });
   if (rows.length === 0) return 0;
   await tx.productCostChange.createMany({ data: rows });
-  await setWhereNull(tx, "Product", "costPriceUsd", rows.map((r) => ({ id: r.productId, value: r.costUsd })));
+  await setWhereNull(tx, "Product", "costPriceMain", rows.map((r) => ({ id: r.productId, value: r.costMain })));
   return rows.length;
 }
 
 /** Products whose typed and replayed costs differ by more than 10% at today's rate. */
 async function reviewList(tx: Tx, rate: D | null): Promise<ReviewRow[]> {
   if (rate == null) return [];
-  const products = await tx.$queryRaw<{ id: string; label: string; costPriceBase: string; costPriceUsd: string }[]>`
-    SELECT "id", "label", "costPriceBase"::text AS "costPriceBase", "costPriceUsd"::text AS "costPriceUsd"
-    FROM "Product" WHERE "costPriceBase" > 0 AND "costPriceUsd" IS NOT NULL ORDER BY "label", "id"`;
+  const products = await tx.$queryRaw<{ id: string; label: string; costPriceBase: string; costPriceMain: string }[]>`
+    SELECT "id", "label", "costPriceBase"::text AS "costPriceBase", "costPriceMain"::text AS "costPriceMain"
+    FROM "Product" WHERE "costPriceBase" > 0 AND "costPriceMain" IS NOT NULL ORDER BY "label", "id"`;
   const out: ReviewRow[] = [];
   for (const p of products) {
     const base = new Prisma.Decimal(p.costPriceBase);
-    const usd = new Prisma.Decimal(p.costPriceUsd);
+    const usd = new Prisma.Decimal(p.costPriceMain);
     const asLyd = usd.times(rate);
     const diffPct = asLyd.minus(base).abs().dividedBy(base).times(100);
     if (diffPct.lessThanOrEqualTo(REVIEW_THRESHOLD_PCT)) continue;
@@ -185,7 +185,7 @@ async function reviewList(tx: Tx, rate: D | null): Promise<ReviewRow[]> {
       productId: p.id,
       label: p.label,
       costPriceBase: base.toFixed(2),
-      costPriceUsd: usd.toFixed(6),
+      costPriceMain: usd.toFixed(6),
       cashRate: rate.toFixed(6),
       asLyd: asLyd.toFixed(2),
       diffPct: diffPct.toFixed(2),
@@ -195,13 +195,13 @@ async function reviewList(tx: Tx, rate: D | null): Promise<ReviewRow[]> {
 }
 
 /** Every unset USD cost column, from the replay. No checks: the caller runs them. */
-export async function fillCostUsd(tx: Tx) {
+export async function fillCostMain(tx: Tx) {
   const { columns: receiptColumns, skipped: receiptRatesSkipped } = await fillReceiptRates(tx);
   const { columns, replayedNull } = await fillFromReplay(tx);
   const rate = await todaysCashRate(tx);
   const backfillHandRows = await writeHandRows(tx, replayedNull, rate);
   if (backfillHandRows > 0) {
-    const key = "Product.costPriceUsd";
+    const key = "Product.costPriceMain";
     columns[key] = { candidates: (columns[key]?.candidates ?? 0) + backfillHandRows, filled: (columns[key]?.filled ?? 0) + backfillHandRows };
   }
   return { columns: { ...receiptColumns, ...columns }, receiptRatesSkipped, backfillHandRows, rate };
@@ -212,7 +212,7 @@ export async function fillCostUsd(tx: Tx) {
  * on the result inside the same transaction. Commits only when `apply` is set
  * AND the 1a and stock-level checks passed going in AND every check passes coming out.
  */
-export async function backfillCostUsd(db: PrismaClient, opts: { apply: boolean }): Promise<CostBackfillReport> {
+export async function backfillCostMain(db: PrismaClient, opts: { apply: boolean }): Promise<CostBackfillReport> {
   try {
     return await db.$transaction(
       async (tx) => {
@@ -222,7 +222,7 @@ export async function backfillCostUsd(db: PrismaClient, opts: { apply: boolean }
           throw new Rollback({ applied: false, refused: true, receiptRatesSkipped: [], columns: {}, backfillHandRows: 0, checks: gate, review: [] });
         }
 
-        const { columns, receiptRatesSkipped, backfillHandRows, rate } = await fillCostUsd(tx);
+        const { columns, receiptRatesSkipped, backfillHandRows, rate } = await fillCostMain(tx);
 
         const checks = [...gate, ...(await runChecks(tx, COST_CHECKS))];
         const review = await reviewList(tx, rate);

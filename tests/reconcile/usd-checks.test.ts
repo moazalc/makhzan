@@ -47,17 +47,17 @@ async function transferPayment() {
   const alloc = await prisma.paymentAllocation.findFirstOrThrow({ where: { invoiceId: invoice.id } });
   await prisma.accountTransaction.update({
     where: { id: alloc.cashTxnId },
-    data: { usdRate: dec(7), amountDeltaUsd: dec("1071.43") },
+    data: { usdRate: dec(7), amountDeltaMain: dec("1071.43") },
   });
-  await prisma.invoice.update({ where: { id: invoice.id }, data: { paidAmountUsd: dec("1071.43") } });
+  await prisma.invoice.update({ where: { id: invoice.id }, data: { paidAmountMain: dec("1071.43") } });
   await prisma.paymentAllocation.update({
     where: { id: alloc.id },
     data: {
       rateType: "BANK",
       usdRate: dec(7),
-      amountUsd: dec("1071.43"),
-      bankRateDiffUsd: dec("71.43"),
-      fxGainLossUsd: dec(0),
+      amountMain: dec("1071.43"),
+      bankRateDiffMain: dec("71.43"),
+      fxGainLossMain: dec(0),
     },
   });
   return alloc.id;
@@ -80,43 +80,43 @@ describe("USD checks", () => {
   it("a one-cent drift fails usd-measure only", async () => {
     await usdFlow();
     const row = await prisma.accountTransaction.findFirstOrThrow({ where: { type: "SALARY" } });
-    await prisma.$executeRaw`UPDATE "AccountTransaction" SET "amountDeltaUsd" = "amountDeltaUsd" + 0.01 WHERE id = ${row.id}`;
+    await prisma.$executeRaw`UPDATE "AccountTransaction" SET "amountDeltaMain" = "amountDeltaMain" + 0.01 WHERE id = ${row.id}`;
     const failures = await onlyMeasureFails();
     expect(failures).toEqual([
-      expect.objectContaining({ table: "AccountTransaction", id: row.id, column: "amountDeltaUsd" }),
+      expect.objectContaining({ table: "AccountTransaction", id: row.id, column: "amountDeltaMain" }),
     ]);
   });
 
   it("an invoice total that is not its two parts fails", async () => {
     const flow = await usdFlow();
-    await prisma.$executeRaw`UPDATE "Invoice" SET "totalUsd" = "totalUsd" + 0.01 WHERE id = ${flow.discountedId}`;
+    await prisma.$executeRaw`UPDATE "Invoice" SET "totalMain" = "totalMain" + 0.01 WHERE id = ${flow.discountedId}`;
     expect(await onlyMeasureFails()).toEqual([
-      expect.objectContaining({ table: "Invoice", id: flow.discountedId, column: "totalUsd" }),
+      expect.objectContaining({ table: "Invoice", id: flow.discountedId, column: "totalMain" }),
     ]);
   });
 
   it("an invoice paid figure that is not its allocations fails", async () => {
     await usdFlow();
     const alloc = await prisma.paymentAllocation.findFirstOrThrow();
-    await prisma.$executeRaw`UPDATE "Invoice" SET "paidAmountUsd" = "paidAmountUsd" + 0.01 WHERE id = ${alloc.invoiceId}`;
+    await prisma.$executeRaw`UPDATE "Invoice" SET "paidAmountMain" = "paidAmountMain" + 0.01 WHERE id = ${alloc.invoiceId}`;
     expect(await onlyMeasureFails()).toEqual([
-      expect.objectContaining({ table: "Invoice", id: alloc.invoiceId, column: "paidAmountUsd" }),
+      expect.objectContaining({ table: "Invoice", id: alloc.invoiceId, column: "paidAmountMain" }),
     ]);
   });
 
   it("an FX gain or loss that does not follow fails", async () => {
     await usdFlow();
     const alloc = await prisma.paymentAllocation.findFirstOrThrow();
-    await prisma.$executeRaw`UPDATE "PaymentAllocation" SET "fxGainLossUsd" = "fxGainLossUsd" + 0.01 WHERE id = ${alloc.id}`;
+    await prisma.$executeRaw`UPDATE "PaymentAllocation" SET "fxGainLossMain" = "fxGainLossMain" + 0.01 WHERE id = ${alloc.id}`;
     expect(await onlyMeasureFails()).toEqual([
-      expect.objectContaining({ table: "PaymentAllocation", id: alloc.id, column: "fxGainLossUsd" }),
+      expect.objectContaining({ table: "PaymentAllocation", id: alloc.id, column: "fxGainLossMain" }),
     ]);
   });
 
   it("a transfer payment passes the USD checks", async () => {
     const allocId = await transferPayment();
     const alloc = await prisma.paymentAllocation.findUniqueOrThrow({ where: { id: allocId } });
-    expect(alloc.bankRateDiffUsd?.toFixed(2)).toBe("71.43");
+    expect(alloc.bankRateDiffMain?.toFixed(2)).toBe("71.43");
     const r = await results();
     expect(r["usd-measure"]!.failures).toEqual([]);
     expect(r["usd-rate-missing"]!.failures).toEqual([]);
@@ -124,13 +124,13 @@ describe("USD checks", () => {
 
   it("a bank rate difference that does not follow fails", async () => {
     const allocId = await transferPayment();
-    await prisma.$executeRaw`UPDATE "PaymentAllocation" SET "bankRateDiffUsd" = "bankRateDiffUsd" + 0.01 WHERE id = ${allocId}`;
+    await prisma.$executeRaw`UPDATE "PaymentAllocation" SET "bankRateDiffMain" = "bankRateDiffMain" + 0.01 WHERE id = ${allocId}`;
     // Both the FX figure (which subtracts the gap) and the gap's own replay
     // (Decision 8) no longer follow.
     const failures = await onlyMeasureFails();
     expect(failures.map((f) => [f.table, f.id, f.column]).sort()).toEqual([
-      ["PaymentAllocation", allocId, "bankRateDiffUsd"],
-      ["PaymentAllocation", allocId, "fxGainLossUsd"],
+      ["PaymentAllocation", allocId, "bankRateDiffMain"],
+      ["PaymentAllocation", allocId, "fxGainLossMain"],
     ]);
   });
 
@@ -138,7 +138,7 @@ describe("USD checks", () => {
     const allocId = await transferPayment();
     await prisma.$executeRaw`UPDATE "PaymentAllocation" SET "rateType" = 'CASH' WHERE id = ${allocId}`;
     expect(await onlyMeasureFails()).toEqual([
-      expect.objectContaining({ table: "PaymentAllocation", id: allocId, column: "bankRateDiffUsd" }),
+      expect.objectContaining({ table: "PaymentAllocation", id: allocId, column: "bankRateDiffMain" }),
     ]);
   });
 
@@ -147,7 +147,7 @@ describe("USD checks", () => {
     // Moved consistently, so only the rate itself is wrong.
     await prisma.$executeRaw`
       UPDATE "Expense" SET "usdRate" = "exchangeRate" + 1,
-                           "amountUsd" = ROUND("amountBase" / ("exchangeRate" + 1), 2)
+                           "amountMain" = ROUND("amountBase" / ("exchangeRate" + 1), 2)
       WHERE id = ${flow.expenseId}`;
     expect(await onlyMeasureFails()).toEqual([
       expect.objectContaining({ table: "Expense", id: flow.expenseId, column: "usdRate" }),
@@ -166,7 +166,7 @@ describe("USD checks", () => {
   it("a missing USD rate fails usd-rate-missing", async () => {
     await usdFlow();
     const entry = await prisma.creditEntry.findFirstOrThrow({ where: { type: "ACCRUED", sourceType: "INVOICE" } });
-    await prisma.$executeRaw`UPDATE "CreditEntry" SET "usdRate" = NULL, "amountDeltaUsd" = NULL WHERE id = ${entry.id}`;
+    await prisma.$executeRaw`UPDATE "CreditEntry" SET "usdRate" = NULL, "amountDeltaMain" = NULL WHERE id = ${entry.id}`;
     const r = await results();
     expect(r["usd-measure"]!.failures).toEqual([]);
     expect(r["usd-rate-missing"]!.failures).toEqual([

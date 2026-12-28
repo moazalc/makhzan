@@ -117,7 +117,7 @@ describe("costing in base currency", () => {
       invoiceId: invoice.id,
       lines: [
         { label: "Freight", categoryId: s.categoryId, amount: "200", currency: "USD" },
-        { label: "Customs", categoryId: s.categoryId, amount: "1500", currency: "LYD", perUsd: "9" },
+        { label: "Customs", categoryId: s.categoryId, amount: "1500", currency: "LYD", perMain: "9" },
       ],
     });
     // 200 × 9 = 1,800, plus 1,500 = 3,300 LYD.

@@ -9,7 +9,7 @@ import { lateLandedCost, lateOrder, rate10 } from "../../helpers/late-landed";
 import { loaderFor } from "@/lib/ledger/load";
 import { loadCtx } from "@/lib/ledger/load/fill";
 import { keepCents } from "@/lib/ledger/rules/lines";
-import { avgUsdBefore, replayCostUsd, type CostEvent } from "@/lib/cost-usd";
+import { avgMainBefore, replayCostMain, type CostEvent } from "@/lib/cost-usd";
 import type { LoadCtx, Loaded, SourceType } from "@/lib/ledger/source";
 import {
   confirmOrder,
@@ -83,7 +83,7 @@ describe("selling loaders", () => {
   it("an invoice from before the first rate is measured at it", async () => {
     await fullFlow();
     const sale = await prisma.invoice.findFirstOrThrow({ where: { direction: "SALE" } });
-    await prisma.invoice.update({ where: { id: sale.id }, data: { usdRate: null, subtotalUsd: null, taxTotalUsd: null, totalUsd: null } });
+    await prisma.invoice.update({ where: { id: sale.id }, data: { usdRate: null, subtotalMain: null, taxTotalMain: null, totalMain: null } });
     const { entry, fills } = await load("INVOICE", sale.id);
     expect(summary(entry)).toEqual(["debit receivables 64.00", "credit sales 64.00"]);
     expect(fills.length).toBeGreaterThan(0);
@@ -117,7 +117,7 @@ describe("buying loaders", () => {
     const receipts = await prisma.receipt.findMany({ orderBy: [{ receivedAt: "asc" }, { createdAt: "asc" }] });
     expect(summary((await load("RECEIPT", receipts[0].id)).entry)).toEqual(["debit stock 7.00", "credit goodsInTransit 7.00"]);
     // Nudge the stored cost so the last receipt has a cent to send to rounding.
-    await prisma.receiptLine.updateMany({ where: { receiptId: receipts[2].id }, data: { unitCostUsd: D("6.99") } });
+    await prisma.receiptLine.updateMany({ where: { receiptId: receipts[2].id }, data: { unitCostMain: D("6.99") } });
     expect(summary((await load("RECEIPT", receipts[2].id)).entry)).toEqual([
       "debit stock 6.99", "debit rounding 0.01", "credit goodsInTransit 7.00",
     ]);
@@ -129,7 +129,7 @@ describe("buying loaders", () => {
     const entered = await load("LANDED_COST", lc.id);
     expect(entered.entry.sourceType).toBe("LANDED_COST");
     const lines = await prisma.landedCostLine.findMany({ where: { landedCostId: lc.id } });
-    const total = lines.reduce((s, l) => s.plus(l.amountUsd!), D(0));
+    const total = lines.reduce((s, l) => s.plus(l.amountMain!), D(0));
     const dr = entered.entry.lines.find((l) => l.side === "debit")!;
     expect(dr.usd.toFixed(2)).toBe(total.toFixed(2));
     const pay = await prisma.landedCostPayment.findFirstOrThrow();
@@ -156,8 +156,8 @@ describe("landed cost adjustment loader", () => {
     await lateLandedCost();
     const adj = await prisma.landedCostAdjustment.findFirstOrThrow({ include: { lines: true } });
     // Nudge the stored figures: 99.50 to the product, 0.50 of rounding.
-    await prisma.landedCostAdjustmentLine.updateMany({ where: { adjustmentId: adj.id }, data: { stockUsd: D("99.50"), cogsUsd: D(0) } });
-    await prisma.landedCostAdjustment.update({ where: { id: adj.id }, data: { remainderUsd: D("0.50") } });
+    await prisma.landedCostAdjustmentLine.updateMany({ where: { adjustmentId: adj.id }, data: { stockMain: D("99.50"), cogsMain: D(0) } });
+    await prisma.landedCostAdjustment.update({ where: { id: adj.id }, data: { remainderMain: D("0.50") } });
     expect(summary((await load("LANDED_COST_ADJUSTMENT", adj.id)).entry)).toEqual([
       "debit stock 99.50", "debit rounding 0.50", "credit goodsInTransit 100.00",
     ]);
@@ -193,7 +193,7 @@ describe("receipts after a late landed cost", () => {
 describe("stock loaders", () => {
   it("a manual stock-in and a write-off", async () => {
     const setup = await setupSale();
-    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceUsd: D(10) } });
+    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceMain: D(10) } });
     await receiveStock({ productId: setup.productId, warehouseId: setup.warehouseId, quantity: "4", unitCost: "10", initial: false });
     const inMove = await prisma.stockMovement.findFirstOrThrow({ where: { type: "PURCHASE_IN" } });
     expect(summary((await load("STOCK_MOVEMENT", inMove.id)).entry)).toEqual(["debit stock 40.00", "credit stockDifferences 40.00"]);
@@ -204,30 +204,30 @@ describe("stock loaders", () => {
 
   it("a cost-less imported movement takes the product cost and is reported", async () => {
     const setup = await setupSale();
-    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceUsd: D("12.5") } });
+    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceMain: D("12.5") } });
     const m = await prisma.stockMovement.create({
       data: { productId: setup.productId, warehouseId: setup.warehouseId, type: "INITIAL", qtyDelta: D(2), qtyAfter: D(2) },
     });
     const { entry, fills } = await load("STOCK_MOVEMENT", m.id);
     expect(summary(entry)).toEqual(["debit stock 25.00", "credit openingBalances 25.00"]);
-    expect(fills[0].what).toBe("unitCostUsd 12.5 (product cost)");
-    const replayed = await load("STOCK_MOVEMENT", m.id, { avgUsdBefore: () => D("11") });
+    expect(fills[0].what).toBe("unitCostMain 12.5 (product cost)");
+    const replayed = await load("STOCK_MOVEMENT", m.id, { avgMainBefore: () => D("11") });
     expect(summary(replayed.entry)).toEqual(["debit stock 22.00", "credit openingBalances 22.00"]);
   });
 
-  it("avgUsdBefore gives each movement the average around it", () => {
+  it("avgMainBefore gives each movement the average around it", () => {
     const at = (s: string) => new Date(`2026-01-0${s}T00:00:00Z`);
     const mv = (id: string, day: string, qty: number, sourceType: string | null = null): CostEvent => ({
       kind: "movement", at: at(day), sourceType, sourceId: null, qty: D(qty), movementIds: [id], deliveryLineIds: [],
     });
     const events: CostEvent[] = [
       mv("import", "1", 10),
-      { kind: "hand", at: at("2"), id: "h", costUsd: D(12) },
+      { kind: "hand", at: at("2"), id: "h", costMain: D(12) },
       mv("sale", "3", -2, "DELIVERY"),
-      { kind: "receipt", at: at("4"), receiptId: "r", qty: D(8), unitUsd: D(15), movementIds: ["rm"] },
+      { kind: "receipt", at: at("4"), receiptId: "r", qty: D(8), unitMain: D(15), movementIds: ["rm"] },
       mv("adjust", "5", -1, "MANUAL"),
     ];
-    const avg = avgUsdBefore(events);
+    const avg = avgMainBefore(events);
     // No average yet at the import: it takes the first one the product reaches.
     expect(avg.get("import")?.toString()).toBe("12");
     expect(avg.get("sale")?.toString()).toBe("12");
@@ -238,15 +238,15 @@ describe("stock loaders", () => {
     const at = new Date("2026-01-05T00:00:00Z");
     const later = new Date("2026-01-06T00:00:00Z");
     const events: CostEvent[] = [
-      { kind: "landed", at, adjustmentLineId: "a", stockUsd: D(40), productOnHand: D(4) },
-      { kind: "receipt", at, receiptId: "r", qty: D(4), unitUsd: D(10), movementIds: ["rm"] },
+      { kind: "landed", at, adjustmentLineId: "a", stockMain: D(40), productOnHand: D(4) },
+      { kind: "receipt", at, receiptId: "r", qty: D(4), unitMain: D(10), movementIds: ["rm"] },
       { kind: "movement", at: later, sourceType: "DELIVERY", sourceId: "d", qty: D(-1), movementIds: ["sm"], deliveryLineIds: ["dl"] },
     ];
-    const r = replayCostUsd(events);
-    expect(r.costPriceUsd?.toFixed(2)).toBe("20.00");
-    expect(r.deliveryLineUsd.get("dl")?.toFixed(2)).toBe("20.00");
-    expect(avgUsdBefore(events).get("sm")?.toFixed(2)).toBe("20.00");
+    const r = replayCostMain(events);
+    expect(r.costPriceMain?.toFixed(2)).toBe("20.00");
+    expect(r.deliveryLineMain.get("dl")?.toFixed(2)).toBe("20.00");
+    expect(avgMainBefore(events).get("sm")?.toFixed(2)).toBe("20.00");
     // No average yet: nothing to raise.
-    expect(replayCostUsd([events[0]]).costPriceUsd).toBeNull();
+    expect(replayCostMain([events[0]]).costPriceMain).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import type { Currency, Prisma } from "@/lib/generated/prisma/client";
-import { credit, currencyPerUsd, debit, requireUsd, usdHeld, usdOf } from "./lines";
+import { credit, currencyPerMain, debit, requireMain, usdHeld, usdOf } from "./lines";
 import { debitDelta, partyLine, type PartyMove } from "./party";
 import type { RuleEntry } from "./types";
 
@@ -21,14 +21,14 @@ export type OldSalaryCashFacts = {
   exchangeRate: Prisma.Decimal;
   /** AccountTransaction.usdRate */
   usdRate: Prisma.Decimal | null;
-  /** AccountTransaction.amountDeltaUsd */
-  amountDeltaUsd: Prisma.Decimal | null;
+  /** AccountTransaction.amountDeltaMain */
+  amountDeltaMain: Prisma.Decimal | null;
 };
 
 /** A salary paid before payslips existed: Dr salaries, Cr cash at the row's USD. */
 export function oldSalaryCash(f: OldSalaryCashFacts): RuleEntry {
-  const usd = requireUsd(f.amountDeltaUsd, "AccountTransaction.amountDeltaUsd").abs();
-  const held = { amount: f.amountDelta, currency: f.currency, rate: currencyPerUsd(f.currency, f.exchangeRate, f.usdRate) };
+  const usd = requireMain(f.amountDeltaMain, "AccountTransaction.amountDeltaMain").abs();
+  const held = { amount: f.amountDelta, currency: f.currency, rate: currencyPerMain(f.currency, f.exchangeRate, f.usdRate) };
   return {
     date: f.date,
     sourceType: "OLD_SALARY_CASH",
@@ -60,7 +60,7 @@ export type OldExpenseCreditFacts = {
 /** An expense bought on credit by the older flow: Dr its category (else debtAdjustments), Cr the party. */
 export function oldExpenseCredit(f: OldExpenseCreditFacts): RuleEntry {
   const usd = usdOf(f.move.amountDelta.abs(), f.currency, f.exchangeRate, f.usdRate);
-  const rate = currencyPerUsd(f.currency, f.exchangeRate, f.usdRate);
+  const rate = currencyPerMain(f.currency, f.exchangeRate, f.usdRate);
   const other = f.categoryId ? { expense: f.categoryId } : ({ system: "debtAdjustments" } as const);
   const otherSide = debitDelta(f.move).isNegative() ? debit : credit;
   return {

@@ -80,7 +80,7 @@ export const creditNoteColumns: Column<InvoiceRow>[] = [
     header: salesHeader("total"),
     align: "end",
     sortable: true,
-    cell: (row, ctx) => <MoneyPair amount={row.total} currency={row.currency} main={row.totalUsd} ctx={ctx} />,
+    cell: (row, ctx) => <MoneyPair amount={row.total} currency={row.currency} main={row.totalMain} ctx={ctx} />,
   },
   {
     id: "refunded",
@@ -90,7 +90,7 @@ export const creditNoteColumns: Column<InvoiceRow>[] = [
       <MoneyPair
         amount={row.refundedAmount}
         currency={row.currency}
-        main={row.refundedAmountUsd}
+        main={row.refundedAmountMain}
         ctx={ctx}
         className="text-muted-foreground"
       />
@@ -167,7 +167,7 @@ export const vendorCreditNoteColumns: Column<InvoiceRow>[] = [
     header: purchaseHeader("total"),
     align: "end",
     sortable: true,
-    cell: (row, ctx) => <MoneyPair amount={row.total} currency={row.currency} main={row.totalUsd} ctx={ctx} />,
+    cell: (row, ctx) => <MoneyPair amount={row.total} currency={row.currency} main={row.totalMain} ctx={ctx} />,
   },
   {
     id: "status",

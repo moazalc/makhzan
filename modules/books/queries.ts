@@ -31,7 +31,7 @@ export type EntryRow = {
   sourceType: string | null;
   sourceId: string | null;
   reason: string | null;
-  totalUsd: Prisma.Decimal;
+  totalMain: Prisma.Decimal;
   source: SourceLink | null;
 };
 
@@ -69,10 +69,10 @@ export async function listEntries(p: EntryListParams): Promise<{ rows: EntryRow[
     prisma.journalEntry.count({ where }),
   ]);
   const sums = entries.length
-    ? await prisma.journalLine.groupBy({ by: ["entryId"], where: { entryId: { in: entries.map((e) => e.id) } }, _sum: { debitUsd: true } })
+    ? await prisma.journalLine.groupBy({ by: ["entryId"], where: { entryId: { in: entries.map((e) => e.id) } }, _sum: { debitMain: true } })
     : [];
-  const totals = new Map(sums.map((s) => [s.entryId, s._sum.debitUsd ?? new Prisma.Decimal(0)]));
-  const rows = await resolveEntrySources(entries.map((e) => ({ ...e, totalUsd: totals.get(e.id) ?? new Prisma.Decimal(0) })));
+  const totals = new Map(sums.map((s) => [s.entryId, s._sum.debitMain ?? new Prisma.Decimal(0)]));
+  const rows = await resolveEntrySources(entries.map((e) => ({ ...e, totalMain: totals.get(e.id) ?? new Prisma.Decimal(0) })));
   return { rows, total };
 }
 

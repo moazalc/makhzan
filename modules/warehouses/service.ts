@@ -102,8 +102,8 @@ export async function getWarehouseFigures(warehouseIds: string[]) {
   const [values, below] = await Promise.all([
     prisma.$queryRaw<{ id: string; value: Prisma.Decimal | null; uncosted: bigint }[]>`
       SELECT sl."warehouseId" AS id,
-             SUM(sl."quantity" * p."costPriceUsd") AS value,
-             COUNT(*) FILTER (WHERE p."costPriceUsd" IS NULL) AS uncosted
+             SUM(sl."quantity" * p."costPriceMain") AS value,
+             COUNT(*) FILTER (WHERE p."costPriceMain" IS NULL) AS uncosted
       FROM "StockLevel" sl
       JOIN "Product" p ON p."id" = sl."productId"
       WHERE sl."warehouseId" IN (${Prisma.join(warehouseIds)})
@@ -223,7 +223,7 @@ const stockLevelInclude = {
       unit: true,
       oemNumber: true,
       costPriceBase: true,
-      costPriceUsd: true,
+      costPriceMain: true,
       sellPrice: true,
       currency: true,
       manufacturer: { select: { name: true } },
@@ -292,7 +292,7 @@ export async function listStockLevels(
 // `costPrice × qty` across products in different currencies and then null out
 // the label when they disagreed — a number that was wrong when it had a label
 // and unreadable when it didn't. Stock value is a MEASUREMENT, not a holding:
-// there is exactly one honest denomination for it, and `Product.costPriceUsd` is
+// there is exactly one honest denomination for it, and `Product.costPriceMain` is
 // already in it. There is no `currency` return field; callers format against
 // MEASURE_CURRENCY.
 export async function getWarehouseStockSummary(warehouseId: string) {
@@ -302,7 +302,7 @@ export async function getWarehouseStockSummary(warehouseId: string) {
       where: { warehouseId, quantity: { gt: 0 } },
       select: {
         quantity: true,
-        product: { select: { costPriceUsd: true } },
+        product: { select: { costPriceMain: true } },
       },
     }),
     productsBelowMinimum(warehouseId),
@@ -332,8 +332,8 @@ export async function getWarehouseStockSummary(warehouseId: string) {
   let uncosted = 0;
   for (const l of levels) {
     totalQuantity = totalQuantity.plus(l.quantity);
-    if (l.product.costPriceUsd != null) {
-      totalCost = totalCost.plus(l.product.costPriceUsd.times(l.quantity));
+    if (l.product.costPriceMain != null) {
+      totalCost = totalCost.plus(l.product.costPriceMain.times(l.quantity));
     } else {
       uncosted += 1;
     }
@@ -734,7 +734,7 @@ export type MovementArgs = {
   type: StockMovementType;
   qtyDelta: Prisma.Decimal; // signed
   unitCost?: Prisma.Decimal | null;
-  unitCostUsd?: Prisma.Decimal | null; // the same cost in USD; null = unknown
+  unitCostMain?: Prisma.Decimal | null; // the same cost in USD; null = unknown
   sourceType?: string | null;
   sourceId?: string | null;
   transferId?: string | null;
@@ -773,7 +773,7 @@ export async function applyMovement(tx: Prisma.TransactionClient, args: Movement
       qtyDelta: args.qtyDelta,
       qtyAfter,
       unitCost: args.unitCost ?? null,
-      unitCostUsd: args.unitCostUsd ?? null,
+      unitCostMain: args.unitCostMain ?? null,
       sourceType: args.sourceType ?? null,
       sourceId: args.sourceId ?? null,
       transferId: args.transferId ?? null,
@@ -792,17 +792,17 @@ export async function receiveStock(input: ReceiveStockInput) {
   return prisma.$transaction(async (tx) => {
     // The cost is typed in the main currency and kept as typed; the dinar figure
     // is derived at the cash rate now. It is recorded on the movement only: a hand
-    // entry never moves Product.costPriceUsd (that is receiving's job).
-    const unitCostUsd = input.unitCost != null ? new Prisma.Decimal(input.unitCost).toDecimalPlaces(6) : null;
-    const rate = unitCostUsd ? ((await rateRowOn(MEASURE_CURRENCY, new Date(), tx))?.rate ?? null) : null;
-    const unitCost = unitCostUsd && rate ? toBase(unitCostUsd, rate) : null;
+    // entry never moves Product.costPriceMain (that is receiving's job).
+    const unitCostMain = input.unitCost != null ? new Prisma.Decimal(input.unitCost).toDecimalPlaces(6) : null;
+    const rate = unitCostMain ? ((await rateRowOn(MEASURE_CURRENCY, new Date(), tx))?.rate ?? null) : null;
+    const unitCost = unitCostMain && rate ? toBase(unitCostMain, rate) : null;
     const movement = await applyMovement(tx, {
       productId: input.productId,
       warehouseId: input.warehouseId,
       type: input.initial ? "INITIAL" : "PURCHASE_IN",
       qtyDelta: new Prisma.Decimal(input.quantity),
       unitCost,
-      unitCostUsd,
+      unitCostMain,
       sourceType: "MANUAL",
       reason: input.reason ?? null,
       userId: user?.id ?? null,
@@ -827,17 +827,17 @@ export async function adjustStock(input: AdjustStockInput) {
   const qtyDelta = input.direction === "DECREASE" ? amount.negated() : amount;
   return prisma.$transaction(async (tx) => {
     // The books value a correction at the product's cost; applyMovement only
-    // stores it, it never moves costPriceUsd.
+    // stores it, it never moves costPriceMain.
     const product = await tx.product.findUnique({
       where: { id: input.productId },
-      select: { costPriceUsd: true },
+      select: { costPriceMain: true },
     });
     const movement = await applyMovement(tx, {
       productId: input.productId,
       warehouseId: input.warehouseId,
       type: "ADJUSTMENT",
       qtyDelta,
-      unitCostUsd: product?.costPriceUsd ?? null,
+      unitCostMain: product?.costPriceMain ?? null,
       sourceType: "MANUAL",
       reasonCode: input.reasonCode,
       reason: input.reason,

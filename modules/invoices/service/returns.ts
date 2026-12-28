@@ -6,7 +6,7 @@ import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { resolveRate, toBase } from "@/lib/fx";
-import { counterBankRateDiffUsd, toUsd, type BankPricedLine } from "@/lib/measure";
+import { counterBankRateDiffMain, toMain, type BankPricedLine } from "@/lib/measure";
 import { creditedTotal, discountShareOf, invoiceRemaining } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry, oppositeDirection } from "@/modules/banking/service";
@@ -423,7 +423,7 @@ async function createCreditNoteTx(
       // exactly. Refreshed at validation.
       priceRateType: invoice.priceRateType,
       priceRate: invoice.priceRate,
-      bankRateDiffUsd: bankRateDiffOf(invoice, lines),
+      bankRateDiffMain: bankRateDiffOf(invoice, lines),
       note: input.note ?? null,
       // The return's own day when one was given; the column defaults to now.
       ...(date && { date }),
@@ -445,7 +445,7 @@ function bankRateDiffOf(
   lines: BankPricedLine[],
 ) {
   return doc.priceRateType === "BANK"
-    ? counterBankRateDiffUsd({
+    ? counterBankRateDiffMain({
         lines,
         exchangeRate: doc.exchangeRate,
         usdRate: doc.usdRate,
@@ -593,20 +593,20 @@ export async function createReturn(input: ReturnInput) {
  * them. A sale return takes the qty-weighted average cost the credited invoice's
  * delivery froze; a purchase return takes the same over the VALIDATED receipts
  * of the credited invoice's order. Where neither recorded a cost it falls back
- * to Product.costPriceUsd, and to null when that is unknown too. Reading it
- * never moves Product.costPriceUsd.
+ * to Product.costPriceMain, and to null when that is unknown too. Reading it
+ * never moves Product.costPriceMain.
  */
-async function returnUnitCostUsd(
+async function returnUnitCostMain(
   tx: Prisma.TransactionClient,
   note: { direction: string; creditsInvoiceId: string | null },
   productId: string,
 ): Promise<Prisma.Decimal | null> {
-  let rows: { quantity: Prisma.Decimal; unitCostUsd: Prisma.Decimal | null }[] = [];
+  let rows: { quantity: Prisma.Decimal; unitCostMain: Prisma.Decimal | null }[] = [];
   if (note.creditsInvoiceId) {
     if (note.direction === "SALE") {
       rows = await tx.deliveryLine.findMany({
         where: { productId, delivery: { invoiceId: note.creditsInvoiceId } },
-        select: { quantity: true, unitCostUsd: true },
+        select: { quantity: true, unitCostMain: true },
       });
     } else {
       const credited = await tx.invoice.findUnique({
@@ -616,7 +616,7 @@ async function returnUnitCostUsd(
       if (credited?.orderId) {
         rows = await tx.receiptLine.findMany({
           where: { productId, receipt: { orderId: credited.orderId, status: "VALIDATED" } },
-          select: { quantity: true, unitCostUsd: true },
+          select: { quantity: true, unitCostMain: true },
         });
       }
     }
@@ -624,13 +624,13 @@ async function returnUnitCostUsd(
   let qty = ZERO;
   let value = ZERO;
   for (const r of rows) {
-    if (r.unitCostUsd === null) continue;
+    if (r.unitCostMain === null) continue;
     qty = qty.plus(r.quantity);
-    value = value.plus(r.quantity.times(r.unitCostUsd));
+    value = value.plus(r.quantity.times(r.unitCostMain));
   }
   if (qty.greaterThan(0)) return value.div(qty).toDecimalPlaces(6, Prisma.Decimal.ROUND_HALF_UP);
-  const product = await tx.product.findUnique({ where: { id: productId }, select: { costPriceUsd: true } });
-  return product?.costPriceUsd ?? null;
+  const product = await tx.product.findUnique({ where: { id: productId }, select: { costPriceMain: true } });
+  return product?.costPriceMain ?? null;
 }
 
 // The body of `validateCreditNote`, callable inside a wider transaction.
@@ -736,10 +736,10 @@ async function validateCreditNoteTx(
       taxTotal: money(taxTotal),
       total,
       ...totals,
-      bankRateDiffUsd: bankRateDiffOf(note, note.lines),
+      bankRateDiffMain: bankRateDiffOf(note, note.lines),
       lateDiscount,
       lateDiscountBase: money(lateDiscount.times(note.exchangeRate)),
-      lateDiscountUsd: toUsd(money(lateDiscount.times(note.exchangeRate)), note.usdRate),
+      lateDiscountMain: toMain(money(lateDiscount.times(note.exchangeRate)), note.usdRate),
       validatedAt: new Date(),
     },
   });
@@ -795,7 +795,7 @@ async function validateCreditNoteTx(
         warehouseId,
         type: isSale ? "SALE_RETURN_IN" : "PURCHASE_RETURN_OUT",
         qtyDelta: isSale ? l.quantity : l.quantity.negated(),
-        unitCostUsd: await returnUnitCostUsd(tx, note, l.productId),
+        unitCostMain: await returnUnitCostMain(tx, note, l.productId),
         sourceType: "CREDIT_NOTE",
         sourceId: note.id,
         userId,
@@ -944,7 +944,7 @@ export async function listCreditNoteRefunds(noteId: string) {
       externalRef: true,
       valueDate: true,
       amountDelta: true,
-      amountDeltaUsd: true,
+      amountDeltaMain: true,
       account: { select: { id: true, name: true, nameEn: true } },
     },
     orderBy: { valueDate: "asc" },
@@ -1181,7 +1181,7 @@ async function postRefund(
     data: {
       refundedAmount: money(note.refundedAmount.plus(amount)),
       refundedAmountBase: note.refundedAmountBase.plus(refundBase),
-      refundedAmountUsd: toUsd(note.refundedAmountBase.plus(refundBase), note.usdRate),
+      refundedAmountMain: toMain(note.refundedAmountBase.plus(refundBase), note.usdRate),
     },
   });
   await postSource(tx, "CREDIT_NOTE_REFUND", cashTxn.id, { createdById: userId });

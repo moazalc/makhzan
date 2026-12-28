@@ -81,8 +81,8 @@ model JournalLine {
   accountId String
   account   LedgerAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
 
-  debitUsd  Decimal  @default(0) @db.Decimal(16, 2)
-  creditUsd Decimal  @default(0) @db.Decimal(16, 2)
+  debitMain  Decimal  @default(0) @db.Decimal(16, 2)
+  creditMain Decimal  @default(0) @db.Decimal(16, 2)
   amount    Decimal  @db.Decimal(16, 2)
   currency  Currency
   rate      Decimal  @db.Decimal(18, 6)

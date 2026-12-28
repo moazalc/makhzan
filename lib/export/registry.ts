@@ -9,7 +9,7 @@ import {
 } from "@/components/data-table/parse-filters";
 import { decimalToNumber } from "@/lib/format";
 import { Prisma } from "@/lib/generated/prisma/client";
-import { getMainCurrency, perUsdRates } from "@/lib/fx";
+import { getMainCurrency, perMainRates } from "@/lib/fx";
 import { MEASURE_CURRENCY } from "@/lib/measure";
 import { getInvoiceDetailById, getInvoiceLandedCosts, getOrderById } from "@/modules/invoices/queries";
 import { invoiceLineColumns } from "@/modules/invoices/invoice-line-columns";
@@ -473,7 +473,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         exportFormat: "money",
       }),
       exportOnlyColumn<InvoiceRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
-      mainValueColumn<InvoiceRow>(await getMainCurrency(), (row) => row.totalUsd),
+      mainValueColumn<InvoiceRow>(await getMainCurrency(), (row) => row.totalMain),
     ],
     load: async ({ raw, params }) => {
       // The same filters and chip the screen applied, so the file is the list.
@@ -514,7 +514,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         exportFormat: "money",
       }),
       exportOnlyColumn<InvoiceRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
-      mainValueColumn<InvoiceRow>(await getMainCurrency(), (row) => row.totalUsd),
+      mainValueColumn<InvoiceRow>(await getMainCurrency(), (row) => row.totalMain),
     ],
     load: ({ raw, params }) => {
       // The same filters and chip the screen applied, so the file is the list.
@@ -680,7 +680,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         header: CURRENCY,
         exportValue: (row) => row.account.currency,
       }),
-      mainValueColumn<LedgerRow>(await getMainCurrency(), (row) => row.amountDeltaUsd),
+      mainValueColumn<LedgerRow>(await getMainCurrency(), (row) => row.amountDeltaMain),
     ],
     load: async ({ raw, params }) =>
       getTransactions({
@@ -737,7 +737,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     sortable: [],
     // An open balance has no rate of its own: it is worth what today's rate says.
     columns: async () => {
-      const [main, perMain] = await Promise.all([getMainCurrency(), perUsdRates()]);
+      const [main, perMain] = await Promise.all([getMainCurrency(), perMainRates()]);
       return [
         ...creditColumns,
         mainValueColumn<CreditBalanceRow>(main, (row) => worthInMain(row.balance, perMain[row.currency])),
@@ -762,7 +762,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     columns: async () => [
       ...accountCreditColumns,
       exportOnlyColumn<CreditEntryRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
-      mainValueColumn<CreditEntryRow>(await getMainCurrency(), (row) => row.amountDeltaUsd),
+      mainValueColumn<CreditEntryRow>(await getMainCurrency(), (row) => row.amountDeltaMain),
     ],
     load: ({ raw, params }) =>
       getAccountCreditSettlements({ ...params, accountId: requireParam(raw, "accountId") }),
@@ -783,7 +783,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         exportValue: (row) => decimalToNumber(row.paidAmount),
         exportFormat: "money",
       }),
-      mainValueColumn<ExpenseRow>(await getMainCurrency(), (row) => row.amountUsd),
+      mainValueColumn<ExpenseRow>(await getMainCurrency(), (row) => row.amountMain),
     ],
     load: async ({ raw, params }) => {
       const filters = parseFilters(raw, expenseFilters(await getExpenseCategories()));
@@ -844,7 +844,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
     columns: async () => [
       ...loanColumns,
       exportOnlyColumn<LoanRow>({ id: "currency", header: CURRENCY, exportValue: (row) => row.currency }),
-      mainValueColumn<LoanRow>(await getMainCurrency(), (row) => row.principalUsd),
+      mainValueColumn<LoanRow>(await getMainCurrency(), (row) => row.principalMain),
     ],
     load: ({ raw, params }) => {
       const filters = parseFilters(raw, loanFilters);
@@ -879,7 +879,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
         exportValue: (row) => decimalToNumber(row.advanceDeducted),
         exportFormat: "money",
       }),
-      mainValueColumn<PayslipRow>(await getMainCurrency(), (row) => row.grossSalaryUsd),
+      mainValueColumn<PayslipRow>(await getMainCurrency(), (row) => row.grossSalaryMain),
     ],
     load: ({ params }) => getPayslips(params),
   }),

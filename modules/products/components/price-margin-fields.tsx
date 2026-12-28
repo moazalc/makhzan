@@ -138,7 +138,7 @@ export function PriceMarginFields({
   /** Today's rate for it, "1 main = N"; null when none is on file. */
   perMain: string | null;
   initial: {
-    costPriceUsd: string;
+    costPriceMain: string;
     sellPrice: string;
     retailPrice: string;
     bulkMarginPct: string;
@@ -150,7 +150,7 @@ export function PriceMarginFields({
   const dict = useDict();
   const t = dict.products;
   const mainCurrency = useMainCurrency();
-  const [cost, setCost] = useState(initial.costPriceUsd);
+  const [cost, setCost] = useState(initial.costPriceMain);
   // The cost is typed in the main currency and the prices are in the list
   // currency, so the margin compares them in the list currency.
   const typed = num(cost);
@@ -164,14 +164,14 @@ export function PriceMarginFields({
           product, this one records what it cost us. Editing it here re-prices
           both tiers live, which is the quickest way to see what a margin means. */}
       <Field
-        id="costPriceUsd"
+        id="costPriceMain"
         label={t.fields.costPrice.replace("{currency}", mainCurrency)}
         hint={t.costPriceHint}
-        error={errors("costPriceUsd")}
+        error={errors("costPriceMain")}
       >
         <Input
-          id="costPriceUsd"
-          name="costPriceUsd"
+          id="costPriceMain"
+          name="costPriceMain"
           type="text"
           inputMode="decimal"
           className="text-end tabular-nums"

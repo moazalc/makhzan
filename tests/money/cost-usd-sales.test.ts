@@ -27,7 +27,7 @@ async function costedSale() {
   const setup = await setupSale();
   await prisma.product.update({
     where: { id: setup.productId },
-    data: { costPriceBase: dec(108), costPriceUsd: dec(12) },
+    data: { costPriceBase: dec(108), costPriceMain: dec(12) },
   });
   await stockUp(setup.productId, setup.warehouseId, 10);
   return setup;
@@ -47,7 +47,7 @@ describe("the sale side freezes the USD cost", () => {
     const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 2, unitPrice: 200 }]);
 
     const line = await prisma.invoiceLine.findFirstOrThrow({ where: { invoiceId: invoice.id } });
-    expect(line.expectedUnitCostUsd!.equals(dec(12))).toBe(true);
+    expect(line.expectedUnitCostMain!.equals(dec(12))).toBe(true);
   });
 
   it("delivery freezes the USD cost on the line and the movement", async () => {
@@ -63,9 +63,9 @@ describe("the sale side freezes the USD cost", () => {
     });
 
     const dl = await prisma.deliveryLine.findFirstOrThrow({ where: { deliveryId: delivery.id } });
-    expect(dl.unitCostUsd!.equals(dec(12))).toBe(true);
+    expect(dl.unitCostMain!.equals(dec(12))).toBe(true);
     const move = await prisma.stockMovement.findFirstOrThrow({ where: { type: "SALE_OUT", sourceId: delivery.id } });
-    expect(move.unitCostUsd!.equals(dec(12))).toBe(true);
+    expect(move.unitCostMain!.equals(dec(12))).toBe(true);
   });
 
   it("a counter sale freezes both in one go", async () => {
@@ -81,29 +81,29 @@ describe("the sale side freezes the USD cost", () => {
     });
 
     const line = await prisma.invoiceLine.findFirstOrThrow({ where: { invoiceId: invoice.id } });
-    expect(line.expectedUnitCostUsd!.equals(dec(12))).toBe(true);
+    expect(line.expectedUnitCostMain!.equals(dec(12))).toBe(true);
     const dl = await prisma.deliveryLine.findFirstOrThrow({ where: { delivery: { invoiceId: invoice.id } } });
-    expect(dl.unitCostUsd!.equals(dec(12))).toBe(true);
+    expect(dl.unitCostMain!.equals(dec(12))).toBe(true);
     const move = await prisma.stockMovement.findFirstOrThrow({
       where: { type: "SALE_OUT", sourceType: "DELIVERY", sourceId: dl.deliveryId },
     });
-    expect(move.unitCostUsd!.equals(dec(12))).toBe(true);
+    expect(move.unitCostMain!.equals(dec(12))).toBe(true);
   });
 
   it("an uncosted product freezes null, not zero", async () => {
     const setup = await setupSale();
     await stockUp(setup.productId, setup.warehouseId, 5);
-    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceBase: null, costPriceUsd: null } });
+    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceBase: null, costPriceMain: null } });
     const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 100 }]);
     const line = await prisma.invoiceLine.findFirstOrThrow({ where: { invoiceId: invoice.id } });
-    expect(line.expectedUnitCostUsd).toBeNull();
+    expect(line.expectedUnitCostMain).toBeNull();
   });
 });
 
 describe("manual stock-in", () => {
   it("keeps a typed cost, takes its dinars at the cash rate, and leaves the product average alone", async () => {
     const [product, warehouse] = await Promise.all([
-      makeProduct({ costPriceUsd: dec(5) }),
+      makeProduct({ costPriceMain: dec(5) }),
       makeWarehouse(),
     ]);
     await prisma.exchangeRate.deleteMany();
@@ -117,10 +117,10 @@ describe("manual stock-in", () => {
     await receiveStock({ productId: product.id, warehouseId: warehouse.id, quantity: "4", initial: false, unitCost: "10" });
 
     const move = await prisma.stockMovement.findFirstOrThrow({ where: { productId: product.id, sourceType: "MANUAL" } });
-    expect(move.unitCostUsd!.equals(dec(10))).toBe(true);
+    expect(move.unitCostMain!.equals(dec(10))).toBe(true);
     expect(move.unitCost!.equals(dec(70))).toBe(true);
     const after = await prisma.product.findUniqueOrThrow({ where: { id: product.id } });
-    expect(after.costPriceUsd!.equals(dec(5))).toBe(true);
+    expect(after.costPriceMain!.equals(dec(5))).toBe(true);
   });
 
   it("no typed cost stays null, and a typed one survives a missing rate", async () => {
@@ -130,7 +130,7 @@ describe("manual stock-in", () => {
     await receiveStock({ productId: product.id, warehouseId: warehouse.id, quantity: "1", initial: false, unitCost: "10" });
     const moves = await prisma.stockMovement.findMany({ where: { productId: product.id } });
     expect(moves).toHaveLength(2);
-    expect(moves.map((m) => m.unitCostUsd?.toString() ?? null).sort()).toEqual(["10", null]);
+    expect(moves.map((m) => m.unitCostMain?.toString() ?? null).sort()).toEqual(["10", null]);
     expect(moves.every((m) => m.unitCost === null)).toBe(true);
   });
 });

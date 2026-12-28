@@ -1,5 +1,5 @@
 import type { CreditDirection, Currency, Prisma } from "@/lib/generated/prisma/client";
-import { clearedUsd, credit, currencyPerUsd, debit, requireUsd, usdHeld } from "./lines";
+import { clearedMain, credit, currencyPerMain, debit, requireMain, usdHeld } from "./lines";
 import type { RuleEntry } from "./types";
 
 export type LoanFacts = {
@@ -15,8 +15,8 @@ export type LoanFacts = {
   currency: Currency;
   /** Loan.principal */
   principal: Prisma.Decimal;
-  /** Loan.principalUsd */
-  principalUsd: Prisma.Decimal | null;
+  /** Loan.principalMain */
+  principalMain: Prisma.Decimal | null;
   /** Loan.exchangeRate */
   exchangeRate: Prisma.Decimal;
   /** Loan.usdRate */
@@ -31,11 +31,11 @@ export type LoanFacts = {
  * for the cash.
  */
 export function giveLoan(f: LoanFacts): RuleEntry {
-  const usd = requireUsd(f.principalUsd, "Loan.principalUsd");
+  const usd = requireMain(f.principalMain, "Loan.principalMain");
   const held = {
     amount: f.principal,
     currency: f.currency,
-    rate: currencyPerUsd(f.currency, f.exchangeRate, f.usdRate),
+    rate: currencyPerMain(f.currency, f.exchangeRate, f.usdRate),
   };
   const party = { counterpartyId: f.counterpartyId };
   const other = (side: typeof debit) =>
@@ -68,7 +68,7 @@ export type LoanRepaymentFacts = {
     currency: Currency;
     /** AccountTransaction.amountDelta, absolute value */
     amount: Prisma.Decimal;
-    /** AccountTransaction.amountDeltaUsd */
+    /** AccountTransaction.amountDeltaMain */
     usd: Prisma.Decimal | null;
     /** AccountTransaction.exchangeRate */
     exchangeRate: Prisma.Decimal;
@@ -85,33 +85,33 @@ export type LoanRepaymentFacts = {
 export function repayLoan(f: LoanRepaymentFacts): RuleEntry {
   const { loan, cash } = f;
   const lent = loan.direction === "RECEIVABLE";
-  const bookedUsd = requireUsd(loan.principalUsd, "Loan.principalUsd");
-  const loanUsd = clearedUsd(bookedUsd, loan.principal, f.repaidBefore, f.amount);
+  const bookedMain = requireMain(loan.principalMain, "Loan.principalMain");
+  const loanMain = clearedMain(bookedMain, loan.principal, f.repaidBefore, f.amount);
   const loanHeld = {
     amount: f.amount,
     currency: loan.currency,
-    rate: currencyPerUsd(loan.currency, loan.exchangeRate, loan.usdRate),
+    rate: currencyPerMain(loan.currency, loan.exchangeRate, loan.usdRate),
   };
   const party = { counterpartyId: loan.counterpartyId };
-  const otherUsd = cash === null ? loanUsd : requireUsd(cash.usd, "AccountTransaction.amountDeltaUsd").abs();
+  const otherMain = cash === null ? loanMain : requireMain(cash.usd, "AccountTransaction.amountDeltaMain").abs();
   const other = (side: typeof debit) =>
     cash === null
-      ? side({ system: "debtAdjustments" }, otherUsd, usdHeld(otherUsd))
+      ? side({ system: "debtAdjustments" }, otherMain, usdHeld(otherMain))
       : side(
           { cash: cash.bankAccountId },
-          otherUsd,
+          otherMain,
           {
             amount: cash.amount,
             currency: cash.currency,
-            rate: currencyPerUsd(cash.currency, cash.exchangeRate, cash.usdRate),
+            rate: currencyPerMain(cash.currency, cash.exchangeRate, cash.usdRate),
           },
           { bankAccountId: cash.bankAccountId },
         );
   // What came in (or was owed) beyond what went out: a gain.
-  const gain = lent ? otherUsd.minus(loanUsd) : loanUsd.minus(otherUsd);
+  const gain = lent ? otherMain.minus(loanMain) : loanMain.minus(otherMain);
   const lines = lent
-    ? [...other(debit), ...credit({ system: "loansGiven" }, loanUsd, loanHeld, party)]
-    : [...debit({ system: "loansTaken" }, loanUsd, loanHeld, party), ...other(credit)];
+    ? [...other(debit), ...credit({ system: "loansGiven" }, loanMain, loanHeld, party)]
+    : [...debit({ system: "loansTaken" }, loanMain, loanHeld, party), ...other(credit)];
   lines.push(...credit({ system: "realisedFx" }, gain, usdHeld(gain)));
   return { date: f.date, sourceType: "LOAN_REPAYMENT", sourceId: f.creditEntryId, lines };
 }

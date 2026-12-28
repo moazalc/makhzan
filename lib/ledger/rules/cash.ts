@@ -1,5 +1,5 @@
 import type { Currency, Prisma } from "@/lib/generated/prisma/client";
-import { credit, currencyPerUsd, debit, requireUsd, usdHeld, usdOf, type Held } from "./lines";
+import { credit, currencyPerMain, debit, requireMain, usdHeld, usdOf, type Held } from "./lines";
 import { partyLines, type PartyMove } from "./party";
 import { RuleError, type RuleEntry, type RuleLine } from "./types";
 
@@ -11,8 +11,8 @@ type Leg = {
   currency: Currency;
   /** AccountTransaction.amountDelta (signed) */
   amountDelta: Prisma.Decimal;
-  /** AccountTransaction.amountDeltaUsd */
-  amountDeltaUsd: Prisma.Decimal | null;
+  /** AccountTransaction.amountDeltaMain */
+  amountDeltaMain: Prisma.Decimal | null;
   /** AccountTransaction.exchangeRate */
   exchangeRate: Prisma.Decimal;
   /** AccountTransaction.usdRate */
@@ -38,9 +38,9 @@ export function bankTransfer(f: TransferFacts): RuleEntry {
   if (!f.out.amountDelta.lt(0) || !f.into.amountDelta.gt(0)) {
     throw new RuleError("INVALID_FACTS", "a transfer takes from one account and adds to the other");
   }
-  const outUsd = requireUsd(f.out.amountDeltaUsd, "AccountTransaction.amountDeltaUsd").abs();
-  const intoUsd = requireUsd(f.into.amountDeltaUsd, "AccountTransaction.amountDeltaUsd");
-  const gap = intoUsd.minus(outUsd);
+  const outMain = requireMain(f.out.amountDeltaMain, "AccountTransaction.amountDeltaMain").abs();
+  const intoMain = requireMain(f.into.amountDeltaMain, "AccountTransaction.amountDeltaMain");
+  const gap = intoMain.minus(outMain);
   const cashLine = (side: typeof debit, leg: Leg, usd: Prisma.Decimal) =>
     side(
       { cash: leg.bankAccountId },
@@ -48,7 +48,7 @@ export function bankTransfer(f: TransferFacts): RuleEntry {
       {
         amount: leg.amountDelta,
         currency: leg.currency,
-        rate: currencyPerUsd(leg.currency, leg.exchangeRate, leg.usdRate),
+        rate: currencyPerMain(leg.currency, leg.exchangeRate, leg.usdRate),
       },
       { bankAccountId: leg.bankAccountId },
     );
@@ -57,8 +57,8 @@ export function bankTransfer(f: TransferFacts): RuleEntry {
     sourceType: "BANK_TRANSFER",
     sourceId: f.transferId,
     lines: [
-      ...cashLine(debit, f.into, intoUsd),
-      ...cashLine(credit, f.out, outUsd),
+      ...cashLine(debit, f.into, intoMain),
+      ...cashLine(credit, f.out, outMain),
       ...credit({ system: "realisedFx" }, gap, usdHeld(gap)),
     ],
   };
@@ -96,7 +96,7 @@ export type ManualCashFacts = {
  */
 export function manualCash(f: ManualCashFacts): RuleEntry {
   const usd = usdOf(f.amountDelta, f.currency, f.exchangeRate, f.usdRate);
-  const rate = currencyPerUsd(f.currency, f.exchangeRate, f.usdRate);
+  const rate = currencyPerMain(f.currency, f.exchangeRate, f.usdRate);
   const lines: RuleLine[] = debit(
     { cash: f.bankAccountId },
     usd,

@@ -21,9 +21,9 @@ describe("getLedger", () => {
     await post("2026-02-05T10:00:00Z", [dr(stock, "5"), cr(payables, "5")]);
 
     const l = await getLedger({ accountId: stock, range: { from: "2026-02", to: "2026-02" } }, all);
-    expect(l!.openingUsd.toString()).toBe("70");
+    expect(l!.openingMain.toString()).toBe("70");
     expect(l!.rows).toHaveLength(1);
-    expect(l!.rows[0].runningUsd.toString()).toBe("75");
+    expect(l!.rows[0].runningMain.toString()).toBe("75");
     expect(l!.total).toBe(1);
   });
 
@@ -33,7 +33,7 @@ describe("getLedger", () => {
     await post("2026-01-10T10:00:00Z", [dr(stock, "1"), cr(payables, "1")]);
     await post("2026-03-10T10:00:00Z", [dr(stock, "2"), cr(payables, "2")]);
     const l = await getLedger({ accountId: stock, range: { from: "2026-01", to: "2026-02" } }, all);
-    expect(l!.rows.map((r) => r.debitUsd.toString())).toEqual(["1"]);
+    expect(l!.rows.map((r) => r.debitMain.toString())).toEqual(["1"]);
   });
 
   it("page two continues the running balance", async () => {
@@ -50,8 +50,8 @@ describe("getLedger", () => {
     expect(p1!.total).toBe(25);
     const last1 = p1!.rows[9];
     const first2 = p2!.rows[0];
-    expect(first2.runningUsd.toString()).toBe(last1.runningUsd.plus(first2.debitUsd).minus(first2.creditUsd).toString());
-    expect(p2!.openingUsd.toString()).toBe("0");
+    expect(first2.runningMain.toString()).toBe(last1.runningMain.plus(first2.debitMain).minus(first2.creditMain).toString());
+    expect(p2!.openingMain.toString()).toBe("0");
   });
 
   it("a cash account runs in its own currency too", async () => {
@@ -85,7 +85,7 @@ describe("getLedger", () => {
     const range = { from: "2026-01", to: "2026-01" };
 
     const byParty = await getLedger({ accountId: recv, range, partyId: p1.id }, all);
-    expect(byParty!.rows.map((r) => r.runningUsd.toString())).toEqual(["10", "11"]);
+    expect(byParty!.rows.map((r) => r.runningMain.toString())).toEqual(["10", "11"]);
     expect(byParty!.rows[0].partyName).toBe(p1.name);
 
     const byCurrency = await getLedger({ accountId: recv, range, currency: "LYD" }, all);
@@ -109,13 +109,13 @@ describe("income and expense accounts", () => {
 
     const l = await getLedger({ accountId: sales, range }, all);
     const tb = (await getTrialBalance(range)).rows.find((r) => r.accountId === sales)!;
-    expect(l!.openingUsd.toString()).toBe(tb.openingUsd.toString());
-    expect(l!.openingUsd.toString()).toBe("-20");
-    expect(l!.rows.at(-1)!.runningUsd.toString()).toBe(tb.closingUsd.toString());
+    expect(l!.openingMain.toString()).toBe(tb.openingMain.toString());
+    expect(l!.openingMain.toString()).toBe("-20");
+    expect(l!.rows.at(-1)!.runningMain.toString()).toBe(tb.closingMain.toString());
 
     // A balance-sheet account keeps everything before `from`.
     const r = await getLedger({ accountId: recv, range }, all);
-    expect(r!.openingUsd.toString()).toBe("70");
+    expect(r!.openingMain.toString()).toBe("70");
   });
 
   it("the accounts page shows P&L accounts for the current fiscal year only", async () => {
@@ -124,8 +124,8 @@ describe("income and expense accounts", () => {
     await post("2025-11-10T10:00:00Z", [dr(recv, "50"), cr(sales, "50")]);
     await post("2026-01-10T10:00:00Z", [dr(recv, "20"), cr(sales, "20")]);
     const rows = await listAccountBalances("2026-01");
-    expect(rows.find((x) => x.id === sales)!.balanceUsd.toString()).toBe("-20");
-    expect(rows.find((x) => x.id === recv)!.balanceUsd.toString()).toBe("70");
+    expect(rows.find((x) => x.id === sales)!.balanceMain.toString()).toBe("-20");
+    expect(rows.find((x) => x.id === recv)!.balanceMain.toString()).toBe("70");
   });
 });
 
@@ -140,10 +140,10 @@ describe("listAccountBalances", () => {
     const rows = await listAccountBalances("2026-01");
     expect(rows.map((r) => r.id).sort()).toEqual([cash, sales].sort());
     const c = rows.find((r) => r.id === cash)!;
-    expect(c.balanceUsd.toString()).toBe("100");
+    expect(c.balanceMain.toString()).toBe("100");
     expect(c.held?.toString()).toBe("700");
     const s = rows.find((r) => r.id === sales)!;
-    expect(s.balanceUsd.toString()).toBe("-100");
+    expect(s.balanceMain.toString()).toBe("-100");
     expect(s.held).toBeNull();
     expect(rows[0].code < rows[1].code).toBe(true);
   });

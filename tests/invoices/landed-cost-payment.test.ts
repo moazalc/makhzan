@@ -78,7 +78,7 @@ async function setup() {
         categoryId: category.id,
         amount: "1500",
         currency: "LYD",
-        perUsd: "9",
+        perMain: "9",
       },
     ],
   });
@@ -176,8 +176,8 @@ describe("landed cost — per-cost settlement", () => {
     expect(payment.lineCurrency).toBe("USD");
     // Two hundred dollars were owed and two hundred were paid.
     const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: payment.cashTxnId! } });
-    expect(payment.amountUsd!.toFixed(2)).toBe("200.00");
-    expect(cash.amountDeltaUsd!.toFixed(2)).toBe("-200.00");
+    expect(payment.amountMain!.toFixed(2)).toBe("200.00");
+    expect(cash.amountDeltaMain!.toFixed(2)).toBe("-200.00");
   });
 
   it("settles every cost its own way in one submission, and closes the document", async () => {

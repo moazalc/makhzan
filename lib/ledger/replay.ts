@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from "@/lib/generated/prisma/client";
-import { avgUsdBefore } from "@/lib/cost-usd";
+import { avgMainBefore } from "@/lib/cost-usd";
 import { loadCostEvents } from "@/lib/reconcile/cost-usd";
 import { runChecks } from "@/lib/reconcile/run";
 import type { Check, CheckResult } from "@/lib/reconcile/types";
@@ -211,7 +211,7 @@ class Rollback extends Error {
 async function movementAverages(tx: Tx): Promise<Map<string, Prisma.Decimal | null>> {
   const out = new Map<string, Prisma.Decimal | null>();
   for (const events of (await loadCostEvents(tx)).values()) {
-    for (const [id, avg] of avgUsdBefore(events)) out.set(id, avg);
+    for (const [id, avg] of avgMainBefore(events)) out.set(id, avg);
   }
   return out;
 }
@@ -226,7 +226,7 @@ export async function replayJournal(
     return await prisma.$transaction(
       async (tx) => {
         const averages = await movementAverages(tx);
-        const ctx = loadCtx(tx, { avgUsdBefore: (id) => averages.get(id) });
+        const ctx = loadCtx(tx, { avgMainBefore: (id) => averages.get(id) });
         const { steps, counts } = await listSources(tx);
         const report: ReplayReport = {
           applied: false,

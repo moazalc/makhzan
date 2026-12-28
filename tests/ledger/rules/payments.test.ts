@@ -13,13 +13,13 @@ const D = (v: string | number) => new Prisma.Decimal(v);
 const date = new Date("2026-12-05T10:00:00Z");
 
 const alloc = (o: Partial<PaymentFacts["allocations"][number]> = {}): PaymentFacts["allocations"][number] => ({
-  amount: D(1000), amountUsd: D(1000), fxGainLossUsd: D(0), bankRateDiffUsd: null,
+  amount: D(1000), amountMain: D(1000), fxGainLossMain: D(0), bankRateDiffMain: null,
   invoiceCurrency: "USD", invoiceExchangeRate: D(1), invoiceUsdRate: null, ...o,
 });
 const facts = (o: Partial<PaymentFacts> = {}): PaymentFacts => ({
   cashTxnId: "t1", date, direction: "SALE", counterpartyId: "c1", bankAccountId: "b1",
   accountCurrency: "LYD", cashAmount: D(7500), cashExchangeRate: D(1), cashUsdRate: D(7),
-  allocations: [alloc({ amountUsd: D("1071.43"), bankRateDiffUsd: D("71.43") })], ...o,
+  allocations: [alloc({ amountMain: D("1071.43"), bankRateDiffMain: D("71.43") })], ...o,
 });
 const line = (e: RuleEntry, key: string, side: string) =>
   e.lines.find((l) => ("system" in l.account ? l.account.system === key : key === "cash") && l.side === side);
@@ -49,7 +49,7 @@ describe("payment rule", () => {
     const e = invoicePayment(facts({
       cashAmount: D(7000), cashUsdRate: D("7.2"),
       allocations: [alloc({
-        amount: D(7000), amountUsd: D("972.22"), fxGainLossUsd: D("-27.78"),
+        amount: D(7000), amountMain: D("972.22"), fxGainLossMain: D("-27.78"),
         invoiceCurrency: "LYD", invoiceUsdRate: D(7),
       })],
     }));
@@ -66,7 +66,7 @@ describe("payment rule", () => {
     const e = invoicePayment(facts({
       direction: "PURCHASE", cashAmount: D(-7000), cashUsdRate: D("7.2"),
       allocations: [alloc({
-        amount: D(7000), amountUsd: D("972.22"), fxGainLossUsd: D("27.78"),
+        amount: D(7000), amountMain: D("972.22"), fxGainLossMain: D("27.78"),
         invoiceCurrency: "LYD", invoiceUsdRate: D(7),
       })],
     }));
@@ -80,7 +80,7 @@ describe("payment rule", () => {
   it("one cash row paying two invoices is one entry", () => {
     const e = invoicePayment(facts({
       accountCurrency: "USD", cashAmount: D(1000), cashExchangeRate: D(1), cashUsdRate: null,
-      allocations: [alloc({ amount: D(500), amountUsd: D(500) }), alloc({ amount: D(500), amountUsd: D(500) })],
+      allocations: [alloc({ amount: D(500), amountMain: D(500) }), alloc({ amount: D(500), amountMain: D(500) })],
     }));
     expectBalanced(e);
     expect(e.lines.filter((l) => "cash" in l.account)).toHaveLength(1);
@@ -95,7 +95,7 @@ describe("payment rule", () => {
 
   it("a payment with no USD figure is refused", () => {
     try {
-      invoicePayment(facts({ allocations: [alloc({ amountUsd: null })] }));
+      invoicePayment(facts({ allocations: [alloc({ amountMain: null })] }));
       expect.unreachable();
     } catch (e) {
       expect(e).toBeInstanceOf(RuleError);
@@ -111,9 +111,9 @@ describe("payment rule", () => {
     const posted = await prisma.$transaction((tx) => postRule(tx, entry));
     const row = await prisma.journalEntry.findUniqueOrThrow({ where: { id: posted.id }, include: { lines: true } });
     expect(row.lines).toHaveLength(3);
-    const sum = (k: "debitUsd" | "creditUsd") =>
+    const sum = (k: "debitMain" | "creditMain") =>
       row.lines.reduce((s, l) => s.plus(l[k]), new Prisma.Decimal(0)).toFixed(2);
-    expect(sum("debitUsd")).toBe("1071.43");
-    expect(sum("creditUsd")).toBe("1071.43");
+    expect(sum("debitMain")).toBe("1071.43");
+    expect(sum("creditMain")).toBe("1071.43");
   });
 });

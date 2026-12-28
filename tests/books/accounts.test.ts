@@ -94,7 +94,7 @@ describe("user accounts", () => {
     const made = await createUserAccount({ type: "ASSET", name: "عهدة" });
     const list = await listAccountBalances("2026-01");
     const row = list.find((a) => a.id === made.id);
-    expect(row?.balanceUsd.toString()).toBe("0");
+    expect(row?.balanceMain.toString()).toBe("0");
     // system accounts with no lines stay hidden
     expect(list.find((a) => a.code === "4100")).toBeUndefined();
   });

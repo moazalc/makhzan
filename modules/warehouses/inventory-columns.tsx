@@ -32,14 +32,14 @@ export function inventoryColumns(
       exportFormat: "number",
     },
     {
-      id: "valueUsd",
+      id: "valueMain",
       header: header("value"),
       align: "end",
       // A dash, never a zero. An unknown cost is not a free product, and a
       // zero here is how a business concludes it is holding nothing.
       cell: (row, { locale }) =>
-        row.valueUsd === null ? "—" : formatMoney(row.valueUsd, measureCurrency, locale),
-      exportValue: (row) => decimalToNumber(row.valueUsd),
+        row.valueMain === null ? "—" : formatMoney(row.valueMain, measureCurrency, locale),
+      exportValue: (row) => decimalToNumber(row.valueMain),
       exportFormat: "money",
     },
   ];

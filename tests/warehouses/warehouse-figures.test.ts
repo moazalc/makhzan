@@ -13,7 +13,7 @@ describe("warehouse list figures", () => {
 
   it("warehouse value is in dollars", async () => {
     const warehouse = await makeWarehouse();
-    const first = await makeProduct({ costPriceBase: dec(70), costPriceUsd: dec(10) });
+    const first = await makeProduct({ costPriceBase: dec(70), costPriceMain: dec(10) });
     await prisma.stockLevel.create({
       data: { productId: first.id, warehouseId: warehouse.id, quantity: dec(10) },
     });
@@ -22,7 +22,7 @@ describe("warehouse list figures", () => {
     expect(figures.value).toBe("100");
     expect(figures.uncosted).toBe(0);
 
-    const second = await makeProduct({ costPriceBase: dec(50), costPriceUsd: null });
+    const second = await makeProduct({ costPriceBase: dec(50), costPriceMain: null });
     await prisma.stockLevel.create({
       data: { productId: second.id, warehouseId: warehouse.id, quantity: dec(5) },
     });

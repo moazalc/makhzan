@@ -22,67 +22,67 @@ export const round6 = (v: D) => v.toDecimalPlaces(6);
  * the landed multiplier. For a USD invoice usdRate === exchangeRate, so the
  * conversion factor is exactly 1. Any unknown input gives null.
  */
-export function receiptUnitUsd(
+export function receiptUnitMain(
   netUnit: D,
   exchangeRate: D,
   usdRate: D | null,
-  landedRateUsd: D | null,
+  landedRateMain: D | null,
 ): D | null {
-  if (usdRate == null || landedRateUsd == null || usdRate.lessThanOrEqualTo(0)) return null;
-  return round6(netUnit.times(exchangeRate).dividedBy(usdRate).times(landedRateUsd));
+  if (usdRate == null || landedRateMain == null || usdRate.lessThanOrEqualTo(0)) return null;
+  return round6(netUnit.times(exchangeRate).dividedBy(usdRate).times(landedRateMain));
 }
 
 /**
- * The USD uplift for an invoice: (subtotalUsd + Σ landed lines) ÷ subtotalUsd,
+ * The USD uplift for an invoice: (subtotalMain + Σ landed lines) ÷ subtotalMain,
  * each landed line at its own rate. 1 when there is nothing to spread; null if
  * any figure is unknown.
  */
-export function landedRateUsd(subtotalUsd: D | null, landedLineUsd: (D | null)[]): D | null {
-  if (subtotalUsd == null || landedLineUsd.some((l) => l == null)) return null;
-  const landed = (landedLineUsd as D[]).reduce((s, l) => s.plus(l), ZERO);
-  if (subtotalUsd.lessThanOrEqualTo(0) || landed.lessThanOrEqualTo(0)) return ONE;
-  return round6(subtotalUsd.plus(landed).dividedBy(subtotalUsd));
+export function landedRateMain(subtotalMain: D | null, landedLineMain: (D | null)[]): D | null {
+  if (subtotalMain == null || landedLineMain.some((l) => l == null)) return null;
+  const landed = (landedLineMain as D[]).reduce((s, l) => s.plus(l), ZERO);
+  if (subtotalMain.lessThanOrEqualTo(0) || landed.lessThanOrEqualTo(0)) return ONE;
+  return round6(subtotalMain.plus(landed).dividedBy(subtotalMain));
 }
 
-/** The new average after receiving `recvQty` at `unitUsd`. */
-export function nextAverageUsd(onHand: D, oldUsd: D | null, recvQty: D, unitUsd: D | null): D | null {
-  if (unitUsd == null) return null;
-  if (onHand.lessThanOrEqualTo(0) || oldUsd == null) return unitUsd;
+/** The new average after receiving `recvQty` at `unitMain`. */
+export function nextAverageMain(onHand: D, oldMain: D | null, recvQty: D, unitMain: D | null): D | null {
+  if (unitMain == null) return null;
+  if (onHand.lessThanOrEqualTo(0) || oldMain == null) return unitMain;
   return round6(
-    onHand.times(oldUsd).plus(recvQty.times(unitUsd)).dividedBy(onHand.plus(recvQty)),
+    onHand.times(oldMain).plus(recvQty.times(unitMain)).dividedBy(onHand.plus(recvQty)),
   );
 }
 
 /** A typed cost (base currency) in USD at the cash rate. */
-export function handCostUsd(costBase: D | null, cashRate: D | null): D | null {
+export function handCostMain(costBase: D | null, cashRate: D | null): D | null {
   if (costBase == null || cashRate == null || cashRate.lessThanOrEqualTo(0)) return null;
   return round6(costBase.dividedBy(cashRate));
 }
 
 export type CostEvent =
-  | { kind: "hand"; at: Date; id: string; costUsd: D | null }
-  | { kind: "receipt"; at: Date; receiptId: string; qty: D; unitUsd: D | null; movementIds: string[] }
+  | { kind: "hand"; at: Date; id: string; costMain: D | null }
+  | { kind: "receipt"; at: Date; receiptId: string; qty: D; unitMain: D | null; movementIds: string[] }
   | { kind: "validation"; at: Date; invoiceLineIds: string[] }
   // Books 3d: a late landed cost's stock share for this product, and the stock
   // on hand (all warehouses) the live split divided it by.
-  | { kind: "landed"; at: Date; adjustmentLineId: string; stockUsd: D; productOnHand: D }
+  | { kind: "landed"; at: Date; adjustmentLineId: string; stockMain: D; productOnHand: D }
   | {
       kind: "movement";
       at: Date;
       sourceType: string | null;
       sourceId: string | null;
       qty: D;
-      manualUnitUsd?: D | null;
+      manualUnitMain?: D | null;
       movementIds: string[];
       deliveryLineIds: string[];
     };
 
 export type CostReplay = {
-  costPriceUsd: D | null;
-  movementUsd: Map<string, D | null>; // StockMovement.id → unitCostUsd
-  receiptUsd: Map<string, D | null>; // receiptId → unitCostUsd for this product's lines
-  deliveryLineUsd: Map<string, D | null>; // DeliveryLine.id → unitCostUsd
-  invoiceLineUsd: Map<string, D | null>; // InvoiceLine.id → expectedUnitCostUsd
+  costPriceMain: D | null;
+  movementMain: Map<string, D | null>; // StockMovement.id → unitCostMain
+  receiptMain: Map<string, D | null>; // receiptId → unitCostMain for this product's lines
+  deliveryLineMain: Map<string, D | null>; // DeliveryLine.id → unitCostMain
+  invoiceLineMain: Map<string, D | null>; // InvoiceLine.id → expectedUnitCostMain
 };
 
 // Ties at one instant: a typed cost first, then receipts, then validations,
@@ -105,7 +105,7 @@ const KIND_ORDER: Record<CostEvent["kind"], number> = {
  */
 function landedAverage(avg: D | null, e: Extract<CostEvent, { kind: "landed" }>): D | null {
   if (avg === null || e.productOnHand.lessThanOrEqualTo(0)) return avg;
-  return round6(avg.plus(e.stockUsd.dividedBy(e.productOnHand)));
+  return round6(avg.plus(e.stockMain.dividedBy(e.productOnHand)));
 }
 
 function sortEvents(events: CostEvent[]): CostEvent[] {
@@ -126,7 +126,7 @@ function sortEvents(events: CostEvent[]): CostEvent[] {
  * the first one it reaches later. That is the figure its later sales were
  * costed at, so stock that came in with no cost is valued to match them.
  */
-export function avgUsdBefore(events: CostEvent[]): Map<string, D | null> {
+export function avgMainBefore(events: CostEvent[]): Map<string, D | null> {
   const out = new Map<string, D | null>();
   const pending: string[] = [];
   let onHand: D = ZERO;
@@ -144,12 +144,12 @@ export function avgUsdBefore(events: CostEvent[]): Map<string, D | null> {
   for (const e of sortEvents(events)) {
     switch (e.kind) {
       case "hand":
-        avg = e.costUsd;
+        avg = e.costMain;
         settle();
         break;
       case "receipt":
         mark(e.movementIds);
-        avg = nextAverageUsd(onHand, avg, e.qty, e.unitUsd);
+        avg = nextAverageMain(onHand, avg, e.qty, e.unitMain);
         onHand = onHand.plus(e.qty);
         settle();
         break;
@@ -168,15 +168,15 @@ export function avgUsdBefore(events: CostEvent[]): Map<string, D | null> {
 }
 
 /** Replays ONE product's events (any input order) into its USD costs. */
-export function replayCostUsd(events: CostEvent[]): CostReplay {
+export function replayCostMain(events: CostEvent[]): CostReplay {
   const sorted = sortEvents(events);
 
   const out: CostReplay = {
-    costPriceUsd: null,
-    movementUsd: new Map(),
-    receiptUsd: new Map(),
-    deliveryLineUsd: new Map(),
-    invoiceLineUsd: new Map(),
+    costPriceMain: null,
+    movementMain: new Map(),
+    receiptMain: new Map(),
+    deliveryLineMain: new Map(),
+    invoiceLineMain: new Map(),
   };
   let onHand: D = ZERO;
   let avg: D | null = null;
@@ -184,35 +184,35 @@ export function replayCostUsd(events: CostEvent[]): CostReplay {
   for (const e of sorted) {
     switch (e.kind) {
       case "hand":
-        avg = e.costUsd;
+        avg = e.costMain;
         break;
       case "receipt": {
         // The average is computed from stock BEFORE this receipt lands.
-        avg = nextAverageUsd(onHand, avg, e.qty, e.unitUsd);
-        out.receiptUsd.set(e.receiptId, e.unitUsd);
-        for (const id of e.movementIds) out.movementUsd.set(id, e.unitUsd);
+        avg = nextAverageMain(onHand, avg, e.qty, e.unitMain);
+        out.receiptMain.set(e.receiptId, e.unitMain);
+        for (const id of e.movementIds) out.movementMain.set(id, e.unitMain);
         onHand = onHand.plus(e.qty);
         break;
       }
       case "validation":
-        for (const id of e.invoiceLineIds) out.invoiceLineUsd.set(id, avg);
+        for (const id of e.invoiceLineIds) out.invoiceLineMain.set(id, avg);
         break;
       case "landed":
         avg = landedAverage(avg, e);
         break;
       case "movement": {
-        if (e.manualUnitUsd !== undefined) {
-          for (const id of e.movementIds) out.movementUsd.set(id, e.manualUnitUsd);
+        if (e.manualUnitMain !== undefined) {
+          for (const id of e.movementIds) out.movementMain.set(id, e.manualUnitMain);
         } else {
           const isSale = e.sourceType === "DELIVERY" && e.qty.lessThan(0);
-          for (const id of e.movementIds) out.movementUsd.set(id, isSale ? avg : null);
-          if (isSale) for (const id of e.deliveryLineIds) out.deliveryLineUsd.set(id, avg);
+          for (const id of e.movementIds) out.movementMain.set(id, isSale ? avg : null);
+          if (isSale) for (const id of e.deliveryLineIds) out.deliveryLineMain.set(id, avg);
         }
         onHand = onHand.plus(e.qty);
         break;
       }
     }
   }
-  out.costPriceUsd = avg;
+  out.costPriceMain = avg;
   return out;
 }

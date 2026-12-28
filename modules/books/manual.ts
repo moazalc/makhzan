@@ -3,11 +3,11 @@ import "server-only";
 import { Prisma } from "@/lib/generated/prisma/client";
 import type { Currency } from "@/lib/generated/prisma/client";
 import { command } from "@/lib/command";
-import { getMainCurrency, perUsdRateOn } from "@/lib/fx";
+import { getMainCurrency, perMainRateOn } from "@/lib/fx";
 import { postJournal } from "@/lib/ledger/post";
 import { reverseJournal } from "@/lib/ledger/reverse";
 import { BooksError } from "./accounts";
-import { lineUsd, type ManualLine } from "./manual-math";
+import { lineMain, type ManualLine } from "./manual-math";
 import { manualEntrySchema, reverseEntrySchema, type ManualEntryInput } from "./schema";
 
 // ---------------------------------------------------------------------------
@@ -17,7 +17,7 @@ import { manualEntrySchema, reverseEntrySchema, type ManualEntryInput } from "./
 // ---------------------------------------------------------------------------
 
 /** Re-exported under its old name; the rate now lives in lib/fx.ts (books 3c, Decision 10). */
-export const perUsdRate = perUsdRateOn;
+export const perMainRate = perMainRateOn;
 
 /** A date-only form value is UTC midnight (as banking's valueDateOf); empty means now. */
 function entryDateOf(date?: string): Date {
@@ -60,17 +60,17 @@ const postCmd = command({
       let rate = l.rate.trim();
       if (l.currency === main) rate = "1";
       else if (rate === "") {
-        if (!cache.has(l.currency)) cache.set(l.currency, await perUsdRateOn(l.currency, date, tx));
+        if (!cache.has(l.currency)) cache.set(l.currency, await perMainRateOn(l.currency, date, tx));
         const filled = cache.get(l.currency);
         if (!filled) throw new BooksError("NO_RATE");
         rate = filled.toString();
       }
-      const usd = lineUsd({ amount: l.amount, currency: l.currency, rate }, main);
+      const usd = lineMain({ amount: l.amount, currency: l.currency, rate }, main);
       // An unusable amount or rate goes to postJournal as given so it refuses with INVALID_LINE.
       const value = usd ? usd.toFixed(2) : "0";
       lines.push({
         accountId: l.accountId,
-        ...(l.side === "DEBIT" ? { debitUsd: value } : { creditUsd: value }),
+        ...(l.side === "DEBIT" ? { debitMain: value } : { creditMain: value }),
         amount: l.amount,
         currency: l.currency,
         rate,
@@ -136,6 +136,6 @@ export type EntryRates = Partial<Record<Currency, string | null>>;
 export async function entryRates(date: Date | null): Promise<EntryRates> {
   const main = await getMainCurrency();
   const others = CURRENCY_CODES.filter((c) => c !== main);
-  const rates = await Promise.all(others.map((c) => (date ? perUsdRate(c, date) : null)));
+  const rates = await Promise.all(others.map((c) => (date ? perMainRate(c, date) : null)));
   return Object.fromEntries(others.map((c, i) => [c, rates[i]?.toString() ?? null]));
 }

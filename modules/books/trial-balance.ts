@@ -24,10 +24,10 @@ export type TbRow = {
   name: string;
   nameEn: string | null;
   type: LedgerAccountType;
-  openingUsd: D;
-  debitUsd: D;
-  creditUsd: D;
-  closingUsd: D;
+  openingMain: D;
+  debitMain: D;
+  creditMain: D;
+  closingMain: D;
   /** Cash accounts only: the closing balance in the account's own currency. */
   closingHeld: D | null;
   currency: Currency | null;
@@ -62,7 +62,7 @@ const PROFIT_TYPES: LedgerAccountType[] = ["INCOME", "EXPENSE"];
 export async function getTrialBalance(range: MonthRange): Promise<TrialBalance> {
   const settings = await prisma.appSettings.findUnique({ where: { id: "app" }, select: { fiscalYearStartMonth: true } });
   const yearStart = fiscalYearStart(range.from, settings?.fiscalYearStartMonth ?? 1);
-  const net = Prisma.sql`(l."debitUsd" - l."creditUsd")`;
+  const net = Prisma.sql`(l."debitMain" - l."creditMain")`;
 
   // `opening` counts what stays on the account; `prior` is what an income or
   // expense account carried before the fiscal year, moved to the computed line.
@@ -71,8 +71,8 @@ export async function getTrialBalance(range: MonthRange): Promise<TrialBalance> 
       COALESCE(SUM(CASE WHEN e."period" < ${range.from}
         AND (a."type" NOT IN ('INCOME', 'EXPENSE') OR e."period" >= ${yearStart}) THEN ${net} END), 0)::text AS opening,
       COALESCE(SUM(CASE WHEN a."type" IN ('INCOME', 'EXPENSE') AND e."period" < ${yearStart} THEN ${net} END), 0)::text AS prior,
-      COALESCE(SUM(CASE WHEN e."period" >= ${range.from} THEN l."debitUsd" END), 0)::text AS debit,
-      COALESCE(SUM(CASE WHEN e."period" >= ${range.from} THEN l."creditUsd" END), 0)::text AS credit,
+      COALESCE(SUM(CASE WHEN e."period" >= ${range.from} THEN l."debitMain" END), 0)::text AS debit,
+      COALESCE(SUM(CASE WHEN e."period" >= ${range.from} THEN l."creditMain" END), 0)::text AS credit,
       COALESCE(SUM(${Prisma.raw(HELD_SQL)}), 0)::text AS held
     FROM "JournalLine" l
     JOIN "JournalEntry" e ON e."id" = l."entryId"
@@ -94,10 +94,10 @@ export async function getTrialBalance(range: MonthRange): Promise<TrialBalance> 
       name: r.name,
       nameEn: r.nameEn,
       type: r.type,
-      openingUsd: opening,
-      debitUsd: debit,
-      creditUsd: credit,
-      closingUsd: opening.plus(debit).minus(credit),
+      openingMain: opening,
+      debitMain: debit,
+      creditMain: credit,
+      closingMain: opening.plus(debit).minus(credit),
       closingHeld: r.currency ? new Prisma.Decimal(r.held) : null,
       currency: r.currency,
     });
@@ -110,10 +110,10 @@ export async function getTrialBalance(range: MonthRange): Promise<TrialBalance> 
       name: "نتائج السنوات السابقة",
       nameEn: "Prior years' result",
       type: "EQUITY",
-      openingUsd: prior,
-      debitUsd: ZERO,
-      creditUsd: ZERO,
-      closingUsd: prior,
+      openingMain: prior,
+      debitMain: ZERO,
+      creditMain: ZERO,
+      closingMain: prior,
       closingHeld: null,
       currency: null,
     };
@@ -131,12 +131,12 @@ export async function getTrialBalance(range: MonthRange): Promise<TrialBalance> 
       return side === 1 ? (v.gt(0) ? acc.plus(v) : acc) : v.lt(0) ? acc.plus(v.abs()) : acc;
     }, ZERO);
   const totals: TbTotals = {
-    openingDr: sumSide((r) => r.openingUsd, 1),
-    openingCr: sumSide((r) => r.openingUsd, -1),
-    debit: rows.reduce((a, r) => a.plus(r.debitUsd), ZERO),
-    credit: rows.reduce((a, r) => a.plus(r.creditUsd), ZERO),
-    closingDr: sumSide((r) => r.closingUsd, 1),
-    closingCr: sumSide((r) => r.closingUsd, -1),
+    openingDr: sumSide((r) => r.openingMain, 1),
+    openingCr: sumSide((r) => r.openingMain, -1),
+    debit: rows.reduce((a, r) => a.plus(r.debitMain), ZERO),
+    credit: rows.reduce((a, r) => a.plus(r.creditMain), ZERO),
+    closingDr: sumSide((r) => r.closingMain, 1),
+    closingCr: sumSide((r) => r.closingMain, -1),
   };
   return {
     range,

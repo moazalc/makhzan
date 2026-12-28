@@ -15,10 +15,10 @@ const cash = (over: Partial<LandedCostPaymentInput> = {}): LandedCostPaymentInpu
   id: "p1",
   paidBy: "CASH",
   lineLabel: "Sea freight",
-  amountUsd: "200.00",
+  amountMain: "200.00",
   lineAmount: "200.00",
   lineCurrency: "USD",
-  perUsd: "1",
+  perMain: "1",
   date: new Date("2026-03-12T00:00:00Z"),
   accountId: "acc1",
   accountName: "الوحدة",
@@ -73,9 +73,9 @@ describe("landedCostPaymentRows", () => {
 
   it("keeps both figures: what was settled, and what it was worth in dollars", () => {
     const [row] = landedCostPaymentRows([
-      cash({ lineAmount: "1500.00", lineCurrency: "LYD", amountUsd: "200.00", perUsd: "7.5" }),
+      cash({ lineAmount: "1500.00", lineCurrency: "LYD", amountMain: "200.00", perMain: "7.5" }),
     ]);
-    expect(row).toMatchObject({ amount: "1500.00", currency: "LYD", amountUsd: "200.00", perUsd: "7.5" });
+    expect(row).toMatchObject({ amount: "1500.00", currency: "LYD", amountMain: "200.00", perMain: "7.5" });
   });
 
   it("names the cost it settled, and tolerates a legacy document-level row", () => {

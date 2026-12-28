@@ -25,8 +25,8 @@ export function loadCtx(tx: Tx, extra: Partial<LoadCtx> = {}): LoadCtx {
   };
 }
 
-/** USD of a base amount, as lib/measure.ts `toUsd` rounds it. */
-function toUsd(base: Prisma.Decimal, usdRate: Prisma.Decimal): Prisma.Decimal {
+/** USD of a base amount, as lib/measure.ts `toMain` rounds it. */
+function toMain(base: Prisma.Decimal, usdRate: Prisma.Decimal): Prisma.Decimal {
   return base.div(usdRate).toDecimalPlaces(2);
 }
 
@@ -50,7 +50,7 @@ export async function measured(
   }
   let usd = row.usd ?? null;
   if (usd === null && row.base !== undefined && usdRate !== null) {
-    usd = toUsd(row.base, usdRate);
+    usd = toMain(row.base, usdRate);
     fills.push({ kind, id, what: `usd ${usd.toFixed(2)} from base` });
   }
   return { usdRate, usd };

@@ -121,13 +121,13 @@ export function landedCostPaymentColumns({
       // The cost's FROZEN rate, copied onto the payment: the rate the cost went
       // into stock at, not the rate on the day it was settled.
       cell: (row, { locale }) =>
-        formatNumber(row.perUsd, locale, { maximumFractionDigits: 6 }),
-      exportValue: (row) => decimalToNumber(row.perUsd),
+        formatNumber(row.perMain, locale, { maximumFractionDigits: 6 }),
+      exportValue: (row) => decimalToNumber(row.perMain),
     });
   }
 
   columns.push({
-    id: "amountUsd",
+    id: "amountMain",
     header: {
       en: `${t.en.cols.converted} (${mainCurrency})`,
       ar: `${t.ar.cols.converted} (${mainCurrency})`,
@@ -135,10 +135,10 @@ export function landedCostPaymentColumns({
     align: "end",
     cell: (row, { locale }) => (
       <span className="tabular-nums font-medium">
-        {formatMoney(row.amountUsd, mainCurrency, locale)}
+        {formatMoney(row.amountMain, mainCurrency, locale)}
       </span>
     ),
-    exportValue: (row) => decimalToNumber(row.amountUsd),
+    exportValue: (row) => decimalToNumber(row.amountMain),
   });
 
   return columns;

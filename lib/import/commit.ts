@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { writeAudit } from "@/lib/audit";
 import { reserveRefs } from "@/lib/sequence";
 import { toData } from "@/modules/products/service";
-import { MEASURE_CURRENCY, perUsdRates, rateRowOn, toBase } from "@/lib/fx";
+import { MEASURE_CURRENCY, perMainRates, rateRowOn, toBase } from "@/lib/fx";
 import { recordHandCosts } from "@/modules/products/cost-change";
 import { normalizeName } from "./coerce";
 import type { ImportResource } from "./fields";
@@ -101,7 +101,7 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
     );
 
     // 5. The products themselves.
-    const perMain = await perUsdRates(tx);
+    const perMain = await perMainRates(tx);
     const mainRate = (await rateRowOn(MEASURE_CURRENCY, new Date(), tx))?.rate ?? null;
     await tx.product.createMany({
       data: ready.map((row) => ({
@@ -131,9 +131,9 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
       tx,
       ready.flatMap((row) => {
         const productId = idByRef.get(row.input.ref!);
-        if (!productId || row.input.costPriceUsd == null) return [];
+        if (!productId || row.input.costPriceMain == null) return [];
         return [
-          { productId, costUsd: new Prisma.Decimal(row.input.costPriceUsd).toDecimalPlaces(6) },
+          { productId, costMain: new Prisma.Decimal(row.input.costPriceMain).toDecimalPlaces(6) },
         ];
       }),
       "IMPORT",
@@ -168,7 +168,7 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
           {
             productId,
             quantity: new Prisma.Decimal(row.quantity!),
-            unitCostUsd: row.unitCost ? new Prisma.Decimal(row.unitCost).toDecimalPlaces(6) : null,
+            unitCostMain: row.unitCost ? new Prisma.Decimal(row.unitCost).toDecimalPlaces(6) : null,
           },
         ];
       });
@@ -188,8 +188,8 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
           type: "INITIAL" as const,
           qtyDelta: entry.quantity,
           qtyAfter: entry.quantity,
-          unitCost: entry.unitCostUsd && mainRate ? toBase(entry.unitCostUsd, mainRate) : null,
-          unitCostUsd: entry.unitCostUsd,
+          unitCost: entry.unitCostMain && mainRate ? toBase(entry.unitCostMain, mainRate) : null,
+          unitCostMain: entry.unitCostMain,
           userId: user?.id ?? null,
         })),
       });

@@ -10,9 +10,9 @@ export async function activeFor(sourceType: string, sourceId: string): Promise<s
 }
 
 /** Net USD (debit − credit) on a system account across the whole journal. */
-export async function netUsd(systemKey: string): Promise<string> {
-  const rows = await prisma.journalLine.findMany({ where: { account: { systemKey } }, select: { debitUsd: true, creditUsd: true } });
-  return rows.reduce((s, r) => s.plus(r.debitUsd).minus(r.creditUsd), new Prisma.Decimal(0)).toFixed(2);
+export async function netMain(systemKey: string): Promise<string> {
+  const rows = await prisma.journalLine.findMany({ where: { account: { systemKey } }, select: { debitMain: true, creditMain: true } });
+  return rows.reduce((s, r) => s.plus(r.debitMain).minus(r.creditMain), new Prisma.Decimal(0)).toFixed(2);
 }
 
 /** Unresolved failures, as "SOURCE code: message" for a readable assertion. */

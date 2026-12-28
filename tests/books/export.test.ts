@@ -34,8 +34,8 @@ describe("books exports", () => {
     const { rows, total } = await load("books-ledger", { accountId: stock, from: "2026-02", to: "2026-02" });
     expect(total).toBe(1);
     expect(rows.map((r) => r.opening)).toEqual([true, false]);
-    expect(String(rows[0].runningUsd)).toBe("10");
-    expect(String(rows[1].runningUsd)).toBe("13");
+    expect(String(rows[0].runningMain)).toBe("10");
+    expect(String(rows[1].runningMain)).toBe("13");
   });
 
   it("books-ledger chunks keep one opening row and a continuous balance", async () => {
@@ -51,7 +51,7 @@ describe("books exports", () => {
     expect(all.filter((r) => !r.opening)).toHaveLength(25);
     const p1Last = pages[0].rows.at(-1)!;
     const p2First = pages[1].rows[0];
-    expect(String(p2First.runningUsd)).toBe(String((p1Last.runningUsd as { plus(x: unknown): unknown }).plus(p2First.debitUsd)));
+    expect(String(p2First.runningMain)).toBe(String((p1Last.runningMain as { plus(x: unknown): unknown }).plus(p2First.debitMain)));
   });
 
   it("books-trial-balance exports every row plus the prior-years line", async () => {

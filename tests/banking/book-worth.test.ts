@@ -20,10 +20,10 @@ import { runChecks } from "@/lib/reconcile/run";
 let lyd = "";
 let usd = "";
 
-async function rate(perUsd: string) {
+async function rate(perMain: string) {
   await prisma.exchangeRate.deleteMany({ where: { currency: "USD" } });
   await prisma.exchangeRate.create({
-    data: { currency: "USD", rateToBase: perUsd, effectiveFrom: new Date("2020-01-01") },
+    data: { currency: "USD", rateToBase: perMain, effectiveFrom: new Date("2020-01-01") },
   });
 }
 
@@ -51,7 +51,7 @@ async function journal(sourceType: string, sourceId: string) {
     include: { lines: { include: { account: true } } },
   });
   return e.lines
-    .map((l) => `${l.account.systemKey?.split(":")[0]} ${l.debitUsd.minus(l.creditUsd).toFixed(2)}`)
+    .map((l) => `${l.account.systemKey?.split(":")[0]} ${l.debitMain.minus(l.creditMain).toFixed(2)}`)
     .sort();
 }
 

@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { entryTotals, lineUsd, type ManualLine } from "@/modules/books/manual-math";
+import { entryTotals, lineMain, type ManualLine } from "@/modules/books/manual-math";
 import { postManualEntryAction, ratesForDateAction, type BooksFormState } from "@/modules/books/actions";
 
 export type AccountChoice = { id: string; code: string; name: string; nameEn: string | null };
@@ -126,7 +126,7 @@ export function ManualEntryForm({
             </thead>
             <tbody>
               {rows.map((r, i) => {
-                const usd = lineUsd(r, main);
+                const usd = lineMain(r, main);
                 return (
                   <tr key={r.key}>
                     <td className="min-w-48">

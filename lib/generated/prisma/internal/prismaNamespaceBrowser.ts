@@ -273,7 +273,7 @@ export const AccountTransactionScalarFieldEnum = {
   exchangeRate: 'exchangeRate',
   amountDeltaBase: 'amountDeltaBase',
   usdRate: 'usdRate',
-  amountDeltaUsd: 'amountDeltaUsd',
+  amountDeltaMain: 'amountDeltaMain',
   bookWorthDeltaMain: 'bookWorthDeltaMain',
   fxGainLossMain: 'fxGainLossMain',
   settledAmount: 'settledAmount',
@@ -333,7 +333,7 @@ export const CreditEntryScalarFieldEnum = {
   exchangeRate: 'exchangeRate',
   amountDeltaBase: 'amountDeltaBase',
   usdRate: 'usdRate',
-  amountDeltaUsd: 'amountDeltaUsd',
+  amountDeltaMain: 'amountDeltaMain',
   cashTxnId: 'cashTxnId',
   reversalOfId: 'reversalOfId',
   pairedWithId: 'pairedWithId',
@@ -362,7 +362,7 @@ export const PartySettlementScalarFieldEnum = {
   rate: 'rate',
   fxDifferenceBase: 'fxDifferenceBase',
   usdRate: 'usdRate',
-  fxDifferenceUsd: 'fxDifferenceUsd',
+  fxDifferenceMain: 'fxDifferenceMain',
   valueDate: 'valueDate',
   note: 'note',
   userId: 'userId',
@@ -396,7 +396,7 @@ export const ExpenseScalarFieldEnum = {
   exchangeRate: 'exchangeRate',
   amountBase: 'amountBase',
   usdRate: 'usdRate',
-  amountUsd: 'amountUsd',
+  amountMain: 'amountMain',
   date: 'date',
   note: 'note',
   userId: 'userId',
@@ -433,7 +433,7 @@ export const SalaryAdvanceScalarFieldEnum = {
   exchangeRate: 'exchangeRate',
   amountBase: 'amountBase',
   usdRate: 'usdRate',
-  amountUsd: 'amountUsd',
+  amountMain: 'amountMain',
   accountId: 'accountId',
   date: 'date',
   note: 'note',
@@ -453,7 +453,7 @@ export const AdvanceRepaymentScalarFieldEnum = {
   exchangeRate: 'exchangeRate',
   amountBase: 'amountBase',
   usdRate: 'usdRate',
-  amountUsd: 'amountUsd',
+  amountMain: 'amountMain',
   accountId: 'accountId',
   date: 'date',
   note: 'note',
@@ -474,7 +474,7 @@ export const PayslipScalarFieldEnum = {
   exchangeRate: 'exchangeRate',
   grossSalaryBase: 'grossSalaryBase',
   usdRate: 'usdRate',
-  grossSalaryUsd: 'grossSalaryUsd',
+  grossSalaryMain: 'grossSalaryMain',
   paidAmount: 'paidAmount',
   advanceDeducted: 'advanceDeducted',
   status: 'status',
@@ -495,7 +495,7 @@ export const SalaryPaymentScalarFieldEnum = {
   exchangeRate: 'exchangeRate',
   amountBase: 'amountBase',
   usdRate: 'usdRate',
-  amountUsd: 'amountUsd',
+  amountMain: 'amountMain',
   accountId: 'accountId',
   currency: 'currency',
   date: 'date',
@@ -517,7 +517,7 @@ export const LoanScalarFieldEnum = {
   exchangeRate: 'exchangeRate',
   principalBase: 'principalBase',
   usdRate: 'usdRate',
-  principalUsd: 'principalUsd',
+  principalMain: 'principalMain',
   outstanding: 'outstanding',
   status: 'status',
   accountId: 'accountId',
@@ -596,19 +596,19 @@ export const InvoiceScalarFieldEnum = {
   totalBase: 'totalBase',
   paidAmountBase: 'paidAmountBase',
   refundedAmountBase: 'refundedAmountBase',
-  subtotalUsd: 'subtotalUsd',
-  taxTotalUsd: 'taxTotalUsd',
-  totalUsd: 'totalUsd',
-  paidAmountUsd: 'paidAmountUsd',
-  refundedAmountUsd: 'refundedAmountUsd',
+  subtotalMain: 'subtotalMain',
+  taxTotalMain: 'taxTotalMain',
+  totalMain: 'totalMain',
+  paidAmountMain: 'paidAmountMain',
+  refundedAmountMain: 'refundedAmountMain',
   priceRateType: 'priceRateType',
   priceRate: 'priceRate',
-  bankRateDiffUsd: 'bankRateDiffUsd',
+  bankRateDiffMain: 'bankRateDiffMain',
   refundedAmount: 'refundedAmount',
   creditOpened: 'creditOpened',
   lateDiscount: 'lateDiscount',
   lateDiscountBase: 'lateDiscountBase',
-  lateDiscountUsd: 'lateDiscountUsd',
+  lateDiscountMain: 'lateDiscountMain',
   date: 'date',
   dueDate: 'dueDate',
   validatedAt: 'validatedAt',
@@ -636,7 +636,7 @@ export const InvoiceLineScalarFieldEnum = {
   lineTax: 'lineTax',
   lineTotal: 'lineTotal',
   expectedUnitCostBase: 'expectedUnitCostBase',
-  expectedUnitCostUsd: 'expectedUnitCostUsd',
+  expectedUnitCostMain: 'expectedUnitCostMain',
   bankPriced: 'bankPriced'
 } as const
 
@@ -666,7 +666,7 @@ export const DeliveryLineScalarFieldEnum = {
   invoiceLineId: 'invoiceLineId',
   quantity: 'quantity',
   unitCostBase: 'unitCostBase',
-  unitCostUsd: 'unitCostUsd'
+  unitCostMain: 'unitCostMain'
 } as const
 
 export type DeliveryLineScalarFieldEnum = (typeof DeliveryLineScalarFieldEnum)[keyof typeof DeliveryLineScalarFieldEnum]
@@ -683,7 +683,7 @@ export const ReceiptScalarFieldEnum = {
   landedRate: 'landedRate',
   exchangeRate: 'exchangeRate',
   usdRate: 'usdRate',
-  landedRateUsd: 'landedRateUsd',
+  landedRateMain: 'landedRateMain',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -699,7 +699,7 @@ export const ReceiptLineScalarFieldEnum = {
   orderLineId: 'orderLineId',
   quantity: 'quantity',
   unitCost: 'unitCost',
-  unitCostUsd: 'unitCostUsd'
+  unitCostMain: 'unitCostMain'
 } as const
 
 export type ReceiptLineScalarFieldEnum = (typeof ReceiptLineScalarFieldEnum)[keyof typeof ReceiptLineScalarFieldEnum]
@@ -711,7 +711,7 @@ export const InvoiceDiscountScalarFieldEnum = {
   amount: 'amount',
   amountBase: 'amountBase',
   usdRate: 'usdRate',
-  amountUsd: 'amountUsd',
+  amountMain: 'amountMain',
   pct: 'pct',
   rounding: 'rounding',
   date: 'date',
@@ -736,10 +736,10 @@ export const PaymentAllocationScalarFieldEnum = {
   amountBase: 'amountBase',
   fxGainLossBase: 'fxGainLossBase',
   usdRate: 'usdRate',
-  amountUsd: 'amountUsd',
-  fxGainLossUsd: 'fxGainLossUsd',
+  amountMain: 'amountMain',
+  fxGainLossMain: 'fxGainLossMain',
   rateType: 'rateType',
-  bankRateDiffUsd: 'bankRateDiffUsd',
+  bankRateDiffMain: 'bankRateDiffMain',
   createdAt: 'createdAt'
 } as const
 
@@ -769,9 +769,9 @@ export const LandedCostAdjustmentScalarFieldEnum = {
   invoiceId: 'invoiceId',
   landedCostId: 'landedCostId',
   kind: 'kind',
-  deltaUsd: 'deltaUsd',
-  transitUsd: 'transitUsd',
-  remainderUsd: 'remainderUsd',
+  deltaMain: 'deltaMain',
+  transitMain: 'transitMain',
+  remainderMain: 'remainderMain',
   date: 'date',
   userId: 'userId',
   createdAt: 'createdAt'
@@ -787,11 +787,11 @@ export const LandedCostAdjustmentLineScalarFieldEnum = {
   receivedQty: 'receivedQty',
   onHandQty: 'onHandQty',
   productOnHand: 'productOnHand',
-  shareUsd: 'shareUsd',
-  stockUsd: 'stockUsd',
-  cogsUsd: 'cogsUsd',
-  avgBeforeUsd: 'avgBeforeUsd',
-  avgAfterUsd: 'avgAfterUsd'
+  shareMain: 'shareMain',
+  stockMain: 'stockMain',
+  cogsMain: 'cogsMain',
+  avgBeforeMain: 'avgBeforeMain',
+  avgAfterMain: 'avgAfterMain'
 } as const
 
 export type LandedCostAdjustmentLineScalarFieldEnum = (typeof LandedCostAdjustmentLineScalarFieldEnum)[keyof typeof LandedCostAdjustmentLineScalarFieldEnum]
@@ -807,7 +807,7 @@ export const LandedCostLineScalarFieldEnum = {
   exchangeRate: 'exchangeRate',
   amountBase: 'amountBase',
   usdRate: 'usdRate',
-  amountUsd: 'amountUsd',
+  amountMain: 'amountMain',
   paidAmount: 'paidAmount',
   createdAt: 'createdAt'
 } as const
@@ -827,7 +827,7 @@ export const LandedCostPaymentScalarFieldEnum = {
   exchangeRate: 'exchangeRate',
   amountBase: 'amountBase',
   usdRate: 'usdRate',
-  amountUsd: 'amountUsd',
+  amountMain: 'amountMain',
   createdAt: 'createdAt'
 } as const
 
@@ -874,8 +874,8 @@ export const JournalLineScalarFieldEnum = {
   id: 'id',
   entryId: 'entryId',
   accountId: 'accountId',
-  debitUsd: 'debitUsd',
-  creditUsd: 'creditUsd',
+  debitMain: 'debitMain',
+  creditMain: 'creditMain',
   amount: 'amount',
   currency: 'currency',
   rate: 'rate',
@@ -984,7 +984,7 @@ export const ProductScalarFieldEnum = {
   sellPrice: 'sellPrice',
   retailPrice: 'retailPrice',
   costPriceBase: 'costPriceBase',
-  costPriceUsd: 'costPriceUsd',
+  costPriceMain: 'costPriceMain',
   taxRate: 'taxRate',
   bulkMarginPct: 'bulkMarginPct',
   retailMarginPct: 'retailMarginPct',
@@ -1052,7 +1052,7 @@ export const ProductCostChangeScalarFieldEnum = {
   productId: 'productId',
   costBase: 'costBase',
   usdRate: 'usdRate',
-  costUsd: 'costUsd',
+  costMain: 'costMain',
   source: 'source',
   userId: 'userId',
   createdAt: 'createdAt'
@@ -1260,7 +1260,7 @@ export const StockMovementScalarFieldEnum = {
   qtyDelta: 'qtyDelta',
   qtyAfter: 'qtyAfter',
   unitCost: 'unitCost',
-  unitCostUsd: 'unitCostUsd',
+  unitCostMain: 'unitCostMain',
   sourceType: 'sourceType',
   sourceId: 'sourceId',
   transferId: 'transferId',

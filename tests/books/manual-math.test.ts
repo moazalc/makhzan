@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entryTotals, lineUsd, type ManualLine } from "@/modules/books/manual-math";
+import { entryTotals, lineMain, type ManualLine } from "@/modules/books/manual-math";
 
 const line = (side: "DEBIT" | "CREDIT", amount: string, currency: "USD" | "LYD" | "AED" = "USD", rate = "1"): ManualLine => ({
   accountId: "a",
@@ -11,23 +11,23 @@ const line = (side: "DEBIT" | "CREDIT", amount: string, currency: "USD" | "LYD" 
 
 describe("manual entry math", () => {
   it("USD line ignores the rate", () => {
-    expect(lineUsd({ amount: "100", currency: "USD", rate: "7" }, "USD")?.toFixed(2)).toBe("100.00");
+    expect(lineMain({ amount: "100", currency: "USD", rate: "7" }, "USD")?.toFixed(2)).toBe("100.00");
   });
 
   it("LYD line divides by the rate to the cent", () => {
-    expect(lineUsd({ amount: "3000", currency: "LYD", rate: "6.5" }, "USD")?.toFixed(2)).toBe("461.54");
+    expect(lineMain({ amount: "3000", currency: "LYD", rate: "6.5" }, "USD")?.toFixed(2)).toBe("461.54");
   });
 
   it("is null for a missing or non-positive amount or rate", () => {
-    expect(lineUsd({ amount: "", currency: "USD", rate: "1" }, "USD")).toBeNull();
-    expect(lineUsd({ amount: "0", currency: "USD", rate: "1" }, "USD")).toBeNull();
-    expect(lineUsd({ amount: "10", currency: "LYD", rate: "" }, "USD")).toBeNull();
-    expect(lineUsd({ amount: "10", currency: "LYD", rate: "0" }, "USD")).toBeNull();
-    expect(lineUsd({ amount: "abc", currency: "USD", rate: "1" }, "USD")).toBeNull();
+    expect(lineMain({ amount: "", currency: "USD", rate: "1" }, "USD")).toBeNull();
+    expect(lineMain({ amount: "0", currency: "USD", rate: "1" }, "USD")).toBeNull();
+    expect(lineMain({ amount: "10", currency: "LYD", rate: "" }, "USD")).toBeNull();
+    expect(lineMain({ amount: "10", currency: "LYD", rate: "0" }, "USD")).toBeNull();
+    expect(lineMain({ amount: "abc", currency: "USD", rate: "1" }, "USD")).toBeNull();
   });
 
   it("is null when the line rounds to zero cents", () => {
-    expect(lineUsd({ amount: "0.01", currency: "LYD", rate: "6.5" }, "USD")).toBeNull();
+    expect(lineMain({ amount: "0.01", currency: "LYD", rate: "6.5" }, "USD")).toBeNull();
   });
 
   it("balanced allows a rounding cent", () => {

@@ -27,15 +27,15 @@ export type AggregateLandedCostAdjustment = {
 }
 
 export type LandedCostAdjustmentAvgAggregateOutputType = {
-  deltaUsd: runtime.Decimal | null
-  transitUsd: runtime.Decimal | null
-  remainderUsd: runtime.Decimal | null
+  deltaMain: runtime.Decimal | null
+  transitMain: runtime.Decimal | null
+  remainderMain: runtime.Decimal | null
 }
 
 export type LandedCostAdjustmentSumAggregateOutputType = {
-  deltaUsd: runtime.Decimal | null
-  transitUsd: runtime.Decimal | null
-  remainderUsd: runtime.Decimal | null
+  deltaMain: runtime.Decimal | null
+  transitMain: runtime.Decimal | null
+  remainderMain: runtime.Decimal | null
 }
 
 export type LandedCostAdjustmentMinAggregateOutputType = {
@@ -43,9 +43,9 @@ export type LandedCostAdjustmentMinAggregateOutputType = {
   invoiceId: string | null
   landedCostId: string | null
   kind: $Enums.LandedCostAdjustmentKind | null
-  deltaUsd: runtime.Decimal | null
-  transitUsd: runtime.Decimal | null
-  remainderUsd: runtime.Decimal | null
+  deltaMain: runtime.Decimal | null
+  transitMain: runtime.Decimal | null
+  remainderMain: runtime.Decimal | null
   date: Date | null
   userId: string | null
   createdAt: Date | null
@@ -56,9 +56,9 @@ export type LandedCostAdjustmentMaxAggregateOutputType = {
   invoiceId: string | null
   landedCostId: string | null
   kind: $Enums.LandedCostAdjustmentKind | null
-  deltaUsd: runtime.Decimal | null
-  transitUsd: runtime.Decimal | null
-  remainderUsd: runtime.Decimal | null
+  deltaMain: runtime.Decimal | null
+  transitMain: runtime.Decimal | null
+  remainderMain: runtime.Decimal | null
   date: Date | null
   userId: string | null
   createdAt: Date | null
@@ -69,9 +69,9 @@ export type LandedCostAdjustmentCountAggregateOutputType = {
   invoiceId: number
   landedCostId: number
   kind: number
-  deltaUsd: number
-  transitUsd: number
-  remainderUsd: number
+  deltaMain: number
+  transitMain: number
+  remainderMain: number
   date: number
   userId: number
   createdAt: number
@@ -80,15 +80,15 @@ export type LandedCostAdjustmentCountAggregateOutputType = {
 
 
 export type LandedCostAdjustmentAvgAggregateInputType = {
-  deltaUsd?: true
-  transitUsd?: true
-  remainderUsd?: true
+  deltaMain?: true
+  transitMain?: true
+  remainderMain?: true
 }
 
 export type LandedCostAdjustmentSumAggregateInputType = {
-  deltaUsd?: true
-  transitUsd?: true
-  remainderUsd?: true
+  deltaMain?: true
+  transitMain?: true
+  remainderMain?: true
 }
 
 export type LandedCostAdjustmentMinAggregateInputType = {
@@ -96,9 +96,9 @@ export type LandedCostAdjustmentMinAggregateInputType = {
   invoiceId?: true
   landedCostId?: true
   kind?: true
-  deltaUsd?: true
-  transitUsd?: true
-  remainderUsd?: true
+  deltaMain?: true
+  transitMain?: true
+  remainderMain?: true
   date?: true
   userId?: true
   createdAt?: true
@@ -109,9 +109,9 @@ export type LandedCostAdjustmentMaxAggregateInputType = {
   invoiceId?: true
   landedCostId?: true
   kind?: true
-  deltaUsd?: true
-  transitUsd?: true
-  remainderUsd?: true
+  deltaMain?: true
+  transitMain?: true
+  remainderMain?: true
   date?: true
   userId?: true
   createdAt?: true
@@ -122,9 +122,9 @@ export type LandedCostAdjustmentCountAggregateInputType = {
   invoiceId?: true
   landedCostId?: true
   kind?: true
-  deltaUsd?: true
-  transitUsd?: true
-  remainderUsd?: true
+  deltaMain?: true
+  transitMain?: true
+  remainderMain?: true
   date?: true
   userId?: true
   createdAt?: true
@@ -222,9 +222,9 @@ export type LandedCostAdjustmentGroupByOutputType = {
   invoiceId: string
   landedCostId: string | null
   kind: $Enums.LandedCostAdjustmentKind
-  deltaUsd: runtime.Decimal
-  transitUsd: runtime.Decimal
-  remainderUsd: runtime.Decimal
+  deltaMain: runtime.Decimal
+  transitMain: runtime.Decimal
+  remainderMain: runtime.Decimal
   date: Date
   userId: string | null
   createdAt: Date
@@ -258,9 +258,9 @@ export type LandedCostAdjustmentWhereInput = {
   invoiceId?: Prisma.StringFilter<"LandedCostAdjustment"> | string
   landedCostId?: Prisma.StringNullableFilter<"LandedCostAdjustment"> | string | null
   kind?: Prisma.EnumLandedCostAdjustmentKindFilter<"LandedCostAdjustment"> | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFilter<"LandedCostAdjustment"> | Date | string
   userId?: Prisma.StringNullableFilter<"LandedCostAdjustment"> | string | null
   createdAt?: Prisma.DateTimeFilter<"LandedCostAdjustment"> | Date | string
@@ -274,9 +274,9 @@ export type LandedCostAdjustmentOrderByWithRelationInput = {
   invoiceId?: Prisma.SortOrder
   landedCostId?: Prisma.SortOrderInput | Prisma.SortOrder
   kind?: Prisma.SortOrder
-  deltaUsd?: Prisma.SortOrder
-  transitUsd?: Prisma.SortOrder
-  remainderUsd?: Prisma.SortOrder
+  deltaMain?: Prisma.SortOrder
+  transitMain?: Prisma.SortOrder
+  remainderMain?: Prisma.SortOrder
   date?: Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -293,9 +293,9 @@ export type LandedCostAdjustmentWhereUniqueInput = Prisma.AtLeast<{
   invoiceId?: Prisma.StringFilter<"LandedCostAdjustment"> | string
   landedCostId?: Prisma.StringNullableFilter<"LandedCostAdjustment"> | string | null
   kind?: Prisma.EnumLandedCostAdjustmentKindFilter<"LandedCostAdjustment"> | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFilter<"LandedCostAdjustment"> | Date | string
   userId?: Prisma.StringNullableFilter<"LandedCostAdjustment"> | string | null
   createdAt?: Prisma.DateTimeFilter<"LandedCostAdjustment"> | Date | string
@@ -309,9 +309,9 @@ export type LandedCostAdjustmentOrderByWithAggregationInput = {
   invoiceId?: Prisma.SortOrder
   landedCostId?: Prisma.SortOrderInput | Prisma.SortOrder
   kind?: Prisma.SortOrder
-  deltaUsd?: Prisma.SortOrder
-  transitUsd?: Prisma.SortOrder
-  remainderUsd?: Prisma.SortOrder
+  deltaMain?: Prisma.SortOrder
+  transitMain?: Prisma.SortOrder
+  remainderMain?: Prisma.SortOrder
   date?: Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -330,9 +330,9 @@ export type LandedCostAdjustmentScalarWhereWithAggregatesInput = {
   invoiceId?: Prisma.StringWithAggregatesFilter<"LandedCostAdjustment"> | string
   landedCostId?: Prisma.StringNullableWithAggregatesFilter<"LandedCostAdjustment"> | string | null
   kind?: Prisma.EnumLandedCostAdjustmentKindWithAggregatesFilter<"LandedCostAdjustment"> | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalWithAggregatesFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeWithAggregatesFilter<"LandedCostAdjustment"> | Date | string
   userId?: Prisma.StringNullableWithAggregatesFilter<"LandedCostAdjustment"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"LandedCostAdjustment"> | Date | string
@@ -341,9 +341,9 @@ export type LandedCostAdjustmentScalarWhereWithAggregatesInput = {
 export type LandedCostAdjustmentCreateInput = {
   id?: string
   kind: $Enums.LandedCostAdjustmentKind
-  deltaUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain: runtime.Decimal | runtime.DecimalJsLike | number | string
   date: Date | string
   userId?: string | null
   createdAt?: Date | string
@@ -357,9 +357,9 @@ export type LandedCostAdjustmentUncheckedCreateInput = {
   invoiceId: string
   landedCostId?: string | null
   kind: $Enums.LandedCostAdjustmentKind
-  deltaUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain: runtime.Decimal | runtime.DecimalJsLike | number | string
   date: Date | string
   userId?: string | null
   createdAt?: Date | string
@@ -369,9 +369,9 @@ export type LandedCostAdjustmentUncheckedCreateInput = {
 export type LandedCostAdjustmentUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumLandedCostAdjustmentKindFieldUpdateOperationsInput | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -385,9 +385,9 @@ export type LandedCostAdjustmentUncheckedUpdateInput = {
   invoiceId?: Prisma.StringFieldUpdateOperationsInput | string
   landedCostId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumLandedCostAdjustmentKindFieldUpdateOperationsInput | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -399,9 +399,9 @@ export type LandedCostAdjustmentCreateManyInput = {
   invoiceId: string
   landedCostId?: string | null
   kind: $Enums.LandedCostAdjustmentKind
-  deltaUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain: runtime.Decimal | runtime.DecimalJsLike | number | string
   date: Date | string
   userId?: string | null
   createdAt?: Date | string
@@ -410,9 +410,9 @@ export type LandedCostAdjustmentCreateManyInput = {
 export type LandedCostAdjustmentUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumLandedCostAdjustmentKindFieldUpdateOperationsInput | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -423,9 +423,9 @@ export type LandedCostAdjustmentUncheckedUpdateManyInput = {
   invoiceId?: Prisma.StringFieldUpdateOperationsInput | string
   landedCostId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumLandedCostAdjustmentKindFieldUpdateOperationsInput | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -446,18 +446,18 @@ export type LandedCostAdjustmentCountOrderByAggregateInput = {
   invoiceId?: Prisma.SortOrder
   landedCostId?: Prisma.SortOrder
   kind?: Prisma.SortOrder
-  deltaUsd?: Prisma.SortOrder
-  transitUsd?: Prisma.SortOrder
-  remainderUsd?: Prisma.SortOrder
+  deltaMain?: Prisma.SortOrder
+  transitMain?: Prisma.SortOrder
+  remainderMain?: Prisma.SortOrder
   date?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
 export type LandedCostAdjustmentAvgOrderByAggregateInput = {
-  deltaUsd?: Prisma.SortOrder
-  transitUsd?: Prisma.SortOrder
-  remainderUsd?: Prisma.SortOrder
+  deltaMain?: Prisma.SortOrder
+  transitMain?: Prisma.SortOrder
+  remainderMain?: Prisma.SortOrder
 }
 
 export type LandedCostAdjustmentMaxOrderByAggregateInput = {
@@ -465,9 +465,9 @@ export type LandedCostAdjustmentMaxOrderByAggregateInput = {
   invoiceId?: Prisma.SortOrder
   landedCostId?: Prisma.SortOrder
   kind?: Prisma.SortOrder
-  deltaUsd?: Prisma.SortOrder
-  transitUsd?: Prisma.SortOrder
-  remainderUsd?: Prisma.SortOrder
+  deltaMain?: Prisma.SortOrder
+  transitMain?: Prisma.SortOrder
+  remainderMain?: Prisma.SortOrder
   date?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -478,18 +478,18 @@ export type LandedCostAdjustmentMinOrderByAggregateInput = {
   invoiceId?: Prisma.SortOrder
   landedCostId?: Prisma.SortOrder
   kind?: Prisma.SortOrder
-  deltaUsd?: Prisma.SortOrder
-  transitUsd?: Prisma.SortOrder
-  remainderUsd?: Prisma.SortOrder
+  deltaMain?: Prisma.SortOrder
+  transitMain?: Prisma.SortOrder
+  remainderMain?: Prisma.SortOrder
   date?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
 export type LandedCostAdjustmentSumOrderByAggregateInput = {
-  deltaUsd?: Prisma.SortOrder
-  transitUsd?: Prisma.SortOrder
-  remainderUsd?: Prisma.SortOrder
+  deltaMain?: Prisma.SortOrder
+  transitMain?: Prisma.SortOrder
+  remainderMain?: Prisma.SortOrder
 }
 
 export type LandedCostAdjustmentScalarRelationFilter = {
@@ -602,9 +602,9 @@ export type LandedCostAdjustmentUpdateOneRequiredWithoutLinesNestedInput = {
 export type LandedCostAdjustmentCreateWithoutInvoiceInput = {
   id?: string
   kind: $Enums.LandedCostAdjustmentKind
-  deltaUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain: runtime.Decimal | runtime.DecimalJsLike | number | string
   date: Date | string
   userId?: string | null
   createdAt?: Date | string
@@ -616,9 +616,9 @@ export type LandedCostAdjustmentUncheckedCreateWithoutInvoiceInput = {
   id?: string
   landedCostId?: string | null
   kind: $Enums.LandedCostAdjustmentKind
-  deltaUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain: runtime.Decimal | runtime.DecimalJsLike | number | string
   date: Date | string
   userId?: string | null
   createdAt?: Date | string
@@ -659,9 +659,9 @@ export type LandedCostAdjustmentScalarWhereInput = {
   invoiceId?: Prisma.StringFilter<"LandedCostAdjustment"> | string
   landedCostId?: Prisma.StringNullableFilter<"LandedCostAdjustment"> | string | null
   kind?: Prisma.EnumLandedCostAdjustmentKindFilter<"LandedCostAdjustment"> | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFilter<"LandedCostAdjustment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFilter<"LandedCostAdjustment"> | Date | string
   userId?: Prisma.StringNullableFilter<"LandedCostAdjustment"> | string | null
   createdAt?: Prisma.DateTimeFilter<"LandedCostAdjustment"> | Date | string
@@ -670,9 +670,9 @@ export type LandedCostAdjustmentScalarWhereInput = {
 export type LandedCostAdjustmentCreateWithoutLandedCostInput = {
   id?: string
   kind: $Enums.LandedCostAdjustmentKind
-  deltaUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain: runtime.Decimal | runtime.DecimalJsLike | number | string
   date: Date | string
   userId?: string | null
   createdAt?: Date | string
@@ -684,9 +684,9 @@ export type LandedCostAdjustmentUncheckedCreateWithoutLandedCostInput = {
   id?: string
   invoiceId: string
   kind: $Enums.LandedCostAdjustmentKind
-  deltaUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain: runtime.Decimal | runtime.DecimalJsLike | number | string
   date: Date | string
   userId?: string | null
   createdAt?: Date | string
@@ -722,9 +722,9 @@ export type LandedCostAdjustmentUpdateManyWithWhereWithoutLandedCostInput = {
 export type LandedCostAdjustmentCreateWithoutLinesInput = {
   id?: string
   kind: $Enums.LandedCostAdjustmentKind
-  deltaUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain: runtime.Decimal | runtime.DecimalJsLike | number | string
   date: Date | string
   userId?: string | null
   createdAt?: Date | string
@@ -737,9 +737,9 @@ export type LandedCostAdjustmentUncheckedCreateWithoutLinesInput = {
   invoiceId: string
   landedCostId?: string | null
   kind: $Enums.LandedCostAdjustmentKind
-  deltaUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain: runtime.Decimal | runtime.DecimalJsLike | number | string
   date: Date | string
   userId?: string | null
   createdAt?: Date | string
@@ -764,9 +764,9 @@ export type LandedCostAdjustmentUpdateToOneWithWhereWithoutLinesInput = {
 export type LandedCostAdjustmentUpdateWithoutLinesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumLandedCostAdjustmentKindFieldUpdateOperationsInput | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -779,9 +779,9 @@ export type LandedCostAdjustmentUncheckedUpdateWithoutLinesInput = {
   invoiceId?: Prisma.StringFieldUpdateOperationsInput | string
   landedCostId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumLandedCostAdjustmentKindFieldUpdateOperationsInput | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -791,9 +791,9 @@ export type LandedCostAdjustmentCreateManyInvoiceInput = {
   id?: string
   landedCostId?: string | null
   kind: $Enums.LandedCostAdjustmentKind
-  deltaUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain: runtime.Decimal | runtime.DecimalJsLike | number | string
   date: Date | string
   userId?: string | null
   createdAt?: Date | string
@@ -802,9 +802,9 @@ export type LandedCostAdjustmentCreateManyInvoiceInput = {
 export type LandedCostAdjustmentUpdateWithoutInvoiceInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumLandedCostAdjustmentKindFieldUpdateOperationsInput | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -816,9 +816,9 @@ export type LandedCostAdjustmentUncheckedUpdateWithoutInvoiceInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   landedCostId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumLandedCostAdjustmentKindFieldUpdateOperationsInput | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -829,9 +829,9 @@ export type LandedCostAdjustmentUncheckedUpdateManyWithoutInvoiceInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   landedCostId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumLandedCostAdjustmentKindFieldUpdateOperationsInput | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -841,9 +841,9 @@ export type LandedCostAdjustmentCreateManyLandedCostInput = {
   id?: string
   invoiceId: string
   kind: $Enums.LandedCostAdjustmentKind
-  deltaUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd: runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain: runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain: runtime.Decimal | runtime.DecimalJsLike | number | string
   date: Date | string
   userId?: string | null
   createdAt?: Date | string
@@ -852,9 +852,9 @@ export type LandedCostAdjustmentCreateManyLandedCostInput = {
 export type LandedCostAdjustmentUpdateWithoutLandedCostInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumLandedCostAdjustmentKindFieldUpdateOperationsInput | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -866,9 +866,9 @@ export type LandedCostAdjustmentUncheckedUpdateWithoutLandedCostInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   invoiceId?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumLandedCostAdjustmentKindFieldUpdateOperationsInput | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -879,9 +879,9 @@ export type LandedCostAdjustmentUncheckedUpdateManyWithoutLandedCostInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   invoiceId?: Prisma.StringFieldUpdateOperationsInput | string
   kind?: Prisma.EnumLandedCostAdjustmentKindFieldUpdateOperationsInput | $Enums.LandedCostAdjustmentKind
-  deltaUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  transitUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  remainderUsd?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  deltaMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  transitMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  remainderMain?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -923,9 +923,9 @@ export type LandedCostAdjustmentSelect<ExtArgs extends runtime.Types.Extensions.
   invoiceId?: boolean
   landedCostId?: boolean
   kind?: boolean
-  deltaUsd?: boolean
-  transitUsd?: boolean
-  remainderUsd?: boolean
+  deltaMain?: boolean
+  transitMain?: boolean
+  remainderMain?: boolean
   date?: boolean
   userId?: boolean
   createdAt?: boolean
@@ -940,9 +940,9 @@ export type LandedCostAdjustmentSelectCreateManyAndReturn<ExtArgs extends runtim
   invoiceId?: boolean
   landedCostId?: boolean
   kind?: boolean
-  deltaUsd?: boolean
-  transitUsd?: boolean
-  remainderUsd?: boolean
+  deltaMain?: boolean
+  transitMain?: boolean
+  remainderMain?: boolean
   date?: boolean
   userId?: boolean
   createdAt?: boolean
@@ -955,9 +955,9 @@ export type LandedCostAdjustmentSelectUpdateManyAndReturn<ExtArgs extends runtim
   invoiceId?: boolean
   landedCostId?: boolean
   kind?: boolean
-  deltaUsd?: boolean
-  transitUsd?: boolean
-  remainderUsd?: boolean
+  deltaMain?: boolean
+  transitMain?: boolean
+  remainderMain?: boolean
   date?: boolean
   userId?: boolean
   createdAt?: boolean
@@ -970,15 +970,15 @@ export type LandedCostAdjustmentSelectScalar = {
   invoiceId?: boolean
   landedCostId?: boolean
   kind?: boolean
-  deltaUsd?: boolean
-  transitUsd?: boolean
-  remainderUsd?: boolean
+  deltaMain?: boolean
+  transitMain?: boolean
+  remainderMain?: boolean
   date?: boolean
   userId?: boolean
   createdAt?: boolean
 }
 
-export type LandedCostAdjustmentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "invoiceId" | "landedCostId" | "kind" | "deltaUsd" | "transitUsd" | "remainderUsd" | "date" | "userId" | "createdAt", ExtArgs["result"]["landedCostAdjustment"]>
+export type LandedCostAdjustmentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "invoiceId" | "landedCostId" | "kind" | "deltaMain" | "transitMain" | "remainderMain" | "date" | "userId" | "createdAt", ExtArgs["result"]["landedCostAdjustment"]>
 export type LandedCostAdjustmentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   invoice?: boolean | Prisma.InvoiceDefaultArgs<ExtArgs>
   landedCost?: boolean | Prisma.LandedCostAdjustment$landedCostArgs<ExtArgs>
@@ -1006,9 +1006,9 @@ export type $LandedCostAdjustmentPayload<ExtArgs extends runtime.Types.Extension
     invoiceId: string
     landedCostId: string | null
     kind: $Enums.LandedCostAdjustmentKind
-    deltaUsd: runtime.Decimal
-    transitUsd: runtime.Decimal
-    remainderUsd: runtime.Decimal
+    deltaMain: runtime.Decimal
+    transitMain: runtime.Decimal
+    remainderMain: runtime.Decimal
     date: Date
     userId: string | null
     createdAt: Date
@@ -1442,9 +1442,9 @@ export interface LandedCostAdjustmentFieldRefs {
   readonly invoiceId: Prisma.FieldRef<"LandedCostAdjustment", 'String'>
   readonly landedCostId: Prisma.FieldRef<"LandedCostAdjustment", 'String'>
   readonly kind: Prisma.FieldRef<"LandedCostAdjustment", 'LandedCostAdjustmentKind'>
-  readonly deltaUsd: Prisma.FieldRef<"LandedCostAdjustment", 'Decimal'>
-  readonly transitUsd: Prisma.FieldRef<"LandedCostAdjustment", 'Decimal'>
-  readonly remainderUsd: Prisma.FieldRef<"LandedCostAdjustment", 'Decimal'>
+  readonly deltaMain: Prisma.FieldRef<"LandedCostAdjustment", 'Decimal'>
+  readonly transitMain: Prisma.FieldRef<"LandedCostAdjustment", 'Decimal'>
+  readonly remainderMain: Prisma.FieldRef<"LandedCostAdjustment", 'Decimal'>
   readonly date: Prisma.FieldRef<"LandedCostAdjustment", 'DateTime'>
   readonly userId: Prisma.FieldRef<"LandedCostAdjustment", 'String'>
   readonly createdAt: Prisma.FieldRef<"LandedCostAdjustment", 'DateTime'>

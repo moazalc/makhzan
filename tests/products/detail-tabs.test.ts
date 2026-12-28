@@ -56,7 +56,7 @@ async function makeInvoice(opts: {
       total: dec(opts.total ?? "0"),
       totalBase: dec(opts.totalBase ?? opts.total ?? "0"),
       subtotalBase: dec(opts.subtotalBase ?? "0"),
-      subtotalUsd: dec(opts.subtotalBase ?? "0").dividedBy(5),
+      subtotalMain: dec(opts.subtotalBase ?? "0").dividedBy(5),
       date: opts.date ?? new Date(),
       lines: {
         create: opts.lines.map((l) => {
@@ -299,7 +299,7 @@ describe("product detail — Invoices tab landed costs", () => {
             currency: "LYD",
             amountBase: dec(total),
             usdRate: dec(5),
-            amountUsd: dec(total).dividedBy(5),
+            amountMain: dec(total).dividedBy(5),
           },
         },
       },

@@ -11,7 +11,7 @@ import { JOURNAL_CHECKS } from "@/lib/reconcile/journal";
 import { runChecks } from "@/lib/reconcile/run";
 import { createExpense, createExpenseCategory } from "@/modules/banking/service";
 import { postManualTransaction } from "@/modules/banking/manual";
-import { netUsd, openFailures } from "../ledger/live/helpers";
+import { netMain, openFailures } from "../ledger/live/helpers";
 
 // A client with history from before book worth, moved onto the main currency.
 
@@ -21,8 +21,8 @@ async function forgetWorth() {
   await prisma.bankAccount.updateMany({ data: { bookWorthMain: null } });
 }
 
-async function rate(perUsd: string) {
-  await prisma.exchangeRate.create({ data: { currency: "USD", rateToBase: perUsd, effectiveFrom: new Date() } });
+async function rate(perMain: string) {
+  await prisma.exchangeRate.create({ data: { currency: "USD", rateToBase: perMain, effectiveFrom: new Date() } });
 }
 
 const failing = async () =>
@@ -43,7 +43,7 @@ describe("moving a client to the main currency", () => {
     await forgetWorth();
     await rate("8");
     const entries = await prisma.journalEntry.count();
-    const booked = Number(await netUsd("realisedFx"));
+    const booked = Number(await netMain("realisedFx"));
 
     const dry = await moveToMainCurrency(prisma, { apply: false });
     expect(dry.applied).toBe(false);
@@ -59,7 +59,7 @@ describe("moving a client to the main currency", () => {
     const lyd = await lydAccount();
     expect(lyd.bookWorthMain!.toFixed(2)).toBe(lyd.balance.div(8).toFixed(2));
     // A loss sits on the debit side.
-    expect(Number(await netUsd("realisedFx"))).toBeCloseTo(booked - Number(real.exchangeDifference), 2);
+    expect(Number(await netMain("realisedFx"))).toBeCloseTo(booked - Number(real.exchangeDifference), 2);
     expect(await failing()).toEqual([]);
 
     const after = await prisma.journalEntry.count();
@@ -87,14 +87,14 @@ describe("moving a client to the main currency", () => {
     const category = await createExpenseCategory({ name: "إيجار" });
     const x = await createExpense({ categoryId: category.id, accountId: (await lydAccount()).id, amount: "700" });
     const first = await prisma.exchangeRate.findFirstOrThrow({ where: { currency: "USD" }, orderBy: { effectiveFrom: "asc" } });
-    await prisma.$executeRaw`UPDATE "Expense" SET "usdRate" = NULL, "amountUsd" = NULL, "date" = '1999-01-01', "createdAt" = '1999-01-01' WHERE "id" = ${x.id}`;
+    await prisma.$executeRaw`UPDATE "Expense" SET "usdRate" = NULL, "amountMain" = NULL, "date" = '1999-01-01', "createdAt" = '1999-01-01' WHERE "id" = ${x.id}`;
 
     const report = await moveToMainCurrency(prisma, { apply: true });
     expect(report.applied).toBe(true);
     expect(report.filled).toContainEqual({ table: "Expense", ids: [x.id] });
     const filled = await prisma.expense.findUniqueOrThrow({ where: { id: x.id } });
     expect(filled.usdRate!.toString()).toBe(first.rateToBase.toString());
-    expect(filled.amountUsd!.toFixed(2)).toBe(x.amountBase.div(first.rateToBase).toFixed(2));
+    expect(filled.amountMain!.toFixed(2)).toBe(x.amountBase.div(first.rateToBase).toFixed(2));
   });
 
   it("lists parts still priced in dinars and converts none", async () => {

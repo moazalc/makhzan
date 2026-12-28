@@ -8,7 +8,7 @@ import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { OrderBuilder } from "@/modules/invoices/components/order-builder";
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
-import { getMainCurrency, perUsdRates } from "@/lib/fx";
+import { getMainCurrency, perMainRates } from "@/lib/fx";
 
 export default async function NewOrderPage({
   searchParams,
@@ -48,7 +48,7 @@ export default async function NewOrderPage({
         pageSize={SELLABLE_PAGE_SIZE}
         locale={locale}
         mainCurrency={mainCurrency}
-        perMain={await perUsdRates()}
+        perMain={await perMainRates()}
         initialCustomerId={typeof party === "string" ? party : undefined}
         initialQuery={initialQuery}
       />

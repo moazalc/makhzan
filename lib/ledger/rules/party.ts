@@ -1,5 +1,5 @@
 import { Prisma, type CreditDirection, type Currency } from "@/lib/generated/prisma/client";
-import { clearedUsd, credit, debit } from "./lines";
+import { clearedMain, credit, debit } from "./lines";
 import { RuleError, type RuleLine } from "./types";
 
 /** One CreditEntry row. */
@@ -44,9 +44,9 @@ export function partyLines(
   let before = new Prisma.Decimal(0);
   const lines = moves.flatMap((m) => {
     const share = side === "debit" ? debitDelta(m) : debitDelta(m).negated();
-    const shareUsd = clearedUsd(usd, total, before, share);
+    const shareMain = clearedMain(usd, total, before, share);
     before = before.plus(share);
-    return partyLine(m, shareUsd, currency, rate);
+    return partyLine(m, shareMain, currency, rate);
   });
   if (!before.equals(total)) {
     throw new RuleError("INVALID_FACTS", `party balances moved ${before}, expected ${total}`);

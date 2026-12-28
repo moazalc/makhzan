@@ -391,7 +391,7 @@ export function ProductForm({
             perMain={perMain[currency] ?? null}
             errors={err}
             initial={{
-              costPriceUsd: initial?.costPriceUsd ?? "",
+              costPriceMain: initial?.costPriceMain ?? "",
               sellPrice: initial?.sellPrice ?? "",
               retailPrice: initial?.retailPrice ?? "",
               bulkMarginPct: initial?.bulkMarginPct ?? "",

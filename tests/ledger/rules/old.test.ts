@@ -9,7 +9,7 @@ const date = new Date("2026-03-05T10:00:00Z");
 describe("old rows", () => {
   const salary = {
     cashTxnId: "t1", date, bankAccountId: "b1", currency: "LYD" as const,
-    amountDelta: D(-700), exchangeRate: D(1), usdRate: D(7), amountDeltaUsd: D(-100),
+    amountDelta: D(-700), exchangeRate: D(1), usdRate: D(7), amountDeltaMain: D(-100),
   };
 
   it("an old salary cash row is a salary expense", () => {
@@ -22,7 +22,7 @@ describe("old rows", () => {
   });
 
   it("an old salary cash row with no USD figure is refused", () => {
-    expect(() => oldSalaryCash({ ...salary, amountDeltaUsd: null })).toThrow(expect.objectContaining({ code: "MISSING_USD" }));
+    expect(() => oldSalaryCash({ ...salary, amountDeltaMain: null })).toThrow(expect.objectContaining({ code: "MISSING_USD" }));
   });
 
   const credit = {

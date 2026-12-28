@@ -55,7 +55,7 @@ export default async function TransferDetailPage({
     : undefined;
 
   const worth = (type: "TRANSFER_OUT" | "TRANSFER_IN") =>
-    transfer.transactions.find((l) => l.type === type)?.amountDeltaUsd?.abs() ?? null;
+    transfer.transactions.find((l) => l.type === type)?.amountDeltaMain?.abs() ?? null;
 
   return (
     <Page>

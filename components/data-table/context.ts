@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { getCalendar } from "@/lib/calendar/calendar";
-import { getMainCurrency, perUsdRates } from "@/lib/fx";
+import { getMainCurrency, perMainRates } from "@/lib/fx";
 import { getLocale } from "@/lib/i18n/locale";
 import type { CellContext } from "./types";
 
@@ -11,7 +11,7 @@ export const getCellContext = cache(async (): Promise<CellContext> => {
     getLocale(),
     getCalendar(),
     getMainCurrency(),
-    perUsdRates(),
+    perMainRates(),
   ]);
   return { locale, calendar, mainCurrency, perMain };
 });

@@ -19,7 +19,7 @@ const allocation = (over: Partial<SettlementAllocation> = {}): SettlementAllocat
   id: "alloc1",
   amount: "3000.00",
   amountBase: "16500.00",
-  amountUsd: "3000.00",
+  amountMain: "3000.00",
   exchangeRate: "5.500000",
   createdAt: new Date("2026-04-02T09:00:00Z"),
   cashTxn: {
@@ -37,7 +37,7 @@ const creditNote = (over: Partial<SettlementCreditNote> = {}): SettlementCreditN
   number: "CN-2026-0007",
   status: "VALIDATED",
   total: "450.00",
-  totalUsd: "450.00",
+  totalMain: "450.00",
   refundedAmount: "0",
   creditOpened: "450.00",
   date: new Date("2026-03-18T00:00:00Z"),
@@ -50,7 +50,7 @@ const refund = (over: Partial<SettlementRefund> = {}): SettlementRefund => ({
   externalRef: null,
   valueDate: new Date("2026-04-20T00:00:00Z"),
   amountDelta: "-450.00",
-  amountDeltaUsd: "-430.00",
+  amountDeltaMain: "-430.00",
   account,
   ...over,
 });
@@ -64,7 +64,7 @@ describe("settlementRows — what was really handed over", () => {
     const [row] = rowsOf({ direction: "SALE", allocations: [allocation()] });
     expect(row).toMatchObject({
       amount: "3000.00",
-      amountUsd: "3000.00",
+      amountMain: "3000.00",
       cashLeg: { amount: "16500.00", currency: "LYD", rate: "5.500000" },
     });
   });
@@ -132,7 +132,7 @@ describe("settlementRows — sign and tone", () => {
 
     const [into] = rowsOf({
       direction: "PURCHASE",
-      refunds: [refund({ amountDelta: "450.00", amountDeltaUsd: "430.00" })],
+      refunds: [refund({ amountDelta: "450.00", amountDeltaMain: "430.00" })],
     });
     expect(into).toMatchObject({ sign: "+", tone: "success", amount: "450.00" });
   });
@@ -140,7 +140,7 @@ describe("settlementRows — sign and tone", () => {
   it("strips the ledger's sign from the displayed figure", () => {
     const [row] = rowsOf({ direction: "SALE", refunds: [refund()] });
     expect(row.amount).toBe("450.00");
-    expect(row.amountUsd).toBe("430.00");
+    expect(row.amountMain).toBe("430.00");
   });
 });
 

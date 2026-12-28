@@ -3,7 +3,7 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma, resetDb } from "../../helpers/db";
 import { expectBalanced } from "../../helpers/ledger";
 import {
-  adjustLandedCost, enterLandedCost, landedCostPayment, landedShareUsd, receiveGoods, splitPurchaseSubtotal,
+  adjustLandedCost, enterLandedCost, landedCostPayment, landedShareMain, receiveGoods, splitPurchaseSubtotal,
   validateVendorInvoice, TRANSIT_ROUNDING_LIMIT_USD,
   type LandedCostPaymentFacts, type VendorInvoiceFacts,
 } from "@/lib/ledger/rules/purchases";
@@ -34,17 +34,17 @@ const refusal = (fn: () => unknown, code: string) => {
 const mixed = [{ productId: "p1", lineSubtotal: D(900) }, { productId: null, lineSubtotal: D(100) }];
 const inv = (o: Partial<VendorInvoiceFacts> = {}): VendorInvoiceFacts => ({
   invoiceId: "i1", date, vendorId: "v1", currency: "USD", exchangeRate: D(1), usdRate: null,
-  total: D(1000), subtotalUsd: D(1000), taxTotalUsd: D(0), totalUsd: D(1000), lines: mixed, ...o,
+  total: D(1000), subtotalMain: D(1000), taxTotalMain: D(0), totalMain: D(1000), lines: mixed, ...o,
 });
 
 describe("vendor invoice", () => {
   it("splitPurchaseSubtotal shares by line subtotal", () => {
     const s = splitPurchaseSubtotal(D(1000), mixed);
-    expect(s.goodsUsd.toFixed(2)).toBe("900.00");
-    expect(s.otherUsd.toFixed(2)).toBe("100.00");
+    expect(s.goodsMain.toFixed(2)).toBe("900.00");
+    expect(s.otherMain.toFixed(2)).toBe("100.00");
     const z = splitPurchaseSubtotal(D(1000), mixed.map((l) => ({ ...l, lineSubtotal: D(0) })));
-    expect(z.goodsUsd.toFixed(2)).toBe("1000.00");
-    expect(z.otherUsd.toFixed(2)).toBe("0.00");
+    expect(z.goodsMain.toFixed(2)).toBe("1000.00");
+    expect(z.otherMain.toFixed(2)).toBe("0.00");
   });
 
   it("a vendor invoice puts goods in transit", () => {
@@ -60,7 +60,7 @@ describe("vendor invoice", () => {
   });
 
   it("tax goes to the tax account", () => {
-    const e = validateVendorInvoice(inv({ total: D(1100), subtotalUsd: D(1000), taxTotalUsd: D(100), totalUsd: D(1100) }));
+    const e = validateVendorInvoice(inv({ total: D(1100), subtotalMain: D(1000), taxTotalMain: D(100), totalMain: D(1100) }));
     expectBalanced(e);
     expect(one(e, "tax", "debit").usd.toFixed(2)).toBe("100.00");
     expect(one(e, "payables", "credit").usd.toFixed(2)).toBe("1100.00");
@@ -68,7 +68,7 @@ describe("vendor invoice", () => {
 
   it("a vendor invoice in dinars carries its rate", () => {
     const e = validateVendorInvoice(inv({
-      currency: "LYD", usdRate: D(7), total: D(7000), totalUsd: D(1000),
+      currency: "LYD", usdRate: D(7), total: D(7000), totalMain: D(1000),
       lines: [{ productId: "p1", lineSubtotal: D(7000) }],
     }));
     expectBalanced(e);
@@ -80,16 +80,16 @@ describe("vendor invoice", () => {
   });
 
   it("a vendor invoice with no USD total is refused", () => {
-    refusal(() => validateVendorInvoice(inv({ totalUsd: null })), "MISSING_USD");
+    refusal(() => validateVendorInvoice(inv({ totalMain: null })), "MISSING_USD");
   });
 
   it("a vendor invoice whose total is not subtotal plus tax is refused", () => {
-    refusal(() => validateVendorInvoice(inv({ totalUsd: D("1000.40") })), "INVALID_FACTS");
+    refusal(() => validateVendorInvoice(inv({ totalMain: D("1000.40") })), "INVALID_FACTS");
   });
 });
 
 describe("receipt", () => {
-  const rl = (productId: string, q: number, c: string | null) => ({ productId, quantity: D(q), unitCostUsd: c === null ? null : D(c) });
+  const rl = (productId: string, q: number, c: string | null) => ({ productId, quantity: D(q), unitCostMain: c === null ? null : D(c) });
 
   it("a receipt moves goods from transit to stock", () => {
     const e = receiveGoods({ receiptId: "r1", date, lines: [rl("p1", 10, "99.999999"), rl("p2", 1, "5")] });
@@ -101,7 +101,7 @@ describe("receipt", () => {
   });
 
   it("the final receipt sends cents to rounding", () => {
-    const e = receiveGoods({ receiptId: "r1", date, lines: [rl("p1", 10, "100")], transitLeftUsd: D("1000.03") });
+    const e = receiveGoods({ receiptId: "r1", date, lines: [rl("p1", 10, "100")], transitLeftMain: D("1000.03") });
     expectBalanced(e);
     expect(one(e, "goodsInTransit", "credit").usd.toFixed(2)).toBe("1000.03");
     expect(one(e, "stock", "debit").usd.toFixed(2)).toBe("1000.00");
@@ -111,20 +111,20 @@ describe("receipt", () => {
   it("a leftover of exactly the limit is still rounding", () => {
     const e = receiveGoods({
       receiptId: "r1", date, lines: [rl("p1", 10, "100")],
-      transitLeftUsd: D(1000).plus(TRANSIT_ROUNDING_LIMIT_USD),
+      transitLeftMain: D(1000).plus(TRANSIT_ROUNDING_LIMIT_USD),
     });
     expectBalanced(e);
     expect(one(e, "rounding", "debit").usd.toFixed(2)).toBe("1.00");
   });
 
   it("transit short of the stock value credits the difference", () => {
-    const e = receiveGoods({ receiptId: "r1", date, lines: [rl("p1", 10, "100")], transitLeftUsd: D("999.98") });
+    const e = receiveGoods({ receiptId: "r1", date, lines: [rl("p1", 10, "100")], transitLeftMain: D("999.98") });
     expectBalanced(e);
     expect(one(e, "rounding", "credit").usd.toFixed(2)).toBe("0.02");
   });
 
   it("a large leftover goes to stock differences", () => {
-    const e = receiveGoods({ receiptId: "r1", date, lines: [rl("p1", 10, "100")], transitLeftUsd: D(1500) });
+    const e = receiveGoods({ receiptId: "r1", date, lines: [rl("p1", 10, "100")], transitLeftMain: D(1500) });
     expectBalanced(e);
     expect(one(e, "stockDifferences", "debit").usd.toFixed(2)).toBe("500.00");
     expect(find(e, "rounding", "debit")).toHaveLength(0);
@@ -136,7 +136,7 @@ describe("receipt", () => {
   });
 
   it("the final receipt handles transit below the receipt value", () => {
-    const e = receiveGoods({ receiptId: "r1", date, lines: [rl("p1", 10, "100")], transitLeftUsd: D("999.50") });
+    const e = receiveGoods({ receiptId: "r1", date, lines: [rl("p1", 10, "100")], transitLeftMain: D("999.50") });
     expectBalanced(e);
     expect(one(e, "stock", "debit").usd.toFixed(2)).toBe("1000.00");
     expect(one(e, "goodsInTransit", "credit").usd.toFixed(2)).toBe("999.50");
@@ -145,8 +145,8 @@ describe("receipt", () => {
 });
 
 const lcLines = [
-  { amount: D(300), currency: "USD" as const, exchangeRate: D(1), usdRate: null, amountUsd: D(300) },
-  { amount: D(2100), currency: "LYD" as const, exchangeRate: D(1), usdRate: D(7), amountUsd: D(300) },
+  { amount: D(300), currency: "USD" as const, exchangeRate: D(1), usdRate: null, amountMain: D(300) },
+  { amount: D(2100), currency: "LYD" as const, exchangeRate: D(1), usdRate: D(7), amountMain: D(300) },
 ];
 
 describe("landed costs", () => {
@@ -163,18 +163,18 @@ describe("landed costs", () => {
   });
 
   it("a landed cost line with no USD figure is refused", () => {
-    refusal(() => enterLandedCost({ landedCostId: "l1", date, lines: [{ ...lcLines[0], amountUsd: null }] }), "MISSING_USD");
+    refusal(() => enterLandedCost({ landedCostId: "l1", date, lines: [{ ...lcLines[0], amountMain: null }] }), "MISSING_USD");
   });
 
-  it("landedShareUsd adds up across instalments", () => {
+  it("landedShareMain adds up across instalments", () => {
     const share = (paidBefore: number) =>
-      landedShareUsd({ lineAmount: D(3), lineAmountUsd: D(100), paidBefore: D(paidBefore), paying: D(1) }).toFixed(2);
+      landedShareMain({ lineAmount: D(3), lineAmountMain: D(100), paidBefore: D(paidBefore), paying: D(1) }).toFixed(2);
     expect([share(0), share(1), share(2)]).toEqual(["33.33", "33.34", "33.33"]);
   });
 
-  it("landedShareUsd is 0 once the line is paid and caps an overshoot", () => {
+  it("landedShareMain is 0 once the line is paid and caps an overshoot", () => {
     const share = (paidBefore: number, paying: number) =>
-      landedShareUsd({ lineAmount: D(3), lineAmountUsd: D(100), paidBefore: D(paidBefore), paying: D(paying) }).toFixed(2);
+      landedShareMain({ lineAmount: D(3), lineAmountMain: D(100), paidBefore: D(paidBefore), paying: D(paying) }).toFixed(2);
     expect(share(3, 1)).toBe("0.00");
     expect(share(4, 1)).toBe("0.00");
     expect(share(2, 5)).toBe("33.33");
@@ -182,7 +182,7 @@ describe("landed costs", () => {
 
   const pay = (o: Partial<LandedCostPaymentFacts> = {}): LandedCostPaymentFacts => ({
     paymentId: "lp1", date, lineAmount: D(2100), lineCurrency: "LYD", lineExchangeRate: D(1), lineUsdRate: D(7),
-    bookedUsd: D("300.00"), amountUsd: D("291.67"),
+    bookedMain: D("300.00"), amountMain: D("291.67"),
     paidFrom: { method: "CASH", bankAccountId: "b1", currency: "LYD", amount: D(2100), exchangeRate: D(1), usdRate: D("7.2") },
     ...o,
   });
@@ -205,7 +205,7 @@ describe("landed costs", () => {
 
   it("a part payment clears exactly the stored slice in the line currency", () => {
     const e = landedCostPayment(pay({
-      lineAmount: D(1000), bookedUsd: D("142.86"), amountUsd: D("142.86"),
+      lineAmount: D(1000), bookedMain: D("142.86"), amountMain: D("142.86"),
       paidFrom: { method: "CASH", bankAccountId: "b1", currency: "LYD", amount: D(1000), exchangeRate: D(1), usdRate: D(7) },
     }));
     expectBalanced(e);
@@ -217,7 +217,7 @@ describe("landed costs", () => {
   });
 
   it("paying dearer than booked is a realised FX loss", () => {
-    const e = landedCostPayment(pay({ amountUsd: D("310.00") }));
+    const e = landedCostPayment(pay({ amountMain: D("310.00") }));
     expectBalanced(e);
     expect(one(e, "realisedFx", "debit").usd.toFixed(2)).toBe("10.00");
   });
@@ -225,7 +225,7 @@ describe("landed costs", () => {
   it("a landed cost fronted by the vendor moves to payables", () => {
     const e = landedCostPayment(pay({
       lineAmount: D(300), lineCurrency: "USD", lineExchangeRate: D(1), lineUsdRate: null,
-      bookedUsd: D(300), amountUsd: D(300),
+      bookedMain: D(300), amountMain: D(300),
       paidFrom: { method: "VENDOR", vendorId: "v1", currency: "USD", amount: D(300), exchangeRate: D(1), usdRate: null },
     }));
     expectBalanced(e);
@@ -237,7 +237,7 @@ describe("landed costs", () => {
   });
 
   it("a landed cost payment with no USD figure is refused", () => {
-    refusal(() => landedCostPayment(pay({ amountUsd: null })), "MISSING_USD");
+    refusal(() => landedCostPayment(pay({ amountMain: null })), "MISSING_USD");
   });
 
   it("edit a landed cost: reverse then repost", async () => {
@@ -247,7 +247,7 @@ describe("landed costs", () => {
 
     const edited = enterLandedCost({
       landedCostId: "lc-edit", date,
-      lines: [{ amount: D(450), currency: "USD", exchangeRate: D(1), usdRate: null, amountUsd: D(450) }],
+      lines: [{ amount: D(450), currency: "USD", exchangeRate: D(1), usdRate: null, amountMain: D(450) }],
     });
     expectBalanced(edited);
     const p2 = await prisma.$transaction(async (tx) => {
@@ -261,15 +261,15 @@ describe("landed costs", () => {
     const lines = await prisma.journalLine.findMany({
       where: { account: { code: "1310" }, entry: { status: "POSTED" } },
     });
-    const net = lines.reduce((s, l) => s.plus(l.debitUsd).minus(l.creditUsd), new Prisma.Decimal(0));
+    const net = lines.reduce((s, l) => s.plus(l.debitMain).minus(l.creditMain), new Prisma.Decimal(0));
     expect(net.toFixed(2)).toBe("450.00");
   });
 
   it("adjustLandedCost books stock, cogs, remainder against transit and balances", () => {
     const facts = (sign: 1 | -1, remainder: string, fullyReceived = true) => {
       const r = D(remainder);
-      const lines = [{ productId: "p1", stockUsd: D(20).times(sign), cogsUsd: D(30).times(sign) }];
-      return { adjustmentId: "a1", date, lines, remainderUsd: r, fullyReceived, transitUsd: fullyReceived ? D(50).times(sign).plus(r) : D(50).times(sign) };
+      const lines = [{ productId: "p1", stockMain: D(20).times(sign), cogsMain: D(30).times(sign) }];
+      return { adjustmentId: "a1", date, lines, remainderMain: r, fullyReceived, transitMain: fullyReceived ? D(50).times(sign).plus(r) : D(50).times(sign) };
     };
     const pos = adjustLandedCost(facts(1, "0.50"));
     expectBalanced(pos);

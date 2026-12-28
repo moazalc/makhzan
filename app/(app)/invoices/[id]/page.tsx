@@ -191,23 +191,23 @@ export default async function InvoiceDetailPage({
   // The header figures, picked per view. In the main currency these are the
   // STORED values — paid and credited especially: a payment carries the rate of
   // the day it was made, and restating it would erase the exchange gain or loss.
-  const creditedUsd = validCredits.reduce((s, c) => s + Number(c.totalUsd ?? 0), 0);
-  const creditRefundedUsd = validCredits.reduce(
-    (s, c) => s + Number(c.refundedAmountUsd ?? 0),
+  const creditedMain = validCredits.reduce((s, c) => s + Number(c.totalMain ?? 0), 0);
+  const creditRefundedMain = validCredits.reduce(
+    (s, c) => s + Number(c.refundedAmountMain ?? 0),
     0,
   );
   const headline = view.showMain
     ? {
-        subtotal: invoice.subtotalUsd ?? 0,
-        tax: invoice.taxTotalUsd ?? 0,
-        total: invoice.totalUsd ?? 0,
-        paid: invoice.paidAmountUsd ?? 0,
-        lateDiscount: invoice.lateDiscountUsd ?? 0,
-        credited: creditedUsd,
-        creditRefunded: creditRefundedUsd,
+        subtotal: invoice.subtotalMain ?? 0,
+        tax: invoice.taxTotalMain ?? 0,
+        total: invoice.totalMain ?? 0,
+        paid: invoice.paidAmountMain ?? 0,
+        lateDiscount: invoice.lateDiscountMain ?? 0,
+        credited: creditedMain,
+        creditRefunded: creditRefundedMain,
         // At the document's own rate, so a settled document reads 0 here too.
         remaining: view.m(remaining),
-        refunded: invoice.refundedAmountUsd ?? 0,
+        refunded: invoice.refundedAmountMain ?? 0,
       }
     : {
         subtotal: invoice.subtotal,
@@ -685,11 +685,11 @@ export default async function InvoiceDetailPage({
       <SummaryStrip>
         <SummaryItem
           label={t.total}
-          value={pair(invoice.total, view.crossCurrency ? invoice.totalUsd : null)}
+          value={pair(invoice.total, view.crossCurrency ? invoice.totalMain : null)}
         />
         {!isCreditNote && (
           <>
-            <SummaryItem label={t.paid} value={pair(invoice.paidAmount, invoice.paidAmountUsd)} tone="success" />
+            <SummaryItem label={t.paid} value={pair(invoice.paidAmount, invoice.paidAmountMain)} tone="success" />
             {/* A settled invoice used to state a grey `0.00`, which reads as a
                 missing number rather than as good news. */}
             <SummaryItem

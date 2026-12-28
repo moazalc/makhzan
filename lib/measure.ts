@@ -37,7 +37,7 @@ export function rateMoment(date: Date, now: Date = new Date()): Date {
 }
 
 /** The USD value of a base amount, or null when no USD rate was in force. */
-export function toUsd(
+export function toMain(
   amountBase: Prisma.Decimal,
   usdRate: Prisma.Decimal | null,
 ): Prisma.Decimal | null {
@@ -46,7 +46,7 @@ export function toUsd(
 }
 
 /** A sum of USD values; unknown (null) if either side is. */
-export function plusUsd(
+export function plusMain(
   a: Prisma.Decimal | null,
   b: Prisma.Decimal | null,
 ): Prisma.Decimal | null {
@@ -112,7 +112,7 @@ export type BankPricedLine = {
  *   gap      = round(bankBase ÷ usdRate, 2) − round(bankBase ÷ priceRate, 2)
  *
  * over the bank-priced lines — the same rounding `baseTotals` gives a whole
- * document, so an all-bank-priced sale's gap is `totalUsd − round(totalBase ÷
+ * document, so an all-bank-priced sale's gap is `totalMain − round(totalBase ÷
  * priceRate, 2)` to the cent. Built from LINES rather than the invoice's
  * totals, so a credit note (whose lines inherit the flag), a cash-rate
  * correction and the reconcile check all land on the same figure from stored
@@ -122,7 +122,7 @@ export type BankPricedLine = {
  * Null when no line is bank-priced, the document has no price rate, or it is
  * not measured (no USD rate on file).
  */
-export function counterBankRateDiffUsd(args: {
+export function counterBankRateDiffMain(args: {
   lines: BankPricedLine[];
   /** The document's own rate into base. */
   exchangeRate: Prisma.Decimal;
@@ -142,5 +142,5 @@ export function counterBankRateDiffUsd(args: {
     .times(args.exchangeRate)
     .toDecimalPlaces(2)
     .plus(tax.times(args.exchangeRate).toDecimalPlaces(2));
-  return toUsd(bankBase, usdRate)!.minus(toUsd(bankBase, priceRate)!);
+  return toMain(bankBase, usdRate)!.minus(toMain(bankBase, priceRate)!);
 }

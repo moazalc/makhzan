@@ -48,12 +48,12 @@ async function entriesIn(period: ResolvedPeriod): Promise<ExchangeRow[]> {
       sourceId: true,
       lines: {
         where: { account: { systemKey: { in: ACCOUNTS } } },
-        select: { debitUsd: true, creditUsd: true },
+        select: { debitMain: true, creditMain: true },
       },
     },
   });
   const rows = entries
-    .map((e) => ({ ...e, gain: e.lines.reduce((s, l) => s.plus(l.creditUsd).minus(l.debitUsd), ZERO) }))
+    .map((e) => ({ ...e, gain: e.lines.reduce((s, l) => s.plus(l.creditMain).minus(l.debitMain), ZERO) }))
     .filter((e) => !e.gain.isZero());
   return (await resolveEntrySources(rows)).map((e) => ({
     id: e.id,
@@ -88,9 +88,9 @@ export async function runExchangeTotal(period: ResolvedPeriod): Promise<string |
       account: { systemKey: { in: ACCOUNTS } },
       entry: { status: "POSTED", date: { gte: period.from, lt: period.to } },
     },
-    _sum: { debitUsd: true, creditUsd: true },
+    _sum: { debitMain: true, creditMain: true },
   });
-  return (sum._sum.creditUsd ?? ZERO).minus(sum._sum.debitUsd ?? ZERO).toFixed(2);
+  return (sum._sum.creditMain ?? ZERO).minus(sum._sum.debitMain ?? ZERO).toFixed(2);
 }
 
 export async function runExchange(params: ReportParams<Record<string, never>>): Promise<ReportResult<ExchangeRow>> {

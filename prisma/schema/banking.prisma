@@ -189,7 +189,7 @@ model AccountTransaction {
   // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
   // rate at its moment; null when no USD rate was on file.
   usdRate        Decimal? @db.Decimal(18, 6)
-  amountDeltaUsd Decimal? @db.Decimal(16, 2)
+  amountDeltaMain Decimal? @db.Decimal(16, 2)
 
   // The main-currency cost this movement brought in or took out, and the
   // exchange gain (+) or loss (−) it made: cost moved less that day's value.
@@ -345,7 +345,7 @@ model CreditEntry {
   // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
   // rate at its moment; null when no USD rate was on file.
   usdRate        Decimal? @db.Decimal(18, 6)
-  amountDeltaUsd Decimal? @db.Decimal(16, 2)
+  amountDeltaMain Decimal? @db.Decimal(16, 2)
 
   // when this entry was matched by a cash movement, the settling transaction
   cashTxnId String?
@@ -428,9 +428,9 @@ model PartySettlement {
   fxDifferenceBase Decimal @default(0) @db.Decimal(16, 2)
 
   // Measured in USD (lib/measure.ts): the table USD rate at `valueDate`, and the
-  // sum of `positionEffect(direction, amountDeltaUsd)` over its two legs.
+  // sum of `positionEffect(direction, amountDeltaMain)` over its two legs.
   usdRate         Decimal? @db.Decimal(18, 6)
-  fxDifferenceUsd Decimal? @db.Decimal(16, 2)
+  fxDifferenceMain Decimal? @db.Decimal(16, 2)
 
   valueDate DateTime @default(now())
   note      String?
@@ -499,7 +499,7 @@ model Expense {
   // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
   // rate at its moment; null when no USD rate was on file.
   usdRate   Decimal? @db.Decimal(18, 6)
-  amountUsd Decimal? @db.Decimal(16, 2)
+  amountMain Decimal? @db.Decimal(16, 2)
   date      DateTime @default(now())
   note      String?
   userId    String?
@@ -569,7 +569,7 @@ model SalaryAdvance {
   // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
   // rate at its moment; null when no USD rate was on file.
   usdRate   Decimal? @db.Decimal(18, 6)
-  amountUsd Decimal? @db.Decimal(16, 2)
+  amountMain Decimal? @db.Decimal(16, 2)
 
   accountId String
   account   BankAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
@@ -604,7 +604,7 @@ model AdvanceRepayment {
   // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
   // rate at its moment; null when no USD rate was on file.
   usdRate   Decimal? @db.Decimal(18, 6)
-  amountUsd Decimal? @db.Decimal(16, 2)
+  amountMain Decimal? @db.Decimal(16, 2)
 
   accountId String
   account   BankAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
@@ -647,7 +647,7 @@ model Payslip {
   // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
   // rate at its moment; null when no USD rate was on file.
   usdRate         Decimal?      @db.Decimal(18, 6)
-  grossSalaryUsd  Decimal?      @db.Decimal(16, 2)
+  grossSalaryMain  Decimal?      @db.Decimal(16, 2)
   paidAmount      Decimal       @default(0) @db.Decimal(16, 2) // اجمالي الدفعات على المرتب (cash)
   advanceDeducted Decimal       @default(0) @db.Decimal(16, 2) // اجمالي الخصومات من المرتب لسداد السلف
   status          PayslipStatus @default(UNPAID)
@@ -684,7 +684,7 @@ model SalaryPayment {
   // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
   // rate at its moment; null when no USD rate was on file.
   usdRate   Decimal?     @db.Decimal(18, 6)
-  amountUsd Decimal?     @db.Decimal(16, 2)
+  amountMain Decimal?     @db.Decimal(16, 2)
   accountId String? // null only for a deduction-only payment (no cash)
   account   BankAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
   currency  Currency
@@ -727,7 +727,7 @@ model Loan {
   // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
   // rate at its moment; null when no USD rate was on file.
   usdRate      Decimal?   @db.Decimal(18, 6)
-  principalUsd Decimal?   @db.Decimal(16, 2)
+  principalMain Decimal?   @db.Decimal(16, 2)
   // per-loan remaining (principal − repayments). The party-level CreditBalance
   // is the aggregate across all their loans; this is THIS loan's balance, so a
   // party with several loans settles each one independently.

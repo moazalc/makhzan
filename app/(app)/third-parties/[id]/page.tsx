@@ -200,7 +200,7 @@ export default async function ThirdPartyDetailPage({
   const lastPayment = lastPaymentRow
     ? {
         amount: lastPaymentRow.amountDelta.abs(),
-        main: lastPaymentRow.amountDeltaUsd?.abs() ?? null,
+        main: lastPaymentRow.amountDeltaMain?.abs() ?? null,
         currency: lastPaymentRow.account.currency,
         date: lastPaymentRow.valueDate,
       }
@@ -222,7 +222,7 @@ export default async function ThirdPartyDetailPage({
         // A sale brings money in, a credit note on it sends money back.
         flow: sale !== credit ? "in" : "out",
         amount: inv.total.toString(),
-        main: inv.totalUsd?.toString() ?? null,
+        main: inv.totalMain?.toString() ?? null,
         currency: inv.currency,
         date: inv.date,
         status: { ...paymentDocTone(inv.status), label: statusLabel(inv.status) },
@@ -252,7 +252,7 @@ export default async function ThirdPartyDetailPage({
         href: `/banking/${m.account.id}`,
         flow: m.amountDelta.greaterThan(0) ? "in" : "out",
         amount: m.amountDelta.abs().toString(),
-        main: m.amountDeltaUsd?.abs().toString() ?? null,
+        main: m.amountDeltaMain?.abs().toString() ?? null,
         currency: m.account.currency,
         date: m.valueDate,
       }),

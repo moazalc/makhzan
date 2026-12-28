@@ -6,7 +6,7 @@ import { setJournalMode } from "../../helpers/ledger";
 import { usdFlow } from "../../helpers/reconcile-flow";
 import { setupSale } from "../../helpers/invoice-flow";
 import { lateLandedCost, rate10 } from "../../helpers/late-landed";
-import { activeFor, netUsd, openFailures } from "./helpers";
+import { activeFor, netMain, openFailures } from "./helpers";
 import { activeEntryFor } from "@/lib/ledger/reverse";
 import {
   createLandedCost,
@@ -62,7 +62,7 @@ describe("live posting: invoices and stock", () => {
     const adj = await prisma.landedCostAdjustment.findFirstOrThrow();
     const id = await activeFor("LANDED_COST_ADJUSTMENT", adj.id);
     const lines = await prisma.journalLine.findMany({ where: { entryId: id }, include: { account: { select: { systemKey: true } } } });
-    const net = (k: string) => lines.filter((l) => l.account.systemKey === k).reduce((s, l) => s.plus(l.debitUsd).minus(l.creditUsd), D(0)).toFixed(2);
+    const net = (k: string) => lines.filter((l) => l.account.systemKey === k).reduce((s, l) => s.plus(l.debitMain).minus(l.creditMain), D(0)).toFixed(2);
     expect(net("stock")).toBe("100.00");
     expect(net("goodsInTransit")).toBe("-100.00");
   });
@@ -70,7 +70,7 @@ describe("live posting: invoices and stock", () => {
   it("a counter sale and its refund post and reconcile", async () => {
     await setJournalMode("SHADOW");
     const setup = await setupSale({ openingBalance: 1000 });
-    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceUsd: D(2) } });
+    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceMain: D(2) } });
     await receiveStock({ productId: setup.productId, warehouseId: setup.warehouseId, quantity: "5", unitCost: "2", initial: true });
     const sale = await sellAtCounter({
       warehouseId: setup.warehouseId, accountId: setup.accountId, rate: "1", discountPct: "0",
@@ -82,12 +82,12 @@ describe("live posting: invoices and stock", () => {
       lines: [{ invoiceLineId: line.id, quantity: "1", warehouseId: setup.warehouseId }],
     });
     expect(await openFailures()).toEqual([]);
-    expect(await netUsd("bankRateDifference")).toBe("0.00");
-    expect(await netUsd("receivables")).toBe("0.00");
-    expect(await netUsd("customerCredit")).toBe("0.00");
+    expect(await netMain("bankRateDifference")).toBe("0.00");
+    expect(await netMain("receivables")).toBe("0.00");
+    expect(await netMain("customerCredit")).toBe("0.00");
     // Sold at $80 and returned at $80.
-    expect(await netUsd("sales")).toBe("-80.00");
-    expect(await netUsd("salesReturns")).toBe("80.00");
+    expect(await netMain("sales")).toBe("-80.00");
+    expect(await netMain("salesReturns")).toBe("80.00");
   });
 
   it("undoing a discount reverses its entry", async () => {
@@ -98,7 +98,7 @@ describe("live posting: invoices and stock", () => {
     await undoDiscount(d.id);
     expect(await activeEntryFor(prisma, "INVOICE_DISCOUNT", d.id)).toBeNull();
     expect(await prisma.journalEntry.count({ where: { reversesId: before } })).toBe(1);
-    expect(await netUsd("salesDiscounts")).toBe("0.00");
+    expect(await netMain("salesDiscounts")).toBe("0.00");
   });
 
   it("editing a landed cost reposts it; deleting reverses it", async () => {
@@ -108,17 +108,17 @@ describe("live posting: invoices and stock", () => {
     const cat = await prisma.expenseCategory.findFirstOrThrow();
     const lc = await createLandedCost({
       invoiceId: bill.id,
-      lines: [{ label: "Storage", categoryId: cat.id, amount: "500", currency: "LYD", perUsd: "5" }],
+      lines: [{ label: "Storage", categoryId: cat.id, amount: "500", currency: "LYD", perMain: "5" }],
     });
     const first = await activeFor("LANDED_COST", lc.id);
     await updateLandedCost(lc.id, {
       invoiceId: bill.id,
-      lines: [{ label: "Storage", categoryId: cat.id, amount: "1000", currency: "LYD", perUsd: "5" }],
+      lines: [{ label: "Storage", categoryId: cat.id, amount: "1000", currency: "LYD", perMain: "5" }],
     });
     const second = await activeFor("LANDED_COST", lc.id);
     expect(second).not.toBe(first);
-    const lines = await prisma.journalLine.findMany({ where: { entryId: second, debitUsd: { gt: 0 } } });
-    expect(lines.reduce((s, l) => s.plus(l.debitUsd), D(0)).toFixed(2)).toBe("200.00");
+    const lines = await prisma.journalLine.findMany({ where: { entryId: second, debitMain: { gt: 0 } } });
+    expect(lines.reduce((s, l) => s.plus(l.debitMain), D(0)).toFixed(2)).toBe("200.00");
     await deleteLandedCost(lc.id);
     expect(await activeEntryFor(prisma, "LANDED_COST", lc.id)).toBeNull();
   });
@@ -126,7 +126,7 @@ describe("live posting: invoices and stock", () => {
   it("manual stock movements post", async () => {
     await setJournalMode("SHADOW");
     const setup = await setupSale();
-    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceUsd: D(10) } });
+    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceMain: D(10) } });
     const m = await receiveStock({ productId: setup.productId, warehouseId: setup.warehouseId, quantity: "4", unitCost: "10", initial: false });
     await activeFor("STOCK_MOVEMENT", m.id);
     const a = await adjustStock({ productId: setup.productId, warehouseId: setup.warehouseId, direction: "DECREASE", quantity: "1", reasonCode: "DAMAGE", reason: "x" });

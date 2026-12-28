@@ -1,6 +1,6 @@
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { MEASURE_CURRENCY } from "@/lib/measure";
-import { perUsdRateOn } from "@/lib/fx";
+import { perMainRateOn } from "@/lib/fx";
 import { worthInMain } from "@/lib/main-money";
 import { cashAccountId, systemAccountId } from "./accounts";
 import { postJournal } from "./post";
@@ -51,7 +51,7 @@ export async function settleBookWorth(
 
   for (const a of accounts) {
     const row = { accountId: a.id, ref: a.ref, name: a.name, currency: a.currency, balance: a.balance };
-    const perMain = await perUsdRateOn(a.currency, now, tx);
+    const perMain = await perMainRateOn(a.currency, now, tx);
     const worth = a.bookWorthMain ?? (a.balance.isZero() ? a.balance : worthInMain(a.balance, perMain));
     if (!worth) {
       out.push({ ...row, worth: null, journal: null, difference: null });
@@ -61,7 +61,7 @@ export async function settleBookWorth(
 
     const [carried] = opts.journal
       ? await tx.$queryRawUnsafe<{ held: string; usd: string }[]>(
-          `SELECT COALESCE(SUM(${HELD_SQL}), 0)::text AS "held", COALESCE(SUM(l."debitUsd" - l."creditUsd"), 0)::text AS "usd"
+          `SELECT COALESCE(SUM(${HELD_SQL}), 0)::text AS "held", COALESCE(SUM(l."debitMain" - l."creditMain"), 0)::text AS "usd"
              FROM "JournalLine" l
              JOIN "JournalEntry" e ON e."id" = l."entryId"
              JOIN "LedgerAccount" la ON la."id" = l."accountId"
@@ -73,7 +73,7 @@ export async function settleBookWorth(
     const journal = carried && a.balance.equals(carried.held) ? new Prisma.Decimal(carried.usd) : null;
     const difference = journal && !done.has(a.id) ? worth.minus(journal) : null;
     if (difference && !difference.isZero()) {
-      const side = (gain: boolean) => (gain ? { debitUsd: difference.abs() } : { creditUsd: difference.abs() });
+      const side = (gain: boolean) => (gain ? { debitMain: difference.abs() } : { creditMain: difference.abs() });
       await postJournal(tx, {
         date: now,
         kind: "AUTO",

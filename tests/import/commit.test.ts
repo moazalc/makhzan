@@ -88,7 +88,7 @@ describe("commitImport", () => {
     // The commit reuses `toData` rather than reimplementing the price/margin
     // rule, so this is the test that keeps `reconcileMargin` in one place.
     await planAndCommit(
-      ["label", "costPriceUsd", "sellPrice"],
+      ["label", "costPriceMain", "sellPrice"],
       [["فلتر", "100", "130"]],
     );
 
@@ -147,10 +147,10 @@ describe("commitImport — typed costs in USD", () => {
     await prisma.exchangeRate.create({
       data: { currency: "USD", effectiveFrom: new Date("2020-01-01T00:00:00.000Z"), rateToBase: new Prisma.Decimal("9") },
     });
-    await planAndCommit(["label", "costPriceUsd"], [["أ", "10"], ["ب", "5"], ["ج", "10"], ["د", ""]]);
+    await planAndCommit(["label", "costPriceMain"], [["أ", "10"], ["ب", "5"], ["ج", "10"], ["د", ""]]);
 
     const usd = async (label: string) =>
-      (await prisma.product.findFirstOrThrow({ where: { label } })).costPriceUsd?.toString() ?? null;
+      (await prisma.product.findFirstOrThrow({ where: { label } })).costPriceMain?.toString() ?? null;
     expect(await usd("أ")).toBe("10");
     expect(await usd("ب")).toBe("5");
     expect(await usd("ج")).toBe("10");
@@ -196,7 +196,7 @@ describe("commitImport — opening stock (D56)", () => {
     });
 
     const movement = await prisma.stockMovement.findFirstOrThrow();
-    expect(movement.unitCostUsd?.toString()).toBe("32.5");
+    expect(movement.unitCostMain?.toString()).toBe("32.5");
     expect(movement.unitCost?.toString()).toBe("162.5"); // the seeded 5 LYD per USD
   });
 
@@ -255,7 +255,7 @@ describe("commitImport — opening stock (D56)", () => {
         type: "INITIAL",
         qtyDelta: new Prisma.Decimal("12"),
         unitCost: new Prisma.Decimal("162.50"),
-        unitCostUsd: new Prisma.Decimal("32.50"),
+        unitCostMain: new Prisma.Decimal("32.50"),
       }),
     );
     const viaHelper = await prisma.stockMovement.findFirstOrThrow({
@@ -270,7 +270,7 @@ describe("commitImport — opening stock (D56)", () => {
       qtyDelta: m.qtyDelta.toString(),
       qtyAfter: m.qtyAfter.toString(),
       unitCost: m.unitCost?.toString() ?? null,
-      unitCostUsd: m.unitCostUsd?.toString() ?? null,
+      unitCostMain: m.unitCostMain?.toString() ?? null,
       warehouseId: m.warehouseId,
       reasonCode: m.reasonCode,
       reason: m.reason,

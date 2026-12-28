@@ -16,7 +16,7 @@ import { Prisma } from "@/lib/generated/prisma/client";
 //      prices with ("I want thirty on this"), and it is the only reading under
 //      which price = cost x (1 + pct/100) inverts cleanly.
 //
-//   2. Cost is ALWAYS USD (Product.costPriceUsd, the moving-average cost kept
+//   2. Cost is ALWAYS USD (Product.costPriceMain, the moving-average cost kept
 //      by receipts), and so are the list prices this module produces — a
 //      margin is only ever measured USD against USD. `isRepriceable` is the
 //      guard, and every caller goes through it rather than re-deciding.
@@ -56,8 +56,8 @@ const pct = (v: Prisma.Decimal) => v.toDecimalPlaces(3);
  * the product to USD (see the apply command), so an LYD-listed part is simply
  * repriced into dollars rather than skipped.
  */
-export function isRepriceable(input: { costPriceUsd: Prisma.Decimal | null }): boolean {
-  return input.costPriceUsd != null && input.costPriceUsd.greaterThan(0);
+export function isRepriceable(input: { costPriceMain: Prisma.Decimal | null }): boolean {
+  return input.costPriceMain != null && input.costPriceMain.greaterThan(0);
 }
 
 /** price = cost x (1 + pct/100), rounded to a whole unit. */

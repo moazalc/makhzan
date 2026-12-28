@@ -8,7 +8,7 @@ import { confirmOrder, createInvoiceFromPO, createPurchaseOrder, receivePurchase
 import { createProduct } from "@/modules/products/service";
 import { productInputSchema } from "@/modules/products/schema";
 import { receiveStock } from "@/modules/warehouses/service";
-import { backfillCostUsd } from "@/lib/backfill/cost-usd";
+import { backfillCostMain } from "@/lib/backfill/cost-usd";
 import { runChecks } from "@/lib/reconcile/run";
 import { COST_CHECKS } from "@/lib/reconcile/checks";
 
@@ -19,12 +19,12 @@ import { COST_CHECKS } from "@/lib/reconcile/checks";
 // ---------------------------------------------------------------------------
 
 const COLUMNS: Record<string, string[]> = {
-  Product: ["costPriceUsd"],
-  Receipt: ["usdRate", "landedRateUsd"],
-  ReceiptLine: ["unitCostUsd"],
-  StockMovement: ["unitCostUsd"],
-  DeliveryLine: ["unitCostUsd"],
-  InvoiceLine: ["expectedUnitCostUsd"],
+  Product: ["costPriceMain"],
+  Receipt: ["usdRate", "landedRateMain"],
+  ReceiptLine: ["unitCostMain"],
+  StockMovement: ["unitCostMain"],
+  DeliveryLine: ["unitCostMain"],
+  InvoiceLine: ["expectedUnitCostMain"],
 };
 
 async function snapshot() {
@@ -35,8 +35,8 @@ async function snapshot() {
   }
   // Hand rows, apart from who wrote them and when.
   out.hands = await prisma.$queryRaw`
-    SELECT "productId", "costBase"::text AS "costBase", "usdRate"::text AS "usdRate", "costUsd"::text AS "costUsd"
-    FROM "ProductCostChange" ORDER BY "productId", "costUsd"`;
+    SELECT "productId", "costBase"::text AS "costBase", "usdRate"::text AS "usdRate", "costMain"::text AS "costMain"
+    FROM "ProductCostChange" ORDER BY "productId", "costMain"`;
   return out;
 }
 
@@ -48,7 +48,7 @@ async function wipeCost() {
   await prisma.$executeRaw`DELETE FROM "ProductCostChange"`;
 }
 
-function productInput(costPriceUsd: string) {
+function productInput(costPriceMain: string) {
   return productInputSchema.parse({
     label: "فلتر",
     forSale: true,
@@ -58,7 +58,7 @@ function productInput(costPriceUsd: string) {
     unit: "PIECE",
     sellPrice: "",
     retailPrice: "",
-    costPriceUsd,
+    costPriceMain,
     bulkMarginPct: "",
     retailMarginPct: "",
     taxRate: "",
@@ -79,7 +79,7 @@ async function costFlow() {
   return { ...setup, typedId: typed.id };
 }
 
-const columnOf = (report: Awaited<ReturnType<typeof backfillCostUsd>>, key: string) => report.columns[key]!;
+const columnOf = (report: Awaited<ReturnType<typeof backfillCostMain>>, key: string) => report.columns[key]!;
 
 beforeEach(async () => {
   await resetDb();
@@ -94,10 +94,10 @@ describe("USD cost backfill", () => {
     await costFlow();
     const before = await snapshot();
     // The flow really froze costs, so equality means something.
-    expect((before.Product as { costPriceUsd: string | null }[]).some((p) => p.costPriceUsd != null)).toBe(true);
+    expect((before.Product as { costPriceMain: string | null }[]).some((p) => p.costPriceMain != null)).toBe(true);
     await wipeCost();
 
-    const report = await backfillCostUsd(prisma, { apply: true });
+    const report = await backfillCostMain(prisma, { apply: true });
     expect(report.refused).toBe(false);
     expect(report.applied).toBe(true);
     expect(report.checks.every((c) => c.ok)).toBe(true);
@@ -114,11 +114,11 @@ describe("USD cost backfill", () => {
     await wipeCost();
     const wiped = await snapshot();
 
-    const report = await backfillCostUsd(prisma, { apply: false });
+    const report = await backfillCostMain(prisma, { apply: false });
     expect(report.applied).toBe(false);
     expect(report.refused).toBe(false);
     expect(report.checks.every((c) => c.ok)).toBe(true);
-    expect(columnOf(report, "ReceiptLine.unitCostUsd").filled).toBeGreaterThan(0);
+    expect(columnOf(report, "ReceiptLine.unitCostMain").filled).toBeGreaterThan(0);
     expect(report.backfillHandRows).toBe(1);
     expect(await snapshot()).toEqual(wiped);
   });
@@ -126,10 +126,10 @@ describe("USD cost backfill", () => {
   it("running it twice is the same as once", async () => {
     await costFlow();
     await wipeCost();
-    await backfillCostUsd(prisma, { apply: true });
+    await backfillCostMain(prisma, { apply: true });
     const once = await snapshot();
 
-    const again = await backfillCostUsd(prisma, { apply: true });
+    const again = await backfillCostMain(prisma, { apply: true });
     expect(again.applied).toBe(true);
     expect(again.backfillHandRows).toBe(0);
     for (const c of Object.values(again.columns)) expect(c).toEqual({ candidates: 0, filled: 0 });
@@ -138,39 +138,39 @@ describe("USD cost backfill", () => {
 
   it("never overwrites a value already written", async () => {
     const s = await costFlow();
-    await prisma.$executeRaw`UPDATE "Product" SET "costPriceUsd" = "costPriceUsd" + 1 WHERE id = ${s.productId}`;
+    await prisma.$executeRaw`UPDATE "Product" SET "costPriceMain" = "costPriceMain" + 1 WHERE id = ${s.productId}`;
 
-    const report = await backfillCostUsd(prisma, { apply: true });
+    const report = await backfillCostMain(prisma, { apply: true });
     // The wrong value was left alone, so the cost check fails and nothing commits.
     expect(report.applied).toBe(false);
     expect(report.checks.find((c) => c.key === "usd-cost")!.failures).toEqual([
-      expect.objectContaining({ id: s.productId, column: "costPriceUsd" }),
+      expect.objectContaining({ id: s.productId, column: "costPriceMain" }),
     ]);
   });
 
   it("refuses when the 1a USD checks fail", async () => {
     const s = await costFlow();
-    await prisma.$executeRaw`UPDATE "AccountTransaction" SET "amountDeltaUsd" = "amountDeltaUsd" + 1 WHERE id = (SELECT id FROM "AccountTransaction" WHERE "amountDeltaUsd" IS NOT NULL LIMIT 1)`;
-    await prisma.$executeRaw`UPDATE "Product" SET "costPriceUsd" = NULL WHERE id = ${s.productId}`;
+    await prisma.$executeRaw`UPDATE "AccountTransaction" SET "amountDeltaMain" = "amountDeltaMain" + 1 WHERE id = (SELECT id FROM "AccountTransaction" WHERE "amountDeltaMain" IS NOT NULL LIMIT 1)`;
+    await prisma.$executeRaw`UPDATE "Product" SET "costPriceMain" = NULL WHERE id = ${s.productId}`;
 
-    const report = await backfillCostUsd(prisma, { apply: true });
+    const report = await backfillCostMain(prisma, { apply: true });
     expect(report.refused).toBe(true);
     expect(report.applied).toBe(false);
     expect(report.checks.some((c) => !c.ok)).toBe(true);
     // Nothing was filled.
-    expect((await prisma.product.findUniqueOrThrow({ where: { id: s.productId } })).costPriceUsd).toBeNull();
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: s.productId } })).costPriceMain).toBeNull();
   });
 
   it("refuses when a stock level has drifted from its movements", async () => {
     const s = await costFlow();
     await prisma.$executeRaw`UPDATE "StockLevel" SET "quantity" = "quantity" + 1 WHERE "productId" = ${s.productId}`;
-    await prisma.$executeRaw`UPDATE "Product" SET "costPriceUsd" = NULL WHERE id = ${s.productId}`;
+    await prisma.$executeRaw`UPDATE "Product" SET "costPriceMain" = NULL WHERE id = ${s.productId}`;
 
-    const report = await backfillCostUsd(prisma, { apply: true });
+    const report = await backfillCostMain(prisma, { apply: true });
     expect(report.refused).toBe(true);
     expect(report.applied).toBe(false);
     expect(report.checks.find((c) => c.key === "stock-level")!.ok).toBe(false);
-    expect((await prisma.product.findUniqueOrThrow({ where: { id: s.productId } })).costPriceUsd).toBeNull();
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: s.productId } })).costPriceMain).toBeNull();
   });
 
   it("lists products more than 10% apart, without blocking", async () => {
@@ -179,11 +179,11 @@ describe("USD cost backfill", () => {
     // 108 on file is 16.7% off; the received product stays in step.
     await prisma.$executeRaw`UPDATE "Product" SET "costPriceBase" = 108 WHERE id = ${s.typedId}`;
 
-    const report = await backfillCostUsd(prisma, { apply: true });
+    const report = await backfillCostMain(prisma, { apply: true });
     expect(report.applied).toBe(true);
     expect(report.review.map((r) => r.productId)).toContain(s.typedId);
     const row = report.review.find((r) => r.productId === s.typedId)!;
-    expect(row).toMatchObject({ costPriceBase: "108.00", costPriceUsd: "10.000000", cashRate: "9.000000", asLyd: "90.00", diffPct: "16.67" });
+    expect(row).toMatchObject({ costPriceBase: "108.00", costPriceMain: "10.000000", cashRate: "9.000000", asLyd: "90.00", diffPct: "16.67" });
     expect(report.review.find((r) => r.productId === s.productId)).toBeUndefined();
   });
 
@@ -211,14 +211,14 @@ describe("USD cost backfill", () => {
     await wipeCost();
     await prisma.$executeRaw`UPDATE "Receipt" SET "exchangeRate" = 1 WHERE id = ${receipt.id}`;
 
-    const report = await backfillCostUsd(prisma, { apply: true });
+    const report = await backfillCostMain(prisma, { apply: true });
     expect(report.applied).toBe(true);
     expect(report.checks.every((c) => c.ok)).toBe(true);
     const after = await prisma.receipt.findUniqueOrThrow({ where: { id: receipt.id } });
     expect(after.usdRate).toBeNull();
     expect(after.exchangeRate.toString()).toBe("1");
     const line = await prisma.receiptLine.findFirstOrThrow({ where: { receiptId: receipt.id } });
-    expect(line.unitCostUsd!.equals(dec(20))).toBe(true);
+    expect(line.unitCostMain!.equals(dec(20))).toBe(true);
     expect(report.receiptRatesSkipped).toEqual([
       { id: receipt.id, ref: receipt.ref, receiptRate: "1.000000", invoiceRate: "9.000000" },
     ]);

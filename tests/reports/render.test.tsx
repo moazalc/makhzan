@@ -190,11 +190,11 @@ describe("chartDataFor", () => {
     cogsBase: margin === null ? null : "1",
     marginBase: margin,
     marginPct: null,
-    revenueUsd: revenue,
-    costedRevenueUsd: revenue,
-    cogsUsd: margin === null ? null : "1",
-    marginUsd: margin,
-    marginPctUsd: null,
+    revenueMain: revenue,
+    costedRevenueMain: revenue,
+    cogsMain: margin === null ? null : "1",
+    marginMain: margin,
+    marginPctMain: null,
     quantity: "1",
     documents: 1,
     uncostedLines: 0,
@@ -213,16 +213,16 @@ describe("chartDataFor", () => {
 
   it("plots one point per row, with one value per declared measure", () => {
     const data = chartDataFor(report, params(), [row("a", "1000", "400")]);
-    expect(data.series.map((s) => s.id)).toEqual(["revenueUsd", "marginUsd"]);
-    expect(data.points[0]).toMatchObject({ id: "a", revenueUsd: 1000, marginUsd: 400 });
+    expect(data.series.map((s) => s.id)).toEqual(["revenueMain", "marginMain"]);
+    expect(data.points[0]).toMatchObject({ id: "a", revenueMain: 1000, marginMain: 400 });
   });
 
   it("plots an unknown measure as null, so the chart shows a gap not a zero", () => {
     // A bar at the baseline claims we earned nothing. That is a different and
     // wrong statement from "we do not know what this cost".
     const data = chartDataFor(report, params(), [row("a", "1000", null)]);
-    expect(data.points[0].marginUsd).toBeNull();
-    expect(data.points[0].revenueUsd).toBe(1000);
+    expect(data.points[0].marginMain).toBeNull();
+    expect(data.points[0].revenueMain).toBe(1000);
   });
 
   it("caps a ranking at the dimension's top-N", () => {
@@ -249,11 +249,11 @@ describe("comparison columns", () => {
     cogsBase: margin === null ? null : "1",
     marginBase: margin,
     marginPct: null,
-    revenueUsd: revenue,
-    costedRevenueUsd: revenue,
-    cogsUsd: margin === null ? null : "1",
-    marginUsd: margin,
-    marginPctUsd: null,
+    revenueMain: revenue,
+    costedRevenueMain: revenue,
+    cogsMain: margin === null ? null : "1",
+    marginMain: margin,
+    marginPctMain: null,
     quantity: "1",
     documents: 1,
     uncostedLines: 0,
@@ -271,7 +271,7 @@ describe("comparison columns", () => {
 
   it("adds one change column per headline measure the report declares", () => {
     const columns = build([]);
-    expect(columns.map((c) => c.id)).toEqual(["revenueUsd__delta", "marginUsd__delta"]);
+    expect(columns.map((c) => c.id)).toEqual(["revenueMain__delta", "marginMain__delta"]);
   });
 
   it("shows the change against the matching row in the previous window", () => {
@@ -305,11 +305,11 @@ describe("sales & margin columns", () => {
     cogsBase: "600",
     marginBase: "400",
     marginPct: "40",
-    revenueUsd: "100",
-    costedRevenueUsd: "100",
-    cogsUsd: "60",
-    marginUsd: "40",
-    marginPctUsd: "40",
+    revenueMain: "100",
+    costedRevenueMain: "100",
+    cogsMain: "60",
+    marginMain: "40",
+    marginPctMain: "40",
     quantity: "10",
     documents: 1,
     uncostedLines: 0,
@@ -323,7 +323,7 @@ describe("sales & margin columns", () => {
 
   it("renders an unknown cost as a dash, never as a zero", async () => {
     const params = paramsFor("by=party") as unknown as ReportParams<SalesMarginExtra>;
-    const rendered = cells(params, row({ cogsUsd: null, marginUsd: null, marginPctUsd: null }));
+    const rendered = cells(params, row({ cogsMain: null, marginMain: null, marginPctMain: null }));
 
     // A zero here is a 100% margin on goods whose cost was never recorded —
     // the single most dangerous number this module could print.
@@ -334,19 +334,19 @@ describe("sales & margin columns", () => {
   it("renders an unknown dollar revenue as a dash, never as a zero", () => {
     const params = paramsFor("by=party") as unknown as ReportParams<SalesMarginExtra>;
     const unmeasured = row({
-      revenueUsd: null,
-      costedRevenueUsd: null,
-      cogsUsd: null,
-      marginUsd: null,
-      marginPctUsd: null,
+      revenueMain: null,
+      costedRevenueMain: null,
+      cogsMain: null,
+      marginMain: null,
+      marginPctMain: null,
     });
     const columns = salesMarginColumns(params, "USD");
-    const revenue = columns.find((c) => c.id === "revenueUsd")!;
+    const revenue = columns.find((c) => c.id === "revenueMain")!;
     expect(renderToStaticMarkup(<>{revenue.cell(unmeasured, { locale: "en", calendar: "gregorian", mainCurrency: "USD", perMain: {} })}</>)).toBe("—");
     expect(revenue.exportValue!(unmeasured, { locale: "en", calendar: "gregorian" })).toBeNull();
     // The chart leaves a gap rather than a bar at zero.
     const data = chartDataFor(report, paramsFor("by=party") as ReportParams<Record<string, unknown>>, [unmeasured]);
-    expect(data.points[0].revenueUsd).toBeNull();
+    expect(data.points[0].revenueMain).toBeNull();
   });
 
   it("names the grouped column after the active dimension", async () => {
@@ -359,8 +359,8 @@ describe("sales & margin columns", () => {
     // than present and full of dashes.
     const params = paramsFor("by=party&direction=purchase") as unknown as ReportParams<SalesMarginExtra>;
     const ids = salesMarginColumns(params, "LYD").map((c) => c.id);
-    expect(ids).not.toContain("marginUsd");
-    expect(ids).not.toContain("cogsUsd");
+    expect(ids).not.toContain("marginMain");
+    expect(ids).not.toContain("cogsMain");
     expect(salesMarginColumns(params, "LYD")[1].header.en).toBe("Spend");
   });
 
@@ -409,11 +409,11 @@ describe("the printed report sheet", () => {
     cogsBase: margin === null ? null : "600",
     marginBase: margin,
     marginPct: margin === null ? null : "40",
-    revenueUsd: revenue,
-    costedRevenueUsd: revenue,
-    cogsUsd: margin === null ? null : "600",
-    marginUsd: margin,
-    marginPctUsd: margin === null ? null : "40",
+    revenueMain: revenue,
+    costedRevenueMain: revenue,
+    cogsMain: margin === null ? null : "600",
+    marginMain: margin,
+    marginPctMain: margin === null ? null : "40",
     quantity: "10",
     documents: 1,
     uncostedLines: margin === null ? 1 : 0,

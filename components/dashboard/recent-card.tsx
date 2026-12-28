@@ -15,7 +15,7 @@ type RecentInvoice = {
   status: string;
   currency: string;
   total: Prisma.Decimal;
-  totalUsd: Prisma.Decimal | null;
+  totalMain: Prisma.Decimal | null;
   customer: { name: string; displayName: string | null };
 };
 
@@ -76,7 +76,7 @@ export function RecentCard({
                   <MoneyPair
                     amount={inv.total}
                     currency={inv.currency}
-                    main={inv.totalUsd}
+                    main={inv.totalMain}
                     ctx={ctx}
                     className="items-end text-sm font-medium"
                   />

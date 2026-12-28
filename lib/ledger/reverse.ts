@@ -45,8 +45,8 @@ export async function reverseJournal(
     allowZeroAmount: original.kind === "REVALUATION",
     lines: original.lines.map((l) => ({
       accountId: l.accountId,
-      debitUsd: l.creditUsd,
-      creditUsd: l.debitUsd,
+      debitMain: l.creditMain,
+      creditMain: l.debitMain,
       amount: l.amount,
       currency: l.currency,
       rate: l.rate,

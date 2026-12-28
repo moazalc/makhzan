@@ -10,7 +10,7 @@ type Held = { amount?: string; currency?: Currency; rate?: string };
 
 export const dr = (accountId: string, usd: string, held: Held = {}, tags: Partial<JournalLineInput> = {}): JournalLineInput => ({
   accountId,
-  debitUsd: usd,
+  debitMain: usd,
   amount: held.amount ?? usd,
   currency: held.currency ?? "USD",
   rate: held.rate ?? "1",
@@ -19,7 +19,7 @@ export const dr = (accountId: string, usd: string, held: Held = {}, tags: Partia
 
 export const cr = (accountId: string, usd: string, held: Held = {}, tags: Partial<JournalLineInput> = {}): JournalLineInput => ({
   accountId,
-  creditUsd: usd,
+  creditMain: usd,
   amount: held.amount ?? usd,
   currency: held.currency ?? "USD",
   rate: held.rate ?? "1",

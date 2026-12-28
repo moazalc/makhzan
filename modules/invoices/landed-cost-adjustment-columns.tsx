@@ -14,14 +14,14 @@ export type AdjustmentInput = {
   id: string;
   kind: "CREATE" | "EDIT" | "DELETE";
   date: Date | string;
-  deltaUsd: string;
+  deltaMain: string;
   lines: {
     productId: string;
     productName: string;
     receivedQty: string;
     onHandQty: string;
-    stockUsd: string;
-    cogsUsd: string;
+    stockMain: string;
+    cogsMain: string;
   }[];
 };
 
@@ -32,8 +32,8 @@ export type AdjustmentRow = {
   productName: string;
   receivedQty: string;
   onHandQty: string;
-  stockUsd: string;
-  cogsUsd: string;
+  stockMain: string;
+  cogsMain: string;
 };
 
 export function flattenAdjustments(adjustments: AdjustmentInput[]): AdjustmentRow[] {
@@ -45,8 +45,8 @@ export function flattenAdjustments(adjustments: AdjustmentInput[]): AdjustmentRo
       productName: l.productName,
       receivedQty: l.receivedQty,
       onHandQty: l.onHandQty,
-      stockUsd: l.stockUsd,
-      cogsUsd: l.cogsUsd,
+      stockMain: l.stockMain,
+      cogsMain: l.cogsMain,
     })),
   );
 }
@@ -84,13 +84,13 @@ export function landedCostAdjustmentColumns(currency: string): Column<Adjustment
       id: "toStock",
       header: h("toStock"),
       align: "end",
-      cell: (r, ctx) => formatMoney(r.stockUsd, currency, ctx.locale),
+      cell: (r, ctx) => formatMoney(r.stockMain, currency, ctx.locale),
     },
     {
       id: "toCogs",
       header: h("toCogs"),
       align: "end",
-      cell: (r, ctx) => formatMoney(r.cogsUsd, currency, ctx.locale),
+      cell: (r, ctx) => formatMoney(r.cogsMain, currency, ctx.locale),
     },
   ];
 }

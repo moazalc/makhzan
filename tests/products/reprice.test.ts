@@ -20,7 +20,7 @@ import {
 
 // ---------------------------------------------------------------------------
 // Prices are USD (Phase 1c): every cost below is a USD purchase, so the cost
-// the margins read (`costPriceUsd`) is the dollar figure that was typed.
+// the margins read (`costPriceMain`) is the dollar figure that was typed.
 //
 // Repricing: the rule ("cost + 30%") lives on the PRODUCT, and prices move only
 // when a human applies them.
@@ -97,7 +97,7 @@ describe("repricing", () => {
 
       const after = await reload(product.id);
       // Cost moved…
-      expect(after.costPriceUsd!.equals(dec(100))).toBe(true);
+      expect(after.costPriceMain!.equals(dec(100))).toBe(true);
       // …and the prices did not. THIS is the guard: a fat-fingered rate on the
       // purchase must not become a wrong shelf price with nobody looking.
       expect(after.sellPrice!.equals(dec(130))).toBe(true);
@@ -124,8 +124,8 @@ describe("repricing", () => {
       expect(row.purchaseUnitPrice).toBe("100");
       expect(row.purchaseCurrency).toBe("USD");
       // Nothing was added on top, so the landed cost IS the purchase price.
-      expect(row.purchaseUnitCostUsd).toBe("100");
-      expect(row.costPriceUsd).toBe("100");
+      expect(row.purchaseUnitCostMain).toBe("100");
+      expect(row.costPriceMain).toBe("100");
       expect(row.sellPrice).toBe("130");
       // No margin of its own — but it is already priced at 130 on a cost of
       // 100, so what is in force is the 30% it is REALLY making, not the app
@@ -239,8 +239,8 @@ describe("repricing", () => {
       // from "it cost 120", and only the first says which lever moved.
       expect(row.purchaseUnitPrice).toBe("100");
       // All-in: the vendor's 100 plus its share of the freight.
-      expect(row.purchaseUnitCostUsd).toBe("120");
-      expect(row.costPriceUsd).toBe("120");
+      expect(row.purchaseUnitCostMain).toBe("120");
+      expect(row.costPriceMain).toBe("120");
     });
 
     it("shows the vendor's price in the ORDER's currency, never converted", async () => {
@@ -301,11 +301,11 @@ describe("repricing", () => {
       expect(row.purchaseCurrency).toBe("USD");
       // The landed cost is the ALL-IN figure in USD: the vendor's $23 plus its
       // $20 share of the $1,000 freight over 50 units.
-      expect(row.purchaseUnitCostUsd).toBe("43");
+      expect(row.purchaseUnitCostMain).toBe("43");
       // Same number, because this is the first purchase of this part: the
       // moving average has nothing else to blend with yet.
       // (stored to six places, so the landed rate's rounding shows: 42.999995)
-      expect(Number(row.costPriceUsd)).toBeCloseTo(43, 4);
+      expect(Number(row.costPriceMain)).toBeCloseTo(43, 4);
     });
 
     it("suggests USD prices from USD cost", async () => {
@@ -322,7 +322,7 @@ describe("repricing", () => {
       });
 
       const [row] = await getShipmentPricing(invoice.id);
-      expect(row.costPriceUsd).toBe("10");
+      expect(row.costPriceMain).toBe("10");
       expect(row.suggestedSellPrice).toBe("13");
     });
 
@@ -333,7 +333,7 @@ describe("repricing", () => {
 
       const { rows } = await getRepriceCandidates({});
       const row = rows.find((r) => r.productId === product.id)!;
-      expect(row.costPriceUsd).toBe("1.2");
+      expect(row.costPriceMain).toBe("1.2");
       // $1.20 at 30% is $1.56 — whole-unit rounding would have said $2.
       await repriceProducts([{ productId: product.id, bulkMarginPct: "30" }]);
       expect((await reload(product.id)).sellPrice!.toString()).toBe("1.56");
@@ -349,12 +349,12 @@ describe("repricing", () => {
 
       const [row] = await getShipmentPricing(second.invoice.id);
       // What THIS container cost…
-      expect(row.purchaseUnitCostUsd).toBe("130");
+      expect(row.purchaseUnitCostMain).toBe("130");
       // …versus what the part is worth now, blended across both. The two
       // columns exist for exactly this gap: pricing off 130 when the shelf is
       // half full of 100s overprices, and off 100 when the next container is
       // 130 means you cannot restock.
-      expect(row.costPriceUsd).toBe("115");
+      expect(row.costPriceMain).toBe("115");
     });
 
     it("shows only what was actually received, not what was merely ordered", async () => {
@@ -449,7 +449,7 @@ describe("repricing", () => {
       const product = await makeProduct();
       await buyAndReceive(s, product.id, { unitPrice: "100", quantity: "100" });
       await buyAndReceive(s, product.id, { unitPrice: "130", quantity: "100" });
-      expect((await reload(product.id)).costPriceUsd!.equals(dec(115))).toBe(true);
+      expect((await reload(product.id)).costPriceMain!.equals(dec(115))).toBe(true);
 
       await repriceProducts([{ productId: product.id, bulkMarginPct: "30" }]);
 

@@ -1,5 +1,5 @@
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
-import { cents, credit, currencyPerUsd, debit, requireCost, requireUsd, usdHeld } from "./lines";
+import { cents, credit, currencyPerMain, debit, requireCost, requireMain, usdHeld } from "./lines";
 import { RuleError, type RuleEntry, type RuleLine } from "./types";
 
 const ZERO = new Prisma.Decimal(0);
@@ -10,14 +10,14 @@ const ZERO = new Prisma.Decimal(0);
  * document discount spreads evenly. With every line at 0 it is all goods.
  */
 export function splitPurchaseSubtotal(
-  subtotalUsd: Prisma.Decimal,
+  subtotalMain: Prisma.Decimal,
   lines: { productId: string | null; lineSubtotal: Prisma.Decimal }[],
-): { goodsUsd: Prisma.Decimal; otherUsd: Prisma.Decimal } {
+): { goodsMain: Prisma.Decimal; otherMain: Prisma.Decimal } {
   const all = lines.reduce((s, l) => s.plus(l.lineSubtotal), ZERO);
-  if (all.isZero()) return { goodsUsd: subtotalUsd, otherUsd: ZERO };
+  if (all.isZero()) return { goodsMain: subtotalMain, otherMain: ZERO };
   const goods = lines.filter((l) => l.productId).reduce((s, l) => s.plus(l.lineSubtotal), ZERO);
-  const goodsUsd = cents(subtotalUsd.times(goods).div(all));
-  return { goodsUsd, otherUsd: subtotalUsd.minus(goodsUsd) };
+  const goodsMain = cents(subtotalMain.times(goods).div(all));
+  return { goodsMain, otherMain: subtotalMain.minus(goodsMain) };
 }
 
 export type VendorInvoiceFacts = {
@@ -34,12 +34,12 @@ export type VendorInvoiceFacts = {
   usdRate: Prisma.Decimal | null;
   /** Invoice.total */
   total: Prisma.Decimal;
-  /** Invoice.subtotalUsd */
-  subtotalUsd: Prisma.Decimal | null;
-  /** Invoice.taxTotalUsd */
-  taxTotalUsd: Prisma.Decimal | null;
-  /** Invoice.totalUsd */
-  totalUsd: Prisma.Decimal | null;
+  /** Invoice.subtotalMain */
+  subtotalMain: Prisma.Decimal | null;
+  /** Invoice.taxTotalMain */
+  taxTotalMain: Prisma.Decimal | null;
+  /** Invoice.totalMain */
+  totalMain: Prisma.Decimal | null;
   /** InvoiceLine rows: productId and lineSubtotal */
   lines: { productId: string | null; lineSubtotal: Prisma.Decimal }[];
 };
@@ -49,23 +49,23 @@ export type VendorInvoiceFacts = {
  * to cost of goods sold, tax to tax, and the whole owed to the vendor.
  */
 export function validateVendorInvoice(f: VendorInvoiceFacts): RuleEntry {
-  const totalUsd = requireUsd(f.totalUsd, "Invoice.totalUsd");
-  const subtotalUsd = requireUsd(f.subtotalUsd, "Invoice.subtotalUsd");
-  const taxUsd = requireUsd(f.taxTotalUsd, "Invoice.taxTotalUsd");
-  if (!subtotalUsd.plus(taxUsd).eq(totalUsd)) {
-    throw new RuleError("INVALID_FACTS", "Invoice.totalUsd is not subtotalUsd + taxTotalUsd");
+  const totalMain = requireMain(f.totalMain, "Invoice.totalMain");
+  const subtotalMain = requireMain(f.subtotalMain, "Invoice.subtotalMain");
+  const taxMain = requireMain(f.taxTotalMain, "Invoice.taxTotalMain");
+  if (!subtotalMain.plus(taxMain).eq(totalMain)) {
+    throw new RuleError("INVALID_FACTS", "Invoice.totalMain is not subtotalMain + taxTotalMain");
   }
-  const { goodsUsd, otherUsd } = splitPurchaseSubtotal(subtotalUsd, f.lines);
-  const rate = currencyPerUsd(f.currency, f.exchangeRate, f.usdRate);
+  const { goodsMain, otherMain } = splitPurchaseSubtotal(subtotalMain, f.lines);
+  const rate = currencyPerMain(f.currency, f.exchangeRate, f.usdRate);
   return {
     date: f.date,
     sourceType: "INVOICE",
     sourceId: f.invoiceId,
     lines: [
-      ...debit({ system: "goodsInTransit" }, goodsUsd, usdHeld(goodsUsd)),
-      ...debit({ system: "cogs" }, otherUsd, usdHeld(otherUsd)),
-      ...debit({ system: "tax" }, taxUsd, usdHeld(taxUsd)),
-      ...credit({ system: "payables" }, totalUsd, { amount: f.total, currency: f.currency, rate }, { counterpartyId: f.vendorId }),
+      ...debit({ system: "goodsInTransit" }, goodsMain, usdHeld(goodsMain)),
+      ...debit({ system: "cogs" }, otherMain, usdHeld(otherMain)),
+      ...debit({ system: "tax" }, taxMain, usdHeld(taxMain)),
+      ...credit({ system: "payables" }, totalMain, { amount: f.total, currency: f.currency, rate }, { counterpartyId: f.vendorId }),
     ],
   };
 }
@@ -82,11 +82,11 @@ export type ReceiptFacts = {
     productId: string;
     /** ReceiptLine.quantity */
     quantity: Prisma.Decimal;
-    /** ReceiptLine.unitCostUsd */
-    unitCostUsd: Prisma.Decimal | null;
+    /** ReceiptLine.unitCostMain */
+    unitCostMain: Prisma.Decimal | null;
   }[];
   /** Set only on the receipt that completes the order: USD left in transit for this invoice before it. */
-  transitLeftUsd?: Prisma.Decimal | null;
+  transitLeftMain?: Prisma.Decimal | null;
 };
 
 /**
@@ -96,18 +96,18 @@ export type ReceiptFacts = {
  */
 export function receiveGoods(f: ReceiptFacts): RuleEntry {
   const stockLines: RuleLine[] = [];
-  let stockUsd = ZERO;
+  let stockMain = ZERO;
   for (const l of f.lines) {
-    const usd = cents(l.quantity.times(requireCost(l.unitCostUsd, "ReceiptLine.unitCostUsd")));
-    stockUsd = stockUsd.plus(usd);
+    const usd = cents(l.quantity.times(requireCost(l.unitCostMain, "ReceiptLine.unitCostMain")));
+    stockMain = stockMain.plus(usd);
     stockLines.push(...debit({ system: "stock" }, usd, usdHeld(usd), { productId: l.productId }));
   }
 
-  let transitUsd = stockUsd;
+  let transitMain = stockMain;
   let gapLines: RuleLine[] = [];
-  if (f.transitLeftUsd !== null && f.transitLeftUsd !== undefined) {
-    transitUsd = f.transitLeftUsd;
-    const gap = transitUsd.minus(stockUsd);
+  if (f.transitLeftMain !== null && f.transitLeftMain !== undefined) {
+    transitMain = f.transitLeftMain;
+    const gap = transitMain.minus(stockMain);
     const account = gap.abs().lte(TRANSIT_ROUNDING_LIMIT_USD) ? "rounding" : "stockDifferences";
     gapLines = debit({ system: account }, gap, usdHeld(gap));
   }
@@ -116,7 +116,7 @@ export function receiveGoods(f: ReceiptFacts): RuleEntry {
     date: f.date,
     sourceType: "RECEIPT",
     sourceId: f.receiptId,
-    lines: [...stockLines, ...gapLines, ...credit({ system: "goodsInTransit" }, transitUsd, usdHeld(transitUsd))],
+    lines: [...stockLines, ...gapLines, ...credit({ system: "goodsInTransit" }, transitMain, usdHeld(transitMain))],
   };
 }
 
@@ -134,8 +134,8 @@ export type LandedCostFacts = {
     exchangeRate: Prisma.Decimal;
     /** LandedCostLine.usdRate */
     usdRate: Prisma.Decimal | null;
-    /** LandedCostLine.amountUsd */
-    amountUsd: Prisma.Decimal | null;
+    /** LandedCostLine.amountMain */
+    amountMain: Prisma.Decimal | null;
   }[];
 };
 
@@ -144,13 +144,13 @@ export function enterLandedCost(f: LandedCostFacts): RuleEntry {
   let total = ZERO;
   const owed: RuleLine[] = [];
   for (const l of f.lines) {
-    const usd = requireUsd(l.amountUsd, "LandedCostLine.amountUsd");
+    const usd = requireMain(l.amountMain, "LandedCostLine.amountMain");
     total = total.plus(usd);
     owed.push(
       ...credit({ system: "landedCostsToPay" }, usd, {
         amount: l.amount,
         currency: l.currency,
-        rate: currencyPerUsd(l.currency, l.exchangeRate, l.usdRate),
+        rate: currencyPerMain(l.currency, l.exchangeRate, l.usdRate),
       }),
     );
   }
@@ -166,14 +166,14 @@ export function enterLandedCost(f: LandedCostFacts): RuleEntry {
  * The USD share of a landed-cost line settled by a payment. A cumulative curve
  * (the whole line's USD once fully paid) makes instalments add up exactly.
  */
-export function landedShareUsd(a: {
+export function landedShareMain(a: {
   lineAmount: Prisma.Decimal;
-  lineAmountUsd: Prisma.Decimal;
+  lineAmountMain: Prisma.Decimal;
   paidBefore: Prisma.Decimal;
   paying: Prisma.Decimal;
 }): Prisma.Decimal {
   const c = (x: Prisma.Decimal) =>
-    x.gte(a.lineAmount) ? a.lineAmountUsd : cents(a.lineAmountUsd.times(x).div(a.lineAmount));
+    x.gte(a.lineAmount) ? a.lineAmountMain : cents(a.lineAmountMain.times(x).div(a.lineAmount));
   return c(a.paidBefore.plus(a.paying)).minus(c(a.paidBefore));
 }
 
@@ -189,10 +189,10 @@ export type LandedCostPaymentFacts = {
   lineExchangeRate: Prisma.Decimal;
   /** LandedCostLine.usdRate (the line's booked rate) */
   lineUsdRate: Prisma.Decimal | null;
-  /** landedShareUsd(...): the USD this payment settles at the line's booked rate */
-  bookedUsd: Prisma.Decimal;
-  /** LandedCostPayment.amountUsd */
-  amountUsd: Prisma.Decimal | null;
+  /** landedShareMain(...): the USD this payment settles at the line's booked rate */
+  bookedMain: Prisma.Decimal;
+  /** LandedCostPayment.amountMain */
+  amountMain: Prisma.Decimal | null;
   paidFrom:
     | {
         method: "CASH";
@@ -228,23 +228,23 @@ export type LandedCostPaymentFacts = {
  * the gap is realised FX.
  */
 export function landedCostPayment(f: LandedCostPaymentFacts): RuleEntry {
-  const paidUsd = requireUsd(f.amountUsd, "LandedCostPayment.amountUsd");
-  const lineRate = currencyPerUsd(f.lineCurrency, f.lineExchangeRate, f.lineUsdRate);
+  const paidMain = requireMain(f.amountMain, "LandedCostPayment.amountMain");
+  const lineRate = currencyPerMain(f.lineCurrency, f.lineExchangeRate, f.lineUsdRate);
   const p = f.paidFrom;
-  const paidHeld = { amount: p.amount, currency: p.currency, rate: currencyPerUsd(p.currency, p.exchangeRate, p.usdRate) };
-  const fx = f.bookedUsd.minus(paidUsd);
+  const paidHeld = { amount: p.amount, currency: p.currency, rate: currencyPerMain(p.currency, p.exchangeRate, p.usdRate) };
+  const fx = f.bookedMain.minus(paidMain);
 
   const paidLines =
     p.method === "CASH"
-      ? credit({ cash: p.bankAccountId }, paidUsd, paidHeld, { bankAccountId: p.bankAccountId })
-      : credit({ system: "payables" }, paidUsd, paidHeld, { counterpartyId: p.vendorId });
+      ? credit({ cash: p.bankAccountId }, paidMain, paidHeld, { bankAccountId: p.bankAccountId })
+      : credit({ system: "payables" }, paidMain, paidHeld, { counterpartyId: p.vendorId });
 
   return {
     date: f.date,
     sourceType: "LANDED_COST_PAYMENT",
     sourceId: f.paymentId,
     lines: [
-      ...debit({ system: "landedCostsToPay" }, f.bookedUsd, { amount: f.lineAmount, currency: f.lineCurrency, rate: lineRate }),
+      ...debit({ system: "landedCostsToPay" }, f.bookedMain, { amount: f.lineAmount, currency: f.lineCurrency, rate: lineRate }),
       ...paidLines,
       ...credit({ system: "realisedFx" }, fx, usdHeld(fx)),
     ],
@@ -255,12 +255,12 @@ export type AdjustLandedCostFacts = {
   adjustmentId: string;
   /** LandedCostAdjustment.date */
   date: Date;
-  lines: { productId: string; stockUsd: Prisma.Decimal; cogsUsd: Prisma.Decimal }[];
+  lines: { productId: string; stockMain: Prisma.Decimal; cogsMain: Prisma.Decimal }[];
   /** Posted out of transit only when fullyReceived; 0 otherwise. */
-  remainderUsd: Prisma.Decimal;
+  remainderMain: Prisma.Decimal;
   fullyReceived: boolean;
   /** What leaves goods in transit: the sum of stock and cost of goods sold, plus the remainder when fully received. */
-  transitUsd: Prisma.Decimal;
+  transitMain: Prisma.Decimal;
 };
 
 /**
@@ -272,19 +272,19 @@ export function adjustLandedCost(f: AdjustLandedCostFacts): RuleEntry {
   const productLines: RuleLine[] = [];
   for (const l of f.lines) {
     productLines.push(
-      ...debit({ system: "stock" }, l.stockUsd, usdHeld(l.stockUsd), { productId: l.productId }),
-      ...debit({ system: "cogs" }, l.cogsUsd, usdHeld(l.cogsUsd), { productId: l.productId }),
+      ...debit({ system: "stock" }, l.stockMain, usdHeld(l.stockMain), { productId: l.productId }),
+      ...debit({ system: "cogs" }, l.cogsMain, usdHeld(l.cogsMain), { productId: l.productId }),
     );
   }
   let remainderLines: RuleLine[] = [];
   if (f.fullyReceived) {
-    const account = f.remainderUsd.abs().lte(TRANSIT_ROUNDING_LIMIT_USD) ? "rounding" : "stockDifferences";
-    remainderLines = debit({ system: account }, f.remainderUsd, usdHeld(f.remainderUsd));
+    const account = f.remainderMain.abs().lte(TRANSIT_ROUNDING_LIMIT_USD) ? "rounding" : "stockDifferences";
+    remainderLines = debit({ system: account }, f.remainderMain, usdHeld(f.remainderMain));
   }
   return {
     date: f.date,
     sourceType: "LANDED_COST_ADJUSTMENT",
     sourceId: f.adjustmentId,
-    lines: [...productLines, ...remainderLines, ...credit({ system: "goodsInTransit" }, f.transitUsd, usdHeld(f.transitUsd))],
+    lines: [...productLines, ...remainderLines, ...credit({ system: "goodsInTransit" }, f.transitMain, usdHeld(f.transitMain))],
   };
 }

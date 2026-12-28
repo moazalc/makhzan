@@ -174,7 +174,7 @@ export function transactionColumns({
           <MoneyPair
             amount={row.amountDelta.abs()}
             currency={row.account.currency}
-            main={row.amountDeltaUsd?.abs() ?? null}
+            main={row.amountDeltaMain?.abs() ?? null}
             ctx={ctx}
             lead="own"
             sign={positive ? "+" : "−"}

@@ -20,16 +20,16 @@ const invalid = expect.objectContaining({ code: "INVALID_FACTS" });
 const payslip: PayslipFacts = {
   payslipId: "ps1", employeeId: "em1", period: "2026-07",
   createdAt: new Date("2026-07-28T09:00:00Z"), createdPeriod: "2026-07",
-  currency: "LYD", exchangeRate: D(1), usdRate: D(7), gross: D(2100), grossUsd: D(300),
+  currency: "LYD", exchangeRate: D(1), usdRate: D(7), gross: D(2100), grossMain: D(300),
 };
 const payment: SalaryPaymentFacts = {
   paymentId: "sp1", date, employeeId: "em1", payslip, settledBefore: D(0),
   currency: "LYD", exchangeRate: D(1), usdRate: D("7.2"),
-  amount: D(1400), amountUsd: D("194.44"), bankAccountId: "b1", advanceDeduction: D(700),
+  amount: D(1400), amountMain: D("194.44"), bankAccountId: "b1", advanceDeduction: D(700),
 };
 const advance: AdvanceFacts = {
   id: "sa1", date, employeeId: "em1", bankAccountId: "b1",
-  currency: "LYD", exchangeRate: D(1), usdRate: D(7), amount: D(700), amountUsd: D(100),
+  currency: "LYD", exchangeRate: D(1), usdRate: D(7), amount: D(700), amountMain: D(100),
 };
 
 describe("payslip date", () => {
@@ -75,7 +75,7 @@ describe("salaries", () => {
   });
 
   it("a deduction-only payment moves no cash", () => {
-    const e = paySalary({ ...payment, amount: D(0), amountUsd: D(0), bankAccountId: null });
+    const e = paySalary({ ...payment, amount: D(0), amountMain: D(0), bankAccountId: null });
     expectBalanced(e);
     expect(summary(e)).toEqual([
       "debit salariesToPay 100.00",
@@ -97,16 +97,16 @@ describe("advances", () => {
     expect(summary(given)).toEqual(["debit salaryAdvances 100.00", "credit cash 100.00"]);
     expect(lineOn(given, "salaryAdvances", "debit")!.employeeId).toBe("em1");
 
-    const back = repayAdvance({ ...advance, id: "ar1", usdRate: D("7.2"), amountUsd: D("97.22") });
+    const back = repayAdvance({ ...advance, id: "ar1", usdRate: D("7.2"), amountMain: D("97.22") });
     expectBalanced(back);
     expect([back.sourceType, back.sourceId]).toEqual(["ADVANCE_REPAYMENT", "ar1"]);
     expect(summary(back)).toEqual(["debit cash 97.22", "credit salaryAdvances 97.22"]);
   });
 
   it("payroll rows with no USD figure are refused", () => {
-    expect(() => issuePayslip({ ...payslip, grossUsd: null })).toThrow(missing);
-    expect(() => paySalary({ ...payment, payslip: { ...payslip, grossUsd: null } })).toThrow(missing);
-    expect(() => paySalary({ ...payment, amountUsd: null })).toThrow(missing);
-    expect(() => giveAdvance({ ...advance, amountUsd: null })).toThrow(missing);
+    expect(() => issuePayslip({ ...payslip, grossMain: null })).toThrow(missing);
+    expect(() => paySalary({ ...payment, payslip: { ...payslip, grossMain: null } })).toThrow(missing);
+    expect(() => paySalary({ ...payment, amountMain: null })).toThrow(missing);
+    expect(() => giveAdvance({ ...advance, amountMain: null })).toThrow(missing);
   });
 });

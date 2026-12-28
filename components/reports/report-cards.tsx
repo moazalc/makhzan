@@ -50,10 +50,10 @@ export async function ReportCards({
   const figure = (column: Column<unknown>) => (row: unknown) => Number(column.exportValue?.(row, ctx) ?? Number.NaN);
   const previous = result.previous?.totals ?? undefined;
 
-  const margin = (totals as { marginUsd?: string | null }).marginUsd ?? null;
+  const margin = (totals as { marginMain?: string | null }).marginMain ?? null;
   const afterExchange =
     exchange && margin !== null ? new Prisma.Decimal(margin).plus(exchange.gain).toFixed(2) : margin;
-  const net = expenses ? expenses.marginLessExpensesUsd(afterExchange) : null;
+  const net = expenses ? expenses.marginLessExpensesMain(afterExchange) : null;
   const main = (value: string) => formatMoney(value, params.measureCurrency, ctx.locale);
 
   return (
@@ -105,7 +105,7 @@ export async function ReportCards({
         <>
           <SummaryItem
             label={t.card}
-            value={formatMoney(expenses.totalUsd, params.measureCurrency, ctx.locale)}
+            value={formatMoney(expenses.totalMain, params.measureCurrency, ctx.locale)}
             hint={
               <span className="flex flex-col">
                 <span>{t.entries.replace("{count}", String(expenses.rows.reduce((n, r) => n + r.count, 0)))}</span>

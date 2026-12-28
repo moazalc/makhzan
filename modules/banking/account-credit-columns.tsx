@@ -57,7 +57,7 @@ export const accountCreditColumns: Column<CreditEntryRow>[] = [
     header: { en: txnCols.en.amount, ar: txnCols.ar.amount },
     align: "end",
     cell: (row, ctx) => (
-      <MoneyPair amount={row.amountDelta} currency={row.currency} main={row.amountDeltaUsd} ctx={ctx} className="font-medium" />
+      <MoneyPair amount={row.amountDelta} currency={row.currency} main={row.amountDeltaMain} ctx={ctx} className="font-medium" />
     ),
     exportValue: (row) => decimalToNumber(row.amountDelta),
     exportFormat: "money",

@@ -157,7 +157,7 @@ export function settlementColumns({
         <span className="tabular-nums">
           <span className={TONE_CLASS[row.tone]}>
             {row.sign}
-            {formatMoney(showMain ? row.amountUsd : row.amount, currency, locale)}
+            {formatMoney(showMain ? row.amountMain : row.amount, currency, locale)}
           </span>
           {/* What was really handed over, when that was another currency. */}
           {row.cashLeg && (
@@ -168,19 +168,19 @@ export function settlementColumns({
           )}
         </span>
       ),
-      exportValue: (row) => decimalToNumber(showMain ? row.amountUsd : row.amount),
+      exportValue: (row) => decimalToNumber(showMain ? row.amountMain : row.amount),
     },
   ];
 
   if (showMainColumn && !showMain) {
     columns.push({
-      id: "amountUsd",
+      id: "amountMain",
       header: { en: `${cols.en.value} (${mainCurrency})`, ar: `${cols.ar.value} (${mainCurrency})` },
       align: "end",
       cell: (row, { locale }) => (
-        <span className="tabular-nums">{formatMoney(row.amountUsd, mainCurrency, locale)}</span>
+        <span className="tabular-nums">{formatMoney(row.amountMain, mainCurrency, locale)}</span>
       ),
-      exportValue: (row) => decimalToNumber(row.amountUsd),
+      exportValue: (row) => decimalToNumber(row.amountMain),
     });
   }
 

@@ -29,13 +29,13 @@ export type AggregateProductCostChange = {
 export type ProductCostChangeAvgAggregateOutputType = {
   costBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  costUsd: runtime.Decimal | null
+  costMain: runtime.Decimal | null
 }
 
 export type ProductCostChangeSumAggregateOutputType = {
   costBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  costUsd: runtime.Decimal | null
+  costMain: runtime.Decimal | null
 }
 
 export type ProductCostChangeMinAggregateOutputType = {
@@ -43,7 +43,7 @@ export type ProductCostChangeMinAggregateOutputType = {
   productId: string | null
   costBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  costUsd: runtime.Decimal | null
+  costMain: runtime.Decimal | null
   source: $Enums.CostChangeSource | null
   userId: string | null
   createdAt: Date | null
@@ -54,7 +54,7 @@ export type ProductCostChangeMaxAggregateOutputType = {
   productId: string | null
   costBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  costUsd: runtime.Decimal | null
+  costMain: runtime.Decimal | null
   source: $Enums.CostChangeSource | null
   userId: string | null
   createdAt: Date | null
@@ -65,7 +65,7 @@ export type ProductCostChangeCountAggregateOutputType = {
   productId: number
   costBase: number
   usdRate: number
-  costUsd: number
+  costMain: number
   source: number
   userId: number
   createdAt: number
@@ -76,13 +76,13 @@ export type ProductCostChangeCountAggregateOutputType = {
 export type ProductCostChangeAvgAggregateInputType = {
   costBase?: true
   usdRate?: true
-  costUsd?: true
+  costMain?: true
 }
 
 export type ProductCostChangeSumAggregateInputType = {
   costBase?: true
   usdRate?: true
-  costUsd?: true
+  costMain?: true
 }
 
 export type ProductCostChangeMinAggregateInputType = {
@@ -90,7 +90,7 @@ export type ProductCostChangeMinAggregateInputType = {
   productId?: true
   costBase?: true
   usdRate?: true
-  costUsd?: true
+  costMain?: true
   source?: true
   userId?: true
   createdAt?: true
@@ -101,7 +101,7 @@ export type ProductCostChangeMaxAggregateInputType = {
   productId?: true
   costBase?: true
   usdRate?: true
-  costUsd?: true
+  costMain?: true
   source?: true
   userId?: true
   createdAt?: true
@@ -112,7 +112,7 @@ export type ProductCostChangeCountAggregateInputType = {
   productId?: true
   costBase?: true
   usdRate?: true
-  costUsd?: true
+  costMain?: true
   source?: true
   userId?: true
   createdAt?: true
@@ -210,7 +210,7 @@ export type ProductCostChangeGroupByOutputType = {
   productId: string
   costBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  costUsd: runtime.Decimal | null
+  costMain: runtime.Decimal | null
   source: $Enums.CostChangeSource
   userId: string | null
   createdAt: Date
@@ -244,7 +244,7 @@ export type ProductCostChangeWhereInput = {
   productId?: Prisma.StringFilter<"ProductCostChange"> | string
   costBase?: Prisma.DecimalNullableFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: Prisma.DecimalNullableFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: Prisma.DecimalNullableFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: Prisma.DecimalNullableFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source?: Prisma.EnumCostChangeSourceFilter<"ProductCostChange"> | $Enums.CostChangeSource
   userId?: Prisma.StringNullableFilter<"ProductCostChange"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ProductCostChange"> | Date | string
@@ -256,7 +256,7 @@ export type ProductCostChangeOrderByWithRelationInput = {
   productId?: Prisma.SortOrder
   costBase?: Prisma.SortOrderInput | Prisma.SortOrder
   usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
-  costUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  costMain?: Prisma.SortOrderInput | Prisma.SortOrder
   source?: Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -271,7 +271,7 @@ export type ProductCostChangeWhereUniqueInput = Prisma.AtLeast<{
   productId?: Prisma.StringFilter<"ProductCostChange"> | string
   costBase?: Prisma.DecimalNullableFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: Prisma.DecimalNullableFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: Prisma.DecimalNullableFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: Prisma.DecimalNullableFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source?: Prisma.EnumCostChangeSourceFilter<"ProductCostChange"> | $Enums.CostChangeSource
   userId?: Prisma.StringNullableFilter<"ProductCostChange"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ProductCostChange"> | Date | string
@@ -283,7 +283,7 @@ export type ProductCostChangeOrderByWithAggregationInput = {
   productId?: Prisma.SortOrder
   costBase?: Prisma.SortOrderInput | Prisma.SortOrder
   usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
-  costUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  costMain?: Prisma.SortOrderInput | Prisma.SortOrder
   source?: Prisma.SortOrder
   userId?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -302,7 +302,7 @@ export type ProductCostChangeScalarWhereWithAggregatesInput = {
   productId?: Prisma.StringWithAggregatesFilter<"ProductCostChange"> | string
   costBase?: Prisma.DecimalNullableWithAggregatesFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: Prisma.DecimalNullableWithAggregatesFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: Prisma.DecimalNullableWithAggregatesFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: Prisma.DecimalNullableWithAggregatesFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source?: Prisma.EnumCostChangeSourceWithAggregatesFilter<"ProductCostChange"> | $Enums.CostChangeSource
   userId?: Prisma.StringNullableWithAggregatesFilter<"ProductCostChange"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"ProductCostChange"> | Date | string
@@ -312,7 +312,7 @@ export type ProductCostChangeCreateInput = {
   id?: string
   costBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source: $Enums.CostChangeSource
   userId?: string | null
   createdAt?: Date | string
@@ -324,7 +324,7 @@ export type ProductCostChangeUncheckedCreateInput = {
   productId: string
   costBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source: $Enums.CostChangeSource
   userId?: string | null
   createdAt?: Date | string
@@ -334,7 +334,7 @@ export type ProductCostChangeUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   costBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source?: Prisma.EnumCostChangeSourceFieldUpdateOperationsInput | $Enums.CostChangeSource
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -346,7 +346,7 @@ export type ProductCostChangeUncheckedUpdateInput = {
   productId?: Prisma.StringFieldUpdateOperationsInput | string
   costBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source?: Prisma.EnumCostChangeSourceFieldUpdateOperationsInput | $Enums.CostChangeSource
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -357,7 +357,7 @@ export type ProductCostChangeCreateManyInput = {
   productId: string
   costBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source: $Enums.CostChangeSource
   userId?: string | null
   createdAt?: Date | string
@@ -367,7 +367,7 @@ export type ProductCostChangeUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   costBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source?: Prisma.EnumCostChangeSourceFieldUpdateOperationsInput | $Enums.CostChangeSource
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -378,7 +378,7 @@ export type ProductCostChangeUncheckedUpdateManyInput = {
   productId?: Prisma.StringFieldUpdateOperationsInput | string
   costBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source?: Prisma.EnumCostChangeSourceFieldUpdateOperationsInput | $Enums.CostChangeSource
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -399,7 +399,7 @@ export type ProductCostChangeCountOrderByAggregateInput = {
   productId?: Prisma.SortOrder
   costBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  costUsd?: Prisma.SortOrder
+  costMain?: Prisma.SortOrder
   source?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -408,7 +408,7 @@ export type ProductCostChangeCountOrderByAggregateInput = {
 export type ProductCostChangeAvgOrderByAggregateInput = {
   costBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  costUsd?: Prisma.SortOrder
+  costMain?: Prisma.SortOrder
 }
 
 export type ProductCostChangeMaxOrderByAggregateInput = {
@@ -416,7 +416,7 @@ export type ProductCostChangeMaxOrderByAggregateInput = {
   productId?: Prisma.SortOrder
   costBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  costUsd?: Prisma.SortOrder
+  costMain?: Prisma.SortOrder
   source?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -427,7 +427,7 @@ export type ProductCostChangeMinOrderByAggregateInput = {
   productId?: Prisma.SortOrder
   costBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  costUsd?: Prisma.SortOrder
+  costMain?: Prisma.SortOrder
   source?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -436,7 +436,7 @@ export type ProductCostChangeMinOrderByAggregateInput = {
 export type ProductCostChangeSumOrderByAggregateInput = {
   costBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  costUsd?: Prisma.SortOrder
+  costMain?: Prisma.SortOrder
 }
 
 export type ProductCostChangeCreateNestedManyWithoutProductInput = {
@@ -489,7 +489,7 @@ export type ProductCostChangeCreateWithoutProductInput = {
   id?: string
   costBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source: $Enums.CostChangeSource
   userId?: string | null
   createdAt?: Date | string
@@ -499,7 +499,7 @@ export type ProductCostChangeUncheckedCreateWithoutProductInput = {
   id?: string
   costBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source: $Enums.CostChangeSource
   userId?: string | null
   createdAt?: Date | string
@@ -539,7 +539,7 @@ export type ProductCostChangeScalarWhereInput = {
   productId?: Prisma.StringFilter<"ProductCostChange"> | string
   costBase?: Prisma.DecimalNullableFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: Prisma.DecimalNullableFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: Prisma.DecimalNullableFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: Prisma.DecimalNullableFilter<"ProductCostChange"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source?: Prisma.EnumCostChangeSourceFilter<"ProductCostChange"> | $Enums.CostChangeSource
   userId?: Prisma.StringNullableFilter<"ProductCostChange"> | string | null
   createdAt?: Prisma.DateTimeFilter<"ProductCostChange"> | Date | string
@@ -549,7 +549,7 @@ export type ProductCostChangeCreateManyProductInput = {
   id?: string
   costBase?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source: $Enums.CostChangeSource
   userId?: string | null
   createdAt?: Date | string
@@ -559,7 +559,7 @@ export type ProductCostChangeUpdateWithoutProductInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   costBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source?: Prisma.EnumCostChangeSourceFieldUpdateOperationsInput | $Enums.CostChangeSource
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -569,7 +569,7 @@ export type ProductCostChangeUncheckedUpdateWithoutProductInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   costBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source?: Prisma.EnumCostChangeSourceFieldUpdateOperationsInput | $Enums.CostChangeSource
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -579,7 +579,7 @@ export type ProductCostChangeUncheckedUpdateManyWithoutProductInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   costBase?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  costUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  costMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   source?: Prisma.EnumCostChangeSourceFieldUpdateOperationsInput | $Enums.CostChangeSource
   userId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -592,7 +592,7 @@ export type ProductCostChangeSelect<ExtArgs extends runtime.Types.Extensions.Int
   productId?: boolean
   costBase?: boolean
   usdRate?: boolean
-  costUsd?: boolean
+  costMain?: boolean
   source?: boolean
   userId?: boolean
   createdAt?: boolean
@@ -604,7 +604,7 @@ export type ProductCostChangeSelectCreateManyAndReturn<ExtArgs extends runtime.T
   productId?: boolean
   costBase?: boolean
   usdRate?: boolean
-  costUsd?: boolean
+  costMain?: boolean
   source?: boolean
   userId?: boolean
   createdAt?: boolean
@@ -616,7 +616,7 @@ export type ProductCostChangeSelectUpdateManyAndReturn<ExtArgs extends runtime.T
   productId?: boolean
   costBase?: boolean
   usdRate?: boolean
-  costUsd?: boolean
+  costMain?: boolean
   source?: boolean
   userId?: boolean
   createdAt?: boolean
@@ -628,13 +628,13 @@ export type ProductCostChangeSelectScalar = {
   productId?: boolean
   costBase?: boolean
   usdRate?: boolean
-  costUsd?: boolean
+  costMain?: boolean
   source?: boolean
   userId?: boolean
   createdAt?: boolean
 }
 
-export type ProductCostChangeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "productId" | "costBase" | "usdRate" | "costUsd" | "source" | "userId" | "createdAt", ExtArgs["result"]["productCostChange"]>
+export type ProductCostChangeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "productId" | "costBase" | "usdRate" | "costMain" | "source" | "userId" | "createdAt", ExtArgs["result"]["productCostChange"]>
 export type ProductCostChangeInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   product?: boolean | Prisma.ProductDefaultArgs<ExtArgs>
 }
@@ -655,7 +655,7 @@ export type $ProductCostChangePayload<ExtArgs extends runtime.Types.Extensions.I
     productId: string
     costBase: runtime.Decimal | null
     usdRate: runtime.Decimal | null
-    costUsd: runtime.Decimal | null
+    costMain: runtime.Decimal | null
     source: $Enums.CostChangeSource
     userId: string | null
     createdAt: Date
@@ -1087,7 +1087,7 @@ export interface ProductCostChangeFieldRefs {
   readonly productId: Prisma.FieldRef<"ProductCostChange", 'String'>
   readonly costBase: Prisma.FieldRef<"ProductCostChange", 'Decimal'>
   readonly usdRate: Prisma.FieldRef<"ProductCostChange", 'Decimal'>
-  readonly costUsd: Prisma.FieldRef<"ProductCostChange", 'Decimal'>
+  readonly costMain: Prisma.FieldRef<"ProductCostChange", 'Decimal'>
   readonly source: Prisma.FieldRef<"ProductCostChange", 'CostChangeSource'>
   readonly userId: Prisma.FieldRef<"ProductCostChange", 'String'>
   readonly createdAt: Prisma.FieldRef<"ProductCostChange", 'DateTime'>

@@ -37,7 +37,7 @@ export type CostRow = {
   amount: string;
   currency: string;
   /** This many `currency` to one of the main currency. */
-  perUsd: string;
+  perMain: string;
 };
 
 // Present only when correcting an existing document rather than raising one.
@@ -54,7 +54,7 @@ const blankRow = (currency: string): CostRow => ({
   categoryId: "",
   amount: "",
   currency,
-  perUsd: "1",
+  perMain: "1",
 });
 
 // Numbers straight off a form are text, and a half-typed "1." must not crash the
@@ -68,7 +68,7 @@ const num = (v: string) => {
 /** A row's value in the main currency. 0 until it has a rate to convert at. */
 const inMain = (r: CostRow, main: string) => {
   if (r.currency === main) return num(r.amount);
-  const rate = num(r.perUsd);
+  const rate = num(r.perMain);
   return rate > 0 ? Math.round((num(r.amount) / rate) * 100) / 100 : 0;
 };
 
@@ -83,7 +83,7 @@ export function LandedCostBuilder({
   invoiceRef,
   mainCurrency,
   invoiceNet,
-  perUsd,
+  perMain,
   categories,
   canCreateCategory,
   backHref,
@@ -100,7 +100,7 @@ export function LandedCostBuilder({
   /** The invoice's pre-tax net in the main currency — the multiplier's denominator. "" when unknown. */
   invoiceNet: string;
   /** Today's rate per currency, "1 main = N", to prefill a row. Null when none is on file. */
-  perUsd: Record<string, string | null>;
+  perMain: Record<string, string | null>;
   categories: CostCategoryOption[];
   canCreateCategory?: boolean;
   backHref: string;
@@ -308,7 +308,7 @@ export function LandedCostBuilder({
                               currency: e.target.value,
                               // The latest rate for the new currency, or an empty
                               // box to fill: never the old currency's rate.
-                              perUsd: e.target.value === mainCurrency ? "1" : (perUsd[e.target.value] ?? ""),
+                              perMain: e.target.value === mainCurrency ? "1" : (perMain[e.target.value] ?? ""),
                             })
                           }
                           short
@@ -319,8 +319,8 @@ export function LandedCostBuilder({
                           <div className="flex items-center gap-1.5" dir="ltr">
                             <span className="shrink-0 text-xs text-muted-foreground">1 {mainCurrency} =</span>
                             <Input
-                              value={r.perUsd}
-                              onChange={(e) => patch(i, { perUsd: e.target.value })}
+                              value={r.perMain}
+                              onChange={(e) => patch(i, { perMain: e.target.value })}
                               inputMode="decimal"
                               className="text-end tabular-nums"
                               autoComplete="off"

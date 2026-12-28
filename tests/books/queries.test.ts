@@ -49,7 +49,7 @@ describe("listEntries", () => {
     const payables = await systemAccountId(prisma, "payables");
     await post("2026-03-01T10:00:00Z", [dr(stock, "10"), dr(cogs, "5.5"), cr(payables, "15.5")]);
     const { rows } = await listEntries(base);
-    expect(rows[0].totalUsd.toString()).toBe("15.5");
+    expect(rows[0].totalMain.toString()).toBe("15.5");
   });
 
   it("searches by number and reason", async () => {
@@ -84,7 +84,7 @@ describe("getEntry", () => {
     const entry = await getEntry(x.id);
     expect(entry?.reversedBy?.number).toBe(rev.number);
     expect((await getEntry(rev.id))?.reverses?.id).toBe(x.id);
-    const payLine = entry!.lines.find((l) => l.creditUsd.gt(0))!;
+    const payLine = entry!.lines.find((l) => l.creditMain.gt(0))!;
     expect(payLine.account.code).toBe("2100");
     expect(payLine.counterparty?.name).toBe("مورد التجربة");
   });

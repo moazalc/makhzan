@@ -15,8 +15,8 @@ export type ManualMovementFacts = {
   reasonCode: StockAdjustReason | null;
   /** StockMovement.qtyDelta */
   qtyDelta: Prisma.Decimal;
-  /** StockMovement.unitCostUsd */
-  unitCostUsd: Prisma.Decimal | null;
+  /** StockMovement.unitCostMain */
+  unitCostMain: Prisma.Decimal | null;
 };
 
 /**
@@ -27,7 +27,7 @@ export type ManualMovementFacts = {
  */
 export function manualStockMovement(f: ManualMovementFacts): RuleEntry {
   if (f.qtyDelta.isZero()) throw new RuleError("INVALID_FACTS", "StockMovement.qtyDelta is zero");
-  const unitCost = requireCost(f.unitCostUsd, "StockMovement.unitCostUsd");
+  const unitCost = requireCost(f.unitCostMain, "StockMovement.unitCostMain");
   const value = cents(f.qtyDelta.abs().times(unitCost));
   if (value.isZero()) throw new RuleError("INVALID_FACTS", "StockMovement is worth less than a cent");
   const opening = f.type === "INITIAL" || f.reasonCode === "OPENING";

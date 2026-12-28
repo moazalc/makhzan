@@ -236,25 +236,25 @@ model Invoice {
   refundedAmountBase Decimal @default(0) @db.Decimal(16, 2)
 
   // Measured in USD (lib/measure.ts) at the document's `usdRate`: each figure is
-  // its base twin ÷ usdRate, `totalUsd` = subtotalUsd + taxTotalUsd, and
-  // `paidAmountUsd` is Σ the allocations' own `amountUsd`. A null `totalUsd`
+  // its base twin ÷ usdRate, `totalMain` = subtotalMain + taxTotalMain, and
+  // `paidAmountMain` is Σ the allocations' own `amountMain`. A null `totalMain`
   // marks a document written before USD measurement.
-  subtotalUsd       Decimal? @db.Decimal(16, 2)
-  taxTotalUsd       Decimal? @db.Decimal(16, 2)
-  totalUsd          Decimal? @db.Decimal(16, 2)
-  paidAmountUsd     Decimal? @default(0) @db.Decimal(16, 2)
-  refundedAmountUsd Decimal? @default(0) @db.Decimal(16, 2)
+  subtotalMain       Decimal? @db.Decimal(16, 2)
+  taxTotalMain       Decimal? @db.Decimal(16, 2)
+  totalMain          Decimal? @db.Decimal(16, 2)
+  paidAmountMain     Decimal? @default(0) @db.Decimal(16, 2)
+  refundedAmountMain Decimal? @default(0) @db.Decimal(16, 2)
 
   // Counter sales (Phase 1c, Decision 7): which USD rate the clerk converted
   // the listed prices at — CASH, or BANK (مصرف) for a transfer — and that rate.
   // `usdRate` above stays the cash rate, so measurement never reads a bank rate.
-  // `bankRateDiffUsd` is the part of `totalUsd` that came from the bank rate:
-  // totalUsd − round(totalBase ÷ priceRate, 2). Null unless BANK. A credit note
+  // `bankRateDiffMain` is the part of `totalMain` that came from the bank rate:
+  // totalMain − round(totalBase ÷ priceRate, 2). Null unless BANK. A credit note
   // copies the type and rate and works out its own difference from its totals.
   // All null before 1c and on every other document (read as cash).
   priceRateType   RateType?
   priceRate       Decimal?  @db.Decimal(18, 6)
-  bankRateDiffUsd Decimal?  @db.Decimal(18, 2)
+  bankRateDiffMain Decimal?  @db.Decimal(18, 2)
 
   // Credit notes only: cash actually handed back to the customer against this
   // note (money OUT, REFUND_OUT). A validated credit note against a fully-paid
@@ -280,7 +280,7 @@ model Invoice {
   // report scales each line by (Σ line nets − lateDiscount) / Σ line nets.
   lateDiscount     Decimal  @default(0) @db.Decimal(16, 2)
   lateDiscountBase Decimal  @default(0) @db.Decimal(16, 2)
-  lateDiscountUsd  Decimal? @default(0) @db.Decimal(16, 2) // ÷ usdRate, like the figures above
+  lateDiscountMain  Decimal? @default(0) @db.Decimal(16, 2) // ÷ usdRate, like the figures above
 
   date        DateTime  @default(now())
   dueDate     DateTime?
@@ -345,7 +345,7 @@ model InvoiceLine {
   // unknown cost is not free cost.
   expectedUnitCostBase Decimal? @db.Decimal(18, 6)
   /// The same expected cost in USD (Phase 1b); null = unknown.
-  expectedUnitCostUsd Decimal? @db.Decimal(18, 6)
+  expectedUnitCostMain Decimal? @db.Decimal(18, 6)
 
   /// Counter sales only (Phase 1c): this line's price is the product's USD list
   /// price converted at the bank rate (مصرف), so its share of the total carries
@@ -415,13 +415,13 @@ model DeliveryLine {
   /// Written once, in the same transaction as the movement, and never
   /// recomputed (architecture §20). Deliveries made before this column existed
   /// keep NULL: the information needed to reconstruct them honestly was never
-  /// stored, and no backfill is attempted for THIS column. `unitCostUsd` below
+  /// stored, and no backfill is attempted for THIS column. `unitCostMain` below
   /// is different: the movement ledger is complete, so the USD replay is exact
   /// and fills it even where this one is null (USD margins on old deliveries
   /// that have no LYD margin).
   unitCostBase Decimal? @db.Decimal(18, 6)
   /// The same frozen cost in USD (Phase 1b); null = unknown.
-  unitCostUsd Decimal? @db.Decimal(18, 6)
+  unitCostMain Decimal? @db.Decimal(18, 6)
 
   @@index([deliveryId])
   @@index([productId])
@@ -468,9 +468,9 @@ model Receipt {
   exchangeRate Decimal @default(1) @db.Decimal(18, 6)
 
   // USD twins: the invoice's usdRate and the USD landed multiplier, frozen so
-  // the receipt explains its own `unitCostUsd`. Null = unknown.
+  // the receipt explains its own `unitCostMain`. Null = unknown.
   usdRate       Decimal? @db.Decimal(18, 6)
-  landedRateUsd Decimal? @db.Decimal(18, 6)
+  landedRateMain Decimal? @db.Decimal(18, 6)
 
   lines ReceiptLine[]
 
@@ -495,7 +495,7 @@ model ReceiptLine {
   orderLineId String? // the PO line this receipt fulfils (for reconciliation)
   quantity    Decimal @db.Decimal(14, 3)
   unitCost    Decimal @db.Decimal(14, 2)
-  unitCostUsd Decimal? @db.Decimal(18, 6) // net unit in USD incl. landed share; null = unknown
+  unitCostMain Decimal? @db.Decimal(18, 6) // net unit in USD incl. landed share; null = unknown
 
   @@index([receiptId])
   @@index([productId])
@@ -523,7 +523,7 @@ model InvoiceDiscount {
 
   // Measured in USD at its invoice's `usdRate` (lib/measure.ts).
   usdRate   Decimal? @db.Decimal(18, 6)
-  amountUsd Decimal? @db.Decimal(16, 2)
+  amountMain Decimal? @db.Decimal(16, 2)
   // The percentage of the invoice total, when it was entered as one.
   pct       Decimal? @db.Decimal(9, 6)
 
@@ -570,11 +570,11 @@ model PaymentAllocation {
   fxGainLossBase Decimal @default(0) @db.Decimal(16, 2)
 
   // Measured in USD (lib/measure.ts) at its cash movement's `usdRate`.
-  // `fxGainLossUsd` is the same gap in dollars: what the payment was worth less
+  // `fxGainLossMain` is the same gap in dollars: what the payment was worth less
   // what the obligation was booked at (the invoice's totals ÷ its usdRate).
   usdRate       Decimal? @db.Decimal(18, 6)
-  amountUsd     Decimal? @db.Decimal(16, 2)
-  fxGainLossUsd Decimal? @db.Decimal(16, 2)
+  amountMain     Decimal? @db.Decimal(16, 2)
+  fxGainLossMain Decimal? @db.Decimal(16, 2)
 
   // How a USD debt paid in dinars was paid (Phase 1c): CASH at today's cash
   // rate, BANK (a transfer) at today's bank rate. Null when no method applies,
@@ -582,8 +582,8 @@ model PaymentAllocation {
   rateType RateType?
   // The part of the USD gain that came from the bank rate rather than the
   // dollar moving: the dinars received above the cash-rate value, in USD at
-  // `usdRate`. Already taken out of fxGainLossUsd/fxGainLossBase. Null unless BANK.
-  bankRateDiffUsd Decimal? @db.Decimal(18, 2)
+  // `usdRate`. Already taken out of fxGainLossMain/fxGainLossBase. Null unless BANK.
+  bankRateDiffMain Decimal? @db.Decimal(18, 2)
 
   createdAt DateTime @default(now())
 
@@ -657,8 +657,8 @@ enum LandedCostAdjustmentKind {
 }
 
 // Books 3d: a change to a landed cost made AFTER goods on the order were
-// received. Holds the signed USD difference (`deltaUsd`) and how it was split:
-// per product, the stock still on hand takes its share into `costPriceUsd`, the
+// received. Holds the signed USD difference (`deltaMain`) and how it was split:
+// per product, the stock still on hand takes its share into `costPriceMain`, the
 // part already sold goes to cost of goods sold. Only USD moves; base-currency
 // costs, receipts and past invoices are untouched.
 //
@@ -675,9 +675,9 @@ model LandedCostAdjustment {
 
   kind LandedCostAdjustmentKind
 
-  deltaUsd     Decimal @db.Decimal(16, 2) // new Σ amountUsd − old Σ amountUsd
-  transitUsd   Decimal @db.Decimal(16, 2) // what left goods in transit
-  remainderUsd Decimal @db.Decimal(16, 2) // free-text lines' share + rounding, fully received only
+  deltaMain     Decimal @db.Decimal(16, 2) // new Σ amountMain − old Σ amountMain
+  transitMain   Decimal @db.Decimal(16, 2) // what left goods in transit
+  remainderMain Decimal @db.Decimal(16, 2) // free-text lines' share + rounding, fully received only
 
   date   DateTime // always the day the change was made
   userId String?
@@ -703,12 +703,12 @@ model LandedCostAdjustmentLine {
   onHandQty     Decimal @db.Decimal(14, 3) // H: of those, still on hand
   productOnHand Decimal @db.Decimal(14, 3) // S: the product's stock, all warehouses
 
-  shareUsd Decimal @db.Decimal(16, 2) // the product's share of the delta
-  stockUsd Decimal @db.Decimal(16, 2) // into stock (and the USD average)
-  cogsUsd  Decimal @db.Decimal(16, 2) // into cost of goods sold
+  shareMain Decimal @db.Decimal(16, 2) // the product's share of the delta
+  stockMain Decimal @db.Decimal(16, 2) // into stock (and the USD average)
+  cogsMain  Decimal @db.Decimal(16, 2) // into cost of goods sold
 
-  avgBeforeUsd Decimal? @db.Decimal(18, 6)
-  avgAfterUsd  Decimal? @db.Decimal(18, 6)
+  avgBeforeMain Decimal? @db.Decimal(18, 6)
+  avgAfterMain  Decimal? @db.Decimal(18, 6)
 
   @@index([adjustmentId])
   @@index([productId])
@@ -747,7 +747,7 @@ model LandedCostLine {
   // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
   // rate at its moment; null when no USD rate was on file.
   usdRate   Decimal? @db.Decimal(18, 6)
-  amountUsd Decimal? @db.Decimal(16, 2)
+  amountMain Decimal? @db.Decimal(16, 2)
 
   // Settled so far, in THIS LINE's currency — a $2,000 freight bill is paid in
   // dollars and tracked in dollars. Kept per line because each cost on a
@@ -811,7 +811,7 @@ model LandedCostPayment {
   // Measured in USD (lib/measure.ts): a USD line's own rate, else its cash
   // movement's (or credit entry's) `usdRate`.
   usdRate   Decimal? @db.Decimal(18, 6)
-  amountUsd Decimal? @db.Decimal(16, 2)
+  amountMain Decimal? @db.Decimal(16, 2)
 
   createdAt DateTime @default(now())
 

@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../lib/generated/prisma/client";
-import { backfillCostUsd } from "../lib/backfill/cost-usd";
+import { backfillCostMain } from "../lib/backfill/cost-usd";
 
 // ---------------------------------------------------------------------------
 // Fill the USD cost columns on rows written before they existed (books Phase
@@ -28,12 +28,12 @@ async function main() {
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   try {
     console.log(`USD cost backfill on ${new URL(url).pathname.replace(/^\//, "")}${apply ? " (apply)" : " (dry run)"}`);
-    const report = await backfillCostUsd(prisma, { apply });
+    const report = await backfillCostMain(prisma, { apply });
 
     if (report.refused) console.log("REFUSED: the 1a USD checks fail. Nothing was written.");
     console.table(
       Object.entries(report.columns).map(([column, c]) => ({
-        column: column === "Product.costPriceUsd" ? `${column} (includes BACKFILL hand rows)` : column,
+        column: column === "Product.costPriceMain" ? `${column} (includes BACKFILL hand rows)` : column,
         ...c,
       })),
     );

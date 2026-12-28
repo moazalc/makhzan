@@ -573,7 +573,7 @@ describe("what a return opened as credit", () => {
 
 // ---------------------------------------------------------------------------
 // A return movement records what the goods are worth, so the books can post
-// the stock leg at that cost (Phase 2b). It never moves Product.costPriceUsd.
+// the stock leg at that cost (Phase 2b). It never moves Product.costPriceMain.
 // ---------------------------------------------------------------------------
 
 describe("return movements record their cost", () => {
@@ -585,7 +585,7 @@ describe("return movements record their cost", () => {
   /** Sell and deliver 3 units, with the product costing 10 USD at delivery. */
   async function deliveredSale() {
     const setup = await setupSale();
-    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceUsd: dec(10) } });
+    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceMain: dec(10) } });
     await applyMovement(prisma, {
       productId: setup.productId,
       warehouseId: setup.warehouseId,
@@ -614,30 +614,30 @@ describe("return movements record their cost", () => {
   it("a sale return movement records the delivery cost", async () => {
     const { setup, invoice } = await deliveredSale();
     const delivered = await prisma.deliveryLine.findFirstOrThrow({ where: { productId: setup.productId } });
-    expect(delivered.unitCostUsd!.equals(dec(10))).toBe(true);
-    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceUsd: dec(12) } });
+    expect(delivered.unitCostMain!.equals(dec(10))).toBe(true);
+    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceMain: dec(12) } });
 
     const note = await returnOne(setup, invoice.id);
 
     const move = await prisma.stockMovement.findFirstOrThrow({
       where: { sourceType: "CREDIT_NOTE", sourceId: note.id, type: "SALE_RETURN_IN" },
     });
-    expect(move.unitCostUsd!.equals(dec(10))).toBe(true);
+    expect(move.unitCostMain!.equals(dec(10))).toBe(true);
     const product = await prisma.product.findUniqueOrThrow({ where: { id: setup.productId } });
-    expect(product.costPriceUsd!.equals(dec(12))).toBe(true);
+    expect(product.costPriceMain!.equals(dec(12))).toBe(true);
   });
 
   it("a sale return with no recorded delivery uses the product cost", async () => {
     const { setup, invoice } = await deliveredSale();
-    await prisma.deliveryLine.updateMany({ where: { productId: setup.productId }, data: { unitCostUsd: null } });
-    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceUsd: dec(12) } });
+    await prisma.deliveryLine.updateMany({ where: { productId: setup.productId }, data: { unitCostMain: null } });
+    await prisma.product.update({ where: { id: setup.productId }, data: { costPriceMain: dec(12) } });
 
     const note = await returnOne(setup, invoice.id);
 
     const move = await prisma.stockMovement.findFirstOrThrow({
       where: { sourceType: "CREDIT_NOTE", sourceId: note.id, type: "SALE_RETURN_IN" },
     });
-    expect(move.unitCostUsd!.equals(dec(12))).toBe(true);
+    expect(move.unitCostMain!.equals(dec(12))).toBe(true);
   });
 
   it("a purchase return movement records the receipt cost", async () => {
@@ -658,8 +658,8 @@ describe("return movements record their cost", () => {
       orderId: order.id,
       lines: outstanding.map((r) => ({ productId: r.productId, warehouseId: warehouse.id, quantity: r.remaining })),
     });
-    await prisma.receiptLine.updateMany({ where: { productId: product.id }, data: { unitCostUsd: dec(110) } });
-    await prisma.product.update({ where: { id: product.id }, data: { costPriceUsd: dec(99) } });
+    await prisma.receiptLine.updateMany({ where: { productId: product.id }, data: { unitCostMain: dec(110) } });
+    await prisma.product.update({ where: { id: product.id }, data: { costPriceMain: dec(99) } });
 
     const [line] = await getInvoiceCreditables(invoice.id);
     const note = await createCreditNote({
@@ -672,6 +672,6 @@ describe("return movements record their cost", () => {
     const move = await prisma.stockMovement.findFirstOrThrow({
       where: { sourceType: "CREDIT_NOTE", sourceId: note.id, type: "PURCHASE_RETURN_OUT" },
     });
-    expect(move.unitCostUsd!.equals(dec(110))).toBe(true);
+    expect(move.unitCostMain!.equals(dec(110))).toBe(true);
   });
 });

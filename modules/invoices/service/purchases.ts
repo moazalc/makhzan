@@ -3,8 +3,8 @@ import { postSource } from "@/lib/ledger/shadow";
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { decimalToString } from "@/lib/format";
-import { plusUsd } from "@/lib/measure";
-import { landedRateUsd, nextAverageUsd, receiptUnitUsd } from "@/lib/cost-usd";
+import { plusMain } from "@/lib/measure";
+import { landedRateMain, nextAverageMain, receiptUnitMain } from "@/lib/cost-usd";
 import { receivableOf } from "@/lib/purchase-cost";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
@@ -105,7 +105,7 @@ export async function searchPurchasableProducts(params: {
         carName: true,
         retailPrice: true,
         sellPrice: true,
-        costPriceUsd: true,
+        costPriceMain: true,
         taxRate: true,
         currency: true,
         manufacturer: { select: { name: true } },
@@ -131,7 +131,7 @@ export async function searchPurchasableProducts(params: {
       currency: p.currency,
       retailPrice: decimalToString(p.retailPrice ?? p.sellPrice ?? ZERO),
       sellPrice: decimalToString(p.sellPrice ?? ZERO),
-      costPriceUsd: decimalToString(p.costPriceUsd),
+      costPriceMain: decimalToString(p.costPriceMain),
       taxRate: decimalToString(p.taxRate ?? ZERO),
       onHand: decimalToString(onHand),
       reserved: "0",
@@ -380,7 +380,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     // different base costs depending on which document happened to exist.
     const invoice = await tx.invoice.findUnique({
       where: { orderId: order.id },
-      select: { id: true, exchangeRate: true, usdRate: true, subtotalUsd: true, status: true, type: true },
+      select: { id: true, exchangeRate: true, usdRate: true, subtotalMain: true, status: true, type: true },
     });
     if (!invoice || invoice.type !== "INVOICE" || invoice.status === "DRAFT" || invoice.status === "CANCELLED")
       throw new InvoiceError("RECEIPT_NEEDS_INVOICE");
@@ -428,20 +428,20 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     // The same cost in USD (lib/cost-usd.ts). Unknown is null and never blocks
     // the receipt: a vendor invoice written with no cash rate on file has no
     // usdRate, and its USD columns simply stay empty.
-    const landedUsdLines = await tx.landedCostLine.findMany({
+    const landedMainLines = await tx.landedCostLine.findMany({
       where: { landedCost: { invoiceId: invoice.id } },
-      select: { amountUsd: true },
+      select: { amountMain: true },
     });
-    const landedRateUsdValue = landedRateUsd(
-      invoice.subtotalUsd,
-      landedUsdLines.map((l) => l.amountUsd),
+    const landedRateMainValue = landedRateMain(
+      invoice.subtotalMain,
+      landedMainLines.map((l) => l.amountMain),
     );
-    const unitUsdOf = (productId: string) =>
-      receiptUnitUsd(
+    const unitMainOf = (productId: string) =>
+      receiptUnitMain(
         outstanding.get(productId)!.unitCost,
         exchangeRate,
         invoice.usdRate,
-        landedRateUsdValue,
+        landedRateMainValue,
       );
 
     const ref = await nextRef(tx, "receipt");
@@ -455,7 +455,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
         landedRate,
         exchangeRate,
         usdRate: invoice.usdRate,
-        landedRateUsd: landedRateUsdValue,
+        landedRateMain: landedRateMainValue,
         userId: user?.id ?? null,
         lines: {
           create: input.lines.map((l) => ({
@@ -464,7 +464,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
             orderLineId: l.orderLineId ?? sourceLine.get(l.productId) ?? null,
             quantity: dec(l.quantity),
             unitCost: unitCostOf(l.productId),
-            unitCostUsd: unitUsdOf(l.productId),
+            unitCostMain: unitMainOf(l.productId),
           })),
         },
       },
@@ -483,13 +483,13 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
       }),
       tx.product.findMany({
         where: { id: { in: productIds } },
-        select: { id: true, costPriceBase: true, costPriceUsd: true },
+        select: { id: true, costPriceBase: true, costPriceMain: true },
       }),
     ]);
     const onHandOf = new Map(onHandRows.map((r) => [r.productId, r._sum.quantity ?? ZERO]));
     // Both sides of the average are now base, so they are finally comparable.
     const oldCostOf = new Map(products.map((p) => [p.id, p.costPriceBase]));
-    const oldCostUsdOf = new Map(products.map((p) => [p.id, p.costPriceUsd]));
+    const oldCostMainOf = new Map(products.map((p) => [p.id, p.costPriceMain]));
 
     for (const productId of productIds) {
       const recvQty = picked.get(productId)!;
@@ -502,15 +502,15 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
         qtyOnHand.lessThanOrEqualTo(0) || oldCost == null
           ? unitCost
           : money(qtyOnHand.times(oldCost).plus(recvQty.times(unitCost)).dividedBy(denom));
-      const newCostUsd = nextAverageUsd(
+      const newCostMain = nextAverageMain(
         qtyOnHand,
-        oldCostUsdOf.get(productId) ?? null,
+        oldCostMainOf.get(productId) ?? null,
         recvQty,
-        unitUsdOf(productId),
+        unitMainOf(productId),
       );
       await tx.product.update({
         where: { id: productId },
-        data: { costPriceBase: newCost, costPriceUsd: newCostUsd },
+        data: { costPriceBase: newCost, costPriceMain: newCostMain },
       });
     }
 
@@ -522,7 +522,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
         type: "PURCHASE_IN",
         qtyDelta: dec(l.quantity),
         unitCost: unitCostOf(l.productId),
-        unitCostUsd: unitUsdOf(l.productId),
+        unitCostMain: unitMainOf(l.productId),
         sourceType: "RECEIPT",
         sourceId: receipt.id,
         userId: user?.id ?? null,
@@ -656,7 +656,7 @@ export async function payVendor(input: PaymentInput) {
           exchangeRate: true,
           paidAmountBase: true,
           usdRate: true,
-          paidAmountUsd: true,
+          paidAmountMain: true,
           creditNotes: { select: { status: true, total: true, refundedAmount: true } },
         },
       });
@@ -688,8 +688,8 @@ export async function payVendor(input: PaymentInput) {
           amountBase: settled.amountBase,
           fxGainLossBase: settled.fxGainLossBase,
           usdRate: cashTxn.usdRate,
-          amountUsd: settled.amountUsd,
-          fxGainLossUsd: settled.fxGainLossUsd,
+          amountMain: settled.amountMain,
+          fxGainLossMain: settled.fxGainLossMain,
         },
       });
 
@@ -715,7 +715,7 @@ export async function payVendor(input: PaymentInput) {
         data: {
           paidAmount,
           paidAmountBase: invoice.paidAmountBase.plus(settled.amountBase),
-          paidAmountUsd: plusUsd(invoice.paidAmountUsd, settled.amountUsd),
+          paidAmountMain: plusMain(invoice.paidAmountMain, settled.amountMain),
           status: paidAmount.greaterThanOrEqualTo(invoice.total) ? "PAID" : "PARTIALLY_PAID",
         },
       });

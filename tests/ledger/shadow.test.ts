@@ -54,7 +54,7 @@ describe("postSource", () => {
   it("a failing post leaves the action committed and a failure row", async () => {
     await setJournalMode("SHADOW");
     __setLoaderForTest("EXPENSE", async () => {
-      throw new RuleError("MISSING_USD", "Expense.amountUsd");
+      throw new RuleError("MISSING_USD", "Expense.amountMain");
     });
     await prisma.$transaction(async (tx) => {
       await tx.expenseCategory.create({ data: { name: "Rent" } });

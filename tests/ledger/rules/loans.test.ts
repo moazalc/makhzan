@@ -10,7 +10,7 @@ const invalid = expect.objectContaining({ code: "INVALID_FACTS" });
 
 const lent: LoanFacts = {
   loanId: "l1", date, counterpartyId: "p1", direction: "RECEIVABLE",
-  currency: "LYD", principal: D(7000), principalUsd: D(1000), exchangeRate: D(1), usdRate: D(7),
+  currency: "LYD", principal: D(7000), principalMain: D(1000), exchangeRate: D(1), usdRate: D(7),
   bankAccountId: "b1",
 };
 const borrowed: LoanFacts = { ...lent, direction: "PAYABLE" };
@@ -75,8 +75,8 @@ describe("loans", () => {
   });
 
   it("a loan with no USD figure is refused", () => {
-    expect(() => giveLoan({ ...lent, principalUsd: null })).toThrow(missing);
-    expect(() => repayLoan({ ...repayment, loan: { ...lent, principalUsd: null } })).toThrow(missing);
+    expect(() => giveLoan({ ...lent, principalMain: null })).toThrow(missing);
+    expect(() => repayLoan({ ...repayment, loan: { ...lent, principalMain: null } })).toThrow(missing);
     expect(() => repayLoan({ ...repayment, cash: { ...repayment.cash!, usd: null } })).toThrow(missing);
   });
 });

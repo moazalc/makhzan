@@ -30,14 +30,14 @@ export type ReceiptAvgAggregateOutputType = {
   landedRate: runtime.Decimal | null
   exchangeRate: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  landedRateUsd: runtime.Decimal | null
+  landedRateMain: runtime.Decimal | null
 }
 
 export type ReceiptSumAggregateOutputType = {
   landedRate: runtime.Decimal | null
   exchangeRate: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  landedRateUsd: runtime.Decimal | null
+  landedRateMain: runtime.Decimal | null
 }
 
 export type ReceiptMinAggregateOutputType = {
@@ -51,7 +51,7 @@ export type ReceiptMinAggregateOutputType = {
   landedRate: runtime.Decimal | null
   exchangeRate: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  landedRateUsd: runtime.Decimal | null
+  landedRateMain: runtime.Decimal | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -67,7 +67,7 @@ export type ReceiptMaxAggregateOutputType = {
   landedRate: runtime.Decimal | null
   exchangeRate: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  landedRateUsd: runtime.Decimal | null
+  landedRateMain: runtime.Decimal | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -83,7 +83,7 @@ export type ReceiptCountAggregateOutputType = {
   landedRate: number
   exchangeRate: number
   usdRate: number
-  landedRateUsd: number
+  landedRateMain: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -94,14 +94,14 @@ export type ReceiptAvgAggregateInputType = {
   landedRate?: true
   exchangeRate?: true
   usdRate?: true
-  landedRateUsd?: true
+  landedRateMain?: true
 }
 
 export type ReceiptSumAggregateInputType = {
   landedRate?: true
   exchangeRate?: true
   usdRate?: true
-  landedRateUsd?: true
+  landedRateMain?: true
 }
 
 export type ReceiptMinAggregateInputType = {
@@ -115,7 +115,7 @@ export type ReceiptMinAggregateInputType = {
   landedRate?: true
   exchangeRate?: true
   usdRate?: true
-  landedRateUsd?: true
+  landedRateMain?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -131,7 +131,7 @@ export type ReceiptMaxAggregateInputType = {
   landedRate?: true
   exchangeRate?: true
   usdRate?: true
-  landedRateUsd?: true
+  landedRateMain?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -147,7 +147,7 @@ export type ReceiptCountAggregateInputType = {
   landedRate?: true
   exchangeRate?: true
   usdRate?: true
-  landedRateUsd?: true
+  landedRateMain?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -250,7 +250,7 @@ export type ReceiptGroupByOutputType = {
   landedRate: runtime.Decimal
   exchangeRate: runtime.Decimal
   usdRate: runtime.Decimal | null
-  landedRateUsd: runtime.Decimal | null
+  landedRateMain: runtime.Decimal | null
   createdAt: Date
   updatedAt: Date
   _count: ReceiptCountAggregateOutputType | null
@@ -289,7 +289,7 @@ export type ReceiptWhereInput = {
   landedRate?: Prisma.DecimalFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: Prisma.DecimalNullableFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: Prisma.DecimalNullableFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFilter<"Receipt"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Receipt"> | Date | string
   order?: Prisma.XOR<Prisma.OrderScalarRelationFilter, Prisma.OrderWhereInput>
@@ -307,7 +307,7 @@ export type ReceiptOrderByWithRelationInput = {
   landedRate?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
-  landedRateUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  landedRateMain?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   order?: Prisma.OrderOrderByWithRelationInput
@@ -328,7 +328,7 @@ export type ReceiptWhereUniqueInput = Prisma.AtLeast<{
   landedRate?: Prisma.DecimalFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: Prisma.DecimalNullableFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: Prisma.DecimalNullableFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFilter<"Receipt"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Receipt"> | Date | string
   order?: Prisma.XOR<Prisma.OrderScalarRelationFilter, Prisma.OrderWhereInput>
@@ -346,7 +346,7 @@ export type ReceiptOrderByWithAggregationInput = {
   landedRate?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
-  landedRateUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  landedRateMain?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.ReceiptCountOrderByAggregateInput
@@ -370,7 +370,7 @@ export type ReceiptScalarWhereWithAggregatesInput = {
   landedRate?: Prisma.DecimalWithAggregatesFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalWithAggregatesFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableWithAggregatesFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: Prisma.DecimalNullableWithAggregatesFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: Prisma.DecimalNullableWithAggregatesFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Receipt"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Receipt"> | Date | string
 }
@@ -385,7 +385,7 @@ export type ReceiptCreateInput = {
   landedRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   order: Prisma.OrderCreateNestedOneWithoutReceiptsInput
@@ -403,7 +403,7 @@ export type ReceiptUncheckedCreateInput = {
   landedRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   lines?: Prisma.ReceiptLineUncheckedCreateNestedManyWithoutReceiptInput
@@ -419,7 +419,7 @@ export type ReceiptUpdateInput = {
   landedRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   order?: Prisma.OrderUpdateOneRequiredWithoutReceiptsNestedInput
@@ -437,7 +437,7 @@ export type ReceiptUncheckedUpdateInput = {
   landedRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lines?: Prisma.ReceiptLineUncheckedUpdateManyWithoutReceiptNestedInput
@@ -454,7 +454,7 @@ export type ReceiptCreateManyInput = {
   landedRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -469,7 +469,7 @@ export type ReceiptUpdateManyMutationInput = {
   landedRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -485,7 +485,7 @@ export type ReceiptUncheckedUpdateManyInput = {
   landedRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -511,7 +511,7 @@ export type ReceiptCountOrderByAggregateInput = {
   landedRate?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  landedRateUsd?: Prisma.SortOrder
+  landedRateMain?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -520,7 +520,7 @@ export type ReceiptAvgOrderByAggregateInput = {
   landedRate?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  landedRateUsd?: Prisma.SortOrder
+  landedRateMain?: Prisma.SortOrder
 }
 
 export type ReceiptMaxOrderByAggregateInput = {
@@ -534,7 +534,7 @@ export type ReceiptMaxOrderByAggregateInput = {
   landedRate?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  landedRateUsd?: Prisma.SortOrder
+  landedRateMain?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -550,7 +550,7 @@ export type ReceiptMinOrderByAggregateInput = {
   landedRate?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  landedRateUsd?: Prisma.SortOrder
+  landedRateMain?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -559,7 +559,7 @@ export type ReceiptSumOrderByAggregateInput = {
   landedRate?: Prisma.SortOrder
   exchangeRate?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  landedRateUsd?: Prisma.SortOrder
+  landedRateMain?: Prisma.SortOrder
 }
 
 export type ReceiptScalarRelationFilter = {
@@ -637,7 +637,7 @@ export type ReceiptCreateWithoutOrderInput = {
   landedRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   lines?: Prisma.ReceiptLineCreateNestedManyWithoutReceiptInput
@@ -653,7 +653,7 @@ export type ReceiptUncheckedCreateWithoutOrderInput = {
   landedRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   lines?: Prisma.ReceiptLineUncheckedCreateNestedManyWithoutReceiptInput
@@ -699,7 +699,7 @@ export type ReceiptScalarWhereInput = {
   landedRate?: Prisma.DecimalFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: Prisma.DecimalNullableFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: Prisma.DecimalNullableFilter<"Receipt"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFilter<"Receipt"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Receipt"> | Date | string
 }
@@ -714,7 +714,7 @@ export type ReceiptCreateWithoutLinesInput = {
   landedRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   order: Prisma.OrderCreateNestedOneWithoutReceiptsInput
@@ -731,7 +731,7 @@ export type ReceiptUncheckedCreateWithoutLinesInput = {
   landedRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -762,7 +762,7 @@ export type ReceiptUpdateWithoutLinesInput = {
   landedRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   order?: Prisma.OrderUpdateOneRequiredWithoutReceiptsNestedInput
@@ -779,7 +779,7 @@ export type ReceiptUncheckedUpdateWithoutLinesInput = {
   landedRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -794,7 +794,7 @@ export type ReceiptCreateManyOrderInput = {
   landedRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -809,7 +809,7 @@ export type ReceiptUpdateWithoutOrderInput = {
   landedRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lines?: Prisma.ReceiptLineUpdateManyWithoutReceiptNestedInput
@@ -825,7 +825,7 @@ export type ReceiptUncheckedUpdateWithoutOrderInput = {
   landedRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   lines?: Prisma.ReceiptLineUncheckedUpdateManyWithoutReceiptNestedInput
@@ -841,7 +841,7 @@ export type ReceiptUncheckedUpdateManyWithoutOrderInput = {
   landedRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  landedRateUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  landedRateMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -888,7 +888,7 @@ export type ReceiptSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   landedRate?: boolean
   exchangeRate?: boolean
   usdRate?: boolean
-  landedRateUsd?: boolean
+  landedRateMain?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   order?: boolean | Prisma.OrderDefaultArgs<ExtArgs>
@@ -907,7 +907,7 @@ export type ReceiptSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   landedRate?: boolean
   exchangeRate?: boolean
   usdRate?: boolean
-  landedRateUsd?: boolean
+  landedRateMain?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   order?: boolean | Prisma.OrderDefaultArgs<ExtArgs>
@@ -924,7 +924,7 @@ export type ReceiptSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   landedRate?: boolean
   exchangeRate?: boolean
   usdRate?: boolean
-  landedRateUsd?: boolean
+  landedRateMain?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   order?: boolean | Prisma.OrderDefaultArgs<ExtArgs>
@@ -941,12 +941,12 @@ export type ReceiptSelectScalar = {
   landedRate?: boolean
   exchangeRate?: boolean
   usdRate?: boolean
-  landedRateUsd?: boolean
+  landedRateMain?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ReceiptOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "status" | "orderId" | "receivedAt" | "note" | "userId" | "landedRate" | "exchangeRate" | "usdRate" | "landedRateUsd" | "createdAt" | "updatedAt", ExtArgs["result"]["receipt"]>
+export type ReceiptOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "status" | "orderId" | "receivedAt" | "note" | "userId" | "landedRate" | "exchangeRate" | "usdRate" | "landedRateMain" | "createdAt" | "updatedAt", ExtArgs["result"]["receipt"]>
 export type ReceiptInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   order?: boolean | Prisma.OrderDefaultArgs<ExtArgs>
   lines?: boolean | Prisma.Receipt$linesArgs<ExtArgs>
@@ -976,7 +976,7 @@ export type $ReceiptPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     landedRate: runtime.Decimal
     exchangeRate: runtime.Decimal
     usdRate: runtime.Decimal | null
-    landedRateUsd: runtime.Decimal | null
+    landedRateMain: runtime.Decimal | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["receipt"]>
@@ -1414,7 +1414,7 @@ export interface ReceiptFieldRefs {
   readonly landedRate: Prisma.FieldRef<"Receipt", 'Decimal'>
   readonly exchangeRate: Prisma.FieldRef<"Receipt", 'Decimal'>
   readonly usdRate: Prisma.FieldRef<"Receipt", 'Decimal'>
-  readonly landedRateUsd: Prisma.FieldRef<"Receipt", 'Decimal'>
+  readonly landedRateMain: Prisma.FieldRef<"Receipt", 'Decimal'>
   readonly createdAt: Prisma.FieldRef<"Receipt", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Receipt", 'DateTime'>
 }

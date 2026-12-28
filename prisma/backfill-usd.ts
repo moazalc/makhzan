@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../lib/generated/prisma/client";
-import { backfillUsd } from "../lib/backfill/usd";
+import { backfillMain } from "../lib/backfill/usd";
 
 // ---------------------------------------------------------------------------
 // Fill the USD measurement columns on rows written before they existed (books
@@ -26,7 +26,7 @@ async function main() {
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
   try {
     console.log(`USD backfill on ${new URL(url).pathname.replace(/^\//, "")}${apply ? " (apply)" : " (dry run)"}`);
-    const report = await backfillUsd(prisma, { apply });
+    const report = await backfillMain(prisma, { apply });
 
     console.table(report.tables.map(({ ids: _, ...t }) => t));
     if (report.expenseRatesUnparsed.length > 0) {

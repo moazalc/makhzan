@@ -11,7 +11,7 @@ import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { PurchaseOrderBuilder } from "@/modules/invoices/components/purchase-order-builder";
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
-import { getMainCurrency, perUsdRates } from "@/lib/fx";
+import { getMainCurrency, perMainRates } from "@/lib/fx";
 import { perMainOf } from "@/modules/invoices/money-view";
 
 export default async function EditPurchaseOrderPage({
@@ -55,7 +55,7 @@ export default async function EditPurchaseOrderPage({
         pageSize={SELLABLE_PAGE_SIZE}
         locale={locale}
         mainCurrency={mainCurrency}
-        perMain={await perUsdRates()}
+        perMain={await perMainRates()}
         edit={{
           id: order.id,
           kind: "order",

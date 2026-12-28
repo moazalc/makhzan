@@ -77,7 +77,7 @@ describe("journal checks", () => {
   it("a stock movement written without posting fails stock and coverage", async () => {
     const { productId, warehouseId } = await scenario();
     await prisma.$transaction((tx) =>
-      applyMovement(tx, { productId, warehouseId, type: "ADJUSTMENT", qtyDelta: D(-1), unitCostUsd: D(10), sourceType: "MANUAL", userId: null }),
+      applyMovement(tx, { productId, warehouseId, type: "ADJUSTMENT", qtyDelta: D(-1), unitCostMain: D(10), sourceType: "MANUAL", userId: null }),
     );
     expect(await failing()).toEqual({ "journal-stock": 1, "journal-coverage": 1 });
   });
@@ -95,7 +95,7 @@ describe("journal checks", () => {
     await scenario();
     const emp = await prisma.employee.findFirstOrThrow({ where: { name: "ب" } });
     await prisma.payslip.create({
-      data: { ref: "PS-X", employeeId: emp.id, period: "2026-10", currency: "LYD", grossSalary: D(1000), exchangeRate: D(1), grossSalaryBase: D(1000), usdRate: D(5), grossSalaryUsd: D(200) },
+      data: { ref: "PS-X", employeeId: emp.id, period: "2026-10", currency: "LYD", grossSalary: D(1000), exchangeRate: D(1), grossSalaryBase: D(1000), usdRate: D(5), grossSalaryMain: D(200) },
     });
     expect(await failing()).toEqual({ "journal-to-pay": 1, "journal-coverage": 1 });
   });
@@ -126,7 +126,7 @@ describe("journal checks", () => {
 describe("journal checks after a late landed cost", () => {
   const transit = async () => {
     const [row] = await prisma.$queryRawUnsafe<{ usd: string | null }[]>(`
-      SELECT SUM(l."debitUsd" - l."creditUsd")::text AS usd
+      SELECT SUM(l."debitMain" - l."creditMain")::text AS usd
       FROM "JournalLine" l JOIN "LedgerAccount" la ON la."id" = l."accountId"
       WHERE la."systemKey" = 'goodsInTransit'`);
     return D(row?.usd ?? 0).toFixed(2);
@@ -139,13 +139,13 @@ describe("journal checks after a late landed cost", () => {
     await s.sell(6);
     await s.landed("100");
     const adj = await prisma.landedCostAdjustmentLine.findFirstOrThrow();
-    expect(adj.stockUsd.toFixed(2)).toBe("40.00");
+    expect(adj.stockMain.toFixed(2)).toBe("40.00");
     expect(await prisma.journalFailure.count()).toBe(0);
     expect(await failing()).toEqual({});
 
     await s.sell(2);
     const sold = await prisma.deliveryLine.findFirstOrThrow({ orderBy: { id: "desc" }, where: { quantity: D(2) } });
-    expect(sold.unitCostUsd!.toFixed(2)).toBe("20.00");
+    expect(sold.unitCostMain!.toFixed(2)).toBe("20.00");
     expect(await failing()).toEqual({});
   });
 

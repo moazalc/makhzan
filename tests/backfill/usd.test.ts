@@ -4,7 +4,7 @@ import { asSuperAdmin } from "../helpers/auth";
 import { dec } from "../helpers/fixtures";
 import { usdFlow } from "../helpers/reconcile-flow";
 import { createAccount, createExpense, createExpenseCategory, payExpense } from "@/modules/banking/service";
-import { backfillUsd } from "@/lib/backfill/usd";
+import { backfillMain } from "@/lib/backfill/usd";
 
 // ---------------------------------------------------------------------------
 // The USD backfill gives rows written before measurement existed exactly what
@@ -14,20 +14,20 @@ import { backfillUsd } from "@/lib/backfill/usd";
 
 /** Every new column, per table, as text — what a test compares before and after. */
 const COLUMNS: Record<string, string[]> = {
-  AccountTransaction: ["usdRate", "amountDeltaUsd", "settledAmount", "settledRate"],
-  CreditEntry: ["usdRate", "amountDeltaUsd"],
-  PaymentAllocation: ["usdRate", "amountUsd", "fxGainLossUsd"],
-  Invoice: ["subtotalUsd", "taxTotalUsd", "totalUsd", "paidAmountUsd", "refundedAmountUsd", "lateDiscountUsd"],
-  InvoiceDiscount: ["usdRate", "amountUsd"],
-  LandedCostLine: ["usdRate", "amountUsd"],
-  LandedCostPayment: ["usdRate", "amountUsd"],
-  PartySettlement: ["usdRate", "fxDifferenceUsd"],
-  Expense: ["usdRate", "amountUsd"],
-  SalaryAdvance: ["usdRate", "amountUsd"],
-  AdvanceRepayment: ["usdRate", "amountUsd"],
-  Payslip: ["usdRate", "grossSalaryUsd"],
-  SalaryPayment: ["usdRate", "amountUsd"],
-  Loan: ["usdRate", "principalUsd"],
+  AccountTransaction: ["usdRate", "amountDeltaMain", "settledAmount", "settledRate"],
+  CreditEntry: ["usdRate", "amountDeltaMain"],
+  PaymentAllocation: ["usdRate", "amountMain", "fxGainLossMain"],
+  Invoice: ["subtotalMain", "taxTotalMain", "totalMain", "paidAmountMain", "refundedAmountMain", "lateDiscountMain"],
+  InvoiceDiscount: ["usdRate", "amountMain"],
+  LandedCostLine: ["usdRate", "amountMain"],
+  LandedCostPayment: ["usdRate", "amountMain"],
+  PartySettlement: ["usdRate", "fxDifferenceMain"],
+  Expense: ["usdRate", "amountMain"],
+  SalaryAdvance: ["usdRate", "amountMain"],
+  AdvanceRepayment: ["usdRate", "amountMain"],
+  Payslip: ["usdRate", "grossSalaryMain"],
+  SalaryPayment: ["usdRate", "amountMain"],
+  Loan: ["usdRate", "principalMain"],
 };
 
 async function snapshot() {
@@ -40,12 +40,12 @@ async function snapshot() {
 }
 
 /** What production looks like just after the migration: every new column unset. */
-async function wipeUsd(where = "TRUE") {
+async function wipeMain(where = "TRUE") {
   for (const [table, columns] of Object.entries(COLUMNS)) {
     if (table === "Invoice") {
       await prisma.$executeRawUnsafe(
-        `UPDATE "Invoice" SET "subtotalUsd" = NULL, "taxTotalUsd" = NULL, "totalUsd" = NULL,
-           "paidAmountUsd" = 0, "refundedAmountUsd" = 0, "lateDiscountUsd" = 0 WHERE ${where}`,
+        `UPDATE "Invoice" SET "subtotalMain" = NULL, "taxTotalMain" = NULL, "totalMain" = NULL,
+           "paidAmountMain" = 0, "refundedAmountMain" = 0, "lateDiscountMain" = 0 WHERE ${where}`,
       );
       continue;
     }
@@ -54,7 +54,7 @@ async function wipeUsd(where = "TRUE") {
   }
 }
 
-const reportOf = (report: Awaited<ReturnType<typeof backfillUsd>>, table: string) =>
+const reportOf = (report: Awaited<ReturnType<typeof backfillMain>>, table: string) =>
   report.tables.find((t) => t.table === table)!;
 
 beforeEach(async () => {
@@ -66,9 +66,9 @@ describe("USD backfill", () => {
   it("reproduces what the forward writes froze", async () => {
     await usdFlow({ typedRates: false });
     const before = await snapshot();
-    await wipeUsd();
+    await wipeMain();
 
-    const report = await backfillUsd(prisma, { apply: true });
+    const report = await backfillMain(prisma, { apply: true });
     expect(report.applied).toBe(true);
     expect(report.checks.every((c) => c.ok)).toBe(true);
     expect(report.expenseRatesUnparsed).toEqual([]);
@@ -77,9 +77,9 @@ describe("USD backfill", () => {
 
   it("a dry run changes nothing and reports what apply would do", async () => {
     await usdFlow();
-    await wipeUsd();
+    await wipeMain();
 
-    const report = await backfillUsd(prisma, { apply: false });
+    const report = await backfillMain(prisma, { apply: false });
     expect(report.applied).toBe(false);
     expect(report.checks.every((c) => c.ok)).toBe(true);
     expect(reportOf(report, "AccountTransaction").filled).toBeGreaterThan(0);
@@ -88,11 +88,11 @@ describe("USD backfill", () => {
 
   it("running it twice is the same as once", async () => {
     await usdFlow();
-    await wipeUsd();
-    await backfillUsd(prisma, { apply: true });
+    await wipeMain();
+    await backfillMain(prisma, { apply: true });
     const once = await snapshot();
 
-    const again = await backfillUsd(prisma, { apply: true });
+    const again = await backfillMain(prisma, { apply: true });
     expect(again.tables.map((t) => [t.table, t.candidates])).toEqual(
       again.tables.map((t) => [t.table, t.noRate]),
     );
@@ -102,14 +102,14 @@ describe("USD backfill", () => {
   it("never overwrites a value already written", async () => {
     await usdFlow();
     const [wiped, wrong] = await prisma.accountTransaction.findMany({ take: 2, orderBy: { id: "asc" } });
-    await prisma.$executeRaw`UPDATE "AccountTransaction" SET "usdRate" = NULL, "amountDeltaUsd" = NULL WHERE id = ${wiped!.id}`;
-    await prisma.$executeRaw`UPDATE "AccountTransaction" SET "amountDeltaUsd" = "amountDeltaUsd" + 1 WHERE id = ${wrong!.id}`;
+    await prisma.$executeRaw`UPDATE "AccountTransaction" SET "usdRate" = NULL, "amountDeltaMain" = NULL WHERE id = ${wiped!.id}`;
+    await prisma.$executeRaw`UPDATE "AccountTransaction" SET "amountDeltaMain" = "amountDeltaMain" + 1 WHERE id = ${wrong!.id}`;
 
-    const report = await backfillUsd(prisma, { apply: true });
+    const report = await backfillMain(prisma, { apply: true });
     expect(reportOf(report, "AccountTransaction")).toMatchObject({ candidates: 1, filled: 1 });
     // The wrong row was left alone, so the checks fail and nothing commits.
     const measure = report.checks.find((c) => c.key === "usd-measure")!;
-    expect(measure.failures).toEqual([expect.objectContaining({ id: wrong!.id, column: "amountDeltaUsd" })]);
+    expect(measure.failures).toEqual([expect.objectContaining({ id: wrong!.id, column: "amountDeltaMain" })]);
     expect(report.applied).toBe(false);
     const after = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: wiped!.id } });
     expect(after.usdRate).toBeNull();
@@ -132,12 +132,12 @@ describe("USD backfill", () => {
     await prisma.exchangeRate.create({
       data: { currency: "USD", effectiveFrom: new Date(row.createdAt.getTime() - 60_000), rateToBase: dec(12) },
     });
-    await wipeUsd();
+    await wipeMain();
 
-    expect((await backfillUsd(prisma, { apply: true })).applied).toBe(true);
+    expect((await backfillMain(prisma, { apply: true })).applied).toBe(true);
     const after = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: row.id } });
     expect(after.usdRate?.toString()).toBe("12");
-    expect(after.amountDeltaUsd?.toFixed(2)).toBe("100.00");
+    expect(after.amountDeltaMain?.toFixed(2)).toBe("100.00");
   });
 
   it("ignores bank rates: rows measure at the cash rate", async () => {
@@ -161,12 +161,12 @@ describe("USD backfill", () => {
         rateToBase: dec(12),
       },
     });
-    await wipeUsd();
+    await wipeMain();
 
-    expect((await backfillUsd(prisma, { apply: true })).applied).toBe(true);
+    expect((await backfillMain(prisma, { apply: true })).applied).toBe(true);
     const after = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: row.id } });
     expect(after.usdRate?.toString()).toBe("10");
-    expect(after.amountDeltaUsd?.toFixed(2)).toBe("120.00");
+    expect(after.amountDeltaMain?.toFixed(2)).toBe("120.00");
   });
 
   it("reads expense payment rates back from the description", async () => {
@@ -183,9 +183,9 @@ describe("USD backfill", () => {
     const second = await createExpense({ categoryId: category.id, accountId: usd.id, amount: "50" });
     const parsed = await payExpense(first.id, { amount: "100", accountId: lyd.id, rate: "11" });
     const noted = await payExpense(second.id, { amount: "50", accountId: lyd.id, rate: "11", note: "دفع نقدي" });
-    await wipeUsd();
+    await wipeMain();
 
-    const report = await backfillUsd(prisma, { apply: true });
+    const report = await backfillMain(prisma, { apply: true });
     expect(report.applied).toBe(true);
     const a = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: parsed.cashTxnId } });
     expect(a.settledAmount?.toFixed(2)).toBe("100.00");
@@ -198,9 +198,9 @@ describe("USD backfill", () => {
   it("counts rows from before any USD rate rather than guessing", async () => {
     await prisma.exchangeRate.deleteMany();
     await createAccount({ name: "دينار", type: "CASH", currency: "LYD", isDefault: false, openingBalance: "500" });
-    await wipeUsd();
+    await wipeMain();
 
-    const report = await backfillUsd(prisma, { apply: true });
+    const report = await backfillMain(prisma, { apply: true });
     expect(reportOf(report, "AccountTransaction")).toMatchObject({ candidates: 1, filled: 0, noRate: 1 });
     expect(report.checks.every((c) => c.ok)).toBe(true);
     expect(await prisma.accountTransaction.count({ where: { usdRate: { not: null } } })).toBe(0);

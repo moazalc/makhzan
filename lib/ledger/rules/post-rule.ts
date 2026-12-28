@@ -29,7 +29,7 @@ export async function postRule(
   for (const l of keepCents(entry.lines)) {
     lines.push({
       accountId: await resolve(l.account),
-      ...(l.side === "debit" ? { debitUsd: l.usd } : { creditUsd: l.usd }),
+      ...(l.side === "debit" ? { debitMain: l.usd } : { creditMain: l.usd }),
       amount: l.amount,
       currency: l.currency,
       rate: l.rate,

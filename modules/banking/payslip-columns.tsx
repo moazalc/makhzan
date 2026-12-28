@@ -57,7 +57,7 @@ export function payslipColumns({ showEmployee = true }: { showEmployee?: boolean
       header: header("gross"),
       align: "end",
       cell: (row, ctx) => (
-        <MoneyPair amount={row.grossSalary} currency={row.currency} main={row.grossSalaryUsd} ctx={ctx} />
+        <MoneyPair amount={row.grossSalary} currency={row.currency} main={row.grossSalaryMain} ctx={ctx} />
       ),
       exportValue: (row) => decimalToNumber(row.grossSalary),
       exportFormat: "money",

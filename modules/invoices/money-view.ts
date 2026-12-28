@@ -16,8 +16,8 @@ type DecimalLike = { toString(): string };
  * restating, so switching the view never revalues anything.
  *
  * `m()` covers the figures that only exist in document currency (line prices,
- * a derived discount). Figures with a stored `*Usd` twin — `paidAmountUsd`, an
- * allocation's `amountUsd` — must use the stored value instead: a payment
+ * a derived discount). Figures with a stored `*Usd` twin — `paidAmountMain`, an
+ * allocation's `amountMain` — must use the stored value instead: a payment
  * carries its own day's rate, and that gap IS the exchange gain or loss.
  */
 export type MoneyView = {

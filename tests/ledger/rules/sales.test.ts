@@ -9,7 +9,7 @@ const date = new Date("2026-12-05T10:00:00Z");
 
 const base: SaleInvoiceFacts = {
   invoiceId: "inv1", date, customerId: "c1", currency: "USD", exchangeRate: D(1), usdRate: null,
-  total: D(1000), subtotalUsd: D(1000), taxTotalUsd: D(0), totalUsd: D(1000), bankRateDiffUsd: null,
+  total: D(1000), subtotalMain: D(1000), taxTotalMain: D(0), totalMain: D(1000), bankRateDiffMain: null,
 };
 
 const find = (e: ReturnType<typeof issueSaleInvoice>, key: string, side: string) =>
@@ -34,7 +34,7 @@ describe("sale rules", () => {
   it("a bank-priced counter invoice splits the gap out of sales", () => {
     const e = issueSaleInvoice({
       ...base, currency: "LYD", usdRate: D(7), total: D(7500),
-      subtotalUsd: D("1071.43"), totalUsd: D("1071.43"), bankRateDiffUsd: D("71.43"),
+      subtotalMain: D("1071.43"), totalMain: D("1071.43"), bankRateDiffMain: D("71.43"),
     });
     expectBalanced(e);
     const dr = find(e, "receivables", "debit")!;
@@ -47,7 +47,7 @@ describe("sale rules", () => {
   });
 
   it("tax goes to the tax account", () => {
-    const e = issueSaleInvoice({ ...base, total: D(105), subtotalUsd: D(100), taxTotalUsd: D(5), totalUsd: D(105) });
+    const e = issueSaleInvoice({ ...base, total: D(105), subtotalMain: D(100), taxTotalMain: D(5), totalMain: D(105) });
     expectBalanced(e);
     expect(find(e, "receivables", "debit")!.usd.toFixed(2)).toBe("105.00");
     expect(find(e, "sales", "credit")!.usd.toFixed(2)).toBe("100.00");
@@ -56,7 +56,7 @@ describe("sale rules", () => {
 
   it("an invoice with no USD total is refused", () => {
     try {
-      issueSaleInvoice({ ...base, totalUsd: null });
+      issueSaleInvoice({ ...base, totalMain: null });
       expect.unreachable();
     } catch (e) {
       expect(e).toBeInstanceOf(RuleError);
@@ -65,7 +65,7 @@ describe("sale rules", () => {
   });
 
   it("a total that is not subtotal plus tax is refused", () => {
-    expect(() => issueSaleInvoice({ ...base, totalUsd: D("1000.01") })).toThrowError(
+    expect(() => issueSaleInvoice({ ...base, totalMain: D("1000.01") })).toThrowError(
       expect.objectContaining({ code: "INVALID_FACTS" }),
     );
   });
@@ -74,8 +74,8 @@ describe("sale rules", () => {
     const e = deliverSale({
       deliveryId: "d1", date,
       lines: [
-        { productId: "p1", quantity: D(3), unitCostUsd: D("12.345678") },
-        { productId: "p2", quantity: D(2), unitCostUsd: D(10) },
+        { productId: "p1", quantity: D(3), unitCostMain: D("12.345678") },
+        { productId: "p2", quantity: D(2), unitCostMain: D(10) },
       ],
     });
     expectBalanced(e);
@@ -91,7 +91,7 @@ describe("sale rules", () => {
 
   it("a delivery line with no cost is refused", () => {
     try {
-      deliverSale({ deliveryId: "d1", date, lines: [{ productId: "p1", quantity: D(1), unitCostUsd: null }] });
+      deliverSale({ deliveryId: "d1", date, lines: [{ productId: "p1", quantity: D(1), unitCostMain: null }] });
       expect.unreachable();
     } catch (e) {
       expect((e as RuleError).code).toBe("MISSING_COST");
@@ -100,7 +100,7 @@ describe("sale rules", () => {
 
   it("a discount reduces receivables", () => {
     const e = giveDiscount({
-      discountId: "x1", date, customerId: "c1", amount: D(350), amountUsd: D(50),
+      discountId: "x1", date, customerId: "c1", amount: D(350), amountMain: D(50),
       invoiceCurrency: "LYD", invoiceExchangeRate: D(1), invoiceUsdRate: D(7),
     });
     expectBalanced(e);

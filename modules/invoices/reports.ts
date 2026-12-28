@@ -69,16 +69,16 @@ export type SalesMarginRow = {
    * left out; a row made only of such documents has an UNKNOWN dollar revenue
    * (null, never "0"), and so does everything derived from it.
    */
-  revenueUsd: string | null;
-  cogsUsd: string | null;
-  marginUsd: string | null;
-  marginPctUsd: string | null;
-  costedRevenueUsd: string | null;
+  revenueMain: string | null;
+  cogsMain: string | null;
+  marginMain: string | null;
+  marginPctMain: string | null;
+  costedRevenueMain: string | null;
   quantity: string;
   documents: number;
   /**
    * Measured lines behind this row with no known DOLLAR cost — the lines left
-   * out of `marginUsd`. Drives the row's caveat. Lines of a document with no
+   * out of `marginMain`. Drives the row's caveat. Lines of a document with no
    * dollar rate are not counted: they are out of the dollar figures entirely.
    */
   uncostedLines: number;
@@ -140,9 +140,9 @@ type RawRow = {
   revenue: Prisma.Decimal;
   cogs: Prisma.Decimal | null;
   costed_revenue: Prisma.Decimal | null;
-  revenue_usd: Prisma.Decimal | null;
-  cogs_usd: Prisma.Decimal | null;
-  costed_revenue_usd: Prisma.Decimal | null;
+  revenue_main: Prisma.Decimal | null;
+  cogs_main: Prisma.Decimal | null;
+  costed_revenue_main: Prisma.Decimal | null;
   /** Distinct documents in the whole WINDOW with no dollar rate — the same on every row. */
   unmeasured: bigint;
   quantity: Prisma.Decimal;
@@ -237,8 +237,8 @@ async function runWindow(
         SUM(dl."quantity")                       AS delivered_qty,
         SUM(dl."quantity" * dl."unitCostBase")   AS cost_total,
         bool_or(dl."unitCostBase" IS NULL)       AS unknown,
-        SUM(dl."quantity" * dl."unitCostUsd")    AS cost_total_usd,
-        bool_or(dl."unitCostUsd" IS NULL)        AS unknown_usd
+        SUM(dl."quantity" * dl."unitCostMain")    AS cost_total_main,
+        bool_or(dl."unitCostMain" IS NULL)        AS unknown_main
       FROM "DeliveryLine" dl
       WHERE dl."invoiceLineId" IS NOT NULL
       GROUP BY dl."invoiceLineId"
@@ -259,13 +259,13 @@ async function runWindow(
         -- The same rule in dollars. Known independently of the base cost: a
         -- delivery with no dinar cost may still carry a dollar one.
         CASE
-          WHEN COALESCE(lc.unknown_usd, false) THEN NULL
+          WHEN COALESCE(lc.unknown_main, false) THEN NULL
           WHEN il."quantity" > COALESCE(lc.delivered_qty, 0)
-           AND il."expectedUnitCostUsd" IS NULL THEN NULL
-          ELSE COALESCE(lc.cost_total_usd, 0)
+           AND il."expectedUnitCostMain" IS NULL THEN NULL
+          ELSE COALESCE(lc.cost_total_main, 0)
              + GREATEST(il."quantity" - COALESCE(lc.delivered_qty, 0), 0)
-               * COALESCE(il."expectedUnitCostUsd", 0)
-        END AS cost_usd
+               * COALESCE(il."expectedUnitCostMain", 0)
+        END AS cost_main
       FROM "InvoiceLine" il
       LEFT JOIN line_costs lc ON lc.line_id = il."id"
     ),
@@ -290,7 +290,7 @@ async function runWindow(
                  WHEN il."bankPriced" AND i."priceRate" IS NOT NULL THEN i."priceRate"
                  ELSE i."usdRate"
                END
-        END                                            AS revenue_usd_gross,
+        END                                            AS revenue_main_gross,
         il."quantity"                                  AS qty,
         il."creditsLineId"                             AS credits_line_id,
         i."returnToStock"                              AS return_to_stock
@@ -321,7 +321,7 @@ async function runWindow(
         b.group_id,
         b.invoice_id,
         b.sign * b.revenue_gross     AS revenue,
-        b.sign * b.revenue_usd_gross AS revenue_usd,
+        b.sign * b.revenue_main_gross AS revenue_main,
         b.sign * b.qty               AS quantity,
         CASE
           WHEN ${isPurchase} THEN NULL
@@ -344,11 +344,11 @@ async function runWindow(
           WHEN b.credits_line_id IS NOT NULL AND NOT b.return_to_stock THEN 0
           WHEN b.credits_line_id IS NOT NULL THEN
             CASE
-              WHEN oc.cost_usd IS NULL OR ol."quantity" = 0 THEN NULL
-              ELSE -1 * b.qty * (oc.cost_usd / ol."quantity")
+              WHEN oc.cost_main IS NULL OR ol."quantity" = 0 THEN NULL
+              ELSE -1 * b.qty * (oc.cost_main / ol."quantity")
             END
-          ELSE c.cost_usd
-        END AS cogs_usd
+          ELSE c.cost_main
+        END AS cogs_main
       FROM base b
       LEFT JOIN line_cost c ON c.line_id = b.line_id
       LEFT JOIN "InvoiceLine" ol ON ol."id" = b.credits_line_id
@@ -363,22 +363,22 @@ async function runWindow(
       SUM(revenue) FILTER (WHERE cogs IS NOT NULL)      AS costed_revenue,
       -- In dollars: an unmeasured line is out of revenue, so it is out of the
       -- cost side too, or the margin would charge a cost against no revenue.
-      SUM(revenue_usd)                                  AS revenue_usd,
-      SUM(cogs_usd) FILTER (WHERE revenue_usd IS NOT NULL) AS cogs_usd,
-      SUM(revenue_usd) FILTER (WHERE cogs_usd IS NOT NULL AND revenue_usd IS NOT NULL)
-                                                        AS costed_revenue_usd,
+      SUM(revenue_main)                                  AS revenue_main,
+      SUM(cogs_main) FILTER (WHERE revenue_main IS NOT NULL) AS cogs_main,
+      SUM(revenue_main) FILTER (WHERE cogs_main IS NOT NULL AND revenue_main IS NOT NULL)
+                                                        AS costed_revenue_main,
       -- Over the whole window, not per row: one document can span several rows
       -- (by product), and summing per-row counts would count it more than once.
-      (SELECT COUNT(DISTINCT invoice_id) FROM base WHERE revenue_usd_gross IS NULL)
+      (SELECT COUNT(DISTINCT invoice_id) FROM base WHERE revenue_main_gross IS NULL)
                                                         AS unmeasured,
       SUM(quantity)                                     AS quantity,
       COUNT(DISTINCT invoice_id)                        AS documents,
       -- Coverage follows the margin it qualifies. The dollar margin is built
       -- on the measured lines only, so its caveat counts those alone; a line
       -- of a document with no dollar rate is counted in "unmeasured", not here.
-      COUNT(*) FILTER (WHERE revenue_usd IS NOT NULL AND cogs_usd IS NULL)
+      COUNT(*) FILTER (WHERE revenue_main IS NOT NULL AND cogs_main IS NULL)
                                                         AS uncosted_lines,
-      COUNT(*) FILTER (WHERE revenue_usd IS NOT NULL AND cogs_usd IS NOT NULL)
+      COUNT(*) FILTER (WHERE revenue_main IS NOT NULL AND cogs_main IS NOT NULL)
                                                         AS costed_lines,
       COUNT(*) FILTER (WHERE cogs IS NULL)              AS uncosted_lines_base,
       COUNT(*) FILTER (WHERE cogs IS NOT NULL)          AS costed_lines_base
@@ -443,10 +443,10 @@ function toRow(
   const margin = cogs === null ? null : costedRevenue.minus(cogs);
   // NULL revenue: every document behind the row is unmeasured. Its cost is then
   // out too (the query filters it to measured lines), so everything is unknown.
-  const revenueUsd = raw.revenue_usd;
-  const cogsUsd = revenueUsd === null ? null : raw.cogs_usd;
-  const costedRevenueUsd = revenueUsd === null ? null : (raw.costed_revenue_usd ?? ZERO);
-  const marginUsd = cogsUsd === null || costedRevenueUsd === null ? null : costedRevenueUsd.minus(cogsUsd);
+  const revenueMain = raw.revenue_main;
+  const cogsMain = revenueMain === null ? null : raw.cogs_main;
+  const costedRevenueMain = revenueMain === null ? null : (raw.costed_revenue_main ?? ZERO);
+  const marginMain = cogsMain === null || costedRevenueMain === null ? null : costedRevenueMain.minus(cogsMain);
 
   return {
     id,
@@ -456,11 +456,11 @@ function toRow(
     marginBase: margin === null ? null : str(margin),
     marginPct: marginPct(costedRevenue, margin),
     costedRevenueBase: str(costedRevenue),
-    revenueUsd: revenueUsd === null ? null : str(revenueUsd),
-    cogsUsd: cogsUsd === null ? null : str(cogsUsd),
-    marginUsd: marginUsd === null ? null : str(marginUsd),
-    marginPctUsd: costedRevenueUsd === null ? null : marginPct(costedRevenueUsd, marginUsd),
-    costedRevenueUsd: costedRevenueUsd === null ? null : str(costedRevenueUsd),
+    revenueMain: revenueMain === null ? null : str(revenueMain),
+    cogsMain: cogsMain === null ? null : str(cogsMain),
+    marginMain: marginMain === null ? null : str(marginMain),
+    marginPctMain: costedRevenueMain === null ? null : marginPct(costedRevenueMain, marginMain),
+    costedRevenueMain: costedRevenueMain === null ? null : str(costedRevenueMain),
     quantity: (raw.quantity ?? ZERO).toDecimalPlaces(3).toString(),
     documents: Number(raw.documents),
     uncostedLines: Number(raw.uncosted_lines),
@@ -497,13 +497,13 @@ function totalsOf(rows: SalesMarginRow[]): SalesMarginRow | null {
 
   // In dollars, over the MEASURED rows only; unknown when no row is measured,
   // the same rule a row follows.
-  const measured = rows.filter((r) => r.revenueUsd !== null);
-  const revenueUsd = measured.length === 0 ? null : measured.reduce((sum, r) => sum.plus(r.revenueUsd!), ZERO);
-  const costedUsd = measured.filter((r) => r.cogsUsd !== null);
-  const cogsUsd = costedUsd.length === 0 ? null : costedUsd.reduce((sum, r) => sum.plus(r.cogsUsd!), ZERO);
-  const costedRevenueUsd =
-    measured.length === 0 ? null : costedUsd.reduce((sum, r) => sum.plus(r.costedRevenueUsd!), ZERO);
-  const marginUsd = cogsUsd === null || costedRevenueUsd === null ? null : costedRevenueUsd.minus(cogsUsd);
+  const measured = rows.filter((r) => r.revenueMain !== null);
+  const revenueMain = measured.length === 0 ? null : measured.reduce((sum, r) => sum.plus(r.revenueMain!), ZERO);
+  const costedMain = measured.filter((r) => r.cogsMain !== null);
+  const cogsMain = costedMain.length === 0 ? null : costedMain.reduce((sum, r) => sum.plus(r.cogsMain!), ZERO);
+  const costedRevenueMain =
+    measured.length === 0 ? null : costedMain.reduce((sum, r) => sum.plus(r.costedRevenueMain!), ZERO);
+  const marginMain = cogsMain === null || costedRevenueMain === null ? null : costedRevenueMain.minus(cogsMain);
 
   return {
     id: "__total__",
@@ -513,11 +513,11 @@ function totalsOf(rows: SalesMarginRow[]): SalesMarginRow | null {
     marginBase: margin === null ? null : str(margin),
     marginPct: marginPct(costedRevenue, margin),
     costedRevenueBase: str(costedRevenue),
-    revenueUsd: revenueUsd === null ? null : str(revenueUsd),
-    cogsUsd: cogsUsd === null ? null : str(cogsUsd),
-    marginUsd: marginUsd === null ? null : str(marginUsd),
-    marginPctUsd: costedRevenueUsd === null ? null : marginPct(costedRevenueUsd, marginUsd),
-    costedRevenueUsd: costedRevenueUsd === null ? null : str(costedRevenueUsd),
+    revenueMain: revenueMain === null ? null : str(revenueMain),
+    cogsMain: cogsMain === null ? null : str(cogsMain),
+    marginMain: marginMain === null ? null : str(marginMain),
+    marginPctMain: costedRevenueMain === null ? null : marginPct(costedRevenueMain, marginMain),
+    costedRevenueMain: costedRevenueMain === null ? null : str(costedRevenueMain),
     quantity: rows
       .reduce((sum, r) => sum.plus(r.quantity), ZERO)
       .toDecimalPlaces(3)
@@ -551,8 +551,8 @@ function sortRows(rows: SalesMarginRow[], grouping: GroupingKey) {
   rows.sort(
     (a, b) =>
       Number(!!b.counter) - Number(!!a.counter) ||
-      Number(a.revenueUsd === null) - Number(b.revenueUsd === null) ||
-      Number(b.revenueUsd ?? 0) - Number(a.revenueUsd ?? 0),
+      Number(a.revenueMain === null) - Number(b.revenueMain === null) ||
+      Number(b.revenueMain ?? 0) - Number(a.revenueMain ?? 0),
   );
 }
 

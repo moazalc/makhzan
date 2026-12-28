@@ -7,7 +7,7 @@ import { getProductById, getCategoryTree, getManufacturerOptions } from "@/modul
 import { serializeProductForForm } from "@/modules/products/serialize";
 import { listProductPhotos } from "@/modules/products/photos";
 import { Page, PageHeader } from "@/components/layout/page";
-import { perUsdRates } from "@/lib/fx";
+import { perMainRates } from "@/lib/fx";
 import { guardPage } from "@/lib/rbac/guard";
 
 export default async function EditProductPage({
@@ -38,7 +38,7 @@ export default async function EditProductPage({
         ]}
       />
       <ProductForm
-        perMain={await perUsdRates()}
+        perMain={await perMainRates()}
         action={updateProductAction.bind(null, id)}
         initial={serializeProductForForm(record)}
         existingPhotos={photos.map((photo) => ({

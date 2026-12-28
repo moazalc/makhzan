@@ -42,7 +42,7 @@ describe("cash ledger", () => {
     const row = await prisma.accountTransaction.findFirstOrThrow({ where: { accountId: acc.id } });
     expect(row.type).toBe("OPENING");
     expect(row.usdRate?.toString()).toBe("10");
-    expect(str(row.amountDeltaUsd)).toBe("100.00");
+    expect(str(row.amountDeltaMain)).toBe("100.00");
   });
 
   it("a USD cash movement measures to its own amount even at a negotiated rate", async () => {
@@ -58,7 +58,7 @@ describe("cash ledger", () => {
       where: { transferId: transfer.id, accountId: usd.id },
     });
     expect(out.usdRate?.equals(out.exchangeRate)).toBe(true);
-    expect(str(out.amountDeltaUsd)).toBe("-100.00");
+    expect(str(out.amountDeltaMain)).toBe("-100.00");
   });
 
   it("a reversal is measured at its original's rate, so the two cancel", async () => {
@@ -77,8 +77,8 @@ describe("cash ledger", () => {
     const reversal = await reverseManualTransaction(original.id, { reason: "خطأ" });
 
     const first = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: original.id } });
-    expect(str(first.amountDeltaUsd)).toBe("120.00");
-    expect(str(reversal.amountDeltaUsd)).toBe("-120.00");
+    expect(str(first.amountDeltaMain)).toBe("120.00");
+    expect(str(reversal.amountDeltaMain)).toBe("-120.00");
   });
 
   it("with no USD rate on file, LYD money still moves and USD stays empty", async () => {
@@ -87,7 +87,7 @@ describe("cash ledger", () => {
     const row = await prisma.accountTransaction.findFirstOrThrow({ where: { accountId: acc.id } });
     expect(row.amountDeltaBase.toFixed(2)).toBe("500.00");
     expect(row.usdRate).toBeNull();
-    expect(row.amountDeltaUsd).toBeNull();
+    expect(row.amountDeltaMain).toBeNull();
   });
 });
 
@@ -101,7 +101,7 @@ describe("credit ledger", () => {
       amount: "1000",
     });
     expect(lyd.usdRate?.toString()).toBe("10");
-    expect(str(lyd.amountDeltaUsd)).toBe("100.00");
+    expect(str(lyd.amountDeltaMain)).toBe("100.00");
 
     const usd = await postPartyOpeningBalance({
       counterpartyId: party.id,
@@ -110,7 +110,7 @@ describe("credit ledger", () => {
       amount: "100",
     });
     expect(usd.usdRate?.toString()).toBe("10");
-    expect(str(usd.amountDeltaUsd)).toBe("100.00");
+    expect(str(usd.amountDeltaMain)).toBe("100.00");
   });
 
   it("a crossing credit movement measures both rows", async () => {
@@ -134,7 +134,7 @@ describe("credit ledger", () => {
       orderBy: { createdAt: "asc" },
     });
     expect(rows.map((r) => r.usdRate?.toString())).toEqual(["10", "10"]);
-    expect(rows.map((r) => str(r.amountDeltaUsd))).toEqual(["-30.00", "50.00"]);
+    expect(rows.map((r) => str(r.amountDeltaMain))).toEqual(["-30.00", "50.00"]);
   });
 });
 
@@ -167,12 +167,12 @@ describe("party settlements", () => {
     });
     expect(legs).toHaveLength(2);
     const sum = legs.reduce(
-      (acc, leg) => acc.plus(positionEffect(leg.direction, leg.amountDeltaUsd!)),
+      (acc, leg) => acc.plus(positionEffect(leg.direction, leg.amountDeltaMain!)),
       dec(0),
     );
     // 1,000 USD given up (−1000.00) against 3,600 AED × 1.36 ÷ 10 = 489.60 gained.
-    expect(str(settlement.fxDifferenceUsd)).toBe(sum.toFixed(2));
-    expect(str(settlement.fxDifferenceUsd)).toBe("-510.40");
+    expect(str(settlement.fxDifferenceMain)).toBe(sum.toFixed(2));
+    expect(str(settlement.fxDifferenceMain)).toBe("-510.40");
     expect(settlement.usdRate?.toString()).toBe("10");
   });
 });

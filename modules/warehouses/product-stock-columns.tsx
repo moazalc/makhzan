@@ -23,7 +23,7 @@ const unitLabel = (unit: string, locale: "en" | "ar") =>
 export type ProductPricing = {
   unit: string;
   /** Cost is a measurement, always in dollars. Null when no dollar cost is known. */
-  costPriceUsd: Prisma.Decimal | null;
+  costPriceMain: Prisma.Decimal | null;
   retailPrice: Prisma.Decimal | null;
   /** "Bulk" in the UI — the wholesale price carrying `bulkMarginPct`. */
   sellPrice: Prisma.Decimal | null;
@@ -108,8 +108,8 @@ export function productStockColumns({
       id: "avgCost",
       header: header("avgCost"),
       align: "end",
-      cell: (_row, { locale }) => money(pricing.costPriceUsd, measureCurrency, locale),
-      exportValue: () => decimalToNumber(pricing.costPriceUsd),
+      cell: (_row, { locale }) => money(pricing.costPriceMain, measureCurrency, locale),
+      exportValue: () => decimalToNumber(pricing.costPriceMain),
       exportFormat: "money",
     },
     {
@@ -117,8 +117,8 @@ export function productStockColumns({
       header: header("totalCost"),
       align: "end",
       cell: (row, { locale }) =>
-        money(costValue(pricing.costPriceUsd, row.quantity), measureCurrency, locale),
-      exportValue: (row) => decimalToNumber(costValue(pricing.costPriceUsd, row.quantity)),
+        money(costValue(pricing.costPriceMain, row.quantity), measureCurrency, locale),
+      exportValue: (row) => decimalToNumber(costValue(pricing.costPriceMain, row.quantity)),
       exportFormat: "money",
     },
     {

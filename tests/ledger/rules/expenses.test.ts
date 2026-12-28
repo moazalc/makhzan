@@ -8,13 +8,13 @@ const date = new Date("2026-12-05T10:00:00Z");
 
 const expense: ExpenseFacts = {
   expenseId: "e1", date, categoryId: "cat1",
-  amount: D(700), currency: "LYD", exchangeRate: D(1), usdRate: D(7), amountUsd: D(100),
+  amount: D(700), currency: "LYD", exchangeRate: D(1), usdRate: D(7), amountMain: D(100),
 };
 const payment: ExpensePaymentFacts = {
   cashTxnId: "t1", date, expense,
   settledAmount: D(300), settledBefore: D(0),
   bankAccountId: "b1", accountCurrency: "LYD",
-  cashAmount: D(-300), cashExchangeRate: D(1), cashUsdRate: D("7.2"), cashUsd: D("-41.67"),
+  cashAmount: D(-300), cashExchangeRate: D(1), cashUsdRate: D("7.2"), cashMain: D("-41.67"),
 };
 
 describe("expenses", () => {
@@ -33,7 +33,7 @@ describe("expenses", () => {
     const first = payExpense(payment);
     const second = payExpense({
       ...payment, cashTxnId: "t2",
-      settledAmount: D(400), settledBefore: D(300), cashAmount: D(-400), cashUsd: D("-55.56"),
+      settledAmount: D(400), settledBefore: D(300), cashAmount: D(-400), cashMain: D("-55.56"),
     });
     expectBalanced(first);
     expectBalanced(second);
@@ -46,8 +46,8 @@ describe("expenses", () => {
   it("a USD expense paid in dinars books the rate gap", () => {
     const e = payExpense({
       ...payment,
-      expense: { amount: D(100), currency: "USD", exchangeRate: D(7), usdRate: D(7), amountUsd: D(100) },
-      settledAmount: D(100), cashAmount: D(-720), cashUsdRate: D(7), cashUsd: D("-102.86"),
+      expense: { amount: D(100), currency: "USD", exchangeRate: D(7), usdRate: D(7), amountMain: D(100) },
+      settledAmount: D(100), cashAmount: D(-720), cashUsdRate: D(7), cashMain: D("-102.86"),
     });
     expectBalanced(e);
     expect(summary(e)).toEqual(["debit expensesToPay 100.00", "credit cash 102.86", "debit realisedFx 2.86"]);
@@ -57,8 +57,8 @@ describe("expenses", () => {
 
   it("an expense with no USD figure is refused", () => {
     const missing = expect.objectContaining({ code: "MISSING_USD" });
-    expect(() => recordExpense({ ...expense, amountUsd: null })).toThrow(missing);
-    expect(() => payExpense({ ...payment, expense: { ...expense, amountUsd: null } })).toThrow(missing);
+    expect(() => recordExpense({ ...expense, amountMain: null })).toThrow(missing);
+    expect(() => payExpense({ ...payment, expense: { ...expense, amountMain: null } })).toThrow(missing);
   });
 
   it("a payment that never stored what it settled is refused", () => {
@@ -68,7 +68,7 @@ describe("expenses", () => {
   });
 
   it("a payment that brings money in is refused", () => {
-    expect(() => payExpense({ ...payment, cashAmount: D(300), cashUsd: D("41.67") })).toThrow(
+    expect(() => payExpense({ ...payment, cashAmount: D(300), cashMain: D("41.67") })).toThrow(
       expect.objectContaining({ code: "INVALID_FACTS" }),
     );
   });

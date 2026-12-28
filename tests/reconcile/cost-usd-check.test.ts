@@ -34,7 +34,7 @@ async function usdCost() {
   return result!.failures;
 }
 
-function productInput(costPriceUsd: string) {
+function productInput(costPriceMain: string) {
   return productInputSchema.parse({
     label: "فلتر",
     forSale: true,
@@ -44,7 +44,7 @@ function productInput(costPriceUsd: string) {
     unit: "PIECE",
     sellPrice: "",
     retailPrice: "",
-    costPriceUsd,
+    costPriceMain,
     bulkMarginPct: "",
     retailMarginPct: "",
     taxRate: "",
@@ -125,13 +125,13 @@ describe("usd-cost", () => {
 
     // The flow really froze USD values, so a pass means something.
     const product = await prisma.product.findUniqueOrThrow({ where: { id: s.productId } });
-    expect(product.costPriceUsd!.equals(dec(15))).toBe(true);
+    expect(product.costPriceMain!.equals(dec(15))).toBe(true);
     const line = await prisma.deliveryLine.findFirstOrThrow({ where: { deliveryId: delivery.id } });
-    expect(line.unitCostUsd!.equals(dec(15))).toBe(true);
+    expect(line.unitCostMain!.equals(dec(15))).toBe(true);
     const invLine = await prisma.invoiceLine.findFirstOrThrow({
       where: { productId: s.productId, invoice: { direction: "SALE" } },
     });
-    expect(invLine.expectedUnitCostUsd!.equals(dec(15))).toBe(true);
+    expect(invLine.expectedUnitCostMain!.equals(dec(15))).toBe(true);
 
     expect(await usdCost()).toEqual([]);
   });
@@ -141,10 +141,10 @@ describe("usd-cost", () => {
     await buy(s, "5", "180");
     const delivery = await sell(s, 2);
     const line = await prisma.deliveryLine.findFirstOrThrow({ where: { deliveryId: delivery.id } });
-    await prisma.$executeRaw`UPDATE "DeliveryLine" SET "unitCostUsd" = "unitCostUsd" + 0.000001 WHERE id = ${line.id}`;
+    await prisma.$executeRaw`UPDATE "DeliveryLine" SET "unitCostMain" = "unitCostMain" + 0.000001 WHERE id = ${line.id}`;
 
     expect(await usdCost()).toEqual([
-      { table: "DeliveryLine", id: line.id, column: "unitCostUsd", stored: "20.000001", expected: "20.000000" },
+      { table: "DeliveryLine", id: line.id, column: "unitCostMain", stored: "20.000001", expected: "20.000000" },
     ]);
   });
 
@@ -153,11 +153,11 @@ describe("usd-cost", () => {
     // 40 USD) adopts its own unit cost, where the replay averages to 30.
     const s = await setup();
     await buy(s, "5", "180");
-    await prisma.$executeRaw`UPDATE "Product" SET "costPriceUsd" = NULL WHERE id = ${s.productId}`;
+    await prisma.$executeRaw`UPDATE "Product" SET "costPriceMain" = NULL WHERE id = ${s.productId}`;
     await buy(s, "5", "360");
 
     expect(await usdCost()).toEqual([
-      { table: "Product", id: s.productId, column: "costPriceUsd", stored: "40.000000", expected: "30.000000" },
+      { table: "Product", id: s.productId, column: "costPriceMain", stored: "40.000000", expected: "30.000000" },
     ]);
   });
 
@@ -192,7 +192,7 @@ describe("usd-cost", () => {
       initial: false,
       unitCost: "10",
     });
-    expect(move.unitCostUsd!.equals(dec(10))).toBe(true);
+    expect(move.unitCostMain!.equals(dec(10))).toBe(true);
     expect(await usdCost()).toEqual([]);
 
     // Correcting the rate it was measured at, afterwards, changes nothing: the
@@ -201,9 +201,9 @@ describe("usd-cost", () => {
     expect(await usdCost()).toEqual([]);
 
     // Stored at the bank rate instead, the check still expects the cash one.
-    await prisma.$executeRaw`UPDATE "StockMovement" SET "unitCostUsd" = 9.333333 WHERE id = ${move.id}`;
+    await prisma.$executeRaw`UPDATE "StockMovement" SET "unitCostMain" = 9.333333 WHERE id = ${move.id}`;
     expect(await usdCost()).toEqual([
-      { table: "StockMovement", id: move.id, column: "unitCostUsd", stored: "9.333333", expected: "10.000000" },
+      { table: "StockMovement", id: move.id, column: "unitCostMain", stored: "9.333333", expected: "10.000000" },
     ]);
   });
 
@@ -216,7 +216,7 @@ describe("usd-cost", () => {
     const bill = await prisma.invoice.findFirstOrThrow({ where: { direction: "PURCHASE" } });
     expect(bill.usdRate!.equals(dec(9))).toBe(true);
     const line = await prisma.receiptLine.findFirstOrThrow({ where: { receiptId: receipt.id } });
-    expect(line.unitCostUsd!.equals(dec(20))).toBe(true);
+    expect(line.unitCostMain!.equals(dec(20))).toBe(true);
 
     expect(await usdCost()).toEqual([]);
   });
@@ -232,7 +232,7 @@ describe("usd-cost", () => {
       initial: false,
       unitCost: "10",
     });
-    expect(move.unitCostUsd!.equals(dec(10))).toBe(true);
+    expect(move.unitCostMain!.equals(dec(10))).toBe(true);
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     await recordExchangeRate({ currency: "USD", effectiveFrom: yesterday, rateToBase: "10" });
     const backdated = await prisma.exchangeRate.findFirstOrThrow({ where: { rateToBase: dec(10) } });
@@ -244,7 +244,7 @@ describe("usd-cost", () => {
   it("a receipt from before 1b (no frozen usdRate) is costed from its invoice", async () => {
     const s = await setup();
     const receipt = await buy(s, "5", "180");
-    await prisma.$executeRaw`UPDATE "Receipt" SET "usdRate" = NULL, "landedRateUsd" = NULL WHERE id = ${receipt.id}`;
+    await prisma.$executeRaw`UPDATE "Receipt" SET "usdRate" = NULL, "landedRateMain" = NULL WHERE id = ${receipt.id}`;
     expect(await usdCost()).toEqual([]);
   });
 
@@ -279,14 +279,14 @@ describe("usd-cost", () => {
       reasonCode: "DAMAGE", reason: "Broken",
     });
     const move = await prisma.stockMovement.findFirstOrThrow({ where: { type: "ADJUSTMENT" } });
-    expect(move.unitCostUsd).not.toBeNull();
+    expect(move.unitCostMain).not.toBeNull();
     expect(await usdCost()).toEqual([]);
   });
 
-  it("usd-cost replay matches costPriceUsd after a late cost, including a delete", async () => {
+  it("usd-cost replay matches costPriceMain after a late cost, including a delete", async () => {
     await rate10();
     const s = await lateOrder();
-    const cost = async () => (await prisma.product.findUniqueOrThrow({ where: { id: s.productId } })).costPriceUsd!.toFixed(2);
+    const cost = async () => (await prisma.product.findUniqueOrThrow({ where: { id: s.productId } })).costPriceMain!.toFixed(2);
     await s.receive("10");
     await s.sell(6);
     const lc = await s.landed("100");
@@ -311,7 +311,7 @@ describe("usd-cost", () => {
     await s.landed("100");
     await s.receive("6");
     const product = await prisma.product.findUniqueOrThrow({ where: { id: s.productId } });
-    expect(product.costPriceUsd!.toFixed(2)).toBe("20.00");
+    expect(product.costPriceMain!.toFixed(2)).toBe("20.00");
     expect(await usdCost()).toEqual([]);
   });
 });

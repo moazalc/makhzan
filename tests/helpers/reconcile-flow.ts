@@ -125,7 +125,7 @@ export async function usdFlow(options: { partyOpenings?: boolean; typedRates?: b
   const landed = await createLandedCost({
     invoiceId: bill.id,
     lines: [
-      { label: "Customs", categoryId: category.id, amount: "1500", currency: cur, ...(cur === "LYD" && { perUsd: "5" }) },
+      { label: "Customs", categoryId: category.id, amount: "1500", currency: cur, ...(cur === "LYD" && { perMain: "5" }) },
       { label: "Freight", categoryId: category.id, amount: "200", currency: "USD" },
     ],
   });

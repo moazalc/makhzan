@@ -31,7 +31,7 @@ export type PayslipAvgAggregateOutputType = {
   exchangeRate: runtime.Decimal | null
   grossSalaryBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  grossSalaryUsd: runtime.Decimal | null
+  grossSalaryMain: runtime.Decimal | null
   paidAmount: runtime.Decimal | null
   advanceDeducted: runtime.Decimal | null
 }
@@ -41,7 +41,7 @@ export type PayslipSumAggregateOutputType = {
   exchangeRate: runtime.Decimal | null
   grossSalaryBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  grossSalaryUsd: runtime.Decimal | null
+  grossSalaryMain: runtime.Decimal | null
   paidAmount: runtime.Decimal | null
   advanceDeducted: runtime.Decimal | null
 }
@@ -56,7 +56,7 @@ export type PayslipMinAggregateOutputType = {
   exchangeRate: runtime.Decimal | null
   grossSalaryBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  grossSalaryUsd: runtime.Decimal | null
+  grossSalaryMain: runtime.Decimal | null
   paidAmount: runtime.Decimal | null
   advanceDeducted: runtime.Decimal | null
   status: $Enums.PayslipStatus | null
@@ -75,7 +75,7 @@ export type PayslipMaxAggregateOutputType = {
   exchangeRate: runtime.Decimal | null
   grossSalaryBase: runtime.Decimal | null
   usdRate: runtime.Decimal | null
-  grossSalaryUsd: runtime.Decimal | null
+  grossSalaryMain: runtime.Decimal | null
   paidAmount: runtime.Decimal | null
   advanceDeducted: runtime.Decimal | null
   status: $Enums.PayslipStatus | null
@@ -94,7 +94,7 @@ export type PayslipCountAggregateOutputType = {
   exchangeRate: number
   grossSalaryBase: number
   usdRate: number
-  grossSalaryUsd: number
+  grossSalaryMain: number
   paidAmount: number
   advanceDeducted: number
   status: number
@@ -110,7 +110,7 @@ export type PayslipAvgAggregateInputType = {
   exchangeRate?: true
   grossSalaryBase?: true
   usdRate?: true
-  grossSalaryUsd?: true
+  grossSalaryMain?: true
   paidAmount?: true
   advanceDeducted?: true
 }
@@ -120,7 +120,7 @@ export type PayslipSumAggregateInputType = {
   exchangeRate?: true
   grossSalaryBase?: true
   usdRate?: true
-  grossSalaryUsd?: true
+  grossSalaryMain?: true
   paidAmount?: true
   advanceDeducted?: true
 }
@@ -135,7 +135,7 @@ export type PayslipMinAggregateInputType = {
   exchangeRate?: true
   grossSalaryBase?: true
   usdRate?: true
-  grossSalaryUsd?: true
+  grossSalaryMain?: true
   paidAmount?: true
   advanceDeducted?: true
   status?: true
@@ -154,7 +154,7 @@ export type PayslipMaxAggregateInputType = {
   exchangeRate?: true
   grossSalaryBase?: true
   usdRate?: true
-  grossSalaryUsd?: true
+  grossSalaryMain?: true
   paidAmount?: true
   advanceDeducted?: true
   status?: true
@@ -173,7 +173,7 @@ export type PayslipCountAggregateInputType = {
   exchangeRate?: true
   grossSalaryBase?: true
   usdRate?: true
-  grossSalaryUsd?: true
+  grossSalaryMain?: true
   paidAmount?: true
   advanceDeducted?: true
   status?: true
@@ -279,7 +279,7 @@ export type PayslipGroupByOutputType = {
   exchangeRate: runtime.Decimal
   grossSalaryBase: runtime.Decimal
   usdRate: runtime.Decimal | null
-  grossSalaryUsd: runtime.Decimal | null
+  grossSalaryMain: runtime.Decimal | null
   paidAmount: runtime.Decimal
   advanceDeducted: runtime.Decimal
   status: $Enums.PayslipStatus
@@ -321,7 +321,7 @@ export type PayslipWhereInput = {
   exchangeRate?: Prisma.DecimalFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: Prisma.DecimalFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: Prisma.DecimalNullableFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: Prisma.DecimalNullableFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: Prisma.DecimalFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: Prisma.DecimalFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumPayslipStatusFilter<"Payslip"> | $Enums.PayslipStatus
@@ -342,7 +342,7 @@ export type PayslipOrderByWithRelationInput = {
   exchangeRate?: Prisma.SortOrder
   grossSalaryBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
-  grossSalaryUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  grossSalaryMain?: Prisma.SortOrderInput | Prisma.SortOrder
   paidAmount?: Prisma.SortOrder
   advanceDeducted?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -367,7 +367,7 @@ export type PayslipWhereUniqueInput = Prisma.AtLeast<{
   exchangeRate?: Prisma.DecimalFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: Prisma.DecimalFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: Prisma.DecimalNullableFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: Prisma.DecimalNullableFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: Prisma.DecimalFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: Prisma.DecimalFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumPayslipStatusFilter<"Payslip"> | $Enums.PayslipStatus
@@ -388,7 +388,7 @@ export type PayslipOrderByWithAggregationInput = {
   exchangeRate?: Prisma.SortOrder
   grossSalaryBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
-  grossSalaryUsd?: Prisma.SortOrderInput | Prisma.SortOrder
+  grossSalaryMain?: Prisma.SortOrderInput | Prisma.SortOrder
   paidAmount?: Prisma.SortOrder
   advanceDeducted?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -415,7 +415,7 @@ export type PayslipScalarWhereWithAggregatesInput = {
   exchangeRate?: Prisma.DecimalWithAggregatesFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: Prisma.DecimalWithAggregatesFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableWithAggregatesFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: Prisma.DecimalNullableWithAggregatesFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: Prisma.DecimalNullableWithAggregatesFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: Prisma.DecimalWithAggregatesFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: Prisma.DecimalWithAggregatesFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumPayslipStatusWithAggregatesFilter<"Payslip"> | $Enums.PayslipStatus
@@ -433,7 +433,7 @@ export type PayslipCreateInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.PayslipStatus
@@ -454,7 +454,7 @@ export type PayslipUncheckedCreateInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.PayslipStatus
@@ -473,7 +473,7 @@ export type PayslipUpdateInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumPayslipStatusFieldUpdateOperationsInput | $Enums.PayslipStatus
@@ -494,7 +494,7 @@ export type PayslipUncheckedUpdateInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumPayslipStatusFieldUpdateOperationsInput | $Enums.PayslipStatus
@@ -514,7 +514,7 @@ export type PayslipCreateManyInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.PayslipStatus
@@ -532,7 +532,7 @@ export type PayslipUpdateManyMutationInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumPayslipStatusFieldUpdateOperationsInput | $Enums.PayslipStatus
@@ -551,7 +551,7 @@ export type PayslipUncheckedUpdateManyInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumPayslipStatusFieldUpdateOperationsInput | $Enums.PayslipStatus
@@ -585,7 +585,7 @@ export type PayslipCountOrderByAggregateInput = {
   exchangeRate?: Prisma.SortOrder
   grossSalaryBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  grossSalaryUsd?: Prisma.SortOrder
+  grossSalaryMain?: Prisma.SortOrder
   paidAmount?: Prisma.SortOrder
   advanceDeducted?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -599,7 +599,7 @@ export type PayslipAvgOrderByAggregateInput = {
   exchangeRate?: Prisma.SortOrder
   grossSalaryBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  grossSalaryUsd?: Prisma.SortOrder
+  grossSalaryMain?: Prisma.SortOrder
   paidAmount?: Prisma.SortOrder
   advanceDeducted?: Prisma.SortOrder
 }
@@ -614,7 +614,7 @@ export type PayslipMaxOrderByAggregateInput = {
   exchangeRate?: Prisma.SortOrder
   grossSalaryBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  grossSalaryUsd?: Prisma.SortOrder
+  grossSalaryMain?: Prisma.SortOrder
   paidAmount?: Prisma.SortOrder
   advanceDeducted?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -633,7 +633,7 @@ export type PayslipMinOrderByAggregateInput = {
   exchangeRate?: Prisma.SortOrder
   grossSalaryBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  grossSalaryUsd?: Prisma.SortOrder
+  grossSalaryMain?: Prisma.SortOrder
   paidAmount?: Prisma.SortOrder
   advanceDeducted?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -647,7 +647,7 @@ export type PayslipSumOrderByAggregateInput = {
   exchangeRate?: Prisma.SortOrder
   grossSalaryBase?: Prisma.SortOrder
   usdRate?: Prisma.SortOrder
-  grossSalaryUsd?: Prisma.SortOrder
+  grossSalaryMain?: Prisma.SortOrder
   paidAmount?: Prisma.SortOrder
   advanceDeducted?: Prisma.SortOrder
 }
@@ -726,7 +726,7 @@ export type PayslipCreateWithoutEmployeeInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.PayslipStatus
@@ -745,7 +745,7 @@ export type PayslipUncheckedCreateWithoutEmployeeInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.PayslipStatus
@@ -794,7 +794,7 @@ export type PayslipScalarWhereInput = {
   exchangeRate?: Prisma.DecimalFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: Prisma.DecimalFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.DecimalNullableFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: Prisma.DecimalNullableFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: Prisma.DecimalNullableFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: Prisma.DecimalFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: Prisma.DecimalFilter<"Payslip"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumPayslipStatusFilter<"Payslip"> | $Enums.PayslipStatus
@@ -812,7 +812,7 @@ export type PayslipCreateWithoutPaymentsInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.PayslipStatus
@@ -832,7 +832,7 @@ export type PayslipUncheckedCreateWithoutPaymentsInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.PayslipStatus
@@ -866,7 +866,7 @@ export type PayslipUpdateWithoutPaymentsInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumPayslipStatusFieldUpdateOperationsInput | $Enums.PayslipStatus
@@ -886,7 +886,7 @@ export type PayslipUncheckedUpdateWithoutPaymentsInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumPayslipStatusFieldUpdateOperationsInput | $Enums.PayslipStatus
@@ -904,7 +904,7 @@ export type PayslipCreateManyEmployeeInput = {
   exchangeRate?: runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.PayslipStatus
@@ -922,7 +922,7 @@ export type PayslipUpdateWithoutEmployeeInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumPayslipStatusFieldUpdateOperationsInput | $Enums.PayslipStatus
@@ -941,7 +941,7 @@ export type PayslipUncheckedUpdateWithoutEmployeeInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumPayslipStatusFieldUpdateOperationsInput | $Enums.PayslipStatus
@@ -960,7 +960,7 @@ export type PayslipUncheckedUpdateManyWithoutEmployeeInput = {
   exchangeRate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   grossSalaryBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
-  grossSalaryUsd?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  grossSalaryMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   advanceDeducted?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumPayslipStatusFieldUpdateOperationsInput | $Enums.PayslipStatus
@@ -1010,7 +1010,7 @@ export type PayslipSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   exchangeRate?: boolean
   grossSalaryBase?: boolean
   usdRate?: boolean
-  grossSalaryUsd?: boolean
+  grossSalaryMain?: boolean
   paidAmount?: boolean
   advanceDeducted?: boolean
   status?: boolean
@@ -1032,7 +1032,7 @@ export type PayslipSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   exchangeRate?: boolean
   grossSalaryBase?: boolean
   usdRate?: boolean
-  grossSalaryUsd?: boolean
+  grossSalaryMain?: boolean
   paidAmount?: boolean
   advanceDeducted?: boolean
   status?: boolean
@@ -1052,7 +1052,7 @@ export type PayslipSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   exchangeRate?: boolean
   grossSalaryBase?: boolean
   usdRate?: boolean
-  grossSalaryUsd?: boolean
+  grossSalaryMain?: boolean
   paidAmount?: boolean
   advanceDeducted?: boolean
   status?: boolean
@@ -1072,7 +1072,7 @@ export type PayslipSelectScalar = {
   exchangeRate?: boolean
   grossSalaryBase?: boolean
   usdRate?: boolean
-  grossSalaryUsd?: boolean
+  grossSalaryMain?: boolean
   paidAmount?: boolean
   advanceDeducted?: boolean
   status?: boolean
@@ -1081,7 +1081,7 @@ export type PayslipSelectScalar = {
   updatedAt?: boolean
 }
 
-export type PayslipOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "employeeId" | "period" | "currency" | "grossSalary" | "exchangeRate" | "grossSalaryBase" | "usdRate" | "grossSalaryUsd" | "paidAmount" | "advanceDeducted" | "status" | "note" | "createdAt" | "updatedAt", ExtArgs["result"]["payslip"]>
+export type PayslipOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "employeeId" | "period" | "currency" | "grossSalary" | "exchangeRate" | "grossSalaryBase" | "usdRate" | "grossSalaryMain" | "paidAmount" | "advanceDeducted" | "status" | "note" | "createdAt" | "updatedAt", ExtArgs["result"]["payslip"]>
 export type PayslipInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   employee?: boolean | Prisma.EmployeeDefaultArgs<ExtArgs>
   payments?: boolean | Prisma.Payslip$paymentsArgs<ExtArgs>
@@ -1110,7 +1110,7 @@ export type $PayslipPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     exchangeRate: runtime.Decimal
     grossSalaryBase: runtime.Decimal
     usdRate: runtime.Decimal | null
-    grossSalaryUsd: runtime.Decimal | null
+    grossSalaryMain: runtime.Decimal | null
     paidAmount: runtime.Decimal
     advanceDeducted: runtime.Decimal
     status: $Enums.PayslipStatus
@@ -1551,7 +1551,7 @@ export interface PayslipFieldRefs {
   readonly exchangeRate: Prisma.FieldRef<"Payslip", 'Decimal'>
   readonly grossSalaryBase: Prisma.FieldRef<"Payslip", 'Decimal'>
   readonly usdRate: Prisma.FieldRef<"Payslip", 'Decimal'>
-  readonly grossSalaryUsd: Prisma.FieldRef<"Payslip", 'Decimal'>
+  readonly grossSalaryMain: Prisma.FieldRef<"Payslip", 'Decimal'>
   readonly paidAmount: Prisma.FieldRef<"Payslip", 'Decimal'>
   readonly advanceDeducted: Prisma.FieldRef<"Payslip", 'Decimal'>
   readonly status: Prisma.FieldRef<"Payslip", 'PayslipStatus'>

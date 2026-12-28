@@ -3,9 +3,9 @@ import type { Currency } from "@/lib/generated/prisma/enums";
 import {
   MEASURE_CURRENCY,
   measureRate,
-  plusUsd,
+  plusMain,
   rateMoment,
-  toUsd,
+  toMain,
   usdRateAt,
   type UsdRateRow,
 } from "@/lib/measure";
@@ -33,7 +33,7 @@ import type { CheckResult } from "@/lib/reconcile/types";
 
 export type TableReport = { table: string; candidates: number; filled: number; noRate: number; /** The rows filled. */ ids: string[] };
 
-export type UsdBackfillReport = {
+export type MainBackfillReport = {
   applied: boolean;
   tables: TableReport[];
   /** Cross-currency expense payments whose rate could not be read back from the description. */
@@ -44,13 +44,13 @@ export type UsdBackfillReport = {
 type Tx = Prisma.TransactionClient;
 
 class Rollback extends Error {
-  constructor(public readonly report: UsdBackfillReport) {
+  constructor(public readonly report: MainBackfillReport) {
     super("rollback");
   }
 }
 
 /** The row's base figure measured at `usdRate`, as the forward write does. */
-const measure = toUsd;
+const measure = toMain;
 
 /** What a payment description written by `payExpense` says it settled. */
 const SETTLED = /^(\d+(?:\.\d+)?) (LYD|USD|AED) @ (\d+(?:\.\d+)?)$/;
@@ -77,7 +77,7 @@ async function fill<T extends { id: string }>(
  * first dollar rate that first rate, as the journal does for the same row
  * (lib/ledger/load/fill.ts); without it such a row stays unset.
  */
-export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promise<Omit<UsdBackfillReport, "applied" | "checks">> {
+export async function fillMain(tx: Tx, opts: { firstRate?: boolean } = {}): Promise<Omit<MainBackfillReport, "applied" | "checks">> {
   const rates: UsdRateRow[] = await tx.exchangeRate.findMany({
     where: { currency: MEASURE_CURRENCY, type: "CASH", correctedBy: { is: null } },
     select: { effectiveFrom: true, createdAt: true, rateToBase: true },
@@ -122,7 +122,7 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
         if (!usdRate) return false;
         await tx.accountTransaction.update({
           where: { id: t.id },
-          data: { usdRate, amountDeltaUsd: measure(t.amountDeltaBase, usdRate) },
+          data: { usdRate, amountDeltaMain: measure(t.amountDeltaBase, usdRate) },
         });
         return true;
       },
@@ -141,7 +141,7 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
         if (!usdRate) return false;
         await tx.creditEntry.update({
           where: { id: e.id },
-          data: { usdRate, amountDeltaUsd: measure(e.amountDeltaBase, usdRate) },
+          data: { usdRate, amountDeltaMain: measure(e.amountDeltaBase, usdRate) },
         });
         return true;
       },
@@ -159,7 +159,7 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
           id: true,
           amount: true,
           amountBase: true,
-          bankRateDiffUsd: true,
+          bankRateDiffMain: true,
           cashTxn: { select: { usdRate: true } },
           invoice: { select: { direction: true, exchangeRate: true, usdRate: true } },
         },
@@ -167,17 +167,17 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
       async (a) => {
         const usdRate = a.cashTxn.usdRate;
         if (!usdRate) return false;
-        const amountUsd = measure(a.amountBase, usdRate);
-        const booked = toUsd(a.amount.mul(a.invoice.exchangeRate).toDecimalPlaces(2), a.invoice.usdRate);
-        const delta = amountUsd && booked && amountUsd.minus(booked);
+        const amountMain = measure(a.amountBase, usdRate);
+        const booked = toMain(a.amount.mul(a.invoice.exchangeRate).toDecimalPlaces(2), a.invoice.usdRate);
+        const delta = amountMain && booked && amountMain.minus(booked);
         await tx.paymentAllocation.update({
           where: { id: a.id },
           data: {
             usdRate,
-            amountUsd,
+            amountMain,
             // Less the bank rate difference a transfer books on its own (1c).
-            fxGainLossUsd:
-              delta && (a.invoice.direction === "SALE" ? delta : delta.negated()).minus(a.bankRateDiffUsd ?? 0),
+            fxGainLossMain:
+              delta && (a.invoice.direction === "SALE" ? delta : delta.negated()).minus(a.bankRateDiffMain ?? 0),
           },
         });
         return true;
@@ -185,13 +185,13 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
     ),
   );
 
-  // Invoices already carry their USD rate; a null `totalUsd` marks one written
-  // before measurement. `paidAmountUsd` is Σ its allocations' own USD values.
+  // Invoices already carry their USD rate; a null `totalMain` marks one written
+  // before measurement. `paidAmountMain` is Σ its allocations' own USD values.
   tables.push(
     await fill(
       "Invoice",
       await tx.invoice.findMany({
-        where: { totalUsd: null },
+        where: { totalMain: null },
         select: {
           id: true,
           usdRate: true,
@@ -199,26 +199,26 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
           taxTotalBase: true,
           refundedAmountBase: true,
           lateDiscountBase: true,
-          allocations: { select: { amountUsd: true } },
+          allocations: { select: { amountMain: true } },
         },
       }),
       async (i) => {
         const usdRate = i.usdRate;
         if (!usdRate) return false;
-        const subtotalUsd = measure(i.subtotalBase, usdRate);
-        const taxTotalUsd = measure(i.taxTotalBase, usdRate);
+        const subtotalMain = measure(i.subtotalBase, usdRate);
+        const taxTotalMain = measure(i.taxTotalBase, usdRate);
         await tx.invoice.update({
           where: { id: i.id },
           data: {
-            subtotalUsd,
-            taxTotalUsd,
-            totalUsd: plusUsd(subtotalUsd, taxTotalUsd),
-            paidAmountUsd: i.allocations.reduce<Prisma.Decimal | null>(
-              (sum, a) => plusUsd(sum, a.amountUsd),
+            subtotalMain,
+            taxTotalMain,
+            totalMain: plusMain(subtotalMain, taxTotalMain),
+            paidAmountMain: i.allocations.reduce<Prisma.Decimal | null>(
+              (sum, a) => plusMain(sum, a.amountMain),
               new Prisma.Decimal(0),
             ),
-            refundedAmountUsd: measure(i.refundedAmountBase, usdRate),
-            lateDiscountUsd: measure(i.lateDiscountBase, usdRate),
+            refundedAmountMain: measure(i.refundedAmountBase, usdRate),
+            lateDiscountMain: measure(i.lateDiscountBase, usdRate),
           },
         });
         return true;
@@ -238,7 +238,7 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
         if (!usdRate) return false;
         await tx.invoiceDiscount.update({
           where: { id: d.id },
-          data: { usdRate, amountUsd: measure(d.amountBase, usdRate) },
+          data: { usdRate, amountMain: measure(d.amountBase, usdRate) },
         });
         return true;
       },
@@ -264,7 +264,7 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
         if (!usdRate) return false;
         await tx.landedCostLine.update({
           where: { id: l.id },
-          data: { usdRate, amountUsd: measure(l.amountBase, usdRate) },
+          data: { usdRate, amountMain: measure(l.amountBase, usdRate) },
         });
         return true;
       },
@@ -295,7 +295,7 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
         if (!usdRate) return false;
         await tx.landedCostPayment.update({
           where: { id: p.id },
-          data: { usdRate, amountUsd: measure(p.amountBase, usdRate) },
+          data: { usdRate, amountMain: measure(p.amountBase, usdRate) },
         });
         return true;
       },
@@ -316,18 +316,18 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
         if (!usdRate) return false;
         const legs = await tx.creditEntry.findMany({
           where: { sourceType: "SETTLEMENT", sourceId: s.id },
-          select: { direction: true, amountDeltaUsd: true },
+          select: { direction: true, amountDeltaMain: true },
         });
-        const fxDifferenceUsd = legs.reduce<Prisma.Decimal | null>(
+        const fxDifferenceMain = legs.reduce<Prisma.Decimal | null>(
           (sum, e) =>
-            plusUsd(
+            plusMain(
               sum,
-              e.amountDeltaUsd &&
-                (e.direction === "RECEIVABLE" ? e.amountDeltaUsd : e.amountDeltaUsd.negated()),
+              e.amountDeltaMain &&
+                (e.direction === "RECEIVABLE" ? e.amountDeltaMain : e.amountDeltaMain.negated()),
             ),
           new Prisma.Decimal(0),
         );
-        await tx.partySettlement.update({ where: { id: s.id }, data: { usdRate, fxDifferenceUsd } });
+        await tx.partySettlement.update({ where: { id: s.id }, data: { usdRate, fxDifferenceMain } });
         return true;
       },
     ),
@@ -362,7 +362,7 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
       (await tx.expense.findMany({ where: { usdRate: null }, select: { ...docSelect, amountBase: true } })).map(
         (r) => ({ ...r, base: r.amountBase }),
       ),
-      (id, usdRate, amountUsd) => tx.expense.update({ where: { id }, data: { usdRate, amountUsd } }),
+      (id, usdRate, amountMain) => tx.expense.update({ where: { id }, data: { usdRate, amountMain } }),
     ),
   );
   tables.push(
@@ -371,7 +371,7 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
       (await tx.salaryAdvance.findMany({ where: { usdRate: null }, select: { ...docSelect, amountBase: true } })).map(
         (r) => ({ ...r, base: r.amountBase }),
       ),
-      (id, usdRate, amountUsd) => tx.salaryAdvance.update({ where: { id }, data: { usdRate, amountUsd } }),
+      (id, usdRate, amountMain) => tx.salaryAdvance.update({ where: { id }, data: { usdRate, amountMain } }),
     ),
   );
   tables.push(
@@ -380,7 +380,7 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
       (
         await tx.advanceRepayment.findMany({ where: { usdRate: null }, select: { ...docSelect, amountBase: true } })
       ).map((r) => ({ ...r, base: r.amountBase })),
-      (id, usdRate, amountUsd) => tx.advanceRepayment.update({ where: { id }, data: { usdRate, amountUsd } }),
+      (id, usdRate, amountMain) => tx.advanceRepayment.update({ where: { id }, data: { usdRate, amountMain } }),
     ),
   );
   // A payslip has no business date; it read its rate when it was issued.
@@ -393,7 +393,7 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
           select: { id: true, currency: true, exchangeRate: true, createdAt: true, grossSalaryBase: true },
         })
       ).map((r) => ({ ...r, date: r.createdAt, base: r.grossSalaryBase })),
-      (id, usdRate, grossSalaryUsd) => tx.payslip.update({ where: { id }, data: { usdRate, grossSalaryUsd } }),
+      (id, usdRate, grossSalaryMain) => tx.payslip.update({ where: { id }, data: { usdRate, grossSalaryMain } }),
     ),
   );
   tables.push(
@@ -402,7 +402,7 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
       (await tx.salaryPayment.findMany({ where: { usdRate: null }, select: { ...docSelect, amountBase: true } })).map(
         (r) => ({ ...r, base: r.amountBase }),
       ),
-      (id, usdRate, amountUsd) => tx.salaryPayment.update({ where: { id }, data: { usdRate, amountUsd } }),
+      (id, usdRate, amountMain) => tx.salaryPayment.update({ where: { id }, data: { usdRate, amountMain } }),
     ),
   );
   tables.push(
@@ -411,7 +411,7 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
       (await tx.loan.findMany({ where: { usdRate: null }, select: { ...docSelect, principalBase: true } })).map(
         (r) => ({ ...r, base: r.principalBase }),
       ),
-      (id, usdRate, principalUsd) => tx.loan.update({ where: { id }, data: { usdRate, principalUsd } }),
+      (id, usdRate, principalMain) => tx.loan.update({ where: { id }, data: { usdRate, principalMain } }),
     ),
   );
 
@@ -419,7 +419,7 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
   // rate 1. Across currencies the rate lived only in the description
   // `payExpense` wrote ("100 USD @ 11"), accepted only when it re-derives the
   // cash that actually moved; anything else is listed and left unset.
-  const expenseRatesUnparsed: UsdBackfillReport["expenseRatesUnparsed"] = [];
+  const expenseRatesUnparsed: MainBackfillReport["expenseRatesUnparsed"] = [];
   const payments = await tx.accountTransaction.findMany({
     where: { sourceType: "EXPENSE", settledRate: null },
     select: {
@@ -476,14 +476,14 @@ export async function fillUsd(tx: Tx, opts: { firstRate?: boolean } = {}): Promi
  * same transaction. Commits only when `apply` is set AND every check passes;
  * otherwise rolls back and reports what it would have done.
  */
-export async function backfillUsd(db: PrismaClient, opts: { apply: boolean }): Promise<UsdBackfillReport> {
+export async function backfillMain(db: PrismaClient, opts: { apply: boolean }): Promise<MainBackfillReport> {
   try {
     return await db.$transaction(
       async (tx) => {
-        const filled = await fillUsd(tx);
+        const filled = await fillMain(tx);
         const checks = await runChecks(tx, USD_CHECKS);
         const passed = checks.every((c) => c.ok);
-        const report: UsdBackfillReport = { applied: opts.apply && passed, ...filled, checks };
+        const report: MainBackfillReport = { applied: opts.apply && passed, ...filled, checks };
         if (!report.applied) throw new Rollback(report);
         return report;
       },

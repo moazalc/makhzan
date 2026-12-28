@@ -83,9 +83,9 @@ const EMPTY: SalesFigures = { revenue: "0", margin: "0", marginPct: null, uncost
 const figures = (row: SalesMarginRow | null | undefined): SalesFigures =>
   row
     ? {
-        revenue: row.revenueUsd,
-        margin: row.marginUsd,
-        marginPct: row.marginPctUsd,
+        revenue: row.revenueMain,
+        margin: row.marginMain,
+        marginPct: row.marginPctMain,
         uncostedLines: row.uncostedLines,
       }
     : EMPTY;
@@ -154,8 +154,8 @@ function monthlyTrend(rows: SalesMarginRow[], firstMonth: string): TrendPoint[] 
     const row = byMonth.get(month);
     return {
       month,
-      revenue: row ? (row.revenueUsd === null ? null : Number(row.revenueUsd)) : 0,
-      margin: row ? (row.marginUsd === null ? null : Number(row.marginUsd)) : 0,
+      revenue: row ? (row.revenueMain === null ? null : Number(row.revenueMain)) : 0,
+      margin: row ? (row.marginMain === null ? null : Number(row.marginMain)) : 0,
     };
   });
 }
@@ -223,8 +223,8 @@ export async function getPartyHistory(
   // Over the months that are measured in dollars. A year with sales but none
   // measurable is unknown, not zero.
   const thisYear = run.rows.filter((row) => row.id.startsWith(`${year}-`));
-  const measured = thisYear.filter((row) => row.revenueUsd !== null);
-  const yearRevenue = measured.reduce((sum, row) => sum + Number(row.revenueUsd), 0);
+  const measured = thisYear.filter((row) => row.revenueMain !== null);
+  const yearRevenue = measured.reduce((sum, row) => sum + Number(row.revenueMain), 0);
   const yearDocuments = measured.reduce((sum, row) => sum + row.documents, 0);
 
   return {

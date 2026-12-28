@@ -11,7 +11,7 @@ import { SELLABLE_PAGE_SIZE } from "@/modules/invoices/service";
 import { OrderBuilder } from "@/modules/invoices/components/order-builder";
 import { Page } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
-import { getMainCurrency, perUsdRates } from "@/lib/fx";
+import { getMainCurrency, perMainRates } from "@/lib/fx";
 import { perMainOf } from "@/modules/invoices/money-view";
 
 export default async function EditInvoicePage({
@@ -64,7 +64,7 @@ export default async function EditInvoicePage({
         pageSize={SELLABLE_PAGE_SIZE}
         locale={locale}
         mainCurrency={mainCurrency}
-        perMain={await perUsdRates()}
+        perMain={await perMainRates()}
         edit={{
           id: invoice.id,
           kind: "invoice",
