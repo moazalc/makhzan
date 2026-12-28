@@ -11,9 +11,10 @@ amount on one account, either as a debit or as a credit.
 The total of the debits always equals the total of the credits. That is what
 makes the books add up.
 
-## Everything is in dollars
+## Everything is in the main currency
 
-Every line is kept in **US dollars**, so lines can be added together. Each line
+Every line is kept in the company's **main currency** (dollars in the examples here),
+so lines can be added together. Each line
 also keeps what really happened: the **original amount**, its **currency** and
 the **rate** used to get to dollars. A payment of 500 LYD at a rate of 5 is
 stored as 100 dollars, with the 500, the LYD and the 5 beside it. Nothing is
@@ -221,9 +222,9 @@ journal entries, and add or rename accounts" (`journal:manual`) also need
 
 - An entry has a date (not in the future; empty means now), a reason (required)
   and at least two lines. Each line is an account, a side (debit or credit), an
-  amount and a currency: USD, LYD or AED.
-- A USD line has rate 1. For LYD and AED the rate box is units of that currency
-  per dollar, and starts at the cash rate on the entry's date. You can change it.
+  amount and one of the company's currencies.
+- A main-currency line has rate 1. For any other the rate box is units of it per
+  one of the main currency, and starts at the rate on the entry's date. You can change it.
   The dollar value of a line is the amount divided by the rate, rounded to
   cents.
 - The form shows the gap between debits and credits in dollars, and Save stays

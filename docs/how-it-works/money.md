@@ -6,8 +6,9 @@ is `docs/superpowers/specs/2026-12-28-main-currency-design.md`.
 
 ## The two kinds of money figures
 
-The company has **one main currency, USD**. Every price, cost, total, profit and
-report is in it. Every figure in the app is one of two kinds:
+The company has **one main currency**, `AppSettings.mainCurrency`: dollars for
+every company so far, and any of the ten in `lib/currencies.ts` for a new one. Every
+price, cost, total, profit and report is in it. The examples below use dollars. Every figure in the app is one of two kinds:
 
 - **What really moved stays in its own currency.** A dinar account holds dinars,
   and an old dinar debt is still owed in dinars. Its worth in the main currency
@@ -18,9 +19,13 @@ report is in it. Every figure in the app is one of two kinds:
 every currency box, rate box and the exchange rates page are hidden. A currency
 that still has a balance or an open debt cannot be turned off.
 
-Underneath, records also still store a LYD value (`*Base` columns,
-`AppSettings.baseCurrency`). No screen reads them for a total, and a later stage
-drops them.
+The main currency is not on the settings page. Every stored value was worked out
+against it, so it is chosen before the first transaction and never changed. Until
+the first-run setup screen exists it is set in the database.
+
+The old dinar columns (`*Base`, `exchangeRate`, `usdRate`) are still in the
+database, but nothing writes them any more and only the client move reads them.
+A later stage drops them.
 
 ## Rule 1: rates are typed in by hand
 
@@ -47,17 +52,13 @@ they mean opposite things:
   right number and a reason. The wrong rate stays in the history, struck
   through, and lookups skip it from then on.
 
-Every order and invoice remembers which rate entry it used (`rateId`,
-`usdRateId`), so the correction lists exactly the documents that used the
+Every order and invoice remembers which rate entry it used (`rateId`), so the
+correction lists exactly the documents that used the
 wrong number, and does this to each:
 
 - **Drafts**, and orders nothing has been built on yet: switch to the right
-  rate, and their LYD totals are recalculated.
-- **Validated documents whose dollar rate was wrong** (LYD sales): the dollar
-  rate is fixed, and the invoice's dollar figures with it. Nothing owed
-  changes.
-- **Validated documents in that currency** (a USD invoice): they stay as
-  issued, because the rate decided what is owed. Fix them with a return.
+  rate, and their main-currency totals are worked out again.
+- **Issued documents**: what is owed stays as issued. Fix those with a return.
 
 Not linked, so never in a correction's list: a rate typed by hand on a
 document, returns (they follow their invoice), documents made before
@@ -70,13 +71,16 @@ document, returns (they follow their invoice), documents made before
   date.
 - That rate is never looked up again. A year and three devaluations later, the
   document still explains its own numbers.
-- On USD documents, the rate field is shown and can be overwritten by hand.
-- On LYD documents the stored rate is 1.
-- **Every order and invoice also stores the dollar rate at its moment**
-  (`usdRate`), LYD ones included. It is a measurement only: nothing owed
-  depends on it. It is what will let any LYD figure be read in dollars. On a
-  USD document it is the document's own rate. Documents from before
-  2026-10-27 got the USD rate that was in force on their day.
+- A document in another currency shows its rate, which can be typed over. One in
+  the main currency has rate 1 and shows no rate.
+
+Each row stores **one rate and one value** (`lib/measure.ts`):
+
+- `rateToMain` is what one unit of its currency was worth in the main currency.
+- `*Main = round(amount x rateToMain, 2)`.
+
+People read and type it the other way round, "1 USD = 7.3 LYD"; the form converts.
+The checks `main-measure` and `main-rate-missing` prove every row follows this.
 
 Which rate each thing uses:
 
@@ -103,6 +107,8 @@ Which rate each thing uses:
   700 LYD at 7 owes nothing. Each part payment uses its own day's rate.
 - **Expenses and salaries** are paid from any account, with one rate when the
   account is in another currency.
+- **When neither side is the main currency** (a dirham cost paid in dinars), the
+  payment is worth what the money that left was worth that day.
 
 ## Rule 3b: what the dinars cost, and exchange gain or loss
 
@@ -122,35 +128,28 @@ profit on **Sales & margin**. It never changes the profit of a sale. The report
 reads the journal, so it is empty while the journal mode is OFF.
 
 Payments from before December 2026 may carry a bank rate difference
-(`bankRateDiffUsd`). It is kept, and the report counts it as exchange gain/loss.
+(`bankRateDiffMain`). It is kept, and the report counts it as exchange gain/loss.
 
-**List prices in USD.** **Products › Pricing** suggests
-`costPriceUsd x (1 + margin)` and applying writes USD prices. USD prices round
-to the cent, LYD prices stay whole. Products still listed in LYD sell as
-before until repriced; a product without a USD cost is skipped.
+## Rule 4: cost is one average, in the main currency
 
-## Rule 4: cost is a single LYD average
-
-- When goods are received, each line is converted to LYD **before** averaging:
-  `price × invoice rate × landed-cost factor`.
-- The product's cost (`Product.costPriceBase`) is the weighted average of what
-  is on hand and what just arrived, in LYD.
-- Landed costs (freight, customs) are converted to LYD per line and spread over
-  the shipment as one multiplier. They can't be changed once the goods are
-  received.
-- **This is on purpose.** Prices are set in dinars, often by hand when the
-  order is made, so cost is kept where the pricing happens.
+- When goods are received, each line is worked out in the main currency
+  **before** averaging: `price x invoice rate x landed-cost factor`.
+- The product's cost (`Product.costPriceMain`) is the weighted average of what is
+  on hand and what just arrived.
+- Landed costs (freight, customs) are converted per line and spread over the
+  shipment as one multiplier.
+- The average is replayed from the stock ledger by the check `main-cost`, which
+  proves every stored cost. A cost that cannot be known is left empty, never zero.
 
 ## Rule 5: profit is counted when the invoice is issued
 
 - On issue, each line freezes the product's cost at that moment
-  (`InvoiceLine.expectedUnitCostBase`).
+  (`InvoiceLine.expectedUnitCostMain`).
 - When the goods are delivered, the delivery's own frozen cost replaces it.
 - A return reverses its share of revenue and cost, as its own negative row.
 - A late discount scales the line revenue down. It is dated by the invoice.
-- **Sales & margin** is in USD on the reports: revenue at each invoice's dollar
-  rate, cost at the frozen USD cost. The LYD figures are still stored (see
-  "Reports in dollars").
+- **Sales & margin** is in the main currency: revenue at each invoice's own rate,
+  cost at the frozen cost.
 
 ## Rule 6: what a party owes is kept per currency
 
@@ -160,27 +159,25 @@ before until repriced; a product without a USD cost is skipped.
   there.
 - A payment larger than what can be settled leaves the extra as **credit** on
   the party.
-- Statements are per currency. The LYD total under a statement is converted at
+- Statements are per currency. The main-currency total under one is converted at
   today's rate and is for display only.
 
 ## Rule 7: settlements (مقاصة) can cross currencies
 
 - A settlement offsets what we owe a party against what they owe us.
-- The amounts come from the rate the two sides agreed. Each side's LYD value
-  uses that day's book rate.
-- If the two rates differ, the gap is stored as `fxDifferenceBase`. No cash
+- The amounts come from the rate the two sides agreed. Each side's value in the
+  main currency uses that day's rate.
+- If the two rates differ, the gap is stored as `fxDifferenceMain`. No cash
   moved, so it is not a realised gain.
 
-## Rule 8: prices follow LYD cost
+## Rule 8: prices follow cost
 
 - Margin is a percentage **over cost**: cost 100 at 30% is a price of 130.
-- Suggested prices come from the USD cost (see Rule 3b) and are written in
-  USD. A product without a USD cost is skipped.
-- A product with a USD list price is converted when it is added to an order:
-  the document's own currency uses the document's rate, and any other
-  currency uses the day's rate.
-- Receiving goods changes cost only. Prices change only when someone applies
-  the suggestions on **Products › Pricing**.
+- **Products › Pricing** suggests `costPriceMain x (1 + margin)`, to the cent.
+  Applying it lists the product in the main currency. A product with no cost is
+  skipped.
+- Receiving goods changes cost only. Prices change only when someone applies the
+  suggestions.
 
 ## Rule 9: nothing posted is edited, it is reversed
 
@@ -191,92 +188,31 @@ before until repriced; a product without a USD cost is skipped.
 - Late discounts are undone with a reversing entry, and can't be undone after
   a later return has used them.
 
-## Also measured in dollars
+## Reports
 
-Every money record now also stores what it was worth in US dollars, beside
-its LYD value, and the dollar rate it used: cash movements, party ledger
-entries, invoices and their payments, discounts and refunds, landed costs,
-expenses, payroll and loans. The rule is one line (`lib/measure.ts`):
+- **Flows** (sales, margin, expenses, stock value, exchange gain/loss) are in the
+  main currency on the screen, the chart, the export and the print sheet.
+- **Holdings** stay per currency: cash and bank balances, what a party owes, aging
+  and statements.
+- **A document with no rate** cannot be measured. It is left out of the figures
+  and counted, and a note says so. When nothing in the period is measured the
+  total is a dash, not 0.
+- The coverage note ("profit on X of Y lines") counts lines with a known cost.
 
-- **dollars = LYD value ÷ the dollar rate**, rounded to the cent.
-- A record in USD uses its own rate, so it comes out at exactly its own amount.
-- Any other record uses the dollar rate in force at its date.
-- A payment uses its cash movement's rate, and a discount uses its invoice's.
+## Which screens may name another currency
 
-A payment also stores its exchange gain or loss in dollars: what the cash was
-worth against what the invoice was booked at. A 1,000 LYD sale booked when
-the dollar was 10 is worth $100. If it is paid after the dollar reaches 12.5,
-the payment is worth $80, a $20 loss that the LYD figures cannot show.
-
-Expense payments store the amount settled and the rate in their own columns.
-Before, the rate lived only in the description.
-
-The reports read these figures (see "Reports in dollars"). The reconciliation checks `usd-measure` and
-`usd-rate-missing` prove every record follows the rule. For the two rates,
-`usd-measure` also replays both bank rate differences from stored columns:
-a counter sale's from its bank-priced lines (above), and a transfer's from its
-allocation, `round((amountBase - round(amount x usdRate, 2)) / usdRate, 2)` for
-a transfer into a base-currency account. That catches a gap that drifted
-together with `fxGainLossUsd`, which the FX check alone would miss. A measured
-transfer with no gap at all fails too.
-
-## USD cost
-
-Every product also has a cost in dollars, beside its cost in dinars. It is
-replayed from the stock ledger: each receipt, manual stock-in and typed cost
-moves the average, and each sale freezes the average it left. A cost typed by
-hand is converted at the cash rate on the day it was typed. Costs typed before
-this existed were converted on the day the backfill ran. When a cost cannot be
-known, it is left empty. It is never zero. The check `usd-cost` proves every
-stored dollar cost matches the replay.
-
-## Reports in dollars
-
-Books Phase 1d switched the reports from LYD to USD. It needed no migration and
-no backfill: every figure was already stored (see "Also measured in dollars"
-and "USD cost").
-
-**What is in dollars now**
-
-- **Sales & margin**, in every view: the report, the chart, the KPI cards, the
-  export and the print sheet. The dashboard Sales and Margin tiles and the
-  12-month history on a party's page are in dollars too.
-- **Expense summary**, and "margin less expenses".
-- **Stock value**: the inventory report, the stock-levels page, the warehouse
-  list, the value tile on a warehouse's page, and the per-warehouse cost and
-  value columns and cost summary on a product's page. The coverage banner counts
-  products with no stock cost by their dollar cost.
-
-**What stays per currency.** Holdings are unchanged: cash and bank balances,
-what a party owes, aging, statements and documents. A USD account still holds
-dollars and an LYD invoice is still owed in dinars. Nothing is converted
-there.
-
-**Unmeasured documents.**
-
-- An invoice with no dollar rate cannot be put in dollars. It is left out of
-  the USD figures and counted, and a note says so on screen and on the print
-  sheet.
-- A row made up only of such invoices shows a dash (unknown), not 0. When
-  nothing in the window is measured, the totals are unknown too.
-- Expenses with no dollar value are left out and counted the same way. A
-  category with none measured shows unknown, and the "margin less expenses"
-  card carries the same note. When the period has expenses and none is
-  measured, the dollar total and "margin less expenses" are unknown (a dash);
-  a period with no expenses at all is 0.
-- The coverage note ("profit on X of Y lines") counts by the dollar cost, over
-  the lines of documents that have a dollar rate, since the margin shown is the
-  dollar one.
-- A product with a dinar cost but no dollar cost has an unknown dollar value,
-  and so does the stock total.
+`tests/currency/` opens every page: a company with one currency must never see
+another (tried with dollars and with euros), and a dollar company that takes dinars
+must see a main value beside every dinar amount. No code under `app`, `modules` or
+`components` may name a currency.
 
 ## Known gaps
 
 These are true today, and are the starting points for the next pieces of work.
 
 1. ~~**No dollar view on reports yet.**~~ Closed in books Phase 1d: sales,
-   margin, expenses and stock value are in dollars (see "Reports in dollars").
-2. ~~**A falling dinar inflates LYD profit.**~~ Closed: profit is in dollars.
+   margin, expenses and stock value are in the main currency (see "Reports").
+2. ~~**A falling dinar inflates LYD profit.**~~ Closed: profit is in the main currency.
 3. ~~**Exchange gains and losses are stored but never shown.**~~ Closed: see
    Rule 3b.
 4. **Kept credit can't pay an invoice.** A settlement offsets it in the ledger,

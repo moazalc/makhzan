@@ -407,14 +407,14 @@ re-renders history and migrates nothing — the whole reason it is one constant.
 
 ---
 
-## `usd-cost` orders overlapping transactions by timestamp
+## `main-cost` orders overlapping transactions by timestamp
 
-**What.** The `usd-cost` reconcile check (`lib/reconcile/cost-usd.ts`) replays
+**What.** The `main-cost` reconcile check (`lib/reconcile/cost-usd.ts`) replays
 each product's events in `createdAt` / `validatedAt` order. Two transactions
 that overlap in time are replayed in that order, which need not match what
 each one read. For example, a delivery commits while a receipt is still in
 flight: the delivery read the old average, but its movement is stamped after
-the receipt's. When that happens the check reports a `usd-cost` failure on
+the receipt's. When that happens the check reports a `main-cost` failure on
 live writes that were correct.
 
 The clocks also differ by column. `validatedAt`, `receivedAt` and a BACKFILL
@@ -438,9 +438,9 @@ failure whose events sit within one transaction's span.
 ## Imported opening stock gets no USD cost
 
 **What.** An opening-stock row in the product import carries `unitCost` but no
-`sourceType`, so its movement's `unitCostUsd` stays null. The same opening
+`sourceType`, so its movement's `unitCostMain` stays null. The same opening
 stock typed in the UI (an INITIAL movement with a cost, source MANUAL) gets a
-USD cost. The usd-cost replay agrees with each write, so the check passes, but
+USD cost. The main-cost replay agrees with each write, so the check passes, but
 the two paths differ.
 
 **How we found it.** Final review of books Phase 1b (2026-11-28).
@@ -449,7 +449,7 @@ the two paths differ.
 nothing reads the column yet.
 
 **To close.** Give import movements a source, or have the import fill
-`unitCostUsd` the way the UI path does, and teach the replay the same rule.
+`unitCostMain` the way the UI path does, and teach the replay the same rule.
 
 ---
 
@@ -660,7 +660,7 @@ cost at its time.
 ## Books 2b: USD-cost reconcile skips credit-note return movements
 
 **What.** Return movements from a credit note (`SALE_RETURN_IN`,
-`PURCHASE_RETURN_OUT`) now carry a `unitCostUsd` (the credited delivery's or
+`PURCHASE_RETURN_OUT`) now carry a `unitCostMain` (the credited delivery's or
 receipt's average cost, else `Product.costPriceUsd`). The USD-cost reconcile
 (`lib/reconcile/cost-usd.ts`) replays a running average and has nothing to
 compare that with, so it skips those movements.
@@ -726,7 +726,7 @@ balance will not equal on-hand quantity x `costPriceUsd`.
 **Why it's still open.** 2d has not written the check yet.
 
 **To close.** In 2d, compare the `stock` account per product with the sum of
-that product's movement values (qty x `unitCostUsd`, rounded per movement as
+that product's movement values (qty x `unitCostMain`, rounded per movement as
 the rules round), not with quantity x average cost.
 
 **How we found it.** Final review of books Phase 2b (2026-12-03).
@@ -979,7 +979,7 @@ in `payslipDate`.
 ## Books 2d: what the fill leaves out
 
 **What.** Two kinds of old row are not filled and fail with a recorded reason:
-a delivery line with no `unitCostUsd` (its cost is the product's average, which
+a delivery line with no `unitCostMain` (its cost is the product's average, which
 is unknown exactly when a fill would be), and an expense paid from an account in
 another currency whose `settledAmount` could not be read back. The stock check
 also takes a filled cost from the entry it was booked in, so the fill itself is
@@ -1225,9 +1225,9 @@ Rerunning the history replay (`pnpm db:replay:journal`) after months are closed 
 
 ---
 
-## Books 3d: a late landed cost can make the usd-cost check flag an old receipt
+## Books 3d: a late landed cost can make the main-cost check flag an old receipt
 
-**What.** A receipt with no stored dollar rate (made before Phase 1b) is still costed from the invoice's current landed cost lines. This happens in the usd-cost check (`receiptRatesFromInvoice` in `lib/reconcile/cost-usd.ts`) and in the backfill (`loadReceiptInvoiceRates`). A late landed cost on such an invoice changes those lines, so the check would flag that receipt's lines.
+**What.** A receipt with no stored dollar rate (made before Phase 1b) is still costed from the invoice's current landed cost lines. This happens in the main-cost check (`receiptRatesFromInvoice` in `lib/reconcile/cost-usd.ts`) and in the backfill (`loadReceiptInvoiceRates`). A late landed cost on such an invoice changes those lines, so the check would flag that receipt's lines.
 
 **Why it's still open.** Only invoices received before Phase 1b with no stored rate are affected, and only when a late cost is entered on them.
 

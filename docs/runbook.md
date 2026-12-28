@@ -285,127 +285,65 @@ compose refuses to start `app` (`service_completed_successfully`). That is
 deliberate — a half-migrated database must not serve traffic. Read
 `docker compose logs migrate`.
 
-### 3.1 Releasing USD measurement (books Phase 1a)
+### 3.1 Moving a client to the main currency
 
-The `usd_measure` and `rate_type` migrations only add columns. `rate_type`
-gives every exchange rate a type (cash or bank); existing rows become cash by
-the column default, so it needs no backfill and changes no measurement. Rows
-written after the deploy
-fill them themselves; `pnpm db:backfill:usd` fills the history. The backfill
-runs in one transaction, runs the USD checks on its own result, and commits
-only if they pass. Without `--apply` it is a dry run that prints the same
-report and rolls back.
+The release with `20261231100000_main_currency_setting` keeps one rate per row,
+into the main currency. The migrations convert the rates and rename the columns.
+`pnpm db:move:main-currency` then fills the rows that had no value, sets what each
+account's balance cost, and lists what the client must do by hand. **Every client
+that existed before this release needs it once**; until then the nightly check
+fails. It replaces the older `db:backfill:usd` and `db:backfill:cost-usd`.
+
+It runs in one transaction, runs the checks on its own result, and saves only with
+`--apply` and only if they all pass.
 
 ```bash
-# 1. Rehearse on a staging restore of last night's dump (§2.3), and get a
-#    passing report before going further:
-DATABASE_URL=postgresql://makhzan:staging@127.0.0.1:5434/makhzan_staging pnpm db:backfill:usd
-DATABASE_URL=postgresql://makhzan:staging@127.0.0.1:5434/makhzan_staging pnpm db:backfill:usd --apply
+# 1. Rehearse on a staging restore of last night's dump (§2.3): migrate, dry run,
+#    apply, reconcile. Go no further until it passes.
+DATABASE_URL=postgresql://makhzan:staging@127.0.0.1:5434/makhzan_staging pnpm db:move:main-currency
+DATABASE_URL=postgresql://makhzan:staging@127.0.0.1:5434/makhzan_staging pnpm db:move:main-currency --apply
 DATABASE_URL=postgresql://makhzan:staging@127.0.0.1:5434/makhzan_staging pnpm db:reconcile
 
-# 2. Take a backup by hand (§1.3).
+# 2. Show the client the exchange difference it prints. It is posted once, as a
+#    gain or a loss on the dinars they already hold.
 
-# 3. Stop the app and deploy. The migrate service adds the columns (all the
-#    new migrations, 1a and 1b). The app stays stopped until step 8.
+# 3. Take a backup by hand (§1.3).
+
+# 4. Stop the app and deploy. The app stays stopped until step 7.
 docker compose --env-file .env.production stop app
 
-# 4. Check the scripts can run in the migrate image.
-docker compose --env-file .env.production run --rm migrate pnpm exec tsx --version
+# 5. Dry run, read it, then apply.
+docker compose --env-file .env.production run --rm migrate pnpm db:move:main-currency
+docker compose --env-file .env.production run --rm migrate pnpm db:move:main-currency --apply
 
-# 5. Dry run. Read the report: every table's noRate should be 0, and both USD
-#    checks PASS.
-docker compose --env-file .env.production run --rm migrate pnpm db:backfill:usd
-
-# 6. Apply. Nobody is writing, so no payment can land mid-run.
-docker compose --env-file .env.production run --rm migrate pnpm db:backfill:usd --apply
-
-# 7. Then the 1b steps below (dry run, apply), if you are releasing 1b too.
-#    Then confirm all six checks PASS. Before the 1b backfill, usd-cost is red.
+# 6. Every check PASS.
 docker compose --env-file .env.production run --rm migrate pnpm db:reconcile
 
-# 8. Start the app.
+# 7. Start the app.
 docker compose --env-file .env.production start app
 ```
 
-- Exit codes: 0 checks pass, 1 checks fail (rolled back), 2 error.
-- Running it again is safe: it only touches rows whose USD columns are unset,
-  so a second run reports 0 candidates.
-- Expense payments whose rate could not be read back from their description
-  are listed and left unset. They don't fail the checks.
+- **By hand afterwards:** the products it lists are still priced in the old
+  currency. Reprice them on Products › Pricing. Move each listed draft sale before
+  issuing it.
+- **The books:** if it warns that they are off, exchange gain/loss is not recorded.
+  Run `pnpm db:seed:ledger` and `pnpm db:replay:journal --apply`, then set
+  `journalMode` to SHADOW.
+- Running it again is safe: it fills only what is empty and settles each account
+  once.
+- **Rollback:** until the first new transaction is saved, restore the backup and
+  redeploy the previous revision. The previous revision cannot run on the renamed
+  columns, so never redeploy it alone. After that, fix forward.
 
-**Rollback:** nothing reads the new columns yet, so redeploying the previous
-revision is a complete rollback, and the columns can stay. A backfill that
-fails its checks has already rolled itself back.
-
-**Phase 1b: USD product cost.** The `cost_usd` migration adds more columns.
-`pnpm db:backfill:cost-usd` fills them by replaying the stock ledger. It
-refuses to run while a 1a USD check or `stock-level` fails, and commits only if
-`usd-cost` passes on its own result. Release 1a and 1b in one window, with the
-app stopped from the deploy until the end. Steps 3 to 8 above become:
-stop app, deploy and migrate, 1a `--apply`, 1b dry run, 1b `--apply`,
-`pnpm db:reconcile`, start app:
-
-```bash
-docker compose --env-file .env.production run --rm migrate pnpm db:backfill:cost-usd          # dry run
-docker compose --env-file .env.production run --rm migrate pnpm db:backfill:cost-usd --apply
-docker compose --env-file .env.production run --rm migrate pnpm db:reconcile                  # all checks PASS
-```
-
-- `usd-cost` is red until the 1b backfill, because the costs are not filled
-  yet.
-- Never start the app between the deploy and the 1b apply. A receipt written
-  in that gap freezes its USD cost from an average that was still unknown. The
-  backfill only fills empty columns, so it can never repair that, and
-  `usd-cost` stays red.
-- The dry run also prints a review list: products whose typed cost and
-  replayed cost are more than 10% apart at today's rate. It is information
-  only and never blocks.
-- Running it again finds nothing to fill.
-
-**If `usd-cost` is red after the apply (wipe and refill).** Nothing reads
-these columns yet, so clear them and run the backfill again. Take a backup
-first (§1.3), stop the app, then run this in `psql`. It keeps the receipt rates
-and the FORM and IMPORT cost changes, which are facts:
+**A new company in another currency.** Before anything is entered, and until the
+setup screen exists:
 
 ```sql
-BEGIN;
-UPDATE "Product" SET "costPriceUsd" = NULL;
-UPDATE "ReceiptLine" SET "unitCostUsd" = NULL;
-UPDATE "StockMovement" SET "unitCostUsd" = NULL;
-UPDATE "DeliveryLine" SET "unitCostUsd" = NULL;
-UPDATE "InvoiceLine" SET "expectedUnitCostUsd" = NULL;
-DELETE FROM "ProductCostChange" WHERE "source" = 'BACKFILL';
-COMMIT;
+UPDATE "AppSettings" SET "mainCurrency" = 'EUR', "otherCurrencies" = '{}';
+DELETE FROM "CurrencyRate"; -- the seed's placeholders are dollar rates
 ```
 
-Then run the 1b dry run and apply again.
-
-**Phase 1c: selling with two rates.** Two migrations add nullable columns
-or defaulted only: `20261129100000_payment_rate_type` (`PaymentAllocation.rateType`,
-`bankRateDiffUsd`) and `20261129110000_counter_rate_type`
-(`Invoice.priceRateType`, `priceRate`, `bankRateDiffUsd`, and
-`InvoiceLine.bankPriced`, default false). There is **no
-backfill**: every earlier payment and counter sale is null, which reads as
-cash with no bank rate difference. They apply on the normal deploy.
-
-- **Right after the release, enter today's USD bank rate** (and the cash rate)
-  on Settings › Exchange rates, or accept the daily prompt a user with
-  `settings:manage` sees. **Until a bank rate is entered today, payments and
-  counter sales by transfer are refused** (`NO_BANK_RATE_TODAY`). Cash is
-  unaffected.
-- Rollback: redeploy the previous revision; the columns can stay. Payments
-  made by transfer in the meantime keep their stored rate and gap.
-
-**Phase 1d: reports in dollars.** No migration and no backfill. It reads
-columns that 1a and 1b already fill, so it deploys with them. After the
-rehearsal restore, open `/reports/before-after` on staging and check it reads
-sensibly. Before go-live, print it (its print sheet is
-`/reports/before-after/print`) and give it to the client, so they see what the
-switch to dollars changed. Rollback: redeploy the previous revision.
-
-**Rollback (1b):** redeploy the previous revision. The columns can stay. If
-you release 1b again later, the old revision received stock without filling
-`costPriceUsd`, so wipe and refill as above before starting the app.
+Never run this on a company that has transactions.
 
 ---
 

@@ -281,6 +281,16 @@ previous build. After that, problems are fixed forward.
 **As built:** the script warns when the books are off, since the exchange report reads the
 journal. Vouchers never show exchange gain/loss: they go to outside parties.
 
+**As built, stage 4:**
+
+- `AppSettings.mainCurrency` holds the choice. There is no screen for it until stage 5.
+- `CurrencyRate` replaces `ExchangeRate` for every read and write. Each row has one
+  `rateToMain`; the old columns stay in the database, unwritten, until stage 6.
+- Currencies: LYD, USD, AED, EUR, GBP, SAR, QAR, EGP, TRY, CNY.
+- A payment between two currencies that are both not the main one is worth what the
+  money that left was worth.
+- The client move also replaces the two older backfill scripts.
+
 ## Order of work
 
 Each stage gets its own plan, ships on its own and leaves the app correct.
