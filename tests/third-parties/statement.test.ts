@@ -41,7 +41,6 @@ async function post(
       amountDelta,
       valueDate,
       description: over.description ?? null,
-      exchangeRate: dec(1),
     }),
   );
 }
@@ -230,19 +229,19 @@ describe("getPartyStatement", () => {
   });
 
   it("omits a currency with no rate on file rather than failing the statement", async () => {
-    // The harness seeds a rate for every non-base currency, so the "no rate"
+    // The harness seeds a rate for every other currency, so the "no rate"
     // case has to be arranged by removing one. This is the path where `rateOn`
     // would throw NO_RATE and take the whole page down with it.
-    await prisma.exchangeRate.deleteMany({ where: { currency: "AED" } });
 
     const party = await makeThirdParty();
     await post(party.id, "RECEIVABLE", dec(400), day("2026-01-05"));
     await post(party.id, "RECEIVABLE", dec(100), day("2026-01-06"), { currency: "AED" });
+    await prisma.currencyRate.deleteMany({ where: { currency: "AED" } });
 
     const statement = await getPartyStatement({ layout: "SPLIT", partyId: party.id, to: day("2026-02-01") });
 
     // The AED block still renders with its own balance — only the indicative
-    // base figure is withheld, and the summary says which currency it dropped.
+    // main figure is withheld, and the summary says which currency it dropped.
     expect(statement.blocks).toHaveLength(2);
     expect(statement.summary.missingRates).toContain("AED");
     expect(statement.summary.receivableMain.equals(dec(80))).toBe(true);
@@ -309,11 +308,11 @@ describe("getPartyPositions", () => {
     expect(summary.missingRates).toEqual([]);
   });
 
-  it("withholds only the base figure when a currency has no rate on file", async () => {
-    await prisma.exchangeRate.deleteMany({ where: { currency: "AED" } });
+  it("withholds only the main figure when a currency has no rate on file", async () => {
     const party = await makeThirdParty();
     await post(party.id, "RECEIVABLE", dec(400), day("2026-01-05"));
     await post(party.id, "RECEIVABLE", dec(100), day("2026-01-06"), { currency: "AED" });
+    await prisma.currencyRate.deleteMany({ where: { currency: "AED" } });
 
     const summary = await getPartyPositions(party.id, "SPLIT");
 

@@ -28,10 +28,11 @@ import {
   renameExpenseAccount,
 } from "@/lib/ledger/accounts";
 import { dealRates } from "@/lib/deal-rate";
-import { getMainCurrency, rateOn, toBase, usdRateFor } from "@/lib/fx";
+import { getMainCurrency, rateOn, rateOnOrNull } from "@/lib/fx";
 import { moveWorth } from "@/lib/book-worth";
 import { worthAtDocument } from "@/lib/main-money";
-import { toMain } from "@/lib/measure";
+import { RATE_PLACES, mainValue, perMainOf } from "@/lib/measure";
+import { quotePlain } from "@/lib/cross-rate";
 import type {
   BankAccountInput,
   TransferInput,
@@ -148,13 +149,11 @@ export type PostTxnArgs = {
    */
   reversalOfId?: string | null;
   /**
-   * The rate INTO base to freeze on the row (Phase 3.5). Pass it when the caller
-   * already agreed one — a cross-currency payment, a manual-rate transfer — so
-   * the ledger records the rate the deal actually used. Omitted, the day's rate
-   * for the ACCOUNT's currency is taken from the ExchangeRate table, which is
-   * right for the ordinary case where no rate was negotiated.
+   * What one unit of the ACCOUNT's currency was worth in the main one. Pass it
+   * when the deal itself fixed the value (a payment at an agreed rate, an
+   * exchange). Omitted, the rate on file that day is taken.
    */
-  exchangeRate?: Prisma.Decimal | null;
+  rateToMain?: Prisma.Decimal | null;
   /**
    * What the cash settled, in the expense's (or the debt's) own currency, and
    * the rate from it into the account's. Expense payments and hand-entered
@@ -162,8 +161,6 @@ export type PostTxnArgs = {
    */
   settledAmount?: Prisma.Decimal | null;
   settledRate?: Prisma.Decimal | null;
-  /** Base per main-currency unit to freeze, when the deal itself fixed the value (an exchange). */
-  usdRate?: Prisma.Decimal | null;
   /**
    * The row this one puts back, when `reversalOfId` is not how the pair is
    * linked (a transfer, a loan). An undo restores exactly the value, book worth
@@ -194,8 +191,7 @@ async function worthOf(
   // An account from before book worth starts at today's rate, on its first movement.
   const opening = async () => {
     if (account.balance.isZero()) return ZERO;
-    const rate = await rateOn(account.currency, new Date(), tx);
-    return toMain(toBase(account.balance, rate), await usdRateFor(account.currency, rate, new Date(), tx));
+    return mainValue(account.balance, await rateOnOrNull(account.currency, new Date(), tx));
   };
   const worth = account.bookWorthMain ?? (await opening());
   if (worth === null) return null;
@@ -221,7 +217,7 @@ async function worthOf(
 // Move an account's cash balance and append the immutable ledger row. Rejects a
 // move that would overdraw the account (business rule) unless allowNegative.
 //
-// This is also where the base-currency value of every cash movement is frozen:
+// This is also where the main-currency value of every cash movement is frozen:
 // doing it here rather than at ~40 call sites is the same reasoning that put
 // audit in lib/command.ts — the call site that forgets is the one that matters.
 export async function postTransaction(tx: Prisma.TransactionClient, args: PostTxnArgs) {
@@ -238,17 +234,13 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
   const undoOf = undoOfId
     ? await tx.accountTransaction.findUnique({
         where: { id: undoOfId },
-        select: { exchangeRate: true, usdRate: true, bookWorthDeltaMain: true, fxGainLossMain: true },
+        select: { rateToMain: true, bookWorthDeltaMain: true, fxGainLossMain: true },
       })
     : null;
 
   const valueDate = args.valueDate ?? new Date();
-  const exchangeRate = args.exchangeRate ?? undoOf?.exchangeRate ?? (await rateOn(account.currency, valueDate, tx));
-  // …and its USD value (lib/measure.ts), frozen at the same moment.
-  const usdRate =
-    args.usdRate ?? undoOf?.usdRate ?? (await usdRateFor(account.currency, exchangeRate, valueDate, tx));
-  const amountDeltaBase = toBase(args.amountDelta, exchangeRate);
-  const amountDeltaMain = toMain(amountDeltaBase, usdRate);
+  const rateToMain = args.rateToMain ?? undoOf?.rateToMain ?? (await rateOn(account.currency, valueDate, tx));
+  const amountDeltaMain = mainValue(args.amountDelta, rateToMain);
   const worth = await worthOf(tx, account, { ...args, amountDeltaMain, undoOf });
 
   const balanceAfter = account.balance.plus(args.amountDelta);
@@ -272,7 +264,7 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
     data: { balance: balanceAfter, ...(worth && { bookWorthMain: worth.after }) },
   });
 
-  // The voucher number, allocated here for the same reason the base value is:
+  // The voucher number, allocated here for the same reason the main value is:
   // every cash movement is printable as a سند, and the one call site that
   // forgot to number its own would be the one somebody later needs to find.
   // Direction comes off the SIGN, exactly as the printed voucher's does.
@@ -288,9 +280,7 @@ export async function postTransaction(tx: Prisma.TransactionClient, args: PostTx
       type: args.type,
       amountDelta: args.amountDelta,
       balanceAfter,
-      exchangeRate,
-      amountDeltaBase,
-      usdRate,
+      rateToMain,
       amountDeltaMain,
       bookWorthDeltaMain: worth?.worthDelta ?? null,
       fxGainLossMain: worth?.gainLoss ?? null,
@@ -345,10 +335,8 @@ export type PostCreditArgs = {
    * `PartySettlement` is where it lives.
    */
   overflow?: "REJECT" | "CROSS";
-  /** Rate INTO base to freeze on the row; the day's rate when omitted. */
-  exchangeRate?: Prisma.Decimal | null;
-  /** Base per main-currency unit, when the payment behind it fixed the value. */
-  usdRate?: Prisma.Decimal | null;
+  /** What one unit of `currency` was worth in the main one; the day's rate when omitted. */
+  rateToMain?: Prisma.Decimal | null;
   /** The entry this one reverses — see the note on PostTxnArgs.reversalOfId. */
   reversalOfId?: string | null;
 };
@@ -386,8 +374,7 @@ async function writeCreditRow(
   direction: CreditDirection,
   amountDelta: Prisma.Decimal,
   balanceAfter: Prisma.Decimal,
-  exchangeRate: Prisma.Decimal,
-  usdRate: Prisma.Decimal | null,
+  rateToMain: Prisma.Decimal,
   reversalOfId: string | null,
   pairedWithId: string | null = null,
 ) {
@@ -417,10 +404,8 @@ async function writeCreditRow(
       type: args.type,
       amountDelta,
       balanceAfter,
-      exchangeRate,
-      amountDeltaBase: toBase(amountDelta, exchangeRate),
-      usdRate,
-      amountDeltaMain: toMain(toBase(amountDelta, exchangeRate), usdRate),
+      rateToMain,
+      amountDeltaMain: mainValue(amountDelta, rateToMain),
       // Both halves of a crossing carry the same cash link: one payment funded
       // them, and the statement must be able to reach it from either row.
       cashTxnId: args.cashTxnId ?? null,
@@ -439,7 +424,7 @@ async function writeCreditRow(
  * Move a counterparty's obligation and append the immutable آجل row(s).
  *
  * The balance stays PER CURRENCY (an obligation is a position: a customer who
- * owes $5,000 owes dollars). Only the immutable entry carries a base value, for
+ * owes $5,000 owes dollars). Only the immutable entry carries a main value, for
  * the measurement questions — "how much did we bill this month".
  *
  * ## A bucket is never negative
@@ -474,11 +459,10 @@ export async function postCreditEntry(
   const undoOf = args.reversalOfId
     ? await tx.creditEntry.findUnique({
         where: { id: args.reversalOfId },
-        select: { exchangeRate: true, usdRate: true },
+        select: { rateToMain: true },
       })
     : null;
-  const exchangeRate = args.exchangeRate ?? undoOf?.exchangeRate ?? (await rateOn(args.currency, valueDate, tx));
-  const usdRate = args.usdRate ?? undoOf?.usdRate ?? (await usdRateFor(args.currency, exchangeRate, valueDate, tx));
+  const rateToMain = args.rateToMain ?? undoOf?.rateToMain ?? (await rateOn(args.currency, valueDate, tx));
 
   if (!balanceAfter.lessThan(0)) {
     return writeCreditRow(
@@ -487,8 +471,7 @@ export async function postCreditEntry(
       args.direction,
       args.amountDelta,
       balanceAfter,
-      exchangeRate,
-      usdRate,
+      rateToMain,
       args.reversalOfId ?? null,
     );
   }
@@ -518,8 +501,7 @@ export async function postCreditEntry(
       args.direction,
       room.negated(),
       ZERO,
-      exchangeRate,
-      usdRate,
+      rateToMain,
       reversalOfId,
     );
     reversalOfId = null;
@@ -539,8 +521,7 @@ export async function postCreditEntry(
     other,
     crossed,
     otherBalance.plus(crossed),
-    exchangeRate,
-    usdRate,
+    rateToMain,
     reversalOfId,
     pairedWithId,
   );
@@ -1020,21 +1001,18 @@ export async function listTransfers(
 
 /**
  * The value an exchange itself fixed. Giving 1,070 LYD for $146.58 makes those
- * dinars worth $146.58, whatever the rate list says that day. Empty when
+ * dinars worth $146.58, whatever the rate list says that day. Null when
  * neither side is the main currency, or both are: the list decides.
  */
-async function dealtRates(
-  tx: Prisma.TransactionClient,
+async function dealtRate(
   currency: Currency,
   amount: Prisma.Decimal,
   otherCurrency: Currency,
   otherAmount: Prisma.Decimal,
-  date?: string,
-): Promise<{ exchangeRate?: Prisma.Decimal; usdRate?: Prisma.Decimal }> {
+): Promise<Prisma.Decimal | null> {
   const main = await getMainCurrency();
-  if (currency === main || otherCurrency !== main || otherAmount.isZero()) return {};
-  const exchangeRate = await rateOn(currency, date ? new Date(date) : new Date(), tx);
-  return { exchangeRate, usdRate: toBase(amount, exchangeRate).div(otherAmount).toDecimalPlaces(6) };
+  if (currency === main || otherCurrency !== main || amount.isZero()) return null;
+  return otherAmount.div(amount).toDecimalPlaces(RATE_PLACES);
 }
 
 export async function createTransfer(input: TransferInput) {
@@ -1112,7 +1090,7 @@ export async function createTransfer(input: TransferInput) {
       externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
       keepsWorth: sameCurrency,
-      ...(await dealtRates(tx, from.currency, fromAmount, to.currency, toAmount, input.date)),
+      rateToMain: await dealtRate(from.currency, fromAmount, to.currency, toAmount),
     });
     const into = await postTransaction(tx, {
       accountId: input.toAccountId,
@@ -1125,7 +1103,7 @@ export async function createTransfer(input: TransferInput) {
       externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
       bookWorth: sameCurrency ? out.bookWorthDeltaMain?.negated() : null,
-      ...(await dealtRates(tx, to.currency, toAmount, from.currency, fromAmount, input.date)),
+      rateToMain: await dealtRate(to.currency, toAmount, from.currency, fromAmount),
     });
 
     await postSource(tx, "BANK_TRANSFER", transfer.id, { createdById: user?.id ?? null });
@@ -1342,7 +1320,7 @@ function expenseViewWhere(view: ExpenseView): Prisma.ExpenseWhereInput {
 export async function getExpenseSummary(now = new Date()) {
   await enforce("banking:read");
   const from = new Date(now.getFullYear(), now.getMonth(), 1);
-  const money = { currency: true, amount: true, paidAmount: true, exchangeRate: true, usdRate: true, amountMain: true } as const;
+  const money = { currency: true, amount: true, paidAmount: true, rateToMain: true, amountMain: true } as const;
   const [unpaid, paid, month, open] = await Promise.all([
     prisma.expense.count({ where: expenseViewWhere("unpaid") }),
     prisma.expense.count({ where: expenseViewWhere("paid") }),
@@ -1389,10 +1367,7 @@ export async function createExpense(input: ExpenseInput) {
     // obligation is incurred now (paying it later is a separate event with its
     // own rate on the cash leg).
     const raisedOn = input.date ? new Date(input.date) : new Date();
-    const { exchangeRate, usdRate } = (
-      await dealRates(tx, { currency: account.currency, accountCurrency: account.currency, rate: input.rate, date: raisedOn })
-    ).record;
-    const amountBase = toBase(amount, exchangeRate);
+    const { record: rateToMain } = await dealRates(tx, { currency: account.currency, accountCurrency: account.currency, rate: input.rate, date: raisedOn });
 
     const ref = await nextRef(tx, "expense");
     const created = await tx.expense.create({
@@ -1404,10 +1379,8 @@ export async function createExpense(input: ExpenseInput) {
         paidAmount: ZERO,
         status: "UNPAID",
         currency: account.currency,
-        exchangeRate,
-        amountBase,
-        usdRate,
-        amountMain: toMain(amountBase, usdRate),
+        rateToMain,
+        amountMain: mainValue(amount, rateToMain),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         userId: user?.id ?? null,
@@ -1448,10 +1421,7 @@ export async function updateExpense(id: string, input: ExpenseInput) {
     // are taken again for the expense as it now stands.
     const amount = dec(input.amount);
     const raisedOn = input.date ? new Date(input.date) : expense.date;
-    const { exchangeRate, usdRate } = (
-      await dealRates(tx, { currency: account.currency, accountCurrency: account.currency, rate: input.rate, date: raisedOn })
-    ).record;
-    const amountBase = toBase(amount, exchangeRate);
+    const { record: rateToMain } = await dealRates(tx, { currency: account.currency, accountCurrency: account.currency, rate: input.rate, date: raisedOn });
 
     const updated = await tx.expense.update({
       where: { id },
@@ -1460,10 +1430,8 @@ export async function updateExpense(id: string, input: ExpenseInput) {
         accountId: input.accountId,
         amount,
         currency: account.currency,
-        exchangeRate,
-        amountBase,
-        usdRate,
-        amountMain: toMain(amountBase, usdRate),
+        rateToMain,
+        amountMain: mainValue(amount, rateToMain),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
       },
@@ -1516,7 +1484,7 @@ export async function payExpense(id: string, input: ExpensePaymentInput) {
       accountId,
       type: "EXPENSE",
       amountDelta: deal.inAccount(amount).negated(),
-      ...deal.cash,
+      rateToMain: deal.cash,
       sourceType: "EXPENSE",
       sourceId: expense.id,
       valueDate: input.date ? new Date(input.date) : null,
@@ -1779,7 +1747,6 @@ export async function createAdvance(input: AdvanceInput) {
       rate: input.rate,
       date: advanceDate,
     });
-    const { exchangeRate: advanceRate, usdRate: advanceUsdRate } = deal.record;
 
     const ref = await nextRef(tx, "salary-advance");
     const advance = await tx.salaryAdvance.create({
@@ -1788,10 +1755,8 @@ export async function createAdvance(input: AdvanceInput) {
         employeeId: input.employeeId,
         amount,
         currency: employee.currency,
-        exchangeRate: advanceRate,
-        amountBase: toBase(amount, advanceRate),
-        usdRate: advanceUsdRate,
-        amountMain: toMain(toBase(amount, advanceRate), advanceUsdRate),
+        rateToMain: deal.record,
+        amountMain: mainValue(amount, deal.record),
         accountId: input.accountId,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -1803,7 +1768,7 @@ export async function createAdvance(input: AdvanceInput) {
       accountId: input.accountId,
       type: "ADVANCE_OUT",
       amountDelta: deal.inAccount(amount).negated(),
-      ...deal.cash,
+      rateToMain: deal.cash,
       sourceType: "ADVANCE",
       sourceId: advance.id,
       valueDate: input.date ? new Date(input.date) : null,
@@ -1842,7 +1807,6 @@ export async function createAdvanceRepayment(input: AdvanceRepaymentInput) {
       rate: input.rate,
       date: repaymentDate,
     });
-    const { exchangeRate: repaymentRate, usdRate: repaymentUsdRate } = deal.record;
 
     const ref = await nextRef(tx, "advance-repayment");
     const repayment = await tx.advanceRepayment.create({
@@ -1851,10 +1815,8 @@ export async function createAdvanceRepayment(input: AdvanceRepaymentInput) {
         employeeId: input.employeeId,
         amount,
         currency: employee.currency,
-        exchangeRate: repaymentRate,
-        amountBase: toBase(amount, repaymentRate),
-        usdRate: repaymentUsdRate,
-        amountMain: toMain(toBase(amount, repaymentRate), repaymentUsdRate),
+        rateToMain: deal.record,
+        amountMain: mainValue(amount, deal.record),
         accountId: input.accountId,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -1866,7 +1828,7 @@ export async function createAdvanceRepayment(input: AdvanceRepaymentInput) {
       accountId: input.accountId,
       type: "ADVANCE_IN",
       amountDelta: deal.inAccount(amount),
-      ...deal.cash,
+      rateToMain: deal.cash,
       sourceType: "ADVANCE_REPAYMENT",
       sourceId: repayment.id,
       valueDate: input.date ? new Date(input.date) : null,
@@ -1964,9 +1926,7 @@ export async function createPayslip(input: PayslipInput) {
 
     const gross = input.grossSalary ? dec(input.grossSalary) : employee.baseSalary;
     const issuedAt = new Date();
-    const { exchangeRate: payslipRate, usdRate: payslipUsdRate } = (
-      await dealRates(tx, { currency: employee.currency, accountCurrency: employee.currency, rate: input.rate, date: issuedAt })
-    ).record;
+    const { record: rateToMain } = await dealRates(tx, { currency: employee.currency, accountCurrency: employee.currency, rate: input.rate, date: issuedAt });
 
     const ref = await nextRef(tx, "payslip");
     const payslip = await tx.payslip.create({
@@ -1976,10 +1936,8 @@ export async function createPayslip(input: PayslipInput) {
         period: input.period,
         currency: employee.currency,
         grossSalary: gross,
-        exchangeRate: payslipRate,
-        grossSalaryBase: toBase(gross, payslipRate),
-        usdRate: payslipUsdRate,
-        grossSalaryMain: toMain(toBase(gross, payslipRate), payslipUsdRate),
+        rateToMain,
+        grossSalaryMain: mainValue(gross, rateToMain),
         note: input.note ?? null,
       },
     });
@@ -2028,7 +1986,6 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
 
     const paymentDate = input.date ? new Date(input.date) : new Date();
     const deal = await dealRates(tx, { currency: payslip.currency, accountCurrency, rate: input.rate, date: paymentDate });
-    const { exchangeRate: paymentRate, usdRate: paymentUsdRate } = deal.record;
 
     const ref = await nextRef(tx, "salary-payment");
     const payment = await tx.salaryPayment.create({
@@ -2039,10 +1996,8 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
         advanceDeduction: deduction,
         accountId,
         currency: payslip.currency,
-        exchangeRate: paymentRate,
-        amountBase: toBase(amount, paymentRate),
-        usdRate: paymentUsdRate,
-        amountMain: toMain(toBase(amount, paymentRate), paymentUsdRate),
+        rateToMain: deal.record,
+        amountMain: mainValue(amount, deal.record),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         userId: user?.id ?? null,
@@ -2054,7 +2009,7 @@ export async function paySalary(payslipId: string, input: SalaryPaymentInput) {
         accountId,
         type: "SALARY",
         amountDelta: deal.inAccount(amount).negated(),
-        ...deal.cash,
+        rateToMain: deal.cash,
         sourceType: "SALARY",
         sourceId: payment.id,
         valueDate: input.date ? new Date(input.date) : null,
@@ -2155,8 +2110,7 @@ export async function createLoan(input: LoanInput) {
 
     const loanDate = input.date ? new Date(input.date) : new Date();
     // The loan is in the currency of the money that moved, so one set of rates.
-    const { record } = await dealRates(tx, { currency: input.currency, accountCurrency: input.currency, rate: input.rate, date: loanDate });
-    const { exchangeRate: loanRate, usdRate: loanUsdRate } = record;
+    const { record: rateToMain } = await dealRates(tx, { currency: input.currency, accountCurrency: input.currency, rate: input.rate, date: loanDate });
 
     const ref = await nextRef(tx, "loan");
     const loan = await tx.loan.create({
@@ -2167,10 +2121,8 @@ export async function createLoan(input: LoanInput) {
         currency: input.currency,
         principal,
         outstanding: principal,
-        exchangeRate: loanRate,
-        principalBase: toBase(principal, loanRate),
-        usdRate: loanUsdRate,
-        principalMain: toMain(toBase(principal, loanRate), loanUsdRate),
+        rateToMain,
+        principalMain: mainValue(principal, rateToMain),
         accountId: input.accountId ?? null,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -2185,7 +2137,7 @@ export async function createLoan(input: LoanInput) {
         accountId: input.accountId,
         type: lent ? "LOAN_OUT" : "LOAN_IN",
         amountDelta: lent ? principal.negated() : principal,
-        ...record,
+        rateToMain,
         counterpartyId: input.counterpartyId,
         sourceType: "LOAN",
         sourceId: loan.id,
@@ -2202,7 +2154,7 @@ export async function createLoan(input: LoanInput) {
       direction: input.direction,
       type: "LOAN_GIVEN",
       amountDelta: principal,
-      ...record,
+      rateToMain,
       cashTxnId,
       sourceType: "LOAN",
       sourceId: loan.id,
@@ -2235,7 +2187,7 @@ export async function repayLoan(loanId: string, input: LoanRepaymentInput) {
 
     // Cash leg: lent → repayment comes IN; borrowed → I pay OUT.
     let cashTxnId: string | null = null;
-    let worth: Pick<PostCreditArgs, "exchangeRate" | "usdRate"> = {};
+    let worth: Prisma.Decimal | null = null;
     if (input.accountId) {
       const account = await tx.bankAccount.findUnique({
         where: { id: input.accountId },
@@ -2255,7 +2207,7 @@ export async function repayLoan(loanId: string, input: LoanRepaymentInput) {
         accountId: input.accountId,
         type: lent ? "LOAN_IN" : "LOAN_OUT",
         amountDelta: lent ? cash : cash.negated(),
-        ...deal.cash,
+        rateToMain: deal.cash,
         counterpartyId: loan.counterpartyId,
         sourceType: "LOAN",
         sourceId: loan.id,
@@ -2272,7 +2224,7 @@ export async function repayLoan(loanId: string, input: LoanRepaymentInput) {
       direction: loan.direction,
       type: "LOAN_REPAID",
       amountDelta: amount.negated(),
-      ...worth,
+      rateToMain: worth,
       cashTxnId,
       sourceType: "LOAN",
       sourceId: loan.id,
@@ -2515,13 +2467,13 @@ export async function listAccountsBelowThreshold(take = 6) {
 }
 
 /**
- * Cash in and cash out so far this month, in BASE currency.
+ * Cash in and cash out so far this month, in the main currency.
  *
  * The one FLOW figure on the dashboard, and it plays by the opposite rule to
  * every other money card there (spec §3.5.9): a position — what is in the till
  * — is stated per currency because that is what the bank will hand over, but a
  * flow is a measurement over a period and is summed off the frozen
- * `amountDeltaBase` column, which is what that column exists for. Adding up
+ * `amountDeltaMain` column, which is what that column exists for. Adding up
  * `amountDelta` across currencies would be arithmetic on incompatible units.
  *
  * Transfers between our own accounts are excluded: money moving from the safe
@@ -2668,9 +2620,9 @@ export async function getVoucherForPrint(id: string) {
           select: {
             id: true,
             amount: true,
-            amountBase: true,
+            amountMain: true,
             invoiceId: true,
-            exchangeRate: true,
+            rateToMain: true,
             rateType: true,
             invoice: { select: { ref: true, number: true, currency: true } },
           },
@@ -2678,7 +2630,7 @@ export async function getVoucherForPrint(id: string) {
         landedCostPayments: {
           select: {
             id: true,
-            amount: true,
+            amountMain: true,
             lineAmount: true,
             lineCurrency: true,
             landedCostId: true,
@@ -2719,14 +2671,17 @@ export async function getVoucherForPrint(id: string) {
     ...txn.landedCostPayments.map((p) => `LANDED_COST:${p.landedCostId}`),
   ]);
 
-  // invoice→base ÷ account→base = invoice→account, the rate the cash was figured at.
+  // invoice→main ÷ account→main = invoice→account, the rate the cash was figured at.
   const withMethod = txn.invoiceAllocations.find((a) => a.rateType !== null);
 
   // A slice in THIS account's currency, which is what the sheet adds up: its own
-  // figure when the document shares the currency, else its base value brought
+  // figure when the document shares the currency, else its main value brought
   // back at the movement's rate.
-  const inAccount = (own: Prisma.Decimal, currency: Currency | null, amountBase: Prisma.Decimal) =>
-    (currency === txn.account.currency ? own : amountBase.dividedBy(txn.exchangeRate).toDecimalPlaces(2)).toString();
+  const inAccount = (own: Prisma.Decimal, currency: Currency | null, worth: Prisma.Decimal | null) =>
+    (currency === txn.account.currency || !worth || !txn.rateToMain
+      ? own
+      : worth.dividedBy(txn.rateToMain).toDecimalPlaces(2)
+    ).toString();
 
   const voucher: PrintableVoucher = {
     id: txn.id,
@@ -2744,11 +2699,11 @@ export async function getVoucherForPrint(id: string) {
     // "USD 100 ≈ USD 100 at 1" on a voucher reads as a fault. Also when `rate`
     // is printed below: one voucher never states two rates.
     main:
-      withMethod || txn.account.currency === mainCurrency || !txn.amountDeltaMain || !txn.usdRate
+      withMethod || txn.account.currency === mainCurrency || !txn.amountDeltaMain || !txn.rateToMain
         ? null
         : {
             amount: txn.amountDeltaMain.abs().toString(),
-            rate: `1 ${mainCurrency} = ${txn.usdRate.dividedBy(txn.exchangeRate).toDecimalPlaces(6)} ${txn.account.currency}`,
+            rate: quotePlain(mainCurrency, txn.account.currency, perMainOf(txn.rateToMain).toNumber()),
             currency: mainCurrency,
           },
     settles: [
@@ -2756,13 +2711,13 @@ export async function getVoucherForPrint(id: string) {
         id: a.id,
         kind: "INVOICE" as const,
         ref: a.invoice.number ?? a.invoice.ref,
-        amount: inAccount(a.amount, a.invoice.currency, a.amountBase),
+        amount: inAccount(a.amount, a.invoice.currency, a.amountMain),
       })),
       ...txn.landedCostPayments.map((p) => ({
         id: p.id,
         kind: "LANDED_COST" as const,
         ref: p.landedCost.ref,
-        amount: inAccount(p.lineAmount, p.lineCurrency, p.amount),
+        amount: inAccount(p.lineAmount, p.lineCurrency, p.amountMain),
       })),
       // A credit entry has no reference of its own — the آجل ledger is a
       // running position, not a numbered document — so it prints its own
@@ -2778,8 +2733,8 @@ export async function getVoucherForPrint(id: string) {
           amount: c.amountDelta.abs().toString(),
         })),
     ],
-    rate: withMethod?.rateType
-      ? { type: withMethod.rateType, value: withMethod.exchangeRate.dividedBy(txn.exchangeRate).toString() }
+    rate: withMethod?.rateType && withMethod.rateToMain && txn.rateToMain
+      ? { type: withMethod.rateType, value: withMethod.rateToMain.dividedBy(txn.rateToMain).toDecimalPlaces(6).toString() }
       : null,
   };
   return { voucher, org };

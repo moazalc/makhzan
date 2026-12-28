@@ -1,3 +1,5 @@
+import { perMainOf } from "@/lib/measure";
+import { perMain } from "../../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma, resetDb } from "../../helpers/db";
@@ -5,7 +7,7 @@ import { asSuperAdmin } from "../../helpers/auth";
 import { makeThirdParty } from "../../helpers/fixtures";
 import { expectBalanced, summary } from "../../helpers/ledger";
 import { loaderFor } from "@/lib/ledger/load";
-import { firstUsdRate, loadCtx } from "@/lib/ledger/load/fill";
+import { firstRate, loadCtx } from "@/lib/ledger/load/fill";
 import { keepCents } from "@/lib/ledger/rules/lines";
 import type { Loaded, SourceType } from "@/lib/ledger/source";
 import {
@@ -118,10 +120,10 @@ describe("money loaders", () => {
     const acc = await lyd();
     const p = await makeThirdParty({ isVendor: false });
     const orig = await postManualTransaction({ kind: "RECEIVE", accountId: acc.id, counterpartyId: p.id, amount: "800", acceptCredit: true });
-    await prisma.exchangeRate.create({ data: { currency: "USD", effectiveFrom: new Date(Date.now() - 1000), rateToBase: "8" } });
+    await prisma.currencyRate.create({ data: { currency: "LYD", effectiveFrom: new Date(Date.now() - 1000), rateToMain: perMain("8") } });
     const rev = await reverseManualTransaction(orig.id, { reason: "typo" });
     const revRow = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: rev.id } });
-    expect(revRow.usdRate?.toString()).toBe("5");
+    expect(perMainOf(revRow.rateToMain!).toString()).toBe("5");
     const { entry } = await load("MANUAL_CASH", rev.id);
     expect(summary(entry)).toEqual(["credit cash 160.00", "debit customerCredit 160.00"]);
   });
@@ -181,20 +183,20 @@ describe("money loaders", () => {
     expect([...summary(entry)].sort()).toEqual(["credit receivables 1000.00", "debit payables 1000.00"]);
   });
 
-  it("firstUsdRate skips a corrected row", async () => {
-    const wrong = await prisma.exchangeRate.create({ data: { currency: "USD", effectiveFrom: new Date("1960-01-01T00:00:00Z"), rateToBase: "4" } });
-    await prisma.exchangeRate.create({ data: { currency: "USD", effectiveFrom: wrong.effectiveFrom, rateToBase: "4.5", correctsId: wrong.id } });
-    expect((await prisma.$transaction((tx) => firstUsdRate(tx)))?.toString()).toBe("4.5");
+  it("firstRate skips a corrected row", async () => {
+    const wrong = await prisma.currencyRate.create({ data: { currency: "LYD", effectiveFrom: new Date("1960-01-01T00:00:00Z"), rateToMain: perMain("4") } });
+    await prisma.currencyRate.create({ data: { currency: "LYD", effectiveFrom: wrong.effectiveFrom, rateToMain: perMain("4.5"), correctsId: wrong.id } });
+    expect(perMainOf((await prisma.$transaction((tx) => firstRate(tx, "LYD")))!).toString()).toBe("4.5");
   });
 
   it("a row from before the first rate is measured at the first rate and reported", async () => {
     const acc = await lyd();
     const cat = await createExpenseCategory({ name: "إيجار" });
     const x = await createExpense({ categoryId: cat.id, accountId: acc.id, amount: "700" });
-    await prisma.expense.update({ where: { id: x.id }, data: { usdRate: null, amountMain: null } });
+    await prisma.expense.update({ where: { id: x.id }, data: { rateToMain: null, amountMain: null } });
     const { entry, fills } = await load("EXPENSE", x.id);
     expect(summary(entry)).toEqual(["debit expense 140.00", "credit expensesToPay 140.00"]);
-    expect(fills.map((f) => f.what)).toEqual(["usdRate 5 (first rate)", "usd 140.00 from base"]);
+    expect(fills.map((f) => f.what)).toEqual(["rateToMain 0.2 (first rate)", "main 140.00 from the amount"]);
   });
 
   it("an old salary cash row and an old expense on credit", async () => {

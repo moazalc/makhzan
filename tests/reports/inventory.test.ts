@@ -28,7 +28,6 @@ function params(over: Partial<ReportParams<InventoryExtra>> = {}): ReportParams<
     on("2026-06-30"),
   );
   return {
-    baseCurrency: "LYD",
     measureCurrency: "USD",
     period,
     previous: null,
@@ -61,14 +60,14 @@ describe("stock valuation", () => {
 
   it("values what is on hand at the product's recorded cost", async () => {
     const warehouse = await makeWarehouse();
-    const product = await makeProduct({ costPriceBase: dec(25) });
+    const product = await makeProduct({ costPriceMain: dec(25) });
     await stock(product.id, warehouse.id, 40);
 
     const result = await runInventory(params());
 
     expect(result.rows).toHaveLength(1);
     expect(num(result.rows[0].quantity)).toBe(40);
-    expect(num(result.rows[0].valueBase)).toBe(1000);
+    expect(num(result.rows[0].valueMain)).toBe(1000);
   });
 
   it("lists a product with no recorded cost, with its quantity and no value", async () => {
@@ -76,7 +75,7 @@ describe("stock valuation", () => {
     // multiplying it out to zero is how a business concludes it is holding
     // nothing.
     const warehouse = await makeWarehouse();
-    const known = await makeProduct({ costPriceBase: dec(25), costPriceMain: dec(5) });
+    const known = await makeProduct({ costPriceMain: dec(5) });
     const unknown = await makeProduct();
     await stock(known.id, warehouse.id, 40);
     await stock(unknown.id, warehouse.id, 10);
@@ -85,7 +84,7 @@ describe("stock valuation", () => {
     const rows = Object.fromEntries(result.rows.map((r) => [r.id, r]));
 
     expect(num(rows[unknown.id].quantity)).toBe(10);
-    expect(rows[unknown.id].valueBase).toBeNull();
+    expect(rows[unknown.id].valueMain).toBeNull();
     expect(result.meta.coverage).toEqual({ costed: 1, uncosted: 1 });
   });
 
@@ -93,19 +92,19 @@ describe("stock valuation", () => {
     // Summing only the costed part understates the warehouse, which reads as a
     // smaller holding rather than an incomplete one.
     const warehouse = await makeWarehouse();
-    const known = await makeProduct({ costPriceBase: dec(25) });
+    const known = await makeProduct({ costPriceMain: dec(25) });
     const unknown = await makeProduct();
     await stock(known.id, warehouse.id, 40);
     await stock(unknown.id, warehouse.id, 10);
 
     const result = await runInventory(params());
-    expect(result.rows[0].valueBase).toBeNull();
+    expect(result.rows[0].valueMain).toBeNull();
     expect(num(result.rows[0].quantity)).toBe(50);
   });
 
   it("ignores a product that is not on the shelf", async () => {
     const warehouse = await makeWarehouse();
-    const product = await makeProduct({ costPriceBase: dec(25) });
+    const product = await makeProduct({ costPriceMain: dec(25) });
     await stock(product.id, warehouse.id, 0);
 
     expect((await runInventory(params())).rows).toHaveLength(0);
@@ -113,13 +112,13 @@ describe("stock valuation", () => {
 
   it("groups by warehouse", async () => {
     const [a, b] = await Promise.all([makeWarehouse(), makeWarehouse()]);
-    const product = await makeProduct({ costPriceBase: dec(10) });
+    const product = await makeProduct({ costPriceMain: dec(10) });
     await stock(product.id, a.id, 5);
     await stock(product.id, b.id, 3);
 
     const result = await runInventory(params());
     expect(result.rows).toHaveLength(2);
-    expect(num(result.totals!.valueBase)).toBe(80);
+    expect(num(result.totals!.valueMain)).toBe(80);
     // The search box's totals, recomputed from rows, agree with the query's.
     expect(summarizeInventory(result.rows)).toEqual(result.totals);
   });
@@ -128,26 +127,26 @@ describe("stock valuation", () => {
     const warehouse = await makeWarehouse();
     const maker = await prisma.manufacturer.create({ data: { name: "بوش", nameEn: "Bosch" } });
     const branded = await makeProduct({
-      costPriceBase: dec(10),
+      costPriceMain: dec(10),
       manufacturer: { connect: { id: maker.id } },
     });
-    const orphan = await makeProduct({ costPriceBase: dec(5) });
+    const orphan = await makeProduct({ costPriceMain: dec(5) });
     await stock(branded.id, warehouse.id, 10);
     await stock(orphan.id, warehouse.id, 4);
 
     const result = await runInventory(by("manufacturer"));
     expect(result.rows).toHaveLength(2);
-    expect(num(result.totals!.valueBase)).toBe(120);
+    expect(num(result.totals!.valueMain)).toBe(120);
   });
 
   it("ranks by value so the reader starts where the money is", async () => {
     const [a, b] = await Promise.all([makeWarehouse(), makeWarehouse()]);
-    const product = await makeProduct({ costPriceBase: dec(10), costPriceMain: dec(2) });
+    const product = await makeProduct({ costPriceMain: dec(2) });
     await stock(product.id, a.id, 2);
     await stock(product.id, b.id, 9);
 
     const result = await runInventory(params());
-    expect(num(result.rows[0].valueBase)).toBe(90);
+    expect(num(result.rows[0].valueMain)).toBe(18);
   });
 });
 
@@ -175,20 +174,20 @@ describe("dead stock", () => {
 
   it("lists stock that has not sold within the idle window", async () => {
     const warehouse = await makeWarehouse();
-    const product = await makeProduct({ costPriceBase: dec(50) });
+    const product = await makeProduct({ costPriceMain: dec(50) });
     await stock(product.id, warehouse.id, 20);
     await sold(product.id, warehouse.id, "2025-01-10");
 
     const result = await runInventory(dead());
     expect(result.rows).toHaveLength(1);
-    expect(num(result.rows[0].valueBase)).toBe(1000);
+    expect(num(result.rows[0].valueMain)).toBe(1000);
     // The number that makes the row actionable.
     expect(result.rows[0].daysSinceSale).toBeGreaterThan(180);
   });
 
   it("excludes stock that sold inside the window", async () => {
     const warehouse = await makeWarehouse();
-    const product = await makeProduct({ costPriceBase: dec(50) });
+    const product = await makeProduct({ costPriceMain: dec(50) });
     await stock(product.id, warehouse.id, 20);
     await sold(product.id, warehouse.id, "2026-06-01");
 
@@ -200,7 +199,7 @@ describe("dead stock", () => {
     // with no sale movement at all has no "last sold" date to compare, so a
     // naive join drops it entirely.
     const warehouse = await makeWarehouse();
-    const product = await makeProduct({ costPriceBase: dec(50) });
+    const product = await makeProduct({ costPriceMain: dec(50) });
     await stock(product.id, warehouse.id, 20);
 
     const result = await runInventory(dead());
@@ -210,7 +209,7 @@ describe("dead stock", () => {
 
   it("respects a shorter idle window", async () => {
     const warehouse = await makeWarehouse();
-    const product = await makeProduct({ costPriceBase: dec(50) });
+    const product = await makeProduct({ costPriceMain: dec(50) });
     await stock(product.id, warehouse.id, 20);
     await sold(product.id, warehouse.id, "2026-05-01");
 
@@ -221,13 +220,13 @@ describe("dead stock", () => {
 
   it("ranks by value at risk, which is the order anyone would act in", async () => {
     const warehouse = await makeWarehouse();
-    const cheap = await makeProduct({ costPriceBase: dec(1), costPriceMain: dec(0.2) });
-    const dear = await makeProduct({ costPriceBase: dec(100), costPriceMain: dec(20) });
+    const cheap = await makeProduct({ costPriceMain: dec(0.2) });
+    const dear = await makeProduct({ costPriceMain: dec(20) });
     await stock(cheap.id, warehouse.id, 50);
     await stock(dear.id, warehouse.id, 50);
 
     const result = await runInventory(dead());
-    expect(num(result.rows[0].valueBase)).toBe(5000);
+    expect(num(result.rows[0].valueMain)).toBe(1000);
   });
 
   it("still lists dead stock whose value is unknown", async () => {
@@ -239,7 +238,7 @@ describe("dead stock", () => {
 
     const result = await runInventory(dead());
     expect(result.rows).toHaveLength(1);
-    expect(result.rows[0].valueBase).toBeNull();
+    expect(result.rows[0].valueMain).toBeNull();
     expect(num(result.rows[0].quantity)).toBe(20);
   });
 });
@@ -252,19 +251,18 @@ describe("stock value in dollars", () => {
 
   it("stock is valued at USD cost", async () => {
     const warehouse = await makeWarehouse();
-    const product = await makeProduct({ costPriceBase: dec(70), costPriceMain: dec(10) });
+    const product = await makeProduct({ costPriceMain: dec(10) });
     await stock(product.id, warehouse.id, 10);
 
     const result = await runInventory(params());
 
-    expect(result.rows[0].valueBase).toBe("700");
     expect(result.rows[0].valueMain).toBe("100");
   });
 
   it("no USD cost means unknown value", async () => {
     const warehouse = await makeWarehouse();
-    const known = await makeProduct({ costPriceBase: dec(70), costPriceMain: dec(10) });
-    const unknown = await makeProduct({ costPriceBase: dec(50), costPriceMain: null });
+    const known = await makeProduct({ costPriceMain: dec(10) });
+    const unknown = await makeProduct({ costPriceMain: null });
     await stock(known.id, warehouse.id, 10);
     await stock(unknown.id, warehouse.id, 10);
 
@@ -272,10 +270,8 @@ describe("stock value in dollars", () => {
     const rows = Object.fromEntries(result.rows.map((r) => [r.id, r]));
 
     expect(rows[unknown.id].valueMain).toBeNull();
-    expect(rows[unknown.id].valueBase).toBe("500");
     expect(rows[known.id].valueMain).toBe("100");
     expect(result.totals?.valueMain).toBeNull();
-    expect(result.totals?.valueBase).toBe("1200");
   });
 
   it("summarize uses dollar values", () => {
@@ -283,7 +279,6 @@ describe("stock value in dollars", () => {
       id: "x",
       label: "x",
       quantity: "1",
-      valueBase: "1",
       valueMain,
       daysSinceSale: null,
       products: 1,
@@ -301,8 +296,8 @@ describe("stock value in dollars: coverage and ranking", () => {
 
   it("a dinar-only product is counted as uncosted", async () => {
     const warehouse = await makeWarehouse();
-    const costed = await makeProduct({ costPriceBase: dec(70), costPriceMain: dec(10) });
-    const dinarOnly = await makeProduct({ costPriceBase: dec(50), costPriceMain: null });
+    const costed = await makeProduct({ costPriceMain: dec(10) });
+    const dinarOnly = await makeProduct({ costPriceMain: null });
     await stock(costed.id, warehouse.id, 1);
     await stock(dinarOnly.id, warehouse.id, 1);
 
@@ -313,8 +308,8 @@ describe("stock value in dollars: coverage and ranking", () => {
 
   it("ranks by dollar value, not dinar value", async () => {
     const warehouse = await makeWarehouse();
-    const cheapInDinars = await makeProduct({ costPriceBase: dec(1), costPriceMain: dec(100) });
-    const dearInDinars = await makeProduct({ costPriceBase: dec(1000), costPriceMain: dec(2) });
+    const cheapInDinars = await makeProduct({ costPriceMain: dec(100) });
+    const dearInDinars = await makeProduct({ costPriceMain: dec(2) });
     await stock(cheapInDinars.id, warehouse.id, 1);
     await stock(dearInDinars.id, warehouse.id, 1);
 
@@ -325,8 +320,8 @@ describe("stock value in dollars: coverage and ranking", () => {
 
   it("rows with unknown dollar value sort last", async () => {
     const warehouse = await makeWarehouse();
-    const unknown = await makeProduct({ costPriceBase: dec(5000), costPriceMain: null });
-    const known = await makeProduct({ costPriceBase: dec(1), costPriceMain: dec(1) });
+    const unknown = await makeProduct({ costPriceMain: null });
+    const known = await makeProduct({ costPriceMain: dec(1) });
     await stock(unknown.id, warehouse.id, 1);
     await stock(known.id, warehouse.id, 1);
 

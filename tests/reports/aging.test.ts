@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { summarizeAging } from "@/modules/reports/summaries";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
@@ -42,7 +43,6 @@ function params(over: Partial<ReportParams<AgingExtra>> = {}): ReportParams<Agin
     on("2026-06-30"),
   );
   return {
-    baseCurrency: "LYD",
     measureCurrency: "USD",
     period,
     previous: null,
@@ -227,8 +227,8 @@ describe("aging — R1: a position keeps its currency", () => {
   beforeEach(async () => {
     await resetDb();
     await asSuperAdmin();
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", effectiveFrom: on("2020-01-01"), rateToBase: 5 },
+    await prisma.currencyRate.create({
+      data: { currency: "LYD", effectiveFrom: on("2020-01-01"), rateToMain: perMain(5) },
     });
   });
 

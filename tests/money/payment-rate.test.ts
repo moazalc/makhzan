@@ -1,8 +1,8 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
-import { dec } from "../helpers/fixtures";
 import { makeValidatedInvoice, setupSale } from "../helpers/invoice-flow";
 import { createAccount } from "@/modules/banking/service";
 import { createReturn, getInvoiceCreditables, registerPayment } from "@/modules/invoices/service";
@@ -33,8 +33,8 @@ const failures = async () => (await runChecks(prisma)).filter((r) => !r.ok);
 const account = (id: string) => prisma.bankAccount.findUniqueOrThrow({ where: { id } });
 
 async function usdDebt(amounts: number[] = [1000]) {
-  await prisma.exchangeRate.create({
-    data: { currency: "USD", effectiveFrom: new Date(Date.now() - 60_000), rateToBase: dec(7) },
+  await prisma.currencyRate.create({
+    data: { currency: "LYD", effectiveFrom: new Date(Date.now() - 60_000), rateToMain: perMain(7) },
   });
   const setup = await setupSale({ currency: "USD" });
   const invoices = [];

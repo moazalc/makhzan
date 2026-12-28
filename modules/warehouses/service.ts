@@ -9,8 +9,6 @@ import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
-import { rateRowOn, toBase } from "@/lib/fx";
-import { MEASURE_CURRENCY } from "@/lib/measure";
 import { getSettings } from "@/modules/settings/service";
 import { nextRef, peekRef } from "@/lib/sequence";
 import type {
@@ -222,7 +220,6 @@ const stockLevelInclude = {
       label: true,
       unit: true,
       oemNumber: true,
-      costPriceBase: true,
       costPriceMain: true,
       sellPrice: true,
       currency: true,
@@ -294,7 +291,7 @@ export async function listStockLevels(
 // and unreadable when it didn't. Stock value is a MEASUREMENT, not a holding:
 // there is exactly one honest denomination for it, and `Product.costPriceMain` is
 // already in it. There is no `currency` return field; callers format against
-// MEASURE_CURRENCY.
+// the main currency.
 export async function getWarehouseStockSummary(warehouseId: string) {
   await enforce("stock:read");
   const [levels, belowMin, outHere, lastMovement] = await Promise.all([
@@ -733,8 +730,7 @@ export type MovementArgs = {
   warehouseId: string;
   type: StockMovementType;
   qtyDelta: Prisma.Decimal; // signed
-  unitCost?: Prisma.Decimal | null;
-  unitCostMain?: Prisma.Decimal | null; // the same cost in USD; null = unknown
+  unitCostMain?: Prisma.Decimal | null; // in the main currency; null = unknown
   sourceType?: string | null;
   sourceId?: string | null;
   transferId?: string | null;
@@ -772,7 +768,6 @@ export async function applyMovement(tx: Prisma.TransactionClient, args: Movement
       type: args.type,
       qtyDelta: args.qtyDelta,
       qtyAfter,
-      unitCost: args.unitCost ?? null,
       unitCostMain: args.unitCostMain ?? null,
       sourceType: args.sourceType ?? null,
       sourceId: args.sourceId ?? null,
@@ -790,18 +785,14 @@ export async function receiveStock(input: ReceiveStockInput) {
   await enforce("stock:adjust");
   const user = await getCurrentUser();
   return prisma.$transaction(async (tx) => {
-    // The cost is typed in the main currency and kept as typed; the dinar figure
-    // is derived at the cash rate now. It is recorded on the movement only: a hand
-    // entry never moves Product.costPriceMain (that is receiving's job).
+    // The cost is typed in the main currency and recorded on the movement only: a
+    // hand entry never moves Product.costPriceMain (that is receiving's job).
     const unitCostMain = input.unitCost != null ? new Prisma.Decimal(input.unitCost).toDecimalPlaces(6) : null;
-    const rate = unitCostMain ? ((await rateRowOn(MEASURE_CURRENCY, new Date(), tx))?.rate ?? null) : null;
-    const unitCost = unitCostMain && rate ? toBase(unitCostMain, rate) : null;
     const movement = await applyMovement(tx, {
       productId: input.productId,
       warehouseId: input.warehouseId,
       type: input.initial ? "INITIAL" : "PURCHASE_IN",
       qtyDelta: new Prisma.Decimal(input.quantity),
-      unitCost,
       unitCostMain,
       sourceType: "MANUAL",
       reason: input.reason ?? null,

@@ -1,3 +1,4 @@
+import { perMain } from "../../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../../helpers/db";
 import { asSuperAdmin } from "../../helpers/auth";
@@ -44,7 +45,7 @@ const lyd = (openingBalance = "100000") =>
   createAccount({ name: "صندوق", type: "CASH", currency: "LYD", isDefault: false, openingBalance });
 
 const newRate = (rateToBase: string) =>
-  prisma.exchangeRate.create({ data: { currency: "USD", effectiveFrom: new Date(Date.now() - 1000), rateToBase } });
+  prisma.currencyRate.create({ data: { currency: "LYD", effectiveFrom: new Date(Date.now() - 1000), rateToMain: perMain(rateToBase) } });
 
 describe("live posting: banking", () => {
   it("every money action posts one entry", async () => {

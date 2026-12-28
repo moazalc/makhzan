@@ -28,10 +28,10 @@ describe("reconciliation checks", () => {
       "bank-balance",
       "book-worth",
       "credit-balance",
+      "main-cost",
+      "main-measure",
+      "main-rate-missing",
       "stock-level",
-      "usd-cost",
-      "usd-measure",
-      "usd-rate-missing",
     ]);
     expect(results.every((r) => r.ok)).toBe(true);
   });

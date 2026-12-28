@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin, asUser } from "../helpers/auth";
@@ -80,8 +81,8 @@ describe("getSalesPulse", () => {
   });
 
   it("the dashboard tiles read dollars", async () => {
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", effectiveFrom: on("2020-01-01"), rateToBase: "10" },
+    await prisma.currencyRate.create({
+      data: { currency: "LYD", effectiveFrom: on("2020-01-01"), rateToMain: perMain("10") },
     });
     await sell(1000, "2026-05-10");
 
@@ -91,9 +92,9 @@ describe("getSalesPulse", () => {
     expect(pulse.month.revenue).toBe("100");
   });
 
-  it("a month with no dollar rate reads unknown, not zero", async () => {
+  it("a month with no rate reads unknown, not zero", async () => {
     await sell(1000, "2026-05-10");
-    await prisma.invoice.updateMany({ data: { usdRate: null } });
+    await prisma.invoice.updateMany({ data: { rateToMain: null } });
 
     const pulse = await getSalesPulse(on("2026-05-20"));
 

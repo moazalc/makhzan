@@ -37,22 +37,18 @@ async function category(name: string) {
 async function expense(
   categoryId: string,
   {
-    amountBase,
+    amount,
     day,
-    currency = "LYD",
-    amount = amountBase,
-    rate = "1",
-    amountMain,
-  }: { amountBase: string; day: string; currency?: Currency; amount?: string; rate?: string; amountMain?: string },
+    currency = "USD",
+    amountMain = amount,
+  }: { amount: string; day: string; currency?: Currency; amountMain?: string | null },
 ) {
   return prisma.expense.create({
     data: {
       ref: `E${Math.random().toString(36).slice(2, 8)}`,
       categoryId,
       amount: dec(amount),
-      amountBase: dec(amountBase),
-      amountMain: amountMain === undefined ? null : dec(amountMain),
-      exchangeRate: dec(rate),
+      amountMain: amountMain === null ? null : dec(amountMain),
       currency,
       status: "PAID",
       date: on(day),
@@ -71,45 +67,44 @@ describe("expense summary", () => {
   it("groups the period's expenses by category, biggest first", async () => {
     const rent = await category("Rent");
     const fuel = await category("Fuel");
-    await expense(rent.id, { amountBase: "3000", day: "2026-05-02" });
-    await expense(fuel.id, { amountBase: "500", day: "2026-05-03" });
-    await expense(fuel.id, { amountBase: "250", day: "2026-05-04" });
+    await expense(rent.id, { amount: "3000", day: "2026-05-02" });
+    await expense(fuel.id, { amount: "500", day: "2026-05-03" });
+    await expense(fuel.id, { amount: "250", day: "2026-05-04" });
 
     const result = await runExpenseSummary(may);
 
     expect(result.rows).toHaveLength(2);
     expect(result.rows[0].label).toBe("Rent");
-    expect(num(result.rows[0].amountBase)).toBe(3000);
-    expect(num(result.rows[1].amountBase)).toBe(750);
+    expect(num(result.rows[0].amountMain!)).toBe(3000);
+    expect(num(result.rows[1].amountMain!)).toBe(750);
     expect(result.rows[1].count).toBe(2);
-    expect(num(result.totalBase)).toBe(3750);
+    expect(num(result.totalMain!)).toBe(3750);
   });
 
   it("excludes expenses outside the window at both ends", async () => {
     const rent = await category("Rent");
-    await expense(rent.id, { amountBase: "100", day: "2026-04-30" });
-    await expense(rent.id, { amountBase: "200", day: "2026-05-10" });
-    await expense(rent.id, { amountBase: "400", day: "2026-06-01" });
+    await expense(rent.id, { amount: "100", day: "2026-04-30" });
+    await expense(rent.id, { amount: "200", day: "2026-05-10" });
+    await expense(rent.id, { amount: "400", day: "2026-06-01" });
 
     const result = await runExpenseSummary(may);
-    expect(num(result.totalBase)).toBe(200);
+    expect(num(result.totalMain!)).toBe(200);
   });
 
-  it("reports in base currency at the rate frozen on the document", async () => {
+  it("reports in the main currency at the rate frozen on the document", async () => {
     const freight = await category("Freight");
-    // $100 booked at 5 → 500 base. The report never re-converts.
+    // 500 dinars booked at 5. The report never re-converts.
     await expense(freight.id, {
-      amount: "100",
-      amountBase: "500",
-      rate: "5",
-      currency: "USD",
+      amount: "500",
+      amountMain: "100",
+      currency: "LYD",
       day: "2026-05-06",
     });
-    await expense(freight.id, { amountBase: "100", day: "2026-05-07" });
+    await expense(freight.id, { amount: "100", day: "2026-05-07" });
 
     const result = await runExpenseSummary(may);
-    expect(num(result.totalBase)).toBe(600);
-    expect(result.baseCurrency).toBe("LYD");
+    expect(num(result.totalMain!)).toBe(200);
+    expect(result.measureCurrency).toBe("USD");
   });
 
   it("returns an empty summary rather than nothing when no expense was recorded", async () => {
@@ -117,7 +112,7 @@ describe("expense summary", () => {
     // "no expenses recorded" reads very differently from a missing section.
     const result = await runExpenseSummary(may);
     expect(result.rows).toHaveLength(0);
-    expect(num(result.totalBase)).toBe(0);
+    expect(num(result.totalMain!)).toBe(0);
   });
 });
 
@@ -129,8 +124,8 @@ describe("expense summary — in dollars", () => {
 
   it("expenses are summed in dollars", async () => {
     const rent = await category("Rent");
-    await expense(rent.id, { amountBase: "700", amountMain: "100", day: "2026-05-02" });
-    await expense(rent.id, { amountBase: "140", amountMain: "20", day: "2026-05-03" });
+    await expense(rent.id, { amount: "700", currency: "LYD", amountMain: "100", day: "2026-05-02" });
+    await expense(rent.id, { amount: "140", currency: "LYD", amountMain: "20", day: "2026-05-03" });
 
     const result = await runExpenseSummary(may);
     expect(result.rows[0].amountMain).toBe("120");
@@ -141,21 +136,20 @@ describe("expense summary — in dollars", () => {
 
   it("an expense with no dollar value is left out and counted", async () => {
     const rent = await category("Rent");
-    await expense(rent.id, { amountBase: "700", amountMain: "100", day: "2026-05-02" });
-    await expense(rent.id, { amountBase: "140", amountMain: "20", day: "2026-05-03" });
-    await expense(rent.id, { amountBase: "50", day: "2026-05-04" });
+    await expense(rent.id, { amount: "700", currency: "LYD", amountMain: "100", day: "2026-05-02" });
+    await expense(rent.id, { amount: "140", currency: "LYD", amountMain: "20", day: "2026-05-03" });
+    await expense(rent.id, { amount: "50", currency: "LYD", amountMain: null, day: "2026-05-04" });
 
     const result = await runExpenseSummary(may);
     expect(result.totalMain).toBe("120");
     expect(result.unmeasured).toBe(1);
-    expect(num(result.totalBase)).toBe(890);
   });
 
   it("a category with no measured expense has a null dollar amount", async () => {
     const rent = await category("Rent");
     const fuel = await category("Fuel");
-    await expense(rent.id, { amountBase: "700", amountMain: "100", day: "2026-05-02" });
-    await expense(fuel.id, { amountBase: "50", day: "2026-05-04" });
+    await expense(rent.id, { amount: "700", currency: "LYD", amountMain: "100", day: "2026-05-02" });
+    await expense(fuel.id, { amount: "50", currency: "LYD", amountMain: null, day: "2026-05-04" });
 
     const result = await runExpenseSummary(may);
     expect(result.rows.find((r) => r.label === "Fuel")!.amountMain).toBeNull();
@@ -166,7 +160,7 @@ describe("expense summary — in dollars", () => {
 
   it("a period whose expenses all lack a dollar value has an unknown dollar total, never zero", async () => {
     const rent = await category("Rent");
-    await expense(rent.id, { amountBase: "50", day: "2026-05-04" });
+    await expense(rent.id, { amount: "50", currency: "LYD", amountMain: null, day: "2026-05-04" });
 
     const result = await runExpenseSummary(may);
     expect(result.totalMain).toBeNull();
@@ -183,8 +177,8 @@ describe("expense summary — in dollars", () => {
 
   it("margin less expenses in dollars", async () => {
     const rent = await category("Rent");
-    await expense(rent.id, { amountBase: "700", amountMain: "100", day: "2026-05-02" });
-    await expense(rent.id, { amountBase: "140", amountMain: "20", day: "2026-05-03" });
+    await expense(rent.id, { amount: "700", currency: "LYD", amountMain: "100", day: "2026-05-02" });
+    await expense(rent.id, { amount: "140", currency: "LYD", amountMain: "20", day: "2026-05-03" });
 
     const result = await runExpenseSummary(may);
     expect(result.marginLessExpensesMain("400")).toBe("280");
@@ -200,19 +194,19 @@ describe("expense summary — the derived line", () => {
 
   it("subtracts recorded expenses from a known gross margin", async () => {
     const rent = await category("Rent");
-    await expense(rent.id, { amountBase: "1000", day: "2026-05-02" });
+    await expense(rent.id, { amount: "1000", day: "2026-05-02" });
 
     const result = await runExpenseSummary(may);
-    expect(num(result.marginLessExpenses("4000")!)).toBe(3000);
+    expect(num(result.marginLessExpensesMain("4000")!)).toBe(3000);
   });
 
   it("refuses to compute the line when the margin itself is not known", async () => {
     // A margin blanked by an uncosted line cannot be netted against anything.
     // Showing expenses subtracted from an unknown would invent a number.
     const rent = await category("Rent");
-    await expense(rent.id, { amountBase: "1000", day: "2026-05-02" });
+    await expense(rent.id, { amount: "1000", day: "2026-05-02" });
 
     const result = await runExpenseSummary(may);
-    expect(result.marginLessExpenses(null)).toBeNull();
+    expect(result.marginLessExpensesMain(null)).toBeNull();
   });
 });

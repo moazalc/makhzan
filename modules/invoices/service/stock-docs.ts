@@ -3,7 +3,8 @@ import { Prisma, type Currency } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
-import { getMainCurrency, MEASURE_CURRENCY } from "@/lib/fx";
+import { getMainCurrency } from "@/lib/fx";
+import { perMainOf } from "@/lib/measure";
 import { decimalToString } from "@/lib/format";
 import { contains, searchWhere } from "@/lib/search";
 import { ZERO, money, partySelect } from "./shared";
@@ -227,11 +228,9 @@ export async function getReceipt(id: string): Promise<ReceiptDetail | null> {
     orderCurrency: receipt.order.currency,
     mainCurrency: await getMainCurrency(),
     perMain: decimalToString(
-      receipt.order.currency === MEASURE_CURRENCY
-        ? "1"
-        : receipt.usdRate?.dividedBy(receipt.exchangeRate).toDecimalPlaces(6),
+      receipt.rateToMain ? perMainOf(receipt.rateToMain) : null,
     ),
-    landedRate: (receipt.landedRateMain ?? receipt.landedRate).toString(),
+    landedRate: decimalToString(receipt.landedRateMain),
     order: { id: receipt.order.id, ref: receipt.order.ref },
     vendor: receipt.order.customer,
     lines: receipt.lines.map((l) => ({

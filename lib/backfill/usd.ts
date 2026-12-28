@@ -1,425 +1,158 @@
-import { Prisma, type PrismaClient } from "@/lib/generated/prisma/client";
-import type { Currency } from "@/lib/generated/prisma/enums";
-import {
-  MEASURE_CURRENCY,
-  measureRate,
-  plusMain,
-  rateMoment,
-  toMain,
-  usdRateAt,
-  type UsdRateRow,
-} from "@/lib/measure";
-import { firstUsdRate } from "@/lib/ledger/load/fill";
-import { USD_CHECKS } from "@/lib/reconcile/checks";
-import { runChecks } from "@/lib/reconcile/run";
-import type { CheckResult } from "@/lib/reconcile/types";
+import { Prisma } from "@/lib/generated/prisma/client";
+import { MEASURE_CURRENCY, mainValueSql } from "@/lib/measure";
 
 // ---------------------------------------------------------------------------
-// The USD measurement backfill (books Phase 1a).
+// Gives every money row written without a main-currency value the one a write
+// would have frozen: the rate in force at the row's own moment, or the first rate
+// ever entered for a row from before it. Part of the move onto the main currency
+// (lib/backfill/main-currency.ts), which runs the checks and commits.
 //
-// Rows written before the USD columns existed get the value the forward write
-// would have frozen: the same rule (lib/measure.ts), at the moment the write
-// read its rate — `rateMoment(date, createdAt)` — against the rate table as it
-// stands today, corrected rows skipped.
-//
-// Safety, in order of importance:
-//   - Only rows whose USD columns are still unset are touched, so a value a
-//     forward write froze is never overwritten (spec, Release safety 1).
-//   - Everything runs in ONE transaction, and the USD checks run inside it on
-//     the uncommitted result. A failing check rolls the whole run back.
-//   - A dry run is the same run, rolled back at the end, so the report it
-//     prints is the result `--apply` would commit.
+// Only empty columns are filled; a value already there is never overwritten.
 // ---------------------------------------------------------------------------
-
-export type TableReport = { table: string; candidates: number; filled: number; noRate: number; /** The rows filled. */ ids: string[] };
-
-export type MainBackfillReport = {
-  applied: boolean;
-  tables: TableReport[];
-  /** Cross-currency expense payments whose rate could not be read back from the description. */
-  expenseRatesUnparsed: { id: string; description: string | null }[];
-  checks: CheckResult[];
-};
 
 type Tx = Prisma.TransactionClient;
 
-class Rollback extends Error {
-  constructor(public readonly report: MainBackfillReport) {
-    super("rollback");
-  }
-}
+export type TableReport = { table: string; /** The rows given a value. */ ids: string[]; /** Rows still without one. */ noRate: number };
 
-/** The row's base figure measured at `usdRate`, as the forward write does. */
-const measure = toMain;
+export type FillReport = {
+  tables: TableReport[];
+  /** Cross-currency expense payments whose rate could not be read back from the description. */
+  expenseRatesUnparsed: { id: string; description: string | null }[];
+};
 
 /** What a payment description written by `payExpense` says it settled. */
-const SETTLED = /^(\d+(?:\.\d+)?) (LYD|USD|AED) @ (\d+(?:\.\d+)?)$/;
+const SETTLED = /^(\d+(?:\.\d+)?) ([A-Z]{3}) @ (\d+(?:\.\d+)?)$/;
 
-/** Fills one table's rows, counting them as it goes. */
-async function fill<T extends { id: string }>(
-  table: string,
-  rows: T[],
-  write: (row: T) => Promise<boolean>, // false = no rate in force, left unset
-): Promise<TableReport> {
-  const report: TableReport = { table, candidates: rows.length, filled: 0, noRate: 0, ids: [] };
-  for (const row of rows) {
-    if (await write(row)) {
-      report.filled++;
-      report.ids.push(row.id);
-    }
-    else report.noRate++;
-  }
-  return report;
-}
+/** The rate a row in `currency` dated `date` measures at: `rateMoment` and `rateAt`, in SQL. */
+export const rateSql = (currency: string, date: string) => {
+  const live = `FROM "CurrencyRate" r WHERE r."currency" = ${currency}
+    AND NOT EXISTS (SELECT 1 FROM "CurrencyRate" c WHERE c."correctsId" = r."id")`;
+  return `CASE WHEN ${currency}::text = '${MEASURE_CURRENCY}' THEN 1 ELSE COALESCE(
+    (SELECT r."rateToMain" ${live} AND r."effectiveFrom" <= LEAST(t."createdAt",
+       date_trunc('day', ${date}) + interval '1 day' - interval '1 millisecond')
+     ORDER BY r."effectiveFrom" DESC, r."createdAt" DESC LIMIT 1),
+    (SELECT r."rateToMain" ${live} ORDER BY r."effectiveFrom", r."createdAt" LIMIT 1)) END`;
+};
 
-/**
- * Fills every unset USD column. `firstRate` also gives a row from before the
- * first dollar rate that first rate, as the journal does for the same row
- * (lib/ledger/load/fill.ts); without it such a row stays unset.
- */
-export async function fillMain(tx: Tx, opts: { firstRate?: boolean } = {}): Promise<Omit<MainBackfillReport, "applied" | "checks">> {
-  const rates: UsdRateRow[] = await tx.exchangeRate.findMany({
-    where: { currency: MEASURE_CURRENCY, type: "CASH", correctedBy: { is: null } },
-    select: { effectiveFrom: true, createdAt: true, rateToBase: true },
-  });
-  const earliest = opts.firstRate ? await firstUsdRate(tx) : null;
-  const tableRate = (date: Date, createdAt: Date) => usdRateAt(rates, rateMoment(date, createdAt)) ?? earliest;
-  /** The rate a row in `currency`, dated `date` and written at `createdAt`, measures at. */
-  const rateOf = (currency: Currency, exchangeRate: Prisma.Decimal, date: Date, createdAt: Date) =>
-    measureRate(currency, exchangeRate, tableRate(date, createdAt));
+type Own = { table: string; currency: string; date: string; joins?: string; amount?: string; main?: string };
 
-  // An invoice keeps the rate it froze; one from before any rate has none to measure by.
-  if (earliest) {
-    for (const i of await tx.invoice.findMany({
-      where: { usdRate: null },
-      select: { id: true, currency: true, exchangeRate: true, date: true, createdAt: true },
-    })) {
-      await tx.invoice.update({
-        where: { id: i.id },
-        data: { usdRate: rateOf(i.currency, i.exchangeRate, i.date, i.createdAt) },
-      });
-    }
-  }
-
-  const tables: TableReport[] = [];
-
-  tables.push(
-    await fill(
-      "AccountTransaction",
-      await tx.accountTransaction.findMany({
-        where: { usdRate: null },
-        select: {
-          id: true,
-          exchangeRate: true,
-          amountDeltaBase: true,
-          valueDate: true,
-          createdAt: true,
-          account: { select: { currency: true } },
-        },
-      }),
-      async (t) => {
-        const usdRate = rateOf(t.account.currency, t.exchangeRate, t.valueDate, t.createdAt);
-        if (!usdRate) return false;
-        await tx.accountTransaction.update({
-          where: { id: t.id },
-          data: { usdRate, amountDeltaMain: measure(t.amountDeltaBase, usdRate) },
-        });
-        return true;
-      },
-    ),
-  );
-
-  tables.push(
-    await fill(
-      "CreditEntry",
-      await tx.creditEntry.findMany({
-        where: { usdRate: null },
-        select: { id: true, currency: true, exchangeRate: true, amountDeltaBase: true, valueDate: true, createdAt: true },
-      }),
-      async (e) => {
-        const usdRate = rateOf(e.currency, e.exchangeRate, e.valueDate, e.createdAt);
-        if (!usdRate) return false;
-        await tx.creditEntry.update({
-          where: { id: e.id },
-          data: { usdRate, amountDeltaMain: measure(e.amountDeltaBase, usdRate) },
-        });
-        return true;
-      },
-    ),
-  );
-
-  // A payment measures at its cash row's rate (filled above) and books its USD
-  // gain or loss against the invoice's own USD rate.
-  tables.push(
-    await fill(
-      "PaymentAllocation",
-      await tx.paymentAllocation.findMany({
-        where: { usdRate: null },
-        select: {
-          id: true,
-          amount: true,
-          amountBase: true,
-          bankRateDiffMain: true,
-          cashTxn: { select: { usdRate: true } },
-          invoice: { select: { direction: true, exchangeRate: true, usdRate: true } },
-        },
-      }),
-      async (a) => {
-        const usdRate = a.cashTxn.usdRate;
-        if (!usdRate) return false;
-        const amountMain = measure(a.amountBase, usdRate);
-        const booked = toMain(a.amount.mul(a.invoice.exchangeRate).toDecimalPlaces(2), a.invoice.usdRate);
-        const delta = amountMain && booked && amountMain.minus(booked);
-        await tx.paymentAllocation.update({
-          where: { id: a.id },
-          data: {
-            usdRate,
-            amountMain,
-            // Less the bank rate difference a transfer books on its own (1c).
-            fxGainLossMain:
-              delta && (a.invoice.direction === "SALE" ? delta : delta.negated()).minus(a.bankRateDiffMain ?? 0),
-          },
-        });
-        return true;
-      },
-    ),
-  );
-
-  // Invoices already carry their USD rate; a null `totalMain` marks one written
-  // before measurement. `paidAmountMain` is Σ its allocations' own USD values.
-  tables.push(
-    await fill(
-      "Invoice",
-      await tx.invoice.findMany({
-        where: { totalMain: null },
-        select: {
-          id: true,
-          usdRate: true,
-          subtotalBase: true,
-          taxTotalBase: true,
-          refundedAmountBase: true,
-          lateDiscountBase: true,
-          allocations: { select: { amountMain: true } },
-        },
-      }),
-      async (i) => {
-        const usdRate = i.usdRate;
-        if (!usdRate) return false;
-        const subtotalMain = measure(i.subtotalBase, usdRate);
-        const taxTotalMain = measure(i.taxTotalBase, usdRate);
-        await tx.invoice.update({
-          where: { id: i.id },
-          data: {
-            subtotalMain,
-            taxTotalMain,
-            totalMain: plusMain(subtotalMain, taxTotalMain),
-            paidAmountMain: i.allocations.reduce<Prisma.Decimal | null>(
-              (sum, a) => plusMain(sum, a.amountMain),
-              new Prisma.Decimal(0),
-            ),
-            refundedAmountMain: measure(i.refundedAmountBase, usdRate),
-            lateDiscountMain: measure(i.lateDiscountBase, usdRate),
-          },
-        });
-        return true;
-      },
-    ),
-  );
-
-  tables.push(
-    await fill(
-      "InvoiceDiscount",
-      await tx.invoiceDiscount.findMany({
-        where: { usdRate: null },
-        select: { id: true, amountBase: true, invoice: { select: { usdRate: true } } },
-      }),
-      async (d) => {
-        const usdRate = d.invoice.usdRate;
-        if (!usdRate) return false;
-        await tx.invoiceDiscount.update({
-          where: { id: d.id },
-          data: { usdRate, amountMain: measure(d.amountBase, usdRate) },
-        });
-        return true;
-      },
-    ),
-  );
-
-  tables.push(
-    await fill(
-      "LandedCostLine",
-      await tx.landedCostLine.findMany({
-        where: { usdRate: null },
-        select: {
-          id: true,
-          currency: true,
-          exchangeRate: true,
-          amountBase: true,
-          createdAt: true,
-          landedCost: { select: { date: true } },
-        },
-      }),
-      async (l) => {
-        const usdRate = rateOf(l.currency, l.exchangeRate, l.landedCost.date, l.createdAt);
-        if (!usdRate) return false;
-        await tx.landedCostLine.update({
-          where: { id: l.id },
-          data: { usdRate, amountMain: measure(l.amountBase, usdRate) },
-        });
-        return true;
-      },
-    ),
-  );
-
-  // A dollar line's payment keeps the line's rate, like its base value; any
-  // other measures at its cash row's (or credit entry's) rate.
-  tables.push(
-    await fill(
-      "LandedCostPayment",
-      await tx.landedCostPayment.findMany({
-        where: { usdRate: null },
-        select: {
-          id: true,
-          lineCurrency: true,
-          exchangeRate: true,
-          amountBase: true,
-          cashTxn: { select: { usdRate: true } },
-          creditEntry: { select: { usdRate: true } },
-        },
-      }),
-      async (p) => {
-        const usdRate =
-          p.lineCurrency === MEASURE_CURRENCY
-            ? p.exchangeRate
-            : (p.cashTxn?.usdRate ?? p.creditEntry?.usdRate ?? null);
-        if (!usdRate) return false;
-        await tx.landedCostPayment.update({
-          where: { id: p.id },
-          data: { usdRate, amountMain: measure(p.amountBase, usdRate) },
-        });
-        return true;
-      },
-    ),
-  );
-
-  // A settlement's USD difference is the sum of its legs' position effects
-  // (`positionEffect`: a receivable counts as itself, a payable negated).
-  tables.push(
-    await fill(
-      "PartySettlement",
-      await tx.partySettlement.findMany({
-        where: { usdRate: null },
-        select: { id: true, valueDate: true, createdAt: true },
-      }),
-      async (s) => {
-        const usdRate = tableRate(s.valueDate, s.createdAt);
-        if (!usdRate) return false;
-        const legs = await tx.creditEntry.findMany({
-          where: { sourceType: "SETTLEMENT", sourceId: s.id },
-          select: { direction: true, amountDeltaMain: true },
-        });
-        const fxDifferenceMain = legs.reduce<Prisma.Decimal | null>(
-          (sum, e) =>
-            plusMain(
-              sum,
-              e.amountDeltaMain &&
-                (e.direction === "RECEIVABLE" ? e.amountDeltaMain : e.amountDeltaMain.negated()),
-            ),
-          new Prisma.Decimal(0),
-        );
-        await tx.partySettlement.update({ where: { id: s.id }, data: { usdRate, fxDifferenceMain } });
-        return true;
-      },
-    ),
-  );
-
-  // The five documents measured like their own ledger rows: own rate for a
-  // USD one, else the table's at their date.
-  type Doc = {
-    id: string;
-    currency: Currency;
-    exchangeRate: Prisma.Decimal;
-    base: Prisma.Decimal;
-    date: Date;
-    createdAt: Date;
-  };
-  const docs = async (
-    table: string,
-    rows: Doc[],
-    write: (id: string, usdRate: Prisma.Decimal, usd: Prisma.Decimal | null) => Promise<unknown>,
-  ) =>
-    fill(table, rows, async (d) => {
-      const usdRate = rateOf(d.currency, d.exchangeRate, d.date, d.createdAt);
-      if (!usdRate) return false;
-      await write(d.id, usdRate, measure(d.base, usdRate));
-      return true;
-    });
-  const docSelect = { id: true, currency: true, exchangeRate: true, date: true, createdAt: true } as const;
-
-  tables.push(
-    await docs(
-      "Expense",
-      (await tx.expense.findMany({ where: { usdRate: null }, select: { ...docSelect, amountBase: true } })).map(
-        (r) => ({ ...r, base: r.amountBase }),
-      ),
-      (id, usdRate, amountMain) => tx.expense.update({ where: { id }, data: { usdRate, amountMain } }),
-    ),
-  );
-  tables.push(
-    await docs(
-      "SalaryAdvance",
-      (await tx.salaryAdvance.findMany({ where: { usdRate: null }, select: { ...docSelect, amountBase: true } })).map(
-        (r) => ({ ...r, base: r.amountBase }),
-      ),
-      (id, usdRate, amountMain) => tx.salaryAdvance.update({ where: { id }, data: { usdRate, amountMain } }),
-    ),
-  );
-  tables.push(
-    await docs(
-      "AdvanceRepayment",
-      (
-        await tx.advanceRepayment.findMany({ where: { usdRate: null }, select: { ...docSelect, amountBase: true } })
-      ).map((r) => ({ ...r, base: r.amountBase })),
-      (id, usdRate, amountMain) => tx.advanceRepayment.update({ where: { id }, data: { usdRate, amountMain } }),
-    ),
-  );
+/** Tables whose rows read the rate list themselves. */
+const OWN: Own[] = [
+  { table: "Order", currency: `t."currency"`, date: `t."date"` },
+  { table: "Invoice", currency: `t."currency"`, date: `t."date"` },
+  {
+    table: "AccountTransaction", currency: `a."currency"`, date: `t."valueDate"`,
+    joins: `JOIN "BankAccount" a ON a."id" = t."accountId"`, amount: "amountDelta", main: "amountDeltaMain",
+  },
+  { table: "CreditEntry", currency: `t."currency"`, date: `t."valueDate"`, amount: "amountDelta", main: "amountDeltaMain" },
+  {
+    table: "LandedCostLine", currency: `t."currency"`, date: `lc."date"`,
+    joins: `JOIN "LandedCost" lc ON lc."id" = t."landedCostId"`, amount: "amount", main: "amountMain",
+  },
+  { table: "Expense", currency: `t."currency"`, date: `t."date"`, amount: "amount", main: "amountMain" },
+  { table: "SalaryAdvance", currency: `t."currency"`, date: `t."date"`, amount: "amount", main: "amountMain" },
+  { table: "AdvanceRepayment", currency: `t."currency"`, date: `t."date"`, amount: "amount", main: "amountMain" },
   // A payslip has no business date; it read its rate when it was issued.
-  tables.push(
-    await docs(
-      "Payslip",
-      (
-        await tx.payslip.findMany({
-          where: { usdRate: null },
-          select: { id: true, currency: true, exchangeRate: true, createdAt: true, grossSalaryBase: true },
-        })
-      ).map((r) => ({ ...r, date: r.createdAt, base: r.grossSalaryBase })),
-      (id, usdRate, grossSalaryMain) => tx.payslip.update({ where: { id }, data: { usdRate, grossSalaryMain } }),
-    ),
+  { table: "Payslip", currency: `t."currency"`, date: `t."createdAt"`, amount: "grossSalary", main: "grossSalaryMain" },
+  { table: "SalaryPayment", currency: `t."currency"`, date: `t."date"`, amount: "amount", main: "amountMain" },
+  { table: "Loan", currency: `t."currency"`, date: `t."date"`, amount: "principal", main: "principalMain" },
+];
+
+export async function fillMain(tx: Tx): Promise<FillReport> {
+  const tables: TableReport[] = [];
+  /** Runs one fill, and counts what it could not reach. `empty` says which rows lack a value. */
+  const fill = async (table: string, empty: string, update: string, label = table) => {
+    const ids = (await tx.$queryRawUnsafe<{ id: string }[]>(`${update} RETURNING t."id"`)).map((r) => r.id);
+    const [left] = await tx.$queryRawUnsafe<{ n: number }[]>(`SELECT COUNT(*)::int AS n FROM "${table}" t WHERE ${empty}`);
+    tables.push({ table: label, ids, noRate: left!.n });
+  };
+
+  for (const o of OWN) {
+    const empty = o.main ? `(t."rateToMain" IS NULL OR t."${o.main}" IS NULL)` : `t."rateToMain" IS NULL`;
+    const main = o.main ? `, "${o.main}" = COALESCE(t."${o.main}", ${mainValueSql(`t."${o.amount}"`, "v.rate")})` : "";
+    await fill(
+      o.table,
+      empty,
+      `UPDATE "${o.table}" t SET "rateToMain" = v.rate${main}
+       FROM (SELECT t."id", COALESCE(t."rateToMain", ${rateSql(o.currency, o.date)}) AS rate
+             FROM "${o.table}" t ${o.joins ?? ""} WHERE ${empty}) v
+       WHERE v."id" = t."id" AND v.rate IS NOT NULL`,
+    );
+  }
+
+  // A payment is worth what the money that moved was worth. What it came to in the
+  // account's currency was never kept, so it is read from the old dinar figures:
+  // the payment's share of the movement, at the movement's own rate.
+  const share = (old: string, parent: string) =>
+    `ROUND(ROUND(t."${old}" * ${parent}."rateToMain" / NULLIF(${parent}."exchangeRate", 0), 8), 2)`;
+  const shareRate = (parent: string) =>
+    `ROUND(t."exchangeRate" * ${parent}."rateToMain" / NULLIF(${parent}."exchangeRate", 0), 15)`;
+  await fill(
+    "PaymentAllocation",
+    `t."amountMain" IS NULL`,
+    `UPDATE "PaymentAllocation" t SET
+       "rateToMain" = COALESCE(t."rateToMain", v.rate),
+       "amountMain" = v.main,
+       "fxGainLossMain" = CASE WHEN i."direction" = 'SALE' THEN 1 ELSE -1 END
+         * (v.main - ${mainValueSql(`t."amount"`, `i."rateToMain"`)}) - COALESCE(t."bankRateDiffMain", 0)
+     FROM (SELECT t."id", ${shareRate("c")} AS rate, ${share("amountBase", "c")} AS main
+           FROM "PaymentAllocation" t JOIN "AccountTransaction" c ON c."id" = t."cashTxnId") v, "Invoice" i
+     WHERE t."amountMain" IS NULL AND v."id" = t."id" AND v.main IS NOT NULL AND i."id" = t."invoiceId"`,
   );
-  tables.push(
-    await docs(
-      "SalaryPayment",
-      (await tx.salaryPayment.findMany({ where: { usdRate: null }, select: { ...docSelect, amountBase: true } })).map(
-        (r) => ({ ...r, base: r.amountBase }),
-      ),
-      (id, usdRate, amountMain) => tx.salaryPayment.update({ where: { id }, data: { usdRate, amountMain } }),
-    ),
+
+  // `paidAmountMain` is what its payments were worth, unknown if any of them is.
+  const at = (column: string) => mainValueSql(`t."${column}"`, `t."rateToMain"`);
+  await fill(
+    "Invoice",
+    `t."totalMain" IS NULL`,
+    `UPDATE "Invoice" t SET
+       "subtotalMain" = ${at("subtotal")}, "taxTotalMain" = ${at("taxTotal")},
+       "totalMain" = ${at("subtotal")} + ${at("taxTotal")},
+       "refundedAmountMain" = ${at("refundedAmount")}, "lateDiscountMain" = ${at("lateDiscount")},
+       "paidAmountMain" = (SELECT CASE WHEN BOOL_OR(a."amountMain" IS NULL) THEN NULL ELSE COALESCE(SUM(a."amountMain"), 0) END
+                           FROM "PaymentAllocation" a WHERE a."invoiceId" = t."id")
+     WHERE t."totalMain" IS NULL AND t."rateToMain" IS NOT NULL`,
+    "InvoiceTotals",
   );
-  tables.push(
-    await docs(
-      "Loan",
-      (await tx.loan.findMany({ where: { usdRate: null }, select: { ...docSelect, principalBase: true } })).map(
-        (r) => ({ ...r, base: r.principalBase }),
-      ),
-      (id, usdRate, principalMain) => tx.loan.update({ where: { id }, data: { usdRate, principalMain } }),
-    ),
+  await fill(
+    "InvoiceDiscount",
+    `t."amountMain" IS NULL`,
+    `UPDATE "InvoiceDiscount" t SET "amountMain" = ${mainValueSql(`t."amount"`, `i."rateToMain"`)}
+     FROM "Invoice" i WHERE i."id" = t."invoiceId" AND t."amountMain" IS NULL AND i."rateToMain" IS NOT NULL`,
+  );
+
+  // A main-currency line is worth itself; any other, what paid it was worth.
+  await fill(
+    "LandedCostPayment",
+    `t."amountMain" IS NULL`,
+    `UPDATE "LandedCostPayment" t SET "rateToMain" = v.rate, "amountMain" = v.main
+     FROM (SELECT t."id",
+             CASE WHEN t."lineCurrency"::text = '${MEASURE_CURRENCY}' THEN 1 ELSE COALESCE(t."rateToMain", ${shareRate("c")}, ${shareRate("e")}) END AS rate,
+             CASE WHEN t."lineCurrency"::text = '${MEASURE_CURRENCY}' THEN t."lineAmount" ELSE COALESCE(${share("amountBase", "c")}, ${share("amountBase", "e")}) END AS main
+           FROM "LandedCostPayment" t
+           LEFT JOIN "AccountTransaction" c ON c."id" = t."cashTxnId"
+           LEFT JOIN "CreditEntry" e ON e."id" = t."creditEntryId") v
+     WHERE t."amountMain" IS NULL AND v."id" = t."id" AND v.main IS NOT NULL`,
+  );
+
+  // A settlement's difference is what its two legs did to the position: a
+  // receivable counts as itself, a payable negated.
+  await fill(
+    "PartySettlement",
+    `t."fxDifferenceMain" IS NULL`,
+    `UPDATE "PartySettlement" t SET "fxDifferenceMain" = v.main
+     FROM (SELECT e."sourceId" AS id,
+             CASE WHEN BOOL_OR(e."amountDeltaMain" IS NULL) THEN NULL
+                  ELSE SUM(CASE WHEN e."direction" = 'RECEIVABLE' THEN e."amountDeltaMain" ELSE -e."amountDeltaMain" END) END AS main
+           FROM "CreditEntry" e WHERE e."sourceType" = 'SETTLEMENT' GROUP BY 1) v
+     WHERE t."fxDifferenceMain" IS NULL AND v.id = t."id" AND v.main IS NOT NULL`,
   );
 
   // Expense payments: the amount and rate they settled at. Same currency is
   // rate 1. Across currencies the rate lived only in the description
   // `payExpense` wrote ("100 USD @ 11"), accepted only when it re-derives the
   // cash that actually moved; anything else is listed and left unset.
-  const expenseRatesUnparsed: MainBackfillReport["expenseRatesUnparsed"] = [];
+  const expenseRatesUnparsed: FillReport["expenseRatesUnparsed"] = [];
   const payments = await tx.accountTransaction.findMany({
     where: { sourceType: "EXPENSE", settledRate: null },
     select: {
@@ -438,7 +171,7 @@ export async function fillMain(tx: Tx, opts: { firstRate?: boolean } = {}): Prom
       })
     ).map((e) => [e.id, e.currency]),
   );
-  const settled: TableReport = { table: "ExpensePayment", candidates: payments.length, filled: 0, noRate: 0, ids: [] };
+  const settled: TableReport = { table: "ExpensePayment", ids: [], noRate: 0 };
   for (const p of payments) {
     const currency = p.sourceId ? expenses.get(p.sourceId) : undefined;
     const cash = p.amountDelta.negated();
@@ -463,34 +196,9 @@ export async function fillMain(tx: Tx, opts: { firstRate?: boolean } = {}): Prom
       continue;
     }
     await tx.accountTransaction.update({ where: { id: p.id }, data: { settledAmount, settledRate } });
-    settled.filled++;
     settled.ids.push(p.id);
   }
   tables.push(settled);
 
   return { tables, expenseRatesUnparsed };
-}
-
-/**
- * Fill every unset USD column, then run the USD checks on the result inside the
- * same transaction. Commits only when `apply` is set AND every check passes;
- * otherwise rolls back and reports what it would have done.
- */
-export async function backfillMain(db: PrismaClient, opts: { apply: boolean }): Promise<MainBackfillReport> {
-  try {
-    return await db.$transaction(
-      async (tx) => {
-        const filled = await fillMain(tx);
-        const checks = await runChecks(tx, USD_CHECKS);
-        const passed = checks.every((c) => c.ok);
-        const report: MainBackfillReport = { applied: opts.apply && passed, ...filled, checks };
-        if (!report.applied) throw new Rollback(report);
-        return report;
-      },
-      { timeout: 600_000, maxWait: 30_000 },
-    );
-  } catch (error) {
-    if (error instanceof Rollback) return error.report;
-    throw error;
-  }
 }

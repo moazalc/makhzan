@@ -1,3 +1,4 @@
+import { perMain } from "../../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma, resetDb } from "../../helpers/db";
@@ -14,11 +15,11 @@ const date = new Date("2026-12-05T10:00:00Z");
 
 const alloc = (o: Partial<PaymentFacts["allocations"][number]> = {}): PaymentFacts["allocations"][number] => ({
   amount: D(1000), amountMain: D(1000), fxGainLossMain: D(0), bankRateDiffMain: null,
-  invoiceCurrency: "USD", invoiceExchangeRate: D(1), invoiceUsdRate: null, ...o,
+  invoiceCurrency: "USD", invoiceRateToMain: D(1), ...o,
 });
 const facts = (o: Partial<PaymentFacts> = {}): PaymentFacts => ({
   cashTxnId: "t1", date, direction: "SALE", counterpartyId: "c1", bankAccountId: "b1",
-  accountCurrency: "LYD", cashAmount: D(7500), cashExchangeRate: D(1), cashUsdRate: D(7),
+  accountCurrency: "LYD", cashAmount: D(7500), cashRateToMain: perMain(7),
   allocations: [alloc({ amountMain: D("1071.43"), bankRateDiffMain: D("71.43") })], ...o,
 });
 const line = (e: RuleEntry, key: string, side: string) =>
@@ -47,10 +48,10 @@ describe("payment rule", () => {
 
   it("an LYD payment after the rate moved books realised FX", () => {
     const e = invoicePayment(facts({
-      cashAmount: D(7000), cashUsdRate: D("7.2"),
+      cashAmount: D(7000), cashRateToMain: perMain("7.2"),
       allocations: [alloc({
         amount: D(7000), amountMain: D("972.22"), fxGainLossMain: D("-27.78"),
-        invoiceCurrency: "LYD", invoiceUsdRate: D(7),
+        invoiceCurrency: "LYD", invoiceRateToMain: perMain(7),
       })],
     }));
     expectBalanced(e);
@@ -64,10 +65,10 @@ describe("payment rule", () => {
 
   it("paying a vendor mirrors the sale side", () => {
     const e = invoicePayment(facts({
-      direction: "PURCHASE", cashAmount: D(-7000), cashUsdRate: D("7.2"),
+      direction: "PURCHASE", cashAmount: D(-7000), cashRateToMain: perMain("7.2"),
       allocations: [alloc({
         amount: D(7000), amountMain: D("972.22"), fxGainLossMain: D("27.78"),
-        invoiceCurrency: "LYD", invoiceUsdRate: D(7),
+        invoiceCurrency: "LYD", invoiceRateToMain: perMain(7),
       })],
     }));
     expectBalanced(e);
@@ -79,7 +80,7 @@ describe("payment rule", () => {
 
   it("one cash row paying two invoices is one entry", () => {
     const e = invoicePayment(facts({
-      accountCurrency: "USD", cashAmount: D(1000), cashExchangeRate: D(1), cashUsdRate: null,
+      accountCurrency: "USD", cashAmount: D(1000), cashRateToMain: D(1),
       allocations: [alloc({ amount: D(500), amountMain: D(500) }), alloc({ amount: D(500), amountMain: D(500) })],
     }));
     expectBalanced(e);

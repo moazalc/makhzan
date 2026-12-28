@@ -12,7 +12,7 @@ describe("the product pickers' cost", () => {
   });
 
   it("is the stored dollar cost", async () => {
-    await makeProduct({ costPriceBase: dec(500), costPriceMain: dec(100) });
+    await makeProduct({ costPriceMain: dec(100) });
     for (const search of [searchPurchasableProducts, searchSellableProducts]) {
       const { rows } = await search({ page: 1 });
       expect(Number(rows[0].costPriceMain)).toBe(100);
@@ -20,7 +20,7 @@ describe("the product pickers' cost", () => {
   });
 
   it("is empty when only a dinar cost is known", async () => {
-    await makeProduct({ costPriceBase: dec(500), costPriceMain: null });
+    await makeProduct({ costPriceMain: null });
     const { rows } = await searchPurchasableProducts({ page: 1 });
     expect(rows[0].costPriceMain).toBe("");
   });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin, asUser } from "../helpers/auth";
-import { dec, makeProduct, makeThirdParty, makeWarehouse } from "../helpers/fixtures";
+import { makeProduct, makeThirdParty, makeWarehouse } from "../helpers/fixtures";
 import { makeValidatedInvoice } from "../helpers/invoice-flow";
 import {
   confirmOrder,
@@ -236,7 +236,7 @@ describe("the export follows the table: filters, search and sort", () => {
     const { params } = await resolveReport(report, search);
     const result = await runReport(report, params);
     expect(result.rows).toHaveLength(1);
-    expect(result.totals).toMatchObject({ revenueBase: "1000" });
+    expect(result.totals).toMatchObject({ revenueMain: "200" });
     expect(result.meta.rowCount).toBe(1);
   });
 });

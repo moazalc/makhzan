@@ -15,7 +15,6 @@ const SETTINGS: ReportSettings = {
   fiscalYearStartMonth: 1,
   timezone: "Africa/Tripoli",
   weekStartDay: 0,
-  baseCurrency: "LYD",
   measureCurrency: "USD",
 };
 const NOW = new Date("2026-10-15T09:00:00.000Z");

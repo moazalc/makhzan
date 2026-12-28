@@ -34,7 +34,6 @@ async function post(
       type: over.type ?? (amountDelta.isNegative() ? "SETTLEMENT" : "ACCRUED"),
       amountDelta,
       valueDate,
-      exchangeRate: dec(1),
     }),
   );
 }

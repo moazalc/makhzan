@@ -1,3 +1,4 @@
+import { perMain } from "../../helpers/rates";
 import { describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { expectBalanced } from "../../helpers/ledger";
@@ -8,7 +9,7 @@ const D = (v: string | number) => new Prisma.Decimal(v);
 const date = new Date("2026-12-05T10:00:00Z");
 
 const base: SaleInvoiceFacts = {
-  invoiceId: "inv1", date, customerId: "c1", currency: "USD", exchangeRate: D(1), usdRate: null,
+  invoiceId: "inv1", date, customerId: "c1", currency: "USD", rateToMain: D(1),
   total: D(1000), subtotalMain: D(1000), taxTotalMain: D(0), totalMain: D(1000), bankRateDiffMain: null,
 };
 
@@ -33,7 +34,7 @@ describe("sale rules", () => {
 
   it("a bank-priced counter invoice splits the gap out of sales", () => {
     const e = issueSaleInvoice({
-      ...base, currency: "LYD", usdRate: D(7), total: D(7500),
+      ...base, currency: "LYD", rateToMain: perMain(7), total: D(7500),
       subtotalMain: D("1071.43"), totalMain: D("1071.43"), bankRateDiffMain: D("71.43"),
     });
     expectBalanced(e);
@@ -101,7 +102,7 @@ describe("sale rules", () => {
   it("a discount reduces receivables", () => {
     const e = giveDiscount({
       discountId: "x1", date, customerId: "c1", amount: D(350), amountMain: D(50),
-      invoiceCurrency: "LYD", invoiceExchangeRate: D(1), invoiceUsdRate: D(7),
+      invoiceCurrency: "LYD", invoiceRateToMain: perMain(7),
     });
     expectBalanced(e);
     expect(e.sourceType).toBe("INVOICE_DISCOUNT");

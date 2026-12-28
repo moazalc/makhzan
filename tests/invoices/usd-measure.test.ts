@@ -1,3 +1,5 @@
+import { perMainOf } from "@/lib/measure";
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma, resetDb } from "../helpers/db";
@@ -30,7 +32,7 @@ import {
 // ---------------------------------------------------------------------------
 
 const usdRate = (rate: string, effectiveFrom = new Date(Date.now() - 3_600_000)) =>
-  prisma.exchangeRate.create({ data: { currency: "USD", effectiveFrom, rateToBase: dec(rate) } });
+  prisma.currencyRate.create({ data: { currency: "LYD", effectiveFrom, rateToMain: perMain(rate) } });
 
 const str = (value: Prisma.Decimal | null) => (value === null ? null : value.toFixed(2));
 const allocationOf = (invoiceId: string) =>
@@ -75,10 +77,9 @@ describe("payments", () => {
       allocations: [{ invoiceId: invoice.id, amount: "1000" }],
     });
     const alloc = await allocationOf(invoice.id);
-    expect(alloc.usdRate?.toString()).toBe("12.5");
+    expect(perMainOf(alloc.rateToMain!).toString()).toBe("12.5");
     expect(str(alloc.amountMain)).toBe("80.00");
     expect(str(alloc.fxGainLossMain)).toBe("-20.00");
-    expect(str(alloc.fxGainLossBase)).toBe("0.00");
     expect(str((await reload(invoice.id)).paidAmountMain)).toBe("80.00");
   });
 
@@ -95,16 +96,15 @@ describe("payments", () => {
       allocations: [{ invoiceId: invoice.id, amount: "100" }],
     });
     const alloc = await allocationOf(invoice.id);
-    expect(str(alloc.amountBase)).toBe("1200.00");
-    expect(alloc.usdRate?.toString()).toBe("12");
+    expect(alloc.rateToMain!.toString()).toBe("1");
     expect(str(alloc.amountMain)).toBe("100.00");
     expect(str(alloc.fxGainLossMain)).toBe("0.00");
     const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: alloc.cashTxnId! } });
-    expect(alloc.usdRate?.equals(cash.usdRate!)).toBe(true);
+    expect(perMainOf(cash.rateToMain!).toString()).toBe("12");
     expect(str(cash.amountDeltaMain)).toBe("100.00");
   });
 
-  it("a vendor payment signs the USD difference like the base one", async () => {
+  it("a vendor payment clears exactly the dollars owed, and the drawer takes the difference", async () => {
     const vendor = await makeThirdParty();
     const setup = await setupSale({ currency: "USD" });
     const po = await createPurchaseOrder({
@@ -127,7 +127,6 @@ describe("payments", () => {
       allocations: [{ invoiceId: bill.id, amount: "100" }],
     });
     const alloc = await allocationOf(bill.id);
-    expect(str(alloc.fxGainLossBase)).toBe("-200.00");
     // The bill was $100 and exactly $100 of it is cleared. What the dinars had
     // cost us is the drawer's gain or loss, on the cash row.
     expect(str(alloc.fxGainLossMain)).toBe("0.00");
@@ -145,7 +144,6 @@ describe("discounts and refunds", () => {
 
     const discount = await giveDiscount({ invoiceId: invoice.id, amount: "50" });
     const row = await prisma.invoiceDiscount.findUniqueOrThrow({ where: { id: discount.id } });
-    expect(row.usdRate?.toString()).toBe("10");
     expect(str(row.amountMain)).toBe("5.00");
     expect(str((await reload(invoice.id)).lateDiscountMain)).toBe("5.00");
 
@@ -183,7 +181,7 @@ describe("discounts and refunds", () => {
       warehouseId: setup.warehouseId,
       type: "ADJUSTMENT",
       qtyDelta: dec(10),
-      unitCost: dec(10),
+      unitCostMain: dec(1),
       sourceType: "ADJUSTMENT",
       sourceId: null,
       userId: null,

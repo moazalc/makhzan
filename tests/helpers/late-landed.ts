@@ -1,5 +1,6 @@
+import { perMain } from "./rates";
 import { prisma } from "./db";
-import { dec, makeProduct, makeThirdParty, makeWarehouse } from "./fixtures";
+import { makeProduct, makeThirdParty, makeWarehouse } from "./fixtures";
 import { makeValidatedInvoice } from "./invoice-flow";
 import {
   confirmOrder,
@@ -40,7 +41,7 @@ export async function lateLandedCost() {
 }
 
 export const rate10 = () =>
-  prisma.exchangeRate.create({ data: { currency: "USD", effectiveFrom: new Date(Date.now() - 3_600_000), rateToBase: dec("10") } });
+  prisma.currencyRate.create({ data: { currency: "LYD", effectiveFrom: new Date(Date.now() - 3_600_000), rateToMain: perMain("10") } });
 
 /**
  * A USD order for `qty` units at $10 (USD rate 10, so a unit's net is $10), with

@@ -1,5 +1,6 @@
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { Currency } from "@/lib/generated/prisma/enums";
+import { perMainOf as perMainRate } from "@/lib/measure";
 
 /** Anything that renders as a number — a Prisma `Decimal`, a number, a string. */
 type DecimalLike = { toString(): string };
@@ -12,11 +13,11 @@ type DecimalLike = { toString(): string };
  * billed in dirhams) opens in the main currency like everything else, with what
  * was agreed and is still owed beside the totals, and can be read in its own.
  *
- * Nothing here reads a live rate: the document's OWN frozen rates do the
+ * Nothing here reads a live rate: the document's OWN frozen rate does the
  * restating, so switching the view never revalues anything.
  *
  * `m()` covers the figures that only exist in document currency (line prices,
- * a derived discount). Figures with a stored `*Usd` twin — `paidAmountMain`, an
+ * a derived discount). Figures with a stored `*Main` twin — `paidAmountMain`, an
  * allocation's `amountMain` — must use the stored value instead: a payment
  * carries its own day's rate, and that gap IS the exchange gain or loss.
  */
@@ -35,20 +36,19 @@ export type MoneyView = {
 };
 
 export function invoiceMoneyView(
-  doc: { currency: Currency; exchangeRate: Prisma.Decimal; usdRate: Prisma.Decimal | null },
+  doc: { currency: Currency; rateToMain: Prisma.Decimal | null },
   main: Currency,
   showMain: boolean,
 ): MoneyView {
   const same = doc.currency === main;
   const perMain = same
     ? 1
-    : doc.usdRate
-      ? Number(doc.usdRate.dividedBy(doc.exchangeRate).toDecimalPlaces(6).toString())
+    : doc.rateToMain
+      ? perMainRate(doc.rateToMain).toNumber()
       : null;
   const crossCurrency = !same && perMain !== null;
   const on = crossCurrency && showMain;
-  // Multiplied first, like every stored `*Usd` figure, so the two agree.
-  const factor = on ? Number(doc.exchangeRate.toString()) / Number(doc.usdRate!.toString()) : 1;
+  const factor = on ? Number(doc.rateToMain!.toString()) : 1;
   return {
     currency: on ? main : doc.currency,
     main,
@@ -58,7 +58,8 @@ export function invoiceMoneyView(
     m: (value) => {
       const n = Number(value.toString());
       if (!Number.isFinite(n)) return 0;
-      return on ? Math.round(n * factor * 100) / 100 : n;
+      // Eight places first, like every stored `*Main` figure, so the two agree.
+      return on ? Math.round(Number((n * factor * 100).toFixed(6))) / 100 : n;
     },
   };
 }
@@ -69,16 +70,15 @@ export function wantsMainView(searchParams: Record<string, string | string[] | u
 }
 
 /** A document's frozen rate for a form: "1 main = N of its currency", "" when unknown. */
-export function perMainOf(doc: { exchangeRate: Prisma.Decimal; usdRate: Prisma.Decimal | null }): string {
-  return doc.usdRate?.dividedBy(doc.exchangeRate).toDecimalPlaces(6).toString() ?? "";
+export function perMainOf(doc: { rateToMain: Prisma.Decimal | null }): string {
+  return doc.rateToMain ? perMainRate(doc.rateToMain).toString() : "";
 }
 
 /** "Paid X of Y" for a progress strip, in main at the document's own rate, so a settled one reads X of X. */
 export function progressMoney(
   doc: {
     currency: Currency;
-    exchangeRate: Prisma.Decimal;
-    usdRate: Prisma.Decimal | null;
+    rateToMain: Prisma.Decimal | null;
     total: Prisma.Decimal;
     paidAmount: Prisma.Decimal;
   },

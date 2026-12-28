@@ -17,7 +17,7 @@ const money = (v: Prisma.Decimal) => v.toDecimalPlaces(2);
 // folded in HERE rather than subtracted from the totals at the end, and that is
 // the whole design: every consumer downstream reads line nets, not the header —
 // `receivableOf` turns a net into the purchase unit cost that feeds
-// `Product.costPriceBase`, `landedRateOf` spreads freight over Σ nets, and
+// `Product.costPriceMain`, `landedRateMain` spreads freight over Σ nets, and
 // `createCreditNote` credits at the line's own rate. A footer subtraction would
 // be invisible to all three, and would tax the undiscounted amount besides.
 //

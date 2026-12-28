@@ -1,3 +1,4 @@
+import { perMain } from "../../helpers/rates";
 import { describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { expectBalanced } from "../../helpers/ledger";
@@ -15,7 +16,7 @@ const date = new Date("2026-12-05T10:00:00Z");
 
 const base: CreditNoteFacts = {
   noteId: "cn1", date, direction: "SALE", counterpartyId: "c1",
-  currency: "USD", exchangeRate: D(1), usdRate: null,
+  currency: "USD", rateToMain: D(1),
   total: D(950), creditOpened: D(0),
   subtotalMain: D(950), taxTotalMain: D(0), totalMain: D(950), bankRateDiffMain: null,
   stockLines: [],
@@ -61,7 +62,7 @@ describe("creditNote", () => {
 
   it("a counter return reverses the bank rate gap", () => {
     const e = creditNote({
-      ...base, currency: "LYD", usdRate: D(7), total: D(7500), creditOpened: D(7500),
+      ...base, currency: "LYD", rateToMain: perMain(7), total: D(7500), creditOpened: D(7500),
       subtotalMain: D("1071.43"), totalMain: D("1071.43"), bankRateDiffMain: D("71.43"),
     });
     expectBalanced(e);
@@ -137,7 +138,7 @@ describe("creditNote", () => {
 
   it("a fully crossed note with tax uses the stored total", () => {
     const e = creditNote({
-      ...base, currency: "LYD", exchangeRate: D(1), usdRate: D(7), total: D("20.06"), creditOpened: D("20.06"),
+      ...base, currency: "LYD", rateToMain: perMain(7), total: D("20.06"), creditOpened: D("20.06"),
       subtotalMain: D("1.43"), taxTotalMain: D("1.43"), totalMain: D("2.86"),
     });
     expectBalanced(e);
@@ -168,7 +169,7 @@ describe("creditNote", () => {
   });
   it("a crossed part that rounds to nothing takes a cent from the kept part", () => {
     const e = creditNote({
-      ...base, currency: "LYD", usdRate: D(7), total: D(700), creditOpened: D("0.01"),
+      ...base, currency: "LYD", rateToMain: perMain(7), total: D(700), creditOpened: D("0.01"),
       subtotalMain: D(100), totalMain: D(100),
     });
     expectBalanced(e);
@@ -182,7 +183,7 @@ describe("creditNote", () => {
 
   it("a kept part that rounds to nothing takes a cent from the crossed part", () => {
     const e = creditNote({
-      ...base, direction: "PURCHASE", currency: "LYD", usdRate: D(7), total: D("20.06"), creditOpened: D("20.05"),
+      ...base, direction: "PURCHASE", currency: "LYD", rateToMain: perMain(7), total: D("20.06"), creditOpened: D("20.05"),
       subtotalMain: D("1.43"), taxTotalMain: D("1.43"), totalMain: D("2.86"),
     });
     expectBalanced(e);
@@ -197,7 +198,7 @@ describe("creditNote", () => {
   it("a split note too small to spare a cent is refused", () => {
     expect(() =>
       creditNote({
-        ...base, currency: "LYD", usdRate: D(7), total: D("0.07"), creditOpened: D("0.03"),
+        ...base, currency: "LYD", rateToMain: perMain(7), total: D("0.07"), creditOpened: D("0.03"),
         subtotalMain: D("0.01"), totalMain: D("0.01"),
       }),
     ).toThrowError(expect.objectContaining({ code: "INVALID_FACTS" }));
@@ -208,8 +209,8 @@ describe("creditNote", () => {
 // A LYD note at 7 that crossed all of its 1400 LYD: 200.00 USD of credit.
 const refundBase: RefundFacts = {
   cashTxnId: "tx1", date, direction: "SALE", counterpartyId: "c1", bankAccountId: "acc1", currency: "LYD",
-  cashAmount: D(-1400), cashExchangeRate: D(1), cashUsdRate: D("7.2"), cashMain: D("-194.44"),
-  total: D(1400), creditOpened: D(1400), totalMain: D(200), exchangeRate: D(1), usdRate: D(7),
+  cashAmount: D(-1400), cashRateToMain: perMain("7.2"), cashMain: D("-194.44"),
+  total: D(1400), creditOpened: D(1400), totalMain: D(200), rateToMain: perMain(7),
   refundedBefore: D(0),
 };
 
@@ -255,7 +256,7 @@ describe("creditNoteRefund", () => {
     let usd = D(0);
     for (const part of parts) {
       const e = creditNoteRefund({
-        ...note, cashAmount: part.negated(), cashUsdRate: D(7), cashMain: part.div(7).toDecimalPlaces(2).negated(),
+        ...note, cashAmount: part.negated(), cashRateToMain: perMain(7), cashMain: part.div(7).toDecimalPlaces(2).negated(),
         refundedBefore: before,
       });
       expectBalanced(e);

@@ -1,3 +1,4 @@
+import { perMain as toRate } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
@@ -38,8 +39,8 @@ async function setup() {
     makeWarehouse(),
     prisma.expenseCategory.create({ data: { name: "شحن" } }),
   ]);
-  await prisma.exchangeRate.create({
-    data: { currency: "USD", effectiveFrom: on("2020-01-01"), rateToBase: dec("9") },
+  await prisma.currencyRate.create({
+    data: { currency: "LYD", effectiveFrom: on("2020-01-01"), rateToMain: toRate("9") },
   });
 
   // A validated purchase invoice — the state landed costs need to exist at all.
@@ -143,17 +144,16 @@ describe("landed cost — per-cost settlement", () => {
     // $200 left the dollar account as $200 — the case the old base-currency-only
     // dialog could not express.
     expect((await balanceOf(s.usdAcctId)).equals(dec(9800))).toBe(true);
-    // The line tracks its own currency; the document tracks base.
+    // The line tracks its own currency.
     expect((await lineOf(s.freight.id)).paidAmount.equals(dec(200))).toBe(true);
     const doc = await docOf(s.docId);
-    expect(doc.paidAmount.equals(dec(1800))).toBe(true); // 200 × 9
     expect(doc.status).toBe("PARTIAL"); // customs still owed
   });
 
   it("pays the same freight bill from the dinar account at the rate typed, and leaves the cost alone", async () => {
     const s = await setup();
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", effectiveFrom: on("2026-01-01"), rateToBase: dec("12") },
+    await prisma.currencyRate.create({
+      data: { currency: "LYD", effectiveFrom: on("2026-01-01"), rateToMain: toRate("12") },
     });
 
     await payLandedCost({
@@ -163,15 +163,15 @@ describe("landed cost — per-cost settlement", () => {
       ],
     });
 
-    // 200 × 12.5 left the till; the document still counts the cost at the 9 it
-    // went into stock at.
+    // 200 × 12.5 left the till; the document still counts the $200 that
+    // went into stock.
     expect((await balanceOf(s.lydAcctId)).equals(dec(97500))).toBe(true);
-    expect((await docOf(s.docId)).paidAmount.equals(dec(1800))).toBe(true);
+    expect((await lineOf(s.freight.id)).paidAmount.equals(dec(200))).toBe(true);
 
     const payment = await prisma.landedCostPayment.findFirstOrThrow({
       where: { landedCostId: s.docId },
     });
-    expect(payment.exchangeRate.equals(dec(9))).toBe(true);
+    expect(payment.rateToMain!.equals(dec(1))).toBe(true);
     expect(payment.lineAmount.equals(dec(200))).toBe(true);
     expect(payment.lineCurrency).toBe("USD");
     // Two hundred dollars were owed and two hundred were paid.
@@ -195,7 +195,6 @@ describe("landed cost — per-cost settlement", () => {
     expect((await balanceOf(s.lydAcctId)).equals(dec(98500))).toBe(true);
 
     const doc = await docOf(s.docId);
-    expect(doc.paidAmount.equals(dec(3300))).toBe(true); // 1,800 + 1,500
     expect(doc.status).toBe("PAID");
   });
 
@@ -232,12 +231,12 @@ describe("landed cost — per-cost settlement", () => {
       where: { sourceType: "LANDED_COST", sourceId: s.docId },
     });
     expect(entry.type).toBe("ACCRUED");
-    expect(entry.exchangeRate.equals(dec(9))).toBe(true);
+    expect(entry.rateToMain!.equals(dec(1))).toBe(true);
 
     // The cost itself is settled all the same — the obligation moved, it didn't
     // vanish.
     expect((await lineOf(s.freight.id)).paidAmount.equals(dec(200))).toBe(true);
-    expect((await docOf(s.docId)).paidAmount.equals(dec(1800))).toBe(true);
+    expect((await lineOf(s.freight.id)).paidAmount.equals(dec(200))).toBe(true);
   });
 
   it("settles one cost in instalments, in that cost's own currency", async () => {
@@ -284,13 +283,13 @@ describe("landed cost — per-cost settlement", () => {
     ).rejects.toThrow("DUPLICATE_LINE");
 
     // Nothing was written by either attempt.
-    expect((await docOf(s.docId)).paidAmount.equals(dec(0))).toBe(true);
+    expect((await lineOf(s.freight.id)).paidAmount.equals(dec(0))).toBe(true);
   });
 
   it("pays from an account in a third currency, but not without a rate", async () => {
     const s = await setup();
-    await prisma.exchangeRate.create({
-      data: { currency: "AED", effectiveFrom: on("2026-01-01"), rateToBase: dec("2.5") },
+    await prisma.currencyRate.create({
+      data: { currency: "AED", effectiveFrom: on("2026-01-01"), rateToMain: toRate("3.6") },
     });
     const aed = await createAccount({
       name: "AED",

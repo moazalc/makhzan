@@ -1,4 +1,5 @@
 import { Prisma } from "@/lib/generated/prisma/client";
+import { mainValue } from "@/lib/measure";
 
 // ---------------------------------------------------------------------------
 // What an amount in another currency is worth in the main one. Pure: the rate
@@ -14,13 +15,12 @@ export function worthInMain(amount: Num, perMain: Num | null | undefined): Prism
   return rate.greaterThan(0) ? new Prisma.Decimal(amount).dividedBy(rate).toDecimalPlaces(2) : null;
 }
 
-/** The same at the rates a document froze, so it never moves afterwards. */
+/** The same at the rate a document froze, so it never moves afterwards. */
 export function worthAtDocument(
   amount: Num,
-  doc: { exchangeRate: Prisma.Decimal; usdRate: Prisma.Decimal | null },
+  doc: { rateToMain: Prisma.Decimal | null },
 ): Prisma.Decimal | null {
-  if (!doc.usdRate || doc.usdRate.lessThanOrEqualTo(0)) return null;
-  return new Prisma.Decimal(amount).times(doc.exchangeRate).dividedBy(doc.usdRate).toDecimalPlaces(2);
+  return mainValue(new Prisma.Decimal(amount), doc.rateToMain);
 }
 
 /**

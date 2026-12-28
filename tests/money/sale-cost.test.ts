@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
@@ -19,7 +20,7 @@ import {
 // The gap this closes: `receivePurchaseOrder` has always written the landed
 // unit cost onto every PURCHASE_IN, but `deliverInvoice` wrote SALE_OUT rows
 // with no cost at all. So the only cost available when asking "what did we make
-// on invoice X?" was whatever `Product.costPriceBase` said TODAY — a moving
+// on invoice X?" was whatever `Product.costPriceMain` said TODAY — a moving
 // weighted average that every receipt since has stirred again. The margin on a
 // sale made in January was therefore reported against a cost that did not exist
 // until March, and moved again every time a container landed.
@@ -103,12 +104,12 @@ describe("cost of goods sold is frozen onto the sale movement", () => {
   beforeEach(async () => {
     await resetDb();
     await asSuperAdmin();
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", effectiveFrom: on("2020-01-01"), rateToBase: dec("9") },
+    await prisma.currencyRate.create({
+      data: { currency: "LYD", effectiveFrom: on("2020-01-01"), rateToMain: perMain("9") },
     });
   });
 
-  it("records the product's base cost on the SALE_OUT movement", async () => {
+  it("records the product's cost on the SALE_OUT movement", async () => {
     const s = await setup();
     await buyAndReceive(s, { currency: "LYD", unitPrice: "100", quantity: "50" });
 
@@ -116,21 +117,19 @@ describe("cost of goods sold is frozen onto the sale movement", () => {
 
     const [movement] = await saleMovements(s.productId);
     expect(movement.qtyDelta.equals(dec(-10))).toBe(true);
-    // 100 LYD in, so 100 LYD is what left — not null, which is what it was.
-    expect(movement.unitCost).not.toBeNull();
-    expect(movement.unitCost!.equals(dec(100))).toBe(true);
+    // 100 LYD in at 9 is $11.11, so that is what left: not null, which is what it was.
+    expect(movement.unitCostMain).not.toBeNull();
+    expect(movement.unitCostMain!.equals(dec("11.111111"))).toBe(true);
   });
 
-  it("converts a USD purchase to base before it reaches the sale", async () => {
+  it("a dollar purchase reaches the sale at its own cost", async () => {
     const s = await setup();
-    // $10 at rate 9 → 90 LYD landed (no freight on this one).
-    await buyAndReceive(s, { currency: "USD", unitPrice: "10", quantity: "50" });
+        await buyAndReceive(s, { currency: "USD", unitPrice: "10", quantity: "50" });
 
     await sellAndDeliver(s, 5, 150);
 
     const [movement] = await saleMovements(s.productId);
-    // 90, not 10: the movement is base, like every other measurement.
-    expect(movement.unitCost!.equals(dec(90))).toBe(true);
+    expect(movement.unitCostMain!.equals(dec(10))).toBe(true);
   });
 
   it("a later receipt does not restate the cost of an earlier sale", async () => {
@@ -141,22 +140,22 @@ describe("cost of goods sold is frozen onto the sale movement", () => {
     await sellAndDeliver(s, 10, 150);
 
     // A second container lands dearer, re-averaging the product's cost:
-    // 90 on hand at 100 + 100 at 130 → 115.79.
+    // 90 on hand at 11.11 + 100 at 14.44 → 12.87.
     await buyAndReceive(s, { currency: "LYD", unitPrice: "130", quantity: "100" });
     const product = await prisma.product.findUniqueOrThrow({ where: { id: s.productId } });
-    expect(product.costPriceBase!.equals(dec("115.79"))).toBe(true);
+    expect(product.costPriceMain!.equals(dec("12.865497"))).toBe(true);
 
     // The January sale still cost what it cost. THIS is the assertion the whole
-    // fix exists for: before it, the only readable cost was the 115.79 above,
+    // fix exists for: before it, the only readable cost was the 12.87 above,
     // and the margin on that sale changed every time a container landed.
     const [movement] = await saleMovements(s.productId);
-    expect(movement.unitCost!.equals(dec(100))).toBe(true);
+    expect(movement.unitCostMain!.equals(dec("11.111111"))).toBe(true);
 
     // And a sale made now takes the NEW average, so the two are distinguishable.
     await sellAndDeliver(s, 10, 200);
     const movements = await saleMovements(s.productId);
     expect(movements).toHaveLength(2);
-    expect(movements[1].unitCost!.equals(dec("115.79"))).toBe(true);
+    expect(movements[1].unitCostMain!.equals(dec("12.865497"))).toBe(true);
   });
 
   it("leaves the cost null for a product that has never been purchased", async () => {
@@ -170,14 +169,14 @@ describe("cost of goods sold is frozen onto the sale movement", () => {
     await sellAndDeliver(s, 5, 150);
 
     const [movement] = await saleMovements(s.productId);
-    expect(movement.unitCost).toBeNull();
+    expect(movement.unitCostMain).toBeNull();
   });
 });
 
 // ---------------------------------------------------------------------------
 // The same cost, frozen a second time onto the DELIVERY LINE.
 //
-// Deliberately a duplicate of the movement's `unitCost`, and the duplicate is
+// Deliberately a duplicate of the movement's `unitCostMain`, and the duplicate is
 // the point. The movement ledger is the INVENTORY record, keyed by
 // (sourceType, sourceId, productId, warehouseId) — reconstructing a line-level
 // cost from it means every margin query joins back through a polymorphic
@@ -201,7 +200,7 @@ describe("cost of goods sold is frozen onto the delivery line", () => {
     await asSuperAdmin();
   });
 
-  it("records the product's base cost on the delivery line", async () => {
+  it("records the product's cost on the delivery line", async () => {
     const s = await setup();
     await buyAndReceive(s, { currency: "LYD", unitPrice: "100", quantity: "50" });
 
@@ -209,8 +208,8 @@ describe("cost of goods sold is frozen onto the delivery line", () => {
 
     const [line] = await deliveryLines(s.productId);
     expect(line.quantity.equals(dec(10))).toBe(true);
-    expect(line.unitCostBase).not.toBeNull();
-    expect(line.unitCostBase!.equals(dec(100))).toBe(true);
+    expect(line.unitCostMain).not.toBeNull();
+    expect(line.unitCostMain!.equals(dec("20"))).toBe(true);
   });
 
   it("leaves the cost null for a product that has never been purchased", async () => {
@@ -224,7 +223,7 @@ describe("cost of goods sold is frozen onto the delivery line", () => {
     await sellAndDeliver(s, 5, 150);
 
     const [line] = await deliveryLines(s.productId);
-    expect(line.unitCostBase).toBeNull();
+    expect(line.unitCostMain).toBeNull();
   });
 
   it("a later receipt does not restate the cost of an earlier delivery", async () => {
@@ -232,14 +231,14 @@ describe("cost of goods sold is frozen onto the delivery line", () => {
     await buyAndReceive(s, { currency: "LYD", unitPrice: "100", quantity: "100" });
     await sellAndDeliver(s, 10, 150);
 
-    // A dearer container re-averages the product to 115.79.
+    // A dearer container re-averages the product to 23.16.
     await buyAndReceive(s, { currency: "LYD", unitPrice: "130", quantity: "100" });
     await sellAndDeliver(s, 10, 200);
 
     const lines = await deliveryLines(s.productId);
     expect(lines).toHaveLength(2);
-    expect(lines[0].unitCostBase!.equals(dec(100))).toBe(true);
-    expect(lines[1].unitCostBase!.equals(dec("115.79"))).toBe(true);
+    expect(lines[0].unitCostMain!.equals(dec("20"))).toBe(true);
+    expect(lines[1].unitCostMain!.equals(dec("23.157895"))).toBe(true);
   });
 
   it("ties the delivery line back to the invoice line it fulfils", async () => {

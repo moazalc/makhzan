@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/rbac/session";
 import { writeAudit } from "@/lib/audit";
 import { reserveRefs } from "@/lib/sequence";
 import { toData } from "@/modules/products/service";
-import { MEASURE_CURRENCY, perMainRates, rateRowOn, toBase } from "@/lib/fx";
+import { perMainRates } from "@/lib/fx";
 import { recordHandCosts } from "@/modules/products/cost-change";
 import { normalizeName } from "./coerce";
 import type { ImportResource } from "./fields";
@@ -102,7 +102,6 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
 
     // 5. The products themselves.
     const perMain = await perMainRates(tx);
-    const mainRate = (await rateRowOn(MEASURE_CURRENCY, new Date(), tx))?.rate ?? null;
     await tx.product.createMany({
       data: ready.map((row) => ({
         ref: row.input.ref!,
@@ -188,7 +187,6 @@ export async function commitImport(args: CommitArgs): Promise<CommitResult> {
           type: "INITIAL" as const,
           qtyDelta: entry.quantity,
           qtyAfter: entry.quantity,
-          unitCost: entry.unitCostMain && mainRate ? toBase(entry.unitCostMain, mainRate) : null,
           unitCostMain: entry.unitCostMain,
           userId: user?.id ?? null,
         })),

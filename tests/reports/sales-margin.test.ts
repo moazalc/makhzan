@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
@@ -38,7 +39,7 @@ import { comparisonFor, resolvePeriod, type PeriodSettings } from "@/lib/reports
 //   R4  profit counts from the day the invoice is issued. Until the goods are
 //       delivered, the cost is the product's cost frozen at validation; the
 //       delivery's actual cost replaces it for whatever has been delivered.
-//   R1  measurements are base currency, always.
+//   R1  measurements are in the main currency, always.
 // ---------------------------------------------------------------------------
 
 const SETTINGS: PeriodSettings = { fiscalYearStartMonth: 1, timezone: "Africa/Tripoli", weekStartDay: 0 };
@@ -55,7 +56,6 @@ function params(
     on(`${month}-15`),
   );
   return {
-    baseCurrency: "LYD",
     measureCurrency: "USD",
     period,
     previous: null,
@@ -199,7 +199,7 @@ describe("sales margin — R2: only validated sales documents count", () => {
     await asSuperAdmin();
   });
 
-  it("counts a validated, delivered sale at its base revenue and frozen cost", async () => {
+  it("counts a validated, delivered sale at its revenue and frozen cost", async () => {
     const s = await setup();
     await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
     await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
@@ -207,10 +207,10 @@ describe("sales margin — R2: only validated sales documents count", () => {
     const result = await runSalesMargin(params("2026-05"));
 
     expect(result.rows).toHaveLength(1);
-    expect(num(result.rows[0].revenueBase)).toBe(1000);
-    expect(num(result.rows[0].cogsBase)).toBe(600);
-    expect(num(result.rows[0].marginBase)).toBe(400);
-    expect(num(result.rows[0].marginPct)).toBe(40);
+    expect(num(result.rows[0].revenueMain)).toBe(200);
+    expect(num(result.rows[0].cogsMain)).toBe(120);
+    expect(num(result.rows[0].marginMain)).toBe(80);
+    expect(num(result.rows[0].marginPctMain)).toBe(40);
     expect(result.rows[0].documents).toBe(1);
   });
 
@@ -256,7 +256,7 @@ describe("sales margin — R2: only validated sales documents count", () => {
     await sell(s, { quantity: 1, unitPrice: 100, day: "2026-06-01" });
 
     const result = await runSalesMargin(params("2026-05"));
-    expect(num(result.rows[0].revenueBase)).toBe(100);
+    expect(num(result.rows[0].revenueMain)).toBe(20);
   });
 });
 
@@ -297,7 +297,7 @@ describe("sales margin — R2: credit notes subtract, in their own period", () =
 
     const result = await runSalesMargin(params("2026-05"));
     // 1000 sold, 200 returned.
-    expect(num(result.rows[0].revenueBase)).toBe(800);
+    expect(num(result.rows[0].revenueMain)).toBe(160);
   });
 
   it("books the credit in the NOTE's period, not the invoice's", async () => {
@@ -309,10 +309,10 @@ describe("sales margin — R2: credit notes subtract, in their own period", () =
     await credit(invoice.id, 2, "2026-06-05", s.warehouseId);
 
     const may = await runSalesMargin(params("2026-05"));
-    expect(num(may.rows[0].revenueBase)).toBe(1000);
+    expect(num(may.rows[0].revenueMain)).toBe(200);
 
     const june = await runSalesMargin(params("2026-06"));
-    expect(num(june.rows[0].revenueBase)).toBe(-200);
+    expect(num(june.rows[0].revenueMain)).toBe(-40);
   });
 
   it("by invoice: the sale and its return are two rows, the return naming its invoice", async () => {
@@ -331,12 +331,12 @@ describe("sales margin — R2: credit notes subtract, in their own period", () =
     expect(result.rows.map((r) => r.id)).toEqual([note.id, second.id, first.id]);
 
     const [ret, , original] = result.rows;
-    expect(num(original.revenueBase)).toBe(1000);
-    expect(num(original.marginBase)).toBe(400);
+    expect(num(original.revenueMain)).toBe(200);
+    expect(num(original.marginMain)).toBe(80);
     expect(original.document).toMatchObject({ date: "2026-05-10", isReturn: false, credits: null });
 
-    expect(num(ret.revenueBase)).toBe(-200);
-    expect(num(ret.cogsBase)).toBe(-120);
+    expect(num(ret.revenueMain)).toBe(-40);
+    expect(num(ret.cogsMain)).toBe(-24);
     expect(ret.document).toMatchObject({ date: "2026-05-20", isReturn: true, credits: sale.number });
 
     // Same totals as any other view of the same window.
@@ -352,8 +352,8 @@ describe("sales margin — R2: credit notes subtract, in their own period", () =
     await credit(invoice.id, 2, "2026-05-20", s.warehouseId);
 
     const result = await runSalesMargin(params("2026-05"));
-    expect(num(result.rows[0].cogsBase)).toBe(480); // 8 units at 60
-    expect(num(result.rows[0].marginBase)).toBe(320);
+    expect(num(result.rows[0].cogsMain)).toBe(96); // 8 units at 60
+    expect(num(result.rows[0].marginMain)).toBe(64);
   });
 
   it("keeps the cost of goods that did NOT come back to stock", async () => {
@@ -365,9 +365,9 @@ describe("sales margin — R2: credit notes subtract, in their own period", () =
     await credit(invoice.id, 2, "2026-05-20", s.warehouseId, false);
 
     const result = await runSalesMargin(params("2026-05"));
-    expect(num(result.rows[0].revenueBase)).toBe(800);
-    expect(num(result.rows[0].cogsBase)).toBe(600); // all 10 units still cost
-    expect(num(result.rows[0].marginBase)).toBe(200);
+    expect(num(result.rows[0].revenueMain)).toBe(160);
+    expect(num(result.rows[0].cogsMain)).toBe(120); // all 10 units still cost
+    expect(num(result.rows[0].marginMain)).toBe(40);
   });
 
   it("reverses the estimated cost when undelivered goods are credited", async () => {
@@ -382,9 +382,9 @@ describe("sales margin — R2: credit notes subtract, in their own period", () =
     await credit(invoice.id, 2, "2026-05-20", s.warehouseId);
 
     const result = await runSalesMargin(params("2026-05"));
-    expect(num(result.rows[0].revenueBase)).toBe(800);
-    expect(num(result.rows[0].cogsBase)).toBe(480);
-    expect(num(result.rows[0].marginBase)).toBe(320);
+    expect(num(result.rows[0].revenueMain)).toBe(160);
+    expect(num(result.rows[0].cogsMain)).toBe(96);
+    expect(num(result.rows[0].marginMain)).toBe(64);
   });
 });
 
@@ -404,11 +404,11 @@ describe("sales margin — R3: unknown cost is never zero", () => {
 
     const result = await runSalesMargin(params("2026-05"));
 
-    expect(num(result.rows[0].revenueBase)).toBe(1000);
+    expect(num(result.rows[0].revenueMain)).toBe(200);
     // NOT 0, and NOT a 100% margin. Blank means "not known".
-    expect(result.rows[0].cogsBase).toBeNull();
-    expect(result.rows[0].marginBase).toBeNull();
-    expect(result.rows[0].marginPct).toBeNull();
+    expect(result.rows[0].cogsMain).toBeNull();
+    expect(result.rows[0].marginMain).toBeNull();
+    expect(result.rows[0].marginPctMain).toBeNull();
     expect(result.meta.coverage).toEqual({ costed: 0, uncosted: 1 });
   });
 
@@ -430,10 +430,10 @@ describe("sales margin — R3: unknown cost is never zero", () => {
 
     expect(result.meta.coverage).toEqual({ costed: 1, uncosted: 1 });
     const rows = Object.fromEntries(result.rows.map((r) => [r.id, r]));
-    expect(num(rows[s.productId].marginBase)).toBe(400);
-    expect(rows[uncosted.id].marginBase).toBeNull();
+    expect(num(rows[s.productId].marginMain)).toBe(80);
+    expect(rows[uncosted.id].marginMain).toBeNull();
     // Revenue is known for both, and the total revenue is complete.
-    expect(num(result.totals!.revenueBase)).toBe(2000);
+    expect(num(result.totals!.revenueMain)).toBe(400);
   });
 
   it("shows profit on the costed lines when a row mixes costed and uncosted", async () => {
@@ -451,12 +451,12 @@ describe("sales margin — R3: unknown cost is never zero", () => {
 
     const result = await runSalesMargin(params("2026-05")); // by customer: one row
     const row = result.rows[0];
-    expect(num(row.revenueBase)).toBe(2000);
-    expect(num(row.cogsBase)).toBe(600);
-    expect(num(row.marginBase)).toBe(400);
-    expect(num(row.marginPct)).toBe(40); // of the 1000 that has a cost
+    expect(num(row.revenueMain)).toBe(400);
+    expect(num(row.cogsMain)).toBe(120);
+    expect(num(row.marginMain)).toBe(80);
+    expect(num(row.marginPctMain)).toBe(40); // of the 1000 that has a cost
     expect(row.uncostedLines).toBe(1);
-    expect(num(result.totals!.marginBase)).toBe(400);
+    expect(num(result.totals!.marginMain)).toBe(80);
   });
 
   it("reports no coverage caveat when every line is costed", async () => {
@@ -481,9 +481,9 @@ describe("sales margin — R4: profit counts from the day the invoice is issued"
     await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10", deliver: false });
 
     const result = await runSalesMargin(params("2026-05"));
-    expect(num(result.rows[0].revenueBase)).toBe(1000);
-    expect(num(result.rows[0].cogsBase)).toBe(600);
-    expect(num(result.rows[0].marginBase)).toBe(400);
+    expect(num(result.rows[0].revenueMain)).toBe(200);
+    expect(num(result.rows[0].cogsMain)).toBe(120);
+    expect(num(result.rows[0].marginMain)).toBe(80);
     expect(result.meta.coverage).toEqual({ costed: 1, uncosted: 0 });
   });
 
@@ -500,7 +500,7 @@ describe("sales margin — R4: profit counts from the day the invoice is issued"
     });
 
     const result = await runSalesMargin(params("2026-05"));
-    expect(num(result.rows[0].cogsBase)).toBe(1000); // 10 × 100, not 10 × 60
+    expect(num(result.rows[0].cogsMain)).toBe(200); // 10 × 100, not 10 × 60
   });
 
   it("does not restate an earlier month's margin when the cost moves later", async () => {
@@ -513,7 +513,7 @@ describe("sales margin — R4: profit counts from the day the invoice is issued"
 
     const result = await runSalesMargin(params("2026-05"));
     // Still 600. THIS is what the frozen line cost exists for.
-    expect(num(result.rows[0].cogsBase)).toBe(600);
+    expect(num(result.rows[0].cogsMain)).toBe(120);
   });
 
   it("leaves profit blank for an undelivered product that has no cost at all", async () => {
@@ -524,41 +524,41 @@ describe("sales margin — R4: profit counts from the day the invoice is issued"
     await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10", deliver: false });
 
     const result = await runSalesMargin(params("2026-05"));
-    expect(result.rows[0].cogsBase).toBeNull();
-    expect(result.rows[0].marginBase).toBeNull();
+    expect(result.rows[0].cogsMain).toBeNull();
+    expect(result.rows[0].marginMain).toBeNull();
     expect(result.meta.coverage).toEqual({ costed: 0, uncosted: 1 });
   });
 });
 
-describe("sales margin — R1: every measure is base currency", () => {
+describe("sales margin — R1: every measure is in the main currency", () => {
   beforeEach(async () => {
     await resetDb();
     await asSuperAdmin();
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", effectiveFrom: on("2020-01-01"), rateToBase: dec("5") },
+    await prisma.currencyRate.create({
+      data: { currency: "LYD", effectiveFrom: on("2020-01-01"), rateToMain: perMain("5") },
     });
   });
 
   it("converts a foreign-currency sale at the rate frozen on the document", async () => {
     const s = await setup();
     await buyAndReceive(s, { unitPrice: "60", quantity: "100" });
-    // $200 of goods at rate 5 → 1000 base.
+    // $200 of goods, beside dinar costs at rate 5.
     await sell(s, { quantity: 10, unitPrice: 20, day: "2026-05-10", currency: "USD" });
 
     const result = await runSalesMargin(params("2026-05"));
-    expect(num(result.rows[0].revenueBase)).toBe(1000);
-    expect(num(result.rows[0].cogsBase)).toBe(600);
+    expect(num(result.rows[0].revenueMain)).toBe(200);
+    expect(num(result.rows[0].cogsMain)).toBe(120);
   });
 
-  it("sums two currencies into one base total", async () => {
+  it("sums two currencies into one total", async () => {
     const s = await setup();
     await buyAndReceive(s, { unitPrice: "60", quantity: "200" });
     await sell(s, { quantity: 10, unitPrice: 100, day: "2026-05-10" });
     await sell(s, { quantity: 10, unitPrice: 20, day: "2026-05-11", currency: "USD" });
 
     const result = await runSalesMargin(params("2026-05"));
-    expect(num(result.totals!.revenueBase)).toBe(2000);
-    expect(result.meta.baseCurrency).toBe("LYD");
+    expect(num(result.totals!.revenueMain)).toBe(400);
+    expect(result.meta.currency).toBe("USD");
   });
 });
 
@@ -579,8 +579,8 @@ describe("sales margin — dimensions", () => {
     expect(result.rows).toHaveLength(2);
     // Ranked by revenue, biggest first — the order anyone would act on.
     expect(result.rows[0].id).toBe(s.customerId);
-    expect(num(result.rows[0].revenueBase)).toBe(1000);
-    expect(num(result.rows[1].revenueBase)).toBe(500);
+    expect(num(result.rows[0].revenueMain)).toBe(200);
+    expect(num(result.rows[1].revenueMain)).toBe(100);
   });
 
   it("groups by product", async () => {
@@ -593,9 +593,9 @@ describe("sales margin — dimensions", () => {
 
     const result = await runSalesMargin(by("product"));
     const rows = Object.fromEntries(result.rows.map((r) => [r.id, r]));
-    expect(num(rows[s.productId].revenueBase)).toBe(1000);
-    expect(num(rows[second.id].revenueBase)).toBe(200);
-    expect(num(rows[second.id].cogsBase)).toBe(40);
+    expect(num(rows[s.productId].revenueMain)).toBe(200);
+    expect(num(rows[second.id].revenueMain)).toBe(40);
+    expect(num(rows[second.id].cogsMain)).toBe(8);
   });
 
   it("groups by month, in the business timezone", async () => {
@@ -642,9 +642,9 @@ describe("sales margin — dimensions", () => {
 
     // Default week starts Sunday: Thu + Sat fall in the week of 3 May, Sun opens the next.
     const weeks = await run("week");
-    expect(weeks.rows.map((r) => [r.id, num(r.revenueBase)])).toEqual([
-      ["2026-05-03", 300],
-      ["2026-05-10", 300],
+    expect(weeks.rows.map((r) => [r.id, num(r.revenueMain)])).toEqual([
+      ["2026-05-03", 60],
+      ["2026-05-10", 60],
     ]);
     expect(weeks.rows[0].label).toBe("2026-05-03 → 2026-05-09");
 
@@ -655,9 +655,9 @@ describe("sales margin — dimensions", () => {
       create: { id: "app", weekStartDay: 6 },
     });
     const saturdayWeeks = await run("week");
-    expect(saturdayWeeks.rows.map((r) => [r.id, num(r.revenueBase)])).toEqual([
-      ["2026-05-02", 100],
-      ["2026-05-09", 500],
+    expect(saturdayWeeks.rows.map((r) => [r.id, num(r.revenueMain)])).toEqual([
+      ["2026-05-02", 20],
+      ["2026-05-09", 100],
     ]);
   });
 
@@ -678,7 +678,7 @@ describe("sales margin — dimensions", () => {
     // Two rows: the maker, and one for "no manufacturer". Dropping the second
     // would make the rows disagree with the total.
     expect(result.rows).toHaveLength(2);
-    expect(num(result.totals!.revenueBase)).toBe(1050);
+    expect(num(result.totals!.revenueMain)).toBe(210);
   });
 });
 
@@ -745,9 +745,9 @@ describe("sales margin — the purchase direction", () => {
 
     expect(result.rows).toHaveLength(1);
     expect(result.rows[0].id).toBe(s.vendorId);
-    expect(num(result.rows[0].revenueBase)).toBe(6000);
-    expect(result.rows[0].cogsBase).toBeNull();
-    expect(result.rows[0].marginBase).toBeNull();
+    expect(num(result.rows[0].revenueMain)).toBe(1200);
+    expect(result.rows[0].cogsMain).toBeNull();
+    expect(result.rows[0].marginMain).toBeNull();
   });
 
   it("excludes sales from the purchase direction", async () => {
@@ -758,7 +758,7 @@ describe("sales margin — the purchase direction", () => {
 
     const result = await runSalesMargin(by("party", { extra: { direction: "purchase" } }));
     expect(result.rows).toHaveLength(1);
-    expect(num(result.rows[0].revenueBase)).toBe(6000);
+    expect(num(result.rows[0].revenueMain)).toBe(1200);
   });
 });
 
@@ -791,10 +791,10 @@ describe("sales margin — comparison", () => {
 
     const result = await runSalesMargin(comparing());
 
-    expect(num(result.rows[0].revenueBase)).toBe(1000);
+    expect(num(result.rows[0].revenueMain)).toBe(200);
     expect(result.previous).toBeTruthy();
-    expect(num(result.previous!.rows[0].revenueBase)).toBe(400);
-    expect(num(result.previous!.totals!.revenueBase)).toBe(400);
+    expect(num(result.previous!.rows[0].revenueMain)).toBe(80);
+    expect(num(result.previous!.totals!.revenueMain)).toBe(80);
   });
 
   it("returns no previous block when no comparison was asked for", async () => {
@@ -835,9 +835,9 @@ describe("sales margin — totals", () => {
     await sell({ ...s, customerId: other.id }, { quantity: 5, unitPrice: 100, day: "2026-05-11" });
 
     const result = await runSalesMargin(by("party"));
-    const summed = result.rows.reduce((sum, row) => sum + Number(row.revenueBase), 0);
-    expect(num(result.totals!.revenueBase)).toBe(summed);
-    expect(num(result.totals!.marginBase)).toBe(600);
+    const summed = result.rows.reduce((sum, row) => sum + Number(row.revenueMain), 0);
+    expect(num(result.totals!.revenueMain)).toBe(summed);
+    expect(num(result.totals!.marginMain)).toBe(120);
     expect(result.totals!.documents).toBe(2);
   });
 
@@ -852,7 +852,7 @@ describe("sales margin — totals", () => {
 
     const result = await runSalesMargin(by("party"));
     // Revenue 5600, cost 5050 → 9.82%, not the 29.5% a row average would give.
-    expect(num(result.totals!.marginPct)).toBeCloseTo(9.82, 1);
+    expect(num(result.totals!.marginPctMain)).toBeCloseTo(9.82, 1);
   });
 });
 
@@ -889,7 +889,7 @@ describe("sales margin — filters", () => {
     const { other, b } = await twoOfEverything();
     const result = await runSalesMargin(filtered({ party: [other.id] }));
     expect(result.rows.map((r) => r.id)).toEqual([b.id]);
-    expect(num(result.totals!.revenueBase)).toBe(200);
+    expect(num(result.totals!.revenueMain)).toBe(40);
   });
 
   it("by product, brand or car: narrows the LINES, revenue and cost together", async () => {
@@ -897,8 +897,8 @@ describe("sales margin — filters", () => {
     const filters: Record<string, string[]>[] = [{ product: [second.id] }, { brand: [maker.id] }, { car: ["Hilux"] }];
     for (const filter of filters) {
       const result = await runSalesMargin(filtered(filter));
-      expect(num(result.totals!.revenueBase)).toBe(200);
-      expect(num(result.totals!.cogsBase)).toBe(40);
+      expect(num(result.totals!.revenueMain)).toBe(40);
+      expect(num(result.totals!.cogsMain)).toBe(8);
     }
   });
 
@@ -921,18 +921,18 @@ describe("sales margin — filters", () => {
         lineSubtotal: dec("50"),
         lineTax: dec("0"),
         lineTotal: dec("50"),
-        expectedUnitCostBase: dec("10"),
+        expectedUnitCostMain: dec("2"),
       },
     });
     await dateInvoice(invoice.id, "2026-05-10");
     expect(lines).toHaveLength(1);
 
     const all = await runSalesMargin(filtered({}));
-    expect(num(all.rows[0].revenueBase)).toBe(250);
+    expect(num(all.rows[0].revenueMain)).toBe(50);
     const only = await runSalesMargin(filtered({ product: [second.id] }));
     expect(only.rows).toHaveLength(1);
-    expect(num(only.rows[0].revenueBase)).toBe(50);
-    expect(num(only.rows[0].cogsBase)).toBe(10);
+    expect(num(only.rows[0].revenueMain)).toBe(10);
+    expect(num(only.rows[0].cogsMain)).toBe(2);
   });
 
   it("by payment status; a return follows the invoice it returns against", async () => {
@@ -961,7 +961,7 @@ describe("sales margin — filters", () => {
     // The note itself is not "unpaid"; its invoice is, so it lands here.
     const onlyUnpaid = await runSalesMargin(filtered({ paid: ["unpaid"] }));
     expect(onlyUnpaid.rows.map((r) => r.id).sort()).toEqual([unpaid.id, note.id].sort());
-    expect(num(onlyUnpaid.totals!.revenueBase)).toBe(100);
+    expect(num(onlyUnpaid.totals!.revenueMain)).toBe(20);
   });
 
   it("counter only, or named customers only", async () => {
@@ -1020,8 +1020,8 @@ describe("sales margin — measured in dollars", () => {
   beforeEach(async () => {
     await resetDb();
     await asSuperAdmin();
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", effectiveFrom: on("2020-01-01"), rateToBase: dec("10") },
+    await prisma.currencyRate.create({
+      data: { currency: "LYD", effectiveFrom: on("2020-01-01"), rateToMain: perMain("10") },
     });
   });
 
@@ -1031,7 +1031,6 @@ describe("sales margin — measured in dollars", () => {
     await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10" });
 
     const [row] = (await runSalesMargin(params("2026-05"))).rows;
-    expect(row.revenueBase).toBe("1000");
     expect(row.revenueMain).toBe("100");
     expect(row.cogsMain).toBe("60");
     expect(row.marginMain).toBe("40");
@@ -1041,7 +1040,7 @@ describe("sales margin — measured in dollars", () => {
   it("a USD invoice measures to its own amount", async () => {
     const s = await setup();
     const invoice = await sell(s, { quantity: 1, unitPrice: 250, day: "2026-05-10", deliver: false, currency: "USD" });
-    await prisma.invoice.update({ where: { id: invoice.id }, data: { exchangeRate: dec("7"), usdRate: dec("7") } });
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { rateToMain: dec(1) } });
 
     const [row] = (await runSalesMargin(params("2026-05"))).rows;
     expect(row.revenueMain).toBe("250");
@@ -1063,10 +1062,9 @@ describe("sales margin — measured in dollars", () => {
     const s = await setup();
     await buyAndReceive(s, { unitPrice: "600", quantity: "1" });
     await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10" });
-    await prisma.deliveryLine.updateMany({ data: { unitCostBase: null, unitCostMain: dec("50") } });
+    await prisma.deliveryLine.updateMany({ data: { unitCostMain: dec("50") } });
 
     const [row] = (await runSalesMargin(params("2026-05"))).rows;
-    expect(row.cogsBase).toBeNull();
     expect(row.cogsMain).toBe("50");
   });
 
@@ -1078,10 +1076,8 @@ describe("sales margin — measured in dollars", () => {
     await prisma.deliveryLine.updateMany({ data: { unitCostMain: null } });
 
     const result = await runSalesMargin(params("2026-05"));
-    expect(result.rows[0].cogsBase).toBe("600");
     expect(result.rows[0].cogsMain).toBeNull();
     expect(result.meta.coverage).toEqual({ costed: 0, uncosted: 1 });
-    expect(result.meta.coverageBase).toEqual({ costed: 1, uncosted: 0 });
     expect(result.rows[0].uncostedLines).toBe(1);
     expect(result.totals!.uncostedLines).toBe(1);
     expect(summarizeSalesMargin(result.rows)).toEqual(result.totals);
@@ -1091,11 +1087,10 @@ describe("sales margin — measured in dollars", () => {
     const s = await setup();
     await buyAndReceive(s, { unitPrice: "600", quantity: "1" });
     await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10" });
-    await prisma.deliveryLine.updateMany({ data: { unitCostBase: null, unitCostMain: dec("50") } });
+    await prisma.deliveryLine.updateMany({ data: { unitCostMain: dec("50") } });
 
     const result = await runSalesMargin(params("2026-05"));
     expect(result.meta.coverage).toEqual({ costed: 1, uncosted: 0 });
-    expect(result.meta.coverageBase).toEqual({ costed: 0, uncosted: 1 });
     expect(result.rows[0].uncostedLines).toBe(0);
     expect(summarizeSalesMargin(result.rows)).toEqual(result.totals);
   });
@@ -1105,7 +1100,7 @@ describe("sales margin — measured in dollars", () => {
     await buyAndReceive(s, { unitPrice: "600", quantity: "2" });
     await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10" });
     const unmeasured = await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-11" });
-    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { usdRate: null } });
+    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { rateToMain: null } });
     // Uncosted in dollars too, so a count that let it in would show it.
     await prisma.deliveryLine.updateMany({
       where: { delivery: { invoiceId: unmeasured.id } },
@@ -1114,7 +1109,6 @@ describe("sales margin — measured in dollars", () => {
 
     const result = await runSalesMargin(params("2026-05"));
     expect(result.meta.coverage).toEqual({ costed: 1, uncosted: 0 });
-    expect(result.meta.coverageBase).toEqual({ costed: 2, uncosted: 0 });
     expect(result.totals!.uncostedLines).toBe(0);
   });
 
@@ -1122,10 +1116,9 @@ describe("sales margin — measured in dollars", () => {
     const s = await setup();
     await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10", deliver: false });
     const unmeasured = await sell(s, { quantity: 1, unitPrice: 500, day: "2026-05-11", deliver: false });
-    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { usdRate: null } });
+    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { rateToMain: null } });
 
     const result = await runSalesMargin(params("2026-05"));
-    expect(result.totals!.revenueBase).toBe("1500");
     expect(result.totals!.revenueMain).toBe("100");
     expect(result.meta.unmeasured).toBe(1);
   });
@@ -1134,11 +1127,10 @@ describe("sales margin — measured in dollars", () => {
     const s = await setup();
     await sell(s, { quantity: 1, unitPrice: 1000, day: "2026-05-10", deliver: false });
     const unmeasured = await sell(s, { quantity: 1, unitPrice: 500, day: "2026-05-11", deliver: false });
-    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { usdRate: null } });
+    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { rateToMain: null } });
 
     const result = await runSalesMargin(by("invoice"));
     const row = result.rows.find((r) => r.id === unmeasured.id)!;
-    expect(row.revenueBase).toBe("500");
     expect(row.revenueMain).toBeNull();
     expect(row.costedRevenueMain).toBeNull();
     expect(row.marginMain).toBeNull();
@@ -1154,7 +1146,7 @@ describe("sales margin — measured in dollars", () => {
     await sell(s, { quantity: 1, unitPrice: 100, day: "2026-05-10", deliver: false });
     // Bigger in dinars, but not measurable in dollars.
     const unmeasured = await sell({ ...s, customerId: other.id }, { quantity: 1, unitPrice: 5000, day: "2026-05-11", deliver: false });
-    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { usdRate: null } });
+    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { rateToMain: null } });
 
     const result = await runSalesMargin(by("party"));
     expect(result.rows.map((r) => r.id)).toEqual([s.customerId, other.id]);
@@ -1164,10 +1156,9 @@ describe("sales margin — measured in dollars", () => {
   it("a window with no measured document has unknown dollar totals", async () => {
     const s = await setup();
     const unmeasured = await sell(s, { quantity: 1, unitPrice: 500, day: "2026-05-11", deliver: false });
-    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { usdRate: null } });
+    await prisma.invoice.update({ where: { id: unmeasured.id }, data: { rateToMain: null } });
 
     const result = await runSalesMargin(params("2026-05"));
-    expect(result.totals!.revenueBase).toBe("500");
     expect(result.totals!.revenueMain).toBeNull();
     expect(result.totals!.costedRevenueMain).toBeNull();
     expect(result.totals!.marginMain).toBeNull();
@@ -1184,7 +1175,7 @@ describe("sales margin — measured in dollars", () => {
     void _id;
     await prisma.invoiceLine.create({ data: { ...copy, productId: second.id, description: "Second part" } });
     await dateInvoice(invoice.id, "2026-05-10");
-    await prisma.invoice.update({ where: { id: invoice.id }, data: { usdRate: null } });
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { rateToMain: null } });
 
     const result = await runSalesMargin(by("product"));
     expect(result.rows).toHaveLength(2);
@@ -1206,7 +1197,6 @@ describe("sales margin — measured in dollars", () => {
     await prisma.invoice.updateMany({ where: { direction: "PURCHASE" }, data: { date: on("2026-05-05") } });
 
     const result = await runSalesMargin(params("2026-05", { extra: { direction: "purchase" } }));
-    expect(result.totals!.revenueBase).toBe("2000");
     expect(result.totals!.revenueMain).toBe("200");
   });
 
@@ -1214,11 +1204,6 @@ describe("sales margin — measured in dollars", () => {
     const row = (over: Partial<SalesMarginRow>): SalesMarginRow => ({
       id: "x",
       label: "x",
-      revenueBase: "0",
-      cogsBase: null,
-      marginBase: null,
-      marginPct: null,
-      costedRevenueBase: "0",
       revenueMain: "0",
       cogsMain: null,
       marginMain: null,
@@ -1246,11 +1231,6 @@ describe("sales margin — measured in dollars", () => {
     const row = (over: Partial<SalesMarginRow>): SalesMarginRow => ({
       id: "x",
       label: "x",
-      revenueBase: "500",
-      cogsBase: null,
-      marginBase: null,
-      marginPct: null,
-      costedRevenueBase: "0",
       revenueMain: null,
       cogsMain: null,
       marginMain: null,

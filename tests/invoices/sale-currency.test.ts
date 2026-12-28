@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin, asUser } from "../helpers/auth";
@@ -23,9 +24,9 @@ const { saleCurrencyAllowed } = await import("@/modules/invoices/service/orders"
 beforeEach(async () => {
   await resetDb();
   await asSuperAdmin();
-  for (const currency of ["USD", "AED"] as const) {
-    await prisma.exchangeRate.create({
-      data: { currency, type: "CASH", effectiveFrom: new Date(), rateToBase: currency === "USD" ? "7" : "2" },
+  for (const [currency, rate] of [["LYD", "7"], ["AED", "3.5"]] as const) {
+    await prisma.currencyRate.create({
+      data: { currency, effectiveFrom: new Date(), rateToMain: perMain(rate) },
     });
   }
 });

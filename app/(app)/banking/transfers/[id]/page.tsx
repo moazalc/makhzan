@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { getDictionary } from "@/lib/i18n/dictionaries";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatDate } from "@/lib/format";
 import { getTransferById, getSourceTransactions } from "@/modules/banking/queries";
 import { TransferReverseButton } from "@/modules/banking/components/transfer-reverse-button";
 import { LedgerHistory } from "@/modules/banking/components/ledger-history";

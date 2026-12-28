@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/select";
 import { CURRENCIES } from "@/lib/currencies";
 import type { Currency } from "@/lib/generated/prisma/enums";
 import type { MoneyFormState } from "../actions";
+import { RateInput } from "./rate-input";
 
 type Action = (state: MoneyFormState, formData: FormData) => Promise<MoneyFormState>;
 
@@ -19,13 +20,16 @@ type Action = (state: MoneyFormState, formData: FormData) => Promise<MoneyFormSt
 export function ExchangeRateForm({
   action,
   currencies,
-  baseCurrency,
+  mainCurrency,
+  known,
   today,
 }: {
   action: Action;
-  /** Non-base currencies only — the base is 1 by definition. */
+  /** Every currency but the main one, which is 1 by definition. */
   currencies: Currency[];
-  baseCurrency: Currency;
+  mainCurrency: Currency;
+  /** The rate in force per currency, into the main one: which way round to ask. */
+  known: Record<string, string | null>;
   /** "YYYY-MM-DD" computed on the server, so the default isn't the browser's day. */
   today: string;
 }) {
@@ -84,20 +88,14 @@ export function ExchangeRateForm({
           />
         </Field>
 
-        <Field
-          id="rateToBase"
-          label={t.fields.rateToBase}
-          hint={t.rateHint.replace("{base}", baseCurrency)}
-          error={err("rateToBase")}
-        >
-          <Input
-            id="rateToBase"
-            name="rateToBase"
-            inputMode="decimal"
-            placeholder="9.40"
-            required
-          />
-        </Field>
+        <RateInput
+          key={currency}
+          label={t.fields.rate}
+          currency={currency}
+          mainCurrency={mainCurrency}
+          known={known[currency] ?? null}
+          error={err("rate")}
+        />
 
         <Field id="note" label={t.fields.note} error={err("note")}>
           <Input id="note" name="note" placeholder={t.notePlaceholder} />

@@ -23,7 +23,7 @@ import type {
  * Narrower than AppSettingsView on purpose: this module is client-safe, and a
  * dependency on the whole settings row would drag the service in behind it.
  */
-export type ReportSettings = PeriodSettings & { baseCurrency: string; measureCurrency: string };
+export type ReportSettings = PeriodSettings & { measureCurrency: string };
 
 // ---------------------------------------------------------------------------
 // The engine: URL in, resolved parameters out, and the href back.
@@ -172,7 +172,6 @@ export function parseReportParams<Row, Extra>(
   const compare = resolveCompare(report as AnyReportMeta, search);
 
   return {
-    baseCurrency: settings.baseCurrency,
     measureCurrency: settings.measureCurrency,
     period,
     previous: comparisonFor(period, compare, settings),

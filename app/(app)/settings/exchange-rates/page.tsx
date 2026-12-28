@@ -5,10 +5,11 @@ import { can } from "@/lib/rbac/access";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { Page, PageHeader } from "@/components/layout/page";
 import { guardPage } from "@/lib/rbac/guard";
-import { getBaseCurrency, getCurrencies } from "@/lib/fx";
+import { getMainCurrency, getCurrencies } from "@/lib/fx";
 import { businessIsoDay } from "@/lib/reports/period";
 import { getSettings } from "@/modules/settings/service";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatDate } from "@/lib/format";
+import { quoteRate } from "@/lib/cross-rate";
 import { getCalendar } from "@/lib/calendar/calendar";
 import { StaticTable } from "@/components/data-table/static-table";
 import { getLatestRates, listExchangeRates } from "@/modules/money/service";
@@ -21,8 +22,8 @@ export default async function ExchangeRatesPage() {
   // With one currency there is nothing to have a rate for.
   if ((await getCurrencies()).length < 2) notFound();
 
-  const [base, latest, history, settings] = await Promise.all([
-    getBaseCurrency(),
+  const [main, latest, history, settings] = await Promise.all([
+    getMainCurrency(),
     getLatestRates(),
     listExchangeRates(),
     getSettings(),
@@ -45,14 +46,12 @@ export default async function ExchangeRatesPage() {
         {latest.map(({ currency, rate }) => (
           <div key={currency} className="rounded-lg border p-4">
             <p className="text-sm text-muted-foreground">
-              1 {currency} = ? {base}
+              {currency}
             </p>
             {rate ? (
               <>
                 <p className="mt-1 text-2xl font-semibold tabular-nums">
-                  {formatNumber(rate.rateToBase, locale, {
-                    maximumFractionDigits: 6,
-                  })}
+                  <bdi dir="ltr">{quoteRate(currency, main, Number(rate.rateToMain), locale, 6)}</bdi>
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {t.since.replace(
@@ -78,7 +77,8 @@ export default async function ExchangeRatesPage() {
           <ExchangeRateForm
             action={recordExchangeRateAction}
             currencies={latest.map((r) => r.currency)}
-            baseCurrency={base}
+            mainCurrency={main}
+            known={Object.fromEntries(latest.map((r) => [r.currency, r.rate?.rateToMain ?? null]))}
             // Today in the business timezone: the service takes this day as
             // "now", and an earlier one as a backfill from that day's start.
             today={businessIsoDay(new Date(), settings.timezone)}
@@ -90,7 +90,7 @@ export default async function ExchangeRatesPage() {
         <h2 className="text-lg font-medium">{t.historyTitle}</h2>
         <p className="text-sm text-muted-foreground">{t.historyHint}</p>
         <StaticTable
-          columns={exchangeRateColumns(base, canManage)}
+          columns={exchangeRateColumns(main, canManage)}
           rows={history}
           getRowId={(row) => row.id}
           emptyLabel={t.empty}

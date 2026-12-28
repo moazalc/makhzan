@@ -99,13 +99,12 @@ type Settings = Awaited<ReturnType<typeof getSettings>>;
  * page) asks it the same question the same way.
  */
 export function salesMarginParams(
-  settings: Pick<Settings, "baseCurrency">,
+  settings: Pick<Settings, "mainCurrency">,
   period: ResolvedPeriod,
   { byMonth, direction }: { byMonth: boolean; direction: SalesMarginExtra["direction"] },
 ): ReportParams<SalesMarginExtra> {
   return {
-    baseCurrency: settings.baseCurrency,
-    measureCurrency: MEASURE_CURRENCY,
+    measureCurrency: settings.mainCurrency,
     period,
     previous: null,
     compare: "none",

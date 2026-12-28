@@ -1,20 +1,20 @@
 import { Prisma } from "@/lib/generated/prisma/client";
 import {
-  handCostMain,
   landedRateMain,
   receiptUnitMain,
   replayCostMain,
+  round6,
   type CostEvent,
   type CostReplay,
 } from "@/lib/cost-usd";
 import { receivableOf } from "@/lib/purchase-cost";
-import { usdRateAt, type UsdRateRow } from "@/lib/measure";
+import { rateAt, type RateRow } from "@/lib/measure";
 import type { CheckFailure, ReconcileDb } from "./types";
 
 // ---------------------------------------------------------------------------
-// The usd-cost check (books Phase 1b). Loads the whole stock history with raw
+// The main-cost check (books Phase 1b). Loads the whole stock history with raw
 // SQL, turns it into lib/cost-usd.ts CostEvents per product, replays them, and
-// compares the replay with every USD cost the live writes stored.
+// compares the replay with every cost the live writes stored.
 //
 // The loader mirrors the live writers, input for input:
 //   receipt    — receivePurchaseOrder (modules/invoices/service/purchases.ts),
@@ -56,16 +56,14 @@ type ReceiptLineRow = {
   orderId: string;
   validated: boolean;
   receivedAt: Date | null;
-  exchangeRate: string;
-  usdRate: string | null;
+  rateToMain: string | null;
   landedRateMain: string | null;
 };
 type OrderRow = {
   id: string;
   discountPct: string;
   invoiceId: string | null;
-  exchangeRate: string | null;
-  usdRate: string | null;
+  rateToMain: string | null;
   subtotalMain: string | null;
 };
 type OrderLineRow = {
@@ -88,28 +86,27 @@ type InvoiceLineRow = {
   validatedAt: Date | null;
 };
 
-type CashRateRow = { effectiveFrom: Date; createdAt: Date; rateToBase: string; correctedAt: Date | null };
+type OldRateRow = { effectiveFrom: Date; createdAt: Date; rateToMain: string; correctedAt: Date | null };
 
-export type ReceiptRates = { exchangeRate: D; usdRate: D | null; landedRateMain: D | null };
+export type ReceiptRates = { rateToMain: D | null; landedRateMain: D | null };
 
 /**
  * The rates receivePurchaseOrder costs a receipt at, read off its vendor
- * invoice: the invoice's rate and usdRate, and the USD landed multiplier over
+ * invoice: the invoice's rate, and the landed multiplier over
  * every landed line of that invoice. Null when there is no invoice (a receipt
  * from before receiving required one): its USD cost is unknown.
  *
- * Since 1b the receipt freezes these itself (Receipt.exchangeRate, usdRate,
+ * Since 1b the receipt freezes these itself (Receipt.rateToMain,
  * landedRateMain), and those are what the check reads; this is for receipts
  * written before, and for the backfill that fills their columns.
  */
 export function receiptRatesFromInvoice(
-  invoice: { exchangeRate: D; usdRate: D | null; subtotalMain: D | null } | null,
+  invoice: { rateToMain: D | null; subtotalMain: D | null } | null,
   landedLineMain: (D | null)[],
 ): ReceiptRates | null {
   if (invoice == null) return null;
   return {
-    exchangeRate: invoice.exchangeRate,
-    usdRate: invoice.usdRate,
+    rateToMain: invoice.rateToMain,
     landedRateMain: landedRateMain(invoice.subtotalMain, landedLineMain),
   };
 }
@@ -118,13 +115,10 @@ export function receiptRatesFromInvoice(
 export type ReceiptInvoiceRates = {
   id: string;
   ref: string;
-  /** Receipt.exchangeRate: 1 on receipts from before it was backfilled. */
-  receiptExchangeRate: D;
-  usdRate: D | null;
+  rateToMain: D | null;
   landedRateMain: D | null;
   /** null = no vendor invoice. */
   fromInvoice: ReceiptRates | null;
-  invoiceExchangeRate: D | null;
 };
 
 /** Every receipt with the rates its invoice implies (receiptRatesFromInvoice). */
@@ -133,18 +127,16 @@ export async function loadReceiptInvoiceRates(db: ReconcileDb): Promise<ReceiptI
     {
       id: string;
       ref: string;
-      exchangeRate: string;
-      usdRate: string | null;
+      rateToMain: string | null;
       landedRateMain: string | null;
       invoiceId: string | null;
-      invoiceExchangeRate: string | null;
-      invoiceUsdRate: string | null;
+      invoiceRate: string | null;
       subtotalMain: string | null;
     }[]
   >`
-    SELECT r."id", r."ref", r."exchangeRate"::text AS "exchangeRate", r."usdRate"::text AS "usdRate",
+    SELECT r."id", r."ref", r."rateToMain"::text AS "rateToMain",
            r."landedRateMain"::text AS "landedRateMain", i."id" AS "invoiceId",
-           i."exchangeRate"::text AS "invoiceExchangeRate", i."usdRate"::text AS "invoiceUsdRate",
+           i."rateToMain"::text AS "invoiceRate",
            i."subtotalMain"::text AS "subtotalMain"
     FROM "Receipt" r LEFT JOIN "Invoice" i ON i."orderId" = r."orderId"`;
   const landed = await db.$queryRaw<{ invoiceId: string; amountMain: string | null }[]>`
@@ -156,24 +148,19 @@ export async function loadReceiptInvoiceRates(db: ReconcileDb): Promise<ReceiptI
     list.push(dec(l.amountMain));
     landedOf.set(l.invoiceId, list);
   }
-  return receipts.map((r) => {
-    const invoiceExchangeRate = dec(r.invoiceExchangeRate);
-    return {
-      id: r.id,
-      ref: r.ref,
-      receiptExchangeRate: new Prisma.Decimal(r.exchangeRate),
-      usdRate: dec(r.usdRate),
-      landedRateMain: dec(r.landedRateMain),
-      invoiceExchangeRate,
-      fromInvoice:
-        r.invoiceId == null
-          ? null
-          : receiptRatesFromInvoice(
-              { exchangeRate: invoiceExchangeRate ?? new Prisma.Decimal(0), usdRate: dec(r.invoiceUsdRate), subtotalMain: dec(r.subtotalMain) },
-              landedOf.get(r.invoiceId) ?? [],
-            ),
-    };
-  });
+  return receipts.map((r) => ({
+    id: r.id,
+    ref: r.ref,
+    rateToMain: dec(r.rateToMain),
+    landedRateMain: dec(r.landedRateMain),
+    fromInvoice:
+      r.invoiceId == null
+        ? null
+        : receiptRatesFromInvoice(
+            { rateToMain: dec(r.invoiceRate), subtotalMain: dec(r.subtotalMain) },
+            landedOf.get(r.invoiceId) ?? [],
+          ),
+  }));
 }
 
 /** The rows one load reads; the comparison reuses them. */
@@ -208,12 +195,12 @@ async function load(db: ReconcileDb): Promise<Loaded> {
     SELECT l."id", l."receiptId", l."productId", l."quantity"::text AS "quantity",
            l."unitCostMain"::text AS "unitCostMain", r."orderId",
            (r."status" = 'VALIDATED') AS "validated", r."receivedAt",
-           r."exchangeRate"::text AS "exchangeRate", r."usdRate"::text AS "usdRate",
+           r."rateToMain"::text AS "rateToMain",
            r."landedRateMain"::text AS "landedRateMain"
     FROM "ReceiptLine" l JOIN "Receipt" r ON r."id" = l."receiptId"`;
   const orders = await db.$queryRaw<OrderRow[]>`
     SELECT o."id", o."discountPct"::text AS "discountPct", i."id" AS "invoiceId",
-           i."exchangeRate"::text AS "exchangeRate", i."usdRate"::text AS "usdRate",
+           i."rateToMain"::text AS "rateToMain",
            i."subtotalMain"::text AS "subtotalMain"
     FROM "Order" o LEFT JOIN "Invoice" i ON i."orderId" = o."id"
     WHERE o."id" IN (SELECT "orderId" FROM "Receipt")`;
@@ -241,14 +228,13 @@ async function load(db: ReconcileDb): Promise<Loaded> {
            l."productOnHand"::text AS "productOnHand", a."createdAt"
     FROM "LandedCostAdjustmentLine" l JOIN "LandedCostAdjustment" a ON a."id" = l."adjustmentId"
     WHERE l."stockMain" <> 0`;
-  // Cash rates only — what rateRowOn reads — each with the moment it was
-  // corrected away, if it was: a manual stock-in is judged by the rows that
-  // existed, uncorrected, when it was written.
-  const rates = await db.$queryRaw<CashRateRow[]>`
-    SELECT r."effectiveFrom", r."createdAt", r."rateToBase"::text AS "rateToBase",
-           (SELECT MIN(c."createdAt") FROM "ExchangeRate" c WHERE c."correctsId" = r."id") AS "correctedAt"
-    FROM "ExchangeRate" r
-    WHERE r."currency" = 'USD' AND r."type" = 'CASH'`;
+  // The old book currency's rates, for a stock-in whose cost was only ever typed in
+  // it, each with the moment it was corrected away, if it was: such a row is judged
+  // by the rates that existed, uncorrected, when it was written.
+  const rates = await db.$queryRaw<OldRateRow[]>`
+    SELECT r."effectiveFrom", r."createdAt", r."rateToMain"::text AS "rateToMain",
+           (SELECT MIN(c."createdAt") FROM "CurrencyRate" c WHERE c."correctsId" = r."id") AS "correctedAt"
+    FROM "CurrencyRate" r JOIN "AppSettings" s ON s."baseCurrency" = r."currency"`;
 
   const events = new Map<string, CostEvent[]>();
   const push = (productId: string, e: CostEvent) => {
@@ -266,7 +252,7 @@ async function load(db: ReconcileDb): Promise<Loaded> {
   // receipts do not change it) at the rates the receipt froze. A rate
   // correction later re-measures the invoice but never restates a receipt, so
   // the receipt's own columns are the truth; a receipt from before 1b has none
-  // (usdRate null) and falls back to its invoice as it stands.
+  // (rateToMain null) and falls back to its invoice as it stands.
   const orderOf = new Map(orders.map((o) => [o.id, o]));
   const linesOf = new Map<string, OrderLineRow[]>();
   for (const l of orderLines) {
@@ -302,25 +288,21 @@ async function load(db: ReconcileDb): Promise<Loaded> {
     return byProduct.get(productId) ?? null;
   };
   const ratesOf = (rl: ReceiptLineRow): ReceiptRates | null => {
-    if (rl.usdRate != null) {
-      return {
-        exchangeRate: new Prisma.Decimal(rl.exchangeRate),
-        usdRate: dec(rl.usdRate),
-        landedRateMain: dec(rl.landedRateMain),
-      };
-    }
+    const own = { rateToMain: dec(rl.rateToMain), landedRateMain: dec(rl.landedRateMain) };
+    if (own.rateToMain != null && own.landedRateMain != null) return own;
     const order = orderOf.get(rl.orderId);
     const invoice =
       order?.invoiceId == null
         ? null
-        : { exchangeRate: decOr0(order.exchangeRate), usdRate: dec(order.usdRate), subtotalMain: dec(order.subtotalMain) };
-    return receiptRatesFromInvoice(invoice, order?.invoiceId == null ? [] : (landedOf.get(order.invoiceId) ?? []));
+        : { rateToMain: dec(order.rateToMain), subtotalMain: dec(order.subtotalMain) };
+    const implied = receiptRatesFromInvoice(invoice, order?.invoiceId == null ? [] : (landedOf.get(order.invoiceId) ?? []));
+    return implied && { rateToMain: own.rateToMain ?? implied.rateToMain, landedRateMain: own.landedRateMain ?? implied.landedRateMain };
   };
   const unitMainOf = (rl: ReceiptLineRow): D | null => {
     const netUnit = netUnitOf(rl.orderId, rl.productId);
     const r = ratesOf(rl);
     if (netUnit == null || r == null) return null;
-    return receiptUnitMain(netUnit, r.exchangeRate, r.usdRate, r.landedRateMain);
+    return receiptUnitMain(netUnit, r.rateToMain, r.landedRateMain);
   };
 
   // A receipt's movements belong to its receipt event, never to a movement
@@ -377,15 +359,15 @@ async function load(db: ReconcileDb): Promise<Loaded> {
     if (list) list.push(dl.id);
     else deliveryLinesOf.set(k, [dl.id]);
   }
-  const cashRates = rates.map((r) => ({
+  const oldRates = rates.map((r) => ({
     effectiveFrom: r.effectiveFrom,
     createdAt: r.createdAt,
-    rateToBase: new Prisma.Decimal(r.rateToBase),
+    rateToMain: new Prisma.Decimal(r.rateToMain),
     correctedAt: r.correctedAt,
   }));
-  /** The cash rows as they stood at `moment`: written by then, not yet corrected. */
-  const cashRatesAsOf = (moment: Date): UsdRateRow[] =>
-    cashRates.filter(
+  /** The rates as they stood at `moment`: written by then, not yet corrected. */
+  const oldRatesAsOf = (moment: Date): RateRow[] =>
+    oldRates.filter(
       (r) =>
         r.createdAt.getTime() <= moment.getTime() &&
         (r.correctedAt == null || r.correctedAt.getTime() > moment.getTime()),
@@ -417,24 +399,17 @@ async function load(db: ReconcileDb): Promise<Loaded> {
     if (m.createdAt.getTime() < e.at.getTime()) e.at = m.createdAt;
     e.qty = e.qty.plus(decOr0(m.qtyDelta));
     e.movementIds.push(m.id);
-    // A manual stock-in with a typed cost: receiveStock measures it at the
-    // cash rate at `new Date()` — the movement's own createdAt — not at a
-    // document date's rateMoment, among the rows that existed then (a later
-    // correction or back-dated row was not there to read). Its group is the
-    // movement alone (no source id), so the value is per movement.
-    // The cost is typed in the main currency, so the stored figure is right when
-    // it agrees with its dinar twin at that rate; one that does not (or an older
-    // entry, typed in dinars) is judged from the dinars. An imported opening has
-    // no source type, and carries a main-currency cost only since they are typed.
+    // A manual stock-in with a typed cost keeps what was typed. One from before
+    // costs were typed in the main currency has only its old figure, worth what
+    // the rate said at the movement's own moment. Its group is the movement alone
+    // (no source id), so the value is per movement.
     const typedIn =
       (m.sourceType === "MANUAL" && (m.type === "PURCHASE_IN" || m.type === "INITIAL")) ||
       (m.sourceType == null && m.type === "INITIAL" && m.unitCostMain != null);
     if (typedIn && (m.unitCost != null || m.unitCostMain != null)) {
-      const rate = usdRateAt(cashRatesAsOf(m.createdAt), m.createdAt);
-      const base = m.unitCost != null ? new Prisma.Decimal(m.unitCost) : null;
-      const usd = m.unitCostMain != null ? new Prisma.Decimal(m.unitCostMain) : null;
-      const agrees = usd != null && (rate ? base != null && usd.times(rate).toDecimalPlaces(2).equals(base) : base == null);
-      e.manualUnitMain = agrees ? usd : handCostMain(base, rate);
+      const rate = rateAt(oldRatesAsOf(m.createdAt), m.createdAt);
+      e.manualUnitMain =
+        dec(m.unitCostMain) ?? (rate && m.unitCost != null ? round6(new Prisma.Decimal(m.unitCost).times(rate)) : null);
     }
   }
   for (const { productId, event } of groups.values()) push(productId, event);
@@ -471,6 +446,9 @@ async function load(db: ReconcileDb): Promise<Loaded> {
 export async function loadCostEvents(db: ReconcileDb): Promise<Map<string, CostEvent[]>> {
   return (await load(db)).events;
 }
+
+/** Costs frozen before one rate per row were rounded at a different step, in the sixth place. */
+const TOLERANCE = new Prisma.Decimal("0.00001");
 
 const show = (v: D | null) => (v == null ? "null" : v.toFixed(6));
 
@@ -534,7 +512,7 @@ export async function expectedCostMain(db: ReconcileDb): Promise<CostExpectation
 export async function costMainFailures(db: ReconcileDb): Promise<CheckFailure[]> {
   const failures: CheckFailure[] = [];
   for (const { table, id, column, stored, expected } of await expectedCostMain(db)) {
-    const same = stored == null ? expected == null : expected != null && stored.equals(expected);
+    const same = stored == null ? expected == null : expected != null && stored.minus(expected).abs().lte(TOLERANCE);
     if (!same) failures.push({ table, id, column, stored: show(stored), expected: show(expected) });
   }
   return failures.sort(

@@ -1,4 +1,5 @@
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
+import { mainValue } from "@/lib/measure";
 import { cents, clearedMain, credit, currencyPerMain, debit, requireCost, requireMain, usdHeld } from "./lines";
 import { RuleError, type RuleEntry } from "./types";
 
@@ -15,10 +16,8 @@ export type CreditNoteFacts = {
   counterpartyId: string;
   /** Invoice.currency */
   currency: Currency;
-  /** Invoice.exchangeRate */
-  exchangeRate: Prisma.Decimal;
-  /** Invoice.usdRate */
-  usdRate: Prisma.Decimal | null;
+  /** Invoice.rateToMain */
+  rateToMain: Prisma.Decimal | null;
   /** Invoice.total, note currency */
   total: Prisma.Decimal;
   /** Invoice.creditOpened: the part of `total` that crossed to the other side */
@@ -58,8 +57,7 @@ const CENT = new Prisma.Decimal("0.01");
  */
 export function crossedMainOf(n: {
   currency: Currency;
-  exchangeRate: Prisma.Decimal;
-  usdRate: Prisma.Decimal | null;
+  rateToMain: Prisma.Decimal | null;
   total: Prisma.Decimal;
   creditOpened: Prisma.Decimal;
   totalMain: Prisma.Decimal | null;
@@ -70,8 +68,8 @@ export function crossedMainOf(n: {
   }
   if (n.creditOpened.isZero()) return ZERO;
   if (n.creditOpened.equals(n.total)) return totalMain;
-  currencyPerMain(n.currency, n.exchangeRate, n.usdRate); // MISSING_USD on a non-USD note with no usdRate
-  const raw = n.currency === "USD" ? n.creditOpened : cents(n.creditOpened.times(n.exchangeRate).div(n.usdRate!));
+  currencyPerMain(n.currency, n.rateToMain); // MISSING_USD on a note with no rate
+  const raw = mainValue(n.creditOpened, n.rateToMain!);
   let crossedMain = Prisma.Decimal.min(Prisma.Decimal.max(raw, ZERO), totalMain);
   const crossedEmpty = crossedMain.isZero();
   const keptEmpty = totalMain.minus(crossedMain).isZero();
@@ -104,7 +102,7 @@ export function creditNote(f: CreditNoteFacts): RuleEntry {
     throw new RuleError("INVALID_FACTS", "a purchase credit note has a bank rate difference");
   }
 
-  const rate = currencyPerMain(f.currency, f.exchangeRate, f.usdRate);
+  const rate = currencyPerMain(f.currency, f.rateToMain);
   const crossedMain = crossedMainOf(f);
   const keptMain = totalMain.minus(crossedMain);
   const tags = { counterpartyId: f.counterpartyId };
@@ -170,10 +168,8 @@ export type RefundFacts = {
   cashCurrency?: Currency;
   /** AccountTransaction.amountDelta (signed: < 0 on a SALE refund, > 0 on a PURCHASE refund) */
   cashAmount: Prisma.Decimal;
-  /** AccountTransaction.exchangeRate */
-  cashExchangeRate: Prisma.Decimal;
-  /** AccountTransaction.usdRate */
-  cashUsdRate: Prisma.Decimal | null;
+  /** AccountTransaction.rateToMain */
+  cashRateToMain: Prisma.Decimal | null;
   /** AccountTransaction.amountDeltaMain */
   cashMain: Prisma.Decimal | null;
   /** Invoice.total of the note */
@@ -182,10 +178,8 @@ export type RefundFacts = {
   creditOpened: Prisma.Decimal;
   /** Invoice.totalMain of the note */
   totalMain: Prisma.Decimal | null;
-  /** Invoice.exchangeRate of the note */
-  exchangeRate: Prisma.Decimal;
-  /** Invoice.usdRate of the note */
-  usdRate: Prisma.Decimal | null;
+  /** Invoice.rateToMain of the note */
+  rateToMain: Prisma.Decimal | null;
   /**
    * Invoice.refundedAmount of the note as it stood before this refund, i.e.
    * the sum refunded, in the note's currency, over the note's earlier
@@ -217,12 +211,12 @@ export function creditNoteRefund(f: RefundFacts): RuleEntry {
     throw new RuleError("INVALID_FACTS", "the refund is more than the credit the note opened");
   }
   const partyMain = clearedMain(crossedMainOf(f), f.creditOpened, f.refundedBefore, amount);
-  const partyHeld = { amount, currency: f.currency, rate: currencyPerMain(f.currency, f.exchangeRate, f.usdRate) };
+  const partyHeld = { amount, currency: f.currency, rate: currencyPerMain(f.currency, f.rateToMain) };
   const cashCurrency = f.cashCurrency ?? f.currency;
   const cashHeld = {
     amount: f.cashAmount.abs(),
     currency: cashCurrency,
-    rate: currencyPerMain(cashCurrency, f.cashExchangeRate, f.cashUsdRate),
+    rate: currencyPerMain(cashCurrency, f.cashRateToMain),
   };
   const cash = { cash: f.bankAccountId };
   const tags = { counterpartyId: f.counterpartyId };

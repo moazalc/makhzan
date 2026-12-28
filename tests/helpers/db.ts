@@ -118,10 +118,10 @@ export async function resetDb(): Promise<void> {
  * `rateOn`'s latest-at-or-before rule.
  */
 export async function seedExchangeRates(): Promise<void> {
-  await prisma.exchangeRate.createMany({
+  await prisma.currencyRate.createMany({
     data: [
-      { currency: "USD", effectiveFrom: new Date("1970-01-01T00:00:00.000Z"), rateToBase: "5" },
-      { currency: "AED", effectiveFrom: new Date("1970-01-01T00:00:00.000Z"), rateToBase: "1.36" },
+      { currency: "LYD", effectiveFrom: new Date("1970-01-01T00:00:00.000Z"), rateToMain: "0.2" },
+      { currency: "AED", effectiveFrom: new Date("1970-01-01T00:00:00.000Z"), rateToMain: "0.272" },
     ],
     skipDuplicates: true,
   });

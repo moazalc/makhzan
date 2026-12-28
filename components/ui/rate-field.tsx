@@ -99,7 +99,7 @@ export function RateField({
 
   const setShown = (next: string) => {
     setText(next);
-    const canonical = flipped ? invert(next) : next;
+    const canonical = flipped ? invert(next, 15) : next;
     emitted.current = canonical;
     onValueChange(canonical);
   };
@@ -260,12 +260,12 @@ function fill(template: string, values: Record<string, React.ReactNode>): React.
 }
 
 /**
- * 1/x as a display string. Ten significant digits, then trimmed by Number —
- * enough to round-trip a sane rate, short enough not to render float noise
- * (0.1111111111 rather than 0.11111111111111112).
+ * 1/x as a string. Ten significant digits, then trimmed by Number: short enough
+ * not to show float noise (7.3, not 7.2999999999927). What the form submits keeps
+ * fifteen, so a rate typed as 7.5 is stored as exactly that.
  */
-function invert(value: string): string {
+function invert(value: string, digits = 10): string {
   const n = Number(value);
   if (!value.trim() || !Number.isFinite(n) || n <= 0) return "";
-  return String(Number((1 / n).toPrecision(10)));
+  return String(Number((1 / n).toPrecision(digits)));
 }

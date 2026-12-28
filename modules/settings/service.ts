@@ -16,7 +16,7 @@ import {
 } from "@/lib/sequences";
 import { diff } from "@/lib/audit";
 import { decimalToString } from "@/lib/format";
-import { DEFAULT_CURRENCY } from "@/lib/currencies";
+import { DEFAULT_CURRENCY, MEASURE_CURRENCY } from "@/lib/currencies";
 import type { Currency, SequenceReset, StatementLayout } from "@/lib/generated/prisma/client";
 import type { SequenceInput, SettingsInput } from "./schema";
 
@@ -35,7 +35,7 @@ export type AppSettingsView = {
    * every frozen `*Base` value in history was computed against it, so changing
    * it is a re-costing exercise, not a preference. Set by the seed.
    */
-  baseCurrency: Currency;
+  mainCurrency: Currency;
   /** What the company takes beside its main currency. Empty hides every currency box. */
   otherCurrencies: Currency[];
   fiscalYearStartMonth: number;
@@ -78,7 +78,7 @@ export type AppSettingsView = {
  * change behaviour — because settings weren't seeded.
  */
 export const DEFAULT_SETTINGS: AppSettingsView = {
-  baseCurrency: DEFAULT_CURRENCY,
+  mainCurrency: MEASURE_CURRENCY,
   otherCurrencies: [DEFAULT_CURRENCY],
   fiscalYearStartMonth: 1,
   timezone: "Africa/Tripoli",
@@ -129,7 +129,7 @@ export const getSettings = cache(async (): Promise<AppSettingsView> => {
   const row = await prisma.appSettings.findUnique({ where: { id: APP_ID } });
   if (!row) return DEFAULT_SETTINGS;
   return {
-    baseCurrency: row.baseCurrency,
+    mainCurrency: MEASURE_CURRENCY,
     otherCurrencies: row.otherCurrencies,
     fiscalYearStartMonth: row.fiscalYearStartMonth,
     timezone: row.timezone,

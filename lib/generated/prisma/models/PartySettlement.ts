@@ -30,8 +30,6 @@ export type PartySettlementAvgAggregateOutputType = {
   fromAmount: runtime.Decimal | null
   toAmount: runtime.Decimal | null
   rate: runtime.Decimal | null
-  fxDifferenceBase: runtime.Decimal | null
-  usdRate: runtime.Decimal | null
   fxDifferenceMain: runtime.Decimal | null
 }
 
@@ -39,8 +37,6 @@ export type PartySettlementSumAggregateOutputType = {
   fromAmount: runtime.Decimal | null
   toAmount: runtime.Decimal | null
   rate: runtime.Decimal | null
-  fxDifferenceBase: runtime.Decimal | null
-  usdRate: runtime.Decimal | null
   fxDifferenceMain: runtime.Decimal | null
 }
 
@@ -56,8 +52,6 @@ export type PartySettlementMinAggregateOutputType = {
   toDirection: $Enums.CreditDirection | null
   toAmount: runtime.Decimal | null
   rate: runtime.Decimal | null
-  fxDifferenceBase: runtime.Decimal | null
-  usdRate: runtime.Decimal | null
   fxDifferenceMain: runtime.Decimal | null
   valueDate: Date | null
   note: string | null
@@ -77,8 +71,6 @@ export type PartySettlementMaxAggregateOutputType = {
   toDirection: $Enums.CreditDirection | null
   toAmount: runtime.Decimal | null
   rate: runtime.Decimal | null
-  fxDifferenceBase: runtime.Decimal | null
-  usdRate: runtime.Decimal | null
   fxDifferenceMain: runtime.Decimal | null
   valueDate: Date | null
   note: string | null
@@ -98,8 +90,6 @@ export type PartySettlementCountAggregateOutputType = {
   toDirection: number
   toAmount: number
   rate: number
-  fxDifferenceBase: number
-  usdRate: number
   fxDifferenceMain: number
   valueDate: number
   note: number
@@ -113,8 +103,6 @@ export type PartySettlementAvgAggregateInputType = {
   fromAmount?: true
   toAmount?: true
   rate?: true
-  fxDifferenceBase?: true
-  usdRate?: true
   fxDifferenceMain?: true
 }
 
@@ -122,8 +110,6 @@ export type PartySettlementSumAggregateInputType = {
   fromAmount?: true
   toAmount?: true
   rate?: true
-  fxDifferenceBase?: true
-  usdRate?: true
   fxDifferenceMain?: true
 }
 
@@ -139,8 +125,6 @@ export type PartySettlementMinAggregateInputType = {
   toDirection?: true
   toAmount?: true
   rate?: true
-  fxDifferenceBase?: true
-  usdRate?: true
   fxDifferenceMain?: true
   valueDate?: true
   note?: true
@@ -160,8 +144,6 @@ export type PartySettlementMaxAggregateInputType = {
   toDirection?: true
   toAmount?: true
   rate?: true
-  fxDifferenceBase?: true
-  usdRate?: true
   fxDifferenceMain?: true
   valueDate?: true
   note?: true
@@ -181,8 +163,6 @@ export type PartySettlementCountAggregateInputType = {
   toDirection?: true
   toAmount?: true
   rate?: true
-  fxDifferenceBase?: true
-  usdRate?: true
   fxDifferenceMain?: true
   valueDate?: true
   note?: true
@@ -289,8 +269,6 @@ export type PartySettlementGroupByOutputType = {
   toDirection: $Enums.CreditDirection
   toAmount: runtime.Decimal
   rate: runtime.Decimal
-  fxDifferenceBase: runtime.Decimal
-  usdRate: runtime.Decimal | null
   fxDifferenceMain: runtime.Decimal | null
   valueDate: Date
   note: string | null
@@ -333,8 +311,6 @@ export type PartySettlementWhereInput = {
   toDirection?: Prisma.EnumCreditDirectionFilter<"PartySettlement"> | $Enums.CreditDirection
   toAmount?: Prisma.DecimalFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: Prisma.DecimalFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: Prisma.DecimalFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: Prisma.DecimalNullableFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: Prisma.DecimalNullableFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Prisma.DateTimeFilter<"PartySettlement"> | Date | string
   note?: Prisma.StringNullableFilter<"PartySettlement"> | string | null
@@ -356,8 +332,6 @@ export type PartySettlementOrderByWithRelationInput = {
   toDirection?: Prisma.SortOrder
   toAmount?: Prisma.SortOrder
   rate?: Prisma.SortOrder
-  fxDifferenceBase?: Prisma.SortOrder
-  usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
   fxDifferenceMain?: Prisma.SortOrderInput | Prisma.SortOrder
   valueDate?: Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -382,8 +356,6 @@ export type PartySettlementWhereUniqueInput = Prisma.AtLeast<{
   toDirection?: Prisma.EnumCreditDirectionFilter<"PartySettlement"> | $Enums.CreditDirection
   toAmount?: Prisma.DecimalFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: Prisma.DecimalFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: Prisma.DecimalFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: Prisma.DecimalNullableFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: Prisma.DecimalNullableFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Prisma.DateTimeFilter<"PartySettlement"> | Date | string
   note?: Prisma.StringNullableFilter<"PartySettlement"> | string | null
@@ -405,8 +377,6 @@ export type PartySettlementOrderByWithAggregationInput = {
   toDirection?: Prisma.SortOrder
   toAmount?: Prisma.SortOrder
   rate?: Prisma.SortOrder
-  fxDifferenceBase?: Prisma.SortOrder
-  usdRate?: Prisma.SortOrderInput | Prisma.SortOrder
   fxDifferenceMain?: Prisma.SortOrderInput | Prisma.SortOrder
   valueDate?: Prisma.SortOrder
   note?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -434,8 +404,6 @@ export type PartySettlementScalarWhereWithAggregatesInput = {
   toDirection?: Prisma.EnumCreditDirectionWithAggregatesFilter<"PartySettlement"> | $Enums.CreditDirection
   toAmount?: Prisma.DecimalWithAggregatesFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: Prisma.DecimalWithAggregatesFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: Prisma.DecimalWithAggregatesFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: Prisma.DecimalNullableWithAggregatesFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: Prisma.DecimalNullableWithAggregatesFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Prisma.DateTimeWithAggregatesFilter<"PartySettlement"> | Date | string
   note?: Prisma.StringNullableWithAggregatesFilter<"PartySettlement"> | string | null
@@ -453,8 +421,6 @@ export type PartySettlementCreateInput = {
   toDirection: $Enums.CreditDirection
   toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Date | string
   note?: string | null
@@ -476,8 +442,6 @@ export type PartySettlementUncheckedCreateInput = {
   toDirection: $Enums.CreditDirection
   toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Date | string
   note?: string | null
@@ -495,8 +459,6 @@ export type PartySettlementUpdateInput = {
   toDirection?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -518,8 +480,6 @@ export type PartySettlementUncheckedUpdateInput = {
   toDirection?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -539,8 +499,6 @@ export type PartySettlementCreateManyInput = {
   toDirection: $Enums.CreditDirection
   toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Date | string
   note?: string | null
@@ -558,8 +516,6 @@ export type PartySettlementUpdateManyMutationInput = {
   toDirection?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -579,8 +535,6 @@ export type PartySettlementUncheckedUpdateManyInput = {
   toDirection?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -600,8 +554,6 @@ export type PartySettlementCountOrderByAggregateInput = {
   toDirection?: Prisma.SortOrder
   toAmount?: Prisma.SortOrder
   rate?: Prisma.SortOrder
-  fxDifferenceBase?: Prisma.SortOrder
-  usdRate?: Prisma.SortOrder
   fxDifferenceMain?: Prisma.SortOrder
   valueDate?: Prisma.SortOrder
   note?: Prisma.SortOrder
@@ -613,8 +565,6 @@ export type PartySettlementAvgOrderByAggregateInput = {
   fromAmount?: Prisma.SortOrder
   toAmount?: Prisma.SortOrder
   rate?: Prisma.SortOrder
-  fxDifferenceBase?: Prisma.SortOrder
-  usdRate?: Prisma.SortOrder
   fxDifferenceMain?: Prisma.SortOrder
 }
 
@@ -630,8 +580,6 @@ export type PartySettlementMaxOrderByAggregateInput = {
   toDirection?: Prisma.SortOrder
   toAmount?: Prisma.SortOrder
   rate?: Prisma.SortOrder
-  fxDifferenceBase?: Prisma.SortOrder
-  usdRate?: Prisma.SortOrder
   fxDifferenceMain?: Prisma.SortOrder
   valueDate?: Prisma.SortOrder
   note?: Prisma.SortOrder
@@ -651,8 +599,6 @@ export type PartySettlementMinOrderByAggregateInput = {
   toDirection?: Prisma.SortOrder
   toAmount?: Prisma.SortOrder
   rate?: Prisma.SortOrder
-  fxDifferenceBase?: Prisma.SortOrder
-  usdRate?: Prisma.SortOrder
   fxDifferenceMain?: Prisma.SortOrder
   valueDate?: Prisma.SortOrder
   note?: Prisma.SortOrder
@@ -664,8 +610,6 @@ export type PartySettlementSumOrderByAggregateInput = {
   fromAmount?: Prisma.SortOrder
   toAmount?: Prisma.SortOrder
   rate?: Prisma.SortOrder
-  fxDifferenceBase?: Prisma.SortOrder
-  usdRate?: Prisma.SortOrder
   fxDifferenceMain?: Prisma.SortOrder
 }
 
@@ -773,8 +717,6 @@ export type PartySettlementCreateWithoutFromPartyInput = {
   toDirection: $Enums.CreditDirection
   toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Date | string
   note?: string | null
@@ -794,8 +736,6 @@ export type PartySettlementUncheckedCreateWithoutFromPartyInput = {
   toDirection: $Enums.CreditDirection
   toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Date | string
   note?: string | null
@@ -823,8 +763,6 @@ export type PartySettlementCreateWithoutToPartyInput = {
   toDirection: $Enums.CreditDirection
   toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Date | string
   note?: string | null
@@ -844,8 +782,6 @@ export type PartySettlementUncheckedCreateWithoutToPartyInput = {
   toDirection: $Enums.CreditDirection
   toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Date | string
   note?: string | null
@@ -894,8 +830,6 @@ export type PartySettlementScalarWhereInput = {
   toDirection?: Prisma.EnumCreditDirectionFilter<"PartySettlement"> | $Enums.CreditDirection
   toAmount?: Prisma.DecimalFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: Prisma.DecimalFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: Prisma.DecimalFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: Prisma.DecimalNullableFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: Prisma.DecimalNullableFilter<"PartySettlement"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Prisma.DateTimeFilter<"PartySettlement"> | Date | string
   note?: Prisma.StringNullableFilter<"PartySettlement"> | string | null
@@ -930,8 +864,6 @@ export type PartySettlementCreateManyFromPartyInput = {
   toDirection: $Enums.CreditDirection
   toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Date | string
   note?: string | null
@@ -950,8 +882,6 @@ export type PartySettlementCreateManyToPartyInput = {
   toDirection: $Enums.CreditDirection
   toAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Date | string
   note?: string | null
@@ -969,8 +899,6 @@ export type PartySettlementUpdateWithoutFromPartyInput = {
   toDirection?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -990,8 +918,6 @@ export type PartySettlementUncheckedUpdateWithoutFromPartyInput = {
   toDirection?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1010,8 +936,6 @@ export type PartySettlementUncheckedUpdateManyWithoutFromPartyInput = {
   toDirection?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1029,8 +953,6 @@ export type PartySettlementUpdateWithoutToPartyInput = {
   toDirection?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1050,8 +972,6 @@ export type PartySettlementUncheckedUpdateWithoutToPartyInput = {
   toDirection?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1070,8 +990,6 @@ export type PartySettlementUncheckedUpdateManyWithoutToPartyInput = {
   toDirection?: Prisma.EnumCreditDirectionFieldUpdateOperationsInput | $Enums.CreditDirection
   toAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   rate?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  fxDifferenceBase?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  usdRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   fxDifferenceMain?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   valueDate?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   note?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1093,8 +1011,6 @@ export type PartySettlementSelect<ExtArgs extends runtime.Types.Extensions.Inter
   toDirection?: boolean
   toAmount?: boolean
   rate?: boolean
-  fxDifferenceBase?: boolean
-  usdRate?: boolean
   fxDifferenceMain?: boolean
   valueDate?: boolean
   note?: boolean
@@ -1116,8 +1032,6 @@ export type PartySettlementSelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   toDirection?: boolean
   toAmount?: boolean
   rate?: boolean
-  fxDifferenceBase?: boolean
-  usdRate?: boolean
   fxDifferenceMain?: boolean
   valueDate?: boolean
   note?: boolean
@@ -1139,8 +1053,6 @@ export type PartySettlementSelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   toDirection?: boolean
   toAmount?: boolean
   rate?: boolean
-  fxDifferenceBase?: boolean
-  usdRate?: boolean
   fxDifferenceMain?: boolean
   valueDate?: boolean
   note?: boolean
@@ -1162,8 +1074,6 @@ export type PartySettlementSelectScalar = {
   toDirection?: boolean
   toAmount?: boolean
   rate?: boolean
-  fxDifferenceBase?: boolean
-  usdRate?: boolean
   fxDifferenceMain?: boolean
   valueDate?: boolean
   note?: boolean
@@ -1171,7 +1081,7 @@ export type PartySettlementSelectScalar = {
   createdAt?: boolean
 }
 
-export type PartySettlementOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "fromPartyId" | "fromCurrency" | "fromDirection" | "fromAmount" | "toPartyId" | "toCurrency" | "toDirection" | "toAmount" | "rate" | "fxDifferenceBase" | "usdRate" | "fxDifferenceMain" | "valueDate" | "note" | "userId" | "createdAt", ExtArgs["result"]["partySettlement"]>
+export type PartySettlementOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ref" | "fromPartyId" | "fromCurrency" | "fromDirection" | "fromAmount" | "toPartyId" | "toCurrency" | "toDirection" | "toAmount" | "rate" | "fxDifferenceMain" | "valueDate" | "note" | "userId" | "createdAt", ExtArgs["result"]["partySettlement"]>
 export type PartySettlementInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   fromParty?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
   toParty?: boolean | Prisma.ThirdPartyDefaultArgs<ExtArgs>
@@ -1203,8 +1113,6 @@ export type $PartySettlementPayload<ExtArgs extends runtime.Types.Extensions.Int
     toDirection: $Enums.CreditDirection
     toAmount: runtime.Decimal
     rate: runtime.Decimal
-    fxDifferenceBase: runtime.Decimal
-    usdRate: runtime.Decimal | null
     fxDifferenceMain: runtime.Decimal | null
     valueDate: Date
     note: string | null
@@ -1646,8 +1554,6 @@ export interface PartySettlementFieldRefs {
   readonly toDirection: Prisma.FieldRef<"PartySettlement", 'CreditDirection'>
   readonly toAmount: Prisma.FieldRef<"PartySettlement", 'Decimal'>
   readonly rate: Prisma.FieldRef<"PartySettlement", 'Decimal'>
-  readonly fxDifferenceBase: Prisma.FieldRef<"PartySettlement", 'Decimal'>
-  readonly usdRate: Prisma.FieldRef<"PartySettlement", 'Decimal'>
   readonly fxDifferenceMain: Prisma.FieldRef<"PartySettlement", 'Decimal'>
   readonly valueDate: Prisma.FieldRef<"PartySettlement", 'DateTime'>
   readonly note: Prisma.FieldRef<"PartySettlement", 'String'>

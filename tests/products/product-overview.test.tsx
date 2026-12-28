@@ -152,10 +152,8 @@ describe("product pulse and last purchase", () => {
           status: opts.status,
           customerId: opts.customerId,
           currency: "LYD",
-          exchangeRate: dec(1),
+          rateToMain: dec("0.2"),
           total: dec(opts.lineSubtotal),
-          totalBase: dec(opts.lineSubtotal),
-          subtotalBase: dec(opts.lineSubtotal),
           date: opts.date,
           lines: {
             create: {

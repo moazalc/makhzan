@@ -51,13 +51,9 @@ export const orderInputSchema = z.object({
   ref: text.optional(), // empty → auto "SO0001"
   customerId: z.string().min(1, { message: "REQUIRED" }),
   currency,
-  // The rate INTO base currency, frozen on the document. Optional: absent means
-  // "use the rate on file for the document's date", which is what the form
-  // prefills anyway. Present means the deal was struck at a negotiated rate,
-  // which is the normal case for an import business.
-  exchangeRate: text.optional(),
-  // The same rate said the way the screens say it: "1 main = N of the document's
-  // currency". Wins over `exchangeRate`; ignored on a main-currency document.
+  // "1 main = N of the document's currency", frozen on the document. Absent means
+  // the rate on file for its date; present means the deal was struck at another
+  // one, which is normal for an import business. Ignored on a main-currency document.
   perMain: text.optional(),
   date: text.optional(),
   note: text.optional(),

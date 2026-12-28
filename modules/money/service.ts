@@ -3,13 +3,12 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import type {
   Currency,
   InvoiceDirection,
-  RateType,
 } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { command, type CommandCtx } from "@/lib/command";
-import { getCurrencies, getBaseCurrency, getMainCurrency, toBase } from "@/lib/fx";
-import { MEASURE_CURRENCY, plusMain, toMain } from "@/lib/measure";
+import { getCurrencies, getMainCurrency } from "@/lib/fx";
+import { invertRate, mainValue, plusMain, sameRate } from "@/lib/measure";
 import { decimalToString } from "@/lib/format";
 import { getSettings } from "@/modules/settings/service";
 import { businessIsoDay } from "@/lib/reports/period";
@@ -32,14 +31,14 @@ import type { ExchangeRateCorrectionInput, ExchangeRateInput } from "./schema";
 //     number, so the correction fixes the drafts and lists what was already
 //     posted, to be undone and entered again by hand.
 //
-// The base currency never gets a row — its rate is 1 by definition, and a row
+// The main currency never gets a row — its rate is 1 by definition, and a row
 // saying otherwise would be a contradiction the FX layer would have to resolve.
 // ---------------------------------------------------------------------------
 
 export class MoneyError extends Error {
   constructor(
     public readonly code:
-      | "BASE_CURRENCY" // tried to record a rate for the base currency itself
+      | "BASE_CURRENCY" // tried to record a rate for the main currency itself
       | "NOT_FOUND" // the rate being corrected does not exist
       | "ALREADY_CORRECTED" // that rate was corrected already: correct the correction
       | "SAME_RATE", // the correction is the number it corrects
@@ -53,9 +52,9 @@ export class MoneyError extends Error {
 export type ExchangeRateRow = {
   id: string;
   currency: Currency;
-  type: RateType;
   effectiveFrom: Date;
-  rateToBase: string;
+  /** What one unit is worth in the main currency; screens quote it either way round. */
+  rateToMain: string;
   note: string | null;
   userId: string | null;
   userName: string | null;
@@ -81,30 +80,28 @@ function parseDay(value: string): Date {
 const SELECT = {
   id: true,
   currency: true,
-  type: true,
   effectiveFrom: true,
-  rateToBase: true,
+  rateToMain: true,
   note: true,
   createdAt: true,
   user: { select: { id: true, name: true, imagePath: true } },
-  corrects: { select: { rateToBase: true } },
-  correctedBy: { select: { rateToBase: true } },
+  corrects: { select: { rateToMain: true } },
+  correctedBy: { select: { rateToMain: true } },
 } as const;
 
-function toRow(row: Prisma.ExchangeRateGetPayload<{ select: typeof SELECT }>): ExchangeRateRow {
+function toRow(row: Prisma.CurrencyRateGetPayload<{ select: typeof SELECT }>): ExchangeRateRow {
   return {
     id: row.id,
     currency: row.currency,
-    type: row.type,
     effectiveFrom: row.effectiveFrom,
-    rateToBase: decimalToString(row.rateToBase),
+    rateToMain: decimalToString(row.rateToMain),
     note: row.note,
     userId: row.user?.id ?? null,
     userName: row.user?.name ?? null,
     userImagePath: row.user?.imagePath ?? null,
     createdAt: row.createdAt,
-    corrects: row.corrects ? decimalToString(row.corrects.rateToBase) : null,
-    correctedTo: row.correctedBy ? decimalToString(row.correctedBy.rateToBase) : null,
+    corrects: row.corrects ? decimalToString(row.corrects.rateToMain) : null,
+    correctedTo: row.correctedBy ? decimalToString(row.correctedBy.rateToMain) : null,
   };
 }
 
@@ -114,7 +111,7 @@ function toRow(row: Prisma.ExchangeRateGetPayload<{ select: typeof SELECT }>): E
  */
 export async function listExchangeRates(limit = 200): Promise<ExchangeRateRow[]> {
   await enforce("settings:read");
-  const rows = await prisma.exchangeRate.findMany({
+  const rows = await prisma.currencyRate.findMany({
     orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
     take: limit,
     select: SELECT,
@@ -123,23 +120,21 @@ export async function listExchangeRates(limit = 200): Promise<ExchangeRateRow[]>
 }
 
 /**
- * The current rate for every non-base currency — including the ones that have
+ * The current rate for every other currency — including the ones that have
  * none, as an explicit null. A missing rate is the interesting case: it is what
  * makes a purchase order in that currency fail, so the page has to show the gap
  * rather than omit the row.
  */
 export async function getLatestRates(): Promise<LatestRate[]> {
   await enforce("settings:read");
-  const base = await getBaseCurrency();
-  const foreign = (await getCurrencies()).filter((code) => code !== base);
+  const main = await getMainCurrency();
+  const foreign = (await getCurrencies()).filter((code) => code !== main);
 
   const rows = await Promise.all(
     foreign.map(async (currency) => {
-      const row = await prisma.exchangeRate.findFirst({
+      const row = await prisma.currencyRate.findFirst({
         where: {
           currency,
-          // Old bank rates stay in the history and are never "the" rate.
-          type: "CASH",
           effectiveFrom: { lte: new Date() },
           correctedBy: { is: null },
         },
@@ -152,9 +147,15 @@ export async function getLatestRates(): Promise<LatestRate[]> {
   return rows;
 }
 
+/** The rate as typed, "1 main = 7.3 of it" or "1 of it = 7.3 main", into the main currency. */
+function typedRate({ rate, per }: Pick<ExchangeRateInput, "rate" | "per">): Prisma.Decimal {
+  const typed = new Prisma.Decimal(rate);
+  return per === "main" ? invertRate(typed) : typed;
+}
+
 async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
-  const base = await getBaseCurrency();
-  if (input.currency === base) throw new MoneyError("BASE_CURRENCY");
+  const main = await getMainCurrency();
+  if (input.currency === main) throw new MoneyError("BASE_CURRENCY");
   // Today (or no day) takes effect NOW. A missed earlier day is entered from
   // that day's start, so it covers the whole day it was missing for.
   const now = new Date();
@@ -164,11 +165,11 @@ async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
       ? now
       : parseDay(input.effectiveFrom);
 
-  const row = await ctx.tx.exchangeRate.create({
+  const row = await ctx.tx.currencyRate.create({
     data: {
       currency: input.currency,
       effectiveFrom,
-      rateToBase: new Prisma.Decimal(input.rateToBase),
+      rateToMain: typedRate(input),
       note: input.note ?? null,
       userId: ctx.user.id,
     },
@@ -180,7 +181,7 @@ async function writeRate(ctx: CommandCtx, input: ExchangeRateInput) {
     after: {
       currency: row.currency,
       effectiveFrom: row.effectiveFrom.toISOString(),
-      rateToBase: decimalToString(row.rateToBase),
+      rateToMain: decimalToString(row.rateToMain),
     },
   });
   return row;
@@ -230,14 +231,13 @@ type Db = Prisma.TransactionClient | typeof prisma;
 
 /** The rate row, or NOT_FOUND. */
 async function rateOrThrow(db: Db, id: string) {
-  const row = await db.exchangeRate.findUnique({
+  const row = await db.currencyRate.findUnique({
     where: { id },
     select: {
       id: true,
       currency: true,
-      type: true,
       effectiveFrom: true,
-      rateToBase: true,
+      rateToMain: true,
       createdAt: true,
       correctedBy: { select: { id: true } },
     },
@@ -249,12 +249,15 @@ async function rateOrThrow(db: Db, id: string) {
 /** Everything that used `rate`: the drafts a correction moves, and what is posted. */
 async function usageOf(db: Db, rate: Awaited<ReturnType<typeof rateOrThrow>>) {
   const main = await getMainCurrency();
-  const linked = { OR: [{ rateId: rate.id }, { usdRateId: rate.id }] };
+  const linked = { rateId: rate.id };
+  // A rate typed the other way round carries ten digits, so "exactly" is within that.
+  const slack = rate.rateToMain.times("0.000000001");
   const [orders, invoices, posted, cash] = await Promise.all([
     db.order.findMany({
       where: {
         receipts: { none: {} },
-        AND: [linked, { OR: [{ invoice: { is: null } }, { invoice: { status: "DRAFT" } }] }],
+        ...linked,
+        OR: [{ invoice: { is: null } }, { invoice: { status: "DRAFT" } }],
       },
       select: {
         id: true,
@@ -262,8 +265,6 @@ async function usageOf(db: Db, rate: Awaited<ReturnType<typeof rateOrThrow>>) {
         direction: true,
         currency: true,
         date: true,
-        rateId: true,
-        usdRateId: true,
         customer: { select: { name: true } },
       },
     }),
@@ -273,14 +274,8 @@ async function usageOf(db: Db, rate: Awaited<ReturnType<typeof rateOrThrow>>) {
         ...INVOICE_ROW,
         subtotal: true,
         taxTotal: true,
-        rateId: true,
-        usdRateId: true,
-        usdRate: true,
-        subtotalBase: true,
-        taxTotalBase: true,
-        refundedAmountBase: true,
-        lateDiscountBase: true,
-        totalMain: true,
+        refundedAmount: true,
+        lateDiscount: true,
       },
     }),
     db.invoice.findMany({
@@ -292,13 +287,10 @@ async function usageOf(db: Db, rate: Awaited<ReturnType<typeof rateOrThrow>>) {
     db.accountTransaction.findMany({
       where: {
         createdAt: { gte: rate.createdAt },
-        account: { currency: { not: main } },
+        account: { currency: rate.currency },
+        rateToMain: { gte: rate.rateToMain.minus(slack), lte: rate.rateToMain.plus(slack) },
         reversalOf: { is: null },
         reversedBy: { is: null },
-        OR: [
-          { account: { currency: rate.currency }, exchangeRate: rate.rateToBase },
-          ...(rate.currency === MEASURE_CURRENCY ? [{ usdRate: rate.rateToBase }] : []),
-        ],
       },
       select: {
         id: true,
@@ -369,22 +361,19 @@ export async function getRateUsage(id: string): Promise<RateUsageRow[]> {
   return rows.sort((a, b) => a.date.getTime() - b.date.getTime());
 }
 
-/** A draft invoice's USD figures at `usdRate`, the way the invoice service writes them. */
-function measureInvoice(i: {
-  subtotalBase: Prisma.Decimal;
-  taxTotalBase: Prisma.Decimal;
-  refundedAmountBase: Prisma.Decimal;
-  lateDiscountBase: Prisma.Decimal;
-  usdRate: Prisma.Decimal | null;
-}) {
-  const subtotalMain = toMain(i.subtotalBase, i.usdRate);
-  const taxTotalMain = toMain(i.taxTotalBase, i.usdRate);
+/** A draft invoice's main-currency figures at `rate`, the way the invoice service writes them. */
+function measureInvoice(
+  i: Record<"subtotal" | "taxTotal" | "refundedAmount" | "lateDiscount", Prisma.Decimal>,
+  rate: Prisma.Decimal,
+) {
+  const subtotalMain = mainValue(i.subtotal, rate);
+  const taxTotalMain = mainValue(i.taxTotal, rate);
   return {
     subtotalMain,
     taxTotalMain,
     totalMain: plusMain(subtotalMain, taxTotalMain),
-    refundedAmountMain: toMain(i.refundedAmountBase, i.usdRate),
-    lateDiscountMain: toMain(i.lateDiscountBase, i.usdRate),
+    refundedAmountMain: mainValue(i.refundedAmount, rate),
+    lateDiscountMain: mainValue(i.lateDiscount, rate),
   };
 }
 
@@ -396,17 +385,16 @@ const correctExchangeRateCmd = command({
   async handler(ctx, input: ExchangeRateCorrectionInput): Promise<CorrectionResult> {
     const wrong = await rateOrThrow(ctx.tx, input.id);
     if (wrong.correctedBy) throw new MoneyError("ALREADY_CORRECTED");
-    const rate = new Prisma.Decimal(input.rateToBase);
-    if (rate.equals(wrong.rateToBase)) throw new MoneyError("SAME_RATE");
+    const rate = typedRate(input);
+    if (sameRate(rate, wrong.rateToMain)) throw new MoneyError("SAME_RATE");
 
     // Same moment as the row it replaces, so it covers exactly the time the
     // wrong number did — lookups skip the corrected row from now on.
-    const row = await ctx.tx.exchangeRate.create({
+    const row = await ctx.tx.currencyRate.create({
       data: {
         currency: wrong.currency,
-        type: wrong.type,
         effectiveFrom: wrong.effectiveFrom,
-        rateToBase: rate,
+        rateToMain: rate,
         note: input.note,
         userId: ctx.user.id,
         correctsId: wrong.id,
@@ -417,32 +405,14 @@ const correctExchangeRateCmd = command({
     for (const o of orders) {
       await ctx.tx.order.update({
         where: { id: o.id },
-        data: {
-          ...(o.rateId === wrong.id && { exchangeRate: rate, rateId: row.id }),
-          ...(o.usdRateId === wrong.id && { usdRate: rate, usdRateId: row.id }),
-        },
+        data: { rateToMain: rate, rateId: row.id },
       });
     }
     for (const i of invoices) {
-      // A draft's base figures were frozen at the wrong rate too. Same
-      // arithmetic as the invoice service's `baseTotals`.
-      const docRate = i.rateId === wrong.id;
-      const subtotalBase = docRate ? toBase(i.subtotal, rate) : i.subtotalBase;
-      const taxTotalBase = docRate ? toBase(i.taxTotal, rate) : i.taxTotalBase;
-      const usdRate = i.usdRateId === wrong.id ? rate : i.usdRate;
+      // A draft's worth was frozen at the wrong rate too.
       await ctx.tx.invoice.update({
         where: { id: i.id },
-        data: {
-          ...(docRate && {
-            exchangeRate: rate,
-            rateId: row.id,
-            subtotalBase,
-            taxTotalBase,
-            totalBase: subtotalBase.plus(taxTotalBase),
-          }),
-          ...(i.usdRateId === wrong.id && { usdRate: rate, usdRateId: row.id }),
-          ...(i.totalMain !== null && measureInvoice({ ...i, subtotalBase, taxTotalBase, usdRate })),
-        },
+        data: { rateToMain: rate, rateId: row.id, ...measureInvoice(i, rate) },
       });
     }
     const updated = orders.length + invoices.length;
@@ -451,9 +421,9 @@ const correctExchangeRateCmd = command({
     ctx.audit({
       entityId: row.id,
       entityRef: `${row.currency} ${row.effectiveFrom.toISOString()}`,
-      before: { rateToBase: decimalToString(wrong.rateToBase) },
+      before: { rateToMain: decimalToString(wrong.rateToMain) },
       after: {
-        rateToBase: decimalToString(row.rateToBase),
+        rateToMain: decimalToString(row.rateToMain),
         reason: input.note,
         documentsUpdated: updated,
         documentsLocked: locked,

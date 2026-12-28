@@ -17,10 +17,8 @@ export type PaymentFacts = {
   accountCurrency: Currency;
   /** AccountTransaction.amountDelta (signed) */
   cashAmount: Prisma.Decimal;
-  /** AccountTransaction.exchangeRate */
-  cashExchangeRate: Prisma.Decimal;
-  /** AccountTransaction.usdRate */
-  cashUsdRate: Prisma.Decimal | null;
+  /** AccountTransaction.rateToMain */
+  cashRateToMain: Prisma.Decimal | null;
   allocations: {
     /** PaymentAllocation.amount, invoice currency */
     amount: Prisma.Decimal;
@@ -32,10 +30,8 @@ export type PaymentFacts = {
     bankRateDiffMain: Prisma.Decimal | null;
     /** Invoice.currency */
     invoiceCurrency: Currency;
-    /** Invoice.exchangeRate */
-    invoiceExchangeRate: Prisma.Decimal;
-    /** Invoice.usdRate */
-    invoiceUsdRate: Prisma.Decimal | null;
+    /** Invoice.rateToMain */
+    invoiceRateToMain: Prisma.Decimal | null;
   }[];
 };
 
@@ -62,7 +58,7 @@ export function invoicePayment(f: PaymentFacts): RuleEntry {
     const held = {
       amount: a.amount,
       currency: a.invoiceCurrency,
-      rate: currencyPerMain(a.invoiceCurrency, a.invoiceExchangeRate, a.invoiceUsdRate),
+      rate: currencyPerMain(a.invoiceCurrency, a.invoiceRateToMain),
     };
     lines.push(
       ...(sale ? credit(party, partyMain, held, tags) : debit(party, partyMain, held, tags)),
@@ -76,7 +72,7 @@ export function invoicePayment(f: PaymentFacts): RuleEntry {
   const cashHeld = {
     amount: f.cashAmount.abs(),
     currency: f.accountCurrency,
-    rate: currencyPerMain(f.accountCurrency, f.cashExchangeRate, f.cashUsdRate),
+    rate: currencyPerMain(f.accountCurrency, f.cashRateToMain),
   };
   const cashTags = { bankAccountId: f.bankAccountId };
   const cashLines = sale

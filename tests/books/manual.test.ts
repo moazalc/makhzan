@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asUser } from "../helpers/auth";
@@ -147,8 +148,8 @@ describe("postManualEntry", () => {
 
   it("fills a missing LYD rate from the cash rate of the entry date", async () => {
     const { expense, capital } = await accounts();
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", type: "CASH", effectiveFrom: new Date("2026-11-01T00:00:00.000Z"), rateToBase: "6.4" },
+    await prisma.currencyRate.create({
+      data: { currency: "LYD", effectiveFrom: new Date("2026-11-01T00:00:00.000Z"), rateToMain: perMain("6.4") },
     });
     const lines: ManualLine[] = [
       { accountId: expense, side: "DEBIT", amount: "640", currency: "LYD", rate: "" },
@@ -159,7 +160,7 @@ describe("postManualEntry", () => {
     expect(line.rate.toString()).toBe("6.4");
     expect(await perMainRate("LYD", new Date("2026-11-15"))).not.toBeNull();
 
-    await prisma.exchangeRate.deleteMany({ where: { currency: "USD" } });
+    await prisma.currencyRate.deleteMany({ where: { currency: "LYD" } });
     expect(await codeOf(postManualEntry({ reason: "x", date: "2026-11-15", lines }))).toBe("NO_RATE");
     expect(await perMainRate("LYD", new Date("2026-11-15"))).toBeNull();
     expect((await perMainRate("USD", new Date()))?.toString()).toBe("1");

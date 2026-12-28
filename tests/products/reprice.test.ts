@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
@@ -82,8 +83,8 @@ describe("repricing", () => {
   beforeEach(async () => {
     await resetDb();
     await asSuperAdmin();
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", effectiveFrom: on("2020-01-01"), rateToBase: dec("9") },
+    await prisma.currencyRate.create({
+      data: { currency: "LYD", effectiveFrom: on("2020-01-01"), rateToMain: perMain("9") },
     });
   });
 

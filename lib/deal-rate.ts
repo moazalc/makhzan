@@ -1,6 +1,7 @@
 import "server-only";
 import type { Currency, Prisma } from "@/lib/generated/prisma/client";
-import { FxError, getMainCurrency, rateOn, resolveRate, usdRateFor } from "@/lib/fx";
+import { FxError, getMainCurrency, rateRowOn, resolveRate } from "@/lib/fx";
+import { RATE_PLACES, invertRate } from "@/lib/measure";
 
 // ---------------------------------------------------------------------------
 // One rate per payment (R3 of the main currency design).
@@ -17,13 +18,12 @@ import { FxError, getMainCurrency, rateOn, resolveRate, usdRateFor } from "@/lib
 // ---------------------------------------------------------------------------
 
 type Tx = Prisma.TransactionClient;
-type Rates = { exchangeRate: Prisma.Decimal; usdRate: Prisma.Decimal };
 
 export type DealRates = {
-  /** What the record's own currency was worth. */
-  record: Rates;
-  /** What the account's currency was worth. */
-  cash: Rates;
+  /** What one of the record's own currency was worth in the main one. */
+  record: Prisma.Decimal;
+  /** What one of the account's currency was worth in the main one. */
+  cash: Prisma.Decimal;
   /** 1 record currency = N account currency; 1 when they are the same. */
   toAccount: Prisma.Decimal;
   crosses: boolean;
@@ -37,36 +37,27 @@ export async function dealRates(
 ): Promise<DealRates> {
   const { currency, accountCurrency, date } = deal;
   const main = await getMainCurrency();
-  const crosses = currency !== accountCurrency;
-
-  const onFile = async (c: Currency): Promise<Rates> => {
-    const exchangeRate = await rateOn(c, date, tx);
-    const usdRate = await usdRateFor(c, exchangeRate, date, tx);
-    // Nothing typed and nothing on file: money of unknown worth is never booked.
-    if (usdRate === null) throw new FxError("RATE_REQUIRED", c);
-    return { exchangeRate, usdRate };
-  };
-  /** The main currency's side of a typed rate: 1 main = `perMain` of `c`. */
-  const typed = async (c: Currency, perMain: Prisma.Decimal): Promise<Rates> => {
-    const exchangeRate = await rateOn(c, date, tx);
-    return { exchangeRate, usdRate: perMain.times(exchangeRate).toDecimalPlaces(6) };
+  // Nothing typed and nothing on file: money of unknown worth is never booked.
+  const onFile = async (c: Currency) => {
+    const row = await rateRowOn(c, date, tx);
+    if (!row) throw new FxError("RATE_REQUIRED", c);
+    return row.rate;
   };
 
-  if (!crosses) {
-    const rates =
+  if (currency === accountCurrency) {
+    const rate =
       currency === main || !deal.rate
         ? await onFile(currency)
-        : await typed(currency, resolveRate(currency, main, deal.rate).pow(-1));
-    const one = resolveRate(currency, currency);
-    return { record: rates, cash: rates, toAccount: one, crosses, inAccount: (a) => a };
+        : resolveRate(currency, main, deal.rate).toDecimalPlaces(RATE_PLACES);
+    return { record: rate, cash: rate, toAccount: resolveRate(currency, currency), crosses: false, inAccount: (a) => a };
   }
 
   const toAccount = resolveRate(currency, accountCurrency, deal.rate);
   return {
-    record: accountCurrency === main ? await typed(currency, toAccount.pow(-1)) : await onFile(currency),
-    cash: currency === main ? await typed(accountCurrency, toAccount) : await onFile(accountCurrency),
+    record: accountCurrency === main ? toAccount.toDecimalPlaces(RATE_PLACES) : await onFile(currency),
+    cash: currency === main ? invertRate(toAccount) : await onFile(accountCurrency),
     toAccount,
-    crosses,
+    crosses: true,
     inAccount: (a) => a.times(toAccount).toDecimalPlaces(2),
   };
 }

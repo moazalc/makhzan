@@ -276,11 +276,9 @@ export async function createOrder(input: OrderInput) {
   await enforce("invoices:create");
   const user = await getCurrentUser();
   const date = input.date ? new Date(input.date) : new Date();
-  const { exchangeRate, ...rateLinks } = await documentRates(
+  const frozen = await documentRates(
     input.currency as Currency,
     date,
-    input.exchangeRate,
-    null,
     input.perMain,
   );
   return prisma.$transaction(async (tx) => {
@@ -292,8 +290,7 @@ export async function createOrder(input: OrderInput) {
         status: "DRAFT",
         customerId: input.customerId,
         currency: input.currency as Currency,
-        exchangeRate,
-        ...rateLinks,
+        ...frozen,
         discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -324,14 +321,13 @@ async function replaceOrder(id: string, input: OrderInput, direction: "SALE" | "
   const date = input.date ? new Date(input.date) : new Date();
   const previous = await prisma.order.findUnique({
     where: { id },
-    select: { exchangeRate: true, rateId: true, usdRate: true, usdRateId: true },
+    select: { rateToMain: true, rateId: true },
   });
-  const { exchangeRate, ...rateLinks } = await documentRates(
+  const frozen = await documentRates(
     input.currency as Currency,
     date,
-    input.exchangeRate,
-    previous,
     input.perMain,
+    previous,
   );
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
@@ -357,8 +353,7 @@ async function replaceOrder(id: string, input: OrderInput, direction: "SALE" | "
         // Re-frozen on every draft edit: changing the currency (or the date)
         // must change the rate with it, or the draft would carry a rate for a
         // currency it is no longer denominated in.
-        exchangeRate,
-        ...rateLinks,
+        ...frozen,
         discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,

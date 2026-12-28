@@ -42,7 +42,7 @@ async function stock(productId: string, warehouseId: string, quantity: number) {
     warehouseId,
     type: "ADJUSTMENT",
     qtyDelta: dec(quantity),
-    unitCost: dec(10),
+    unitCostMain: dec(2),
     sourceType: "ADJUSTMENT",
     sourceId: null,
     userId: null,
@@ -313,9 +313,9 @@ describe("counter sale", () => {
       expect(invoice.currency).toBe("USD");
       expect(invoice.total.equals(dec(40))).toBe(true);
       expect(invoice.paidAmount.equals(dec(40))).toBe(true);
-      // The rate the document was struck at, frozen onto it.
-      expect(invoice.exchangeRate.equals(dec(5))).toBe(true);
-      expect(invoice.totalBase.equals(dec(200))).toBe(true);
+      // A dollar sale is worth itself.
+      expect(invoice.rateToMain!.equals(dec(1))).toBe(true);
+      expect(invoice.totalMain!.equals(dec(40))).toBe(true);
 
       // The drawer took dinars — $40 at 5.
       const account = await prisma.bankAccount.findUniqueOrThrow({

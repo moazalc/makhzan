@@ -58,24 +58,16 @@ model Order {
 
   currency Currency // fixed per order, defaulted from (not locked to) the customer
 
-  // The rate agreed when the order was raised, frozen here. Receipts read it —
-  // goods arriving six weeks later at a different rate did not change what was
-  // committed to (see receivePurchaseOrder). 1 when `currency` is the base.
-  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
+  // What one unit of `currency` was worth in the main currency when the order was
+  // raised (1 in the main currency), FROZEN. Receipts read it: goods arriving
+  // six weeks later did not change what was committed to.
+  rateToMain Decimal? @db.Decimal(30, 15)
 
   // Which rate entry the rate above came from, when it came from the table (a
   // hand-typed rate links to nothing). How a corrected rate finds the documents
   // that froze the wrong number.
   rateId String?
-  rate   ExchangeRate? @relation("OrderRate", fields: [rateId], references: [id], onDelete: SetNull)
-
-  // What one US dollar was worth in base at this document's moment, on EVERY
-  // document — LYD ones included. A measurement only: nothing owed depends on
-  // it, so it is what turns this document's base figures into dollars. Null
-  // when no USD rate existed yet. Equals `exchangeRate` on a USD document.
-  usdRate    Decimal?      @db.Decimal(18, 6)
-  usdRateId  String?
-  usdRateRow ExchangeRate? @relation("OrderUsdRate", fields: [usdRateId], references: [id], onDelete: SetNull)
+  rate   CurrencyRate? @relation("OrderRate", fields: [rateId], references: [id], onDelete: SetNull)
 
   // A discount on the WHOLE document, on top of whatever each line already
   // discounts. Not a footer subtraction: it is folded into every line's net (see
@@ -102,11 +94,16 @@ model Order {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  exchangeRate Decimal? @ignore @db.Decimal(18, 6)
+  usdRate      Decimal? @ignore @db.Decimal(18, 6)
+  usdRateId    String?  @ignore
+
   @@index([customerId])
   @@index([status])
   @@index([date])
   @@index([rateId])
-  @@index([usdRateId])
 }
 
 // One product (or free-text) line on an order. `productId` is a loose snapshot
@@ -198,42 +195,22 @@ model Invoice {
   // Six decimals — see the note on Order.discountPct.
   discountPct Decimal @default(0) @db.Decimal(9, 6)
 
-  // The rate in force on this document's date, frozen at creation. Every *Base
-  // total below is computed against it and never recomputed: that is what makes
-  // a document still explain its own numbers a year and three devaluations
-  // later. 1 when `currency` is the base currency.
-  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
+  // What one unit of `currency` was worth in the main currency on this document's
+  // date (1 in the main currency), FROZEN at creation. Every *Main total below is
+  // computed at it and never recomputed.
+  rateToMain Decimal? @db.Decimal(30, 15)
 
   // Which rate entry the rate above came from, when it came from the table (a
   // hand-typed rate links to nothing). How a corrected rate finds the documents
   // that froze the wrong number.
   rateId String?
-  rate   ExchangeRate? @relation("InvoiceRate", fields: [rateId], references: [id], onDelete: SetNull)
-
-  // What one US dollar was worth in base at this document's moment, on EVERY
-  // document — LYD ones included. A measurement only: nothing owed depends on
-  // it, so it is what turns this document's base figures into dollars. Null
-  // when no USD rate existed yet. Equals `exchangeRate` on a USD document.
-  usdRate    Decimal?      @db.Decimal(18, 6)
-  usdRateId  String?
-  usdRateRow ExchangeRate? @relation("InvoiceUsdRate", fields: [usdRateId], references: [id], onDelete: SetNull)
+  rate   CurrencyRate? @relation("InvoiceRate", fields: [rateId], references: [id], onDelete: SetNull)
 
   // money totals (computed from lines at validation, denormalized onto the row)
   subtotal   Decimal @default(0) @db.Decimal(16, 2) // sum of line nets, pre-tax
   taxTotal   Decimal @default(0) @db.Decimal(16, 2)
   total      Decimal @default(0) @db.Decimal(16, 2) // grand total
   paidAmount Decimal @default(0) @db.Decimal(16, 2) // sum of allocations so far
-
-  // The same figures in base currency. `subtotalBase` is the costing basis the
-  // landed-cost multiplier is computed on; `totalBase` is what reporting sums.
-  // `paidAmountBase`/`refundedAmountBase` are Σ of the ALLOCATIONS' own base
-  // amounts, not total × rate: a payment happens on a different day than the
-  // invoice and carries its own frozen rate (that gap is the FX gain/loss).
-  subtotalBase       Decimal @default(0) @db.Decimal(16, 2)
-  taxTotalBase       Decimal @default(0) @db.Decimal(16, 2)
-  totalBase          Decimal @default(0) @db.Decimal(16, 2)
-  paidAmountBase     Decimal @default(0) @db.Decimal(16, 2)
-  refundedAmountBase Decimal @default(0) @db.Decimal(16, 2)
 
   // Measured in USD (lib/measure.ts) at the document's `usdRate`: each figure is
   // its base twin ÷ usdRate, `totalMain` = subtotalMain + taxTotalMain, and
@@ -252,8 +229,8 @@ model Invoice {
   // totalMain − round(totalBase ÷ priceRate, 2). Null unless BANK. A credit note
   // copies the type and rate and works out its own difference from its totals.
   // All null before 1c and on every other document (read as cash).
-  priceRateType   RateType?
-  priceRate       Decimal?  @db.Decimal(18, 6)
+  priceRateType    RateType?
+  priceRate        Decimal?  @db.Decimal(18, 6)
   bankRateDiffMain Decimal?  @db.Decimal(18, 2)
 
   // Credit notes only: cash actually handed back to the customer against this
@@ -279,8 +256,7 @@ model Invoice {
   // Either way it is pre-tax revenue (tax stays as issued), so the margin
   // report scales each line by (Σ line nets − lateDiscount) / Σ line nets.
   lateDiscount     Decimal  @default(0) @db.Decimal(16, 2)
-  lateDiscountBase Decimal  @default(0) @db.Decimal(16, 2)
-  lateDiscountMain  Decimal? @default(0) @db.Decimal(16, 2) // ÷ usdRate, like the figures above
+  lateDiscountMain Decimal? @default(0) @db.Decimal(16, 2) // at `rateToMain`, like the figures above
 
   date        DateTime  @default(now())
   dueDate     DateTime?
@@ -288,22 +264,33 @@ model Invoice {
   note        String?
   userId      String?
 
-  lines       InvoiceLine[]
-  delivery    Delivery?
-  allocations PaymentAllocation[]
-  discounts   InvoiceDiscount[] // SALE invoices only — see InvoiceDiscount
-  landedCosts LandedCost[] // PURCHASE only — freight/customs/clearing on this shipment
+  lines                 InvoiceLine[]
+  delivery              Delivery?
+  allocations           PaymentAllocation[]
+  discounts             InvoiceDiscount[] // SALE invoices only — see InvoiceDiscount
+  landedCosts           LandedCost[] // PURCHASE only — freight/customs/clearing on this shipment
   landedCostAdjustments LandedCostAdjustment[] // PURCHASE only — landed-cost changes after receipt
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  exchangeRate       Decimal? @ignore @db.Decimal(18, 6)
+  usdRate            Decimal? @ignore @db.Decimal(18, 6)
+  usdRateId          String?  @ignore
+  subtotalBase       Decimal? @ignore @db.Decimal(16, 2)
+  taxTotalBase       Decimal? @ignore @db.Decimal(16, 2)
+  totalBase          Decimal? @ignore @db.Decimal(16, 2)
+  paidAmountBase     Decimal? @ignore @db.Decimal(16, 2)
+  refundedAmountBase Decimal? @ignore @db.Decimal(16, 2)
+  lateDiscountBase   Decimal? @ignore @db.Decimal(16, 2)
 
   @@index([customerId])
   @@index([status])
   @@index([date])
   @@index([creditsInvoiceId])
   @@index([rateId])
-  @@index([usdRateId])
   /// The reports module's hot path. Every margin, spend and aging query opens
   /// with the same three predicates in this order — which side of the business,
   /// which statuses count, and the window — and on a table that grows forever a
@@ -338,12 +325,6 @@ model InvoiceLine {
   lineTax      Decimal @db.Decimal(16, 2)
   lineTotal    Decimal @db.Decimal(16, 2)
 
-  // Sale invoice lines only: the product's unit cost (base currency) frozen at
-  // validation. Profit counts from the day the invoice is issued, so until the
-  // goods leave this is the cost of sale; once delivered, the delivery line's
-  // own frozen cost replaces it. Null when the product had no cost on file —
-  // unknown cost is not free cost.
-  expectedUnitCostBase Decimal? @db.Decimal(18, 6)
   /// The same expected cost in USD (Phase 1b); null = unknown.
   expectedUnitCostMain Decimal? @db.Decimal(18, 6)
 
@@ -352,6 +333,10 @@ model InvoiceLine {
   /// a bank rate difference. Decided by the server, never the client; a credit
   /// note's line inherits it from the line it credits. False everywhere else.
   bankPriced Boolean @default(false)
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  expectedUnitCostBase Decimal? @ignore @db.Decimal(18, 6)
 
   @@index([invoiceId])
   @@index([productId])
@@ -397,31 +382,12 @@ model DeliveryLine {
   invoiceLineId String? // the invoice line this pick fulfils (for reconciliation)
   quantity      Decimal @db.Decimal(14, 3)
 
-  /// COGS, frozen the moment the goods left, in base currency.
-  ///
-  /// Deliberately a duplicate of the `unitCost` written onto the SALE_OUT
-  /// StockMovement, and the duplicate is the point. The movement ledger is the
-  /// INVENTORY record, keyed by (sourceType, sourceId, productId, warehouseId);
-  /// asking every margin query to reconstruct a line-level cost by joining back
-  /// through a polymorphic sourceType makes the most-read number in reporting
-  /// the most fragile query in reporting. One nullable Decimal here turns sales
-  /// margin into a two-table join: InvoiceLine -> DeliveryLine.
-  ///
-  /// NULL means UNKNOWN, never free. A product never purchased has no cost, and
-  /// coercing that to 0 renders as 100% margin — the single most dangerous
-  /// number a report could print. Reports leave the margin cell blank and count
-  /// the line as uncosted instead.
-  ///
-  /// Written once, in the same transaction as the movement, and never
-  /// recomputed (architecture §20). Deliveries made before this column existed
-  /// keep NULL: the information needed to reconstruct them honestly was never
-  /// stored, and no backfill is attempted for THIS column. `unitCostMain` below
-  /// is different: the movement ledger is complete, so the USD replay is exact
-  /// and fills it even where this one is null (USD margins on old deliveries
-  /// that have no LYD margin).
-  unitCostBase Decimal? @db.Decimal(18, 6)
   /// The same frozen cost in USD (Phase 1b); null = unknown.
   unitCostMain Decimal? @db.Decimal(18, 6)
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  unitCostBase Decimal? @ignore @db.Decimal(18, 6)
 
   @@index([deliveryId])
   @@index([productId])
@@ -455,27 +421,23 @@ model Receipt {
   note       String?
   userId     String?
 
-  // The landed-cost multiplier in force when this receipt ran, e.g. 1.200000 for
-  // a shipment whose extra costs were 20% of the invoice. Stored so a line's
-  // `unitCost` can be read back apart into what the vendor charged and what
-  // getting it here cost — 1 means no landed costs had been entered.
-  landedRate Decimal @default(1) @db.Decimal(18, 6)
+  // The rate the goods were costed at (the vendor invoice's, else the order's)
+  // and the landed multiplier, e.g. 1.2 for extra costs of 20%. Frozen so a line
+  // explains itself: net unit × rateToMain × landedRateMain = its `unitCostMain`.
+  rateToMain Decimal? @db.Decimal(30, 15)
 
-  // The currency rate the goods were costed at — the vendor invoice's if there
-  // is one, else the PO's. Frozen here so the receipt explains its own numbers:
-  // `unitCost × exchangeRate × landedRate` is the base cost that went into the
-  // moving average, and nothing has to be looked up to check it.
-  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
-
-  // USD twins: the invoice's usdRate and the USD landed multiplier, frozen so
-  // the receipt explains its own `unitCostMain`. Null = unknown.
-  usdRate       Decimal? @db.Decimal(18, 6)
   landedRateMain Decimal? @db.Decimal(18, 6)
 
   lines ReceiptLine[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  landedRate   Decimal? @ignore @db.Decimal(18, 6)
+  exchangeRate Decimal? @ignore @db.Decimal(18, 6)
+  usdRate      Decimal? @ignore @db.Decimal(18, 6)
 
   @@index([orderId])
 }
@@ -490,12 +452,15 @@ model ReceiptLine {
   receiptId String
   receipt   Receipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
 
-  productId   String // the product being received
-  warehouseId String // which warehouse this chunk goes into
-  orderLineId String? // the PO line this receipt fulfils (for reconciliation)
-  quantity    Decimal @db.Decimal(14, 3)
-  unitCost    Decimal @db.Decimal(14, 2)
+  productId    String // the product being received
+  warehouseId  String // which warehouse this chunk goes into
+  orderLineId  String? // the PO line this receipt fulfils (for reconciliation)
+  quantity     Decimal  @db.Decimal(14, 3)
   unitCostMain Decimal? @db.Decimal(18, 6) // net unit in USD incl. landed share; null = unknown
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  unitCost Decimal? @ignore @db.Decimal(14, 2)
 
   @@index([receiptId])
   @@index([productId])
@@ -518,14 +483,11 @@ model InvoiceDiscount {
 
   // In the invoice's currency, and in base at the INVOICE's rate — no cash
   // moved, so there is no rate of the day and no exchange gain or loss.
-  amount     Decimal @db.Decimal(16, 2)
-  amountBase Decimal @db.Decimal(16, 2)
+  amount Decimal @db.Decimal(16, 2)
 
-  // Measured in USD at its invoice's `usdRate` (lib/measure.ts).
-  usdRate   Decimal? @db.Decimal(18, 6)
   amountMain Decimal? @db.Decimal(16, 2)
   // The percentage of the invoice total, when it was entered as one.
-  pct       Decimal? @db.Decimal(9, 6)
+  pct        Decimal? @db.Decimal(9, 6)
 
   // Cash rounded at the counter rather than a discount: + off the total, − onto it.
   rounding Boolean @default(false)
@@ -543,6 +505,11 @@ model InvoiceDiscount {
 
   createdAt DateTime @default(now())
 
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  amountBase Decimal? @ignore @db.Decimal(16, 2)
+  usdRate    Decimal? @ignore @db.Decimal(18, 6)
+
   @@index([invoiceId])
 }
 
@@ -557,35 +524,31 @@ model PaymentAllocation {
 
   amount Decimal @db.Decimal(16, 2)
 
-  // A payment happens on a DIFFERENT day than the invoice, so it carries its
-  // own rate rather than deriving from the invoice's — that difference is the
-  // whole point (Phase 3.5 §3.5.7).
-  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
-  amountBase   Decimal @default(0) @db.Decimal(16, 2)
+  // What one unit of the INVOICE's currency was worth in the main currency when it
+  // was paid. A payment happens on another day than the invoice; the difference
+  // is `fxGainLossMain`, + a gain.
+  rateToMain Decimal? @db.Decimal(30, 15)
 
-  // Realized FX gain (+) or loss (−), in base: the obligation was booked at the
-  // invoice's rate and the cash left at the payment day's rate, and for a
-  // business buying at 9 and paying at 9.5 the gap is real money. One column,
-  // not a general ledger — surfaced in reporting, never posted as a journal.
-  fxGainLossBase Decimal @default(0) @db.Decimal(16, 2)
-
-  // Measured in USD (lib/measure.ts) at its cash movement's `usdRate`.
-  // `fxGainLossMain` is the same gap in dollars: what the payment was worth less
-  // what the obligation was booked at (the invoice's totals ÷ its usdRate).
-  usdRate       Decimal? @db.Decimal(18, 6)
   amountMain     Decimal? @db.Decimal(16, 2)
   fxGainLossMain Decimal? @db.Decimal(16, 2)
 
   // How a USD debt paid in dinars was paid (Phase 1c): CASH at today's cash
   // rate, BANK (a transfer) at today's bank rate. Null when no method applies,
   // and on every payment before 1c (read as cash).
-  rateType RateType?
+  rateType         RateType?
   // The part of the USD gain that came from the bank rate rather than the
   // dollar moving: the dinars received above the cash-rate value, in USD at
   // `usdRate`. Already taken out of fxGainLossMain/fxGainLossBase. Null unless BANK.
-  bankRateDiffMain Decimal? @db.Decimal(18, 2)
+  bankRateDiffMain Decimal?  @db.Decimal(18, 2)
 
   createdAt DateTime @default(now())
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  exchangeRate   Decimal? @ignore @db.Decimal(18, 6)
+  amountBase     Decimal? @ignore @db.Decimal(16, 2)
+  fxGainLossBase Decimal? @ignore @db.Decimal(16, 2)
+  usdRate        Decimal? @ignore @db.Decimal(18, 6)
 
   @@index([invoiceId])
   @@index([cashTxnId])
@@ -624,18 +587,6 @@ model LandedCost {
 
   status LandedCostStatus @default(UNPAID)
 
-  // ALWAYS BASE CURRENCY, since Phase 3.5. The document used to carry the
-  // invoice's currency, which meant a genuinely-LYD customs bill was converted
-  // into USD to sit on a USD invoice, to uplift a USD cost, which then had to
-  // become LYD to mean anything — a lossy double hop to reach the currency the
-  // bill was already in. Now each line converts to base once (see
-  // LandedCostLine.amountBase) and the multiplier is computed base-on-base.
-  //
-  // It also makes the number summable: "we spent 340,000 LYD on freight and
-  // customs this year" is a question with an answer only because of this.
-  total      Decimal @default(0) @db.Decimal(16, 2) // Σ of the lines, in base
-  paidAmount Decimal @default(0) @db.Decimal(16, 2) // Σ of payments so far
-
   date   DateTime @default(now())
   userId String?
 
@@ -645,6 +596,11 @@ model LandedCost {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  total      Decimal? @ignore @db.Decimal(16, 2)
+  paidAmount Decimal? @ignore @db.Decimal(16, 2)
 
   @@index([invoiceId])
   @@index([status])
@@ -731,22 +687,11 @@ model LandedCostLine {
   amount   Decimal  @db.Decimal(16, 2)
   currency Currency
 
-  // Manual rate INTO BASE — 1 when the line is already in base. Stored per line,
-  // not per document: a shipment carries a USD freight bill and a LYD customs
-  // bill, each agreed at its own rate on its own day.
-  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
+  // The rate typed for this cost, per line: a shipment carries a USD freight bill
+  // and a local customs bill, each agreed on its own day. FROZEN, because the cost
+  // has gone into stock and into the margin of everything sold from it.
+  rateToMain Decimal? @db.Decimal(30, 15)
 
-  // amount × exchangeRate, in BASE currency. Denormalized because the rate is a
-  // point-in-time agreement — recomputing it later would silently restate a
-  // cost that has already gone into stock, and into the reported margin of
-  // every sale already made from that stock. Renamed from `amountConverted` in
-  // Phase 3.5, when the target changed from the invoice's currency to base.
-  amountBase Decimal @db.Decimal(16, 2)
-
-  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
-  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
-  // rate at its moment; null when no USD rate was on file.
-  usdRate   Decimal? @db.Decimal(18, 6)
   amountMain Decimal? @db.Decimal(16, 2)
 
   // Settled so far, in THIS LINE's currency — a $2,000 freight bill is paid in
@@ -760,6 +705,12 @@ model LandedCostLine {
   payments LandedCostPayment[]
 
   createdAt DateTime @default(now())
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  exchangeRate Decimal? @ignore @db.Decimal(18, 6)
+  amountBase   Decimal? @ignore @db.Decimal(16, 2)
+  usdRate      Decimal? @ignore @db.Decimal(18, 6)
 
   @@index([landedCostId])
   @@index([categoryId])
@@ -790,30 +741,25 @@ model LandedCostPayment {
   creditEntryId String?
   creditEntry   CreditEntry? @relation("LandedCostCredit", fields: [creditEntryId], references: [id], onDelete: Restrict)
 
-  // Settled amount in the DOCUMENT's currency, which since Phase 3.5 is always
-  // base. This is the figure that moves `LandedCost.paidAmount`.
-  amount Decimal @db.Decimal(16, 2)
-
   // The same settlement expressed in the LINE's own currency — what the user
   // actually typed, and what `LandedCostLine.paidAmount` accumulates. Equal to
   // `amount` for a base-currency line and for legacy document-level rows.
   lineAmount   Decimal   @default(0) @db.Decimal(16, 2)
   lineCurrency Currency?
 
-  // The line's FROZEN rate (line currency → base), copied here at payment time.
-  // NOT a rate the payer chooses: the cost went into stock at this rate and into
-  // the reported margin of everything since sold from it, so settling at any
-  // other rate would quietly restate closed months. To change it you edit the
-  // landed cost, which is refused once any payment exists.
-  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
-  amountBase   Decimal @default(0) @db.Decimal(16, 2)
+  // What one unit of the line's currency was worth on the day it was paid.
+  rateToMain Decimal? @db.Decimal(30, 15)
 
-  // Measured in USD (lib/measure.ts): a USD line's own rate, else its cash
-  // movement's (or credit entry's) `usdRate`.
-  usdRate   Decimal? @db.Decimal(18, 6)
   amountMain Decimal? @db.Decimal(16, 2)
 
   createdAt DateTime @default(now())
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  amount       Decimal? @ignore @db.Decimal(16, 2)
+  exchangeRate Decimal? @ignore @db.Decimal(18, 6)
+  amountBase   Decimal? @ignore @db.Decimal(16, 2)
+  usdRate      Decimal? @ignore @db.Decimal(18, 6)
 
   @@index([landedCostId])
   @@index([landedCostLineId])

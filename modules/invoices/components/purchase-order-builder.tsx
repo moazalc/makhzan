@@ -419,7 +419,7 @@ export function PurchaseOrderBuilder({
           {/* A main-currency document converts nothing, so it has no rate. */}
           {currency !== mainCurrency && (
             <DocPopover
-              label={dict.money.rates.fields.rateToBase}
+              label={dict.money.rates.fields.rate}
               summary={
                 effectiveRate
                     ? // The leading 1 goes through formatNumber too, so the chip
@@ -430,15 +430,15 @@ export function PurchaseOrderBuilder({
               filled={Boolean(effectiveRate)}
             >
               <RateField
-                id="exchangeRate"
-                name="exchangeRateDisplay"
+                id="perMain"
+                name="perMainDisplay"
                 from={mainCurrency}
                 to={currency}
                 amount={Number(effectiveRate) > 0 ? (grandTotal / Number(effectiveRate)).toFixed(2) : ""}
                 dailyRate={dailyRate}
                 value={effectiveRate}
                 onValueChange={setTypedRate}
-                error={err("perMain") ?? err("exchangeRate")}
+                error={err("perMain")}
               />
             </DocPopover>
           )}

@@ -1,4 +1,5 @@
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
+import { mainValue, perMainOf } from "@/lib/measure";
 import { RuleError, type AccountRef, type RuleLine } from "./types";
 
 const ONE = new Prisma.Decimal(1);
@@ -21,37 +22,20 @@ export function requireCost(v: Prisma.Decimal | null | undefined, what: string):
   return v;
 }
 
-/**
- * Units of `currency` per USD: 1 for USD, otherwise usdRate / exchangeRate to
- * 6 places. For the base currency that is the row's usdRate.
- */
-export function currencyPerMain(
-  currency: Currency,
-  exchangeRate: Prisma.Decimal,
-  usdRate: Prisma.Decimal | null,
-): Prisma.Decimal {
-  if (currency === "USD") return ONE;
-  if (usdRate === null || usdRate === undefined) {
-    throw new RuleError("MISSING_USD", `${currency} row has no usdRate`);
+/** Units of `currency` per one of the main currency: how a journal line states its rate. */
+export function currencyPerMain(currency: Currency, rateToMain: Prisma.Decimal | null): Prisma.Decimal {
+  if (rateToMain === null || rateToMain === undefined) {
+    throw new RuleError("MISSING_USD", `${currency} row has no rate`);
   }
-  return usdRate.div(exchangeRate).toDecimalPlaces(6, Prisma.Decimal.ROUND_HALF_UP);
+  return perMainOf(rateToMain);
 }
 
-/**
- * The USD value of `amount` at stored rates, the way lib/measure.ts freezes it:
- * the base value to the cent, then divided by usdRate to the cent.
- */
-export function usdOf(
-  amount: Prisma.Decimal,
-  currency: Currency,
-  exchangeRate: Prisma.Decimal,
-  usdRate: Prisma.Decimal | null,
-): Prisma.Decimal {
-  if (currency === "USD") return cents(amount);
-  if (usdRate === null || usdRate === undefined) {
-    throw new RuleError("MISSING_USD", `${currency} row has no usdRate`);
+/** What an amount was worth in the main currency at the row's own rate, as the services store it. */
+export function usdOf(amount: Prisma.Decimal, currency: Currency, rateToMain: Prisma.Decimal | null): Prisma.Decimal {
+  if (rateToMain === null || rateToMain === undefined) {
+    throw new RuleError("MISSING_USD", `${currency} row has no rate`);
   }
-  return cents(cents(amount.times(exchangeRate)).div(usdRate));
+  return mainValue(amount, rateToMain);
 }
 
 /**

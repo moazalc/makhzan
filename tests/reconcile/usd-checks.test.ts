@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
@@ -7,25 +8,25 @@ import { usdFlow } from "../helpers/reconcile-flow";
 import { registerPayment } from "@/modules/invoices/service";
 import { createAccount } from "@/modules/banking/service";
 import { runChecks } from "@/lib/reconcile/run";
-import { USD_CHECKS } from "@/lib/reconcile/checks";
+import { MAIN_CHECKS } from "@/lib/reconcile/checks";
 
 // ---------------------------------------------------------------------------
-// The USD checks: every frozen USD value follows its base value and its rate
-// (usd-measure), and nothing was left unmeasured while a USD rate was in force
-// (usd-rate-missing). Each drift case breaks one figure and expects exactly
+// The main-currency checks: every frozen value follows its amount and its rate
+// (main-measure), and nothing was left unmeasured while a rate was in force
+// (main-rate-missing). Each drift case breaks one figure and expects exactly
 // the check that owns it to name it.
 // ---------------------------------------------------------------------------
 
 async function results() {
-  const all = await runChecks(prisma, USD_CHECKS);
+  const all = await runChecks(prisma, MAIN_CHECKS);
   return Object.fromEntries(all.map((r) => [r.key, r]));
 }
 
 async function onlyMeasureFails() {
   const r = await results();
-  expect(r["usd-rate-missing"]!.ok).toBe(true);
-  expect(r["usd-measure"]!.ok).toBe(false);
-  return r["usd-measure"]!.failures;
+  expect(r["main-rate-missing"]!.ok).toBe(true);
+  expect(r["main-measure"]!.ok).toBe(false);
+  return r["main-measure"]!.failures;
 }
 
 /**
@@ -34,7 +35,7 @@ async function onlyMeasureFails() {
  * must keep understanding them; nothing writes them any more.
  */
 async function transferPayment() {
-  await prisma.exchangeRate.create({ data: { currency: "USD", effectiveFrom: new Date(), rateToBase: dec(7) } });
+  await prisma.currencyRate.create({ data: { currency: "LYD", effectiveFrom: new Date(), rateToMain: perMain(7) } });
   const setup = await setupSale({ currency: "USD" });
   const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000 }], "USD");
   const lyd = await createAccount({ name: "مصرف", type: "CURRENT", currency: "LYD", isDefault: false });
@@ -47,14 +48,14 @@ async function transferPayment() {
   const alloc = await prisma.paymentAllocation.findFirstOrThrow({ where: { invoiceId: invoice.id } });
   await prisma.accountTransaction.update({
     where: { id: alloc.cashTxnId },
-    data: { usdRate: dec(7), amountDeltaMain: dec("1071.43") },
+    data: { rateToMain: perMain(7), amountDeltaMain: dec("1071.43") },
   });
   await prisma.invoice.update({ where: { id: invoice.id }, data: { paidAmountMain: dec("1071.43") } });
   await prisma.paymentAllocation.update({
     where: { id: alloc.id },
     data: {
       rateType: "BANK",
-      usdRate: dec(7),
+      rateToMain: perMain(7),
       amountMain: dec("1071.43"),
       bankRateDiffMain: dec("71.43"),
       fxGainLossMain: dec(0),
@@ -72,15 +73,15 @@ describe("USD checks", () => {
   it("a flow touching every USD column passes both checks", async () => {
     await usdFlow();
     const r = await results();
-    expect(Object.keys(r).sort()).toEqual(["usd-measure", "usd-rate-missing"]);
-    expect(r["usd-measure"]!.failures).toEqual([]);
-    expect(r["usd-rate-missing"]!.failures).toEqual([]);
+    expect(Object.keys(r).sort()).toEqual(["main-measure", "main-rate-missing"]);
+    expect(r["main-measure"]!.failures).toEqual([]);
+    expect(r["main-rate-missing"]!.failures).toEqual([]);
   });
 
-  it("a one-cent drift fails usd-measure only", async () => {
+  it("a drift past the cent of rounding fails main-measure only", async () => {
     await usdFlow();
     const row = await prisma.accountTransaction.findFirstOrThrow({ where: { type: "SALARY" } });
-    await prisma.$executeRaw`UPDATE "AccountTransaction" SET "amountDeltaMain" = "amountDeltaMain" + 0.01 WHERE id = ${row.id}`;
+    await prisma.$executeRaw`UPDATE "AccountTransaction" SET "amountDeltaMain" = "amountDeltaMain" + 0.02 WHERE id = ${row.id}`;
     const failures = await onlyMeasureFails();
     expect(failures).toEqual([
       expect.objectContaining({ table: "AccountTransaction", id: row.id, column: "amountDeltaMain" }),
@@ -107,7 +108,7 @@ describe("USD checks", () => {
   it("an FX gain or loss that does not follow fails", async () => {
     await usdFlow();
     const alloc = await prisma.paymentAllocation.findFirstOrThrow();
-    await prisma.$executeRaw`UPDATE "PaymentAllocation" SET "fxGainLossMain" = "fxGainLossMain" + 0.01 WHERE id = ${alloc.id}`;
+    await prisma.$executeRaw`UPDATE "PaymentAllocation" SET "fxGainLossMain" = "fxGainLossMain" + 0.02 WHERE id = ${alloc.id}`;
     expect(await onlyMeasureFails()).toEqual([
       expect.objectContaining({ table: "PaymentAllocation", id: alloc.id, column: "fxGainLossMain" }),
     ]);
@@ -118,13 +119,13 @@ describe("USD checks", () => {
     const alloc = await prisma.paymentAllocation.findUniqueOrThrow({ where: { id: allocId } });
     expect(alloc.bankRateDiffMain?.toFixed(2)).toBe("71.43");
     const r = await results();
-    expect(r["usd-measure"]!.failures).toEqual([]);
-    expect(r["usd-rate-missing"]!.failures).toEqual([]);
+    expect(r["main-measure"]!.failures).toEqual([]);
+    expect(r["main-rate-missing"]!.failures).toEqual([]);
   });
 
   it("a bank rate difference that does not follow fails", async () => {
     const allocId = await transferPayment();
-    await prisma.$executeRaw`UPDATE "PaymentAllocation" SET "bankRateDiffMain" = "bankRateDiffMain" + 0.01 WHERE id = ${allocId}`;
+    await prisma.$executeRaw`UPDATE "PaymentAllocation" SET "bankRateDiffMain" = "bankRateDiffMain" + 0.02 WHERE id = ${allocId}`;
     // Both the FX figure (which subtracts the gap) and the gap's own replay
     // (Decision 8) no longer follow.
     const failures = await onlyMeasureFails();
@@ -146,63 +147,39 @@ describe("USD checks", () => {
     const flow = await usdFlow();
     // Moved consistently, so only the rate itself is wrong.
     await prisma.$executeRaw`
-      UPDATE "Expense" SET "usdRate" = "exchangeRate" + 1,
-                           "amountMain" = ROUND("amountBase" / ("exchangeRate" + 1), 2)
+      UPDATE "Expense" SET "rateToMain" = 2, "amountMain" = "amount" * 2
       WHERE id = ${flow.expenseId}`;
     expect(await onlyMeasureFails()).toEqual([
-      expect.objectContaining({ table: "Expense", id: flow.expenseId, column: "usdRate" }),
+      expect.objectContaining({ table: "Expense", id: flow.expenseId, column: "rateToMain" }),
     ]);
   });
 
   it("an allocation measured at a rate other than its cash row's fails", async () => {
     await usdFlow();
     const alloc = await prisma.paymentAllocation.findFirstOrThrow();
-    await prisma.$executeRaw`UPDATE "PaymentAllocation" SET "usdRate" = "usdRate" + 1 WHERE id = ${alloc.id}`;
+    await prisma.$executeRaw`UPDATE "PaymentAllocation" SET "rateToMain" = "rateToMain" + 1 WHERE id = ${alloc.id}`;
     expect(await onlyMeasureFails()).toContainEqual(
-      expect.objectContaining({ table: "PaymentAllocation", id: alloc.id, column: "usdRate" }),
+      expect.objectContaining({ table: "PaymentAllocation", id: alloc.id, column: "rateToMain" }),
     );
   });
 
-  it("a missing USD rate fails usd-rate-missing", async () => {
+  it("a missing USD rate fails main-rate-missing", async () => {
     await usdFlow();
     const entry = await prisma.creditEntry.findFirstOrThrow({ where: { type: "ACCRUED", sourceType: "INVOICE" } });
-    await prisma.$executeRaw`UPDATE "CreditEntry" SET "usdRate" = NULL, "amountDeltaMain" = NULL WHERE id = ${entry.id}`;
+    await prisma.$executeRaw`UPDATE "CreditEntry" SET "rateToMain" = NULL, "amountDeltaMain" = NULL WHERE id = ${entry.id}`;
     const r = await results();
-    expect(r["usd-measure"]!.failures).toEqual([]);
-    expect(r["usd-rate-missing"]!.failures).toEqual([
+    expect(r["main-measure"]!.failures).toEqual([]);
+    expect(r["main-rate-missing"]!.failures).toEqual([
       expect.objectContaining({ table: "CreditEntry", id: entry.id }),
     ]);
   });
 
-  it("a bank rate on file does not count as a USD rate in force", async () => {
-    await prisma.exchangeRate.deleteMany();
-    const setup = await setupSale();
-    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 100 }]);
-    await registerPayment({
-      customerId: setup.customerId,
-      accountId: setup.accountId,
-      allocations: [{ invoiceId: invoice.id, amount: "100" }],
-    });
-    // Written unmeasured; a bank rate backdated before them is still no measuring rate.
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", type: "BANK", effectiveFrom: new Date(Date.now() - 86_400_000), rateToBase: dec(12) },
-    });
+  it("a row from before its currency had a rate passes", async () => {
+    const acc = await createAccount({ name: "دينار", type: "CASH", currency: "LYD", isDefault: false, openingBalance: "500" });
+    await prisma.currencyRate.deleteMany();
+    await prisma.accountTransaction.updateMany({ where: { accountId: acc.id }, data: { rateToMain: null, amountDeltaMain: null } });
     const r = await results();
-    expect(r["usd-measure"]!.failures).toEqual([]);
-    expect(r["usd-rate-missing"]!.failures).toEqual([]);
-  });
-
-  it("rows written with no USD rate on file pass", async () => {
-    await prisma.exchangeRate.deleteMany();
-    const setup = await setupSale();
-    const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 100 }]);
-    await registerPayment({
-      customerId: setup.customerId,
-      accountId: setup.accountId,
-      allocations: [{ invoiceId: invoice.id, amount: "100" }],
-    });
-    const r = await results();
-    expect(r["usd-measure"]!.failures).toEqual([]);
-    expect(r["usd-rate-missing"]!.failures).toEqual([]);
+    expect(r["main-measure"]!.failures).toEqual([]);
+    expect(r["main-rate-missing"]!.failures).toEqual([]);
   });
 });

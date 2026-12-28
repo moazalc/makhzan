@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
@@ -16,8 +17,8 @@ beforeEach(async () => {
 });
 
 async function oldTransferSale() {
-  await prisma.exchangeRate.create({
-    data: { currency: "USD", effectiveFrom: new Date(Date.now() - 60_000), rateToBase: dec(7) },
+  await prisma.currencyRate.create({
+    data: { currency: "LYD", effectiveFrom: new Date(Date.now() - 60_000), rateToMain: perMain(7) },
   });
   const setup = await setupSale();
   const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 750 }]);
@@ -34,13 +35,13 @@ async function oldTransferSale() {
   return { setup, invoice };
 }
 
-const measure = async () => (await runChecks(prisma)).find((r) => r.key === "usd-measure")!.failures;
+const measure = async () => (await runChecks(prisma)).find((r) => r.key === "main-measure")!.failures;
 
 describe("an old bank-priced sale", () => {
   it("still passes the nightly check, and one that drifted does not", async () => {
     const { invoice } = await oldTransferSale();
     expect(await measure()).toEqual([]);
-    await prisma.invoice.update({ where: { id: invoice.id }, data: { bankRateDiffMain: dec("7.15") } });
+    await prisma.invoice.update({ where: { id: invoice.id }, data: { bankRateDiffMain: dec("7.17") } });
     expect(await measure()).toEqual([
       expect.objectContaining({ id: invoice.id, column: "bankRateDiffMain", expected: "7.14" }),
     ]);

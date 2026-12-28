@@ -1,3 +1,4 @@
+import { perMain } from "../../helpers/rates";
 import { describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { expectBalanced, lineOn, summary } from "../../helpers/ledger";
@@ -8,13 +9,13 @@ const date = new Date("2026-12-05T10:00:00Z");
 
 const expense: ExpenseFacts = {
   expenseId: "e1", date, categoryId: "cat1",
-  amount: D(700), currency: "LYD", exchangeRate: D(1), usdRate: D(7), amountMain: D(100),
+  amount: D(700), currency: "LYD", rateToMain: perMain(7), amountMain: D(100),
 };
 const payment: ExpensePaymentFacts = {
   cashTxnId: "t1", date, expense,
   settledAmount: D(300), settledBefore: D(0),
   bankAccountId: "b1", accountCurrency: "LYD",
-  cashAmount: D(-300), cashExchangeRate: D(1), cashUsdRate: D("7.2"), cashMain: D("-41.67"),
+  cashAmount: D(-300), cashRateToMain: perMain("7.2"), cashMain: D("-41.67"),
 };
 
 describe("expenses", () => {
@@ -46,8 +47,8 @@ describe("expenses", () => {
   it("a USD expense paid in dinars books the rate gap", () => {
     const e = payExpense({
       ...payment,
-      expense: { amount: D(100), currency: "USD", exchangeRate: D(7), usdRate: D(7), amountMain: D(100) },
-      settledAmount: D(100), cashAmount: D(-720), cashUsdRate: D(7), cashMain: D("-102.86"),
+      expense: { amount: D(100), currency: "USD", rateToMain: D(1), amountMain: D(100) },
+      settledAmount: D(100), cashAmount: D(-720), cashRateToMain: perMain(7), cashMain: D("-102.86"),
     });
     expectBalanced(e);
     expect(summary(e)).toEqual(["debit expensesToPay 100.00", "credit cash 102.86", "debit realisedFx 2.86"]);

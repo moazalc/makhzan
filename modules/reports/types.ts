@@ -85,8 +85,8 @@ export type ReportControl = {
 /** What the reader needs in order to trust the figure. */
 export type ReportMeta = {
   rowCount: number;
-  /** `AppSettings.baseCurrency` — every summed measure is denominated in it. */
-  baseCurrency: string;
+  /** The main currency: every summed measure is denominated in it. */
+  currency: string;
   /**
    * Line counts behind a margin figure. Rendered as "margin computed on 412 of
    * 431 lines" whenever `uncosted > 0`, on the screen AND on the print sheet.
@@ -96,18 +96,6 @@ export type ReportMeta = {
    * the printed copy is the one that ends up in an argument.
    */
   coverage?: { costed: number; uncosted: number };
-  /**
-   * Sales only: the same counts for the DINAR margin, where `coverage` counts
-   * the dollar margin the report shows (over measured documents only). Read by
-   * the before/after page, which sets the two measures side by side.
-   */
-  coverageBase?: { costed: number; uncosted: number };
-  /**
-   * Stock only: holdings with no DINAR cost, where `coverage` counts on the
-   * dollar cost the report shows. Read by the before/after page, which sets
-   * the two measures side by side.
-   */
-  uncostedBase?: number;
   /**
    * A figure that had to be converted at read time to be shown at all, with the
    * rate and date it used. Display-only, never persisted (architecture §21).
@@ -160,15 +148,6 @@ export type ReportResult<Row> = {
 
 /** Everything a report's `run` is given, parsed from the URL and nothing else. */
 export type ReportParams<Extra> = {
-  /**
-   * The books' currency, resolved once by the engine.
-   *
-   * Here rather than read per report because `columns` is synchronous and
-   * formats money: without it every column file would either hardcode a
-   * currency or take an async detour, and hardcoding renders a USD-based
-   * business's figures with a dinar sign on every report at once.
-   */
-  baseCurrency: string;
   /**
    * The currency the business is MEASURED in (`MEASURE_CURRENCY`): what a
    * report of flows (sales, margin, stock value) is shown in. Holdings stay in

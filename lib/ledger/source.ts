@@ -1,4 +1,4 @@
-import type { Prisma } from "@/lib/generated/prisma/client";
+import type { Currency, Prisma } from "@/lib/generated/prisma/client";
 import type { JournalSource } from "./rules/coverage";
 import type { RuleEntry } from "./rules/types";
 
@@ -24,8 +24,8 @@ export type Fill = { kind: string; id: string; what: string };
 export type Loaded = { entry: RuleEntry; fills: Fill[] };
 
 export type LoadCtx = {
-  /** The first USD cash rate ever entered, for rows from before it (Decision 1). Memoised. */
-  firstUsdRate: () => Promise<Prisma.Decimal | null>;
+  /** A currency's first rate ever entered (1 for the main one), for rows from before it (Decision 1). Memoised. */
+  firstRate: (currency: Currency) => Promise<Prisma.Decimal | null>;
   /** The replay's running USD average just before a movement; live posting leaves it out. */
   avgMainBefore?: (movementId: string) => Prisma.Decimal | null | undefined;
 };

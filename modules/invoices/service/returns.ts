@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { decimalToString } from "@/lib/format";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
-import { resolveRate, toBase } from "@/lib/fx";
-import { counterBankRateDiffMain, toMain, type BankPricedLine } from "@/lib/measure";
+import { resolveRate } from "@/lib/fx";
+import { counterBankRateDiffMain, mainValue, type BankPricedLine } from "@/lib/measure";
 import { creditedTotal, discountShareOf, invoiceRemaining } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry, oppositeDirection } from "@/modules/banking/service";
@@ -17,7 +17,7 @@ import { lockInvoice, refreshSettledStatus } from "./sales";
 import {
   InvoiceError,
   ZERO,
-  baseTotals,
+  mainTotals,
   dec,
   invoiceInclude,
   lineAmounts,
@@ -393,7 +393,7 @@ async function createCreditNoteTx(
 
   const isSale = invoice.direction === "SALE";
   const ref = await nextRef(tx, isSale ? "credit-note.sale" : "credit-note.purchase");
-  const totals = baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate, invoice.usdRate);
+  const totals = mainTotals(money(subtotal), money(taxTotal), invoice.rateToMain);
 
   return tx.invoice.create({
     data: {
@@ -406,13 +406,11 @@ async function createCreditNoteTx(
       customerId: invoice.customerId,
       currency: invoice.currency,
       discountPct: invoice.discountPct, // inherited — see the line math above
-      // The credited invoice's rate, so a credit reverses at exactly the base
-      // value that was booked. Crediting at today's rate would leave a
-      // residue in base on a document that fully reverses in its own currency.
-      exchangeRate: invoice.exchangeRate,
-      // Its dollar rate too, but no rate links: a return follows its invoice,
+      // The credited invoice's rate, so a credit reverses exactly what was
+      // booked; today's rate would leave a residue on a document that fully
+      // reverses in its own currency. No rate link: a return follows its invoice,
       // not the rate table, so correcting a rate never moves it on its own.
-      usdRate: invoice.usdRate,
+      rateToMain: invoice.rateToMain,
       subtotal: money(subtotal),
       taxTotal: money(taxTotal),
       total: money(subtotal.plus(taxTotal)),
@@ -439,16 +437,14 @@ function bankRateDiffOf(
   doc: {
     priceRateType: RateType | null;
     priceRate: Prisma.Decimal | null;
-    exchangeRate: Prisma.Decimal;
-    usdRate: Prisma.Decimal | null;
+    rateToMain: Prisma.Decimal | null;
   },
   lines: BankPricedLine[],
 ) {
   return doc.priceRateType === "BANK"
     ? counterBankRateDiffMain({
         lines,
-        exchangeRate: doc.exchangeRate,
-        usdRate: doc.usdRate,
+        rateToMain: doc.rateToMain,
         priceRate: doc.priceRate,
       })
     : null;
@@ -725,7 +721,7 @@ async function validateCreditNoteTx(
   // recorded not issued, exactly like a vendor bill.
   const number = isSale ? await nextRef(tx, "credit-note.number") : null;
 
-  const totals = baseTotals(subtotal, money(taxTotal), note.exchangeRate, note.usdRate);
+  const totals = mainTotals(subtotal, money(taxTotal), note.rateToMain);
   const updated = await tx.invoice.update({
     where: { id },
     data: {
@@ -738,8 +734,7 @@ async function validateCreditNoteTx(
       ...totals,
       bankRateDiffMain: bankRateDiffOf(note, note.lines),
       lateDiscount,
-      lateDiscountBase: money(lateDiscount.times(note.exchangeRate)),
-      lateDiscountMain: toMain(money(lateDiscount.times(note.exchangeRate)), note.usdRate),
+      lateDiscountMain: mainValue(lateDiscount, note.rateToMain),
       validatedAt: new Date(),
     },
   });
@@ -1010,10 +1005,8 @@ const refundNoteSelect = {
   number: true,
   total: true,
   refundedAmount: true,
-  refundedAmountBase: true,
   creditOpened: true,
-  exchangeRate: true,
-  usdRate: true,
+  rateToMain: true,
   // The note's own date and the invoice it credits, both only so the refund can
   // be date-checked: cash cannot leave before the credit that justifies it
   // exists, nor before the cash it is reversing came in. See `refundFloor`.
@@ -1131,12 +1124,6 @@ async function postRefund(
     on: valueDate ?? new Date(),
   });
   const label = `Refund ${note.number ?? note.ref}`;
-  // Measured at the NOTE's frozen rate: a refund reverses a credit that was
-  // itself booked against the invoice's rate, so measuring it at today's rate
-  // would leave a residue in base on a document that fully reverses in its own
-  // currency.
-  const refundBase = toBase(amount, note.exchangeRate);
-
   // Cash leg. OUT on a sale (we hand money back, floor-guarded like any
   // withdrawal); IN on a purchase (the vendor returns what we paid).
   const cashTxn = await postTransaction(tx, {
@@ -1150,8 +1137,7 @@ async function postRefund(
     description: input.note ?? label,
     externalRef: input.externalRef ?? null,
     userId,
-    exchangeRate: account.currency === note.currency ? note.exchangeRate : fx.accountToBase,
-    usdRate: fx.usdRate,
+    rateToMain: fx.cashRate,
   });
 
   // آجل leg: pay down the credit we owe them, on the side it actually sits on.
@@ -1173,15 +1159,18 @@ async function postRefund(
     sourceId: noteId,
     description: label,
     userId,
-    exchangeRate: note.exchangeRate,
+    rateToMain: note.rateToMain,
   });
 
+  const refundedAmount = money(note.refundedAmount.plus(amount));
   const updated = await tx.invoice.update({
     where: { id: noteId },
     data: {
-      refundedAmount: money(note.refundedAmount.plus(amount)),
-      refundedAmountBase: note.refundedAmountBase.plus(refundBase),
-      refundedAmountMain: toMain(note.refundedAmountBase.plus(refundBase), note.usdRate),
+      refundedAmount,
+      // At the NOTE's frozen rate: a refund reverses a credit that was booked at
+      // it, so today's rate would leave a residue on a document that fully
+      // reverses in its own currency.
+      refundedAmountMain: mainValue(refundedAmount, note.rateToMain),
     },
   });
   await postSource(tx, "CREDIT_NOTE_REFUND", cashTxn.id, { createdById: userId });

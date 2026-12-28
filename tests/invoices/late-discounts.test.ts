@@ -254,7 +254,6 @@ describe("profit after a late discount", () => {
     const month = today.toISOString().slice(0, 7);
     const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
     return {
-      baseCurrency: "LYD",
       measureCurrency: "USD",
       period: resolvePeriod(
         { period: "custom", from: `${month}-01`, to: `${month}-${lastDay}` },
@@ -276,7 +275,7 @@ describe("profit after a late discount", () => {
     const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 2, unitPrice: 500 }]);
     await giveDiscount({ invoiceId: invoice.id, amount: "50" });
 
-    expect(Number((await runSalesMargin(params())).totals!.revenueBase)).toBe(950);
+    expect(Number((await runSalesMargin(params())).totals!.revenueMain)).toBe(190);
 
     const [line] = await getInvoiceCreditables(invoice.id);
     await createReturn({
@@ -284,6 +283,6 @@ describe("profit after a late discount", () => {
       returnToStock: false,
       lines: [{ invoiceLineId: line!.lineId, quantity: "2" }],
     });
-    expect(Number((await runSalesMargin(params())).totals!.revenueBase)).toBe(0);
+    expect(Number((await runSalesMargin(params())).totals!.revenueMain)).toBe(0);
   });
 });

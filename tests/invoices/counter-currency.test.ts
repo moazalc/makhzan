@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma, resetDb } from "../helpers/db";
@@ -24,8 +25,8 @@ const failures = async () => (await runChecks(prisma)).filter((r) => !r.ok);
 const drawerOf = (id: string) => prisma.bankAccount.findUniqueOrThrow({ where: { id } });
 
 async function counter() {
-  await prisma.exchangeRate.create({
-    data: { currency: "USD", effectiveFrom: new Date(Date.now() - 60_000), rateToBase: dec(7) },
+  await prisma.currencyRate.create({
+    data: { currency: "LYD", effectiveFrom: new Date(Date.now() - 60_000), rateToMain: perMain(7) },
   });
   const setup = await setupSale({ currency: "USD" });
   await applyMovement(prisma, {
@@ -134,8 +135,8 @@ describe("taking it back", () => {
   it("hands back the same dinars though the rate has moved", async () => {
     const s = await counter();
     const sale = await sell(s, "100", { rate: "7" });
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", effectiveFrom: new Date(), rateToBase: dec(9) },
+    await prisma.currencyRate.create({
+      data: { currency: "LYD", effectiveFrom: new Date(), rateToMain: perMain(9) },
     });
 
     expect(await getReturnContext(sale.id)).toMatchObject({

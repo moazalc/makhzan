@@ -9,10 +9,9 @@ import type { ReportParams, ReportResult } from "@/modules/reports/types";
 // Stock valuation and dead stock — two lenses on one dataset, in one report,
 // because the second is only ever read as a follow-up to the first.
 //
-// Value is measured in dollars (Phase 1d) from `Product.costPriceMain`, frozen
-// when the stock was costed, with the dinar figure from `costPriceBase` carried
-// beside it for the before/after page. Both are stored, never converted at read
-// time: nothing here reads a rate.
+// Value is in the main currency, from `Product.costPriceMain`, frozen when the
+// stock was costed. It is stored, never converted at read time: nothing here
+// reads a rate.
 //
 // R3 in its other form: a product with no recorded cost is NOT a free product.
 // It is listed with its quantity and no value, and counted, so the reader can
@@ -25,8 +24,6 @@ export type InventoryRow = {
   id: string;
   label: string;
   quantity: string;
-  /** Null when any product behind this row has no recorded cost. */
-  valueBase: string | null;
   /** The measured figure, in dollars. Null when any product behind this row has no USD cost. */
   valueMain: string | null;
   /** Dead-stock lens only. Null when the product has never sold at all. */
@@ -56,11 +53,9 @@ const DAY_MS = 86_400_000;
 type RawRow = {
   id: string | null;
   quantity: Prisma.Decimal;
-  value: Prisma.Decimal | null;
   value_main: Prisma.Decimal | null;
   products: bigint;
   uncosted: bigint;
-  uncosted_base: bigint;
   costed: bigint;
   last_sale: Date | null;
 };
@@ -92,7 +87,6 @@ export async function runInventory(
         sl."warehouseId"      AS warehouse_id,
         sl."quantity"         AS quantity,
         p."manufacturerId"    AS manufacturer_id,
-        p."costPriceBase"     AS unit_cost,
         p."costPriceMain"      AS unit_cost_main,
         ${GROUPINGS[grouping]}::text AS group_id,
         -- The last time this product left on a SALE. NULL where it has never
@@ -126,17 +120,11 @@ export async function runInventory(
       -- One uncosted product blanks the group. Summing only the costed part
       -- understates the holding, which reads as a smaller warehouse rather
       -- than an incomplete answer.
-      CASE WHEN bool_or(unit_cost IS NULL) THEN NULL
-           ELSE SUM(quantity * unit_cost) END             AS value,
       CASE WHEN bool_or(unit_cost_main IS NULL) THEN NULL
            ELSE SUM(quantity * unit_cost_main) END         AS value_main,
       COUNT(*)                                            AS products,
-      -- Coverage follows the figure the report shows: a dinar-only cost is
-      -- unknown in dollars, so it is uncosted here.
       COUNT(*) FILTER (WHERE unit_cost_main IS NULL)       AS uncosted,
       COUNT(*) FILTER (WHERE unit_cost_main IS NOT NULL)   AS costed,
-      -- The same count on the dinar cost, for the before/after page.
-      COUNT(*) FILTER (WHERE unit_cost IS NULL)           AS uncosted_base,
       MAX(last_sale)                                      AS last_sale
     FROM filtered
     GROUP BY group_id
@@ -148,7 +136,6 @@ export async function runInventory(
     id: raw.id ?? "",
     label: labels.get(raw.id ?? "") ?? "—",
     quantity: (raw.quantity ?? ZERO).toDecimalPlaces(3).toString(),
-    valueBase: raw.value === null ? null : raw.value.toDecimalPlaces(2).toString(),
     valueMain: raw.value_main === null ? null : raw.value_main.toDecimalPlaces(2).toString(),
     daysSinceSale: raw.last_sale
       ? Math.floor((asOf.getTime() - raw.last_sale.getTime()) / DAY_MS)
@@ -170,18 +157,16 @@ export async function runInventory(
     totals: mapped.length ? totalsOf(mapped) : null,
     meta: {
       rowCount: mapped.length,
-      baseCurrency: settings.baseCurrency,
+      currency: settings.mainCurrency,
       coverage: {
         costed: rows.reduce((sum, r) => sum + Number(r.costed), 0),
         uncosted: rows.reduce((sum, r) => sum + Number(r.uncosted), 0),
       },
-      uncostedBase: rows.reduce((sum, r) => sum + Number(r.uncosted_base), 0),
     },
   };
 }
 
 function totalsOf(rows: InventoryRow[]): InventoryRow {
-  const anyUnknown = rows.some((row) => row.valueBase === null);
   const anyUnknownMain = rows.some((row) => row.valueMain === null);
   return {
     id: "__total__",
@@ -190,9 +175,6 @@ function totalsOf(rows: InventoryRow[]): InventoryRow {
       .reduce((sum, row) => sum.plus(row.quantity), ZERO)
       .toDecimalPlaces(3)
       .toString(),
-    valueBase: anyUnknown
-      ? null
-      : rows.reduce((sum, row) => sum.plus(row.valueBase!), ZERO).toDecimalPlaces(2).toString(),
     valueMain: anyUnknownMain
       ? null
       : rows.reduce((sum, row) => sum.plus(row.valueMain!), ZERO).toDecimalPlaces(2).toString(),

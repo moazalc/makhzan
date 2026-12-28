@@ -1,7 +1,8 @@
+import { perMain as toRate } from "../helpers/rates";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
-import { dec, makeProduct, makeThirdParty } from "../helpers/fixtures";
+import { makeProduct, makeThirdParty } from "../helpers/fixtures";
 import { makeValidatedInvoice, setupSale } from "../helpers/invoice-flow";
 import {
   createAccount,
@@ -60,8 +61,8 @@ async function purchaseWithLandedCost() {
     makeProduct(),
     prisma.expenseCategory.create({ data: { name: "شحن" } }),
   ]);
-  await prisma.exchangeRate.create({
-    data: { currency: "USD", effectiveFrom: on("2020-01-01"), rateToBase: dec("9") },
+  await prisma.currencyRate.create({
+    data: { currency: "LYD", effectiveFrom: on("2020-01-01"), rateToMain: toRate("9") },
   });
   const order = await createPurchaseOrder({
     customerId: vendor.id,

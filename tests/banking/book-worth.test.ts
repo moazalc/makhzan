@@ -1,3 +1,4 @@
+import { perMain as toRate } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
@@ -21,9 +22,9 @@ let lyd = "";
 let usd = "";
 
 async function rate(perMain: string) {
-  await prisma.exchangeRate.deleteMany({ where: { currency: "USD" } });
-  await prisma.exchangeRate.create({
-    data: { currency: "USD", rateToBase: perMain, effectiveFrom: new Date("2020-01-01") },
+  await prisma.currencyRate.deleteMany({ where: { currency: "LYD" } });
+  await prisma.currencyRate.create({
+    data: { currency: "LYD", rateToMain: toRate(perMain), effectiveFrom: new Date("2020-01-01") },
   });
 }
 

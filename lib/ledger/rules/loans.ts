@@ -17,10 +17,8 @@ export type LoanFacts = {
   principal: Prisma.Decimal;
   /** Loan.principalMain */
   principalMain: Prisma.Decimal | null;
-  /** Loan.exchangeRate */
-  exchangeRate: Prisma.Decimal;
-  /** Loan.usdRate */
-  usdRate: Prisma.Decimal | null;
+  /** Loan.rateToMain */
+  rateToMain: Prisma.Decimal | null;
   /** Loan.accountId; null for a loan that predates the system */
   bankAccountId: string | null;
 };
@@ -35,7 +33,7 @@ export function giveLoan(f: LoanFacts): RuleEntry {
   const held = {
     amount: f.principal,
     currency: f.currency,
-    rate: currencyPerMain(f.currency, f.exchangeRate, f.usdRate),
+    rate: currencyPerMain(f.currency, f.rateToMain),
   };
   const party = { counterpartyId: f.counterpartyId };
   const other = (side: typeof debit) =>
@@ -70,10 +68,8 @@ export type LoanRepaymentFacts = {
     amount: Prisma.Decimal;
     /** AccountTransaction.amountDeltaMain */
     usd: Prisma.Decimal | null;
-    /** AccountTransaction.exchangeRate */
-    exchangeRate: Prisma.Decimal;
-    /** AccountTransaction.usdRate */
-    usdRate: Prisma.Decimal | null;
+    /** AccountTransaction.rateToMain */
+    rateToMain: Prisma.Decimal | null;
   } | null;
 };
 
@@ -90,7 +86,7 @@ export function repayLoan(f: LoanRepaymentFacts): RuleEntry {
   const loanHeld = {
     amount: f.amount,
     currency: loan.currency,
-    rate: currencyPerMain(loan.currency, loan.exchangeRate, loan.usdRate),
+    rate: currencyPerMain(loan.currency, loan.rateToMain),
   };
   const party = { counterpartyId: loan.counterpartyId };
   const otherMain = cash === null ? loanMain : requireMain(cash.usd, "AccountTransaction.amountDeltaMain").abs();
@@ -103,7 +99,7 @@ export function repayLoan(f: LoanRepaymentFacts): RuleEntry {
           {
             amount: cash.amount,
             currency: cash.currency,
-            rate: currencyPerMain(cash.currency, cash.exchangeRate, cash.usdRate),
+            rate: currencyPerMain(cash.currency, cash.rateToMain),
           },
           { bankAccountId: cash.bankAccountId },
         );

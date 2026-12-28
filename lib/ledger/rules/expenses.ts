@@ -13,10 +13,8 @@ export type ExpenseFacts = {
   amount: Prisma.Decimal;
   /** Expense.currency */
   currency: Currency;
-  /** Expense.exchangeRate */
-  exchangeRate: Prisma.Decimal;
-  /** Expense.usdRate */
-  usdRate: Prisma.Decimal | null;
+  /** Expense.rateToMain */
+  rateToMain: Prisma.Decimal | null;
   /** Expense.amountMain */
   amountMain: Prisma.Decimal | null;
 };
@@ -24,7 +22,7 @@ export type ExpenseFacts = {
 /** An expense counts when it is recorded, paid or not. Dr its category, Cr expensesToPay. */
 export function recordExpense(f: ExpenseFacts): RuleEntry {
   const usd = requireMain(f.amountMain, "Expense.amountMain");
-  const held = { amount: f.amount, currency: f.currency, rate: currencyPerMain(f.currency, f.exchangeRate, f.usdRate) };
+  const held = { amount: f.amount, currency: f.currency, rate: currencyPerMain(f.currency, f.rateToMain) };
   return {
     date: f.date,
     sourceType: "EXPENSE",
@@ -53,10 +51,8 @@ export type ExpensePaymentFacts = {
   accountCurrency: Currency;
   /** AccountTransaction.amountDelta (< 0) */
   cashAmount: Prisma.Decimal;
-  /** AccountTransaction.exchangeRate */
-  cashExchangeRate: Prisma.Decimal;
-  /** AccountTransaction.usdRate */
-  cashUsdRate: Prisma.Decimal | null;
+  /** AccountTransaction.rateToMain */
+  cashRateToMain: Prisma.Decimal | null;
   /** AccountTransaction.amountDeltaMain */
   cashMain: Prisma.Decimal | null;
 };
@@ -83,7 +79,7 @@ export function payExpense(f: ExpensePaymentFacts): RuleEntry {
       ...debit({ system: "expensesToPay" }, owedMain, {
         amount: settled,
         currency: x.currency,
-        rate: currencyPerMain(x.currency, x.exchangeRate, x.usdRate),
+        rate: currencyPerMain(x.currency, x.rateToMain),
       }),
       ...credit(
         { cash: f.bankAccountId },
@@ -91,7 +87,7 @@ export function payExpense(f: ExpensePaymentFacts): RuleEntry {
         {
           amount: f.cashAmount,
           currency: f.accountCurrency,
-          rate: currencyPerMain(f.accountCurrency, f.cashExchangeRate, f.cashUsdRate),
+          rate: currencyPerMain(f.accountCurrency, f.cashRateToMain),
         },
         { bankAccountId: f.bankAccountId },
       ),

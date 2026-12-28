@@ -17,10 +17,8 @@ export type OldSalaryCashFacts = {
   currency: Currency;
   /** AccountTransaction.amountDelta (< 0) */
   amountDelta: Prisma.Decimal;
-  /** AccountTransaction.exchangeRate */
-  exchangeRate: Prisma.Decimal;
-  /** AccountTransaction.usdRate */
-  usdRate: Prisma.Decimal | null;
+  /** AccountTransaction.rateToMain */
+  rateToMain: Prisma.Decimal | null;
   /** AccountTransaction.amountDeltaMain */
   amountDeltaMain: Prisma.Decimal | null;
 };
@@ -28,7 +26,7 @@ export type OldSalaryCashFacts = {
 /** A salary paid before payslips existed: Dr salaries, Cr cash at the row's USD. */
 export function oldSalaryCash(f: OldSalaryCashFacts): RuleEntry {
   const usd = requireMain(f.amountDeltaMain, "AccountTransaction.amountDeltaMain").abs();
-  const held = { amount: f.amountDelta, currency: f.currency, rate: currencyPerMain(f.currency, f.exchangeRate, f.usdRate) };
+  const held = { amount: f.amountDelta, currency: f.currency, rate: currencyPerMain(f.currency, f.rateToMain) };
   return {
     date: f.date,
     sourceType: "OLD_SALARY_CASH",
@@ -51,16 +49,14 @@ export type OldExpenseCreditFacts = {
   move: PartyMove;
   /** CreditEntry.currency */
   currency: Currency;
-  /** CreditEntry.exchangeRate */
-  exchangeRate: Prisma.Decimal;
-  /** CreditEntry.usdRate */
-  usdRate: Prisma.Decimal | null;
+  /** CreditEntry.rateToMain */
+  rateToMain: Prisma.Decimal | null;
 };
 
 /** An expense bought on credit by the older flow: Dr its category (else debtAdjustments), Cr the party. */
 export function oldExpenseCredit(f: OldExpenseCreditFacts): RuleEntry {
-  const usd = usdOf(f.move.amountDelta.abs(), f.currency, f.exchangeRate, f.usdRate);
-  const rate = currencyPerMain(f.currency, f.exchangeRate, f.usdRate);
+  const usd = usdOf(f.move.amountDelta.abs(), f.currency, f.rateToMain);
+  const rate = currencyPerMain(f.currency, f.rateToMain);
   const other = f.categoryId ? { expense: f.categoryId } : ({ system: "debtAdjustments" } as const);
   const otherSide = debitDelta(f.move).isNegative() ? debit : credit;
   return {

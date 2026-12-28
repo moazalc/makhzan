@@ -260,7 +260,7 @@ describe("settlements between third parties", () => {
     });
 
     expect(settlement.toAmount.toString()).toBe("3600");
-    expect(settlement.fxDifferenceBase.toString()).toBe("-104");
+    expect(settlement.fxDifferenceMain!.toFixed(2)).toBe("-20.80");
     expect((await balance(a.id, "USD", "RECEIVABLE")).toString()).toBe("0");
     expect((await balance(b.id, "AED", "PAYABLE")).toString()).toBe("1400");
   });
@@ -280,7 +280,7 @@ describe("settlements between third parties", () => {
       toCurrency: "USD",
       toDirection: "PAYABLE",
     });
-    expect(settlement.fxDifferenceBase.toString()).toBe("0");
+    expect(settlement.fxDifferenceMain!.toString()).toBe("0");
     expect(settlement.rate.toString()).toBe("1");
   });
 

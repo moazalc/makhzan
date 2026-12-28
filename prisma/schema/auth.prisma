@@ -4,10 +4,10 @@
 // ---------------------------------------------------------------------------
 
 model User {
-  id            String    @id
+  id            String  @id
   name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
+  email         String  @unique
+  emailVerified Boolean @default(false)
   image         String?
 
   /// The avatar's path under the storage root. Separate from `image` above:
@@ -21,10 +21,10 @@ model User {
   /// than a date because the list lives in the code, not in a table.
   lastSeenReleaseId String?
 
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  sessions      Session[]
-  accounts      Account[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  sessions  Session[]
+  accounts  Account[]
 
   // RBAC (see rbac.prisma) — additive, not managed by Better Auth
   isSuperAdmin Boolean    @default(false)
@@ -40,7 +40,7 @@ model User {
 
   // money (see money.prisma) — who entered a rate. SetNull on the far side:
   // the rate is a fact and outlives the account that recorded it.
-  exchangeRates ExchangeRate[]
+  currencyRates CurrencyRate[]
 
   // settings (see settings.prisma) — additive. Cascades: a preference is
   // worthless without the account it belongs to.
@@ -50,8 +50,6 @@ model User {
   // the vendor's invoice scan outlives the clerk who uploaded it.
   attachments Attachment[]
 
-  @@map("user")
-
   savedReportViews SavedReportView[]
 
   // ledger (see ledger.prisma) — additive. Restrict: a journal entry is a
@@ -59,6 +57,8 @@ model User {
   journalsCreated  JournalEntry[]     @relation("JournalCreatedBy")
   journalsApproved JournalEntry[]     @relation("JournalApprovedBy")
   periodsClosed    AccountingPeriod[] @relation("PeriodClosedBy")
+
+  @@map("user")
 }
 
 model Session {

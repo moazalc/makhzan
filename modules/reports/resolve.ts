@@ -1,6 +1,5 @@
 import "server-only";
 import { getSettings } from "@/modules/settings/service";
-import { MEASURE_CURRENCY } from "@/lib/measure";
 import type { FilterDef } from "@/components/data-table/filter-types";
 import { parseReportParams } from "./engine";
 import { getReportFilters } from "./registry";
@@ -46,8 +45,7 @@ export async function resolveReport(
     fiscalYearStartMonth: settings.fiscalYearStartMonth,
     timezone: settings.timezone,
     weekStartDay: settings.weekStartDay,
-    baseCurrency: settings.baseCurrency,
-    measureCurrency: MEASURE_CURRENCY,
+    measureCurrency: settings.mainCurrency,
   };
   const now = new Date();
   const first = parseReportParams(report, search, reportSettings, now);

@@ -18,14 +18,14 @@ const account = { id: "acc1", name: "الوحدة", nameEn: "Wahda Bank", curren
 const allocation = (over: Partial<SettlementAllocation> = {}): SettlementAllocation => ({
   id: "alloc1",
   amount: "3000.00",
-  amountBase: "16500.00",
   amountMain: "3000.00",
-  exchangeRate: "5.500000",
+  rateToMain: "1",
   createdAt: new Date("2026-04-02T09:00:00Z"),
   cashTxn: {
     ref: "RV-00142",
     externalRef: "chq 88123",
     valueDate: new Date("2026-03-12T00:00:00Z"),
+    rateToMain: "0.181818181818182",
     account,
   },
   ...over,
@@ -56,8 +56,8 @@ const refund = (over: Partial<SettlementRefund> = {}): SettlementRefund => ({
 });
 
 /** A dollar invoice in a company whose cash is dinars. */
-const rowsOf = (args: Omit<Parameters<typeof settlementRows>[0], "currency" | "baseCurrency">) =>
-  settlementRows({ currency: "USD", baseCurrency: "LYD", ...args });
+const rowsOf = (args: Omit<Parameters<typeof settlementRows>[0], "currency">) =>
+  settlementRows({ currency: "USD", ...args });
 
 describe("settlementRows — what was really handed over", () => {
   it("shows the dinars and their rate on a dollar invoice paid in dinars", () => {
@@ -65,7 +65,7 @@ describe("settlementRows — what was really handed over", () => {
     expect(row).toMatchObject({
       amount: "3000.00",
       amountMain: "3000.00",
-      cashLeg: { amount: "16500.00", currency: "LYD", rate: "5.500000" },
+      cashLeg: { amount: "16500.00", currency: "LYD", rate: "5.5" },
     });
   });
 

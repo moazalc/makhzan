@@ -53,9 +53,6 @@ async function sell(
   const order = await createOrder({
     customerId,
     currency,
-    // Non-base documents carry an explicit rate so the test never depends on a
-    // rate happening to be on file for the day.
-    exchangeRate: currency === "LYD" ? undefined : "5",
     discountPct: opts.docDiscount ?? "0",
     lines: oneLine(productId, opts.quantity ?? "1", unitPrice, opts.lineDiscount ?? "0"),
   });

@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin, asUser } from "../helpers/auth";
@@ -144,8 +145,8 @@ describe("commitImport", () => {
 
 describe("commitImport — typed costs in USD", () => {
   it("records every distinct typed cost on its own product", async () => {
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", effectiveFrom: new Date("2020-01-01T00:00:00.000Z"), rateToBase: new Prisma.Decimal("9") },
+    await prisma.currencyRate.create({
+      data: { currency: "LYD", effectiveFrom: new Date("2020-01-01T00:00:00.000Z"), rateToMain: perMain("9") },
     });
     await planAndCommit(["label", "costPriceMain"], [["أ", "10"], ["ب", "5"], ["ج", "10"], ["د", ""]]);
 
@@ -197,7 +198,6 @@ describe("commitImport — opening stock (D56)", () => {
 
     const movement = await prisma.stockMovement.findFirstOrThrow();
     expect(movement.unitCostMain?.toString()).toBe("32.5");
-    expect(movement.unitCost?.toString()).toBe("162.5"); // the seeded 5 LYD per USD
   });
 
   it("skips a row whose quantity is blank", async () => {
@@ -254,7 +254,6 @@ describe("commitImport — opening stock (D56)", () => {
         warehouseId: warehouse.id,
         type: "INITIAL",
         qtyDelta: new Prisma.Decimal("12"),
-        unitCost: new Prisma.Decimal("162.50"),
         unitCostMain: new Prisma.Decimal("32.50"),
       }),
     );
@@ -269,7 +268,6 @@ describe("commitImport — opening stock (D56)", () => {
       type: m.type,
       qtyDelta: m.qtyDelta.toString(),
       qtyAfter: m.qtyAfter.toString(),
-      unitCost: m.unitCost?.toString() ?? null,
       unitCostMain: m.unitCostMain?.toString() ?? null,
       warehouseId: m.warehouseId,
       reasonCode: m.reasonCode,

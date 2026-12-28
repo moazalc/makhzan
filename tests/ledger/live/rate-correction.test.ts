@@ -23,7 +23,7 @@ describe("rate corrections", () => {
     const before = await activeFor("INVOICE", inv.id);
     const entries = await prisma.journalEntry.count();
 
-    await correctExchangeRate({ id: inv.usdRateId!, rateToBase: "4", note: "typo" });
+    await correctExchangeRate({ id: inv.rateId!, rate: "4", per: "main", note: "typo" });
 
     expect(await activeFor("INVOICE", inv.id)).toBe(before);
     expect(await prisma.journalEntry.count()).toBe(entries);

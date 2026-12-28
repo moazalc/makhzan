@@ -5,16 +5,14 @@ import { RuleError, type RuleEntry, type RuleLine } from "./types";
 type Measured = {
   /** The row's currency */
   currency: Currency;
-  /** The row's exchangeRate */
-  exchangeRate: Prisma.Decimal;
-  /** The row's usdRate */
-  usdRate: Prisma.Decimal | null;
+  /** The row's rateToMain */
+  rateToMain: Prisma.Decimal | null;
 };
 
 const held = (amount: Prisma.Decimal, m: Measured) => ({
   amount,
   currency: m.currency,
-  rate: currencyPerMain(m.currency, m.exchangeRate, m.usdRate),
+  rate: currencyPerMain(m.currency, m.rateToMain),
 });
 
 /** A cash row in another currency than the record it belongs to. */
@@ -114,7 +112,7 @@ export function paySalary(f: SalaryPaymentFacts): RuleEntry {
     );
   }
   if (f.advanceDeduction.gt(0)) {
-    const advanceMain = usdOf(f.advanceDeduction, f.currency, f.exchangeRate, f.usdRate);
+    const advanceMain = usdOf(f.advanceDeduction, f.currency, f.rateToMain);
     gap = gap.minus(advanceMain);
     lines.push(...credit({ system: "salaryAdvances" }, advanceMain, held(f.advanceDeduction, f), employee));
   }

@@ -110,9 +110,7 @@ export default async function ExpenseDetailPage({
                   amount: expense.amount.toString(),
                   date: expense.date.toISOString().slice(0, 10),
                   note: expense.note ?? "",
-                  rate: expense.usdRate
-                    ? expense.exchangeRate.div(expense.usdRate).toSignificantDigits(10).toString()
-                    : "",
+                  rate: expense.rateToMain?.toString() ?? "",
                 }}
               />
             )}

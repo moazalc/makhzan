@@ -35,7 +35,6 @@ const SETTINGS: ReportSettings = {
   fiscalYearStartMonth: 1,
   timezone: "Africa/Tripoli",
   weekStartDay: 0,
-  baseCurrency: "LYD",
   measureCurrency: "USD",
 };
 const NOW = new Date("2026-09-15T09:00:00.000Z");
@@ -185,11 +184,6 @@ describe("chartDataFor", () => {
   const row = (id: string, revenue: string, margin: string | null): SalesMarginRow => ({
     id,
     label: id,
-    revenueBase: revenue,
-    costedRevenueBase: revenue,
-    cogsBase: margin === null ? null : "1",
-    marginBase: margin,
-    marginPct: null,
     revenueMain: revenue,
     costedRevenueMain: revenue,
     cogsMain: margin === null ? null : "1",
@@ -244,11 +238,6 @@ describe("comparison columns", () => {
   const row = (id: string, revenue: string, margin: string | null): SalesMarginRow => ({
     id,
     label: id,
-    revenueBase: revenue,
-    costedRevenueBase: revenue,
-    cogsBase: margin === null ? null : "1",
-    marginBase: margin,
-    marginPct: null,
     revenueMain: revenue,
     costedRevenueMain: revenue,
     cogsMain: margin === null ? null : "1",
@@ -300,11 +289,6 @@ describe("sales & margin columns", () => {
   const row = (over: Partial<SalesMarginRow> = {}): SalesMarginRow => ({
     id: "p1",
     label: "Ahmed",
-    revenueBase: "1000",
-    costedRevenueBase: "1000",
-    cogsBase: "600",
-    marginBase: "400",
-    marginPct: "40",
     revenueMain: "100",
     costedRevenueMain: "100",
     cogsMain: "60",
@@ -351,23 +335,23 @@ describe("sales & margin columns", () => {
 
   it("names the grouped column after the active dimension", async () => {
     const params = paramsFor("by=product") as unknown as ReportParams<SalesMarginExtra>;
-    expect(salesMarginColumns(params, "LYD")[0].header.en).toBe("Product");
+    expect(salesMarginColumns(params, "USD")[0].header.en).toBe("Product");
   });
 
   it("drops the margin columns entirely on the purchase side", async () => {
     // You do not earn margin on a supplier, so the columns are absent rather
     // than present and full of dashes.
     const params = paramsFor("by=party&direction=purchase") as unknown as ReportParams<SalesMarginExtra>;
-    const ids = salesMarginColumns(params, "LYD").map((c) => c.id);
+    const ids = salesMarginColumns(params, "USD").map((c) => c.id);
     expect(ids).not.toContain("marginMain");
     expect(ids).not.toContain("cogsMain");
-    expect(salesMarginColumns(params, "LYD")[1].header.en).toBe("Spend");
+    expect(salesMarginColumns(params, "USD")[1].header.en).toBe("Spend");
   });
 
   it("opens on the by-invoice view: date and party columns, no document count", () => {
     const params = paramsFor("") as unknown as ReportParams<SalesMarginExtra>;
     expect(params.dimension?.key).toBe("invoice");
-    const ids = salesMarginColumns(params, "LYD").map((c) => c.id);
+    const ids = salesMarginColumns(params, "USD").map((c) => c.id);
     expect(ids.slice(0, 3)).toEqual(["label", "date", "party"]);
     expect(ids).not.toContain("documents");
   });
@@ -376,13 +360,13 @@ describe("sales & margin columns", () => {
     const params = paramsFor("") as unknown as ReportParams<SalesMarginExtra>;
     const ret = row({
       label: "CN-2026-0003",
-      revenueBase: "-100",
+      revenueMain: "-100",
       document: { date: "2026-09-10", party: "Ali", isReturn: true, credits: "INV-2026-0040" },
     });
     const [label] = cells(params, ret);
     expect(label).toContain("CN-2026-0003");
     expect(label).toContain("Return of INV-2026-0040");
-    expect(salesMarginColumns(params, "LYD")[0].exportValue!(ret, { locale: "en", calendar: "gregorian" })).toBe("CN-2026-0003 → INV-2026-0040");
+    expect(salesMarginColumns(params, "USD")[0].exportValue!(ret, { locale: "en", calendar: "gregorian" })).toBe("CN-2026-0003 → INV-2026-0040");
   });
 
   it("has no per-row comparison when rows are documents or dates", () => {
@@ -394,7 +378,7 @@ describe("sales & margin columns", () => {
 
   it("gives every column an export value, so nothing is lost in the file", async () => {
     const params = paramsFor("by=party") as unknown as ReportParams<SalesMarginExtra>;
-    for (const column of salesMarginColumns(params, "LYD")) {
+    for (const column of salesMarginColumns(params, "USD")) {
       expect(column.exportValue).toBeTypeOf("function");
     }
   });
@@ -404,11 +388,6 @@ describe("the printed report sheet", () => {
   const row = (id: string, revenue: string, margin: string | null): SalesMarginRow => ({
     id,
     label: id,
-    revenueBase: revenue,
-    costedRevenueBase: revenue,
-    cogsBase: margin === null ? null : "600",
-    marginBase: margin,
-    marginPct: margin === null ? null : "40",
     revenueMain: revenue,
     costedRevenueMain: revenue,
     cogsMain: margin === null ? null : "600",
@@ -425,12 +404,12 @@ describe("the printed report sheet", () => {
   ) => {
     const params = paramsFor(query);
     const printable = {
-      report: { ...report, run: async () => ({ rows: [], meta: { rowCount: 0, baseCurrency: "LYD" } }) },
+      report: { ...report, run: async () => ({ rows: [], meta: { rowCount: 0, currency: "USD" } }) },
       params,
       result: {
         rows: [row("a", "1000", "400")],
         totals: row("__total__", "1000", "400"),
-        meta: { rowCount: 1, baseCurrency: "LYD" },
+        meta: { rowCount: 1, currency: "USD" },
       },
       org: null,
       generatedAt: new Date("2026-09-15T09:00:00.000Z"),
@@ -467,7 +446,7 @@ describe("the printed report sheet", () => {
       result: {
         rows: [row("a", "1000", null)],
         totals: row("__total__", "1000", null),
-        meta: { rowCount: 1, baseCurrency: "LYD", coverage: { costed: 4, uncosted: 1 } },
+        meta: { rowCount: 1, currency: "USD", coverage: { costed: 4, uncosted: 1 } },
       },
     });
     expect(html).toContain("4");
@@ -479,7 +458,7 @@ describe("the printed report sheet", () => {
       result: {
         rows: [row("a", "1000", "400")],
         totals: row("__total__", "1000", "400"),
-        meta: { rowCount: 1, baseCurrency: "LYD", unmeasured: 3 },
+        meta: { rowCount: 1, currency: "USD", unmeasured: 3 },
       },
     });
     expect(html).toContain("3 document(s) have no dollar rate");

@@ -1,3 +1,4 @@
+import { perMain } from "../../helpers/rates";
 import { describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { expectBalanced, lineOn, summary } from "../../helpers/ledger";
@@ -11,14 +12,14 @@ const invalid = expect.objectContaining({ code: "INVALID_FACTS" });
 const entry: PartyEntryFacts = {
   creditEntryId: "c1", date, type: "OPENING",
   moves: [{ counterpartyId: "p1", isVendor: false, direction: "RECEIVABLE", amountDelta: D(1000) }],
-  currency: "USD", exchangeRate: D(7), usdRate: D(7),
+  currency: "USD", rateToMain: D(1),
 };
 const [debt] = entry.moves;
 const settlement: SettlementFacts = {
   settlementId: "s1", date,
   legs: [
-    { counterpartyId: "p1", isVendor: false, direction: "RECEIVABLE", amountDelta: D(-1000), currency: "USD", exchangeRate: D(7), usdRate: D(7) },
-    { counterpartyId: "v1", isVendor: true, direction: "PAYABLE", amountDelta: D(-1000), currency: "USD", exchangeRate: D(7), usdRate: D(7) },
+    { counterpartyId: "p1", isVendor: false, direction: "RECEIVABLE", amountDelta: D(-1000), currency: "USD", rateToMain: D(1) },
+    { counterpartyId: "v1", isVendor: true, direction: "PAYABLE", amountDelta: D(-1000), currency: "USD", rateToMain: D(1) },
   ],
 };
 const [customer, vendor] = settlement.legs;
@@ -47,7 +48,7 @@ describe("partyEntry", () => {
   it("undoing an opening debt that was partly paid leaves nothing in opening balances", () => {
     // Opened at 70,000 LYD, 50,000 paid since: the undo lands on both sides.
     const e = partyEntry({
-      ...entry, currency: "LYD", exchangeRate: D(1),
+      ...entry, currency: "LYD", rateToMain: perMain(7),
       moves: [{ ...debt, amountDelta: D(-20000) }, { ...debt, direction: "PAYABLE", amountDelta: D(50000) }],
     });
     expectBalanced(e);
@@ -60,7 +61,7 @@ describe("partyEntry", () => {
 
   it("split moves share one rounded total", () => {
     const e = partyEntry({
-      ...entry, currency: "LYD", exchangeRate: D(1),
+      ...entry, currency: "LYD", rateToMain: perMain(7),
       moves: [{ ...debt, amountDelta: D("-33.33") }, { ...debt, direction: "PAYABLE", amountDelta: D("66.67") }],
     });
     expectBalanced(e);
@@ -72,8 +73,8 @@ describe("partyEntry", () => {
     expect(() => partyEntry({ ...entry, moves: [] })).toThrow(invalid);
   });
 
-  it("a party row with no USD rate is refused", () => {
-    expect(() => partyEntry({ ...entry, currency: "LYD", exchangeRate: D(1), usdRate: null })).toThrow(missing);
+  it("a party row with no rate is refused", () => {
+    expect(() => partyEntry({ ...entry, currency: "LYD", rateToMain: null })).toThrow(missing);
   });
 });
 
@@ -89,7 +90,7 @@ describe("partySettlement", () => {
   it("a settlement at an agreed rate books the gap", () => {
     const e = partySettlement({
       ...settlement,
-      legs: [customer, { ...vendor, amountDelta: D(-7500), currency: "LYD", exchangeRate: D(1) }],
+      legs: [customer, { ...vendor, amountDelta: D(-7500), currency: "LYD", rateToMain: perMain(7) }],
     });
     expectBalanced(e);
     expect(summary(e)).toEqual(["credit receivables 1000.00", "debit payables 1071.43", "credit realisedFx 71.43"]);

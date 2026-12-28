@@ -83,7 +83,7 @@ describe("selling loaders", () => {
   it("an invoice from before the first rate is measured at it", async () => {
     await fullFlow();
     const sale = await prisma.invoice.findFirstOrThrow({ where: { direction: "SALE" } });
-    await prisma.invoice.update({ where: { id: sale.id }, data: { usdRate: null, subtotalMain: null, taxTotalMain: null, totalMain: null } });
+    await prisma.invoice.update({ where: { id: sale.id }, data: { rateToMain: null, subtotalMain: null, taxTotalMain: null, totalMain: null } });
     const { entry, fills } = await load("INVOICE", sale.id);
     expect(summary(entry)).toEqual(["debit receivables 64.00", "credit sales 64.00"]);
     expect(fills.length).toBeGreaterThan(0);

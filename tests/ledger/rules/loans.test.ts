@@ -1,3 +1,4 @@
+import { perMain } from "../../helpers/rates";
 import { describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { expectBalanced, lineOn, summary } from "../../helpers/ledger";
@@ -10,13 +11,13 @@ const invalid = expect.objectContaining({ code: "INVALID_FACTS" });
 
 const lent: LoanFacts = {
   loanId: "l1", date, counterpartyId: "p1", direction: "RECEIVABLE",
-  currency: "LYD", principal: D(7000), principalMain: D(1000), exchangeRate: D(1), usdRate: D(7),
+  currency: "LYD", principal: D(7000), principalMain: D(1000), rateToMain: perMain(7),
   bankAccountId: "b1",
 };
 const borrowed: LoanFacts = { ...lent, direction: "PAYABLE" };
 const repayment: LoanRepaymentFacts = {
   creditEntryId: "c1", date, loan: lent, amount: D(3500), repaidBefore: D(0),
-  cash: { bankAccountId: "b1", currency: "LYD", amount: D(3500), usd: D("486.11"), exchangeRate: D(1), usdRate: D("7.2") },
+  cash: { bankAccountId: "b1", currency: "LYD", amount: D(3500), usd: D("486.11"), rateToMain: perMain("7.2") },
 };
 
 describe("loans", () => {

@@ -58,20 +58,20 @@ enum BankAccountColor {
 // A place money sits. Balance is denormalized and kept in step with the ledger
 // inside the same DB transaction (the StockLevel analogue, folded onto the row).
 model BankAccount {
-  id        String            @id @default(cuid())
-  ref       String            @unique // auto "A0001" in service.ts, editable
-  name      String // Arabic (primary)
-  nameEn    String?
-  type      BankAccountType   @default(CASH)
-  currency  Currency          @default(LYD) // fixed per account, never mixes
-  balance   Decimal           @default(0) @db.Decimal(16, 2) // denormalized running balance
+  id            String            @id @default(cuid())
+  ref           String            @unique // auto "A0001" in service.ts, editable
+  name          String // Arabic (primary)
+  nameEn        String?
+  type          BankAccountType   @default(CASH)
+  currency      Currency          @default(LYD) // fixed per account, never mixes
+  balance       Decimal           @default(0) @db.Decimal(16, 2) // denormalized running balance
   // What `balance` cost in the main currency: money in adds its value that day,
   // money out takes the average (lib/book-worth.ts). NULL until the account's
   // first movement since this exists, which starts it at that day's rate.
-  bookWorthMain Decimal? @db.Decimal(16, 2)
-  status    BankAccountStatus @default(ACTIVE)
-  isDefault Boolean           @default(false)
-  color     BankAccountColor? // optional recognition colour, see the enum
+  bookWorthMain Decimal?          @db.Decimal(16, 2)
+  status        BankAccountStatus @default(ACTIVE)
+  isDefault     Boolean           @default(false)
+  color         BankAccountColor? // optional recognition colour, see the enum
 
   // رصيد اول المدة — the starting balance, surfaced as the OPENING ledger row.
   openingBalance Decimal  @default(0) @db.Decimal(16, 2)
@@ -100,10 +100,10 @@ model BankAccount {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([status])
-
   // ledger (see ledger.prisma) — line tag
   journalLines JournalLine[]
+
+  @@index([status])
 }
 
 enum AccountTxnType {
@@ -177,18 +177,11 @@ model AccountTransaction {
   // ledger and `BankAccount.balance`.
   balanceAfter Decimal @db.Decimal(16, 2)
 
-  // What this movement was worth in BASE currency on the day it happened, and
-  // the rate that made it so — both FROZEN (Phase 3.5). `amountDeltaBase` is
-  // what reporting sums; `balanceAfter` deliberately has NO base sibling,
-  // because a running base balance would drift as rates move. The account's
-  // base value is a report-time question, answered from these entries.
-  exchangeRate    Decimal @default(1) @db.Decimal(18, 6)
-  amountDeltaBase Decimal @default(0) @db.Decimal(16, 2)
+  // What one unit of the account's currency was worth in the main currency that
+  // day, FROZEN, and what this movement was worth at it. `balanceAfter` has no
+  // main twin on purpose: a running value would drift as rates move.
+  rateToMain Decimal? @db.Decimal(30, 15)
 
-  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
-  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
-  // rate at its moment; null when no USD rate was on file.
-  usdRate        Decimal? @db.Decimal(18, 6)
   amountDeltaMain Decimal? @db.Decimal(16, 2)
 
   // The main-currency cost this movement brought in or took out, and the
@@ -244,6 +237,12 @@ model AccountTransaction {
   userId      String? // who performed it (audit)
 
   createdAt DateTime @default(now())
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  exchangeRate    Decimal? @ignore @db.Decimal(18, 6)
+  amountDeltaBase Decimal? @ignore @db.Decimal(16, 2)
+  usdRate         Decimal? @ignore @db.Decimal(18, 6)
 
   @@index([accountId, createdAt])
   @@index([counterpartyId])
@@ -334,17 +333,10 @@ model CreditEntry {
   amountDelta  Decimal @db.Decimal(16, 2) // signed
   balanceAfter Decimal @db.Decimal(16, 2) // running obligation balance after this row
 
-  // Frozen base value of this entry, same contract as AccountTransaction. The
-  // obligation itself stays per-currency — it is a POSITION, and a customer who
-  // owes $5,000 owes dollars — but "how much did we bill this month" is a
-  // measurement and reads these.
-  exchangeRate    Decimal @default(1) @db.Decimal(18, 6)
-  amountDeltaBase Decimal @default(0) @db.Decimal(16, 2)
+  // The rate that day, FROZEN, and what this entry was worth at it. The debt
+  // itself stays in its own currency; this measures it.
+  rateToMain Decimal? @db.Decimal(30, 15)
 
-  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
-  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
-  // rate at its moment; null when no USD rate was on file.
-  usdRate        Decimal? @db.Decimal(18, 6)
   amountDeltaMain Decimal? @db.Decimal(16, 2)
 
   // when this entry was matched by a cash movement, the settling transaction
@@ -378,6 +370,12 @@ model CreditEntry {
   landedCostPayments LandedCostPayment[] @relation("LandedCostCredit")
 
   createdAt DateTime @default(now())
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  exchangeRate    Decimal? @ignore @db.Decimal(18, 6)
+  amountDeltaBase Decimal? @ignore @db.Decimal(16, 2)
+  usdRate         Decimal? @ignore @db.Decimal(18, 6)
 
   @@index([counterpartyId, currency, direction])
   @@index([createdAt])
@@ -416,20 +414,6 @@ model PartySettlement {
   // both legs are in the same currency.
   rate Decimal @default(1) @db.Decimal(18, 6)
 
-  // The gap between the two legs' base values, in base. NOT a realized gain
-  // like PaymentAllocation.fxGainLossBase — no cash moved and nothing was
-  // realized. Each leg books its base value at the day's BOOK rate for its own
-  // currency (the Phase 3.5 contract for amountDeltaBase), while the amounts
-  // themselves come from the rate the parties negotiated. When those two rates
-  // disagree the legs don't balance in base, and this is that difference.
-  // Always 0 for a same-currency settlement. Surfaced in reporting;
-  // the books post their own USD gap to realised FX (lib/ledger/rules/parties.ts)
-  // once the rules are switched on in Phase 2d.
-  fxDifferenceBase Decimal @default(0) @db.Decimal(16, 2)
-
-  // Measured in USD (lib/measure.ts): the table USD rate at `valueDate`, and the
-  // sum of `positionEffect(direction, amountDeltaMain)` over its two legs.
-  usdRate         Decimal? @db.Decimal(18, 6)
   fxDifferenceMain Decimal? @db.Decimal(16, 2)
 
   valueDate DateTime @default(now())
@@ -437,6 +421,11 @@ model PartySettlement {
   userId    String?
 
   createdAt DateTime @default(now())
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  fxDifferenceBase Decimal? @ignore @db.Decimal(16, 2)
+  usdRate          Decimal? @ignore @db.Decimal(18, 6)
 
   @@index([fromPartyId])
   @@index([toPartyId])
@@ -489,22 +478,22 @@ model Expense {
   status     ExpenseStatus @default(UNPAID)
   currency   Currency // equals the paying account's currency
 
-  // Frozen rate into base and the base value of the amount above (Phase 3.5).
-  // Stored on the document, not derived from the ledger row it posts, so the
-  // document explains its own number without a join.
-  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
-  amountBase   Decimal @default(0) @db.Decimal(16, 2)
+  // The rate that day, FROZEN: what one unit of `currency` was worth in the main
+  // currency (1 in it), and the amount above at that rate.
+  rateToMain Decimal? @db.Decimal(30, 15)
 
-  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
-  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
-  // rate at its moment; null when no USD rate was on file.
-  usdRate   Decimal? @db.Decimal(18, 6)
   amountMain Decimal? @db.Decimal(16, 2)
-  date      DateTime @default(now())
-  note      String?
-  userId    String?
+  date       DateTime @default(now())
+  note       String?
+  userId     String?
 
   createdAt DateTime @default(now())
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  exchangeRate Decimal? @ignore @db.Decimal(18, 6)
+  amountBase   Decimal? @ignore @db.Decimal(16, 2)
+  usdRate      Decimal? @ignore @db.Decimal(18, 6)
 
   @@index([categoryId])
   @@index([status])
@@ -559,16 +548,10 @@ model SalaryAdvance {
   amount   Decimal  @db.Decimal(16, 2)
   currency Currency
 
-  // Frozen rate into base and the base value of the amount above (Phase 3.5).
-  // Stored on the document, not derived from the ledger row it posts, so the
-  // document explains its own number without a join.
-  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
-  amountBase   Decimal @default(0) @db.Decimal(16, 2)
+  // The rate that day, FROZEN: what one unit of `currency` was worth in the main
+  // currency (1 in it), and the amount above at that rate.
+  rateToMain Decimal? @db.Decimal(30, 15)
 
-  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
-  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
-  // rate at its moment; null when no USD rate was on file.
-  usdRate   Decimal? @db.Decimal(18, 6)
   amountMain Decimal? @db.Decimal(16, 2)
 
   accountId String
@@ -578,6 +561,12 @@ model SalaryAdvance {
   userId    String?
 
   createdAt DateTime @default(now())
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  exchangeRate Decimal? @ignore @db.Decimal(18, 6)
+  amountBase   Decimal? @ignore @db.Decimal(16, 2)
+  usdRate      Decimal? @ignore @db.Decimal(18, 6)
 
   @@index([employeeId])
   @@index([date])
@@ -594,16 +583,10 @@ model AdvanceRepayment {
   amount   Decimal  @db.Decimal(16, 2)
   currency Currency
 
-  // Frozen rate into base and the base value of the amount above (Phase 3.5).
-  // Stored on the document, not derived from the ledger row it posts, so the
-  // document explains its own number without a join.
-  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
-  amountBase   Decimal @default(0) @db.Decimal(16, 2)
+  // The rate that day, FROZEN: what one unit of `currency` was worth in the main
+  // currency (1 in it), and the amount above at that rate.
+  rateToMain Decimal? @db.Decimal(30, 15)
 
-  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
-  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
-  // rate at its moment; null when no USD rate was on file.
-  usdRate   Decimal? @db.Decimal(18, 6)
   amountMain Decimal? @db.Decimal(16, 2)
 
   accountId String
@@ -613,6 +596,12 @@ model AdvanceRepayment {
   userId    String?
 
   createdAt DateTime @default(now())
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  exchangeRate Decimal? @ignore @db.Decimal(18, 6)
+  amountBase   Decimal? @ignore @db.Decimal(16, 2)
+  usdRate      Decimal? @ignore @db.Decimal(18, 6)
 
   @@index([employeeId])
   @@index([date])
@@ -637,17 +626,11 @@ model Payslip {
 
   grossSalary Decimal @db.Decimal(16, 2) // المرتب
 
-  // Frozen rate into base and the base value of the amount above (Phase 3.5).
-  // Stored on the document, not derived from the ledger row it posts, so the
-  // document explains its own number without a join.
-  exchangeRate    Decimal @default(1) @db.Decimal(18, 6)
-  grossSalaryBase Decimal @default(0) @db.Decimal(16, 2)
+  // The rate that day, FROZEN: what one unit of `currency` was worth in the main
+  // currency (1 in it), and the amount above at that rate.
+  rateToMain Decimal? @db.Decimal(30, 15)
 
-  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
-  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
-  // rate at its moment; null when no USD rate was on file.
-  usdRate         Decimal?      @db.Decimal(18, 6)
-  grossSalaryMain  Decimal?      @db.Decimal(16, 2)
+  grossSalaryMain Decimal?      @db.Decimal(16, 2)
   paidAmount      Decimal       @default(0) @db.Decimal(16, 2) // اجمالي الدفعات على المرتب (cash)
   advanceDeducted Decimal       @default(0) @db.Decimal(16, 2) // اجمالي الخصومات من المرتب لسداد السلف
   status          PayslipStatus @default(UNPAID)
@@ -657,6 +640,12 @@ model Payslip {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  exchangeRate    Decimal? @ignore @db.Decimal(18, 6)
+  grossSalaryBase Decimal? @ignore @db.Decimal(16, 2)
+  usdRate         Decimal? @ignore @db.Decimal(18, 6)
 
   @@unique([employeeId, period])
   @@index([status])
@@ -674,25 +663,25 @@ model SalaryPayment {
   amount           Decimal @db.Decimal(16, 2) // net cash paid (المبلغ)
   advanceDeduction Decimal @default(0) @db.Decimal(16, 2) // قيمة الخصم من المرتب
 
-  // Frozen rate into base and the base value of the amount above (Phase 3.5).
-  // Stored on the document, not derived from the ledger row it posts, so the
-  // document explains its own number without a join.
-  exchangeRate Decimal @default(1) @db.Decimal(18, 6)
-  amountBase   Decimal @default(0) @db.Decimal(16, 2)
+  // The rate that day, FROZEN: what one unit of `currency` was worth in the main
+  // currency (1 in it), and the amount above at that rate.
+  rateToMain Decimal? @db.Decimal(30, 15)
 
-  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
-  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
-  // rate at its moment; null when no USD rate was on file.
-  usdRate   Decimal?     @db.Decimal(18, 6)
   amountMain Decimal?     @db.Decimal(16, 2)
-  accountId String? // null only for a deduction-only payment (no cash)
-  account   BankAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
-  currency  Currency
-  date      DateTime     @default(now())
-  note      String?
-  userId    String?
+  accountId  String? // null only for a deduction-only payment (no cash)
+  account    BankAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  currency   Currency
+  date       DateTime     @default(now())
+  note       String?
+  userId     String?
 
   createdAt DateTime @default(now())
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  exchangeRate Decimal? @ignore @db.Decimal(18, 6)
+  amountBase   Decimal? @ignore @db.Decimal(16, 2)
+  usdRate      Decimal? @ignore @db.Decimal(18, 6)
 
   @@index([payslipId])
   @@index([date])
@@ -717,22 +706,16 @@ model Loan {
 
   principal Decimal @db.Decimal(16, 2)
 
-  // Frozen rate into base and the base value of the amount above (Phase 3.5).
-  // Stored on the document, not derived from the ledger row it posts, so the
-  // document explains its own number without a join.
-  exchangeRate  Decimal @default(1) @db.Decimal(18, 6)
-  principalBase Decimal @default(0) @db.Decimal(16, 2)
+  // The rate that day, FROZEN: what one unit of `currency` was worth in the main
+  // currency (1 in it), and the amount above at that rate.
+  rateToMain Decimal? @db.Decimal(30, 15)
 
-  // Measured in USD (lib/measure.ts): the base figure above ÷ `usdRate`, to the
-  // cent. `usdRate` is the row's own rate when it is in USD, else the table USD
-  // rate at its moment; null when no USD rate was on file.
-  usdRate      Decimal?   @db.Decimal(18, 6)
   principalMain Decimal?   @db.Decimal(16, 2)
   // per-loan remaining (principal − repayments). The party-level CreditBalance
   // is the aggregate across all their loans; this is THIS loan's balance, so a
   // party with several loans settles each one independently.
-  outstanding  Decimal    @db.Decimal(16, 2)
-  status       LoanStatus @default(OPEN)
+  outstanding   Decimal    @db.Decimal(16, 2)
+  status        LoanStatus @default(OPEN)
 
   // account the disbursement moved through (null = pure credit, no cash leg)
   accountId String?
@@ -744,6 +727,12 @@ model Loan {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // From before the main currency, in dinars. Read by nothing but the move
+  // scripts; dropped once every client has moved.
+  exchangeRate  Decimal? @ignore @db.Decimal(18, 6)
+  principalBase Decimal? @ignore @db.Decimal(16, 2)
+  usdRate       Decimal? @ignore @db.Decimal(18, 6)
 
   @@index([counterpartyId])
   @@index([status])

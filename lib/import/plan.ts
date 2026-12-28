@@ -78,11 +78,6 @@ function isBlank(cell: CellValue): boolean {
   return cell === null || cell === undefined || String(cell).trim() === "";
 }
 
-function cellText(cell: CellValue): string | undefined {
-  const parsed = toText(cell);
-  return parsed.ok ? parsed.value : undefined;
-}
-
 /**
  * Read one row into the raw shape `productInputSchema` expects.
  *

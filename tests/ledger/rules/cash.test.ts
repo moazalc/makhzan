@@ -1,3 +1,4 @@
+import { perMain } from "../../helpers/rates";
 import { describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { expectBalanced, lineOn, summary } from "../../helpers/ledger";
@@ -10,16 +11,16 @@ const invalid = expect.objectContaining({ code: "INVALID_FACTS" });
 
 const transfer: TransferFacts = {
   transferId: "tr1", date,
-  out: { bankAccountId: "b1", currency: "LYD", amountDelta: D(-1000), amountDeltaMain: D("-142.86"), exchangeRate: D(1), usdRate: D(7) },
-  into: { bankAccountId: "b2", currency: "LYD", amountDelta: D(1000), amountDeltaMain: D("142.86"), exchangeRate: D(1), usdRate: D(7) },
+  out: { bankAccountId: "b1", currency: "LYD", amountDelta: D(-1000), amountDeltaMain: D("-142.86"), rateToMain: perMain(7) },
+  into: { bankAccountId: "b2", currency: "LYD", amountDelta: D(1000), amountDeltaMain: D("142.86"), rateToMain: perMain(7) },
 };
 
 const opening: ManualCashFacts = {
   cashTxnId: "t1", date, type: "OPENING", bankAccountId: "b1",
-  currency: "LYD", amountDelta: D(70000), exchangeRate: D(1), usdRate: D(7), credits: [],
+  currency: "LYD", amountDelta: D(70000), rateToMain: perMain(7), credits: [],
 };
 const receipt: ManualCashFacts = {
-  ...opening, type: "MANUAL_IN", currency: "USD", amountDelta: D(800), exchangeRate: D(7), usdRate: D(7),
+  ...opening, type: "MANUAL_IN", currency: "USD", amountDelta: D(800), rateToMain: D(1),
 };
 const move = (direction: PartyMove["direction"], amountDelta: string | number, isVendor = false): PartyMove => ({
   counterpartyId: "p1", isVendor, direction, amountDelta: D(amountDelta),
@@ -39,7 +40,7 @@ describe("bankTransfer", () => {
     const e = bankTransfer({
       ...transfer,
       out: { ...transfer.out, amountDelta: D(-7500), amountDeltaMain: D("-1071.43") },
-      into: { ...transfer.into, currency: "USD", amountDelta: D(1000), amountDeltaMain: D(1000), exchangeRate: D(7) },
+      into: { ...transfer.into, currency: "USD", amountDelta: D(1000), amountDeltaMain: D(1000), rateToMain: D(1) },
     });
     expectBalanced(e);
     expect(summary(e)).toEqual(["debit cash 1000.00", "credit cash 1071.43", "debit realisedFx 71.43"]);
@@ -95,7 +96,7 @@ describe("manualCash", () => {
 
   it("split party lines add up to the cash", () => {
     const e = manualCash({
-      ...receipt, currency: "LYD", exchangeRate: D(1), amountDelta: D(100),
+      ...receipt, currency: "LYD", rateToMain: perMain(7), amountDelta: D(100),
       credits: [move("RECEIVABLE", "-33.33"), move("PAYABLE", "66.67")],
     });
     expectBalanced(e);
@@ -117,12 +118,12 @@ describe("manualCash", () => {
   });
 
   it("a cash row with no USD rate is refused", () => {
-    expect(() => manualCash({ ...opening, usdRate: null })).toThrow(expect.objectContaining({ code: "MISSING_USD" }));
+    expect(() => manualCash({ ...opening, rateToMain: null })).toThrow(expect.objectContaining({ code: "MISSING_USD" }));
   });
 
   it("owner deposit credits capital", () => {
     const e = manualCash({
-      ...opening, type: "OWNER_IN", amountDelta: D(650), exchangeRate: D(1), usdRate: D("6.5"), credits: [],
+      ...opening, type: "OWNER_IN", amountDelta: D(650), rateToMain: perMain("6.5"), credits: [],
     });
     expectBalanced(e);
     expect(summary(e)).toEqual(["debit cash 100.00", "credit ownerCapital 100.00"]);
@@ -130,14 +131,14 @@ describe("manualCash", () => {
 
   it("owner withdrawal debits drawings", () => {
     const e = manualCash({
-      ...opening, type: "OWNER_OUT", amountDelta: D(-650), exchangeRate: D(1), usdRate: D("6.5"), credits: [],
+      ...opening, type: "OWNER_OUT", amountDelta: D(-650), rateToMain: perMain("6.5"), credits: [],
     });
     expectBalanced(e);
     expect(summary(e)).toEqual(["credit cash 100.00", "debit ownerDrawings 100.00"]);
   });
 
   it("owner rows move no party", () => {
-    const facts = { ...opening, amountDelta: D(650), usdRate: D("6.5"), credits: [move("RECEIVABLE", -650)] };
+    const facts = { ...opening, amountDelta: D(650), rateToMain: perMain("6.5"), credits: [move("RECEIVABLE", -650)] };
     expect(() => manualCash({ ...facts, type: "OWNER_IN" })).toThrow(invalid);
     expect(() => manualCash({ ...facts, type: "OWNER_OUT", amountDelta: D(-650) })).toThrow(invalid);
   });

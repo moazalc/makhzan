@@ -248,10 +248,10 @@ export type JournalFailure = Prisma.JournalFailureModel
  */
 export type JournalCheckRun = Prisma.JournalCheckRunModel
 /**
- * Model ExchangeRate
+ * Model CurrencyRate
  * 
  */
-export type ExchangeRate = Prisma.ExchangeRateModel
+export type CurrencyRate = Prisma.CurrencyRateModel
 /**
  * Model Organization
  * 

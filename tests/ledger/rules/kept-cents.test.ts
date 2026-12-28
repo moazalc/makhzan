@@ -1,3 +1,4 @@
+import { perMain } from "../../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma, resetDb } from "../../helpers/db";
@@ -43,8 +44,8 @@ describe("kept cents", () => {
   it("a tiny refund instalment keeps its customer credit line", () => {
     const f: RefundFacts = {
       cashTxnId: "tx1", date, direction: "SALE", counterpartyId: "c1", bankAccountId: "acc1", currency: "LYD",
-      cashAmount: D("-0.03"), cashExchangeRate: D(1), cashUsdRate: D("7.2"), cashMain: D("0.00"),
-      total: D(1400), creditOpened: D(1400), totalMain: D(200), exchangeRate: D(1), usdRate: D(7),
+      cashAmount: D("-0.03"), cashRateToMain: perMain("7.2"), cashMain: D("0.00"),
+      total: D(1400), creditOpened: D(1400), totalMain: D(200), rateToMain: perMain(7),
       refundedBefore: D(0),
     };
     const e = kept(creditNoteRefund(f));
@@ -57,7 +58,7 @@ describe("kept cents", () => {
     const e = kept(
       manualCash({
         cashTxnId: "t1", date, type: "MANUAL_IN", bankAccountId: "b1", currency: "LYD",
-        amountDelta: D(500), exchangeRate: D(1), usdRate: D(7),
+        amountDelta: D(500), rateToMain: perMain(7),
         credits: [
           { counterpartyId: "p1", isVendor: false, direction: "RECEIVABLE", amountDelta: D("-0.02") },
           { counterpartyId: "p1", isVendor: false, direction: "PAYABLE", amountDelta: D("499.98") },
@@ -72,9 +73,9 @@ describe("kept cents", () => {
   it("a landed-cost slice worth under a cent keeps its lines", () => {
     const e = kept(
       landedCostPayment({
-        paymentId: "lp1", date, lineAmount: D("0.01"), lineCurrency: "LYD", lineExchangeRate: D(1), lineUsdRate: D(7),
+        paymentId: "lp1", date, lineAmount: D("0.01"), lineCurrency: "LYD", lineRateToMain: perMain(7),
         bookedMain: D("0.00"), amountMain: D("0.00"),
-        paidFrom: { method: "CASH", bankAccountId: "b1", currency: "LYD", amount: D("0.01"), exchangeRate: D(1), usdRate: D(7) },
+        paidFrom: { method: "CASH", bankAccountId: "b1", currency: "LYD", amount: D("0.01"), rateToMain: perMain(7) },
       }),
     );
     expectBalanced(e);

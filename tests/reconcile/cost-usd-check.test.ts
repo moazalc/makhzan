@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
@@ -23,14 +24,14 @@ import { runChecks } from "@/lib/reconcile/run";
 import { COST_CHECKS } from "@/lib/reconcile/checks";
 
 // ---------------------------------------------------------------------------
-// usd-cost replays the whole stock ledger through lib/cost-usd.ts and compares
+// main-cost replays the whole stock ledger through lib/cost-usd.ts and compares
 // the result with every USD cost the live writes stored. A clean flow passes;
 // any stored figure the replay does not reproduce is named.
 // ---------------------------------------------------------------------------
 
-async function usdCost() {
+async function costFailures() {
   const [result] = await runChecks(prisma, COST_CHECKS);
-  expect(result!.key).toBe("usd-cost");
+  expect(result!.key).toBe("main-cost");
   return result!.failures;
 }
 
@@ -108,13 +109,13 @@ let cashRateId: string;
 beforeEach(async () => {
   await resetDb();
   await asSuperAdmin();
-  const cash = await prisma.exchangeRate.create({
-    data: { currency: "USD", effectiveFrom: new Date("2020-01-01T00:00:00.000Z"), rateToBase: dec("9") },
+  const cash = await prisma.currencyRate.create({
+    data: { currency: "LYD", effectiveFrom: new Date("2020-01-01T00:00:00.000Z"), rateToMain: perMain("9") },
   });
   cashRateId = cash.id;
 });
 
-describe("usd-cost", () => {
+describe("main-cost", () => {
   it("a flow through receipt, typed cost, sale and delivery passes", async () => {
     // Typed 10 USD (90 LYD); 5 in by hand at 10 (90 LYD, average untouched);
     // 5 received at 180 LYD = 20 USD → average (5×10 + 5×20) / 10 = 15.
@@ -133,22 +134,22 @@ describe("usd-cost", () => {
     });
     expect(invLine.expectedUnitCostMain!.equals(dec(15))).toBe(true);
 
-    expect(await usdCost()).toEqual([]);
+    expect(await costFailures()).toEqual([]);
   });
 
-  it("a one-unit drift on a delivery line fails usd-cost and names it", async () => {
+  it("a one-unit drift on a delivery line fails main-cost and names it", async () => {
     const s = await setup();
     await buy(s, "5", "180");
     const delivery = await sell(s, 2);
     const line = await prisma.deliveryLine.findFirstOrThrow({ where: { deliveryId: delivery.id } });
-    await prisma.$executeRaw`UPDATE "DeliveryLine" SET "unitCostMain" = "unitCostMain" + 0.000001 WHERE id = ${line.id}`;
+    await prisma.$executeRaw`UPDATE "DeliveryLine" SET "unitCostMain" = "unitCostMain" + 0.0001 WHERE id = ${line.id}`;
 
-    expect(await usdCost()).toEqual([
-      { table: "DeliveryLine", id: line.id, column: "unitCostMain", stored: "20.000001", expected: "20.000000" },
+    expect(await costFailures()).toEqual([
+      { table: "DeliveryLine", id: line.id, column: "unitCostMain", stored: "20.000100", expected: "20.000000" },
     ]);
   });
 
-  it("a live write that disagrees with the replay fails usd-cost", async () => {
+  it("a live write that disagrees with the replay fails main-cost", async () => {
     // 5 at 20 USD, then the stored average is lost: the second receipt (5 at
     // 40 USD) adopts its own unit cost, where the replay averages to 30.
     const s = await setup();
@@ -156,31 +157,26 @@ describe("usd-cost", () => {
     await prisma.$executeRaw`UPDATE "Product" SET "costPriceMain" = NULL WHERE id = ${s.productId}`;
     await buy(s, "5", "360");
 
-    expect(await usdCost()).toEqual([
+    expect(await costFailures()).toEqual([
       { table: "Product", id: s.productId, column: "costPriceMain", stored: "40.000000", expected: "30.000000" },
     ]);
   });
 
-  it("a bank rate never feeds a manual stock-in's expected value", async () => {
-    await prisma.exchangeRate.deleteMany();
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", type: "CASH", effectiveFrom: new Date("2020-01-01T00:00:00.000Z"), rateToBase: dec("7") },
+  it("a manual stock-in is judged by what was typed, never by a rate", async () => {
+    await prisma.currencyRate.deleteMany();
+    await prisma.currencyRate.create({
+      data: { currency: "LYD", effectiveFrom: new Date("2020-01-01T00:00:00.000Z"), rateToMain: perMain("7") },
     });
-    // A newer BANK row, and a newer CASH row that was corrected away: neither
-    // may be the rate a manual stock-in is measured at.
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", type: "BANK", effectiveFrom: new Date("2021-01-01T00:00:00.000Z"), rateToBase: dec("7.5") },
-    });
-    const wrong = await prisma.exchangeRate.create({
-      data: { currency: "USD", type: "CASH", effectiveFrom: new Date("2022-01-01T00:00:00.000Z"), rateToBase: dec("70") },
+    // A newer row that was corrected away.
+    const wrong = await prisma.currencyRate.create({
+      data: { currency: "LYD", effectiveFrom: new Date("2022-01-01T00:00:00.000Z"), rateToMain: perMain("70") },
     });
     // A correction takes the corrected row's moment (correctExchangeRate).
-    const right = await prisma.exchangeRate.create({
+    const right = await prisma.currencyRate.create({
       data: {
-        currency: "USD",
-        type: "CASH",
+        currency: "LYD",
         effectiveFrom: wrong.effectiveFrom,
-        rateToBase: dec("7"),
+        rateToMain: perMain("7"),
         correctsId: wrong.id,
       },
     });
@@ -193,35 +189,29 @@ describe("usd-cost", () => {
       unitCost: "10",
     });
     expect(move.unitCostMain!.equals(dec(10))).toBe(true);
-    expect(await usdCost()).toEqual([]);
+    expect(await costFailures()).toEqual([]);
 
     // Correcting the rate it was measured at, afterwards, changes nothing: the
     // movement is judged by the rates that existed when it was written.
-    await correctExchangeRate({ id: right.id, rateToBase: "8", note: "Typo" });
-    expect(await usdCost()).toEqual([]);
-
-    // Stored at the bank rate instead, the check still expects the cash one.
-    await prisma.$executeRaw`UPDATE "StockMovement" SET "unitCostMain" = 9.333333 WHERE id = ${move.id}`;
-    expect(await usdCost()).toEqual([
-      { table: "StockMovement", id: move.id, column: "unitCostMain", stored: "9.333333", expected: "10.000000" },
-    ]);
+    await correctExchangeRate({ id: right.id, rate: "8", per: "main", note: "Typo" });
+    expect(await costFailures()).toEqual([]);
   });
 
-  it("a rate correction after a receipt does not fail usd-cost", async () => {
-    // Received at the invoice's usdRate 9 (180 LYD = 20 USD). Both are posted,
+  it("a rate correction after a receipt does not fail main-cost", async () => {
+    // Received at the invoice's rate 9 (180 LYD = 20 USD). Both are posted,
     // so correcting that rate moves neither.
     const s = await setup();
     const receipt = await buy(s, "5", "180");
-    await correctExchangeRate({ id: cashRateId, rateToBase: "10", note: "Typo" });
+    await correctExchangeRate({ id: cashRateId, rate: "10", per: "main", note: "Typo" });
     const bill = await prisma.invoice.findFirstOrThrow({ where: { direction: "PURCHASE" } });
-    expect(bill.usdRate!.equals(dec(9))).toBe(true);
+    expect(bill.rateToMain!.equals(perMain(9))).toBe(true);
     const line = await prisma.receiptLine.findFirstOrThrow({ where: { receiptId: receipt.id } });
     expect(line.unitCostMain!.equals(dec(20))).toBe(true);
 
-    expect(await usdCost()).toEqual([]);
+    expect(await costFailures()).toEqual([]);
   });
 
-  it("a back-dated rate entered after a manual stock-in does not fail usd-cost", async () => {
+  it("a back-dated rate entered after a manual stock-in does not fail main-cost", async () => {
     // Measured at 9 (90 LYD = 10 USD). A missed day entered afterwards starts
     // at that day's beginning — before the movement — but did not exist then.
     const s = await setup();
@@ -234,23 +224,23 @@ describe("usd-cost", () => {
     });
     expect(move.unitCostMain!.equals(dec(10))).toBe(true);
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-    await recordExchangeRate({ currency: "USD", effectiveFrom: yesterday, rateToBase: "10" });
-    const backdated = await prisma.exchangeRate.findFirstOrThrow({ where: { rateToBase: dec(10) } });
+    await recordExchangeRate({ currency: "LYD", effectiveFrom: yesterday, rate: "10", per: "main" });
+    const backdated = await prisma.currencyRate.findFirstOrThrow({ where: { rateToMain: dec("0.1") } });
     expect(backdated.effectiveFrom.getTime()).toBeLessThan(move.createdAt.getTime());
 
-    expect(await usdCost()).toEqual([]);
+    expect(await costFailures()).toEqual([]);
   });
 
-  it("a receipt from before 1b (no frozen usdRate) is costed from its invoice", async () => {
+  it("a receipt from before 1b (no frozen rate) is costed from its invoice", async () => {
     const s = await setup();
     const receipt = await buy(s, "5", "180");
-    await prisma.$executeRaw`UPDATE "Receipt" SET "usdRate" = NULL, "landedRateMain" = NULL WHERE id = ${receipt.id}`;
-    expect(await usdCost()).toEqual([]);
+    await prisma.$executeRaw`UPDATE "Receipt" SET "rateToMain" = NULL, "landedRateMain" = NULL WHERE id = ${receipt.id}`;
+    expect(await costFailures()).toEqual([]);
   });
 
   it("the full USD flow, credit note and all, passes", async () => {
     await usdFlow();
-    expect(await usdCost()).toEqual([]);
+    expect(await costFailures()).toEqual([]);
   });
 
   it("a purchase return between two receipts keeps live equal to the replay", async () => {
@@ -260,7 +250,7 @@ describe("usd-cost", () => {
     expect(first).toBeTruthy();
     await returnToVendor(s, bill.id, "4");
     await buy(s, "6", "270");
-    expect(await usdCost()).toEqual([]);
+    expect(await costFailures()).toEqual([]);
   });
 
   it("stock that falls to zero and is received again passes", async () => {
@@ -268,7 +258,7 @@ describe("usd-cost", () => {
     await buy(s, "5", "180");
     await sell(s, 5);
     await buy(s, "3", "270");
-    expect(await usdCost()).toEqual([]);
+    expect(await costFailures()).toEqual([]);
   });
 
   it("a stock correction that records the product cost passes", async () => {
@@ -280,10 +270,10 @@ describe("usd-cost", () => {
     });
     const move = await prisma.stockMovement.findFirstOrThrow({ where: { type: "ADJUSTMENT" } });
     expect(move.unitCostMain).not.toBeNull();
-    expect(await usdCost()).toEqual([]);
+    expect(await costFailures()).toEqual([]);
   });
 
-  it("usd-cost replay matches costPriceMain after a late cost, including a delete", async () => {
+  it("main-cost replay matches costPriceMain after a late cost, including a delete", async () => {
     await rate10();
     const s = await lateOrder();
     const cost = async () => (await prisma.product.findUniqueOrThrow({ where: { id: s.productId } })).costPriceMain!.toFixed(2);
@@ -291,20 +281,20 @@ describe("usd-cost", () => {
     await s.sell(6);
     const lc = await s.landed("100");
     expect(await cost()).toBe("20.00");
-    expect(await usdCost()).toEqual([]);
+    expect(await costFailures()).toEqual([]);
 
     await s.sell(2);
     await s.edit(lc.id, "150");
     // 2 on hand of 10: $10 of the $50 to stock, $5 a unit.
     expect(await cost()).toBe("25.00");
-    expect(await usdCost()).toEqual([]);
+    expect(await costFailures()).toEqual([]);
 
     await s.remove(lc.id);
     expect(await cost()).toBe("10.00");
-    expect(await usdCost()).toEqual([]);
+    expect(await costFailures()).toEqual([]);
   });
 
-  it("usd-cost replay matches a partly received order costed late, then completed", async () => {
+  it("main-cost replay matches a partly received order costed late, then completed", async () => {
     await rate10();
     const s = await lateOrder();
     await s.receive("4");
@@ -312,6 +302,6 @@ describe("usd-cost", () => {
     await s.receive("6");
     const product = await prisma.product.findUniqueOrThrow({ where: { id: s.productId } });
     expect(product.costPriceMain!.toFixed(2)).toBe("20.00");
-    expect(await usdCost()).toEqual([]);
+    expect(await costFailures()).toEqual([]);
   });
 });

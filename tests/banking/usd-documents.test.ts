@@ -1,8 +1,10 @@
+import { perMainOf } from "@/lib/measure";
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
-import { dec, makeThirdParty } from "../helpers/fixtures";
+import { makeThirdParty } from "../helpers/fixtures";
 import {
   createAccount,
   createAdvance,
@@ -32,7 +34,7 @@ const account = (over: Partial<Parameters<typeof createAccount>[0]> = {}) => ({
 });
 
 const usdRate = (rate: string, effectiveFrom = new Date(Date.now() - 3_600_000)) =>
-  prisma.exchangeRate.create({ data: { currency: "USD", effectiveFrom, rateToBase: dec(rate) } });
+  prisma.currencyRate.create({ data: { currency: "LYD", effectiveFrom, rateToMain: perMain(rate) } });
 
 const str = (value: Prisma.Decimal | null) => (value === null ? null : value.toFixed(2));
 const today = () => new Date().toISOString().slice(0, 10);
@@ -48,11 +50,11 @@ describe("expenses", () => {
     const acc = await createAccount(account());
     const category = await createExpenseCategory({ name: "كهرباء" });
     const expense = await createExpense({ categoryId: category.id, accountId: acc.id, amount: "500" });
-    expect(expense.usdRate?.toString()).toBe("10");
+    expect(perMainOf(expense.rateToMain!).toString()).toBe("10");
     expect(str(expense.amountMain)).toBe("50.00");
   });
 
-  it("editing an expense re-freezes its rate, base and USD value", async () => {
+  it("editing an expense re-freezes its rate and value", async () => {
     const lyd = await createAccount(account());
     const usd = await createAccount(account({ currency: "USD" }));
     const category = await createExpenseCategory({ name: "كهرباء" });
@@ -66,9 +68,7 @@ describe("expenses", () => {
       date: today(),
     });
     expect(updated.currency).toBe("USD");
-    expect(updated.exchangeRate.toString()).toBe("12.5");
-    expect(str(updated.amountBase)).toBe("12500.00");
-    expect(updated.usdRate?.toString()).toBe("12.5");
+    expect(updated.rateToMain!.toString()).toBe("1");
     expect(str(updated.amountMain)).toBe("1000.00");
   });
 
@@ -138,7 +138,7 @@ describe("payroll and loans", () => {
     expect(str(payment.amountMain)).toBe("150.00");
     expect(str(saved.loan.principalMain)).toBe("100.00");
     for (const row of [saved.advance, saved.repayment, saved.payslip, payment, saved.loan]) {
-      expect(row.usdRate?.toString()).toBe("10");
+      expect(perMainOf(row.rateToMain!).toString()).toBe("10");
     }
   });
 });

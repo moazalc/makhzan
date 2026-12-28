@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
@@ -50,8 +51,8 @@ const changes = (productId: string) =>
 beforeEach(async () => {
   await resetDb();
   await asSuperAdmin();
-  await prisma.exchangeRate.create({
-    data: { currency: "USD", effectiveFrom: new Date("2020-01-01T00:00:00.000Z"), rateToBase: dec(7) },
+  await prisma.currencyRate.create({
+    data: { currency: "LYD", effectiveFrom: new Date("2020-01-01T00:00:00.000Z"), rateToMain: perMain(7) },
   });
 });
 
@@ -62,8 +63,6 @@ describe("hand-typed costs", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].source).toBe("FORM");
     expect(rows[0].costMain!.equals(dec(10))).toBe(true);
-    expect(rows[0].usdRate!.equals(dec(7))).toBe(true);
-    expect(rows[0].costBase!.equals(dec(70))).toBe(true);
     expect(rows[0].userId).not.toBeNull();
     const stored = await prisma.product.findUniqueOrThrow({ where: { id: p.id } });
     expect(stored.costPriceMain!.equals(dec(10))).toBe(true);
@@ -95,9 +94,7 @@ describe("hand-typed costs", () => {
     await updateProduct(p.id, input());
     const rows = await changes(p.id);
     expect(rows).toHaveLength(2);
-    expect(rows[1].costBase).toBeNull();
     expect(rows[1].costMain).toBeNull();
-    expect(rows[1].usdRate).toBeNull();
     const stored = await prisma.product.findUniqueOrThrow({ where: { id: p.id } });
     expect(stored.costPriceMain).toBeNull();
   });
@@ -125,23 +122,11 @@ describe("hand-typed costs", () => {
     expect(await changes(bare.id)).toHaveLength(0);
   });
 
-  it("the dinar twin uses the cash rate, not a bank rate", async () => {
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", type: "BANK", effectiveFrom: new Date("2021-01-01T00:00:00.000Z"), rateToBase: dec(5) },
-    });
-    const p = await createProduct(input({ costPriceMain: "10" }));
-    const [row] = await changes(p.id);
-    expect(row.usdRate!.equals(dec(7))).toBe(true);
-    expect(row.costBase!.equals(dec(70))).toBe(true);
-  });
-
-  it("with no cash rate on file the typed cost still stands", async () => {
-    await prisma.exchangeRate.deleteMany();
+  it("with no rate on file the typed cost still stands", async () => {
+    await prisma.currencyRate.deleteMany();
     const p = await createProduct(input({ costPriceMain: "10" }));
     const [row] = await changes(p.id);
     expect(row.costMain!.equals(dec(10))).toBe(true);
-    expect(row.costBase).toBeNull();
-    expect(row.usdRate).toBeNull();
   });
 
   it("a hand-typed cost seeds the average the next receipt blends with", async () => {

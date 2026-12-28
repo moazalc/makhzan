@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { useDict, useMainCurrency } from "@/components/providers/i18n-provider";
 import { Button, buttonVariants } from "@/components/ui/button";

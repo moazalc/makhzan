@@ -1,22 +1,17 @@
 import { Prisma } from "@/lib/generated/prisma/client";
-import type { Currency } from "@/lib/generated/prisma/enums";
 import { MEASURE_CURRENCY } from "@/lib/currencies";
 
 // ---------------------------------------------------------------------------
-// The USD measurement rule.
+// What an amount is worth in the main currency.
 //
-// The books keep their base currency (LYD): every `*Base` column stays the
-// answer to "what was this worth in dinars that day". Beside it, every money
-// row also freezes what it was worth in dollars, by ONE rule:
+// Every money row freezes ONE rate, `rateToMain`: what a unit of its currency was
+// worth in the main currency that day (1 for the main currency itself), and beside
+// each amount what it came to:
 //
-//   usd = round(base ÷ usdRate, 2)
+//   main = round(amount × rateToMain, 2)
 //
-// where `usdRate` is the row's own `exchangeRate` when the row is in USD (so a
-// USD row measures back to its own amount, to the cent, for any rate above 1)
-// and the table USD rate at the row's moment otherwise.
-//
-// Pure on purpose — no `server-only`, no client — so the backfill script can
-// replay exactly what the forward writes froze. `lib/fx.ts` adds the lookup.
+// Pure on purpose: no `server-only`, no client, so the move script and the checks
+// replay exactly what the writes froze. `lib/fx.ts` adds the lookup.
 // ---------------------------------------------------------------------------
 
 export { MEASURE_CURRENCY };
@@ -36,16 +31,46 @@ export function rateMoment(date: Date, now: Date = new Date()): Date {
   return endOfDay.getTime() < now.getTime() ? endOfDay : now;
 }
 
-/** The USD value of a base amount, or null when no USD rate was in force. */
-export function toMain(
-  amountBase: Prisma.Decimal,
-  usdRate: Prisma.Decimal | null,
-): Prisma.Decimal | null {
-  if (usdRate === null) return null;
-  return amountBase.div(usdRate).toDecimalPlaces(2);
+/**
+ * `amount` at `rateToMain`, to the cent; null when the rate is unknown.
+ *
+ * Rounded to 8 places first: 1/1.2 is stored as 0.833333333333333, so 0.03 at it
+ * comes to a hair under the half cent it really is.
+ */
+export function mainValue(amount: Prisma.Decimal, rateToMain: Prisma.Decimal): Prisma.Decimal;
+export function mainValue(amount: Prisma.Decimal, rateToMain: Prisma.Decimal | null): Prisma.Decimal | null;
+export function mainValue(amount: Prisma.Decimal, rateToMain: Prisma.Decimal | null): Prisma.Decimal | null {
+  if (rateToMain === null) return null;
+  return amount.times(rateToMain).toDecimalPlaces(8).toDecimalPlaces(2);
 }
 
-/** A sum of USD values; unknown (null) if either side is. */
+/** `mainValue` in SQL, for the checks and reports that measure in the database. */
+export function mainValueSql(amount: string, rateToMain: string): string {
+  return `ROUND(ROUND(${amount} * ${rateToMain}, 8), 2)`;
+}
+
+/** Decimal places `rateToMain` is stored at. */
+export const RATE_PLACES = 15;
+
+/** The same rate read the other way round: "1 LYD = 0.142857…" from "1 USD = 7 LYD". */
+export function invertRate(rate: Prisma.Decimal): Prisma.Decimal {
+  return new Prisma.Decimal(1).div(rate).toDecimalPlaces(RATE_PLACES);
+}
+
+/**
+ * How many of a currency one of the main currency buys, as people say it. Twelve
+ * digits, so a rate typed as 7.3 and stored inverted reads back as 7.3.
+ */
+export function perMainOf(rateToMain: Prisma.Decimal): Prisma.Decimal {
+  return new Prisma.Decimal(1).div(rateToMain).toSignificantDigits(12);
+}
+
+/** Two rates that are the same number, whichever way round each was typed. */
+export function sameRate(a: Prisma.Decimal, b: Prisma.Decimal): boolean {
+  return a.minus(b).abs().lte(b.abs().times("0.000000001"));
+}
+
+/** A sum of main-currency values; unknown (null) if either side is. */
 export function plusMain(
   a: Prisma.Decimal | null,
   b: Prisma.Decimal | null,
@@ -54,31 +79,19 @@ export function plusMain(
   return a.plus(b);
 }
 
-/** The rate a row measures at: its own for a USD row, else the table's. */
-export function measureRate(
-  currency: Currency,
-  exchangeRate: Prisma.Decimal,
-  tableUsdRate: Prisma.Decimal | null,
-): Prisma.Decimal | null {
-  return currency === MEASURE_CURRENCY ? exchangeRate : tableUsdRate;
-}
-
-export type UsdRateRow = {
+export type RateRow = {
   effectiveFrom: Date;
   createdAt: Date;
-  rateToBase: Prisma.Decimal;
+  rateToMain: Prisma.Decimal;
 };
 
 /**
- * The USD rate in force at `moment` among `rows` — the latest `effectiveFrom` at
- * or before it, a tie going to the later `createdAt` — the same order
- * `rateRowOn` reads. Callers pass rows with corrected ones already removed.
+ * The rate in force at `moment` among one currency's `rows`: the latest
+ * `effectiveFrom` at or before it, a tie going to the later `createdAt`, the same
+ * order `rateRowOn` reads. Callers pass rows with corrected ones already removed.
  */
-export function usdRateAt(
-  rows: UsdRateRow[],
-  moment: Date,
-): Prisma.Decimal | null {
-  let best: UsdRateRow | null = null;
+export function rateAt(rows: RateRow[], moment: Date): Prisma.Decimal | null {
+  let best: RateRow | null = null;
   for (const row of rows) {
     if (row.effectiveFrom.getTime() > moment.getTime()) continue;
     if (
@@ -90,7 +103,7 @@ export function usdRateAt(
       best = row;
     }
   }
-  return best ? best.rateToBase : null;
+  return best ? best.rateToMain : null;
 }
 
 /** A document line as the counter bank rate difference reads it. */
@@ -101,46 +114,26 @@ export type BankPricedLine = {
 };
 
 /**
- * A counter sale's bank rate difference (Phase 1c, Decision 7 as refined by
- * the final review): the part of its USD value that came from pricing at the
- * bank rate rather than the cash rate — over the lines priced FROM A USD LIST
- * PRICE AT THE BANK RATE only (`bankPriced`). An LYD-listed part or a
- * hand-typed price costs the same dinars by cash or transfer, so it carries
- * none.
+ * An old counter sale's bank rate difference: the part of its value that came
+ * from pricing at the bank rate rather than the cash rate, over the lines priced
+ * FROM A MAIN-CURRENCY LIST PRICE AT THE BANK RATE only (`bankPriced`). Nothing
+ * is priced that way any more; a return of such a sale still gives its share back.
  *
- *   bankBase = round(Σ lineSubtotal × rate, 2) + round(Σ lineTax × rate, 2)
- *   gap      = round(bankBase ÷ usdRate, 2) − round(bankBase ÷ priceRate, 2)
+ *   gap = value at the document's rate − value at `priceRate`
  *
- * over the bank-priced lines — the same rounding `baseTotals` gives a whole
- * document, so an all-bank-priced sale's gap is `totalMain − round(totalBase ÷
- * priceRate, 2)` to the cent. Built from LINES rather than the invoice's
- * totals, so a credit note (whose lines inherit the flag), a cash-rate
- * correction and the reconcile check all land on the same figure from stored
- * columns. A late discount is not in it: a counter sale is paid in full the
- * moment it exists, so it never gets one.
- *
- * Null when no line is bank-priced, the document has no price rate, or it is
- * not measured (no USD rate on file).
+ * Null when no line is bank-priced, the document has no price rate, or its own
+ * rate is unknown.
  */
 export function counterBankRateDiffMain(args: {
   lines: BankPricedLine[];
-  /** The document's own rate into base. */
-  exchangeRate: Prisma.Decimal;
-  /** The document's (cash) USD rate — what it is measured at. */
-  usdRate: Prisma.Decimal | null;
-  /** The rate its prices were converted at (`Invoice.priceRate`). */
+  rateToMain: Prisma.Decimal | null;
+  /** `Invoice.priceRate`: how many of the document's currency one main bought. */
   priceRate: Prisma.Decimal | null;
 }): Prisma.Decimal | null {
-  const { usdRate, priceRate } = args;
-  if (usdRate === null || priceRate === null) return null;
+  const { rateToMain, priceRate } = args;
+  if (rateToMain === null || priceRate === null) return null;
   const bank = args.lines.filter((l) => l.bankPriced);
   if (bank.length === 0) return null;
-  const zero = new Prisma.Decimal(0);
-  const subtotal = bank.reduce((s, l) => s.plus(l.lineSubtotal), zero);
-  const tax = bank.reduce((s, l) => s.plus(l.lineTax), zero);
-  const bankBase = subtotal
-    .times(args.exchangeRate)
-    .toDecimalPlaces(2)
-    .plus(tax.times(args.exchangeRate).toDecimalPlaces(2));
-  return toMain(bankBase, usdRate)!.minus(toMain(bankBase, priceRate)!);
+  const sum = bank.reduce((s, l) => s.plus(l.lineSubtotal).plus(l.lineTax), new Prisma.Decimal(0));
+  return mainValue(sum, rateToMain).minus(mainValue(sum, invertRate(priceRate)));
 }

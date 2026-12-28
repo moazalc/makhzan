@@ -9,6 +9,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { getMainCurrency, perMainRateOn, money } from "@/lib/fx";
+import { perMainOf } from "@/lib/measure";
 import { getSettings } from "@/modules/settings/service";
 import { countAttachmentsAcross } from "@/modules/attachments/rollup";
 import { netByCurrency } from "./net";
@@ -538,7 +539,7 @@ export async function getPartyStatement(
       debit,
       credit,
       balance: ZERO,
-      perMain: entry.usdRate?.dividedBy(entry.exchangeRate).toDecimalPlaces(6) ?? null,
+      perMain: entry.rateToMain && perMainOf(entry.rateToMain),
       amountMain: entry.amountDeltaMain?.abs() ?? null,
       settledVia: cash
         ? {

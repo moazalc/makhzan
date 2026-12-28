@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { enforce } from "@/lib/rbac/enforce";
 import { nextRef } from "@/lib/sequence";
 import { getMainCurrency, resolveRate } from "@/lib/fx";
-import { plusMain, toMain } from "@/lib/measure";
+import { mainValue, plusMain } from "@/lib/measure";
 import { invoiceRemaining, settledStatus } from "@/lib/invoice-remaining";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { postTransaction, postCreditEntry } from "@/modules/banking/service";
@@ -23,7 +23,7 @@ import { createReturn } from "./returns";
 import {
   InvoiceError,
   ZERO,
-  baseTotals,
+  mainTotals,
   dec,
   documentRates,
   invoiceInclude,
@@ -87,10 +87,8 @@ export async function createInvoiceFromOrder(orderId: string) {
         // The FX rate is inherited from the order too. The deal was struck when
         // the order was raised; re-reading today's rate here would restate the
         // agreement because the paperwork was slow.
-        exchangeRate: order.exchangeRate,
+        rateToMain: order.rateToMain,
         rateId: order.rateId,
-        usdRate: order.usdRate,
-        usdRateId: order.usdRateId,
         // Carried for the same reason, and previously missed: defaulting to
         // `now()` here silently discarded a backdated order's date the moment
         // its invoice was raised, so the date field on the order was never
@@ -99,7 +97,7 @@ export async function createInvoiceFromOrder(orderId: string) {
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
-        ...baseTotals(money(subtotal), money(taxTotal), order.exchangeRate, order.usdRate),
+        ...mainTotals(money(subtotal), money(taxTotal), order.rateToMain),
         note: order.note,
         userId: user?.id ?? null,
         lines: { create: lines },
@@ -120,14 +118,13 @@ async function replaceInvoice(id: string, input: OrderInput, direction: "SALE" |
   const date = input.date ? new Date(input.date) : new Date();
   const previous = await prisma.invoice.findUnique({
     where: { id },
-    select: { exchangeRate: true, rateId: true, usdRate: true, usdRateId: true },
+    select: { rateToMain: true, rateId: true },
   });
-  const { exchangeRate, ...rateLinks } = await documentRates(
+  const frozen = await documentRates(
     input.currency as Currency,
     date,
-    input.exchangeRate,
-    previous,
     input.perMain,
+    previous,
   );
   return prisma.$transaction(async (tx) => {
     const invoice = await tx.invoice.findUnique({
@@ -179,14 +176,13 @@ async function replaceInvoice(id: string, input: OrderInput, direction: "SALE" |
         currency: input.currency as Currency,
         discountPct: docDiscountPct,
         // Re-frozen on every draft edit, same reasoning as replaceOrder.
-        exchangeRate,
-        ...rateLinks,
+        ...frozen,
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
-        ...baseTotals(money(subtotal), money(taxTotal), exchangeRate, rateLinks.usdRate),
+        ...mainTotals(money(subtotal), money(taxTotal), frozen.rateToMain),
         lines: { create: lines },
       },
       include: invoiceInclude,
@@ -336,16 +332,14 @@ async function validateInvoiceTx(
   if (invoice.direction === "SALE" && productIds.length > 0) {
     const products = await tx.product.findMany({
       where: { id: { in: productIds } },
-      select: { id: true, costPriceBase: true, costPriceMain: true },
+      select: { id: true, costPriceMain: true },
     });
-    const costOf = new Map(products.map((p) => [p.id, p.costPriceBase]));
     const costMainOf = new Map(products.map((p) => [p.id, p.costPriceMain]));
     for (const line of invoice.lines) {
       if (!line.productId) continue;
       await tx.invoiceLine.update({
         where: { id: line.id },
         data: {
-          expectedUnitCostBase: costOf.get(line.productId) ?? null,
           expectedUnitCostMain: costMainOf.get(line.productId) ?? null,
         },
       });
@@ -364,7 +358,7 @@ async function validateInvoiceTx(
       // Recomputed against the invoice's OWN frozen rate, not today's — this
       // is a re-derivation of the same numbers from the same lines, which is
       // the one thing that is safe to redo.
-      ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate, invoice.usdRate),
+      ...mainTotals(money(subtotal), money(taxTotal), invoice.rateToMain),
       validatedAt: new Date(),
     },
   });
@@ -448,24 +442,23 @@ async function deliverInvoiceTx(
   // purchase side has always carried this (receivePurchaseOrder writes the
   // landed unit cost onto every PURCHASE_IN); the sale side did not, so the
   // only cost available when asking "what did we make on this invoice?" was
-  // whatever `Product.costPriceBase` happened to say TODAY — a moving
+  // whatever `Product.costPriceMain` happened to say TODAY — a moving
   // weighted average that every receipt since has stirred again. That is not
   // the cost of the units that actually left, and no margin read off it is
   // verifiable.
   //
   // Read INSIDE the transaction and before any movement is applied, so a
   // receipt landing mid-delivery cannot re-average the basis halfway through
-  // one document. Already base currency (`costPriceBase` always is), so it is
-  // directly comparable to the line's base value.
+  // one document. Already in the main currency, so it is directly
+  // comparable to the line's main value.
   //
   // Null where the product has never been purchased and so has no cost yet —
   // the column is nullable for exactly that case, and a 0 would read as
   // "cost us nothing" rather than "not known".
   const costed = await tx.product.findMany({
     where: { id: { in: [...required.keys()] } },
-    select: { id: true, costPriceBase: true, costPriceMain: true },
+    select: { id: true, costPriceMain: true },
   });
-  const unitCostOf = new Map(costed.map((p) => [p.id, p.costPriceBase]));
   const unitCostMainOf = new Map(costed.map((p) => [p.id, p.costPriceMain]));
 
   const ref = await nextRef(tx, "delivery");
@@ -487,7 +480,6 @@ async function deliverInvoiceTx(
           // level so margin is InvoiceLine -> DeliveryLine rather than a join
           // back through the movement ledger's polymorphic source. Null stays
           // null: unknown cost is not free cost.
-          unitCostBase: unitCostOf.get(l.productId) ?? null,
           unitCostMain: unitCostMainOf.get(l.productId) ?? null,
         })),
       },
@@ -501,7 +493,6 @@ async function deliverInvoiceTx(
       warehouseId: l.warehouseId,
       type: "SALE_OUT",
       qtyDelta: dec(l.quantity).negated(),
-      unitCost: unitCostOf.get(l.productId) ?? null,
       unitCostMain: unitCostMainOf.get(l.productId) ?? null,
       sourceType: "DELIVERY",
       sourceId: delivery.id,
@@ -553,7 +544,7 @@ export async function sellAtCounter(input: CounterSaleInput) {
   // Every sale is in the main currency; only the money taken may be another.
   const currency = await getMainCurrency();
   const date = input.date ? new Date(input.date) : new Date();
-  const { exchangeRate, ...rateLinks } = await documentRates(currency, date);
+  const frozen = await documentRates(currency, date);
 
   const walkIn = await ensureWalkInParty();
 
@@ -611,15 +602,14 @@ export async function sellAtCounter(input: CounterSaleInput) {
         walkInPhone: input.walkInPhone ?? null,
         currency,
         discountPct: docDiscountPct,
-        exchangeRate,
-        ...rateLinks,
+        ...frozen,
         date,
         // No due date, ever. Nothing is owed the moment this commits, and a due
         // date on a paid invoice is a promise nobody made.
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total,
-        ...baseTotals(money(subtotal), money(taxTotal), exchangeRate, rateLinks.usdRate),
+        ...mainTotals(money(subtotal), money(taxTotal), frozen.rateToMain),
         note: input.note ?? null,
         userId,
         lines: { create: lines },
@@ -756,8 +746,7 @@ async function registerPaymentTx(
     description: input.note ?? null,
     externalRef: input.externalRef ?? null,
     userId,
-    exchangeRate: fx.accountToBase,
-    usdRate: fx.usdRate,
+    rateToMain: fx.cashRate,
   });
 
   for (const alloc of input.allocations) {
@@ -773,9 +762,7 @@ async function registerPaymentTx(
         lateDiscount: true,
         customerId: true,
         number: true,
-        exchangeRate: true,
-        paidAmountBase: true,
-        usdRate: true,
+        rateToMain: true,
         paidAmountMain: true,
         creditNotes: { select: { status: true, total: true, refundedAmount: true } },
       },
@@ -792,10 +779,8 @@ async function registerPaymentTx(
     const settled = paymentFx({
       amount,
       invoiceToAccount: fx.invoiceToAccount,
-      accountToBase: fx.accountToBase,
-      invoiceToBase: invoice.exchangeRate,
-      usdRate: cashTxn.usdRate,
-      invoiceUsdRate: invoice.usdRate,
+      cashRate: fx.cashRate,
+      invoiceRate: invoice.rateToMain,
       direction: "SALE",
       cash: options.cash,
     });
@@ -805,10 +790,7 @@ async function registerPaymentTx(
         invoiceId: alloc.invoiceId,
         cashTxnId: cashTxn.id,
         amount,
-        exchangeRate: settled.exchangeRate,
-        amountBase: settled.amountBase,
-        fxGainLossBase: settled.fxGainLossBase,
-        usdRate: cashTxn.usdRate,
+        rateToMain: settled.rateToMain,
         amountMain: settled.amountMain,
         fxGainLossMain: settled.fxGainLossMain,
       },
@@ -829,7 +811,7 @@ async function registerPaymentTx(
       sourceId: alloc.invoiceId,
       description: `Payment for ${invoice.number ?? alloc.invoiceId}`,
       userId,
-      exchangeRate: invoice.exchangeRate,
+      rateToMain: invoice.rateToMain,
     });
 
     const paidAmount = money(invoice.paidAmount.plus(amount));
@@ -837,7 +819,6 @@ async function registerPaymentTx(
       where: { id: alloc.invoiceId },
       data: {
         paidAmount,
-        paidAmountBase: invoice.paidAmountBase.plus(settled.amountBase),
         paidAmountMain: plusMain(invoice.paidAmountMain, settled.amountMain),
         status: settledStatus({ ...invoice, paidAmount }),
       },
@@ -917,13 +898,11 @@ async function giveDiscountTx(
       direction: true,
       status: true,
       currency: true,
-      exchangeRate: true,
-      usdRate: true,
+      rateToMain: true,
       customerId: true,
       total: true,
       paidAmount: true,
       lateDiscount: true,
-      lateDiscountBase: true,
       creditNotes: { select: { status: true, total: true, refundedAmount: true } },
     },
   });
@@ -956,17 +935,14 @@ async function giveDiscountTx(
     valueDate: date,
     description: input.note ? `${what} on ${label} — ${input.note}` : `${what} on ${label}`,
     userId,
-    exchangeRate: invoice.exchangeRate,
+    rateToMain: invoice.rateToMain,
   });
 
-  const amountBase = money(amount.times(invoice.exchangeRate));
   const discount = await tx.invoiceDiscount.create({
     data: {
       invoiceId: invoice.id,
       amount,
-      amountBase,
-      usdRate: invoice.usdRate,
-      amountMain: toMain(amountBase, invoice.usdRate),
+      amountMain: mainValue(amount, invoice.rateToMain),
       pct: input.pct ? dec(input.pct) : null,
       rounding: options.rounding ?? false,
       date,
@@ -977,13 +953,11 @@ async function giveDiscountTx(
   });
 
   const lateDiscount = invoice.lateDiscount.plus(amount);
-  const lateDiscountBase = invoice.lateDiscountBase.plus(amountBase);
   await tx.invoice.update({
     where: { id: invoice.id },
     data: {
       lateDiscount,
-      lateDiscountBase,
-      lateDiscountMain: toMain(lateDiscountBase, invoice.usdRate),
+      lateDiscountMain: mainValue(lateDiscount, invoice.rateToMain),
       status: settledStatus({ ...invoice, lateDiscount }),
     },
   });
@@ -1022,13 +996,11 @@ export async function undoDiscount(id: string) {
         ref: true,
         number: true,
         currency: true,
-        exchangeRate: true,
-        usdRate: true,
+        rateToMain: true,
         customerId: true,
         total: true,
         paidAmount: true,
         lateDiscount: true,
-        lateDiscountBase: true,
         creditNotes: {
           select: { status: true, total: true, refundedAmount: true, lateDiscount: true },
         },
@@ -1049,7 +1021,7 @@ export async function undoDiscount(id: string) {
       reversalOfId: discount.creditEntryId,
       description: `Discount undone on ${invoice.number ?? invoice.ref}`,
       userId: user?.id ?? null,
-      exchangeRate: invoice.exchangeRate,
+      rateToMain: invoice.rateToMain,
     });
 
     await tx.invoiceDiscount.update({
@@ -1057,13 +1029,11 @@ export async function undoDiscount(id: string) {
       data: { cancelledAt: new Date(), cancelledBy: user?.id ?? null, reversalEntryId: reversal.id },
     });
     const lateDiscount = invoice.lateDiscount.minus(discount.amount);
-    const lateDiscountBase = invoice.lateDiscountBase.minus(discount.amountBase);
     await tx.invoice.update({
       where: { id: invoice.id },
       data: {
         lateDiscount,
-        lateDiscountBase,
-        lateDiscountMain: toMain(lateDiscountBase, invoice.usdRate),
+        lateDiscountMain: mainValue(lateDiscount, invoice.rateToMain),
         status: settledStatus({ ...invoice, lateDiscount }),
       },
     });

@@ -1,3 +1,4 @@
+import { perMain } from "../../helpers/rates";
 import { describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { clearedMain, currencyPerMain, debit, requireMain, usdHeld, usdOf } from "@/lib/ledger/rules/lines";
@@ -16,12 +17,12 @@ describe("rule line helpers", () => {
   });
 
   it("currencyPerMain", () => {
-    expect(currencyPerMain("USD", D(1), null).toString()).toBe("1");
-    expect(currencyPerMain("LYD", D(1), D(7)).toString()).toBe("7");
-    expect(currencyPerMain("AED", D("1.9"), D(7)).toString()).toBe("3.684211");
-    expect(() => currencyPerMain("LYD", D(1), null)).toThrow(RuleError);
+    expect(currencyPerMain("USD", D(1)).toString()).toBe("1");
+    expect(currencyPerMain("LYD", perMain(7)).toString()).toBe("7");
+    expect(currencyPerMain("AED", D("1.9").div(7)).toString()).toBe("3.68421052632");
+    expect(() => currencyPerMain("LYD", null)).toThrow(RuleError);
     try {
-      currencyPerMain("LYD", D(1), null);
+      currencyPerMain("LYD", null);
     } catch (e) {
       expect((e as RuleError).code).toBe("MISSING_USD");
     }
@@ -39,9 +40,9 @@ describe("rule line helpers", () => {
   });
 
   it("usdOf measures like the stored columns", () => {
-    expect(usdOf(D(1400), "LYD", D(1), D("7.2")).toFixed(2)).toBe("194.44");
-    expect(usdOf(D(100), "USD", D(7), D(7)).toFixed(2)).toBe("100.00");
-    expect(() => usdOf(D(1400), "LYD", D(1), null)).toThrow(expect.objectContaining({ code: "MISSING_USD" }));
+    expect(usdOf(D(1400), "LYD", perMain("7.2")).toFixed(2)).toBe("194.44");
+    expect(usdOf(D(100), "USD", D(1)).toFixed(2)).toBe("100.00");
+    expect(() => usdOf(D(1400), "LYD", null)).toThrow(expect.objectContaining({ code: "MISSING_USD" }));
   });
 
   it("clearedMain instalments add up to the booked figure", () => {

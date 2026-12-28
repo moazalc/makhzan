@@ -1,7 +1,7 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
-import { dec } from "../helpers/fixtures";
 import { makeValidatedInvoice, setupSale } from "../helpers/invoice-flow";
 import { createAccount, getVoucherForPrint } from "@/modules/banking/service";
 import { getInvoiceForPrint } from "@/modules/invoices/service/invoice-reads";
@@ -11,9 +11,9 @@ import en from "@/lib/i18n/dictionaries/en";
 
 // A document states the rate its dinars were taken at.
 
-const rate = (type: "CASH", rateToBase: string) =>
-  prisma.exchangeRate.create({
-    data: { currency: "USD", type, effectiveFrom: new Date(Date.now() - 3_600_000), rateToBase: dec(rateToBase) },
+const rate = (rateToBase: string) =>
+  prisma.currencyRate.create({
+    data: { currency: "LYD", effectiveFrom: new Date(Date.now() - 3_600_000), rateToMain: perMain(rateToBase) },
   });
 
 beforeEach(async () => {
@@ -22,7 +22,7 @@ beforeEach(async () => {
 });
 
 async function usdInvoice() {
-  await rate("CASH", "7");
+  await rate("7");
   const setup = await setupSale({ currency: "USD" });
   const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 1000 }], "USD");
   const lyd = await createAccount({ name: "مصرف", type: "CURRENT", currency: "LYD", isDefault: false });
@@ -62,7 +62,7 @@ describe("the invoice read", () => {
   });
 
   it("an LYD invoice paid from a USD account is not a dinar payment", async () => {
-    await rate("CASH", "7");
+    await rate("7");
     const setup = await setupSale();
     const { invoice } = await makeValidatedInvoice(setup, [{ quantity: 1, unitPrice: 700 }]);
     const usd = await createAccount({ name: "Dollars", type: "CASH", currency: "USD", isDefault: false });

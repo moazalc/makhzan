@@ -168,7 +168,7 @@ export async function runAging(
       rowCount: rows.length,
       // The report is denominated in the CHOSEN currency, not the books' base:
       // a position keeps its own.
-      baseCurrency: params.extra.currency,
+      currency: params.extra.currency,
       currencies: [...currencies].sort(),
       agedFromInvoiceDate,
     },

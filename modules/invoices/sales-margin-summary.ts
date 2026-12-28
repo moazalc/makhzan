@@ -30,14 +30,8 @@ const pct = (margin: number | null, revenue: number) =>
 export function summarizeSalesMargin(rows: SalesMarginRow[]): SalesMarginRow | null {
   if (rows.length === 0) return null;
 
-  const revenue = rows.reduce((sum, r) => sum + cents(r.revenueBase), 0);
-  const costed = rows.filter((r) => r.cogsBase !== null);
-  const cogs = costed.length === 0 ? null : costed.reduce((sum, r) => sum + cents(r.cogsBase!), 0);
-  const costedRevenue = costed.reduce((sum, r) => sum + cents(r.costedRevenueBase), 0);
-  const margin = cogs === null ? null : costedRevenue - cogs;
-
-  // The same rules in dollars, over the MEASURED rows only (a row with no
-  // dollar rate behind it has a null revenue); unknown when none is measured.
+  // Over the MEASURED rows only (a row with no rate behind it has a null
+  // revenue); unknown when none is measured.
   const measured = rows.filter((r) => r.revenueMain !== null);
   const revenueMain = measured.length === 0 ? null : measured.reduce((sum, r) => sum + cents(r.revenueMain!), 0);
   const costedMain = measured.filter((r) => r.cogsMain !== null);
@@ -49,11 +43,6 @@ export function summarizeSalesMargin(rows: SalesMarginRow[]): SalesMarginRow | n
   return {
     id: "__total__",
     label: "",
-    revenueBase: money(revenue),
-    cogsBase: cogs === null ? null : money(cogs),
-    marginBase: margin === null ? null : money(margin),
-    marginPct: pct(margin, costedRevenue),
-    costedRevenueBase: money(costedRevenue),
     revenueMain: revenueMain === null ? null : money(revenueMain),
     cogsMain: cogsMain === null ? null : money(cogsMain),
     marginMain: marginMain === null ? null : money(marginMain),

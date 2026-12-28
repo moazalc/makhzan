@@ -17,19 +17,13 @@ const ONE = new Prisma.Decimal(1);
 export const round6 = (v: D) => v.toDecimalPlaces(6);
 
 /**
- * One received unit in USD: the PO's net unit price in the invoice currency,
- * taken to base by the invoice's rate, to USD by its usdRate, then uplifted by
- * the landed multiplier. For a USD invoice usdRate === exchangeRate, so the
- * conversion factor is exactly 1. Any unknown input gives null.
+ * One received unit in the main currency: the PO's net unit price in the invoice
+ * currency at the invoice's rate, then uplifted by the landed multiplier. Any
+ * unknown input gives null.
  */
-export function receiptUnitMain(
-  netUnit: D,
-  exchangeRate: D,
-  usdRate: D | null,
-  landedRateMain: D | null,
-): D | null {
-  if (usdRate == null || landedRateMain == null || usdRate.lessThanOrEqualTo(0)) return null;
-  return round6(netUnit.times(exchangeRate).dividedBy(usdRate).times(landedRateMain));
+export function receiptUnitMain(netUnit: D, rateToMain: D | null, landedRateMain: D | null): D | null {
+  if (rateToMain == null || landedRateMain == null || rateToMain.lessThanOrEqualTo(0)) return null;
+  return round6(netUnit.times(rateToMain).times(landedRateMain));
 }
 
 /**
@@ -51,12 +45,6 @@ export function nextAverageMain(onHand: D, oldMain: D | null, recvQty: D, unitMa
   return round6(
     onHand.times(oldMain).plus(recvQty.times(unitMain)).dividedBy(onHand.plus(recvQty)),
   );
-}
-
-/** A typed cost (base currency) in USD at the cash rate. */
-export function handCostMain(costBase: D | null, cashRate: D | null): D | null {
-  if (costBase == null || cashRate == null || cashRate.lessThanOrEqualTo(0)) return null;
-  return round6(costBase.dividedBy(cashRate));
 }
 
 export type CostEvent =

@@ -1,7 +1,7 @@
+import { invertRate } from "@/lib/measure";
 import { describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import {
-  handCostMain,
   landedRateMain,
   nextAverageMain,
   receiptUnitMain,
@@ -13,15 +13,15 @@ const d = (v: string | number) => new Prisma.Decimal(v);
 const t = (ms: number) => new Date(1_700_000_000_000 + ms);
 
 describe("receiptUnitMain", () => {
-  it("a USD invoice's factor is exactly 1", () => {
-    expect(receiptUnitMain(d("10.00"), d("7"), d("7"), d("1.2"))?.toString()).toBe("12");
+  it("a main-currency invoice's rate is exactly 1", () => {
+    expect(receiptUnitMain(d("10.00"), d(1), d("1.2"))?.toString()).toBe("12");
   });
-  it("an LYD invoice converts at its cash rate", () => {
-    expect(receiptUnitMain(d("70.00"), d("1"), d("7"), d("1"))?.toString()).toBe("10");
+  it("an LYD invoice converts at its rate", () => {
+    expect(receiptUnitMain(d("70.00"), invertRate(d(7)), d("1"))?.toString()).toBe("10");
   });
   it("null in, null out", () => {
-    expect(receiptUnitMain(d("70"), d("1"), null, d("1"))).toBeNull();
-    expect(receiptUnitMain(d("70"), d("1"), d("7"), null)).toBeNull();
+    expect(receiptUnitMain(d("70"), null, d("1"))).toBeNull();
+    expect(receiptUnitMain(d("70"), d(1), null)).toBeNull();
     expect(landedRateMain(null, [])).toBeNull();
     expect(landedRateMain(d("1000"), [d("150"), null])).toBeNull();
     expect(landedRateMain(d("1000"), [])?.toString()).toBe("1");
@@ -30,21 +30,13 @@ describe("receiptUnitMain", () => {
 });
 
 describe("nextAverageMain", () => {
-  it("follows the LYD rule", () => {
+  it("starts afresh with nothing on hand, else weights the two", () => {
     expect(nextAverageMain(d(0), d(5), d(10), d(7))?.toString()).toBe("7");
     expect(nextAverageMain(d(-3), d(5), d(10), d(7))?.toString()).toBe("7");
     expect(nextAverageMain(d(10), null, d(10), d(7))?.toString()).toBe("7");
     expect(nextAverageMain(d(10), d(5), d(10), d(7))?.toString()).toBe("6");
     expect(nextAverageMain(d(10), d(5), d(10), null)).toBeNull();
     expect(nextAverageMain(d(1), d(1), d(2), d(2))?.toString()).toBe("1.666667");
-  });
-});
-
-describe("handCostMain", () => {
-  it("divides by the cash rate to 6 dp, null when unknown", () => {
-    expect(handCostMain(d("10"), d("3"))?.toString()).toBe("3.333333");
-    expect(handCostMain(null, d("3"))).toBeNull();
-    expect(handCostMain(d("10"), null)).toBeNull();
   });
 });
 

@@ -11,10 +11,8 @@ export type SaleInvoiceFacts = {
   customerId: string;
   /** Invoice.currency */
   currency: Currency;
-  /** Invoice.exchangeRate */
-  exchangeRate: Prisma.Decimal;
-  /** Invoice.usdRate */
-  usdRate: Prisma.Decimal | null;
+  /** Invoice.rateToMain */
+  rateToMain: Prisma.Decimal | null;
   /** Invoice.total */
   total: Prisma.Decimal;
   /** Invoice.subtotalMain */
@@ -36,7 +34,7 @@ export function issueSaleInvoice(f: SaleInvoiceFacts): RuleEntry {
   if (!totalMain.equals(subtotalMain.plus(taxMain))) {
     throw new RuleError("INVALID_FACTS", "Invoice.totalMain is not subtotalMain + taxTotalMain");
   }
-  const rate = currencyPerMain(f.currency, f.exchangeRate, f.usdRate);
+  const rate = currencyPerMain(f.currency, f.rateToMain);
   return {
     date: f.date,
     sourceType: "INVOICE",
@@ -91,16 +89,14 @@ export type DiscountFacts = {
   amountMain: Prisma.Decimal | null;
   /** Invoice.currency */
   invoiceCurrency: Currency;
-  /** Invoice.exchangeRate */
-  invoiceExchangeRate: Prisma.Decimal;
-  /** Invoice.usdRate */
-  invoiceUsdRate: Prisma.Decimal | null;
+  /** Invoice.rateToMain */
+  invoiceRateToMain: Prisma.Decimal | null;
 };
 
 /** A discount given after issue: Dr salesDiscounts, Cr receivables. */
 export function giveDiscount(f: DiscountFacts): RuleEntry {
   const usd = requireMain(f.amountMain, "InvoiceDiscount.amountMain");
-  const rate = currencyPerMain(f.invoiceCurrency, f.invoiceExchangeRate, f.invoiceUsdRate);
+  const rate = currencyPerMain(f.invoiceCurrency, f.invoiceRateToMain);
   return {
     date: f.date,
     sourceType: "INVOICE_DISCOUNT",

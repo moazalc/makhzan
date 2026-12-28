@@ -1663,7 +1663,6 @@ const ar: Dictionary = {
       saved: "تم تسجيل السعر.",
       save: "تسجيل السعر",
       saving: "جارٍ الحفظ…",
-      rateHint: "الوحدة الواحدة = كم {base}",
       notePlaceholder: "الصرافة، الاتفاق…",
       noForeignCurrencies: "لا توجد عملة أخرى مفعّلة. اخترها من التفضيلات.",
       deviationWarning:
@@ -1697,7 +1696,7 @@ const ar: Dictionary = {
         type: "نوع السعر",
         currency: "العملة",
         effectiveFrom: "ساري من",
-        rateToBase: "السعر",
+        rate: "السعر",
         note: "ملاحظة",
       },
       errors: {

@@ -102,6 +102,6 @@ export async function runExchange(params: ReportParams<Record<string, never>>): 
     rows,
     totals: totalOf(rows),
     previous: before && { rows: before, totals: totalOf(before) },
-    meta: { rowCount: rows.length, baseCurrency: params.baseCurrency },
+    meta: { rowCount: rows.length, currency: params.measureCurrency },
   };
 }

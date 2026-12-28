@@ -1,3 +1,5 @@
+import { perMainOf } from "@/lib/measure";
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma, resetDb } from "../helpers/db";
@@ -26,7 +28,7 @@ const account = (over: Partial<Parameters<typeof createAccount>[0]> = {}) => ({
 });
 
 const usdRate = (rate: string, effectiveFrom = new Date(Date.now() - 3_600_000)) =>
-  prisma.exchangeRate.create({ data: { currency: "USD", effectiveFrom, rateToBase: dec(rate) } });
+  prisma.currencyRate.create({ data: { currency: "LYD", effectiveFrom, rateToMain: perMain(rate) } });
 
 const str = (value: Prisma.Decimal | null) => (value === null ? null : value.toFixed(2));
 
@@ -41,7 +43,7 @@ describe("cash ledger", () => {
     const acc = await createAccount(account({ openingBalance: "1000" }));
     const row = await prisma.accountTransaction.findFirstOrThrow({ where: { accountId: acc.id } });
     expect(row.type).toBe("OPENING");
-    expect(row.usdRate?.toString()).toBe("10");
+    expect(perMainOf(row.rateToMain!).toString()).toBe("10");
     expect(str(row.amountDeltaMain)).toBe("100.00");
   });
 
@@ -57,7 +59,7 @@ describe("cash ledger", () => {
     const out = await prisma.accountTransaction.findFirstOrThrow({
       where: { transferId: transfer.id, accountId: usd.id },
     });
-    expect(out.usdRate?.equals(out.exchangeRate)).toBe(true);
+    expect(out.rateToMain!.toString()).toBe("1");
     expect(str(out.amountDeltaMain)).toBe("-100.00");
   });
 
@@ -81,13 +83,13 @@ describe("cash ledger", () => {
     expect(str(reversal.amountDeltaMain)).toBe("-120.00");
   });
 
-  it("with no USD rate on file, LYD money still moves and USD stays empty", async () => {
-    await prisma.exchangeRate.deleteMany();
-    const acc = await createAccount(account({ openingBalance: "500" }));
-    const row = await prisma.accountTransaction.findFirstOrThrow({ where: { accountId: acc.id } });
-    expect(row.amountDeltaBase.toFixed(2)).toBe("500.00");
-    expect(row.usdRate).toBeNull();
-    expect(row.amountDeltaMain).toBeNull();
+  it("with no rate on file, that currency's money is refused, never guessed", async () => {
+    await prisma.currencyRate.deleteMany();
+    await expect(createAccount(account({ openingBalance: "500" }))).rejects.toMatchObject({ code: "NO_RATE" });
+    // The main currency needs none.
+    const usd = await createAccount(account({ currency: "USD", openingBalance: "500" }));
+    const row = await prisma.accountTransaction.findFirstOrThrow({ where: { accountId: usd.id } });
+    expect(str(row.amountDeltaMain)).toBe("500.00");
   });
 });
 
@@ -100,7 +102,7 @@ describe("credit ledger", () => {
       direction: "RECEIVABLE",
       amount: "1000",
     });
-    expect(lyd.usdRate?.toString()).toBe("10");
+    expect(perMainOf(lyd.rateToMain!).toString()).toBe("10");
     expect(str(lyd.amountDeltaMain)).toBe("100.00");
 
     const usd = await postPartyOpeningBalance({
@@ -109,7 +111,7 @@ describe("credit ledger", () => {
       direction: "RECEIVABLE",
       amount: "100",
     });
-    expect(usd.usdRate?.toString()).toBe("10");
+    expect(usd.rateToMain!.toString()).toBe("1");
     expect(str(usd.amountDeltaMain)).toBe("100.00");
   });
 
@@ -133,7 +135,7 @@ describe("credit ledger", () => {
       where: { counterpartyId: party.id, type: "SETTLEMENT" },
       orderBy: { createdAt: "asc" },
     });
-    expect(rows.map((r) => r.usdRate?.toString())).toEqual(["10", "10"]);
+    expect(rows.map((r) => perMainOf(r.rateToMain!).toString())).toEqual(["10", "10"]);
     expect(rows.map((r) => str(r.amountDeltaMain))).toEqual(["-30.00", "50.00"]);
   });
 });
@@ -170,9 +172,8 @@ describe("party settlements", () => {
       (acc, leg) => acc.plus(positionEffect(leg.direction, leg.amountDeltaMain!)),
       dec(0),
     );
-    // 1,000 USD given up (−1000.00) against 3,600 AED × 1.36 ÷ 10 = 489.60 gained.
+    // 1,000 USD given up (−1000.00) against 3,600 AED × 0.272 = 979.20 gained.
     expect(str(settlement.fxDifferenceMain)).toBe(sum.toFixed(2));
-    expect(str(settlement.fxDifferenceMain)).toBe("-510.40");
-    expect(settlement.usdRate?.toString()).toBe("10");
-  });
+    expect(str(settlement.fxDifferenceMain)).toBe("-20.80");
+      });
 });

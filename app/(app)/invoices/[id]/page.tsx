@@ -40,7 +40,7 @@ import { settlementRows } from "@/modules/invoices/settlements";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
 import { InvoiceSettlements } from "@/modules/invoices/components/invoice-settlements";
 import { invoiceMoneyView, wantsMainView, progressMoney } from "@/modules/invoices/money-view";
-import { getBaseCurrency, getMainCurrency } from "@/lib/fx";
+import { getMainCurrency } from "@/lib/fx";
 import { CurrencyToggle } from "@/components/ui/currency-toggle";
 import { formatNumber } from "@/lib/format";
 import { can } from "@/lib/rbac/access";
@@ -278,7 +278,6 @@ export default async function InvoiceDetailPage({
     refunds,
     discounts: isCreditNote ? [] : invoice.discounts,
     currency: invoice.currency,
-    baseCurrency: await getBaseCurrency(),
   });
   // What the tab foots to, taken from the SAME figures the header states rather
   // than re-summed off the rows: a draft or cancelled credit note is listed but

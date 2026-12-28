@@ -95,7 +95,7 @@ describe("journal checks", () => {
     await scenario();
     const emp = await prisma.employee.findFirstOrThrow({ where: { name: "ب" } });
     await prisma.payslip.create({
-      data: { ref: "PS-X", employeeId: emp.id, period: "2026-10", currency: "LYD", grossSalary: D(1000), exchangeRate: D(1), grossSalaryBase: D(1000), usdRate: D(5), grossSalaryMain: D(200) },
+      data: { ref: "PS-X", employeeId: emp.id, period: "2026-10", currency: "LYD", grossSalary: D(1000), rateToMain: D("0.2"), grossSalaryMain: D(200) },
     });
     expect(await failing()).toEqual({ "journal-to-pay": 1, "journal-coverage": 1 });
   });

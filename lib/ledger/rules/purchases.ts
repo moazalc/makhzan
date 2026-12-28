@@ -28,10 +28,8 @@ export type VendorInvoiceFacts = {
   vendorId: string;
   /** Invoice.currency */
   currency: Currency;
-  /** Invoice.exchangeRate */
-  exchangeRate: Prisma.Decimal;
-  /** Invoice.usdRate */
-  usdRate: Prisma.Decimal | null;
+  /** Invoice.rateToMain */
+  rateToMain: Prisma.Decimal | null;
   /** Invoice.total */
   total: Prisma.Decimal;
   /** Invoice.subtotalMain */
@@ -56,7 +54,7 @@ export function validateVendorInvoice(f: VendorInvoiceFacts): RuleEntry {
     throw new RuleError("INVALID_FACTS", "Invoice.totalMain is not subtotalMain + taxTotalMain");
   }
   const { goodsMain, otherMain } = splitPurchaseSubtotal(subtotalMain, f.lines);
-  const rate = currencyPerMain(f.currency, f.exchangeRate, f.usdRate);
+  const rate = currencyPerMain(f.currency, f.rateToMain);
   return {
     date: f.date,
     sourceType: "INVOICE",
@@ -130,10 +128,8 @@ export type LandedCostFacts = {
     amount: Prisma.Decimal;
     /** LandedCostLine.currency */
     currency: Currency;
-    /** LandedCostLine.exchangeRate */
-    exchangeRate: Prisma.Decimal;
-    /** LandedCostLine.usdRate */
-    usdRate: Prisma.Decimal | null;
+    /** LandedCostLine.rateToMain */
+    rateToMain: Prisma.Decimal | null;
     /** LandedCostLine.amountMain */
     amountMain: Prisma.Decimal | null;
   }[];
@@ -150,7 +146,7 @@ export function enterLandedCost(f: LandedCostFacts): RuleEntry {
       ...credit({ system: "landedCostsToPay" }, usd, {
         amount: l.amount,
         currency: l.currency,
-        rate: currencyPerMain(l.currency, l.exchangeRate, l.usdRate),
+        rate: currencyPerMain(l.currency, l.rateToMain),
       }),
     );
   }
@@ -185,10 +181,8 @@ export type LandedCostPaymentFacts = {
   lineAmount: Prisma.Decimal;
   /** LandedCostLine.currency */
   lineCurrency: Currency;
-  /** LandedCostLine.exchangeRate (the line's booked rate) */
-  lineExchangeRate: Prisma.Decimal;
-  /** LandedCostLine.usdRate (the line's booked rate) */
-  lineUsdRate: Prisma.Decimal | null;
+  /** LandedCostLine.rateToMain (the line's booked rate) */
+  lineRateToMain: Prisma.Decimal | null;
   /** landedShareMain(...): the USD this payment settles at the line's booked rate */
   bookedMain: Prisma.Decimal;
   /** LandedCostPayment.amountMain */
@@ -202,10 +196,8 @@ export type LandedCostPaymentFacts = {
         currency: Currency;
         /** AccountTransaction.amountDelta, absolute value */
         amount: Prisma.Decimal;
-        /** AccountTransaction.exchangeRate */
-        exchangeRate: Prisma.Decimal;
-        /** AccountTransaction.usdRate */
-        usdRate: Prisma.Decimal | null;
+        /** AccountTransaction.rateToMain */
+        rateToMain: Prisma.Decimal | null;
       }
     | {
         method: "VENDOR";
@@ -215,10 +207,8 @@ export type LandedCostPaymentFacts = {
         currency: Currency;
         /** CreditEntry.amountDelta, absolute value */
         amount: Prisma.Decimal;
-        /** CreditEntry.exchangeRate */
-        exchangeRate: Prisma.Decimal;
-        /** CreditEntry.usdRate */
-        usdRate: Prisma.Decimal | null;
+        /** CreditEntry.rateToMain */
+        rateToMain: Prisma.Decimal | null;
       };
 };
 
@@ -229,9 +219,9 @@ export type LandedCostPaymentFacts = {
  */
 export function landedCostPayment(f: LandedCostPaymentFacts): RuleEntry {
   const paidMain = requireMain(f.amountMain, "LandedCostPayment.amountMain");
-  const lineRate = currencyPerMain(f.lineCurrency, f.lineExchangeRate, f.lineUsdRate);
+  const lineRate = currencyPerMain(f.lineCurrency, f.lineRateToMain);
   const p = f.paidFrom;
-  const paidHeld = { amount: p.amount, currency: p.currency, rate: currencyPerMain(p.currency, p.exchangeRate, p.usdRate) };
+  const paidHeld = { amount: p.amount, currency: p.currency, rate: currencyPerMain(p.currency, p.rateToMain) };
   const fx = f.bookedMain.minus(paidMain);
 
   const paidLines =

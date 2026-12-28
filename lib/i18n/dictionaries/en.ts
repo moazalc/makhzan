@@ -1729,7 +1729,6 @@ const en = {
       saved: "Rate recorded.",
       save: "Record rate",
       saving: "Saving…",
-      rateHint: "1 unit = how many {base}",
       notePlaceholder: "Exchange house, agreement…",
       noForeignCurrencies: "No other currency is switched on. Choose them in Preferences.",
       deviationWarning:
@@ -1766,7 +1765,7 @@ const en = {
         type: "Rate type",
         currency: "Currency",
         effectiveFrom: "Effective from",
-        rateToBase: "Rate",
+        rate: "Rate",
         note: "Note",
       },
       errors: {

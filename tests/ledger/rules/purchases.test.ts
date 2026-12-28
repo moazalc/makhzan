@@ -1,3 +1,4 @@
+import { perMain } from "../../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma, resetDb } from "../../helpers/db";
@@ -33,7 +34,7 @@ const refusal = (fn: () => unknown, code: string) => {
 
 const mixed = [{ productId: "p1", lineSubtotal: D(900) }, { productId: null, lineSubtotal: D(100) }];
 const inv = (o: Partial<VendorInvoiceFacts> = {}): VendorInvoiceFacts => ({
-  invoiceId: "i1", date, vendorId: "v1", currency: "USD", exchangeRate: D(1), usdRate: null,
+  invoiceId: "i1", date, vendorId: "v1", currency: "USD", rateToMain: D(1),
   total: D(1000), subtotalMain: D(1000), taxTotalMain: D(0), totalMain: D(1000), lines: mixed, ...o,
 });
 
@@ -68,7 +69,7 @@ describe("vendor invoice", () => {
 
   it("a vendor invoice in dinars carries its rate", () => {
     const e = validateVendorInvoice(inv({
-      currency: "LYD", usdRate: D(7), total: D(7000), totalMain: D(1000),
+      currency: "LYD", rateToMain: perMain(7), total: D(7000), totalMain: D(1000),
       lines: [{ productId: "p1", lineSubtotal: D(7000) }],
     }));
     expectBalanced(e);
@@ -145,8 +146,8 @@ describe("receipt", () => {
 });
 
 const lcLines = [
-  { amount: D(300), currency: "USD" as const, exchangeRate: D(1), usdRate: null, amountMain: D(300) },
-  { amount: D(2100), currency: "LYD" as const, exchangeRate: D(1), usdRate: D(7), amountMain: D(300) },
+  { amount: D(300), currency: "USD" as const, rateToMain: D(1), amountMain: D(300) },
+  { amount: D(2100), currency: "LYD" as const, rateToMain: perMain(7), amountMain: D(300) },
 ];
 
 describe("landed costs", () => {
@@ -181,9 +182,9 @@ describe("landed costs", () => {
   });
 
   const pay = (o: Partial<LandedCostPaymentFacts> = {}): LandedCostPaymentFacts => ({
-    paymentId: "lp1", date, lineAmount: D(2100), lineCurrency: "LYD", lineExchangeRate: D(1), lineUsdRate: D(7),
+    paymentId: "lp1", date, lineAmount: D(2100), lineCurrency: "LYD", lineRateToMain: perMain(7),
     bookedMain: D("300.00"), amountMain: D("291.67"),
-    paidFrom: { method: "CASH", bankAccountId: "b1", currency: "LYD", amount: D(2100), exchangeRate: D(1), usdRate: D("7.2") },
+    paidFrom: { method: "CASH", bankAccountId: "b1", currency: "LYD", amount: D(2100), rateToMain: perMain("7.2") },
     ...o,
   });
 
@@ -206,7 +207,7 @@ describe("landed costs", () => {
   it("a part payment clears exactly the stored slice in the line currency", () => {
     const e = landedCostPayment(pay({
       lineAmount: D(1000), bookedMain: D("142.86"), amountMain: D("142.86"),
-      paidFrom: { method: "CASH", bankAccountId: "b1", currency: "LYD", amount: D(1000), exchangeRate: D(1), usdRate: D(7) },
+      paidFrom: { method: "CASH", bankAccountId: "b1", currency: "LYD", amount: D(1000), rateToMain: perMain(7) },
     }));
     expectBalanced(e);
     const dr = one(e, "landedCostsToPay", "debit");
@@ -224,9 +225,9 @@ describe("landed costs", () => {
 
   it("a landed cost fronted by the vendor moves to payables", () => {
     const e = landedCostPayment(pay({
-      lineAmount: D(300), lineCurrency: "USD", lineExchangeRate: D(1), lineUsdRate: null,
+      lineAmount: D(300), lineCurrency: "USD", lineRateToMain: D(1),
       bookedMain: D(300), amountMain: D(300),
-      paidFrom: { method: "VENDOR", vendorId: "v1", currency: "USD", amount: D(300), exchangeRate: D(1), usdRate: null },
+      paidFrom: { method: "VENDOR", vendorId: "v1", currency: "USD", amount: D(300), rateToMain: D(1) },
     }));
     expectBalanced(e);
     expect(one(e, "landedCostsToPay", "debit").usd.toFixed(2)).toBe("300.00");
@@ -247,7 +248,7 @@ describe("landed costs", () => {
 
     const edited = enterLandedCost({
       landedCostId: "lc-edit", date,
-      lines: [{ amount: D(450), currency: "USD", exchangeRate: D(1), usdRate: null, amountMain: D(450) }],
+      lines: [{ amount: D(450), currency: "USD", rateToMain: D(1), amountMain: D(450) }],
     });
     expectBalanced(edited);
     const p2 = await prisma.$transaction(async (tx) => {

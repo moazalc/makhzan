@@ -42,8 +42,17 @@ export const CURRENCY_CODES = CURRENCIES.map((c) => c.code) as [
 // currency is `getMainCurrency()` in lib/fx.ts.
 export const DEFAULT_CURRENCY: CurrencyCode = "LYD";
 
+/** Strongest first: the usual way to quote a pair with no rate on file yet. */
+const BY_STRENGTH: readonly CurrencyCode[] = ["USD", "AED", "LYD"];
+
+/** Of two currencies, the one people say "one" of: "1 USD = 7.3 LYD". */
+export function strongerOf(a: string, b: string): string {
+  const rank = (c: string) => BY_STRENGTH.indexOf(c as CurrencyCode);
+  return rank(a) <= rank(b) ? a : b;
+}
+
 /**
- * The currency every document also measures itself in (see `usdRate`). Here and
+ * The currency every document also measures itself in (see `rateToMain`). Here and
  * not in lib/measure.ts because the menu reads it, and that file loads the
  * database client, which the browser must not.
  */

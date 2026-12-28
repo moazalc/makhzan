@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
@@ -15,15 +16,16 @@ import { registerPayment } from "@/modules/invoices/service";
 // the difference between what the obligation was BOOKED at and what the cash was
 // actually WORTH is stored once, on the allocation.
 //
-// `resetDb` seeds USD @ 5 from the epoch (mirroring prisma/seed.ts), so a test
+// `resetDb` seeds 5 dinars to the dollar from the epoch (mirroring prisma/seed.ts), so a test
 // that wants a specific rate records a newer row over the top of it.
 // ---------------------------------------------------------------------------
 
 const on = (day: string) => new Date(`${day}T00:00:00.000Z`);
 
-function putRate(currency: "USD" | "AED", day: string, rateToBase: string) {
-  return prisma.exchangeRate.create({
-    data: { currency, effectiveFrom: on(day), rateToBase: dec(rateToBase) },
+/** So many dinars to the dollar, from `day`. */
+function putRate(day: string, perDollar: string) {
+  return prisma.currencyRate.create({
+    data: { currency: "LYD", effectiveFrom: on(day), rateToMain: perMain(perDollar) },
   });
 }
 
@@ -37,12 +39,11 @@ describe("cross-currency payment", () => {
   });
 
   it("a USD invoice is payable from an LYD account, and the cash leg is converted", async () => {
-    await putRate("USD", "2020-01-01", "9");
+    await putRate("2020-01-01", "9");
     const usd = await setupSale({ currency: "USD" });
     const { invoice } = await makeValidatedInvoice(usd, [{ quantity: 1, unitPrice: 100 }], "USD");
 
-    // A dinar till — the base currency, which is what this business actually
-    // holds most of its cash in.
+    // A dinar till: what this business actually holds most of its cash in.
     const lyd = await createAccount({
       name: "الصندوق",
       type: "CASH",
@@ -68,79 +69,55 @@ describe("cross-currency payment", () => {
     expect(cash.balance.equals(dec(900))).toBe(true);
   });
 
-  it("records no FX gain when the rate has not moved since the invoice", async () => {
-    await putRate("USD", "2020-01-01", "9");
+  it.each(["9", "9.5", "8.5"])("dollars paid in dinars at %s clear exactly what they are worth", async (rate) => {
+    // The debt is in dollars and dollars is what it clears: a rate that moved is
+    // no gain or loss until those dinars are exchanged or spent.
+    await putRate("2020-01-01", "9");
     const usd = await setupSale({ currency: "USD" });
     const { invoice } = await makeValidatedInvoice(usd, [{ quantity: 1, unitPrice: 100 }], "USD");
     const lyd = await createAccount({ name: "ص", type: "CASH", currency: "LYD", isDefault: false });
-
-    await registerPayment({
-      customerId: usd.customerId,
-      accountId: lyd.id,
-      rate: "9",
-      allocations: [{ invoiceId: invoice.id, amount: "100" }],
-    });
-
-    const alloc = await allocationOf(invoice.id);
-    expect(alloc.amountBase.equals(dec(900))).toBe(true);
-    expect(alloc.fxGainLossBase.equals(dec(0))).toBe(true);
-  });
-
-  it("a receivable settled at a HIGHER rate is a realized gain", async () => {
-    // Sold when the dollar was 9; collected when it was 9.5. We received 950
-    // dinars against a 900-dinar obligation — 50 dinars of real money.
-    await putRate("USD", "2020-01-01", "9");
-    const usd = await setupSale({ currency: "USD" });
-    const { invoice } = await makeValidatedInvoice(usd, [{ quantity: 1, unitPrice: 100 }], "USD");
-    const lyd = await createAccount({ name: "ص", type: "CASH", currency: "LYD", isDefault: false });
-    // The dollar's cash rate has moved to 9.5 by the day they pay.
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", effectiveFrom: new Date(), rateToBase: dec("9.5") },
+    await prisma.currencyRate.create({
+      data: { currency: "LYD", effectiveFrom: new Date(), rateToMain: perMain(rate) },
     });
 
     await registerPayment({
       customerId: usd.customerId,
       accountId: lyd.id,
-      rate: "9.5",
+      rate,
       allocations: [{ invoiceId: invoice.id, amount: "100" }],
     });
 
     const alloc = await allocationOf(invoice.id);
-    expect(alloc.amountBase.equals(dec(950))).toBe(true);
-    expect(alloc.fxGainLossBase.equals(dec(50))).toBe(true);
-
-    // The invoice's own frozen base total is untouched — the gain lives on the
-    // settlement, not by restating what was billed.
+    expect(alloc.amountMain!.equals(dec(100))).toBe(true);
+    expect(alloc.fxGainLossMain!.equals(dec(0))).toBe(true);
     const after = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
-    expect(after.totalBase.equals(dec(900))).toBe(true);
-    expect(after.paidAmountBase.equals(dec(950))).toBe(true);
+    expect(after.totalMain!.equals(dec(100))).toBe(true);
+    expect(after.paidAmountMain!.equals(dec(100))).toBe(true);
   });
 
-  it("a receivable settled at a LOWER rate is a realized loss", async () => {
-    await putRate("USD", "2020-01-01", "9");
-    const usd = await setupSale({ currency: "USD" });
-    const { invoice } = await makeValidatedInvoice(usd, [{ quantity: 1, unitPrice: 100 }], "USD");
-    const lyd = await createAccount({ name: "ص", type: "CASH", currency: "LYD", isDefault: false });
-    // The dollar's cash rate has moved to 8.5 by the day they pay.
-    await prisma.exchangeRate.create({
-      data: { currency: "USD", effectiveFrom: new Date(), rateToBase: dec("8.5") },
+  it.each([
+    ["8", "12.50"],
+    ["12", "-8.33"],
+  ])("a dinar debt booked at 10 and collected at %s is a gain or loss of %s", async (rate, difference) => {
+    await putRate("2020-01-01", "10");
+    const lyd = await setupSale();
+    const { invoice } = await makeValidatedInvoice(lyd, [{ quantity: 1, unitPrice: 500 }]);
+    await prisma.currencyRate.create({
+      data: { currency: "LYD", effectiveFrom: new Date(), rateToMain: perMain(rate) },
     });
-
     await registerPayment({
-      customerId: usd.customerId,
-      accountId: lyd.id,
-      rate: "8.5",
-      allocations: [{ invoiceId: invoice.id, amount: "100" }],
+      customerId: lyd.customerId,
+      accountId: lyd.accountId,
+      allocations: [{ invoiceId: invoice.id, amount: "500" }],
     });
 
-    const alloc = await allocationOf(invoice.id);
-    expect(alloc.fxGainLossBase.equals(dec(-50))).toBe(true);
+    expect((await allocationOf(invoice.id)).fxGainLossMain!.toFixed(2)).toBe(difference);
   });
 
   it("refuses to settle invoices in different currencies from one payment", async () => {
     // One real cash-in cannot honestly settle a USD bill and an LYD bill at a
     // single rate; guessing would mis-state one of them.
-    await putRate("USD", "2020-01-01", "9");
+    await putRate("2020-01-01", "9");
     const customer = await makeThirdParty();
     const lydSetup = { ...(await setupSale()), customerId: customer.id };
     const usdSetup = { ...(await setupSale({ currency: "USD" })), customerId: customer.id };
@@ -160,21 +137,21 @@ describe("cross-currency payment", () => {
     ).rejects.toMatchObject({ code: "MIXED_CURRENCIES" });
   });
 
-  it("freezes the base value of every cash ledger row", async () => {
+  it("freezes the value of every cash ledger row", async () => {
     // The seam: `postTransaction` computes it, so no call site can forget.
-    await putRate("USD", "2020-01-01", "9");
-    const usd = await createAccount({
-      name: "USD",
+    await putRate("2020-01-01", "9");
+    const lyd = await createAccount({
+      name: "LYD",
       type: "CASH",
-      currency: "USD",
+      currency: "LYD",
       isDefault: false,
       openingBalance: "1000",
     });
 
     const opening = await prisma.accountTransaction.findFirstOrThrow({
-      where: { accountId: usd.id, type: "OPENING" },
+      where: { accountId: lyd.id, type: "OPENING" },
     });
-    expect(opening.exchangeRate.equals(dec(9))).toBe(true);
-    expect(opening.amountDeltaBase.equals(dec(9000))).toBe(true);
+    expect(opening.rateToMain!.equals(perMain(9))).toBe(true);
+    expect(opening.amountDeltaMain!.equals(dec("111.11"))).toBe(true);
   });
 });

@@ -10,8 +10,8 @@ import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { getCurrentUser } from "@/lib/rbac/session";
 import { nextRef } from "@/lib/sequence";
-import { rateOn, rateRowOn, toBase, usdRateFor } from "@/lib/fx";
-import { MEASURE_CURRENCY, plusMain, toMain } from "@/lib/measure";
+import { rateOn } from "@/lib/fx";
+import { mainValue } from "@/lib/measure";
 import { contains, searchWhere } from "@/lib/search";
 import { BankError, postCreditEntry } from "./service";
 import type { PartySettlementInput } from "./schema";
@@ -253,7 +253,7 @@ export async function createPartySettlement(input: PartySettlementInput) {
     if (!fromParty || !toParty) throw new BankError("PARTY_NOT_FOUND");
 
     // The book rates the two legs will freeze. Read here rather than left to
-    // `postCreditEntry` so the stored `fxDifferenceBase` is guaranteed to be
+    // `postCreditEntry` so the stored `fxDifferenceMain` is guaranteed to be
     // the difference the entries actually booked, not a second opinion.
     const fromRate = await rateOn(input.fromCurrency, valueDate, tx);
     const toRate = sameCurrency
@@ -263,10 +263,10 @@ export async function createPartySettlement(input: PartySettlementInput) {
     const fromDelta = legDelta("from", input.fromDirection, fromAmount);
     const toDelta = legDelta("to", input.toDirection, toAmount);
 
-    // Both legs valued in the one currency they share — base. The effects
+    // Both legs valued in the one currency they share, the main one. The effects
     // cannot be compared in the leg currencies, which may differ.
-    const fromEffect = positionEffect(input.fromDirection, toBase(fromDelta, fromRate));
-    const toEffect = positionEffect(input.toDirection, toBase(toDelta, toRate));
+    const fromEffect = positionEffect(input.fromDirection, mainValue(fromDelta, fromRate));
+    const toEffect = positionEffect(input.toDirection, mainValue(toDelta, toRate));
 
     // Note what this is and is not. Because `legDelta` DERIVES each delta from
     // its side, "from costs, to gains" holds by construction — no user input can
@@ -279,25 +279,13 @@ export async function createPartySettlement(input: PartySettlementInput) {
       throw new BankError("SETTLEMENT_UNBALANCED");
     }
 
-    const fxDifferenceBase = fromEffect.plus(toEffect);
+    const fxDifferenceMain = fromEffect.plus(toEffect);
     // Same currency means both legs took the same book rate, so they must
     // cancel exactly. A residue here means an upstream assumption broke and
     // posting would be worse than refusing.
-    if (sameCurrency && !fxDifferenceBase.isZero()) {
+    if (sameCurrency && !fxDifferenceMain.isZero()) {
       throw new BankError("SETTLEMENT_UNBALANCED");
     }
-
-    // The same gap measured in USD: each leg's base effect ÷ the USD rate its
-    // credit entry will freeze (postCreditEntry computes the identical value).
-    const fromUsdRate = await usdRateFor(input.fromCurrency, fromRate, valueDate, tx);
-    const toUsdRate = await usdRateFor(input.toCurrency, toRate, valueDate, tx);
-    const fromMain = toMain(toBase(fromDelta, fromRate), fromUsdRate);
-    const toMainValue = toMain(toBase(toDelta, toRate), toUsdRate);
-    const fxDifferenceMain = plusMain(
-      fromMain && positionEffect(input.fromDirection, fromMain),
-      toMainValue && positionEffect(input.toDirection, toMainValue),
-    );
-    const usdRate = (await rateRowOn(MEASURE_CURRENCY, valueDate, tx))?.rate ?? null;
 
     const ref = await nextRef(tx, "party-settlement");
     const settlement = await tx.partySettlement.create({
@@ -312,8 +300,6 @@ export async function createPartySettlement(input: PartySettlementInput) {
         toDirection: input.toDirection,
         toAmount,
         rate,
-        fxDifferenceBase,
-        usdRate,
         fxDifferenceMain,
         valueDate,
         note: input.note ?? null,
@@ -333,14 +319,14 @@ export async function createPartySettlement(input: PartySettlementInput) {
         currency: input.fromCurrency,
         direction: input.fromDirection,
         amountDelta: fromDelta,
-        exchangeRate: fromRate,
+        rateToMain: fromRate,
       },
       {
         counterpartyId: input.toPartyId,
         currency: input.toCurrency,
         direction: input.toDirection,
         amountDelta: toDelta,
-        exchangeRate: toRate,
+        rateToMain: toRate,
       },
     ];
     for (const leg of legs) {

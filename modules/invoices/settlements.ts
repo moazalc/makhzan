@@ -84,9 +84,8 @@ function cashTone(cashIn: boolean) {
 export type SettlementAllocation = {
   id: string;
   amount: DecimalLike;
-  amountBase: DecimalLike;
   amountMain: DecimalLike | null;
-  exchangeRate: DecimalLike;
+  rateToMain: DecimalLike | null;
   /** How a USD debt paid in dinars was paid; null when no method applies. */
   rateType?: "CASH" | "BANK" | null;
   createdAt: Date;
@@ -94,6 +93,7 @@ export type SettlementAllocation = {
     ref: string | null;
     externalRef: string | null;
     valueDate: Date;
+    rateToMain: DecimalLike | null;
     account: { id: string; name: string; nameEn: string | null; currency: Currency };
   } | null;
 };
@@ -142,6 +142,18 @@ function magnitude(value: DecimalLike | null) {
   return s.startsWith("-") ? s.slice(1) : s;
 }
 
+/** What moved in the account's own currency, for a payment made in another than the document's. */
+function cashLegOf(a: SettlementAllocation, currency: Currency) {
+  const cash = a.cashTxn;
+  if (!cash || cash.account.currency === currency || !a.amountMain || !a.rateToMain || !cash.rateToMain) return null;
+  const cashRate = Number(cash.rateToMain);
+  return {
+    amount: (Number(a.amountMain) / cashRate).toFixed(2),
+    currency: cash.account.currency,
+    rate: String(Number((Number(a.rateToMain) / cashRate).toFixed(6))),
+  };
+}
+
 export function settlementRows({
   direction,
   allocations = [],
@@ -149,7 +161,6 @@ export function settlementRows({
   refunds = [],
   discounts = [],
   currency,
-  baseCurrency,
 }: {
   direction: "SALE" | "PURCHASE";
   allocations?: SettlementAllocation[];
@@ -158,8 +169,6 @@ export function settlementRows({
   discounts?: SettlementDiscount[];
   /** The document's currency. */
   currency: Currency;
-  /** The currency `amountBase` is in: a payment through such an account moved exactly that. */
-  baseCurrency: Currency;
 }): SettlementRow[] {
   const isSale = direction === "SALE";
   const docHref = (id: string) => (isSale ? `/invoices/${id}` : `/invoices/purchases/${id}`);
@@ -179,10 +188,7 @@ export function settlementRows({
       status: null,
       amount: str(a.amount),
       amountMain: str(a.amountMain),
-      cashLeg:
-        a.cashTxn && a.cashTxn.account.currency !== currency && a.cashTxn.account.currency === baseCurrency
-          ? { amount: str(a.amountBase), currency: baseCurrency, rate: str(a.exchangeRate) }
-          : null,
+      cashLeg: cashLegOf(a, currency),
       rateType: a.rateType ?? null,
       // Cash on a sale comes IN; on a purchase it goes OUT.
       ...cashTone(isSale),

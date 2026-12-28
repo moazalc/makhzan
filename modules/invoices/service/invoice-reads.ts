@@ -5,8 +5,7 @@ import { landedRateMain } from "@/lib/cost-usd";
 import { offset, type ListParams } from "@/lib/list-params";
 import { enforce } from "@/lib/rbac/enforce";
 import { invoiceRemaining } from "@/lib/invoice-remaining";
-import { getBaseCurrency } from "@/lib/fx";
-import { MEASURE_CURRENCY } from "@/lib/measure";
+import { getMainCurrency } from "@/lib/fx";
 import { getSettings } from "@/modules/settings/service";
 import type { ReturnMoneyStatus } from "../credit-note-status";
 import {
@@ -289,8 +288,7 @@ const productInvoiceLineInclude = {
       status: true,
       date: true,
       currency: true,
-      exchangeRate: true,
-      usdRate: true,
+      rateToMain: true,
       total: true,
       totalMain: true,
       // The landed-cost multiplier's denominator — see landedRatesFor below.
@@ -404,8 +402,7 @@ export async function getLastProductPurchase(productId: string) {
           number: true,
           date: true,
           currency: true,
-          exchangeRate: true,
-          usdRate: true,
+          rateToMain: true,
           customer: { select: { id: true, name: true } },
         },
       },
@@ -422,8 +419,7 @@ export async function getLastProductPurchase(productId: string) {
     ref: line.invoice.number ?? line.invoice.ref,
     date: line.invoice.date,
     currency: line.invoice.currency,
-    exchangeRate: line.invoice.exchangeRate,
-    usdRate: line.invoice.usdRate,
+    rateToMain: line.invoice.rateToMain,
     unitPrice: unitNet.toDecimalPlaces(2).toString(),
     quantity: line.quantity.toString(),
     vendor: line.invoice.customer,
@@ -521,10 +517,10 @@ export async function getInvoiceForPrint(id: string) {
         // The rate each dinar payment was computed at (Decision 11).
         allocations: {
           select: {
-            amountBase: true,
-            exchangeRate: true,
+            amountMain: true,
+            rateToMain: true,
             rateType: true,
-            cashTxn: { select: { exchangeRate: true, account: { select: { currency: true } } } },
+            cashTxn: { select: { rateToMain: true, account: { select: { currency: true } } } },
           },
           orderBy: { createdAt: "asc" },
         },
@@ -558,7 +554,7 @@ export async function getInvoiceForPrint(id: string) {
     invoice: {
       ...rest,
       rounding: discounts.reduce((sum, d) => sum.plus(d.amount), new Prisma.Decimal(0)),
-      dinarPayments: dinarPayments(invoice.currency, await getBaseCurrency(), allocations),
+      dinarPayments: dinarPayments(invoice.currency, await getMainCurrency(), allocations),
       lines: invoice.lines.map((l) => {
         const product = l.productId ? labels.product.get(l.productId) : undefined;
         return { ...l, productRef: product?.ref ?? null, ...productMarkings(product) };
@@ -578,35 +574,33 @@ export type DinarPayment = {
 };
 
 /**
- * The payments of a USD invoice whose cash moved in dinars — base currency
+ * The payments of a main-currency invoice whose cash moved in another currency
  * (Phase 1c, Decision 11): the only payments that were struck at a cash or a
- * bank (مصرف) rate. Each carries the one rate it used: the allocation stores
- * invoice→base, the cash movement account→base, so their quotient is
- * invoice→account. Anything else is left out — a payment in the invoice's own
- * currency has no such rate, and any other pair (an LYD invoice paid from a
- * dollar account) was paid at a typed rate that is neither "Cash" nor "Bank".
+ * bank (مصرف) rate. The allocation stores invoice→main, the cash movement
+ * account→main, so their quotient is the invoice→account rate used. Anything
+ * else is left out: a payment in the invoice's own currency has no such rate.
  * A dinar payment with no rate type predates 1c and reads as Cash.
  */
 export function dinarPayments(
   invoiceCurrency: Currency,
-  baseCurrency: Currency,
+  mainCurrency: Currency,
   allocations: {
-    amountBase: Prisma.Decimal;
-    exchangeRate: Prisma.Decimal;
+    amountMain: Prisma.Decimal | null;
+    rateToMain: Prisma.Decimal | null;
     rateType: RateType | null;
-    cashTxn: { exchangeRate: Prisma.Decimal; account: { currency: Currency } } | null;
+    cashTxn: { rateToMain: Prisma.Decimal | null; account: { currency: Currency } } | null;
   }[],
 ): DinarPayment[] {
   const out: DinarPayment[] = [];
   for (const a of allocations) {
-    if (invoiceCurrency !== MEASURE_CURRENCY) continue;
-    if (!a.cashTxn || a.cashTxn.account.currency !== baseCurrency) continue;
-    const rate = a.exchangeRate.dividedBy(a.cashTxn.exchangeRate);
+    if (invoiceCurrency !== mainCurrency) continue;
+    if (!a.cashTxn || a.cashTxn.account.currency === mainCurrency) continue;
+    if (!a.amountMain || !a.rateToMain || !a.cashTxn.rateToMain) continue;
     out.push({
-      amount: a.amountBase.dividedBy(a.cashTxn.exchangeRate).toFixed(2),
+      amount: a.amountMain.dividedBy(a.cashTxn.rateToMain).toFixed(2),
       currency: a.cashTxn.account.currency,
       rateType: a.rateType,
-      rate: rate.toString(),
+      rate: a.rateToMain.dividedBy(a.cashTxn.rateToMain).toDecimalPlaces(6).toString(),
     });
   }
   return out;

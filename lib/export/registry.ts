@@ -574,7 +574,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       const main = await getMainCurrency();
       const id = typeof raw.invoiceId === "string" ? raw.invoiceId : undefined;
       const invoice = id ? await getInvoiceDetailById(id) : null;
-      const doc = invoice ?? { currency: main, exchangeRate: new Prisma.Decimal(1), usdRate: null };
+      const doc = invoice ?? { currency: main, rateToMain: new Prisma.Decimal(1) };
       return invoiceLineColumns(invoiceMoneyView(doc, main, wantsMainView(raw)));
     },
     load: async ({ raw, params }) => {
@@ -605,7 +605,7 @@ export const EXPORTABLES: Record<string, AnyExportResource> = {
       const id = typeof raw.invoiceId === "string" ? raw.invoiceId : undefined;
       const invoice = id ? await getInvoiceDetailById(id) : null;
       const landed = invoice && invoice.type !== "CREDIT_NOTE" ? await getInvoiceLandedCosts(invoice.id) : null;
-      const doc = invoice ?? { currency: main, exchangeRate: new Prisma.Decimal(1), usdRate: null };
+      const doc = invoice ?? { currency: main, rateToMain: new Prisma.Decimal(1) };
       return purchaseLineColumns(
         invoiceMoneyView(doc, main, wantsMainView(raw)),
         landed ? Number(landed.rate) : 1,

@@ -3,7 +3,6 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { MEASURE_CURRENCY } from "@/lib/measure";
 import { enforce } from "@/lib/rbac/enforce";
-import { getSettings } from "@/modules/settings/service";
 import type { ResolvedPeriod } from "@/lib/reports/period";
 
 // ---------------------------------------------------------------------------
@@ -29,7 +28,6 @@ import type { ResolvedPeriod } from "@/lib/reports/period";
 export type ExpenseSummaryRow = {
   id: string;
   label: string;
-  amountBase: string;
   /** Σ the category's dollar values; null when none of its expenses has one. */
   amountMain: string | null;
   count: number;
@@ -37,8 +35,6 @@ export type ExpenseSummaryRow = {
 
 export type ExpenseSummary = {
   rows: ExpenseSummaryRow[];
-  totalBase: string;
-  baseCurrency: string;
   /**
    * Σ the dollar values; an expense with no dollar value is left out, never
    * counted as zero. Null when the window HAS expenses and none of them is
@@ -55,26 +51,21 @@ export type ExpenseSummary = {
    * netted against anything, and subtracting expenses from an unknown would
    * invent a number that looks authoritative.
    */
-  marginLessExpenses: (marginBase: string | null) => string | null;
-  /** The same line in dollars, from the dollar margin and the dollar total; null when either is unknown. */
   marginLessExpensesMain: (marginMain: string | null) => string | null;
 };
 
 const ZERO = new Prisma.Decimal(0);
 
-type RawRow = { id: string; name: string; name_en: string | null; total: Prisma.Decimal; total_main: Prisma.Decimal | null; unmeasured: bigint; count: bigint };
+type RawRow = { id: string; name: string; name_en: string | null; total_main: Prisma.Decimal | null; unmeasured: bigint; count: bigint };
 
 export async function runExpenseSummary(period: ResolvedPeriod): Promise<ExpenseSummary> {
   await enforce("expenses:manage");
-
-  const settings = await getSettings();
 
   const rows = await prisma.$queryRaw<RawRow[]>`
     SELECT
       c."id"                AS id,
       c."name"              AS name,
       c."nameEn"            AS name_en,
-      SUM(e."amountBase")   AS total,
       SUM(e."amountMain")    AS total_main,
       COUNT(*) FILTER (WHERE e."amountMain" IS NULL) AS unmeasured,
       COUNT(*)              AS count
@@ -83,19 +74,17 @@ export async function runExpenseSummary(period: ResolvedPeriod): Promise<Expense
     WHERE e."date" >= ${period.from}
       AND e."date" <  ${period.to}
     GROUP BY c."id", c."name", c."nameEn"
-    ORDER BY SUM(e."amountMain") DESC NULLS LAST, SUM(e."amountBase") DESC
+    ORDER BY SUM(e."amountMain") DESC NULLS LAST, c."name"
   `;
 
   const summary = rows.map((row) => ({
     id: row.id,
     // English name when there is one, matching how categories read elsewhere.
     label: row.name_en || row.name,
-    amountBase: (row.total ?? ZERO).toDecimalPlaces(2).toString(),
     amountMain: row.total_main === null ? null : row.total_main.toDecimalPlaces(2).toString(),
     count: Number(row.count),
   }));
 
-  const total = summary.reduce((sum, row) => sum.plus(row.amountBase), ZERO);
   const measured = summary.filter((row) => row.amountMain !== null);
   // Expenses recorded, none measured: an unknown total, never a zero one.
   const totalMain =
@@ -106,15 +95,9 @@ export async function runExpenseSummary(period: ResolvedPeriod): Promise<Expense
 
   return {
     rows: summary,
-    totalBase: total.toDecimalPlaces(2).toString(),
-    baseCurrency: settings.baseCurrency,
     totalMain: totalMain === null ? null : totalMain.toDecimalPlaces(2).toString(),
     unmeasured,
     measureCurrency: MEASURE_CURRENCY,
-    marginLessExpenses: (marginBase) =>
-      marginBase === null
-        ? null
-        : new Prisma.Decimal(marginBase).minus(total).toDecimalPlaces(2).toString(),
     marginLessExpensesMain: (marginMain) =>
       marginMain === null || totalMain === null
         ? null

@@ -118,7 +118,7 @@ async function main() {
         currency: "LYD",
         sellPrice: r.sellPrice,
         retailPrice: r.retailPrice,
-        costPriceBase: r.sellPrice * 0.7,
+        costPriceMain: r.sellPrice * 0.7,
         carName: r.car,
         categories: { create: [{ categoryId }] },
       },

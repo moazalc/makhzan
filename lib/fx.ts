@@ -1,11 +1,9 @@
 import "server-only";
-import { cache } from "react";
 import { Prisma } from "@/lib/generated/prisma/client";
-import type { Currency, RateType } from "@/lib/generated/prisma/enums";
+import type { Currency } from "@/lib/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { CURRENCY_CODES } from "@/lib/currencies";
-import { decimalToString } from "@/lib/format";
-import { MEASURE_CURRENCY, measureRate, rateMoment } from "@/lib/measure";
+import { MEASURE_CURRENCY, perMainOf, rateMoment } from "@/lib/measure";
 import { getSettings } from "@/modules/settings/service";
 
 // ---------------------------------------------------------------------------
@@ -20,11 +18,11 @@ import { getSettings } from "@/modules/settings/service";
 //
 // The rule everything here serves:
 //
-//   Every time money moves, record what it was worth in base currency THAT DAY,
-//   and never recompute it.
+//   Every time money moves, record what it was worth in the main currency THAT
+//   DAY, and never recompute it.
 //
 // So the functions below are for the moment of the WRITE. Nothing reads a rate
-// to render a stored figure — a stored `*Base` value is already the answer, and
+// to render a stored figure — a stored `*Main` value is already the answer, and
 // re-converting it at read time is how history silently rewrites itself when
 // the dinar moves.
 // ---------------------------------------------------------------------------
@@ -39,7 +37,7 @@ import { getSettings } from "@/modules/settings/service";
 export class FxError extends Error {
   constructor(
     public readonly code:
-      | "NO_RATE" // no ExchangeRate row on or before the date for this currency
+      | "NO_RATE" // no CurrencyRate row on or before the date for this currency
       | "RATE_REQUIRED" // cross-currency amount arrived without a rate
       | "RATE_NOT_ONE" // a rate other than 1 supplied for a same-currency pair
       | "RATE_INVALID", // unparseable, zero or negative
@@ -56,17 +54,6 @@ const ONE = new Prisma.Decimal(1);
 export function money(value: Prisma.Decimal): Prisma.Decimal {
   return value.toDecimalPlaces(2);
 }
-
-/**
- * The books' currency. cache()d per request, like getCurrentUser() — it is read
- * on nearly every money write and it is one unchanging row.
- *
- * Delegates to getSettings() rather than querying again, so a request that
- * touches both policy and FX still costs one query.
- */
-export const getBaseCurrency = cache(async (): Promise<Currency> => {
-  return (await getSettings()).baseCurrency;
-});
 
 /**
  * The currency the company measures itself in: every cost, price, total and
@@ -91,96 +78,55 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export { MEASURE_CURRENCY, rateMoment };
 
 /**
- * A rate, the table row it came from and the moment that row took effect (both
- * null for the base currency's 1). The date matters to a display: the rate "in
- * force today" may have been entered weeks ago.
+ * A rate into the main currency, the table row it came from and the moment that
+ * row took effect (both null for the main currency's 1). The date matters to a
+ * display: the rate "in force today" may have been entered weeks ago.
  */
 export type RateRow = { id: string | null; rate: Prisma.Decimal; effectiveFrom: Date | null };
 
 /**
  * The rate row in force for `currency` at `date` (see `rateMoment`), skipping
- * any row that has been corrected — or null when there is none. The base
- * currency answers 1 with no row.
- *
- * `type` defaults to CASH: every measurement reads cash rates only, and a bank
- * rate (مصرف) is read only where a customer pays by transfer.
+ * any row that has been corrected, or null when there is none. The main currency
+ * answers 1 with no row.
  */
-export async function rateRowOn(
-  currency: Currency,
-  date: Date,
-  db: Db = prisma,
-  type: RateType = "CASH",
-): Promise<RateRow | null> {
-  const base = await getBaseCurrency();
-  if (currency === base) return { id: null, rate: ONE, effectiveFrom: null };
+export async function rateRowOn(currency: Currency, date: Date, db: Db = prisma): Promise<RateRow | null> {
+  if (currency === (await getMainCurrency())) return { id: null, rate: ONE, effectiveFrom: null };
 
-  const row = await db.exchangeRate.findFirst({
+  const row = await db.currencyRate.findFirst({
     where: {
       currency,
-      type,
       effectiveFrom: { lte: rateMoment(date) },
       correctedBy: { is: null },
     },
     orderBy: [{ effectiveFrom: "desc" }, { createdAt: "desc" }],
-    select: { id: true, rateToBase: true, effectiveFrom: true },
+    select: { id: true, rateToMain: true, effectiveFrom: true },
   });
-  return row ? { id: row.id, rate: row.rateToBase, effectiveFrom: row.effectiveFrom } : null;
+  return row ? { id: row.id, rate: row.rateToMain, effectiveFrom: row.effectiveFrom } : null;
 }
 
 /**
- * The rate a row dated `date` measures its base value into USD at
- * (`lib/measure.ts`): its own `exchangeRate` when the row is in USD, else the
- * table USD rate then. Null when no USD rate is on file — a missing measurement
- * leaves the USD columns empty and never blocks the write.
- */
-export async function usdRateFor(
-  currency: Currency,
-  exchangeRate: Prisma.Decimal,
-  date: Date,
-  db: Db = prisma,
-): Promise<Prisma.Decimal | null> {
-  if (currency === MEASURE_CURRENCY) return exchangeRate;
-  const tableRate = (await rateRowOn(MEASURE_CURRENCY, date, db))?.rate ?? null;
-  return measureRate(currency, exchangeRate, tableRate);
-}
-
-/**
- * The rate in force for `currency` on `date` — the latest row at or before its
- * moment, so a day with no entry inherits yesterday's rather than having none.
+ * What one unit of `currency` was worth in the main currency on `date`: the
+ * latest row at or before its moment, so a day with no entry inherits
+ * yesterday's rather than having none.
  *
- * Returns 1 for the base currency (which never gets a row). Throws
- * `FxError("NO_RATE")` when a non-base currency has no rate on or before the
- * date: refusing to guess is the whole point.
+ * 1 for the main currency (which never gets a row). Throws `FxError("NO_RATE")`
+ * when another currency has no rate on or before the date: refusing to guess is
+ * the whole point.
  */
-export async function rateOn(
-  currency: Currency,
-  date: Date,
-  db: Db = prisma,
-): Promise<Prisma.Decimal> {
+export async function rateOn(currency: Currency, date: Date, db: Db = prisma): Promise<Prisma.Decimal> {
   const row = await rateRowOn(currency, date, db);
   if (!row) throw new FxError("NO_RATE", currency);
   return row.rate;
 }
 
-/**
- * Units of `currency` per USD on `date`, from the cash rates, to 6 places:
- * rate(USD) / rate(currency). USD is 1. Null when either rate is missing.
- * Never the bank rate.
- */
+/** The same rate as people say it: this many `currency` to one of the main one. Null with no rate. */
 export async function perMainRateOn(
   currency: Currency,
   date: Date,
   db: Db = prisma,
 ): Promise<Prisma.Decimal | null> {
-  if (currency === "USD") return new Prisma.Decimal(1);
-  try {
-    const usd = await rateOn("USD", date, db);
-    const own = await rateOn(currency, date, db);
-    return usd.div(own).toDecimalPlaces(6, Prisma.Decimal.ROUND_HALF_UP);
-  } catch (e) {
-    if (e instanceof FxError && e.code === "NO_RATE") return null;
-    throw e;
-  }
+  const row = await rateRowOn(currency, date, db);
+  return row && perMainOf(row.rate);
 }
 
 /** Today's rate, for prefilling a form. Same contract as `rateOn`. */
@@ -193,9 +139,9 @@ export async function currentRate(currency: Currency, db: Db = prisma): Promise<
  *
  * For DISPLAY-ONLY conversions that must not take the page down with them — the
  * statement of account's indicative total, above all. A statement is a legal
- * document about per-currency balances; the base figure at the bottom is a
- * convenience, so a party holding a currency with no rate on file must render
- * the statement and omit that line, not 500. Anything that WRITES a base amount
+ * document about per-currency balances; the main-currency figure at the bottom is
+ * a convenience, so a party holding a currency with no rate on file must render
+ * the statement and omit that line, not 500. Anything that WRITES a main value
  * uses `rateOn` and lets `NO_RATE` propagate — refusing to guess stays the rule
  * for stored money.
  */
@@ -222,11 +168,6 @@ export async function perMainRates(db: Db = prisma): Promise<Record<string, stri
     CURRENCY_CODES.map(async (code) => [code, (await perMainRateOn(code, now, db))?.toString() ?? null] as const),
   );
   return Object.fromEntries(entries);
-}
-
-/** Pure. amount × rate, rounded to money precision. */
-export function toBase(amount: Prisma.Decimal, rate: Prisma.Decimal): Prisma.Decimal {
-  return money(amount.mul(rate));
 }
 
 /**

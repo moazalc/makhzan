@@ -15,7 +15,6 @@ const SETTINGS: ReportSettings = {
   fiscalYearStartMonth: 1,
   timezone: "Africa/Tripoli",
   weekStartDay: 0,
-  baseCurrency: "LYD",
   measureCurrency: "USD",
 };
 const NOW = new Date("2026-10-15T09:00:00.000Z");
@@ -58,11 +57,6 @@ describe("the report table", () => {
   const row = (id: string, revenue: string, cogs: string | null): SalesMarginRow => ({
     id,
     label: id,
-    revenueBase: revenue,
-    cogsBase: cogs,
-    marginBase: cogs === null ? null : String(Number(revenue) - Number(cogs)),
-    marginPct: null,
-    costedRevenueBase: cogs === null ? "0" : revenue,
     revenueMain: revenue,
     cogsMain: cogs,
     marginMain: cogs === null ? null : String(Number(revenue) - Number(cogs)),
@@ -75,28 +69,28 @@ describe("the report table", () => {
   const columns: Column<SalesMarginRow>[] = [
     { id: "label", header: { en: "", ar: "" }, cell: (r) => r.label, exportValue: (r) => r.label },
     {
-      id: "revenueBase",
+      id: "revenueMain",
       header: { en: "", ar: "" },
-      cell: (r) => r.revenueBase,
-      exportValue: (r) => Number(r.revenueBase),
+      cell: (r) => r.revenueMain,
+      exportValue: (r) => Number(r.revenueMain),
     },
     {
-      id: "cogsBase",
+      id: "cogsMain",
       header: { en: "", ar: "" },
-      cell: (r) => r.cogsBase,
-      exportValue: (r) => (r.cogsBase === null ? null : Number(r.cogsBase)),
+      cell: (r) => r.cogsMain,
+      exportValue: (r) => (r.cogsMain === null ? null : Number(r.cogsMain)),
     },
   ];
   const rows = [row("b", "900", "100"), row("a", "1000", null), row("c", "50", "10")];
 
   it("sorts numbers as numbers, either way", () => {
-    expect(sortReportRows(rows, columns, { field: "revenueBase", dir: "asc" }).map((r) => r.id)).toEqual(["c", "b", "a"]);
-    expect(sortReportRows(rows, columns, { field: "revenueBase", dir: "desc" }).map((r) => r.id)).toEqual(["a", "b", "c"]);
+    expect(sortReportRows(rows, columns, { field: "revenueMain", dir: "asc" }).map((r) => r.id)).toEqual(["c", "b", "a"]);
+    expect(sortReportRows(rows, columns, { field: "revenueMain", dir: "desc" }).map((r) => r.id)).toEqual(["a", "b", "c"]);
   });
 
   it("keeps an unknown cost at the bottom in both directions", () => {
-    expect(sortReportRows(rows, columns, { field: "cogsBase", dir: "asc" }).map((r) => r.id)).toEqual(["c", "b", "a"]);
-    expect(sortReportRows(rows, columns, { field: "cogsBase", dir: "desc" }).map((r) => r.id)).toEqual(["b", "c", "a"]);
+    expect(sortReportRows(rows, columns, { field: "cogsMain", dir: "asc" }).map((r) => r.id)).toEqual(["c", "b", "a"]);
+    expect(sortReportRows(rows, columns, { field: "cogsMain", dir: "desc" }).map((r) => r.id)).toEqual(["b", "c", "a"]);
   });
 
   it("unsorted keeps the report's own order", () => {
@@ -105,11 +99,8 @@ describe("the report table", () => {
 
   it("totals a subset by the report's own rule: margin on the costed part only", () => {
     const t = summarizeSalesMargin(rows)!;
-    expect(t.revenueBase).toBe("1950");
-    expect(t.cogsBase).toBe("110");
-    expect(t.costedRevenueBase).toBe("950");
-    expect(t.marginBase).toBe("840");
-    expect(t.marginPct).toBe("88.42");
+    expect(t.cogsMain).toBe("110");
+    expect(t.costedRevenueMain).toBe("950");
     expect(t.revenueMain).toBe("1950");
     expect(t.marginMain).toBe("840");
     expect(t.marginPctMain).toBe("88.42");

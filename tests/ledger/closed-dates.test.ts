@@ -168,7 +168,8 @@ describe("editing a date into a closed month", () => {
     expect(isPeriodClosed(caught)).toBe(true);
     const row = await prisma.landedCost.findUniqueOrThrow({ where: { id: lc.id } });
     expect(row.date.getTime()).toBe(lc.date.getTime());
-    expect(row.total.toFixed(2)).toBe(lc.total.toFixed(2));
+    const [line] = await prisma.landedCostLine.findMany({ where: { landedCostId: lc.id } });
+    expect(line!.amount.toFixed(2)).toBe(Number(lines[0].amount).toFixed(2));
     expect(await prisma.journalEntry.count()).toBe(entries);
   });
 });

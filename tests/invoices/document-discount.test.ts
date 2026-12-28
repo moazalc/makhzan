@@ -172,12 +172,12 @@ describe("whole-document discount", () => {
     });
 
     const product = await prisma.product.findUniqueOrThrow({ where: { id: setup.productId } });
-    expect(n(product.costPriceBase)).toBe(40);
+    expect(n(product.costPriceMain!)).toBe(8);
 
     const movement = await prisma.stockMovement.findFirstOrThrow({
       where: { productId: setup.productId, type: "PURCHASE_IN" },
     });
-    expect(n(movement.unitCost)).toBe(40);
+    expect(n(movement.unitCostMain!)).toBe(8);
   });
 
   it("carries onto the vendor invoice raised from the PO", async () => {

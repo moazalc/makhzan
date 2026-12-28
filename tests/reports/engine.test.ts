@@ -22,7 +22,6 @@ const SETTINGS: ReportSettings = {
   fiscalYearStartMonth: 1,
   timezone: "Africa/Tripoli",
   weekStartDay: 0,
-  baseCurrency: "LYD",
   measureCurrency: "USD",
 };
 const NOW = new Date("2026-09-15T09:00:00.000Z");
@@ -180,22 +179,18 @@ describe("reportHref — the URL is the whole state", () => {
   });
 });
 
-describe("parseReportParams — base currency", () => {
-  it("carries the books' currency into every report's parameters", () => {
+describe("parseReportParams — the main currency", () => {
+  it("carries the company's currency into every report's parameters", () => {
     // Columns format money and cannot reach settings themselves, so the engine
-    // resolves it once. Hardcoding it would render a USD-based business's
-    // figures with a dinar sign on every report at once.
-    expect(parse("").baseCurrency).toBe("LYD");
-  });
-
-  it("carries whatever the books are actually kept in", () => {
+    // resolves it once. Hardcoding it would label another company's figures wrong
+    // on every report at once.
     const params = parseReportParams(
       sliceable,
       new URLSearchParams(""),
-      { ...SETTINGS, baseCurrency: "USD" },
+      { ...SETTINGS, measureCurrency: "AED" },
       NOW,
     );
-    expect(params.baseCurrency).toBe("USD");
+    expect(params.measureCurrency).toBe("AED");
   });
 });
 

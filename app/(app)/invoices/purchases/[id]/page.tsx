@@ -24,7 +24,7 @@ import { DueDateDialog } from "@/modules/invoices/components/due-date-dialog";
 import { SaleProgress } from "@/modules/invoices/components/sale-progress";
 import { purchaseSteps } from "@/modules/invoices/purchase-progress";
 import { plannedDueDate, receivingStateOf } from "@/modules/invoices/service";
-import { getBaseCurrency, getMainCurrency } from "@/lib/fx";
+import { getMainCurrency } from "@/lib/fx";
 import { getShipmentPricing } from "@/modules/products/reprice";
 import { RepriceTable } from "@/modules/products/components/reprice-table";
 import { invoiceMoneyView, wantsMainView, progressMoney } from "@/modules/invoices/money-view";
@@ -311,7 +311,6 @@ export default async function VendorInvoiceDetailPage({
     creditNotes: invoice.creditNotes,
     refunds,
     currency: invoice.currency,
-    baseCurrency: await getBaseCurrency(),
   });
   // Footed off the SAME figures the header states, never re-summed off the rows:
   // a draft or cancelled credit note is listed but does not count against the

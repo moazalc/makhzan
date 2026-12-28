@@ -1,3 +1,5 @@
+import { perMainOf } from "@/lib/measure";
+import { perMain as toRate } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
@@ -33,9 +35,9 @@ let lyd = "";
 let usd = "";
 
 async function rate(perMain: string) {
-  await prisma.exchangeRate.deleteMany({ where: { currency: "USD" } });
-  await prisma.exchangeRate.create({
-    data: { currency: "USD", rateToBase: perMain, effectiveFrom: new Date("2020-01-01") },
+  await prisma.currencyRate.deleteMany({ where: { currency: "LYD" } });
+  await prisma.currencyRate.create({
+    data: { currency: "LYD", rateToMain: toRate(perMain), effectiveFrom: new Date("2020-01-01") },
   });
 }
 
@@ -112,13 +114,13 @@ describe("an expense", () => {
 
   it("takes the rate typed on it over the one on file", async () => {
     // 7.5 dinars to the dollar, as the rate box submits it.
-    const rent = await expense(lyd, "750", "0.1333333333");
-    expect([rent.usdRate!.toString(), rent.amountMain!.toFixed(2)]).toEqual(["7.5", "100.00"]);
+    const rent = await expense(lyd, "750", "0.133333333333333");
+    expect([perMainOf(rent.rateToMain!).toString(), rent.amountMain!.toFixed(2)]).toEqual(["7.5", "100.00"]);
   });
 
   it("in dinars, paid from the dollar account at the rate typed", async () => {
     const rent = await expense(lyd, "730");
-    const paid = await payExpense(rent.id, { amount: "730", accountId: usd, rate: "0.1333333333" });
+    const paid = await payExpense(rent.id, { amount: "730", accountId: usd, rate: "0.133333333333333" });
 
     const cash = await prisma.accountTransaction.findUniqueOrThrow({ where: { id: paid.cashTxnId } });
     expect(cash.amountDelta.toFixed(2)).toBe("-97.33");
@@ -128,7 +130,7 @@ describe("an expense", () => {
   });
 
   it("is refused when nothing says what its dinars are worth", async () => {
-    await prisma.exchangeRate.deleteMany();
+    await prisma.currencyRate.deleteMany();
     await expect(expense(lyd, "100")).rejects.toThrow("RATE_REQUIRED");
   });
 });
@@ -140,7 +142,7 @@ describe("salaries", () => {
     await fund("730");
     const slip = await createPayslip({ employeeId: (await employee()).id, period: "2026-12" });
     await paySalary(slip.id, { amount: "730", accountId: lyd });
-    await paySalary(slip.id, { amount: "730", accountId: usd, rate: "0.1333333333" });
+    await paySalary(slip.id, { amount: "730", accountId: usd, rate: "0.133333333333333" });
 
     expect(await balance(usd)).toBe("902.67");
     expect((await prisma.payslip.findUniqueOrThrow({ where: { id: slip.id } })).status).toBe("PAID");

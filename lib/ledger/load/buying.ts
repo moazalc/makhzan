@@ -59,18 +59,18 @@ export async function loadVendorInvoice(
     fills,
     entry: validateVendorInvoice({
       invoiceId: inv.id, date: inv.date, vendorId: inv.customerId, currency: inv.currency,
-      exchangeRate: inv.exchangeRate, usdRate: u.usdRate, total: inv.total,
+      rateToMain: u.rateToMain, total: inv.total,
       subtotalMain: u.subtotalMain, taxTotalMain: u.taxTotalMain, totalMain: u.totalMain, lines: inv.lines,
     }),
   };
 }
 
 async function landedLineMain(
-  l: { id: string; amount: Prisma.Decimal; amountBase: Prisma.Decimal; currency: Invoice["currency"]; exchangeRate: Prisma.Decimal; usdRate: Prisma.Decimal | null; amountMain: Prisma.Decimal | null },
+  l: { id: string; amount: Prisma.Decimal; currency: Invoice["currency"]; rateToMain: Prisma.Decimal | null; amountMain: Prisma.Decimal | null },
   ctx: LoadCtx,
   fills: Fill[],
 ) {
-  return measured({ ...l, base: l.amountBase, usd: l.amountMain }, ctx, fills, "LandedCostLine", l.id);
+  return measured({ ...l, usd: l.amountMain }, ctx, fills, "LandedCostLine", l.id);
 }
 
 /**
@@ -169,7 +169,7 @@ const loadLandedCost: Loader = async (tx, id, ctx) => {
   const lines = [];
   for (const l of lc.lines) {
     const m = await landedLineMain(l, ctx, fills);
-    lines.push({ amount: l.amount, currency: l.currency, exchangeRate: l.exchangeRate, usdRate: m.usdRate, amountMain: m.usd });
+    lines.push({ amount: l.amount, currency: l.currency, rateToMain: m.rateToMain, amountMain: m.usd });
   }
   return { fills, entry: enterLandedCost({ landedCostId: lc.id, date: lc.date, lines }) };
 };
@@ -208,19 +208,19 @@ const loadLandedCostPayment: Loader = async (tx, id, ctx) => {
   const earlier = await tx.landedCostPayment.findMany({ where: { landedCostLineId: line.id, ...before(p) }, select: { lineAmount: true } });
   const paidBefore = earlier.reduce((s, r) => s.plus(r.lineAmount), ZERO);
   const bookedMain = landedShareMain({ lineAmount: line.amount, lineAmountMain: lm.usd, paidBefore, paying: p.lineAmount });
-  const pm = await measured({ currency: line.currency, exchangeRate: p.exchangeRate, usdRate: p.usdRate, base: p.amountBase, usd: p.amountMain }, ctx, fills, "LandedCostPayment", id);
+  const pm = await measured({ currency: line.currency, rateToMain: p.rateToMain, amount: p.lineAmount, usd: p.amountMain }, ctx, fills, "LandedCostPayment", id);
 
   let paidFrom: Parameters<typeof landedCostPayment>[0]["paidFrom"];
   let date: Date;
   if (p.cashTxn) {
     const t = p.cashTxn;
-    const cm = await measured({ currency: t.account.currency, exchangeRate: t.exchangeRate, usdRate: t.usdRate }, ctx, fills, "AccountTransaction", t.id);
-    paidFrom = { method: "CASH", bankAccountId: t.accountId, currency: t.account.currency, amount: t.amountDelta.abs(), exchangeRate: t.exchangeRate, usdRate: cm.usdRate };
+    const cm = await measured({ currency: t.account.currency, rateToMain: t.rateToMain }, ctx, fills, "AccountTransaction", t.id);
+    paidFrom = { method: "CASH", bankAccountId: t.accountId, currency: t.account.currency, amount: t.amountDelta.abs(), rateToMain: cm.rateToMain };
     date = t.valueDate;
   } else if (p.creditEntry) {
     const e = p.creditEntry;
-    const em = await measured({ currency: e.currency, exchangeRate: e.exchangeRate, usdRate: e.usdRate }, ctx, fills, "CreditEntry", e.id);
-    paidFrom = { method: "VENDOR", vendorId: e.counterpartyId, currency: e.currency, amount: e.amountDelta.abs(), exchangeRate: e.exchangeRate, usdRate: em.usdRate };
+    const em = await measured({ currency: e.currency, rateToMain: e.rateToMain }, ctx, fills, "CreditEntry", e.id);
+    paidFrom = { method: "VENDOR", vendorId: e.counterpartyId, currency: e.currency, amount: e.amountDelta.abs(), rateToMain: em.rateToMain };
     date = e.valueDate;
   } else {
     throw new RuleError("INVALID_FACTS", `landed-cost payment ${id} has no cash row or credit entry`);
@@ -229,7 +229,7 @@ const loadLandedCostPayment: Loader = async (tx, id, ctx) => {
     fills,
     entry: landedCostPayment({
       paymentId: p.id, date, lineAmount: p.lineAmount, lineCurrency: line.currency,
-      lineExchangeRate: line.exchangeRate, lineUsdRate: lm.usdRate, bookedMain, amountMain: pm.usd, paidFrom,
+      lineRateToMain: lm.rateToMain, bookedMain, amountMain: pm.usd, paidFrom,
     }),
   };
 };

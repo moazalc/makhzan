@@ -14,14 +14,13 @@ import { postTransaction, postCreditEntry } from "@/modules/banking/service";
 import { applyMovement } from "@/modules/warehouses/service";
 import type { OrderInput, PaymentInput, ReceiptInput } from "../schema";
 import { contains, searchWhere } from "@/lib/search";
-import { landedRateOf } from "./landed-costs";
 import { type SellableProductPage, type SellableProductRow } from "./options";
 import { dueDateAtValidation, lockInvoice } from "./sales";
 import {
   InvoiceError,
   SELLABLE_PAGE_SIZE,
   ZERO,
-  baseTotals,
+  mainTotals,
   dec,
   documentRates,
   invoiceInclude,
@@ -59,7 +58,7 @@ export async function listVendorOptions() {
 // sellable search so the order builder is reused, but ANY active product may be
 // bought (no `forSale` filter) and there is no reservation concept when buying —
 // `reserved` is 0 and `available` = on-hand. The line price prefills from
-// `costPriceBase` (the builder picks the field by mode).
+// `costPriceMain` (the builder picks the field by mode).
 export async function searchPurchasableProducts(params: {
   q?: string;
   page: number;
@@ -181,11 +180,9 @@ export async function createPurchaseOrder(input: OrderInput) {
   await enforce("invoices:create");
   const user = await getCurrentUser();
   const date = input.date ? new Date(input.date) : new Date();
-  const { exchangeRate, ...rateLinks } = await documentRates(
+  const frozen = await documentRates(
     input.currency as Currency,
     date,
-    input.exchangeRate,
-    null,
     input.perMain,
   );
   return prisma.$transaction(async (tx) => {
@@ -203,8 +200,7 @@ export async function createPurchaseOrder(input: OrderInput) {
         status: "DRAFT",
         customerId: input.customerId,
         currency: input.currency as Currency,
-        exchangeRate,
-        ...rateLinks,
+        ...frozen,
         discountPct: dec(input.discountPct),
         date: input.date ? new Date(input.date) : undefined,
         note: input.note ?? null,
@@ -267,14 +263,12 @@ export async function createInvoiceFromPO(orderId: string) {
         customerId: order.customerId,
         currency: order.currency,
         discountPct: order.discountPct, // see createInvoiceFromOrder
-        exchangeRate: order.exchangeRate, // inherited, not re-read — same reason
+        rateToMain: order.rateToMain, // inherited, not re-read — same reason
         rateId: order.rateId,
-        usdRate: order.usdRate,
-        usdRateId: order.usdRateId,
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total: money(subtotal.plus(taxTotal)),
-        ...baseTotals(money(subtotal), money(taxTotal), order.exchangeRate, order.usdRate),
+        ...mainTotals(money(subtotal), money(taxTotal), order.rateToMain),
         note: order.note,
         userId: user?.id ?? null,
         lines: { create: lines },
@@ -319,18 +313,17 @@ export async function getOrderReceivables(orderId: string): Promise<ReceivableRo
 // Stage 1b — Receipt (استلام). Receive a CONFIRMED purchase order's goods into
 // warehouses. Partial: each instalment may cover any subset of what's still
 // outstanding, split across warehouses. Writes one PURCHASE_IN movement per line and updates
-// each product's `costPriceBase` by a MOVING WEIGHTED AVERAGE:
+// each product's `costPriceMain` by a MOVING WEIGHTED AVERAGE:
 //
 //   newCost = (qtyOnHand · oldCost + qtyReceived · purchaseCost)
 //             ────────────────────────────────────────────────────
 //                        qtyOnHand + qtyReceived
 //
 // `purchaseCost` is the PO line's net unit price (after discount, before tax),
-// CONVERTED TO BASE CURRENCY, then UPLIFTED by the landed-cost multiplier on the
-// PO's vendor invoice (freight, customs, clearing — see `landedRateOf`):
+// CONVERTED TO THE MAIN CURRENCY, then UPLIFTED by the landed-cost multiplier on the
+// PO's vendor invoice (freight, customs, clearing — see `landedRateMain`):
 //
-//   unitBase = money(netUnitPrice × exchangeRate)
-//   unitCost = money(unitBase × landedRate)          ← landedRate is base-on-base
+//   unitCost = netUnitPrice × rateToMain × landedRateMain, to 6 places
 //
 // The conversion is the Phase 3.5 fix. Before it, `unitCost` was in the PO's
 // currency and the stored cost was in whatever the last purchase happened to be, so
@@ -341,12 +334,12 @@ export async function getOrderReceivables(orderId: string): Promise<ReceivableRo
 // WHICH RATE: the vendor invoice's if one exists, else the PO's — not the
 // receipt date's. The cost is what was committed to when the deal was struck;
 // goods arriving six weeks later at a different rate did not change what was
-// owed. It is frozen onto `Receipt.exchangeRate` so the receipt explains itself.
+// owed. It is frozen onto `Receipt.rateToMain` so the receipt explains itself.
 //
 // The landed uplift happens here for costs entered before the receipt. A cost
 // entered or changed after it (books 3d) does not re-cost this receipt: it is
 // written as a LandedCostAdjustment (`applyLateLanded` in landed-costs.ts),
-// which moves only the USD average and cost of goods sold.
+// which moves only the average and cost of goods sold.
 // Receiving is allowed BEFORE the invoice arrives, so it hangs off the PO and leaves
 // it CONFIRMED — the vendor invoice can still be recorded afterwards. Over-receipt
 // is what's guarded against now (see `receivableOf`), not a second receipt.
@@ -369,18 +362,18 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
 
     // A validated vendor invoice is a PRECONDITION for receiving, not an
     // optional extra. Receiving is what bakes the landed-cost multiplier into
-    // Product.costPriceBase and every StockMovement, and landed costs can only
+    // Product.costPriceMain and every StockMovement, and landed costs can only
     // be raised against a validated purchase invoice (assertLandedCostWritable).
     // Requiring the invoice first means the costs can be entered before the
-    // goods land and reach the base cost on the first pass; a cost entered
-    // later is only an adjustment to the USD cost (books 3d).
+    // goods land and reach the cost on the first pass; a cost entered later is
+    // only an adjustment to it (books 3d).
     //
     // It also removes an FX fork — the goods are always costed at the invoice's
     // frozen rate now, never at the PO's, so the same shipment can't produce two
-    // different base costs depending on which document happened to exist.
+    // different costs depending on which document happened to exist.
     const invoice = await tx.invoice.findUnique({
       where: { orderId: order.id },
-      select: { id: true, exchangeRate: true, usdRate: true, subtotalMain: true, status: true, type: true },
+      select: { id: true, rateToMain: true, subtotalMain: true, status: true, type: true },
     });
     if (!invoice || invoice.type !== "INVOICE" || invoice.status === "DRAFT" || invoice.status === "CANCELLED")
       throw new InvoiceError("RECEIPT_NEEDS_INVOICE");
@@ -405,29 +398,15 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
       if (!o || got.greaterThan(o.remaining)) throw new InvoiceError("RECEIPT_MISMATCH");
     }
 
-    // The shipment's landed-cost multiplier — 1 when none were entered. Read
-    // once for the whole receipt: every product on a shipment takes the same
-    // proportional share.
-    const landedRate = await landedRateOf(tx, invoice.id);
-
-    // The rate the goods are costed at: always the vendor invoice's, which is
-    // already frozen. Nothing is looked up here, so nothing moves if the daily
-    // rate changes tomorrow.
-    const exchangeRate = invoice.exchangeRate;
-
-    // Net purchase cost per unit, per product: converted to BASE first, then
-    // given the shipment's share of freight/customs. Rounding once at the end
-    // rather than after the conversion keeps a cheap part's uplift from
-    // vanishing into the second decimal place.
-    const unitCostOf = (productId: string) =>
-      money(outstanding.get(productId)!.unitCost.times(exchangeRate).times(landedRate));
+    // Costed at the vendor invoice's rate, which is already frozen. Nothing is
+    // looked up here, so nothing moves if the daily rate changes tomorrow.
     // Same attribution as on the delivery side — the picker groups by product,
     // so the PO line is resolved here rather than guessed on the client.
     const sourceLine = soleLineByProduct(order.lines);
 
-    // The same cost in USD (lib/cost-usd.ts). Unknown is null and never blocks
-    // the receipt: a vendor invoice written with no cash rate on file has no
-    // usdRate, and its USD columns simply stay empty.
+    // Net purchase cost per unit in the main currency, with the shipment's share
+    // of freight and customs (lib/cost-usd.ts). Every product on a shipment takes
+    // the same proportional share. Unknown is null and never blocks the receipt.
     const landedMainLines = await tx.landedCostLine.findMany({
       where: { landedCost: { invoiceId: invoice.id } },
       select: { amountMain: true },
@@ -439,8 +418,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
     const unitMainOf = (productId: string) =>
       receiptUnitMain(
         outstanding.get(productId)!.unitCost,
-        exchangeRate,
-        invoice.usdRate,
+        invoice.rateToMain,
         landedRateMainValue,
       );
 
@@ -452,9 +430,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
         orderId: order.id,
         receivedAt: new Date(),
         note: input.note ?? null,
-        landedRate,
-        exchangeRate,
-        usdRate: invoice.usdRate,
+        rateToMain: invoice.rateToMain,
         landedRateMain: landedRateMainValue,
         userId: user?.id ?? null,
         lines: {
@@ -463,7 +439,6 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
             warehouseId: l.warehouseId,
             orderLineId: l.orderLineId ?? sourceLine.get(l.productId) ?? null,
             quantity: dec(l.quantity),
-            unitCost: unitCostOf(l.productId),
             unitCostMain: unitMainOf(l.productId),
           })),
         },
@@ -483,25 +458,16 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
       }),
       tx.product.findMany({
         where: { id: { in: productIds } },
-        select: { id: true, costPriceBase: true, costPriceMain: true },
+        select: { id: true, costPriceMain: true },
       }),
     ]);
     const onHandOf = new Map(onHandRows.map((r) => [r.productId, r._sum.quantity ?? ZERO]));
-    // Both sides of the average are now base, so they are finally comparable.
-    const oldCostOf = new Map(products.map((p) => [p.id, p.costPriceBase]));
     const oldCostMainOf = new Map(products.map((p) => [p.id, p.costPriceMain]));
 
     for (const productId of productIds) {
       const recvQty = picked.get(productId)!;
-      const unitCost = unitCostOf(productId);
       const qtyOnHand = onHandOf.get(productId) ?? ZERO;
-      const oldCost = oldCostOf.get(productId) ?? null;
-      // First-ever cost (no prior stock or no prior cost) → adopt the receipt cost.
-      const denom = qtyOnHand.plus(recvQty);
-      const newCost =
-        qtyOnHand.lessThanOrEqualTo(0) || oldCost == null
-          ? unitCost
-          : money(qtyOnHand.times(oldCost).plus(recvQty.times(unitCost)).dividedBy(denom));
+      // First-ever cost (no prior stock or no prior cost) adopts the receipt cost.
       const newCostMain = nextAverageMain(
         qtyOnHand,
         oldCostMainOf.get(productId) ?? null,
@@ -510,7 +476,7 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
       );
       await tx.product.update({
         where: { id: productId },
-        data: { costPriceBase: newCost, costPriceMain: newCostMain },
+        data: { costPriceMain: newCostMain },
       });
     }
 
@@ -521,7 +487,6 @@ export async function receivePurchaseOrder(input: ReceiptInput) {
         warehouseId: l.warehouseId,
         type: "PURCHASE_IN",
         qtyDelta: dec(l.quantity),
-        unitCost: unitCostOf(l.productId),
         unitCostMain: unitMainOf(l.productId),
         sourceType: "RECEIPT",
         sourceId: receipt.id,
@@ -571,7 +536,7 @@ export async function validateVendorInvoice(id: string, vendorRef: string) {
         subtotal: money(subtotal),
         taxTotal: money(taxTotal),
         total,
-        ...baseTotals(money(subtotal), money(taxTotal), invoice.exchangeRate, invoice.usdRate),
+        ...mainTotals(money(subtotal), money(taxTotal), invoice.rateToMain),
         validatedAt: new Date(),
       },
     });
@@ -631,8 +596,7 @@ export async function payVendor(input: PaymentInput) {
       description: input.note ?? null,
       externalRef: input.externalRef ?? null,
       userId: user?.id ?? null,
-      exchangeRate: fx.accountToBase,
-      usdRate: fx.usdRate,
+      rateToMain: fx.cashRate,
     });
 
     for (const alloc of input.allocations) {
@@ -653,9 +617,7 @@ export async function payVendor(input: PaymentInput) {
           customerId: true,
           ref: true,
           vendorRef: true,
-          exchangeRate: true,
-          paidAmountBase: true,
-          usdRate: true,
+          rateToMain: true,
           paidAmountMain: true,
           creditNotes: { select: { status: true, total: true, refundedAmount: true } },
         },
@@ -672,10 +634,8 @@ export async function payVendor(input: PaymentInput) {
       const settled = paymentFx({
         amount,
         invoiceToAccount: fx.invoiceToAccount,
-        accountToBase: fx.accountToBase,
-        invoiceToBase: invoice.exchangeRate,
-        usdRate: cashTxn.usdRate,
-        invoiceUsdRate: invoice.usdRate,
+        cashRate: fx.cashRate,
+        invoiceRate: invoice.rateToMain,
         direction: "PURCHASE",
       });
 
@@ -684,10 +644,7 @@ export async function payVendor(input: PaymentInput) {
           invoiceId: alloc.invoiceId,
           cashTxnId: cashTxn.id,
           amount,
-          exchangeRate: settled.exchangeRate,
-          amountBase: settled.amountBase,
-          fxGainLossBase: settled.fxGainLossBase,
-          usdRate: cashTxn.usdRate,
+          rateToMain: settled.rateToMain,
           amountMain: settled.amountMain,
           fxGainLossMain: settled.fxGainLossMain,
         },
@@ -706,7 +663,7 @@ export async function payVendor(input: PaymentInput) {
         sourceId: alloc.invoiceId,
         description: `Payment for ${invoice.vendorRef ?? invoice.ref}`,
         userId: user?.id ?? null,
-        exchangeRate: invoice.exchangeRate,
+        rateToMain: invoice.rateToMain,
       });
 
       const paidAmount = money(invoice.paidAmount.plus(amount));
@@ -714,7 +671,6 @@ export async function payVendor(input: PaymentInput) {
         where: { id: alloc.invoiceId },
         data: {
           paidAmount,
-          paidAmountBase: invoice.paidAmountBase.plus(settled.amountBase),
           paidAmountMain: plusMain(invoice.paidAmountMain, settled.amountMain),
           status: paidAmount.greaterThanOrEqualTo(invoice.total) ? "PAID" : "PARTIALLY_PAID",
         },

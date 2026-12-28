@@ -7,13 +7,16 @@ import { CURRENCY_CODES } from "@/lib/currencies";
 
 // A positive decimal, as a string — rates are form-derived and become
 // Prisma.Decimal in the service, the same convention every amount follows.
-// Six fraction digits, matching Decimal(18,6) on the column.
 const rate = z
   .string()
   .trim()
   .min(1, { message: "REQUIRED" })
   .regex(/^\d+(\.\d{1,6})?$/, { message: "INVALID_NUMBER" })
   .refine((v) => Number(v) > 0, { message: "OUT_OF_RANGE" });
+
+// Which way round it was typed: so many to one of the main currency, or so much of
+// the main currency to one. The number is kept as typed; the service turns it.
+const per = z.enum(["main", "currency"]);
 
 const isoDate = z
   .string()
@@ -25,7 +28,8 @@ export const exchangeRateInputSchema = z.object({
   // Optional: today (or none) means "from now". An earlier day backfills a
   // missed day from its start.
   effectiveFrom: isoDate.optional(),
-  rateToBase: rate,
+  rate,
+  per,
   note: z
     .string()
     .trim()
@@ -40,7 +44,8 @@ export type ExchangeRateInput = z.infer<typeof exchangeRateInputSchema>;
 // later.
 export const exchangeRateCorrectionSchema = z.object({
   id: z.string().min(1),
-  rateToBase: rate,
+  rate,
+  per,
   note: z.string().trim().min(1, { message: "REQUIRED" }),
 });
 
@@ -52,7 +57,8 @@ export function exchangeRateFormToRaw(formData: FormData) {
   return {
     currency: str("currency"),
     effectiveFrom: str("effectiveFrom") || undefined,
-    rateToBase: str("rateToBase"),
+    rate: str("rate"),
+    per: str("per"),
     note: str("note"),
   };
 }

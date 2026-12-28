@@ -160,8 +160,7 @@ export async function getPartyDiscounts(
       direction: true,
       currency: true,
       subtotal: true,
-      exchangeRate: true,
-      usdRate: true,
+      rateToMain: true,
       lines: { select: { quantity: true, unitPrice: true } },
     },
   });
@@ -209,7 +208,7 @@ export async function getPartyDiscounts(
           ...(params.currency?.length ? { currency: { in: params.currency } } : {}),
         },
       },
-      select: { amount: true, invoice: { select: { currency: true, exchangeRate: true, usdRate: true } } },
+      select: { amount: true, invoice: { select: { currency: true, rateToMain: true } } },
     });
     for (const row of late) {
       const key = `SALE:${row.invoice.currency}`;

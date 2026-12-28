@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ZodError } from "zod";
 import { prisma, resetDb } from "../helpers/db";
@@ -33,7 +34,7 @@ async function lydBank() {
 
 /** A month-end cash rate different from the booked 6.5, to show that closing leaves the dinars alone. */
 const marchRate = () =>
-  prisma.exchangeRate.create({ data: { currency: "USD", rateToBase: "6.25", effectiveFrom: new Date("2026-03-20T10:00:00Z") } });
+  prisma.currencyRate.create({ data: { currency: "LYD", rateToMain: perMain("6.25"), effectiveFrom: new Date("2026-03-20T10:00:00Z") } });
 
 /** Writes that a refusal must not leave behind. */
 async function snapshot() {
@@ -157,7 +158,7 @@ describe("closePeriod", () => {
     await setJournalMode("SHADOW");
     const b = await lydBank();
     await b.deposit("2026-03-10T10:00:00Z", "650");
-    await prisma.exchangeRate.deleteMany({ where: { currency: "USD" } });
+    await prisma.currencyRate.deleteMany({ where: { currency: "LYD" } });
     await closePeriod("2026-03");
     expect((await prisma.accountingPeriod.findUniqueOrThrow({ where: { period: "2026-03" } })).closedAt).not.toBeNull();
   });

@@ -1,3 +1,4 @@
+import { perMain } from "../helpers/rates";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
@@ -30,8 +31,8 @@ beforeEach(async () => {
   await resetDb();
   await asSuperAdmin();
   await setJournalMode("SHADOW");
-  await prisma.exchangeRate.deleteMany({ where: { currency: "USD" } });
-  await prisma.exchangeRate.create({ data: { currency: "USD", rateToBase: "7.3", effectiveFrom: new Date("2020-01-01") } });
+  await prisma.currencyRate.deleteMany({ where: { currency: "LYD" } });
+  await prisma.currencyRate.create({ data: { currency: "LYD", rateToMain: perMain("7.3"), effectiveFrom: new Date("2020-01-01") } });
   const make = async (currency: "LYD" | "USD") =>
     (await createAccount({ name: currency, type: "CASH", currency, isDefault: false, openingBalance: currency === "USD" ? "1000" : undefined })).id;
   const lyd = await make("LYD");
@@ -86,7 +87,7 @@ describe("beside profit", () => {
       report: sales,
       params,
       columns: [],
-      result: { rows: [], totals: { marginMain: "100" }, meta: { rowCount: 0, baseCurrency: "LYD" } },
+      result: { rows: [], totals: { marginMain: "100" }, meta: { rowCount: 0, currency: "USD" } },
       expenses: null,
       exchange,
       ctx: { locale: "en" } as never,

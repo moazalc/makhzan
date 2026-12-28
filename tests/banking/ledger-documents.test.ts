@@ -82,7 +82,6 @@ describe("settlement links on a statement", () => {
         type: "ACCRUED",
         amountDelta: dec(3000),
         valueDate: day("2026-08-01"),
-        exchangeRate: dec(1),
       });
       const cash = await postTransaction(tx, {
         accountId: account.id,
@@ -100,7 +99,6 @@ describe("settlement links on a statement", () => {
         amountDelta: dec(-1000),
         cashTxnId: cash.id,
         valueDate: day("2026-08-05"),
-        exchangeRate: dec(1),
       });
     });
 
@@ -131,7 +129,6 @@ describe("settlement links on a statement", () => {
         type: "OPENING",
         amountDelta: dec(500),
         valueDate: day("2026-08-01"),
-        exchangeRate: dec(1),
       }),
     );
 
@@ -175,7 +172,6 @@ describe("document counts across both halves of a settled pair", () => {
         amountDelta: dec(750),
         cashTxnId: cash.id,
         valueDate: day("2026-08-10"),
-        exchangeRate: dec(1),
       });
       return { cashId: cash.id, entryId: entry.id };
     });
@@ -297,7 +293,6 @@ describe("the rollup's permission gate", () => {
         type: "OPENING",
         amountDelta: dec(100),
         valueDate: day("2026-08-01"),
-        exchangeRate: dec(1),
       }),
     );
     await attach("CreditEntry", entry.id, "secret.pdf");

@@ -1,3 +1,4 @@
+import { perMain as toRate } from "../helpers/rates";
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma, resetDb } from "../helpers/db";
 import { asSuperAdmin } from "../helpers/auth";
@@ -22,7 +23,7 @@ async function forgetWorth() {
 }
 
 async function rate(perMain: string) {
-  await prisma.exchangeRate.create({ data: { currency: "USD", rateToBase: perMain, effectiveFrom: new Date() } });
+  await prisma.currencyRate.create({ data: { currency: "LYD", rateToMain: toRate(perMain), effectiveFrom: new Date() } });
 }
 
 const failing = async () =>
@@ -86,15 +87,26 @@ describe("moving a client to the main currency", () => {
     await usdFlow({ partyOpenings: true });
     const category = await createExpenseCategory({ name: "إيجار" });
     const x = await createExpense({ categoryId: category.id, accountId: (await lydAccount()).id, amount: "700" });
-    const first = await prisma.exchangeRate.findFirstOrThrow({ where: { currency: "USD" }, orderBy: { effectiveFrom: "asc" } });
-    await prisma.$executeRaw`UPDATE "Expense" SET "usdRate" = NULL, "amountMain" = NULL, "date" = '1999-01-01', "createdAt" = '1999-01-01' WHERE "id" = ${x.id}`;
+    const first = await prisma.currencyRate.findFirstOrThrow({ where: { currency: "LYD" }, orderBy: { effectiveFrom: "asc" } });
+    await prisma.$executeRaw`UPDATE "Expense" SET "rateToMain" = NULL, "amountMain" = NULL, "date" = '1999-01-01', "createdAt" = '1999-01-01' WHERE "id" = ${x.id}`;
 
     const report = await moveToMainCurrency(prisma, { apply: true });
     expect(report.applied).toBe(true);
     expect(report.filled).toContainEqual({ table: "Expense", ids: [x.id] });
     const filled = await prisma.expense.findUniqueOrThrow({ where: { id: x.id } });
-    expect(filled.usdRate!.toString()).toBe(first.rateToBase.toString());
-    expect(filled.amountMain!.toFixed(2)).toBe(x.amountBase.div(first.rateToBase).toFixed(2));
+    expect(filled.rateToMain!.toString()).toBe(first.rateToMain.toString());
+    expect(filled.amountMain!.toFixed(2)).toBe(x.amount.times(first.rateToMain).toFixed(2));
+  });
+
+  it("saves nothing when a check fails", async () => {
+    const setup = await usdFlow({ partyOpenings: true });
+    await prisma.$executeRaw`UPDATE "StockLevel" SET "quantity" = "quantity" + 1 WHERE "productId" = ${setup.productId}`;
+    await prisma.$executeRaw`UPDATE "Product" SET "costPriceMain" = NULL WHERE "id" = ${setup.productId}`;
+
+    const report = await moveToMainCurrency(prisma, { apply: true });
+    expect(report.applied).toBe(false);
+    expect(report.checks.filter((c) => !c.ok).map((c) => c.key)).toContain("stock-level");
+    expect((await prisma.product.findUniqueOrThrow({ where: { id: setup.productId } })).costPriceMain).toBeNull();
   });
 
   it("lists parts still priced in dinars and converts none", async () => {

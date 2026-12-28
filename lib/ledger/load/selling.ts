@@ -2,6 +2,7 @@ import { Prisma } from "@/lib/generated/prisma/client";
 import { deliverSale, giveDiscount, issueSaleInvoice } from "../rules/sales";
 import { invoicePayment } from "../rules/payments";
 import { creditNote, creditNoteRefund } from "../rules/returns";
+import { mainValue } from "@/lib/measure";
 import { RuleError } from "../rules/types";
 import type { Fill, LoadCtx, Loader, SourceType } from "../source";
 import { before, measured } from "./fill";
@@ -15,20 +16,20 @@ import { loadVendorInvoice, stockCostMain } from "./buying";
 type Tx = Prisma.TransactionClient;
 const ZERO = new Prisma.Decimal(0);
 
-/** An invoice's USD rate and totals, filled from its base columns where missing. */
+/** An invoice's rate and main-currency totals, filled from its own figures where missing. */
 export async function invoiceMain(
   inv: {
-    id: string; currency: Prisma.InvoiceGetPayload<object>["currency"]; exchangeRate: Prisma.Decimal; usdRate: Prisma.Decimal | null;
-    subtotalBase: Prisma.Decimal; taxTotalBase: Prisma.Decimal;
+    id: string; currency: Prisma.InvoiceGetPayload<object>["currency"]; rateToMain: Prisma.Decimal | null;
+    subtotal: Prisma.Decimal; taxTotal: Prisma.Decimal;
     subtotalMain: Prisma.Decimal | null; taxTotalMain: Prisma.Decimal | null; totalMain: Prisma.Decimal | null;
   },
   ctx: LoadCtx,
   fills: Fill[],
 ) {
-  const sub = await measured({ ...inv, base: inv.subtotalBase, usd: inv.subtotalMain }, ctx, fills, "Invoice", inv.id);
-  const tax = await measured({ ...inv, base: inv.taxTotalBase, usd: inv.taxTotalMain }, ctx, fills, "Invoice", inv.id);
+  const sub = await measured({ ...inv, amount: inv.subtotal, usd: inv.subtotalMain }, ctx, fills, "Invoice", inv.id);
+  const tax = await measured({ ...inv, amount: inv.taxTotal, usd: inv.taxTotalMain }, ctx, fills, "Invoice", inv.id);
   const totalMain = inv.totalMain ?? (sub.usd && tax.usd ? sub.usd.plus(tax.usd) : null);
-  return { usdRate: sub.usdRate, subtotalMain: sub.usd, taxTotalMain: tax.usd, totalMain };
+  return { rateToMain: sub.rateToMain, subtotalMain: sub.usd, taxTotalMain: tax.usd, totalMain };
 }
 
 const loadInvoice: Loader = async (tx, id, ctx) => {
@@ -41,7 +42,7 @@ const loadInvoice: Loader = async (tx, id, ctx) => {
     fills,
     entry: issueSaleInvoice({
       invoiceId: inv.id, date: inv.date, customerId: inv.customerId, currency: inv.currency,
-      exchangeRate: inv.exchangeRate, usdRate: u.usdRate, total: inv.total,
+      rateToMain: u.rateToMain, total: inv.total,
       subtotalMain: u.subtotalMain, taxTotalMain: u.taxTotalMain, totalMain: u.totalMain, bankRateDiffMain: inv.bankRateDiffMain,
     }),
   };
@@ -71,23 +72,23 @@ const loadPayment: Loader = async (tx, id, ctx) => {
   const allocs = t.invoiceAllocations;
   if (allocs.length === 0) throw new RuleError("INVALID_FACTS", `${id} pays no invoice`);
   const first = allocs[0].invoice;
-  const cm = await measured({ currency: t.account.currency, exchangeRate: t.exchangeRate, usdRate: t.usdRate }, ctx, fills, "AccountTransaction", id);
+  const cm = await measured({ currency: t.account.currency, rateToMain: t.rateToMain }, ctx, fills, "AccountTransaction", id);
   const allocations = [];
   for (const a of allocs) {
     const inv = a.invoice;
     const iu = await measured({ ...inv }, ctx, fills, "Invoice", inv.id);
-    const am = await measured({ currency: inv.currency, exchangeRate: a.exchangeRate, usdRate: a.usdRate ?? cm.usdRate, base: a.amountBase, usd: a.amountMain }, ctx, fills, "PaymentAllocation", a.id);
+    const am = await measured({ currency: inv.currency, rateToMain: a.rateToMain, amount: a.amount, usd: a.amountMain }, ctx, fills, "PaymentAllocation", a.id);
     let fx = a.fxGainLossMain;
-    if (fx === null && am.usd !== null && iu.usdRate !== null) {
+    if (fx === null && am.usd !== null && iu.rateToMain !== null) {
       // As the payment service books it (paymentFx): the gap to what the debt was booked at.
-      const booked = a.amount.times(inv.exchangeRate).toDecimalPlaces(2).div(iu.usdRate).toDecimalPlaces(2);
+      const booked = mainValue(a.amount, iu.rateToMain);
       const delta = am.usd.minus(booked);
       fx = (inv.direction === "SALE" ? delta : delta.negated()).minus(a.bankRateDiffMain ?? ZERO);
       fills.push({ kind: "PaymentAllocation", id: a.id, what: `fxGainLossMain ${fx.toFixed(2)}` });
     }
     allocations.push({
       amount: a.amount, amountMain: am.usd, fxGainLossMain: fx, bankRateDiffMain: a.bankRateDiffMain,
-      invoiceCurrency: inv.currency, invoiceExchangeRate: inv.exchangeRate, invoiceUsdRate: iu.usdRate,
+      invoiceCurrency: inv.currency, invoiceRateToMain: iu.rateToMain,
     });
   }
   return {
@@ -95,7 +96,7 @@ const loadPayment: Loader = async (tx, id, ctx) => {
     entry: invoicePayment({
       cashTxnId: t.id, date: t.valueDate, direction: first.direction, counterpartyId: first.customerId,
       bankAccountId: t.accountId, accountCurrency: t.account.currency, cashAmount: t.amountDelta,
-      cashExchangeRate: t.exchangeRate, cashUsdRate: cm.usdRate, allocations,
+      cashRateToMain: cm.rateToMain, allocations,
     }),
   };
 };
@@ -105,12 +106,12 @@ const loadDiscount: Loader = async (tx, id, ctx) => {
   const d = await tx.invoiceDiscount.findUniqueOrThrow({ where: { id }, include: { invoice: true } });
   const inv = d.invoice;
   const iu = await measured({ ...inv }, ctx, fills, "Invoice", inv.id);
-  const dm = await measured({ currency: inv.currency, exchangeRate: inv.exchangeRate, usdRate: d.usdRate ?? iu.usdRate, base: d.amountBase, usd: d.amountMain }, ctx, fills, "InvoiceDiscount", id);
+  const dm = await measured({ currency: inv.currency, rateToMain: iu.rateToMain, amount: d.amount, usd: d.amountMain }, ctx, fills, "InvoiceDiscount", id);
   return {
     fills,
     entry: giveDiscount({
       discountId: d.id, date: d.date, customerId: inv.customerId, amount: d.amount, amountMain: dm.usd,
-      invoiceCurrency: inv.currency, invoiceExchangeRate: inv.exchangeRate, invoiceUsdRate: iu.usdRate,
+      invoiceCurrency: inv.currency, invoiceRateToMain: iu.rateToMain,
     }),
   };
 };
@@ -132,7 +133,7 @@ const loadCreditNote: Loader = async (tx, id, ctx) => {
     fills,
     entry: creditNote({
       noteId: n.id, date: n.date, direction: n.direction, counterpartyId: n.customerId, currency: n.currency,
-      exchangeRate: n.exchangeRate, usdRate: u.usdRate, total: n.total, creditOpened: n.creditOpened,
+      rateToMain: u.rateToMain, total: n.total, creditOpened: n.creditOpened,
       subtotalMain: u.subtotalMain, taxTotalMain: u.taxTotalMain, totalMain: u.totalMain, bankRateDiffMain: n.bankRateDiffMain,
       stockLines,
     }),
@@ -145,7 +146,7 @@ const loadRefund: Loader = async (tx, id, ctx) => {
   if (t.sourceType !== "CREDIT_NOTE_REFUND" || !t.sourceId) throw new RuleError("INVALID_FACTS", `${id} is not a refund`);
   const n = await tx.invoice.findUniqueOrThrow({ where: { id: t.sourceId } });
   const u = await invoiceMain(n, ctx, fills);
-  const cm = await measured({ currency: t.account.currency, exchangeRate: t.exchangeRate, usdRate: t.usdRate, base: t.amountDeltaBase, usd: t.amountDeltaMain }, ctx, fills, "AccountTransaction", id);
+  const cm = await measured({ currency: t.account.currency, rateToMain: t.rateToMain, amount: t.amountDelta, usd: t.amountDeltaMain }, ctx, fills, "AccountTransaction", id);
   // In the note's currency, off the party side of each refund: the cash may be in another.
   const refunds = await tx.creditEntry.findMany({
     where: { sourceType: "CREDIT_NOTE_REFUND", sourceId: n.id, OR: [{ cashTxnId: t.id }, { cashTxn: before(t) }] },
@@ -158,8 +159,8 @@ const loadRefund: Loader = async (tx, id, ctx) => {
     entry: creditNoteRefund({
       cashTxnId: t.id, date: t.valueDate, direction: n.direction, counterpartyId: n.customerId,
       bankAccountId: t.accountId, currency: n.currency, amount: sum(true), cashCurrency: t.account.currency,
-      cashAmount: t.amountDelta, cashExchangeRate: t.exchangeRate, cashUsdRate: cm.usdRate, cashMain: cm.usd,
-      total: n.total, creditOpened: n.creditOpened, totalMain: u.totalMain, exchangeRate: n.exchangeRate, usdRate: u.usdRate,
+      cashAmount: t.amountDelta, cashRateToMain: cm.rateToMain, cashMain: cm.usd,
+      total: n.total, creditOpened: n.creditOpened, totalMain: u.totalMain, rateToMain: u.rateToMain,
       refundedBefore: sum(false),
     }),
   };

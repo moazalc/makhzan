@@ -33,7 +33,7 @@ export type MoveReport = {
   booksOn: boolean;
   /** Per table, the ids of the rows given a value. */
   filled: { table: string; ids: string[] }[];
-  /** Rows still without a value: no rate was ever entered. */
+  /** Rows still without a value: their currency never had a rate. */
   stillEmpty: { table: string; rows: number }[];
   costs: { column: string; filled: number }[];
   worth: SettledWorth[];
@@ -75,7 +75,7 @@ export async function moveToMainCurrency(
         const settings = await tx.appSettings.findUnique({ where: { id: "app" }, select: { journalMode: true } });
         const journal = !!settings && settings.journalMode !== "OFF";
 
-        const { tables } = await fillMain(tx, { firstRate: true });
+        const { tables } = await fillMain(tx);
         const costs = await fillCostMain(tx);
         const worth = await settleBookWorth(tx, { journal, userId: opts.userId });
 

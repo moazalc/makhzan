@@ -47,24 +47,24 @@ async function main() {
 
   // A starting exchange rate per foreign currency, effective from the epoch.
   // Without one, `rateOn` refuses to guess (by design) and a fresh database
-  // cannot raise a USD purchase order at all — the first thing anyone tries.
+  // cannot take a dinar payment at all — the first thing anyone tries.
   // These are placeholders: the real rate is entered at /settings/exchange-rates.
   const OPENING_RATES = [
-    { currency: "USD" as const, rateToBase: "5.00" },
-    { currency: "AED" as const, rateToBase: "1.36" },
+    { currency: "LYD" as const, rateToMain: "0.2" },
+    { currency: "AED" as const, rateToMain: "0.272" },
   ];
   const epoch = new Date("1970-01-01T00:00:00.000Z");
   for (const rate of OPENING_RATES) {
-    const seeded = await prisma.exchangeRate.findFirst({
+    const seeded = await prisma.currencyRate.findFirst({
       where: { currency: rate.currency, effectiveFrom: epoch },
       select: { id: true },
     });
     if (seeded) continue;
-    await prisma.exchangeRate.create({
+    await prisma.currencyRate.create({
       data: {
         currency: rate.currency,
         effectiveFrom: epoch,
-        rateToBase: rate.rateToBase,
+        rateToMain: rate.rateToMain,
         note: "Opening placeholder — replace with the agreed rate.",
       },
     });

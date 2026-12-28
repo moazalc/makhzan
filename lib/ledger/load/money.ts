@@ -41,12 +41,12 @@ async function timezoneOf(tx: Tx): Promise<string> {
 const loadExpense: Loader = async (tx, id, ctx) => {
   const fills: Fill[] = [];
   const x = await tx.expense.findUniqueOrThrow({ where: { id } });
-  const m = await measured({ ...x, base: x.amountBase, usd: x.amountMain }, ctx, fills, "Expense", id);
+  const m = await measured({ ...x, usd: x.amountMain }, ctx, fills, "Expense", id);
   return {
     fills,
     entry: recordExpense({
       expenseId: x.id, date: x.date, categoryId: x.categoryId, amount: x.amount, currency: x.currency,
-      exchangeRate: x.exchangeRate, usdRate: m.usdRate, amountMain: m.usd,
+      rateToMain: m.rateToMain, amountMain: m.usd,
     }),
   };
 };
@@ -56,8 +56,8 @@ const loadExpensePayment: Loader = async (tx, id, ctx) => {
   const t = await tx.accountTransaction.findUniqueOrThrow({ where: { id }, include: { account: { select: { currency: true } } } });
   if (t.type !== "EXPENSE" || !t.sourceId) throw new RuleError("INVALID_FACTS", `${id} is not an expense payment`);
   const x = await tx.expense.findUniqueOrThrow({ where: { id: t.sourceId } });
-  const xm = await measured({ ...x, base: x.amountBase, usd: x.amountMain }, ctx, fills, "Expense", x.id);
-  const cm = await measured({ currency: t.account.currency, exchangeRate: t.exchangeRate, usdRate: t.usdRate, base: t.amountDeltaBase, usd: t.amountDeltaMain }, ctx, fills, "AccountTransaction", id);
+  const xm = await measured({ ...x, usd: x.amountMain }, ctx, fills, "Expense", x.id);
+  const cm = await measured({ currency: t.account.currency, rateToMain: t.rateToMain, amount: t.amountDelta, usd: t.amountDeltaMain }, ctx, fills, "AccountTransaction", id);
   // An expense paid from an account in its own currency settles what left the account.
   const settledOf = (row: { settledAmount: Prisma.Decimal | null; amountDelta: Prisma.Decimal }) =>
     row.settledAmount ?? (t.account.currency === x.currency ? row.amountDelta.abs() : null);
@@ -72,9 +72,9 @@ const loadExpensePayment: Loader = async (tx, id, ctx) => {
     fills,
     entry: payExpense({
       cashTxnId: t.id, date: t.valueDate,
-      expense: { amount: x.amount, currency: x.currency, exchangeRate: x.exchangeRate, usdRate: xm.usdRate, amountMain: xm.usd },
+      expense: { amount: x.amount, currency: x.currency, rateToMain: xm.rateToMain, amountMain: xm.usd },
       settledAmount: settled, settledBefore, bankAccountId: t.accountId, accountCurrency: t.account.currency,
-      cashAmount: t.amountDelta, cashExchangeRate: t.exchangeRate, cashUsdRate: cm.usdRate, cashMain: cm.usd,
+      cashAmount: t.amountDelta, cashRateToMain: cm.rateToMain, cashMain: cm.usd,
     }),
   };
 };
@@ -82,13 +82,13 @@ const loadExpensePayment: Loader = async (tx, id, ctx) => {
 const loadPayslip: Loader = async (tx, id, ctx) => {
   const fills: Fill[] = [];
   const p = await tx.payslip.findUniqueOrThrow({ where: { id } });
-  const m = await measured({ ...p, base: p.grossSalaryBase, usd: p.grossSalaryMain }, ctx, fills, "Payslip", id);
+  const m = await measured({ ...p, amount: p.grossSalary, usd: p.grossSalaryMain }, ctx, fills, "Payslip", id);
   return {
     fills,
     entry: issuePayslip({
       payslipId: p.id, employeeId: p.employeeId, period: p.period, createdAt: p.createdAt,
       createdPeriod: periodOf(p.createdAt, await timezoneOf(tx)),
-      gross: p.grossSalary, grossMain: m.usd, currency: p.currency, exchangeRate: p.exchangeRate, usdRate: m.usdRate,
+      gross: p.grossSalary, grossMain: m.usd, currency: p.currency, rateToMain: m.rateToMain,
     }),
   };
 };
@@ -107,7 +107,7 @@ async function crossedCash(tx: Tx, sourceType: string, sourceId: string, currenc
   return {
     amount: t.amountDelta.abs(),
     currency: t.account.currency,
-    rate: currencyPerMain(t.account.currency, t.exchangeRate, t.usdRate),
+    rate: currencyPerMain(t.account.currency, t.rateToMain),
     usd: t.amountDeltaMain,
   };
 }
@@ -116,8 +116,8 @@ const loadSalaryPayment: Loader = async (tx, id, ctx) => {
   const fills: Fill[] = [];
   const s = await tx.salaryPayment.findUniqueOrThrow({ where: { id }, include: { payslip: true } });
   const p = s.payslip;
-  const pm = await measured({ ...p, base: p.grossSalaryBase, usd: p.grossSalaryMain }, ctx, fills, "Payslip", p.id);
-  const sm = await measured({ ...s, base: s.amountBase, usd: s.amountMain }, ctx, fills, "SalaryPayment", id);
+  const pm = await measured({ ...p, amount: p.grossSalary, usd: p.grossSalaryMain }, ctx, fills, "Payslip", p.id);
+  const sm = await measured({ ...s, usd: s.amountMain }, ctx, fills, "SalaryPayment", id);
   const earlier = await tx.salaryPayment.findMany({
     where: { payslipId: p.id, ...before(s) },
     select: { amount: true, advanceDeduction: true },
@@ -126,8 +126,8 @@ const loadSalaryPayment: Loader = async (tx, id, ctx) => {
     fills,
     entry: paySalary({
       paymentId: s.id, date: s.date, employeeId: p.employeeId,
-      currency: s.currency, exchangeRate: s.exchangeRate, usdRate: sm.usdRate,
-      payslip: { currency: p.currency, exchangeRate: p.exchangeRate, usdRate: pm.usdRate, gross: p.grossSalary, grossMain: pm.usd },
+      currency: s.currency, rateToMain: sm.rateToMain,
+      payslip: { currency: p.currency, rateToMain: pm.rateToMain, gross: p.grossSalary, grossMain: pm.usd },
       settledBefore: earlier.reduce((sum, r) => sum.plus(r.amount).plus(r.advanceDeduction), ZERO),
       amount: s.amount, amountMain: sm.usd, bankAccountId: s.accountId, advanceDeduction: s.advanceDeduction,
       cash: await crossedCash(tx, "SALARY", s.id, s.currency),
@@ -142,10 +142,10 @@ function advanceLoader(table: "salaryAdvance" | "advanceRepayment", kind: string
       table === "salaryAdvance"
         ? await tx.salaryAdvance.findUniqueOrThrow({ where: { id } })
         : await tx.advanceRepayment.findUniqueOrThrow({ where: { id } });
-    const m = await measured({ ...a, base: a.amountBase, usd: a.amountMain }, ctx, fills, kind, id);
+    const m = await measured({ ...a, usd: a.amountMain }, ctx, fills, kind, id);
     const facts = {
       id: a.id, date: a.date, employeeId: a.employeeId, bankAccountId: a.accountId, amount: a.amount,
-      amountMain: m.usd, currency: a.currency, exchangeRate: a.exchangeRate, usdRate: m.usdRate,
+      amountMain: m.usd, currency: a.currency, rateToMain: m.rateToMain,
       cash: await crossedCash(tx, given ? "ADVANCE" : "ADVANCE_REPAYMENT", a.id, a.currency),
     };
     return { fills, entry: given ? giveAdvance(facts) : repayAdvance(facts) };
@@ -154,12 +154,12 @@ function advanceLoader(table: "salaryAdvance" | "advanceRepayment", kind: string
 
 async function loanFacts(tx: Tx, loanId: string, ctx: Parameters<Loader>[2], fills: Fill[]) {
   const l = await tx.loan.findUniqueOrThrow({ where: { id: loanId } });
-  const m = await measured({ ...l, base: l.principalBase, usd: l.principalMain }, ctx, fills, "Loan", l.id);
+  const m = await measured({ ...l, amount: l.principal, usd: l.principalMain }, ctx, fills, "Loan", l.id);
   return {
     l,
     facts: {
       counterpartyId: l.counterpartyId, direction: l.direction, currency: l.currency, principal: l.principal,
-      principalMain: m.usd, exchangeRate: l.exchangeRate, usdRate: m.usdRate,
+      principalMain: m.usd, rateToMain: m.rateToMain,
     },
   };
 }
@@ -182,8 +182,8 @@ const loadLoanRepayment: Loader = async (tx, id, ctx) => {
   let cash = null;
   if (e.cashTxnId) {
     const t = await tx.accountTransaction.findUniqueOrThrow({ where: { id: e.cashTxnId }, include: { account: { select: { currency: true } } } });
-    const cm = await measured({ currency: t.account.currency, exchangeRate: t.exchangeRate, usdRate: t.usdRate, base: t.amountDeltaBase, usd: t.amountDeltaMain }, ctx, fills, "AccountTransaction", t.id);
-    cash = { bankAccountId: t.accountId, currency: t.account.currency, amount: t.amountDelta.abs(), usd: cm.usd, exchangeRate: t.exchangeRate, usdRate: cm.usdRate };
+    const cm = await measured({ currency: t.account.currency, rateToMain: t.rateToMain, amount: t.amountDelta, usd: t.amountDeltaMain }, ctx, fills, "AccountTransaction", t.id);
+    cash = { bankAccountId: t.accountId, currency: t.account.currency, amount: t.amountDelta.abs(), usd: cm.usd, rateToMain: cm.rateToMain };
   }
   return {
     fills,
@@ -203,10 +203,10 @@ const loadTransfer: Loader = async (tx, id, ctx) => {
   const leg = async (type: "TRANSFER_OUT" | "TRANSFER_IN") => {
     const t = tr.transactions.find((r) => r.type === type);
     if (!t) throw new RuleError("INVALID_FACTS", `transfer ${id} has no ${type} row`);
-    const m = await measured({ currency: t.account.currency, exchangeRate: t.exchangeRate, usdRate: t.usdRate, base: t.amountDeltaBase, usd: t.amountDeltaMain }, ctx, fills, "AccountTransaction", t.id);
+    const m = await measured({ currency: t.account.currency, rateToMain: t.rateToMain, amount: t.amountDelta, usd: t.amountDeltaMain }, ctx, fills, "AccountTransaction", t.id);
     return {
       bankAccountId: t.accountId, currency: t.account.currency, amountDelta: t.amountDelta,
-      amountDeltaMain: m.usd, exchangeRate: t.exchangeRate, usdRate: m.usdRate,
+      amountDeltaMain: m.usd, rateToMain: m.rateToMain,
     };
   };
   return { fills, entry: bankTransfer({ transferId: tr.id, date: tr.valueDate, out: await leg("TRANSFER_OUT"), into: await leg("TRANSFER_IN") }) };
@@ -220,7 +220,7 @@ const loadManualCash: Loader = async (tx, id, ctx) => {
     where: { id },
     include: {
       account: { select: { currency: true } },
-      reversalOf: { select: { exchangeRate: true, usdRate: true, id: true } },
+      reversalOf: { select: { rateToMain: true, id: true } },
       creditSettlements: { include: partySelect, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
     },
   });
@@ -228,18 +228,18 @@ const loadManualCash: Loader = async (tx, id, ctx) => {
   if (!type) throw new RuleError("INVALID_FACTS", `${id} is not a hand-entered cash row`);
   // A reversal is valued at the reversed row's rates, so the pair cancels in USD.
   const rates = t.reversalOf ?? t;
-  const m = await measured({ currency: t.account.currency, exchangeRate: rates.exchangeRate, usdRate: rates.usdRate }, ctx, fills, "AccountTransaction", t.reversalOf?.id ?? id);
+  const m = await measured({ currency: t.account.currency, rateToMain: rates.rateToMain }, ctx, fills, "AccountTransaction", t.reversalOf?.id ?? id);
   // A receipt may settle a debt in another currency than the money itself.
   const other = t.creditSettlements.find((e) => e.currency !== t.account.currency);
   const debt =
     other && t.settledAmount
-      ? { amount: t.settledAmount, currency: other.currency, rate: currencyPerMain(other.currency, other.exchangeRate, other.usdRate) }
+      ? { amount: t.settledAmount, currency: other.currency, rate: currencyPerMain(other.currency, other.rateToMain) }
       : null;
   return {
     fills,
     entry: manualCash({
       cashTxnId: t.id, date: t.valueDate, type, bankAccountId: t.accountId, currency: t.account.currency,
-      amountDelta: t.amountDelta, exchangeRate: rates.exchangeRate, usdRate: m.usdRate,
+      amountDelta: t.amountDelta, rateToMain: m.rateToMain,
       credits: t.creditSettlements.map(moveOf), debt,
     }),
   };
@@ -298,12 +298,12 @@ const loadPartyEntry: Loader = async (tx, id, ctx) => {
     moves.push(moveOf(pair));
   }
   const rates = e.reversalOf ?? e;
-  const m = await measured({ currency: e.currency, exchangeRate: rates.exchangeRate, usdRate: rates.usdRate }, ctx, fills, "CreditEntry", rates.id);
+  const m = await measured({ currency: e.currency, rateToMain: rates.rateToMain }, ctx, fills, "CreditEntry", rates.id);
   return {
     fills,
     entry: partyEntry({
       moves, creditEntryId: e.id, date: e.valueDate, type: e.type, currency: e.currency,
-      exchangeRate: rates.exchangeRate, usdRate: m.usdRate,
+      rateToMain: m.rateToMain,
     }),
   };
 };
@@ -318,8 +318,8 @@ const loadSettlement: Loader = async (tx, id, ctx) => {
   });
   const legs = [];
   for (const r of rows) {
-    const m = await measured({ currency: r.currency, exchangeRate: r.exchangeRate, usdRate: r.usdRate }, ctx, fills, "CreditEntry", r.id);
-    legs.push({ ...moveOf(r), currency: r.currency, exchangeRate: r.exchangeRate, usdRate: m.usdRate });
+    const m = await measured({ currency: r.currency, rateToMain: r.rateToMain }, ctx, fills, "CreditEntry", r.id);
+    legs.push({ ...moveOf(r), currency: r.currency, rateToMain: m.rateToMain });
   }
   return { fills, entry: partySettlement({ settlementId: s.id, date: s.valueDate, legs }) };
 };
@@ -328,12 +328,12 @@ const loadOldSalaryCash: Loader = async (tx, id, ctx) => {
   const fills: Fill[] = [];
   const t = await tx.accountTransaction.findUniqueOrThrow({ where: { id }, include: { account: { select: { currency: true } } } });
   if (t.type !== "SALARY") throw new RuleError("INVALID_FACTS", `${id} is not a salary row`);
-  const m = await measured({ currency: t.account.currency, exchangeRate: t.exchangeRate, usdRate: t.usdRate, base: t.amountDeltaBase, usd: t.amountDeltaMain }, ctx, fills, "AccountTransaction", id);
+  const m = await measured({ currency: t.account.currency, rateToMain: t.rateToMain, amount: t.amountDelta, usd: t.amountDeltaMain }, ctx, fills, "AccountTransaction", id);
   return {
     fills,
     entry: oldSalaryCash({
       cashTxnId: t.id, date: t.valueDate, bankAccountId: t.accountId, currency: t.account.currency,
-      amountDelta: t.amountDelta, exchangeRate: t.exchangeRate, usdRate: m.usdRate, amountDeltaMain: m.usd,
+      amountDelta: t.amountDelta, rateToMain: m.rateToMain, amountDeltaMain: m.usd,
     }),
   };
 };
@@ -343,12 +343,12 @@ const loadOldExpenseCredit: Loader = async (tx, id, ctx) => {
   const e = await tx.creditEntry.findUniqueOrThrow({ where: { id }, include: partySelect });
   if (e.type !== "ACCRUED" || e.sourceType !== "EXPENSE") throw new RuleError("INVALID_FACTS", `${id} is not an old expense on credit`);
   const x = e.sourceId ? await tx.expense.findUnique({ where: { id: e.sourceId }, select: { categoryId: true } }) : null;
-  const m = await measured({ currency: e.currency, exchangeRate: e.exchangeRate, usdRate: e.usdRate }, ctx, fills, "CreditEntry", id);
+  const m = await measured({ currency: e.currency, rateToMain: e.rateToMain }, ctx, fills, "CreditEntry", id);
   return {
     fills,
     entry: oldExpenseCredit({
       creditEntryId: e.id, date: e.valueDate, categoryId: x?.categoryId ?? null, move: moveOf(e),
-      currency: e.currency, exchangeRate: e.exchangeRate, usdRate: m.usdRate,
+      currency: e.currency, rateToMain: m.rateToMain,
     }),
   };
 };

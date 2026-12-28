@@ -1,15 +1,7 @@
 import "server-only";
 import { Prisma, type Currency } from "@/lib/generated/prisma/client";
-import {
-  FxError,
-  MEASURE_CURRENCY,
-  getBaseCurrency,
-  rateOn,
-  rateRowOn,
-  resolveRate,
-  toBase,
-} from "@/lib/fx";
-import { plusMain, toMain } from "@/lib/measure";
+import { FxError, getMainCurrency, rateOn, rateRowOn, resolveRate } from "@/lib/fx";
+import { RATE_PLACES, invertRate, mainValue, plusMain, sameRate } from "@/lib/measure";
 import { lineAmounts } from "@/lib/purchase-cost";
 
 // Domain error with a short CODE the action layer maps to a localized message,
@@ -97,104 +89,43 @@ const HUNDRED = new Prisma.Decimal(100);
 export const dec = (v: string | number | Prisma.Decimal) => new Prisma.Decimal(v);
 export const money = (v: Prisma.Decimal) => v.toDecimalPlaces(2);
 
-// --- Phase 3.5 money helpers -------------------------------------------------
+// --- Rates and what things are worth ----------------------------------------
 
 /**
- * The rates to FREEZE on a new document. A user-supplied rate wins (a rate is
- * negotiated per deal, not looked up), otherwise the rate in force is taken
- * from the ExchangeRate table. `NO_RATE` is thrown rather than defaulting to 1,
- * so a document in a currency with no rate on file cannot be saved with a
- * silently wrong base total — which is the whole failure mode Phase 3.5 ended.
+ * The rate to FREEZE on a new document, and the rate list row it came from. A
+ * rate the person typed wins (a rate is negotiated per deal, not looked up),
+ * otherwise the one in force. `NO_RATE` is thrown rather than defaulting to 1, so
+ * a document in a currency with no rate on file cannot be saved with a silently
+ * wrong total.
  *
- * Also returns which table row the rate came from (`rateId`) and the dollar
- * rate at the same moment (`usdRate`, on every document, LYD ones included).
- * A supplied rate is linked only when it IS the table's number — the form sends
- * the prefilled rate back — so a hand-typed rate never shows up in a
- * correction's list. `previous` keeps a draft's link across an edit that left
- * its rate alone.
+ * `perMain` is the rate as the forms send it: "1 main = N of `currency`". It is
+ * linked to a row only when it IS that row's number (the form sends the prefilled
+ * rate back), so a hand-typed rate never shows up in a correction's list.
+ * `previous` keeps a saved document's rate across an edit that left it alone.
  */
 export async function documentRates(
   currency: Currency,
   date: Date,
-  supplied?: string | null,
-  previous?: {
-    exchangeRate: Prisma.Decimal;
-    rateId: string | null;
-    usdRate: Prisma.Decimal | null;
-    usdRateId: string | null;
-  } | null,
-  /** "1 main = N of `currency`", as the forms send it. */
   perMain?: string | null,
-) {
-  const base = await getBaseCurrency();
-  if (perMain && currency !== MEASURE_CURRENCY) {
-    return ratesFromPerMain(currency, date, perMain, base, previous ?? null);
-  }
+  previous?: { rateToMain: Prisma.Decimal | null; rateId: string | null } | null,
+): Promise<{ rateToMain: Prisma.Decimal; rateId: string | null }> {
+  if (currency === (await getMainCurrency())) return { rateToMain: ONE, rateId: null };
   const row = await rateRowOn(currency, date);
-  let exchangeRate: Prisma.Decimal;
-  let rateId: string | null = null;
-  if (supplied) {
-    exchangeRate = resolveRate(currency, base, supplied);
-    if (row?.id && row.rate.equals(exchangeRate)) rateId = row.id;
-    else if (previous?.rateId && previous.exchangeRate.equals(exchangeRate)) {
-      rateId = previous.rateId;
-    }
-  } else {
+  if (!perMain) {
     if (!row) throw new FxError("NO_RATE", currency);
-    exchangeRate = row.rate;
-    rateId = row.id;
+    return { rateToMain: row.rate, rateId: row.id };
   }
-
-  if (currency === MEASURE_CURRENCY) {
-    return { exchangeRate, rateId, usdRate: exchangeRate, usdRateId: rateId };
+  const typed = invertRate(parsePerMain(perMain));
+  if (previous?.rateToMain && sameRate(previous.rateToMain, typed)) {
+    return { rateToMain: previous.rateToMain, rateId: previous.rateId };
   }
-  // A measurement, so a missing dollar rate leaves it empty rather than
-  // refusing the sale.
-  const usd = await rateRowOn(MEASURE_CURRENCY, date);
-  return { exchangeRate, rateId, usdRate: usd?.rate ?? null, usdRateId: usd?.id ?? null };
-}
-
-/**
- * `documentRates` for a rate typed as "1 main = N". The typed figure is compared
- * at the six places the screen showed, so an untouched prefill keeps the saved
- * document's rates or the table's own rows, and only a real edit is hand-typed.
- */
-async function ratesFromPerMain(
-  currency: Currency,
-  date: Date,
-  perMain: string,
-  base: Currency,
-  previous: NonNullable<Parameters<typeof documentRates>[3]> | null,
-) {
-  const n = parsePerMain(perMain);
-  const same = (rate: Prisma.Decimal, usdRate: Prisma.Decimal | null) =>
-    usdRate !== null && usdRate.dividedBy(rate).toDecimalPlaces(6).equals(n);
-
-  if (previous && same(previous.exchangeRate, previous.usdRate)) {
-    const { exchangeRate, rateId, usdRate, usdRateId } = previous;
-    return { exchangeRate, rateId, usdRate, usdRateId };
-  }
-  const [row, usd] = await Promise.all([rateRowOn(currency, date), rateRowOn(MEASURE_CURRENCY, date)]);
-  if (row && usd && same(row.rate, usd.rate)) {
-    return { exchangeRate: row.rate, rateId: row.id, usdRate: usd.rate, usdRateId: usd.id };
-  }
-  // The books' own currency is 1 to itself, so the typed figure IS its rate to
-  // the main one; any other currency is placed against the day's main rate.
-  if (currency === base) {
-    return { exchangeRate: new Prisma.Decimal(1), rateId: null, usdRate: n, usdRateId: null };
-  }
-  if (!usd) throw new FxError("NO_RATE", MEASURE_CURRENCY);
-  return {
-    exchangeRate: usd.rate.dividedBy(n).toDecimalPlaces(6),
-    rateId: null,
-    usdRate: usd.rate,
-    usdRateId: usd.id,
-  };
+  if (row && sameRate(row.rate, typed)) return { rateToMain: row.rate, rateId: row.id };
+  return { rateToMain: typed, rateId: null };
 }
 
 /** A typed rate as a positive number, or RATE_REQUIRED. */
 function parsePerMain(value: string): Prisma.Decimal {
-  const n = /^\d+(\.\d+)?$/.test(value.trim()) ? new Prisma.Decimal(value.trim()).toDecimalPlaces(6) : ZERO;
+  const n = /^\d+(\.\d+)?$/.test(value.trim()) ? new Prisma.Decimal(value.trim()) : ZERO;
   if (n.lessThanOrEqualTo(0)) throw new InvoiceError("RATE_REQUIRED");
   return n;
 }
@@ -216,15 +147,14 @@ export async function settlementRates(
     on: Date;
   },
 ) {
-  const accountToBase = await rateOn(args.accountCurrency, args.on, tx);
+  const main = await getMainCurrency();
   return {
     invoiceToAccount: args.rate,
-    accountToBase,
-    /** What to value the cash at; null leaves it to the rate list. */
-    usdRate:
-      args.documentCurrency === MEASURE_CURRENCY && args.accountCurrency !== MEASURE_CURRENCY
-        ? args.rate.times(accountToBase).toDecimalPlaces(6)
-        : null,
+    /** What one of the account's currency is worth in the main one. */
+    cashRate:
+      args.documentCurrency === main && args.accountCurrency !== main
+        ? invertRate(args.rate)
+        : await rateOn(args.accountCurrency, args.on, tx),
   };
 }
 
@@ -258,80 +188,59 @@ export async function paymentRates(
 }
 
 /**
- * The FX arithmetic of one payment (spec §3.5.7).
+ * What one payment was worth.
  *
  * Three currencies can be in play: the invoice's (what is owed), the account's
- * (what actually leaves or arrives), and base (what it is all measured in). The
- * base value of a payment is the base value of the CASH THAT MOVED —
- * `amount × invoiceToAccount × accountToBase` — not a fresh look-up of the
- * invoice's currency, so the ledger row and the allocation can never disagree.
+ * (what actually leaves or arrives) and the main one (what it is all measured in).
+ * A payment is worth what the CASH THAT MOVED was worth, not a fresh look-up of
+ * the invoice's currency, so the ledger row and the allocation can never disagree.
  *
- * `fxGainLossBase` is the difference between what the obligation was booked at
+ * `fxGainLossMain` is the difference between what the obligation was booked at
  * (the invoice's frozen rate) and what the settlement was actually worth. For a
- * receivable, receiving more base than booked is a gain; for a payable, paying
- * more base than booked is a loss. Signed, so + is always a gain to us.
+ * receivable, receiving more than booked is a gain; for a payable, paying more
+ * than booked is a loss. Signed, so + is always a gain to us. Unknown when the
+ * invoice's own rate is.
  */
 export function paymentFx(args: {
   amount: Prisma.Decimal;
   /** Rate from the invoice's currency into the account's. 1 when they match. */
   invoiceToAccount: Prisma.Decimal;
-  /** Rate from the account's currency into base. 1 when the account is base. */
-  accountToBase: Prisma.Decimal;
-  /** The rate the obligation was booked at — the invoice's frozen rate. */
-  invoiceToBase: Prisma.Decimal;
-  /**
-   * The payment's USD rate — its cash movement's own, so the allocation and
-   * the ledger row can never disagree — and the invoice's.
-   */
-  usdRate: Prisma.Decimal | null;
-  invoiceUsdRate: Prisma.Decimal | null;
+  /** The cash movement's own rate into the main currency. */
+  cashRate: Prisma.Decimal;
+  /** The rate the obligation was booked at: the invoice's frozen rate. */
+  invoiceRate: Prisma.Decimal | null;
   direction: "SALE" | "PURCHASE";
   /** The cash that really moved, when it was rounded at the counter. */
   cash?: Prisma.Decimal;
 }) {
   const cash = args.cash ?? money(args.amount.times(args.invoiceToAccount));
-  const amountBase = toBase(cash, args.accountToBase);
-  const bookedBase = toBase(args.amount, args.invoiceToBase);
-  const delta = amountBase.minus(bookedBase);
-  // The same gap in USD: what the settlement was worth in dollars against what
-  // the obligation was booked at in dollars. Unknown if either side is.
-  const amountMain = toMain(amountBase, args.usdRate);
-  const bookedMain = toMain(bookedBase, args.invoiceUsdRate);
-  const deltaMain = amountMain && bookedMain && amountMain.minus(bookedMain);
+  const amountMain = mainValue(cash, args.cashRate);
+  const bookedMain = mainValue(args.amount, args.invoiceRate);
+  const delta = bookedMain && amountMain.minus(bookedMain);
+  const rate = args.invoiceToAccount.times(args.cashRate).toDecimalPlaces(RATE_PLACES);
   return {
     cash,
-    amountBase,
-    // The effective invoice→base rate this settlement happened at, frozen on the
-    // allocation so the row explains its own base figure.
-    exchangeRate: args.invoiceToAccount.times(args.accountToBase),
-    fxGainLossBase: args.direction === "SALE" ? delta : delta.negated(),
     amountMain,
-    fxGainLossMain: deltaMain && (args.direction === "SALE" ? deltaMain : deltaMain.negated()),
+    // The invoice's currency at this payment, frozen on the allocation so the row
+    // explains its own figure. A rate and its inverse multiply to a hair off 1.
+    rateToMain: sameRate(rate, ONE) ? ONE : rate,
+    fxGainLossMain: delta && (args.direction === "SALE" ? delta : delta.negated()),
   };
 }
 
-/** The frozen base totals that accompany a document's own-currency totals. */
-export function baseTotals(
+/** The frozen main-currency totals beside a document's own. */
+export function mainTotals(
   subtotal: Prisma.Decimal,
   taxTotal: Prisma.Decimal,
-  rate: Prisma.Decimal,
-  usdRate: Prisma.Decimal | null,
+  rateToMain: Prisma.Decimal | null,
 ) {
-  const subtotalBase = toBase(subtotal, rate);
-  const taxTotalBase = toBase(taxTotal, rate);
-  // Measured in USD at the document's usdRate (lib/measure.ts), summed the
-  // same way so the three agree.
-  const subtotalMain = toMain(subtotalBase, usdRate);
-  const taxTotalMain = toMain(taxTotalBase, usdRate);
+  const subtotalMain = mainValue(subtotal, rateToMain);
+  const taxTotalMain = mainValue(taxTotal, rateToMain);
   return {
-    subtotalBase,
-    taxTotalBase,
-    // Summed from the two rather than converting the grand total, so the three
-    // base figures agree with each other exactly — a reader who adds the first
-    // two must land on the third.
-    totalBase: subtotalBase.plus(taxTotalBase),
     subtotalMain,
     taxTotalMain,
+    // Summed from the two rather than converting the grand total, so a reader who
+    // adds the first two lands on the third.
     totalMain: plusMain(subtotalMain, taxTotalMain),
   };
 }
@@ -412,8 +321,7 @@ export const orderInclude = {
       paidAmount: true,
       lateDiscount: true,
       currency: true,
-      exchangeRate: true,
-      usdRate: true,
+      rateToMain: true,
       delivery: { select: { ref: true, deliveredAt: true } },
     },
   },
@@ -441,6 +349,7 @@ export const invoiceInclude = {
           ref: true,
           externalRef: true,
           valueDate: true,
+          rateToMain: true,
           account: { select: { id: true, name: true, nameEn: true, currency: true } },
         },
       },

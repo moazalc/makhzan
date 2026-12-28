@@ -70,7 +70,8 @@ export async function correctExchangeRateAction(
 ): Promise<CorrectionFormState> {
   const parsed = exchangeRateCorrectionSchema.safeParse({
     id: formData.get("id") ?? "",
-    rateToBase: formData.get("rateToBase") ?? "",
+    rate: formData.get("rate") ?? "",
+    per: formData.get("per") ?? "",
     note: formData.get("note") ?? "",
   });
   if (!parsed.success) return { errors: fieldErrors(parsed.error) };
@@ -82,7 +83,7 @@ export async function correctExchangeRateAction(
     if (error instanceof ForbiddenError) return { errors: { _form: ["FORBIDDEN"] } };
     if (isPeriodClosed(error)) return { errors: { _form: ["PERIOD_CLOSED"] } };
     if (error instanceof MoneyError) {
-      const field = error.code === "SAME_RATE" ? "rateToBase" : "_form";
+      const field = error.code === "SAME_RATE" ? "rate" : "_form";
       return { errors: { [field]: [error.code] } };
     }
     throw error;

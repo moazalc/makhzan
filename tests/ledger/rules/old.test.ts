@@ -1,3 +1,4 @@
+import { perMain } from "../../helpers/rates";
 import { describe, expect, it } from "vitest";
 import { Prisma } from "@/lib/generated/prisma/client";
 import { expectBalanced, lineOn, summary } from "../../helpers/ledger";
@@ -9,7 +10,7 @@ const date = new Date("2026-03-05T10:00:00Z");
 describe("old rows", () => {
   const salary = {
     cashTxnId: "t1", date, bankAccountId: "b1", currency: "LYD" as const,
-    amountDelta: D(-700), exchangeRate: D(1), usdRate: D(7), amountDeltaMain: D(-100),
+    amountDelta: D(-700), rateToMain: perMain(7), amountDeltaMain: D(-100),
   };
 
   it("an old salary cash row is a salary expense", () => {
@@ -27,7 +28,7 @@ describe("old rows", () => {
 
   const credit = {
     creditEntryId: "c1", date, categoryId: "cat1" as string | null, currency: "LYD" as const,
-    exchangeRate: D(1), usdRate: D(7),
+    rateToMain: perMain(7),
     move: { counterpartyId: "v1", isVendor: true, direction: "PAYABLE" as const, amountDelta: D(700) },
   };
 

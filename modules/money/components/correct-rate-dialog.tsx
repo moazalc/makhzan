@@ -18,12 +18,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
+import { quoteRate } from "@/lib/cross-rate";
 import {
   correctExchangeRateAction,
   rateUsageAction,
   type CorrectionFormState,
 } from "../actions";
+import { RateInput } from "./rate-input";
 import type { RateUsageAction, RateUsageRow } from "../service";
 
 // Fix a mistyped rate. Lists the documents that froze the wrong number BEFORE
@@ -45,7 +47,18 @@ function hrefOf(row: RateUsageRow): string {
   return row.direction === "SALE" ? `/invoices/${row.id}` : `/invoices/purchases/${row.id}`;
 }
 
-export function CorrectRateDialog({ rateId, entered }: { rateId: string; entered: string }) {
+export function CorrectRateDialog({
+  rateId,
+  currency,
+  mainCurrency,
+  entered,
+}: {
+  rateId: string;
+  currency: string;
+  mainCurrency: string;
+  /** The wrong rate, into the main currency. */
+  entered: string;
+}) {
   const dict = useDict();
   const { locale } = useI18n();
   const t = dict.money.rates.correct;
@@ -83,7 +96,6 @@ export function CorrectRateDialog({ rateId, entered }: { rateId: string; entered
     return code ? (errors[code] ?? code) : undefined;
   };
   const formError = err("_form");
-  const rate = (value: string) => formatNumber(value, locale, { maximumFractionDigits: 6 });
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -98,26 +110,23 @@ export function CorrectRateDialog({ rateId, entered }: { rateId: string; entered
           {formError && <ErrorBanner>{formError}</ErrorBanner>}
           <input type="hidden" name="id" value={rateId} />
 
-          <div className="grid gap-4 sm:grid-cols-[8rem_8rem_1fr]">
+          <div className="grid gap-4 sm:grid-cols-2">
             <Field id="entered" label={t.entered}>
               <p
                 id="entered"
                 className="flex h-9 items-center rounded-md bg-muted px-3 text-sm text-muted-foreground tabular-nums line-through"
               >
-                {rate(entered)}
+                <bdi dir="ltr">{quoteRate(currency, mainCurrency, Number(entered), locale, 6)}</bdi>
               </p>
             </Field>
-            <Field id="rateToBase" label={t.rightRate} error={err("rateToBase")}>
-              <Input
-                id="rateToBase"
-                name="rateToBase"
-                inputMode="decimal"
-                autoComplete="off"
-                className="tabular-nums"
-                required
-              />
-            </Field>
-            <Field id="note" label={t.reason} error={err("note")}>
+            <RateInput
+              label={t.rightRate}
+              currency={currency}
+              mainCurrency={mainCurrency}
+              known={entered}
+              error={err("rate")}
+            />
+            <Field id="note" label={t.reason} error={err("note")} className="sm:col-span-2">
               <Input id="note" name="note" placeholder={t.reasonPlaceholder} required />
             </Field>
           </div>

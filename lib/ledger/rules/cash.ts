@@ -13,10 +13,8 @@ type Leg = {
   amountDelta: Prisma.Decimal;
   /** AccountTransaction.amountDeltaMain */
   amountDeltaMain: Prisma.Decimal | null;
-  /** AccountTransaction.exchangeRate */
-  exchangeRate: Prisma.Decimal;
-  /** AccountTransaction.usdRate */
-  usdRate: Prisma.Decimal | null;
+  /** AccountTransaction.rateToMain */
+  rateToMain: Prisma.Decimal | null;
 };
 
 export type TransferFacts = {
@@ -48,7 +46,7 @@ export function bankTransfer(f: TransferFacts): RuleEntry {
       {
         amount: leg.amountDelta,
         currency: leg.currency,
-        rate: currencyPerMain(leg.currency, leg.exchangeRate, leg.usdRate),
+        rate: currencyPerMain(leg.currency, leg.rateToMain),
       },
       { bankAccountId: leg.bankAccountId },
     );
@@ -77,10 +75,8 @@ export type ManualCashFacts = {
   currency: Currency;
   /** AccountTransaction.amountDelta (signed) */
   amountDelta: Prisma.Decimal;
-  /** AccountTransaction.exchangeRate; on a reversal, the reversed row's, so the pair cancels in USD */
-  exchangeRate: Prisma.Decimal;
-  /** AccountTransaction.usdRate; on a reversal, the reversed row's */
-  usdRate: Prisma.Decimal | null;
+  /** AccountTransaction.rateToMain; on a reversal, the reversed row's, so the pair cancels in USD */
+  rateToMain: Prisma.Decimal | null;
   /** The CreditEntry rows whose cashTxnId is this row; [] for OPENING and ADJUSTMENT */
   credits: PartyMove[];
   /** Those rows' currency and what the cash settled of it, when that is not the cash's own. */
@@ -95,8 +91,8 @@ export type ManualCashFacts = {
  * on the other side of the party's balance, so mirroring the entry would lie.
  */
 export function manualCash(f: ManualCashFacts): RuleEntry {
-  const usd = usdOf(f.amountDelta, f.currency, f.exchangeRate, f.usdRate);
-  const rate = currencyPerMain(f.currency, f.exchangeRate, f.usdRate);
+  const usd = usdOf(f.amountDelta, f.currency, f.rateToMain);
+  const rate = currencyPerMain(f.currency, f.rateToMain);
   const lines: RuleLine[] = debit(
     { cash: f.bankAccountId },
     usd,
